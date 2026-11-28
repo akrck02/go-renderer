@@ -1,6 +1,8 @@
 package windowloop
 
 import (
+	"time"
+
 	"github.com/go-gl/glfw/v3.4/glfw"
 
 	"github.com/akrck02/go-renderer/input"
@@ -12,7 +14,16 @@ type Fullscreen struct {
 	on bool
 	// where the window was before it went on the whole screen, in screen coordinates
 	x, y, width, height int
+	// settlesBy is when the window should have its new size, after going on or off the screen
+	settlesBy time.Time
 }
+
+// settleTime is how long a window takes, at most, to get its size after going on or off the
+// whole screen, and settleFrame how often it is drawn meanwhile.
+const (
+	settleTime  = 500 * time.Millisecond
+	settleFrame = 16 * time.Millisecond
+)
 
 // Apply follows the application's request, when it changed.
 func (fullscreen *Fullscreen) Apply(window *glfw.Window, state *input.State) {
@@ -20,7 +31,7 @@ func (fullscreen *Fullscreen) Apply(window *glfw.Window, state *input.State) {
 	if wanted == fullscreen.on {
 		return
 	}
-	fullscreen.on = wanted
+	fullscreen.on, fullscreen.settlesBy = wanted, time.Now().Add(settleTime)
 	if !wanted {
 		window.SetMonitor(nil, fullscreen.x, fullscreen.y, fullscreen.width, fullscreen.height, glfw.DontCare)
 		decorate(window, true)
@@ -37,6 +48,22 @@ func (fullscreen *Fullscreen) Apply(window *glfw.Window, state *input.State) {
 	decorate(window, false)
 	mode := monitor.GetVideoMode()
 	window.SetMonitor(monitor, 0, 0, mode.Width, mode.Height, mode.RefreshRate)
+}
+
+// KeepDrawing asks for frames while the window settles into its size after going on or off the
+// whole screen. The system gives the new size when it likes: on Wayland after the frame that asked,
+// and not always with a size event, so a window that draws on demand slept on its old size until
+// the next move of the mouse, and that frame was laid out for the old size. Drawing a few frames
+// meanwhile reads the size as it arrives (UpdateSizes) and lays the frame out for it.
+func (fullscreen *Fullscreen) KeepDrawing(state *input.State, now time.Time) {
+	if fullscreen.settling(now) {
+		state.RequestFrame(settleFrame)
+	}
+}
+
+// settling tells whether the window may still be getting its size after going on or off the screen.
+func (fullscreen *Fullscreen) settling(now time.Time) bool {
+	return now.Before(fullscreen.settlesBy)
 }
 
 // monitorUnder is the screen that holds most of a window, or the main one; nil without screens.

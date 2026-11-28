@@ -61,6 +61,9 @@ func newLoop(glfwWindow *glfw.Window, app *window.Application, clock *frameloop.
 
 // frame runs one turn of the loop: events, update steps, and a frame when one is due.
 func (running *loop) frame() error {
+	if running.app.Input != nil {
+		running.fullscreen.KeepDrawing(running.app.Input, time.Now())
+	}
 	running.waitForEvents() // events first, so the frame drawn next is for the window as it is now
 	if running.failure != nil {
 		return running.failure
