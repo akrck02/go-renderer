@@ -37,7 +37,8 @@ go test ./...
 
 Tests that need OpenGL open a hidden window, and skip themselves without a display. To run them
 on a computer with no screen, use Xvfb (`xvfb-run go test ./opengl`); the CI has no display, so
-it skips them. The examples in `*_test.go` (`ExampleFlatRenderer`,
+it skips them. Tests that take the screen (a window put on the whole screen and back) run only
+when asked, on a desktop: `GO_RENDERER_SCREEN_TESTS=1 go test ./windowloop`. The examples in `*_test.go` (`ExampleFlatRenderer`,
 `ExampleState_Pressed`…) are the guides' code: if a guide's code changes, change its example.
 
 After changing a public name or its comment, regenerate the reference:

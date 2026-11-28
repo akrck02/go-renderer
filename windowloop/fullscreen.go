@@ -33,8 +33,10 @@ func (fullscreen *Fullscreen) Apply(window *glfw.Window, state *input.State) {
 	}
 	fullscreen.on, fullscreen.settlesBy = wanted, time.Now().Add(settleTime)
 	if !wanted {
-		window.SetMonitor(nil, fullscreen.x, fullscreen.y, fullscreen.width, fullscreen.height, glfw.DontCare)
+		// the bar first: shown after the size, it takes its height from the window's content, which
+		// came back a bar shorter each time
 		decorate(window, true)
+		window.SetMonitor(nil, fullscreen.x, fullscreen.y, fullscreen.width, fullscreen.height, glfw.DontCare)
 		return
 	}
 	fullscreen.x, fullscreen.y = window.GetPos()
