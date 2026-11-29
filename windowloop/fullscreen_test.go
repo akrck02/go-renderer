@@ -17,8 +17,6 @@ func TestTheScreenThatHoldsMostOfAWindowIsTheOneItFills(test *testing.T) {
 	}
 }
 
-// After going on or off the whole screen a window asks for frames until its size has arrived, so
-// a window that draws on demand does not sleep on its old size; then it sleeps again.
 func TestAWindowKeepsDrawingWhileItSettlesIntoTheWholeScreen(test *testing.T) {
 	changed := time.Now()
 	fullscreen := Fullscreen{on: true, settlesBy: changed.Add(settleTime)}

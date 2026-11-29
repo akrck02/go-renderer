@@ -59,7 +59,7 @@ type Fullscreen struct {
 | Function or method | |
 |---|---|
 | `func (fullscreen *Fullscreen) Apply(window *glfw.Window, state *input.State)` | Apply follows the application's request, when it changed. |
-| `func (fullscreen *Fullscreen) KeepDrawing(state *input.State, now time.Time)` | KeepDrawing asks for frames while the window settles into its size after going on or off the whole screen. |
+| `func (fullscreen *Fullscreen) KeepDrawing(state *input.State, now time.Time)` | KeepDrawing asks for frames while the window settles into its new size. |
 
 ---
 

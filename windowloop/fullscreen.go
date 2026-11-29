@@ -14,12 +14,10 @@ type Fullscreen struct {
 	on bool
 	// where the window was before it went on the whole screen, in screen coordinates
 	x, y, width, height int
-	// settlesBy is when the window should have its new size, after going on or off the screen
-	settlesBy time.Time
+	settlesBy           time.Time // when the window should have its new size
 }
 
-// settleTime is how long a window takes, at most, to get its size after going on or off the
-// whole screen, and settleFrame how often it is drawn meanwhile.
+// How long a window may take to get its new size, and how often it is drawn meanwhile.
 const (
 	settleTime  = 500 * time.Millisecond
 	settleFrame = 16 * time.Millisecond
@@ -33,8 +31,7 @@ func (fullscreen *Fullscreen) Apply(window *glfw.Window, state *input.State) {
 	}
 	fullscreen.on, fullscreen.settlesBy = wanted, time.Now().Add(settleTime)
 	if !wanted {
-		// the bar first: shown after the size, it takes its height from the window's content, which
-		// came back a bar shorter each time
+		// the bar first: shown after the size, libdecor takes its height from the content
 		decorate(window, true)
 		window.SetMonitor(nil, fullscreen.x, fullscreen.y, fullscreen.width, fullscreen.height, glfw.DontCare)
 		return
@@ -52,18 +49,14 @@ func (fullscreen *Fullscreen) Apply(window *glfw.Window, state *input.State) {
 	window.SetMonitor(monitor, 0, 0, mode.Width, mode.Height, mode.RefreshRate)
 }
 
-// KeepDrawing asks for frames while the window settles into its size after going on or off the
-// whole screen. The system gives the new size when it likes: on Wayland after the frame that asked,
-// and not always with a size event, so a window that draws on demand slept on its old size until
-// the next move of the mouse, and that frame was laid out for the old size. Drawing a few frames
-// meanwhile reads the size as it arrives (UpdateSizes) and lays the frame out for it.
+// KeepDrawing asks for frames while the window settles into its new size: Wayland does not
+// always send a size event, and a window that draws on demand would sleep on the old one.
 func (fullscreen *Fullscreen) KeepDrawing(state *input.State, now time.Time) {
 	if fullscreen.settling(now) {
 		state.RequestFrame(settleFrame)
 	}
 }
 
-// settling tells whether the window may still be getting its size after going on or off the screen.
 func (fullscreen *Fullscreen) settling(now time.Time) bool {
 	return now.Before(fullscreen.settlesBy)
 }

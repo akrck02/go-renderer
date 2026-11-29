@@ -11,15 +11,11 @@ import (
 	"github.com/akrck02/go-renderer/input"
 )
 
-// screenTests names the variable that lets tests take the screen: they show a window and put it
-// on the whole screen, so they run only when asked, on a desktop.
+// screenTests names the variable that runs the tests that take the screen.
 const screenTests = "GO_RENDERER_SCREEN_TESTS"
 
-// settleWait is how long a test lets the system give a window its size.
 const settleWait = time.Second
 
-// A window put on the whole screen and back comes back at the size it had, every time. On Wayland
-// it came back a title bar shorter each time.
 func TestAWindowComesBackFromTheWholeScreenAtItsSize(test *testing.T) {
 	window := openScreenTestWindow(test, 800, 500)
 	state := input.NewState()
@@ -37,7 +33,6 @@ func TestAWindowComesBackFromTheWholeScreenAtItsSize(test *testing.T) {
 	}
 }
 
-// openScreenTestWindow opens a window that shows, for a test that needs the screen.
 func openScreenTestWindow(test *testing.T, width, height int) *glfw.Window {
 	test.Helper()
 	if os.Getenv(screenTests) == "" {
@@ -58,12 +53,11 @@ func openScreenTestWindow(test *testing.T, width, height int) *glfw.Window {
 	return window
 }
 
-// showFor handles the window's events and shows its frames for a while: a Wayland window takes
-// its size only once it has a frame.
+// showFor shows frames for a while: a Wayland window takes its size only once it has one.
 func showFor(window *glfw.Window, duration time.Duration) {
-	const eventWait = 0.01 // seconds
+	const eventWaitSeconds = 0.01
 	for end := time.Now().Add(duration); time.Now().Before(end); {
-		glfw.WaitEventsTimeout(eventWait)
+		glfw.WaitEventsTimeout(eventWaitSeconds)
 		window.SwapBuffers()
 	}
 }
