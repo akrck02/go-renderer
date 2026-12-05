@@ -112,7 +112,6 @@ func TestInstancesAreDrawnOnlyWhereTheCameraSeesThem(test *testing.T) {
 }
 
 func TestAnInstancedMeshThatGrowsIntoViewIsDrawn(test *testing.T) {
-	test.Skip("hunter: the instance grid keeps the mesh's old box after the mesh changes, so grown instances stay culled (severity 2)")
 	// a small cube far to the side, out of view; grown, it reaches across the view
 	mesh := cube(2)
 	node := &scene.Node{Mesh: mesh, Instances: &scene.Instances{Transforms: []graphics.Matrix{graphics.Translate(graphics.Vector{100, 0, -10, 0})}}}

@@ -63,6 +63,7 @@ func (planner *Planner) Count(which Pass, mesh *scene.Mesh, instances int) {
 type instancedDetail struct {
 	grid       *instanceGrid
 	mesh       *scene.Mesh
+	meshBounds box // the mesh's box the grid was built for
 	selections [passCount]*instanceSelection
 	// the cells' boxes in world units, for the world matrix and vertical scale they were made for:
 	// the same every frame unless the node moves or the relief's exaggeration changes
@@ -125,15 +126,17 @@ func (planner *Planner) InstanceBatches(command Command, view Viewpoint, which P
 	return selection.batches
 }
 
-// instancedDetailFor returns the grid of a node's instances, building it when they are new or changed.
+// instancedDetailFor returns the grid of a node's instances, building it when they, their mesh or
+// the mesh's box changed: the cells' boxes are the instances' places grown by the mesh's box.
 func (planner *Planner) instancedDetailFor(node *scene.Node) *instancedDetail {
 	detail, found := planner.instancedDetails[node.Instances]
-	if found && !node.Instances.Dirty && detail.mesh == node.Mesh {
-		detail.applyChanges(planner.batches, node.Instances, planner.boundsOf(node.Mesh))
+	meshBounds := planner.boundsOf(node.Mesh)
+	if found && !node.Instances.Dirty && detail.mesh == node.Mesh && detail.meshBounds == meshBounds {
+		detail.applyChanges(planner.batches, node.Instances, meshBounds)
 		return detail
 	}
-	grid := buildInstanceGrid(node.Instances, planner.boundsOf(node.Mesh))
-	detail = &instancedDetail{grid: grid, mesh: node.Mesh}
+	grid := buildInstanceGrid(node.Instances, meshBounds)
+	detail = &instancedDetail{grid: grid, mesh: node.Mesh, meshBounds: meshBounds}
 	for which := range detail.selections {
 		detail.selections[which] = &instanceSelection{}
 	}
