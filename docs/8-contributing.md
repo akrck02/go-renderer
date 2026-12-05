@@ -60,10 +60,10 @@ python3 docs/5-reference/generate.py
 | Job | Checks |
 |---|---|
 | `test` | `gofmt`, `go vet ./...` and `go test ./...` on Ubuntu, with the OpenGL, X11 and Wayland headers |
-| `browser` | `go vet` with `GOOS=js GOARCH=wasm` of every package a web page uses |
+| `browser` | `go vet` with `GOOS=js GOARCH=wasm` of every package a web page uses, then their tests under Node, twice (`-count=2`), so a test that leaves the page changed fails; `loaders` is left out, as one of its tests starts a child process |
+| `thirty-two-bit` | `go test` with `GOARCH=386` of the plain-Go packages, where `int` has 32 bits as on the 3DS and older phones |
 
-It does not build Metal (macOS), Android or the 3DS yet, run the WebAssembly or 32-bit tests, or
-draw frames. A change to
+It does not build Metal (macOS), Android or the 3DS yet, and it does not draw frames. A change to
 those parts is tried by hand: say what you tried.
 
 ### Checking the other platforms
@@ -72,11 +72,12 @@ These commands catch most mistakes before a device is at hand. Each needs its ow
 in the platform's guide.
 
 ```sh
-# a web page: vet what a page can import (the CI does this too), then run its tests under Node
+# a web page: vet what a page can import, then run its tests under Node (the CI does both)
 GOOS=js GOARCH=wasm go vet ./browser ./cmd/web-island ./gles ./frameloop ./input ./draw2d ./graphics \
   ./camera ./loaders ./immediate ./window ./scene/... ./internal/... ./opengl/overlay/...
-GOOS=js GOARCH=wasm go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./browser ./gles ./input ./draw2d
-# 32-bit: the 3DS and old phones have a 32-bit int; the plain-Go packages run there too
+GOOS=js GOARCH=wasm go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" -count=2 ./browser ./gles \
+  ./input ./draw2d ./frameloop ./graphics ./camera ./scene/... ./internal/... ./opengl/overlay/... ./svg ./failure
+# 32-bit: the 3DS and old phones have a 32-bit int (the CI runs this too)
 GOARCH=386 go test ./gles ./internal/... ./opengl/overlay ./loaders ./input ./scene/... ./failure
 # Android and headsets: vet with the NDK's compiler for 64-bit ARM (API level 29 here)
 CC=<ndk>/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang \
