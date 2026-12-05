@@ -2,6 +2,7 @@ package gles
 
 import (
 	"image"
+	"strings"
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/opengl/overlay"
@@ -23,16 +24,17 @@ const (
 )
 
 // quadPass paints the overlay (labels, header, notices and a draw2d list) as rectangles of one
-// atlas, in one draw call. It is the OpenGL overlay renderer's last steps, for OpenGL ES: the
-// painter that lays out the rectangles and rasterises the atlas is shared with every backend.
+// atlas, in one draw call: the overlay's last steps for OpenGL ES, and for the desktop's OpenGL,
+// which draws them through this package. The painter that lays out the rectangles and rasterises
+// the atlas is shared with every backend.
 //
-// OpenGL ES 2 cannot draw instances, so each rectangle is two triangles of six corners, as on the
-// desktop's OpenGL path.
+// OpenGL ES 2 cannot draw instances, so each rectangle is two triangles of six corners.
 type quadPass struct {
-	functions    Functions
-	painter      *overlay.Painter
-	program      *program
-	vertexBuffer Buffer
+	functions Functions
+	painter   *overlay.Painter
+	// program draws for a screen; linearProgram for a target that encodes sRGB itself
+	program, linearProgram *program
+	vertexBuffer           Buffer
 	// attributesOn is whether the vertex attributes were switched on: they stay on in the
 	// context, and both programs read the same three
 	attributesOn bool
@@ -65,7 +67,12 @@ func newQuadPass(functions Functions, fonts overlay.Fonts) (*quadPass, error) {
 	if err != nil {
 		return nil, err
 	}
-	pass := &quadPass{functions: functions, painter: painter, program: shaders, atlasVersion: -1}
+	linearFragmentShader := strings.Replace(quadFragmentShader, glslVersion, glslVersion+linearOutputDefinition, 1)
+	linearShaders, err := newProgram(functions, quadVertexShader, linearFragmentShader, quadAttributes)
+	if err != nil {
+		return nil, err
+	}
+	pass := &quadPass{functions: functions, painter: painter, program: shaders, linearProgram: linearShaders, atlasVersion: -1}
 	pass.vertexBuffer = functions.CreateBuffer()
 	pass.atlasTexture = functions.CreateTexture()
 	pass.picturesTexture = functions.CreateTexture()
@@ -76,10 +83,6 @@ func newQuadPass(functions Functions, fonts overlay.Fonts) (*quadPass, error) {
 // array objects in OpenGL ES 2, it is done before every draw.
 func (pass *quadPass) describeVertexLayout() {
 	functions := pass.functions
-	if !pass.attributesOn {
-		switchAttributesOn(functions)
-		pass.attributesOn = true
-	}
 	stride := overlay.FloatsPerVertex * 4
 	functions.DescribeVertexAttribute(0, 2, Float, false, stride, 0)
 	functions.DescribeVertexAttribute(1, 2, Float, false, stride, 2*4)
@@ -119,6 +122,11 @@ func (pass *quadPass) drawQuads(quads []overlay.Quad, width, height int) {
 	snapshots, lightings := pass.painter.Snapshots(), pass.painter.Lightings()
 	if len(quads) == 0 && len(lightings) == 0 {
 		return
+	}
+	if !pass.attributesOn { // before anything draws: the lights may come before any rectangle
+		pass.program.use() // a context that keeps attributes with the program's (opengl's) needs one chosen
+		switchAttributesOn(pass.functions)
+		pass.attributesOn = true
 	}
 	pass.uploadAtlas()
 	pass.uploadPictures()
@@ -242,13 +250,13 @@ func (pass *quadPass) fillVertices(quads []overlay.Quad) {
 	pass.functions.SetBufferData(ArrayBuffer, floatBytes(pass.vertices), StreamDraw)
 }
 
-// colorExponent is the power the colours are raised to: none for a screen, the screen's gamma
-// to undo it for a target that encodes sRGB itself.
-func (pass *quadPass) colorExponent() float32 {
+// outputProgram is the program for the frame's target: a screen's, or one that writes linear
+// colours.
+func (pass *quadPass) outputProgram() *program {
 	if pass.linearOutput {
-		return screenGamma
+		return pass.linearProgram
 	}
-	return 1
+	return pass.program
 }
 
 // drawVertices draws the quads from first up to (not including) last.
@@ -259,16 +267,19 @@ func (pass *quadPass) drawVertices(first, last, width, height int) {
 	functions := pass.functions
 	functions.SelectTextureUnit(TextureUnit0 + atlasTextureUnit) // a blur in between used this unit
 	functions.BindTexture(Texture2D, pass.atlasTexture)
-	pass.program.use()
-	pass.program.setVector2("screenSize", float32(width), float32(height))
+	shaders := pass.outputProgram()
+	shaders.use()
+	shaders.setVector2("screenSize", float32(width), float32(height))
 	size := float32(pass.painter.Atlas().Size())
-	pass.program.setVector2("atlasSize", size, size)
-	pass.program.setInteger("atlas", atlasTextureUnit)
-	pass.program.setVector2("picturesSize", float32(pass.picturesSize), float32(pass.picturesSize))
-	pass.program.setInteger("pictures", picturesTextureUnit)
-	pass.program.setInteger("blurred", blurredTextureUnit)
-	pass.program.setVector2("frameSize", float32(width), float32(height))
-	pass.program.setFloat("colorExponent", pass.colorExponent())
+	shaders.setVector2("atlasSize", size, size)
+	shaders.setInteger("atlas", atlasTextureUnit)
+	shaders.setVector2("picturesSize", float32(pass.picturesSize), float32(pass.picturesSize))
+	shaders.setInteger("pictures", picturesTextureUnit)
+	shaders.setInteger("blurred", blurredTextureUnit)
+	shaders.setVector2("frameSize", float32(width), float32(height))
+	if pass.linearOutput {
+		shaders.setFloat("colorExponent", screenGamma)
+	}
 	functions.Disable(DepthTest)
 	functions.SetDepthWrite(false)
 	functions.Enable(Blend)

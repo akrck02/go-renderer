@@ -181,7 +181,8 @@ func TestAttributesAreBoundBeforeLinking(test *testing.T) {
 	if _, err := NewSceneRenderer(fake, overlay.Fonts{}); err != nil {
 		test.Fatal(err)
 	}
-	want := append(append([]string{}, sceneAttributes...), quadAttributes...)
+	// the scene's program, then the quads' two: the screen's and the linear one
+	want := append(append(append([]string{}, sceneAttributes...), quadAttributes...), quadAttributes...)
 	if strings.Join(fake.attributes, ",") != strings.Join(want, ",") {
 		test.Fatalf("attributes bound = %v, want %v", fake.attributes, want)
 	}
@@ -340,6 +341,28 @@ func TestLightsAndBackdropsDrawBackIntoTheRenderersTarget(test *testing.T) {
 	}
 }
 
+// A frame that starts with its lights draws them before any rectangle: they must not rely on the
+// rectangles to have switched the positions on, or they are drawn nowhere.
+func TestLightsDrawnBeforeAnyRectangleReadTheirPositions(test *testing.T) {
+	fake := newRecorder()
+	renderer, err := NewFlatRenderer(fake, overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	var list draw2d.List
+	list.PointLight(200, 200, 20, 80, draw2d.MustHex("#ffeeaa"))
+	list.Lighting(draw2d.Color{0, 0, 0, 1})
+	renderer.Draw(&list, draw2d.MustHex("#808080"), 800, 600, 1)
+	if len(fake.draws) != 2 {
+		test.Fatalf("got draws %+v, wanted the lights and the multiply", fake.draws)
+	}
+	for _, draw := range fake.draws {
+		if !draw.positionsOn {
+			test.Errorf("a draw of %d corners has its positions off", draw.count)
+		}
+	}
+}
+
 func TestALightingWithNoLightsOnlyMultipliesTheAmbient(test *testing.T) {
 	fake := newRecorder()
 	renderer, err := NewFlatRenderer(fake, overlay.Fonts{})
@@ -379,14 +402,22 @@ func TestALinearFlatRendererUndoesTheScreensGamma(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
+	linearSources := 0
+	for _, source := range fake.sources {
+		if strings.Contains(source, linearOutputDefinition) {
+			linearSources++
+		}
+	}
+	if linearSources != 1 {
+		test.Fatalf("%d shaders were compiled for linear colours, want the quads' fragment shader alone", linearSources)
+	}
 	renderer.Draw(card(), draw2d.MustHex("#eef1f5"), 640, 480, 1)
-	exponent := fake.uniforms["colorExponent"]
-	if fake.floats[exponent] != 1 {
-		test.Fatalf("a screen's colours are raised to %v, want 1", fake.floats[exponent])
+	if _, asked := fake.uniforms["colorExponent"]; asked {
+		test.Fatal("a screen's frame raises its colours to a power: its program should have none")
 	}
 	renderer.LinearOutput = true
 	renderer.Draw(card(), draw2d.MustHex("#eef1f5"), 640, 480, 1)
-	if fake.floats[exponent] != screenGamma {
+	if exponent := fake.uniforms["colorExponent"]; fake.floats[exponent] != screenGamma {
 		test.Fatalf("a linear target's colours are raised to %v, want the gamma %v", fake.floats[exponent], screenGamma)
 	}
 	if grey := screenToLinear(draw2d.Color{0.5, 0.5, 0.5, 1}); math.Abs(float64(grey[0])-0.2176) > 1e-3 || grey[3] != 1 {

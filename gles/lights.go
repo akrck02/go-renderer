@@ -15,8 +15,7 @@ const (
 	lightInnerAttribute   = 4
 )
 
-// lightLayer draws the overlay's 2D lights (see overlay.Lighting) as the desktop's OpenGL does:
-// it adds the lights into a picture of light at half the screen's resolution, cleared to the
+// lightLayer draws the overlay's 2D lights (see overlay.Lighting): it adds the lights into a picture of light at half the screen's resolution, cleared to the
 // ambient colour, and multiplies the screen by it. Its texture is made once, and again only when
 // the screen changes size.
 type lightLayer struct {

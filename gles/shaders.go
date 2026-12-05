@@ -1,10 +1,19 @@
 package gles
 
-// The shaders are GLSL ES 1.00, which OpenGL ES 2 and 3 and WebGL2 all read. They translate the
-// desktop ones in opengl (overlay_shaders.go, scene_shaders.go): the overlay exactly, the scene
-// in its simplest form (sun and sky light, textures, fog, translucent water; no shadows, waves or
-// wind). Attributes get their indices from the program (attributeNames), since GLSL ES 1.00 has
+// The shaders are GLSL ES 1.00, which OpenGL ES 2 and 3 and WebGL2 all read; the desktop's OpenGL
+// reads the overlay's too, rewritten as GLSL 4.10 when they are compiled (opengl's
+// desktopShaderSource). The scene's translate opengl's scene_shaders.go in its simplest form
+// (sun and sky light, textures, fog, translucent water; no shadows, waves or wind). Attributes get their indices from the program (attributeNames), since GLSL ES 1.00 has
 // no layout qualifiers.
+
+// glslVersion opens every shader: GLSL ES 1.00.
+const glslVersion = "#version 100"
+
+// linearOutputDefinition, put after a shader's version line, compiles its LINEAR_OUTPUT parts: the
+// quads' colours raised to the gamma, for a target that encodes sRGB itself. A screen's program
+// leaves them out rather than skipping them at a uniform's branch, which a processor-drawn
+// OpenGL (llvmpipe) pays for at every pixel all the same: a quarter of a flat frame.
+const linearOutputDefinition = "\n#define LINEAR_OUTPUT"
 
 // The attributes both programs read, by index.
 var (
@@ -68,7 +77,9 @@ uniform sampler2D atlas;
 uniform sampler2D pictures;
 uniform sampler2D blurred;
 uniform vec2 frameSize; // the screen's size: screenSize is highp to the vertex stage, so not shared
-uniform float colorExponent; // 1 for a screen; the gamma to turn the colours linear (FlatRenderer.LinearOutput)
+#ifdef LINEAR_OUTPUT
+uniform float colorExponent; // the gamma that turns the colours linear (FlatRenderer.LinearOutput)
+#endif
 
 void main() {
     float coverage = texture2D(atlas, atlasCoordinate).r;
@@ -84,7 +95,9 @@ void main() {
         }
         painted *= texture2D(pictures, read);
     }
+#ifdef LINEAR_OUTPUT
     painted.rgb = pow(max(painted.rgb, vec3(0.0)), vec3(colorExponent));
+#endif
     if (backdrop > 0.5) {
         painted = vec4(texture2D(blurred, gl_FragCoord.xy / frameSize).rgb, 1.0);
     }
@@ -245,8 +258,7 @@ void main() {
 // lightAttributes are what the lights' program reads, by index.
 var lightAttributes = []string{"screenPosition", "cornerPosition", "lightColor", "picturePosition", "innerShare"}
 
-// lightVertexShader places a light's square, given in screen pixels from the top-left corner, as
-// opengl's lightVertexShader does.
+// lightVertexShader places a light's square, given in screen pixels from the top-left corner.
 const lightVertexShader = `#version 100
 attribute vec2 screenPosition;
 attribute vec2 cornerPosition;
@@ -270,7 +282,7 @@ void main() {
 }
 `
 
-// lightFragmentShader is how much light a light adds, at half, as opengl's lightFragmentShader.
+// lightFragmentShader is how much light a light adds, at half.
 const lightFragmentShader = `#version 100
 precision mediump float;
 varying vec2 offset;
