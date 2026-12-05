@@ -130,15 +130,11 @@ func (store *textureStore) upload(texture *scene.Texture, old *surfaceTexture) *
 		return nil
 	}
 	store.encoded = encodeTexture(store.encoded, pixels, format)
-	sharp := 0
-	if texture.Sharp {
-		sharp = 1
-	}
 	wrap := texture.Wrap
 	if wrap < scene.Repeat || wrap > scene.Mirror {
 		wrap = scene.Repeat
 	}
-	C.fillSurfaceTexture(made, unsafe.Pointer(&store.encoded[0]), C.int(wrap), C.int(sharp))
+	C.fillSurfaceTexture(made, unsafe.Pointer(&store.encoded[0]), C.int(wrap), C.int(boolToInt(texture.Sharp)))
 	kept := &surfaceTexture{texture: made, version: texture.Picture.Version(), asked: texture.Format, wrap: texture.Wrap, sharp: texture.Sharp}
 	store.byPicture[texture.Picture.ID()] = kept
 	return kept

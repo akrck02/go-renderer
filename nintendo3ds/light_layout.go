@@ -60,7 +60,7 @@ func discFor(inner float32) int {
 // high when the two meet.
 func smoothStep(low, high, value float64) float64 {
 	if high <= low {
-		return float64(boolToNumber(value >= high))
+		return float64(boolToInt(value >= high))
 	}
 	share := min(max((value-low)/(high-low), 0), 1)
 	return share * share * (3 - 2*share)
@@ -157,8 +157,8 @@ func Orthographic(left, right, bottom, top, near, far float32) graphics.Matrix {
 	return matrix
 }
 
-// boolToNumber is 1 for true and 0 for false.
-func boolToNumber(flag bool) int {
+// boolToInt is 1 for true and 0 for false, as C wants a flag.
+func boolToInt(flag bool) int {
 	if flag {
 		return 1
 	}

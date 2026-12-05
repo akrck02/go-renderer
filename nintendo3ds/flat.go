@@ -277,14 +277,6 @@ func anySharp(quads []overlay.Quad) bool {
 	return false
 }
 
-// boolToInt is 1 for true and 0 for false, as C wants a flag.
-func boolToInt(flag bool) int {
-	if flag {
-		return 1
-	}
-	return 0
-}
-
 // linearBuffer is linear memory the GPU reads vertices from, kept and grown from frame to frame.
 type linearBuffer struct {
 	data     unsafe.Pointer
@@ -519,7 +511,7 @@ func quickFingerprint(list *draw2d.List) uint64 {
 	hash := uint64(14695981039346656037)
 	for index := range list.Commands {
 		command := &list.Commands[index]
-		hash = mixed(hash, uint32(command.Kind)|uint32(command.Layer)<<8|uint32(command.Weight)<<16|uint32(boolBit(command.HasClip))<<24)
+		hash = mixed(hash, uint32(command.Kind)|uint32(command.Layer)<<8|uint32(command.Weight)<<16|uint32(boolToInt(command.HasClip))<<24)
 		for _, value := range [...]float32{
 			command.Area.X, command.Area.Y, command.Area.Width, command.Area.Height,
 			command.Clip.X, command.Clip.Y, command.Clip.Width, command.Clip.Height,
@@ -544,11 +536,4 @@ func quickFingerprint(list *draw2d.List) uint64 {
 // mixed is a hash with a value mixed in, FNV-1a style a word at a time.
 func mixed(hash uint64, value uint32) uint64 {
 	return (hash ^ uint64(value)) * 1099511628211
-}
-
-func boolBit(value bool) int {
-	if value {
-		return 1
-	}
-	return 0
 }

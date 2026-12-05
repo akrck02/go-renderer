@@ -29,8 +29,6 @@ func (bounds *box) merge(other box) {
 	bounds.include(other.maximum)
 }
 
-func (bounds box) isEmpty() bool { return bounds.minimum[0] > bounds.maximum[0] }
-
 // corners returns the eight corners of the box.
 func (bounds box) corners() [8]graphics.Vector {
 	var corners [8]graphics.Vector
