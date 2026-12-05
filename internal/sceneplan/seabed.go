@@ -36,6 +36,7 @@ type seabedPlanner struct {
 // whenever one changes, would cost a scene of moving meshes most of a frame on a slow processor.
 func (seabed *seabedPlanner) planFor(world *scene.Scene, commands []Command, boxes *meshBoxes) SeabedPlan {
 	if world.Environment.Water == nil {
+		seabed.forget()
 		return SeabedPlan{}
 	}
 	casters := seabed.casters(commands)
@@ -51,6 +52,18 @@ func (seabed *seabedPlanner) planFor(world *scene.Scene, commands []Command, box
 	plan := seabed.plan
 	plan.Redraw, plan.Casters = true, casters
 	return plan
+}
+
+// forget lets go of the last scene with water, once a scene without it is planned: nothing else
+// would refill or clear the lists, and the scene itself, kept to tell when to fit again.
+func (seabed *seabedPlanner) forget() {
+	if seabed.world == nil {
+		return
+	}
+	clear(seabed.ground)
+	clear(seabed.opaque)
+	seabed.world, seabed.plan = nil, SeabedPlan{}
+	seabed.ground, seabed.opaque = seabed.ground[:0], seabed.opaque[:0]
 }
 
 // casters returns the walkable ground, or every opaque lit mesh when nothing is marked as ground,

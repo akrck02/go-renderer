@@ -33,6 +33,12 @@ func (batch *MergedBatch) MergedFor(mesh *scene.Mesh, count int) *scene.Mesh {
 	return batch.merged
 }
 
+// forgetMesh lets go of the mesh the batch was merged from, keeping its buffers for the next one:
+// a batch kept spare after a sweep must not keep the swept group's mesh alive.
+func (batch *MergedBatch) forgetMesh() {
+	batch.mesh, batch.stale = nil, true
+}
+
 // MergeInstances fills into with count copies of mesh, each placed by its instance's matrix,
 // its normals turned with it and its colours tinted by the instance's colour.
 func MergeInstances(into, mesh *scene.Mesh, packed []float32, count int) {

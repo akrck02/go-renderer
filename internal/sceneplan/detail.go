@@ -185,7 +185,11 @@ func (selection *instanceSelection) forgetCells() {
 func (selection *instanceSelection) forgetBatchMeshes() {
 	selection.forgetCells()
 	for level := range selection.batches {
-		selection.batches[level].Mesh, selection.batches[level].Count = nil, 0
+		batch := &selection.batches[level]
+		batch.Mesh, batch.Count = nil, 0
+		if merged, isMerged := batch.Handle.(*MergedBatch); isMerged {
+			merged.forgetMesh()
+		}
 	}
 }
 

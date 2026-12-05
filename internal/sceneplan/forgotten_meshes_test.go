@@ -165,7 +165,6 @@ func planAndMerge(planner *Planner, world *scene.Scene) []Batch {
 // The spare selections a sweep keeps for their handles must not keep the swept group's mesh: on
 // the backends that merge instances (OpenGL ES 2, the 3DS), the handle is a MergedBatch.
 func TestASweptMergedGroupLetsItsMeshGo(test *testing.T) {
-	test.Skip("hunter: keepSpareSelections clears Batch.Mesh but not the MergedBatch behind the handle, whose mesh field (and merged copy of every instance) still holds the swept group's mesh, for as long as no new group takes the spare (severity 2)")
 	planner := NewPlanner(MergingStore{})
 	mesh := litTriangle()
 	world := scene.New()
@@ -221,7 +220,6 @@ func TestASpareSelectionServesAGroupWithMoreLevels(test *testing.T) {
 // Leaving a scene with water for one without (a harbour, then a desert) must let the first go too:
 // with no water the seabed is not planned, so nothing refills or clears what it kept.
 func TestAWateredSceneLeftForADryOneIsLetGo(test *testing.T) {
-	test.Skip("hunter: planFor returns before casters when the scene has no water, so the seabed's ground and opaque lists (and its world field, the whole scene) keep the last watered scene's nodes and meshes alive for as long as the planner draws dry scenes (severity 2)")
 	planner := NewPlanner(MergingStore{})
 	watered := scene.New()
 	watered.Environment.Water = &scene.Water{Size: 100}
