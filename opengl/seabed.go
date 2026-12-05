@@ -85,8 +85,21 @@ func drawWholeMesh(program *shaderProgram, command sceneplan.Command) {
 	program.setFloat("sway", command.Material.Sway)
 	buffers := uploadMesh(command.Node.Mesh)
 	if command.Node.Instances != nil {
-		drawInstanced(program, buffers, uploadInstances(command.Node.Instances, buffers))
+		drawInstanced(program, wholeInstances(command.Node.Instances, buffers), len(command.Node.Instances.Transforms))
 		return
 	}
 	drawSingle(program, buffers)
+}
+
+// wholeInstances is every instance of a set in one batch, kept in Instances.GPU and filled again
+// on every call: the map is drawn again only when its ground changed. It leaves Instances.Dirty
+// to the planner, whose grid of the instances must see the change too.
+func wholeInstances(instances *scene.Instances, mesh *meshBuffers) *instanceBatch {
+	batch, _ := instances.GPU.(*instanceBatch)
+	if batch == nil || batch.mesh != mesh {
+		batch = newInstanceBatch(mesh)
+		instances.GPU = batch
+	}
+	fillInstanceBuffer(batch.instanceBuffer, sceneplan.PackInstances(instances))
+	return batch
 }

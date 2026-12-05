@@ -38,7 +38,7 @@ func (renderer *SceneRenderer) drawVisibleInstances(program *shaderProgram, comm
 		if which == sceneplan.MainPass {
 			buffers.ensureUVs(batch.Mesh, command.Material)
 		}
-		drawInstanced(program, buffers.mesh, &instanceBuffers{vertexArray: buffers.vertexArray, instanceCount: int32(batch.Count)})
+		drawInstanced(program, buffers, batch.Count)
 		renderer.planner.Count(which, batch.Mesh, batch.Count)
 	}
 }

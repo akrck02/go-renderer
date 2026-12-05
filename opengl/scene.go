@@ -66,12 +66,6 @@ type meshBuffers struct {
 	indexed                                bool
 }
 
-type instanceBuffers struct {
-	vertexArray, instanceBuffer uint32
-	instanceCount               int32
-	mesh                        *meshBuffers
-}
-
 const bytesPerFloat = 4
 
 // firstFloat points GL at a slice's first value, or at nothing for an empty slice. gl.Ptr does
@@ -369,13 +363,13 @@ func drawSingle(program *shaderProgram, buffers *meshBuffers) {
 	}
 }
 
-func drawInstanced(program *shaderProgram, buffers *meshBuffers, instances *instanceBuffers) {
+func drawInstanced(program *shaderProgram, batch *instanceBatch, count int) {
 	program.setInteger("instanced", 1)
-	gl.BindVertexArray(instances.vertexArray)
-	if buffers.indexed {
-		gl.DrawElementsInstanced(gl.TRIANGLES, buffers.elementCount, gl.UNSIGNED_INT, unsafe.Pointer(nil), instances.instanceCount)
+	gl.BindVertexArray(batch.vertexArray)
+	if batch.mesh.indexed {
+		gl.DrawElementsInstanced(gl.TRIANGLES, batch.mesh.elementCount, gl.UNSIGNED_INT, unsafe.Pointer(nil), int32(count))
 	} else {
-		gl.DrawArraysInstanced(gl.TRIANGLES, 0, buffers.elementCount, instances.instanceCount)
+		gl.DrawArraysInstanced(gl.TRIANGLES, 0, batch.mesh.elementCount, int32(count))
 	}
 }
 
@@ -471,32 +465,6 @@ func fillIndexBuffer(buffers *meshBuffers, mesh *scene.Mesh) {
 	gl.BindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.indexBuffer)
 	gl.BufferData(gl.ELEMENT_ARRAY_BUFFER, len(mesh.Indices)*4, gl.Ptr(mesh.Indices), gl.STATIC_DRAW)
 	buffers.elementCount = int32(len(mesh.Indices))
-}
-
-// uploadInstances returns the GPU buffers of an instance set; each set has its own vertex array
-// that reuses the mesh buffers, so one mesh can be instanced by several nodes.
-func uploadInstances(instances *scene.Instances, mesh *meshBuffers) *instanceBuffers {
-	buffers, _ := instances.GPU.(*instanceBuffers)
-	if buffers != nil && !instances.Dirty && buffers.mesh == mesh {
-		return buffers
-	}
-	if buffers == nil {
-		buffers = &instanceBuffers{}
-		gl.GenVertexArrays(1, &buffers.vertexArray)
-		gl.GenBuffers(1, &buffers.instanceBuffer)
-	}
-	buffers.mesh, buffers.instanceCount = mesh, int32(len(instances.Transforms))
-	gl.BindVertexArray(buffers.vertexArray)
-	gl.BindBuffer(gl.ARRAY_BUFFER, mesh.vertexBuffer)
-	describeVertexLayout()
-	if mesh.indexed {
-		gl.BindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.indexBuffer)
-	}
-	fillInstanceBuffer(buffers.instanceBuffer, sceneplan.PackInstances(instances))
-	describeInstanceLayout()
-	gl.BindVertexArray(0)
-	instances.GPU, instances.Dirty = buffers, false
-	return buffers
 }
 
 func fillInstanceBuffer(buffer uint32, data []float32) {
