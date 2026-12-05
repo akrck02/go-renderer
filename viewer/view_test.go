@@ -68,7 +68,6 @@ func TestAnHourLongStepWithKeysHeldKeepsTheCameraFinite(test *testing.T) {
 }
 
 func TestAnEmptySceneOpensWithAFiniteCamera(test *testing.T) {
-	test.Skip("hunter: an empty scene's bounds are +Inf to -Inf, so newViewer's centre is NaN and so is every camera (severity 2)")
 	position, target := cameraAfter(test, scene.New(), 1.0/60)
 	if !isFinite(position) || !isFinite(target) {
 		test.Fatalf("the camera is at %v looking at %v", position, target)

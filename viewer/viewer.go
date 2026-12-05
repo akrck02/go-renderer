@@ -185,6 +185,9 @@ func newApplication(session *viewer, options Options, title string) *window.Appl
 
 func newViewer(world *scene.Scene, startWalking bool) *viewer {
 	minimum, maximum := world.Bounds()
+	if minimum[0] > maximum[0] { // an empty scene has no bounds: look at the origin
+		minimum, maximum = graphics.Vector{}, graphics.Vector{}
+	}
 	size := float32(math.Max(float64(maximum[0]-minimum[0]), float64(maximum[2]-minimum[2])))
 	if size <= 0 || math.IsInf(float64(size), 0) {
 		size = 10
