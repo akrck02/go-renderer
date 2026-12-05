@@ -59,7 +59,7 @@ func (walk *Walk) turnWithArrows(state *input.State, seconds float64) {
 	walk.Yaw += keyAxis(state, input.KeyLeft, input.KeyRight) * 1.6 * seconds
 }
 
-// movementIntent is the forward and sideways movement the held keys ask for, at most one long.
+// movementIntent is the forward and sideways movement the held keys ask for, -1, 0 or 1 each.
 func movementIntent(state *input.State) (forward, sideways float32) {
 	if state.Down(input.KeyW) || state.Down(input.KeyUp) {
 		forward++
@@ -67,11 +67,7 @@ func movementIntent(state *input.State) (forward, sideways float32) {
 	if state.Down(input.KeyS) || state.Down(input.KeyDown) {
 		forward--
 	}
-	sideways = float32(keyAxis(state, input.KeyA, input.KeyD))
-	if forward != 0 && sideways != 0 { // diagonally, no faster than straight ahead
-		forward, sideways = forward*math.Sqrt2/2, sideways*math.Sqrt2/2
-	}
-	return forward, sideways
+	return forward, float32(keyAxis(state, input.KeyA, input.KeyD))
 }
 
 func (walk *Walk) move(state *input.State, seconds float64) {
@@ -101,8 +97,13 @@ func (walk *Walk) Turn(deltaX, deltaY float64) {
 	walk.Pitch = clamp(walk.Pitch-deltaY*walk.LookSpeed, -1.3, 1.3)
 }
 
-// step moves by a distance along forward and sideways amounts, unless the way is blocked.
+// step moves by a distance along forward and sideways amounts, unless the way is blocked. Amounts
+// longer than one together, keys held or a stick pushed into a corner, are shortened to one, so
+// walking diagonally is no faster than straight ahead.
 func (walk *Walk) step(forward, sideways, distance float32) {
+	if length := float32(math.Hypot(float64(forward), float64(sideways))); length > 1 {
+		forward, sideways = forward/length, sideways/length
+	}
 	sineYaw, cosineYaw := float32(math.Sin(walk.Yaw)), float32(math.Cos(walk.Yaw))
 	nextX := walk.X + (sineYaw*forward+cosineYaw*sideways)*distance
 	nextZ := walk.Z + (-cosineYaw*forward+sineYaw*sideways)*distance

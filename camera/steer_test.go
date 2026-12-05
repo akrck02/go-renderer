@@ -18,7 +18,6 @@ func TestAStickAtHalfTiltWalksAtHalfSpeed(test *testing.T) {
 }
 
 func TestAStickInItsCornerIsNoFasterThanStraightAhead(test *testing.T) {
-	test.Skip("hunter: Steer(1, 1), a square stick pushed into its corner, walks √2 times Speed; the keys were limited to one, the stick was not (severity 2)")
 	if walked := steeredOneSecond(1, 1); walked > 1+1e-5 {
 		test.Fatalf("walked %v in a second at 1 unit a second", walked)
 	}
