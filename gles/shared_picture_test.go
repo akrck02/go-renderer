@@ -11,7 +11,6 @@ import (
 // texture whose sampling is set again at every switch: a frame that only draws must not make its
 // smaller copies again, nor set its sampling, as the store promises.
 func TestAPictureDrawnSmoothAndSharpIsNotResampledEveryFrame(test *testing.T) {
-	test.Skip("hunter: the texture store keys textures by picture alone, so a picture drawn smooth and sharp in one frame is re-sampled at each switch: every frame that only draws calls GenerateMipmap and sets its filters again (severity 2)")
 	fake, renderer, lens := newTexturedScene(test)
 	picture := draw2d.NewBlankImage(16, 16)
 	world := scene.New()

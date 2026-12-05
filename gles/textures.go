@@ -10,35 +10,47 @@ import (
 // surfaceTextureUnit is the texture unit of the texture a draw lays over its surface.
 const surfaceTextureUnit = 4
 
-// textureStore keeps the scene's textures on the GPU, by picture: one upload for any number of
-// meshes, and again only after the picture changed. It binds a texture only when the draw before
-// had another. It belongs to one renderer, so a graphics context made again (a phone's
-// application back from the background) starts with an empty store.
+// textureStore keeps the scene's textures on the GPU, by picture and sampling: one upload for any
+// number of meshes, and again only after the picture changed. OpenGL ES 2 keeps the sampling in
+// the texture, so a picture drawn two ways (smooth on one mesh, sharp on another) is two textures,
+// each sampled once: a frame that only draws sets nothing again. It binds a texture only when the
+// draw before had another. It belongs to one renderer, so a graphics context made again (a
+// phone's application back from the background) starts with an empty store.
 type textureStore struct {
-	functions Functions
-	byPicture map[uint64]*uploadedTexture
-	bound     uint64 // the picture bound now, 0 = none since the frame began
-	uploads   int    // pictures uploaded so far, which tests count
-	packed    []byte // a picture's rows packed together, for pictures whose rows are not
+	functions  Functions
+	bySampling map[textureKey]*uploadedTexture
+	bound      textureKey // the texture bound now; the zero key, none since the frame began
+	uploads    int        // pictures uploaded so far, which tests count
+	packed     []byte     // a picture's rows packed together, for pictures whose rows are not
 }
 
-// uploadedTexture is a picture on the GPU: which version of it, and how it is sampled.
-type uploadedTexture struct {
-	handle  Texture
-	filled  bool // its pixels were uploaded once
-	version uint64
+// textureKey names a texture on the GPU: a picture, and how it is sampled.
+type textureKey struct {
+	picture uint64
 	wrap    scene.Wrap
 	sharp   bool
 }
 
+// keyOf is the key of the texture a scene texture is drawn with.
+func keyOf(texture *scene.Texture) textureKey {
+	return textureKey{picture: texture.Picture.ID(), wrap: texture.Wrap, sharp: texture.Sharp}
+}
+
+// uploadedTexture is a picture on the GPU, sampled one way, and which version of it.
+type uploadedTexture struct {
+	handle  Texture
+	filled  bool // its pixels were uploaded once
+	version uint64
+}
+
 func newTextureStore(functions Functions) *textureStore {
-	return &textureStore{functions: functions, byPicture: map[uint64]*uploadedTexture{}}
+	return &textureStore{functions: functions, bySampling: map[textureKey]*uploadedTexture{}}
 }
 
 // beginFrame forgets what was bound: other passes may have used the unit since the last frame.
 func (store *textureStore) beginFrame(program *program) {
 	program.setInteger("surfaceTexture", surfaceTextureUnit)
-	store.bound = 0
+	store.bound = textureKey{}
 }
 
 // setTexture tells the scene program whether a draw is textured, and how; it binds the texture.
@@ -55,10 +67,10 @@ func (store *textureStore) setTexture(program *program, material *scene.Material
 
 // bind makes a texture the one draws read, uploading it first when new or changed.
 func (store *textureStore) bind(texture *scene.Texture) {
-	picture := texture.Picture
-	uploaded := store.byPicture[picture.ID()]
-	current := uploaded != nil && uploaded.version == picture.Version() && uploaded.wrap == texture.Wrap && uploaded.sharp == texture.Sharp
-	if current && store.bound == picture.ID() {
+	key := keyOf(texture)
+	uploaded := store.bySampling[key]
+	current := uploaded != nil && uploaded.version == texture.Picture.Version()
+	if current && store.bound == key {
 		return
 	}
 	functions := store.functions
@@ -68,7 +80,7 @@ func (store *textureStore) bind(texture *scene.Texture) {
 	}
 	functions.BindTexture(Texture2D, uploaded.handle)
 	functions.SelectTextureUnit(TextureUnit0)
-	store.bound = picture.ID()
+	store.bound = key
 }
 
 // upload sends a texture's pixels (when new or changed) and its sampling to the GPU, into the
@@ -77,7 +89,7 @@ func (store *textureStore) upload(texture *scene.Texture, uploaded *uploadedText
 	functions, picture := store.functions, texture.Picture
 	if uploaded == nil {
 		uploaded = &uploadedTexture{handle: functions.CreateTexture()}
-		store.byPicture[picture.ID()] = uploaded
+		store.bySampling[keyOf(texture)] = uploaded
 	}
 	functions.BindTexture(Texture2D, uploaded.handle)
 	if !uploaded.filled || uploaded.version != picture.Version() {
@@ -87,7 +99,7 @@ func (store *textureStore) upload(texture *scene.Texture, uploaded *uploadedText
 		store.uploads++
 	}
 	setSampling(functions, texture)
-	uploaded.filled, uploaded.version, uploaded.wrap, uploaded.sharp = true, picture.Version(), texture.Wrap, texture.Sharp
+	uploaded.filled, uploaded.version = true, picture.Version()
 	return uploaded
 }
 
