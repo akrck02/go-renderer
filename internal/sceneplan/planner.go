@@ -91,7 +91,7 @@ func (planner *Planner) Plan(world *scene.Scene, camera camera.Lens, width, heig
 func (planner *Planner) planShadows(world *scene.Scene, camera camera.Lens, frame Frame, settings ShadowSettings) ShadowPlan {
 	planner.measureScene(world)
 	verticalScale := world.Environment.EffectiveVerticalScale()
-	extent := settings.extent(camera, planner.sceneSize)
+	extent := shadowExtent(camera, planner.sceneSize)
 	depthRange := extent*2 + planner.sceneHeight*verticalScale*2
 	region := fitShadowRegion(frame.Light.LightDirection, shadowCenter(camera, extent), extent, depthRange, settings.EffectiveResolution())
 	view := frame.View

@@ -13,11 +13,8 @@ import (
 // distance between the camera and its target, so a far view shadows the whole scene coarsely and
 // a close (or walking) view gets sharp shadows nearby.
 type ShadowSettings struct {
-	Enabled                 bool
-	Resolution              int32   // texels per side of the shadow map (0 = 4096)
-	MinimumExtent           float32 // smallest half-size of the region in world units (0 = 1% of the scene)
-	MaximumExtent           float32 // largest half-size (0 = the whole scene)
-	ExtentPerCameraDistance float32 // half-size per unit of camera distance (0 = 1.2)
+	Enabled    bool
+	Resolution int32 // texels per side of the shadow map (0 = 4096)
 }
 
 // DefaultShadowSettings returns enabled shadows with automatic sizes.
@@ -31,26 +28,23 @@ func (settings ShadowSettings) EffectiveResolution() int32 {
 	return settings.Resolution
 }
 
-// extent returns the half-size of the shadowed region for this camera and scene size.
-func (settings ShadowSettings) extent(camera camera.Lens, sceneSize float32) float32 {
-	perDistance := settings.ExtentPerCameraDistance
-	if perDistance <= 0 {
-		perDistance = 1.2
-	}
-	minimum, maximum := settings.MinimumExtent, settings.MaximumExtent
-	if minimum <= 0 {
-		minimum = sceneSize * 0.01
-	}
-	if maximum <= 0 {
-		maximum = sceneSize * 0.75
-	}
-	reach := distance(camera.Position, camera.Target) * perDistance
+// The shadowed region's half-size follows the camera's distance to its target, between a share of
+// the scene's size at the smallest and at the largest.
+const (
+	shadowReachPerCameraDistance = 1.2
+	smallestShadowShareOfScene   = 0.01
+	largestShadowShareOfScene    = 0.75
+)
+
+// shadowExtent returns the half-size of the shadowed region for this camera and scene size.
+func shadowExtent(camera camera.Lens, sceneSize float32) float32 {
+	reach := distance(camera.Position, camera.Target) * shadowReachPerCameraDistance
 	if camera.IsOrthographic() {
 		// without perspective the camera stands far away whatever it shows: what counts is the
 		// ground on screen, about this wide on a wide window
 		reach = camera.OrthographicHeight * orthographicShadowReach
 	}
-	return clampFloat(reach, minimum, float32(math.Max(float64(minimum), float64(maximum))))
+	return clampFloat(reach, sceneSize*smallestShadowShareOfScene, sceneSize*largestShadowShareOfScene)
 }
 
 // orthographicShadowReach is the half-size of the shadow box, as a share of the height an
