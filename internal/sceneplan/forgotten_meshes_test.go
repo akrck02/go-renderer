@@ -101,3 +101,46 @@ func TestTheMeshesOfALargerSceneLeftBehindAreLetGo(test *testing.T) {
 	}
 	runtime.KeepAlive(planner)
 }
+
+// A group of instances that leaves the frame long enough to be swept (the camera turned away for
+// a couple of seconds) and comes back must not cost the backend new buffers each time: the store
+// has no way to free the ones the sweep dropped, so they would stay on the GPU for good.
+func TestAGroupBackAfterASweepGetsNoNewBuffersTheOldOnesAreLost(test *testing.T) {
+	test.Skip("hunter: the sweep drops an unseen group's instance grid with its batch handles, and BatchStore has no release, so OpenGL's vertex arrays and instance buffers (and Metal's buffers) of a group out of view for two seconds are never freed; each return makes new ones (severity 2)")
+	instances := inFrontOfTheCamera()
+	node := &scene.Node{Transform: graphics.Identity(), Mesh: cube(2), Instances: instances}
+	world := scene.New()
+	store := &handleStore{}
+	planner := NewPlanner(store)
+	const returns = 5
+	const framesAway = 3 * framesBetweenSweeps
+	for range returns {
+		world.Nodes = []*scene.Node{node}
+		planAndDraw(planner, world)
+		world.Nodes = nil
+		for range framesAway {
+			planAndDraw(planner, world)
+		}
+	}
+	if store.made != 1 {
+		test.Fatalf("a group shown %d times made %d batch handles and none were freed; want 1 reused", returns, store.made)
+	}
+}
+
+// A mesh drawn every other frame is asked for in every generation, so it is never measured again.
+func TestAMeshDrawnEveryOtherFrameKeepsItsBox(test *testing.T) {
+	mesh := litTriangle()
+	world := scene.New()
+	planner := NewPlanner(MergingStore{})
+	node := &scene.Node{Transform: graphics.Identity(), Mesh: mesh}
+	for frame := range 4 * framesBetweenSweeps {
+		world.Nodes = nil
+		if frame%2 == 0 {
+			world.Nodes = []*scene.Node{node}
+		}
+		planAndDraw(planner, world)
+		if _, found := planner.meshBoxes.boxes[mesh]; frame > 0 && !found {
+			test.Fatalf("frame %d: the box of a mesh drawn every other frame was forgotten", frame)
+		}
+	}
+}
