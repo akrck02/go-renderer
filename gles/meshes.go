@@ -93,6 +93,9 @@ func (renderer *SceneRenderer) drawMesh(mesh *scene.Mesh, material *scene.Materi
 // Dirty; its UVs go too when it has them or is drawn with a texture.
 func (store *meshStore) upload(mesh *scene.Mesh, material *scene.Material) *meshBuffers {
 	contexts := contextsOf(mesh)
+	if len(*contexts) > 1 {
+		contexts.dropGone() // a renderer replaced before a collection leaves its buffers here
+	}
 	buffers := contexts.of(store.self)
 	if buffers != nil && !buffers.stale {
 		if !buffers.hasUVs && sceneplan.IsTextured(material) {
@@ -147,8 +150,14 @@ func (contexts meshOnContexts) of(owner weak.Pointer[meshStore]) *meshBuffers {
 
 // add keeps a store's new buffers, dropping those of stores that are gone.
 func (contexts *meshOnContexts) add(buffers *meshBuffers) {
-	*contexts = slices.DeleteFunc(*contexts, func(kept *meshBuffers) bool { return kept.owner.Value() == nil })
+	contexts.dropGone()
 	*contexts = append(*contexts, buffers)
+}
+
+// dropGone forgets the buffers of stores that are gone, in place: it allocates nothing, so it
+// can run on every draw of a mesh more than one context holds.
+func (contexts *meshOnContexts) dropGone() {
+	*contexts = slices.DeleteFunc(*contexts, func(kept *meshBuffers) bool { return kept.owner.Value() == nil })
 }
 
 // fitIndices cuts a mesh into pieces when the device cannot read indices that number all its

@@ -75,12 +75,10 @@ func TestAMeshChangedWhileARendererPausedIsSentAgainWhenItDraws(test *testing.T)
 }
 
 // A renderer made again after a lost context (Android's fresh frame) draws the mesh while the old
-// one is unreachable but not yet collected, as a program that replaces its renderer does: the old
-// buffers are then dropped by the next store that adds its own, which for this mesh is none until
-// the next lost context, so they stay, with each split piece's vertices, however many frames and
-// collections pass.
+// one is unreachable but not yet collected, as a program that replaces its renderer does: once
+// the old one is collected, the next draw of the mesh drops its buffers, so a phone that goes to
+// the background many times does not pile them up on every mesh.
 func TestAReplacedRenderersBuffersLeaveTheMeshOnceItIsCollected(test *testing.T) {
-	test.Skip("hunter: a renderer replaced before a collection leaves its buffers on every mesh until the next lost context (severity 1, regression round 50 / 52ca4c8)")
 	_, _, lens := newTexturedScene(test)
 	world, mesh := oneMeshScene()
 	old, _ := newCountedRenderer(test)
@@ -95,4 +93,25 @@ func TestAReplacedRenderersBuffersLeaveTheMeshOnceItIsCollected(test *testing.T)
 	if contexts := mesh.GPU.(*meshOnContexts); len(*contexts) != 1 {
 		test.Errorf("the mesh keeps buffers for %d contexts after the old renderer was collected, want 1", len(*contexts))
 	}
+}
+
+// Drawing a mesh that two live renderers share allocates nothing per frame: looking for buffers
+// of gone renderers on every draw is in place.
+func TestAMeshSharedByTwoRenderersIsDrawnWithoutAllocating(test *testing.T) {
+	_, _, lens := newTexturedScene(test)
+	world, _ := oneMeshScene()
+	first, err := NewSceneRenderer(quietRecorder{newRecorder()}, overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	second, err := NewSceneRenderer(quietRecorder{newRecorder()}, overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	first.Draw(world, lens, 640, 480)
+	second.Draw(world, lens, 640, 480)
+	if allocations := testing.AllocsPerRun(10, func() { second.Draw(world, lens, 640, 480) }); allocations != 0 {
+		test.Errorf("a frame of a shared mesh allocates %v times, want 0", allocations)
+	}
+	runtime.KeepAlive(first)
 }
