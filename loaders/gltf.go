@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 
 	"github.com/akrck02/go-renderer/failure"
@@ -111,6 +112,11 @@ const (
 	componentUInt     = 5125
 	componentFloat    = 5126
 )
+
+// maximumZeroElements is how many elements an accessor without a buffer view may hold: it reads
+// as zeros the file does not store, so its count alone would decide how much memory is taken.
+// 2²⁴ is more than any mesh the loader is for (float32 counts its vertices exactly that far).
+const maximumZeroElements = 1 << 24
 
 var componentsPerElement = map[string]int{"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 
@@ -276,6 +282,9 @@ func (file *gltfFile) findAccessor(accessorNumber int) (accessorBytes, error) {
 		return accessorBytes{}, failure.Wrap(InvalidGLTF, name+" has a negative count", nil)
 	}
 	if accessor.BufferView == nil {
+		if accessor.Count > maximumZeroElements {
+			return accessorBytes{}, failure.Wrap(InvalidGLTF, name+" asks for more zeros than the loader makes", nil)
+		}
 		return found, nil
 	}
 	data, err := file.bufferViewBytes(*accessor.BufferView)
@@ -394,7 +403,7 @@ func (file *gltfFile) buildScene() (*scene.Scene, error) {
 		return nil, err
 	}
 	file.attachDetailLevels(meshes)
-	rootNodes, sceneExtras := file.rootNodesAndExtras()
+	rootNodes, sceneExtras, holdsEveryNode := file.rootNodesAndExtras()
 	built := make([]bool, len(file.document.Nodes))
 	for _, nodeNumber := range rootNodes {
 		node, err := file.buildNode(nodeNumber, built, meshes)
@@ -402,6 +411,9 @@ func (file *gltfFile) buildScene() (*scene.Scene, error) {
 			return nil, err
 		}
 		result.Nodes = append(result.Nodes, node)
+	}
+	if holdsEveryNode && slices.Contains(built, false) {
+		return nil, failure.Wrap(InvalidGLTF, "nodes that are their own ancestors have no root", nil)
 	}
 	result.Tags = sceneExtras
 	readOverlay(result)
@@ -417,13 +429,15 @@ func (file *gltfFile) buildScene() (*scene.Scene, error) {
 	return result, nil
 }
 
-func (file *gltfFile) rootNodesAndExtras() ([]int, map[string]any) {
+// rootNodesAndExtras are the chosen scene's roots and extras. A file without one shows every
+// node, from its parentless nodes: holdsEveryNode says so, and that the tree must reach them all.
+func (file *gltfFile) rootNodesAndExtras() (roots []int, extras map[string]any, holdsEveryNode bool) {
 	document := file.document
-	if len(document.Scenes) > 0 && document.Scene < len(document.Scenes) {
+	if document.Scene >= 0 && document.Scene < len(document.Scenes) {
 		chosen := document.Scenes[document.Scene]
-		return chosen.Nodes, chosen.Extras
+		return chosen.Nodes, chosen.Extras, false
 	}
-	return parentlessNodes(document.Nodes), nil
+	return parentlessNodes(document.Nodes), nil, true
 }
 
 // parentlessNodes are the nodes no other node lists as a child: the roots of a file without scenes.
