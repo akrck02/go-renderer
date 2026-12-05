@@ -41,3 +41,30 @@ func TestAWalkerStaysPutWhereTheWayIsBlocked(test *testing.T) {
 		test.Fatalf("walked into a wall, to (%v, %v)", walk.X, walk.Z)
 	}
 }
+
+// A walker's eye stands on the ground as it is drawn, stretched by the vertical exaggeration.
+func TestAWalkerStandsOnTheExaggeratedGround(test *testing.T) {
+	walk := NewWalk(0, 0, 2, 1)
+	walk.Ground = func(x, z float32) (float32, bool) { return 10, true }
+	walk.VerticalScale = 3
+	lens := Lens{}
+	walk.Update(nil, 0, &lens)
+	if lens.Position[1] != 32 {
+		test.Errorf("the eye is at %v, want 32: ground 10 three times higher, and 2 above it", lens.Position[1])
+	}
+}
+
+// Looking with the mouse and with a finger (Turn) stop at the same height, short of straight up.
+func TestTheMouseAndAFingerLookNoFurtherUpThanTheLimit(test *testing.T) {
+	byFinger := NewWalk(0, 0, 1.7, 1)
+	byFinger.Turn(0, -1e6)
+	byMouse := NewWalk(0, 0, 1.7, 1)
+	state := input.NewState()
+	state.Feed().SetButton(input.MouseLeft, true)
+	state.Feed().MoveCursor(0, 0)
+	state.Feed().MoveCursor(0, -1e6)
+	byMouse.Update(state, 0, &Lens{})
+	if byFinger.Pitch != walkPitchLimitRadians || byMouse.Pitch != walkPitchLimitRadians {
+		test.Errorf("pitch by finger %v, by mouse %v; want both %v", byFinger.Pitch, byMouse.Pitch, walkPitchLimitRadians)
+	}
+}

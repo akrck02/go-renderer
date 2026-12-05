@@ -73,14 +73,24 @@ func targetOnGround(target graphics.Vector, limits [4]float32, ground GroundFunc
 		target[0] = max(limits[0], min(limits[1], target[0]))
 		target[2] = max(limits[2], min(limits[3], target[2]))
 	}
-	if ground == nil {
-		return target
-	}
-	if height, found := ground(target[0], target[2]); found {
-		target[1] = max(0, height*cmp.Or(verticalScale, 1))
+	if height, found := ground.scaledHeight(target[0], target[2], verticalScale); found {
+		target[1] = max(0, height)
 	}
 	return target
 }
+
+// scaledHeight is the ground's height at (x, z) stretched by the vertical scale (0 = 1), as the
+// ground is drawn; false where there is no ground, or no ground function at all.
+func (ground GroundFunc) scaledHeight(x, z, verticalScale float32) (float32, bool) {
+	if ground == nil {
+		return 0, false
+	}
+	height, found := ground(x, z)
+	return height * cmp.Or(verticalScale, 1), found
+}
+
+// arrowTurnRadiansPerSecond is how fast the left and right arrows turn the orbit and the walker.
+const arrowTurnRadiansPerSecond = 1.6
 
 // keyAxis reads two opposite keys as one axis: -1 while the first is held, 1 while the second is,
 // 0 while neither or both are.

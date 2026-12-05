@@ -1,7 +1,6 @@
 package camera
 
 import (
-	"cmp"
 	"math"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -114,7 +113,7 @@ func (orbit *Orbit) pan(deltaX, deltaY float64, windowHeight int) {
 }
 
 func (orbit *Orbit) applyKeyboard(state *input.State, seconds float64) {
-	angleStep := 1.6 * seconds
+	angleStep := arrowTurnRadiansPerSecond * seconds
 	orbit.Yaw -= keyAxis(state, input.KeyLeft, input.KeyRight) * angleStep
 	orbit.Pitch += keyAxis(state, input.KeyDown, input.KeyUp) * angleStep
 	orbit.Distance *= math.Exp(keyAxis(state, input.KeyPlus, input.KeyMinus) * 2 * seconds)
@@ -146,11 +145,8 @@ func (orbit *Orbit) cameraPositionAboveGround() graphics.Vector {
 		orbit.Target[2] + float32(orbit.Distance*cosinePitch*math.Cos(orbit.Yaw)),
 		1,
 	}
-	if orbit.Ground == nil {
-		return position
-	}
-	if height, found := orbit.Ground(position[0], position[2]); found {
-		lowest := height*cmp.Or(orbit.VerticalScale, 1) + orbit.GroundClearance
+	if height, found := orbit.Ground.scaledHeight(position[0], position[2], orbit.VerticalScale); found {
+		lowest := height + orbit.GroundClearance
 		position[1] = float32(math.Max(float64(position[1]), float64(lowest)))
 	}
 	return position

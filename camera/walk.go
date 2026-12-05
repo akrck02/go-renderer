@@ -1,7 +1,6 @@
 package camera
 
 import (
-	"cmp"
 	"math"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -23,6 +22,10 @@ type Walk struct {
 	Blocked       func(x, z float32) bool // optional: true where the walker cannot go (water, walls)
 	VerticalScale float32                 // 0 = 1
 }
+
+// walkPitchLimitRadians is how far the walker looks up or down: a little short of straight, where
+// the view's up would turn over.
+const walkPitchLimitRadians = 1.3
 
 // NewWalk returns a walker at (x, z) with defaults for the given eye height and walking speed.
 func NewWalk(x, z, eyeHeight, speed float32) *Walk {
@@ -52,12 +55,11 @@ func (walk *Walk) look(state *input.State) {
 	if !isLooking(state) {
 		return
 	}
-	walk.Yaw += state.CursorDeltaX * walk.LookSpeed
-	walk.Pitch = clamp(walk.Pitch-state.CursorDeltaY*walk.LookSpeed, -1.3, 1.3)
+	walk.Turn(state.CursorDeltaX, state.CursorDeltaY)
 }
 
 func (walk *Walk) turnWithArrows(state *input.State, seconds float64) {
-	walk.Yaw += keyAxis(state, input.KeyLeft, input.KeyRight) * 1.6 * seconds
+	walk.Yaw += keyAxis(state, input.KeyLeft, input.KeyRight) * arrowTurnRadiansPerSecond * seconds
 }
 
 // movementIntent is the forward and sideways movement the held keys ask for, -1, 0 or 1 each.
@@ -95,7 +97,7 @@ func (walk *Walk) Steer(forward, sideways float32, seconds float64) {
 // Turn looks around by a finger's movement, in layout pixels: right turns right, down looks down.
 func (walk *Walk) Turn(deltaX, deltaY float64) {
 	walk.Yaw += deltaX * walk.LookSpeed
-	walk.Pitch = clamp(walk.Pitch-deltaY*walk.LookSpeed, -1.3, 1.3)
+	walk.Pitch = clamp(walk.Pitch-deltaY*walk.LookSpeed, -walkPitchLimitRadians, walkPitchLimitRadians)
 }
 
 // step moves by a distance along forward and sideways amounts, unless the way is blocked. Amounts
@@ -115,15 +117,11 @@ func (walk *Walk) step(forward, sideways, distance float32) {
 
 // groundUnderFeet samples a small footprint so the eye never dips below a slope between samples.
 func (walk *Walk) groundUnderFeet() float32 {
-	if walk.Ground == nil {
-		return 0
-	}
-	scale := cmp.Or(walk.VerticalScale, 1)
 	radius := walk.EyeHeight * 0.8
 	highest := float32(0)
 	for _, offset := range [][2]float32{{0, 0}, {radius, 0}, {-radius, 0}, {0, radius}, {0, -radius}} {
-		if height, found := walk.Ground(walk.X+offset[0], walk.Z+offset[1]); found && height*scale > highest {
-			highest = height * scale
+		if height, found := walk.Ground.scaledHeight(walk.X+offset[0], walk.Z+offset[1], walk.VerticalScale); found && height > highest {
+			highest = height
 		}
 	}
 	return highest
