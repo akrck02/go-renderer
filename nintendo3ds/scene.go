@@ -139,20 +139,11 @@ type SceneRenderer struct {
 	texturePlacement int
 	textures         *textureStore
 	planner          *sceneplan.Planner
-	bakedMeshes      map[*scene.Mesh]*bakedMesh
-	shaded           map[*scene.Mesh]*shadedMesh
-	forests          map[*scene.Instances]*mergedForest
-	frames           int // frames drawn, to let go of meshes no longer drawn (forget)
-	// vertexScratch and indexScratch are reused by every bake and upload: their contents only
-	// matter until they are copied to linear memory.
-	vertexScratch   []float32
-	texturedScratch []float32 // vertexScratch with UVs, for textured bakes
-	indexScratch    []uint16
+	meshes           meshesOnGPU
 
 	// this frame's shading, and the shader its uniforms were last set for
 	shading        frameShading
 	light          lightKey
-	bakes          int           // meshes baked since the renderer was made (Bakes)
 	planTime       time.Duration // how long sceneplan took for the last frame (PlanTime)
 	bound          *Shader
 	frame          sceneplan.Frame
@@ -194,8 +185,7 @@ func NewSceneRenderer(screen *Screen) (*SceneRenderer, error) {
 	// slow full shader; without waves 32 × 32 is enough, fine near the camera for the fog.
 	planner.WaterGridDivisions = waterGridDivisions
 	renderer := &SceneRenderer{screen: screen, water: water, baked: baked, textured: textured, textures: newTextureStore(),
-		planner: planner, bakedMeshes: map[*scene.Mesh]*bakedMesh{}, shaded: map[*scene.Mesh]*shadedMesh{},
-		forests: map[*scene.Instances]*mergedForest{}}
+		planner: planner, meshes: newMeshesOnGPU()}
 	renderer.waterPlaces = waterLocations{
 		viewProjection: water.Uniform("viewProjection"), camera: water.Uniform("camera"),
 		sunDirection: water.Uniform("sunDirection"), sunColour: water.Uniform("sunColour"),
@@ -230,7 +220,7 @@ func (renderer *SceneRenderer) PlanTime() time.Duration {
 // Bakes is how many times a mesh's light has been worked out on the processor since the renderer
 // was made: when meshes are new, change, or the light changes.
 func (renderer *SceneRenderer) Bakes() int {
-	return renderer.bakes
+	return renderer.meshes.bakes
 }
 
 // Statistics are what the last frame drew; processorTime is how long the program took for it.
@@ -287,7 +277,7 @@ func (renderer *SceneRenderer) PaintOn(surface Surface, world *scene.Scene, came
 // planFrame starts a frame: it lets go of what is no longer drawn, plans the frame for a picture
 // of this size, timing it, and works out its shading.
 func (renderer *SceneRenderer) planFrame(world *scene.Scene, camera camera.Lens, width, height int) sceneplan.Frame {
-	renderer.nextFrame()
+	renderer.meshes.nextFrame()
 	planStart := time.Now()
 	frame := renderer.planner.Plan(world, camera, width, height, sceneplan.ShadowSettings{})
 	renderer.planTime = time.Since(planStart)
@@ -368,7 +358,7 @@ func (renderer *SceneRenderer) drawCommand(command sceneplan.Command, view scene
 		renderer.prepareBaked(command)
 	}
 	if command.Node.Instances != nil {
-		forest := renderer.wholeForest(command.Node)
+		forest := renderer.meshes.wholeForest(command.Node)
 		draw(command, forest)
 		renderer.planner.Count(sceneplan.MainPass, command.Node.Mesh, len(command.Node.Instances.Transforms))
 		return
@@ -379,38 +369,6 @@ func (renderer *SceneRenderer) drawCommand(command sceneplan.Command, view scene
 	}
 	draw(command, mesh)
 	renderer.planner.Count(sceneplan.MainPass, mesh, 0)
-}
-
-// wholeForest is all of a node's instances merged into one mesh, made again only when the
-// instances change. sceneplan's batches hold only the visible cells, at their level of detail, so
-// they change as the camera turns, and merging and baking a forest of 30 000 vertices again took
-// a quarter of a second on a New 3DS XL. The whole node at its finest level is a few thousand
-// triangles more for the GPU, which has room for them.
-func (renderer *SceneRenderer) wholeForest(node *scene.Node) *scene.Mesh {
-	instances := node.Instances
-	forest := renderer.forests[instances]
-	if forest != nil {
-		forest.lastDrawn = renderer.frames
-	}
-	if forest != nil && forest.source == node.Mesh && !instances.Dirty && len(instances.Changed) == 0 {
-		return forest.merged
-	}
-	if forest == nil {
-		forest = &mergedForest{merged: &scene.Mesh{Name: node.Mesh.Name + " (all instances)"}, lastDrawn: renderer.frames}
-		renderer.forests[instances] = forest
-	}
-	forest.source = node.Mesh
-	sceneplan.MergeInstances(forest.merged, node.Mesh, sceneplan.PackInstances(instances), len(instances.Transforms))
-	forest.merged.Dirty = true // bake and upload it again
-	instances.Dirty, instances.Changed = false, instances.Changed[:0]
-	return forest.merged
-}
-
-// mergedForest is a node's instances as one mesh.
-type mergedForest struct {
-	source    *scene.Mesh // the instanced mesh it was made from
-	merged    *scene.Mesh
-	lastDrawn int
 }
 
 // prepareBaked binds the baked shader a command needs, textured or not, and sets its placement,
@@ -450,7 +408,7 @@ func (renderer *SceneRenderer) prepareShaded(command sceneplan.Command) {
 }
 
 func (renderer *SceneRenderer) drawShaded(command sceneplan.Command, mesh *scene.Mesh) {
-	for _, piece := range renderer.uploadShaded(mesh).pieces {
+	for _, piece := range renderer.meshes.uploadShaded(mesh).pieces {
 		C.drawSceneElements(piece.vertices, piece.indices, C.int(piece.count))
 	}
 }
@@ -464,132 +422,13 @@ func (renderer *SceneRenderer) drawBaked(command sceneplan.Command, mesh *scene.
 		lamps:        lampKeyOf(command.Lights, renderer.frame.Lights, command.World),
 		textured:     sceneplan.IsTextured(command.Material),
 	}
-	for _, piece := range renderer.bakedFor(mesh, key, command.Material).pieces {
+	for _, piece := range renderer.meshes.bakedFor(mesh, key, command.Material).pieces {
 		if key.textured {
 			C.drawBakedTexturedElements(piece.vertices, piece.indices, C.int(piece.count))
 			continue
 		}
 		C.drawBakedElements(piece.vertices, piece.indices, C.int(piece.count))
 	}
-}
-
-// forgetAfter is how many frames a mesh stays on the GPU without being drawn: a program that
-// makes its scene again (a plan whose machines change colour) leaves its old meshes behind, and
-// their memory, in the Go heap and in linear memory, would never come back.
-const forgetAfter = 60
-
-// nextFrame counts a frame, and every forgetAfter frames lets go of the meshes not drawn since.
-func (renderer *SceneRenderer) nextFrame() {
-	renderer.frames++
-	if renderer.frames%forgetAfter != 0 {
-		return
-	}
-	stale := renderer.frames - forgetAfter
-	for mesh, baked := range renderer.bakedMeshes {
-		if baked.lastDrawn < stale {
-			for _, variant := range baked.variants {
-				variant.onGPU.free()
-			}
-			delete(renderer.bakedMeshes, mesh)
-		}
-	}
-	for mesh, shaded := range renderer.shaded {
-		if shaded.lastDrawn < stale {
-			shaded.onGPU.free()
-			delete(renderer.shaded, mesh)
-		}
-	}
-	for instances, forest := range renderer.forests {
-		if forest.lastDrawn < stale {
-			delete(renderer.forests, instances) // its merged mesh goes with bakedMeshes
-		}
-	}
-}
-
-// bakedMesh is a mesh's baked versions on the GPU: usually one, more when the mesh is drawn by
-// nodes turned differently or with different materials.
-type bakedMesh struct {
-	variants  []bakedVariant
-	lastDrawn int       // the frame it was last drawn in
-	uvs       []float32 // the UVs its textured bakes take (sceneplan.UVsToDraw), worked out once
-}
-
-// bakedFor returns the mesh baked for key, baking it when it is new, Dirty, or lit differently.
-func (renderer *SceneRenderer) bakedFor(mesh *scene.Mesh, key bakeKey, material *scene.Material) *meshOnGPU {
-	baked := renderer.bakedMeshes[mesh]
-	if baked == nil {
-		baked = &bakedMesh{}
-		renderer.bakedMeshes[mesh] = baked
-	}
-	baked.lastDrawn = renderer.frames
-	if mesh.Dirty {
-		for _, variant := range baked.variants {
-			variant.onGPU.free()
-		}
-		baked.variants, baked.uvs = baked.variants[:0], nil
-		mesh.Dirty = false
-	}
-	if key.textured && baked.uvs == nil {
-		baked.uvs = sceneplan.UVsToDraw(mesh, material)
-	}
-	for index := range baked.variants {
-		variant := &baked.variants[index]
-		if !variant.key.sameDraw(key) {
-			continue // a mesh drawn in two places under lamps is lit differently in each
-		}
-		if !variant.key.light.closeTo(key.light) || !variant.key.lamps.closeTo(key.lamps) {
-			variant.onGPU.free()
-			variant.onGPU = renderer.uploadBaked(mesh, key, baked.uvs)
-			variant.key = key
-		}
-		variant.lastUsed = renderer.frames
-		return variant.onGPU
-	}
-	onGPU := renderer.uploadBaked(mesh, key, baked.uvs)
-	fresh := bakedVariant{key: key, onGPU: onGPU, lastUsed: renderer.frames}
-	place := placeFor(baked.variants, key.lamps.count > 0)
-	if place < 0 {
-		baked.variants = append(baked.variants, fresh)
-		return onGPU
-	}
-	baked.variants[place].onGPU.free()
-	baked.variants[place] = fresh
-	return onGPU
-}
-
-// uploadBaked bakes a mesh's light and copies it to linear memory, through the renderer's own
-// buffers: a mesh baked again (its colours changed) makes no new garbage.
-func (renderer *SceneRenderer) uploadBaked(mesh *scene.Mesh, key bakeKey, uvs []float32) *meshOnGPU {
-	renderer.bakes++
-	renderer.vertexScratch = bakeVertices(renderer.vertexScratch, mesh, key)
-	if !key.textured {
-		return uploadPieces(renderer.vertexScratch, mesh.Indices, floatsPerBakedVertex, &renderer.indexScratch)
-	}
-	renderer.texturedScratch = withUVs(renderer.texturedScratch, renderer.vertexScratch, uvs)
-	return uploadPieces(renderer.texturedScratch, mesh.Indices, floatsPerTexturedBakedVertex, &renderer.indexScratch)
-}
-
-// shadedMesh is a mesh with its normals on the GPU, for the full shader.
-type shadedMesh struct {
-	onGPU     *meshOnGPU
-	lastDrawn int
-}
-
-// uploadShaded copies a mesh, with its normals, to linear memory for the full shader the first
-// time it is drawn, and again when it is Dirty.
-func (renderer *SceneRenderer) uploadShaded(mesh *scene.Mesh) *meshOnGPU {
-	shaded := renderer.shaded[mesh]
-	if shaded != nil && !mesh.Dirty {
-		shaded.lastDrawn = renderer.frames
-		return shaded.onGPU
-	}
-	if shaded != nil {
-		shaded.onGPU.free()
-	}
-	shaded = &shadedMesh{onGPU: uploadPieces(sceneplan.InterleaveVertices(mesh), mesh.Indices, sceneplan.FloatsPerVertex, &renderer.indexScratch), lastDrawn: renderer.frames}
-	renderer.shaded[mesh] = shaded
-	mesh.Dirty = false
-	return shaded.onGPU
 }
 
 // uploadPieces copies interleaved vertices and their triangles to linear memory, cut into pieces
