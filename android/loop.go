@@ -88,9 +88,8 @@ type activityWindow struct {
 	clock    *frameloop.Clock
 	reader   touches
 	surface  C.surface
-	open     bool // the surface is there to draw on
-	fresh    bool // the graphics context is new: the renderers are made again
-	env      *C.JNIEnv
+	open     bool          // the surface is there to draw on
+	fresh    bool          // the graphics context is new: the renderers are made again
 	interval time.Duration // between frames, at most MaxFramesPerSecond
 	lastDraw time.Time
 	frameAt  time.Time // when a frame asked for with RequestFrame is due; zero = none
@@ -100,7 +99,8 @@ type activityWindow struct {
 
 // Run draws the application in the activity's window until the program ends (Android ends it).
 // draw paints one frame with gl; fresh says the graphics context is new (the first frame, or the
-// first after coming back from the background), when renderers must be made again. It must be
+// first after coming back from the background), when renderers must be made again. When the
+// application sets Stop, or a frame fails, the activity is finished and Run returns. It must be
 // called from main.
 func Run(app *window.Application, options Options, draw func(functions GL, fresh bool) error) error {
 	keepCrashReports()
@@ -130,6 +130,7 @@ var drawing *activityWindow
 func (current *activityWindow) run() error {
 	runtime.LockOSThread() // the graphics context and the looper belong to this thread
 	prepareLooper()
+	defer current.end()
 	current.env = C.attach_thread()
 	current.reader.env = current.env
 	current.readSystem()
@@ -150,6 +151,13 @@ func (current *activityWindow) run() error {
 		}
 	}
 	return nil
+}
+
+// end lets go of the surface, then ends as any drawing thread: when the program stops or a frame
+// fails, the activity finishes instead of hanging on its next window or input queue taken away.
+func (current *activityWindow) end() {
+	current.closeSurface()
+	current.activityThread.end()
 }
 
 // timeout is how long the looper may sleep, in milliseconds: -1 until something happens.

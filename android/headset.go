@@ -39,7 +39,6 @@ type headsetThread struct {
 	activityThread
 	frame   func(headset Headset, functions GL) bool
 	context C.headset_context
-	env     *C.JNIEnv
 	handles C.headset_handles
 	headset Headset
 }
@@ -86,31 +85,9 @@ func (current *headsetThread) run() error {
 	}
 }
 
-// end lets go of what the thread held, finishes the activity, and keeps answering the activity's
-// news: Android's interface thread waits on it when it takes a window or a queue away.
+// end lets go of the graphics context and the runtime's handles, then ends as any drawing thread.
 func (current *headsetThread) end() {
-	if current.queue != nil {
-		C.AInputQueue_detachLooper(current.queue)
-		current.queue = nil
-	}
 	C.headset_context_close(&current.context)
 	C.headset_handles_release(current.env, &current.handles)
-	if current.env != nil {
-		C.detach_thread() // a thread that ends attached to Java stops the whole program
-	}
-	waking.Lock()
-	looper = nil // it goes with the thread
-	waking.Unlock()
-	C.finish_activity()
-	go answerNewsForever()
-	logInfo("the headset's drawing thread ended")
-}
-
-// answerNewsForever lets the activity's callbacks return once nothing draws any more.
-func answerNewsForever() {
-	for news := range events {
-		if news.done != nil {
-			close(news.done)
-		}
-	}
+	current.activityThread.end()
 }

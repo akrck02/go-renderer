@@ -90,11 +90,40 @@ func takeNews(act func(news event)) {
 }
 
 // activityThread is what every drawing thread does with the activity's news: it follows the input
-// queue on its looper, and calls the program when it leaves the screen and comes back.
+// queue on its looper, calls the program when it leaves the screen and comes back, and ends.
 type activityThread struct {
+	env    *C.JNIEnv // the thread's attachment to Java
 	queue  *C.AInputQueue
 	hidden func() // the program's, when it leaves the screen (Options.Hidden)
 	shown  func() // and when it comes back, the first time included (Options.Shown)
+}
+
+// end lets go of the input queue and of Java, finishes the activity, and keeps answering its news:
+// Android's interface thread waits on it when it takes a window or a queue away, and with the
+// thread gone nothing else would answer, so the interface thread would hang.
+func (thread *activityThread) end() {
+	if thread.queue != nil {
+		C.AInputQueue_detachLooper(thread.queue)
+		thread.queue = nil
+	}
+	if thread.env != nil {
+		C.detach_thread() // a thread that ends attached to Java stops the whole program
+	}
+	waking.Lock()
+	looper = nil // it goes with the thread
+	waking.Unlock()
+	C.finish_activity()
+	go answerNewsForever()
+	logInfo("the drawing thread ended")
+}
+
+// answerNewsForever lets the activity's callbacks return once nothing draws any more.
+func answerNewsForever() {
+	for news := range events {
+		if news.done != nil {
+			close(news.done)
+		}
+	}
 }
 
 // follow acts on the input queue's news and on pausing and resuming; other news is the thread's own.
