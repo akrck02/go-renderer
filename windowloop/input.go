@@ -114,7 +114,7 @@ var zoom, appliedZoom = 1.0, 1.0
 // by it, so an interface laid out by them grows. The next frame comes at once with the new size.
 // Call it on the main thread, from an update step.
 func SetZoom(factor float64) {
-	if factor <= 0 || factor == zoom {
+	if factor <= 0 || math.IsNaN(factor) || math.IsInf(factor, 1) || factor == zoom {
 		return
 	}
 	zoom = factor

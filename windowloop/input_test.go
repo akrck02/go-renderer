@@ -1,6 +1,7 @@
 package windowloop
 
 import (
+	"math"
 	"testing"
 
 	"github.com/akrck02/go-renderer/input"
@@ -42,6 +43,16 @@ func TestPlusAndMinusAreKnownByTheCharacterTheyWriteOnAnyLayout(test *testing.T)
 	for _, each := range cases {
 		if got, known := keyOf(each.key, names[each.key]); !known || got != each.want {
 			test.Errorf("%s: read as %v (%v), want %v", each.name, got, known, each.want)
+		}
+	}
+}
+
+// A zoom that is not a positive, finite number would give the window NaN or zero sizes.
+func TestAZoomThatIsNotAPositiveNumberIsRefused(test *testing.T) {
+	for _, factor := range []float64{0, -1, math.NaN(), math.Inf(1)} {
+		SetZoom(factor)
+		if Zoom() != 1 {
+			test.Fatalf("SetZoom(%v) made the zoom %v, wanted it left at 1", factor, Zoom())
 		}
 	}
 }
