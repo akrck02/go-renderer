@@ -89,7 +89,9 @@ The overlay is the last pass of the OpenGL scene renderer, after the scene, the 
 3. **Drawing**: the atlases are uploaded when they changed, and every rectangle becomes two
    triangles, in screen pixels, with alpha blending and no depth test. It is one draw call, cut in
    two at each frosted backdrop and each 2D light (below). Pills of any width are built from the
-   disc as nine pieces: four corners that keep their size and stretched edges.
+   disc as nine pieces: four corners that keep their size and stretched edges. A corner rounder
+   than 256 pixels (a map's pin zoomed in) stretches the 256-pixel disc's quarter, a little softer
+   at the edge, so zooming costs no memory and no new disc for every radius.
 
 **Fonts.** Each painter, measurer and renderer that draws text is given an `overlay.Fonts` when it
 is made: a font file for each weight, and the folders of the system's fonts. Its zero value,

@@ -19,7 +19,6 @@ const largestAllocationForAShape = 32 << 20
 // pixels) before the atlas finds no room for it, so a 12,000-pixel circle allocates over 200 MB and
 // takes over 3 s in one frame, and a zoom through such sizes draws a new one every frame.
 func TestARoundMarkerZoomedFarPastTheFrameCostsWhatTheFrameShows(test *testing.T) {
-	test.Skip("hunter: a rounded rectangle of a 6,000-pixel radius draws a 12,000² disc mask: over 200 MB and 3 s in one frame (severity 2, pre-existing)")
 	painter, err := NewPainter(Fonts{})
 	if err != nil {
 		test.Fatal(err)

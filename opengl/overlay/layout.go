@@ -548,7 +548,7 @@ func rectangleOf(bounds image.Rectangle) [4]float32 {
 }
 
 // ninePatch stretches a square picture over a rectangle: its four corners (corner pixels wide)
-// keep their size, the middle row and column of the picture stretch along the edges, and its
+// keep their size, or are stretched from a picture whose corners are smaller, the middle row and column of the picture stretch along the edges, and its
 // centre pixel fills the middle when fillCentre is set.
 func (painter *Painter) ninePatch(entry Entry, area rectangle, corner int, colour [4]float32, fillCentre bool) {
 	if entry.Bounds.Empty() || colour[3] <= 0 {
@@ -556,17 +556,19 @@ func (painter *Painter) ninePatch(entry Entry, area rectangle, corner int, colou
 	}
 	corner = min(corner, area.width()/2, area.height()/2)
 	pictureCorner := float32(entry.Bounds.Dx() / 2)
+	// a corner larger than the picture's (a disc no larger than largestDiscRadius) stretches it
+	atlasCorner := min(float32(corner), pictureCorner)
 	atlasLeft, atlasTop := float32(entry.Bounds.Min.X), float32(entry.Bounds.Min.Y)
 	middle := [2]float32{atlasLeft + pictureCorner - 0.5, atlasTop + pictureCorner - 0.5}
 	columns := [3]span{
-		{float32(area.left), float32(area.left + corner), atlasLeft, atlasLeft + float32(corner)},
+		{float32(area.left), float32(area.left + corner), atlasLeft, atlasLeft + atlasCorner},
 		{float32(area.left + corner), float32(area.right - corner), middle[0], middle[0]},
-		{float32(area.right - corner), float32(area.right), atlasLeft + 2*pictureCorner - float32(corner), atlasLeft + 2*pictureCorner},
+		{float32(area.right - corner), float32(area.right), atlasLeft + 2*pictureCorner - atlasCorner, atlasLeft + 2*pictureCorner},
 	}
 	rows := [3]span{
-		{float32(area.top), float32(area.top + corner), atlasTop, atlasTop + float32(corner)},
+		{float32(area.top), float32(area.top + corner), atlasTop, atlasTop + atlasCorner},
 		{float32(area.top + corner), float32(area.bottom - corner), middle[1], middle[1]},
-		{float32(area.bottom - corner), float32(area.bottom), atlasTop + 2*pictureCorner - float32(corner), atlasTop + 2*pictureCorner},
+		{float32(area.bottom - corner), float32(area.bottom), atlasTop + 2*pictureCorner - atlasCorner, atlasTop + 2*pictureCorner},
 	}
 	for rowIndex, row := range rows {
 		for columnIndex, column := range columns {

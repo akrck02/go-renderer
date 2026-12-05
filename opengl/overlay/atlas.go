@@ -179,8 +179,15 @@ func (atlas *Atlas) resize(side int) {
 	atlas.Version++
 }
 
-// disc returns a filled circle of a radius, anti-aliased; its quarters are the corners of pills.
+// largestDiscRadius is the largest disc drawn, in pixels: a corner rounder than this is its
+// quarter stretched (ninePatch), its edge a little softer, rather than a mask of its own, which a
+// map's pin zoomed to thousands of pixels would make hundreds of megabytes, every frame of a zoom.
+const largestDiscRadius = 256
+
+// disc returns a filled circle of a radius, anti-aliased, no larger than largestDiscRadius; its
+// quarters are the corners of pills.
 func (atlas *Atlas) disc(radius int) Entry {
+	radius = min(radius, largestDiscRadius)
 	key := entryKey{kind: discEntry, size: radius}
 	if entry, found := atlas.entries[key]; found {
 		return entry
