@@ -7,8 +7,8 @@ import "github.com/akrck02/go-renderer/android"
 > Built only with `GOOS=android`.
 
 Package android runs go-renderer programs as Android applications, with no
-golang.org/x/mobile and no Java but one class for screen readers (package java):
-the program is a shared library (-buildmode=c-shared) that Android's own
+golang.org/x/mobile and Java only for what Android offers to Java alone (package
+java): the program is a shared library (-buildmode=c-shared) that Android's own
 NativeActivity loads. A little C (activity.c) receives the activity's callbacks
 and starts main; a thread of the program's own holds the OpenGL ES context,
 waits on an Android looper for touches and the activity's news, and draws only

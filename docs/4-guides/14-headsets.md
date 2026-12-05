@@ -1,8 +1,9 @@
 # 🥽 Drawing for a headset
 
-**Status:** new (October 2026), not yet seen in a headset. The pieces below are plain Go and are
-checked by unit tests (the maths) and by the recording fake of `gles` (which calls are made); how
-the picture looks in a real headset still needs a look.
+**Status:** in development. It runs on a Meta Quest 3 through Go for Meta Quest: the session
+starts, both eyes and a panel are drawn at 72 frames a second. The room behind the scene, pointing,
+the buzzes in a hand and leaving from the system's menu are not tried on a headset yet (see *What
+was checked*, at the end).
 
 A headset is not one screen but two: each eye gets its own picture, drawn from where that eye is,
 with its own, lopsided field of view. The runtime (OpenXR, for example) tells the program every
@@ -129,8 +130,8 @@ view's own matrices; lighting, fog and the water's sky reflection are worked out
 cleared only before the first of them, so the second does not wipe the first out.
 
 There is no overlay in `DrawViews`: no labels, header, notices or draw list. They are pinned to
-the corners of a screen, and a headset has no screen to pin them to. Panels in a headset belong in
-the scene, at a distance from the eyes. `Draw`, for screens, is unchanged.
+the corners of a screen, and a headset has no screen to pin them to; an interface goes on a
+[panel](#panels) instead. `Draw`, for screens, draws the overlay.
 
 ## Colour: LinearOutput
 
@@ -149,18 +150,17 @@ the power 2.2, and the background with them, before the target encodes them back
 
 ## OpenXR
 
-**Status:** new (October 2026), built and unit-tested, **never run on a headset**: no headset was
-connected while it was written. The session's states and the controllers' mapping are tested on a
-computer; everything that talks to a runtime has only been compiled for Android.
-
 Package `openxr` is the other half: it asks the headset's runtime where the eyes are, and gives it
 the pictures back. It speaks OpenXR, the Khronos standard that a Meta Quest's runtime (and most
 others) understands.
 
 ### Opening a session
 
+`android.RunHeadset` gives the program a drawing thread with no window ([On Android](6-android.md#without-a-window)
+says how), and calls a frame function on it until that returns false:
+
 ```go
-android.RunHeadset(android.HeadsetOptions{}, func(headset android.Headset, functions android.GL) bool {
+err := android.RunHeadset(android.HeadsetOptions{}, func(headset android.Headset, functions android.GL) bool {
 	if session == nil {
 		opened, err := openxr.Open(headset, openxr.Options{ApplicationName: "Example"})
 		if err != nil {
@@ -182,13 +182,16 @@ android.RunHeadset(android.HeadsetOptions{}, func(headset android.Headset, funct
 	}
 	session.ReadControls(frame).Apply(state)
 	if frame.ShouldRender {
-		drawTheEyes(frame) // gles.View per eye: frame.Eyes[i].Target, Width, Height, Pose, Field
+		drawEyes(frame) // a gles.View per eye, from frame.Eyes: see DrawViews above
 	}
 	if wantsToLeave {
 		session.RequestExit() // then keep polling and ending frames until Finished
 	}
 	return session.EndFrame(frame) == nil
 })
+if err != nil {
+	log.Fatal(err) // android.headset-context-not-made
+}
 ```
 
 `Open` belongs inside the frame function: the session is made for the OpenGL ES context that the
@@ -289,12 +292,18 @@ each eye, so text stays sharper than the same picture drawn as a textured square
 
 ```go
 panel, err := session.NewPanel(1024, 640) // pixels; once, after Open, on the drawing thread
+if err != nil {
+	return err // openxr.panel-not-created, openxr.framebuffer-incomplete
+}
 panel.Pose = graphics.Pose{Orientation: graphics.IdentityQuaternion(), Position: graphics.Vector{0, 1.3, -1.5, 1}}
 panel.FitWidth(1.1) // metres wide, as tall as its pixels' proportions say
 panel.Shown = true
 
 // in a frame that is drawn (ShouldRender), only when the picture changed:
 target, err := panel.Target()
+if err != nil {
+	return err
+}
 flat.Target, flat.LinearOutput = target, session.SRGB()
 flat.Draw(list, background, panel.Width(), panel.Height(), 1)
 ```
@@ -324,9 +333,6 @@ flat.Draw(list, background, panel.Width(), panel.Height(), 1)
 bound to the Touch controllers' and the simple controller's haptic outputs, and does nothing while
 the program does not have the controls.
 
-On a Meta Quest 3 (October 2026): a 1024 × 640 panel shown 1.5 m ahead, drawn by `FlatRenderer` in
-linear colour, reads with its own colours (not washed out) at 72 frames a second.
-
 ### The room behind the scene
 
 On a Meta Quest the scene can stand in the player's own room. Open the session with
@@ -341,10 +347,14 @@ how a Quest mixes the room in. The application's manifest must also declare
 behind the scene, and `ShowsRoom` is false. A runtime that has it but will not start it fails `Open`
 with `openxr.passthrough-not-started`.
 
-### Not checked yet
+## What was checked
 
-No headset was connected, so none of this has run. The pure parts are unit-tested on a computer
-(the session's states played with made-up events, the controllers' mapping, the pose conversion);
-the C side and the Go that calls it are compiled for Android arm64 and linked into a test library,
-nothing more. The first run on a headset should look at: the session reaching FOCUSED, both eyes
-showing a steady picture the right way up, the floor at the right height, and every button.
+On a Meta Quest 3, through Go for Meta Quest's programs: the session goes from IDLE to FOCUSED, each
+eye shows its own picture, and frames keep the headset's 72 a second. A 1024 × 640 panel drawn by
+`FlatRenderer` in linear colour shows its own colours (not washed out) over the scene. The headset
+lay on a desk for most of it: pointing, the buzzes in a hand and leaving from the system's menu
+(Quit) are not tried yet, and the room behind the scene has only been compiled.
+
+On a computer, unit tests check the maths (poses, fields of view, the covering lens, the rig and
+its walk), the session's states played with made-up events, the controllers' mapping, and, with
+the recording fake of `gles`, which calls `DrawViews` makes.
