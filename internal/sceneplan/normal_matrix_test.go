@@ -53,3 +53,14 @@ func TestANormalMatrixAllocatesNothing(test *testing.T) {
 		test.Fatalf("a normal matrix allocated %v times", allocations)
 	}
 }
+
+// A mirrored floor turned about its own up axis, flattened, still faces up: the mirror's side is
+// read from how its two other axes turn about the flattened one, which a turn about it keeps.
+func TestAMirroredFloorTurnedAboutItsUpFacesUpWhenFlattened(test *testing.T) {
+	const degrees = 120
+	model := graphics.RotateY(degrees * math.Pi / 180).Multiply(graphics.Scale(graphics.Vector{-1, 0, 1, 1}))
+	turn := NormalMatrix(model)
+	if up := turn[4]; !(up > 0) {
+		test.Errorf("the turned mirrored floor turns up to %v", [3]float32{turn[3], turn[4], turn[5]})
+	}
+}

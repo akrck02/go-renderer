@@ -52,7 +52,6 @@ func upTurned(turn [9]float32) [3]float32 { return [3]float32{turn[3], turn[4], 
 // negative, and the floor turns to face down: a mirrored model that pops in from a scale of 0 is
 // lit from behind on its first frame.
 func TestAMirroredFloorFacesUpWhenFlattenedAsWhenSquashed(test *testing.T) {
-	test.Skip("hunter: a model mirrored and flattened along one axis gets its normal flipped: (-1, 0, 1) turns (0, 1, 0) to (0, -1, 0), while (-1, 1e-6, 1) keeps it up (severity 2, regression 28e232d)")
 	for _, height := range []float32{1e-6, 0} {
 		up := upTurned(NormalMatrix(graphics.Scale(graphics.Vector{-1, height, 1, 1})))
 		if !(up[1] > 0) {
@@ -65,7 +64,6 @@ func TestAMirroredFloorFacesUpWhenFlattenedAsWhenSquashed(test *testing.T) {
 // matrix of finite numbers. The cofactors over the determinant are 1/height along it, which past
 // about 3e-39 no float32 holds, so the matrix carries an infinity and the shader's normalize a NaN.
 func TestAFloorSquashedAlmostFlatHasANormalMatrixOfNumbers(test *testing.T) {
-	test.Skip("hunter: a scale of 1e-39 along one axis gives a normal matrix holding +Inf, 1/height past float32 range (severity 1, pre-existing: the inverse before it overflowed alike)")
 	for _, height := range []float32{1e-30, 1e-39, 1e-44} {
 		for _, value := range NormalMatrix(graphics.Scale(graphics.Vector{1, height, 1, 1})) {
 			if math.IsInf(float64(value), 0) || math.IsNaN(float64(value)) {
