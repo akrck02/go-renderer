@@ -116,12 +116,15 @@ func (walk *Walk) step(forward, sideways, distance float32) {
 }
 
 // groundUnderFeet samples a small footprint so the eye never dips below a slope between samples.
+// Where no sample finds ground, the walker stands at height 0; ground below zero (a valley, a
+// scene placed lower) is stood on like any other.
 func (walk *Walk) groundUnderFeet() float32 {
 	radius := walk.EyeHeight * 0.8
-	highest := float32(0)
+	highest, foundAny := float32(0), false
 	for _, offset := range [][2]float32{{0, 0}, {radius, 0}, {-radius, 0}, {0, radius}, {0, -radius}} {
-		if height, found := walk.Ground.scaledHeight(walk.X+offset[0], walk.Z+offset[1], walk.VerticalScale); found && height > highest {
-			highest = height
+		height, found := walk.Ground.scaledHeight(walk.X+offset[0], walk.Z+offset[1], walk.VerticalScale)
+		if found && (!foundAny || height > highest) {
+			highest, foundAny = height, true
 		}
 	}
 	return highest

@@ -95,8 +95,8 @@ func TestTheWalkersEyeIsAboveTheExaggeratedGround(test *testing.T) {
 	}
 }
 
+// A valley, or a whole scene placed lower, is ground like any other: the eye stands above it.
 func TestTheWalkerStandsOnGroundBelowZero(test *testing.T) {
-	test.Skip("hunter: Walk's groundUnderFeet starts its highest sample at 0, so on ground below zero (a valley, a polder, a scene placed lower) the walker floats at its eye height above y = 0, not above the ground (severity 2)")
 	walk := NewWalk(0, 0, 2, 1)
 	walk.Ground = flatGround(-10)
 	var lens Lens
