@@ -61,8 +61,7 @@ func (view *Map) Update(state *input.State, seconds float64, camera *Lens) {
 		view.move(stickX*view.Span*mapStickSpanPerSecond*seconds, stickY*view.Span*mapStickSpanPerSecond*seconds) // the stick moves the map as the arrows do
 	}
 	view.Span = clamp(view.Span, view.MinimumSpan, view.MaximumSpan)
-	view.clampTarget()
-	view.placeTargetOnGround()
+	view.Target = targetOnGround(view.Target, view.TargetLimits, view.Ground, view.VerticalScale)
 	view.place(camera)
 }
 
@@ -157,24 +156,5 @@ func (view *Map) applyKeyboard(state *input.State, seconds float64) {
 	}
 	if state.Pressed(input.KeyE) {
 		view.Turns = (view.Turns + 1) % quarterTurnsInATurn
-	}
-}
-
-func (view *Map) clampTarget() {
-	limits := view.TargetLimits
-	if limits == [4]float32{} {
-		return
-	}
-	view.Target[0] = float32(clamp(float64(view.Target[0]), float64(limits[0]), float64(limits[1])))
-	view.Target[2] = float32(clamp(float64(view.Target[2]), float64(limits[2]), float64(limits[3])))
-}
-
-// placeTargetOnGround keeps the isometric view centred on the ground under the target.
-func (view *Map) placeTargetOnGround() {
-	if view.Ground == nil {
-		return
-	}
-	if height, found := view.Ground(view.Target[0], view.Target[2]); found {
-		view.Target[1] = float32(math.Max(0, float64(height*scaleOrOne(view.VerticalScale))))
 	}
 }

@@ -55,8 +55,7 @@ func (orbit *Orbit) Update(state *input.State, seconds float64, camera *Lens) {
 		orbit.applyStick(state, seconds)
 	}
 	orbit.clampAngleAndDistance()
-	orbit.clampTarget()
-	orbit.placeTargetOnGround()
+	orbit.Target = targetOnGround(orbit.Target, orbit.TargetLimits, orbit.Ground, orbit.VerticalScale)
 	camera.Position = orbit.cameraPositionAboveGround()
 	camera.Target = orbit.Target
 	camera.Up = graphics.Vector{0, 1, 0, 0}
@@ -151,24 +150,6 @@ func (orbit *Orbit) applyStick(state *input.State, seconds float64) {
 func (orbit *Orbit) clampAngleAndDistance() {
 	orbit.Pitch = clamp(orbit.Pitch, 0.02, 1.55)
 	orbit.Distance = clamp(orbit.Distance, orbit.MinimumDistance, orbit.MaximumDistance)
-}
-
-func (orbit *Orbit) clampTarget() {
-	limits := orbit.TargetLimits
-	if limits == [4]float32{} {
-		return
-	}
-	orbit.Target[0] = float32(clamp(float64(orbit.Target[0]), float64(limits[0]), float64(limits[1])))
-	orbit.Target[2] = float32(clamp(float64(orbit.Target[2]), float64(limits[2]), float64(limits[3])))
-}
-
-func (orbit *Orbit) placeTargetOnGround() {
-	if orbit.Ground == nil {
-		return
-	}
-	if height, found := orbit.Ground(orbit.Target[0], orbit.Target[2]); found {
-		orbit.Target[1] = float32(math.Max(0, float64(height*scaleOrOne(orbit.VerticalScale))))
-	}
 }
 
 func (orbit *Orbit) cameraPositionAboveGround() graphics.Vector {

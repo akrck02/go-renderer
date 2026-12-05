@@ -74,6 +74,23 @@ type Controller interface {
 	Update(state *input.State, seconds float64, camera *Lens)
 }
 
+// targetOnGround is where a controller looks at: the target kept inside its limits (minimum x,
+// maximum x, minimum z, maximum z; all zero for none) and set on the ground under it, its height
+// scaled and never below zero.
+func targetOnGround(target graphics.Vector, limits [4]float32, ground GroundFunc, verticalScale float32) graphics.Vector {
+	if limits != [4]float32{} {
+		target[0] = max(limits[0], min(limits[1], target[0]))
+		target[2] = max(limits[2], min(limits[3], target[2]))
+	}
+	if ground == nil {
+		return target
+	}
+	if height, found := ground(target[0], target[2]); found {
+		target[1] = max(0, height*scaleOrOne(verticalScale))
+	}
+	return target
+}
+
 func clamp(value, minimum, maximum float64) float64 {
 	return math.Max(minimum, math.Min(maximum, value))
 }
