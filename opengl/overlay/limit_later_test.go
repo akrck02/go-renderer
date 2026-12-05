@@ -57,7 +57,6 @@ func TestTextDrawnBeforeTheLimitIsDrawnAgainWithinIt(test *testing.T) {
 // A few words that fit the device's atlas on their own are drawn whole, even when the face's
 // common characters, drawn ahead of need, do not all fit: a 2,048-texel GPU, a 200-pixel title.
 func TestATitleThatFitsIsDrawnThoughTheCommonCharactersDoNot(test *testing.T) {
-	test.Skip("hunter: prebuilding the face's 199 common characters fills a device-sized atlas, so a title's é and € are not drawn (severity 2)")
 	var list draw2d.List
 	list.Text("Café 10 €", 0, 300, 200, draw2d.Regular, white)
 	unlimited, err := NewPainter(Fonts{})

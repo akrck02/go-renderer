@@ -107,6 +107,12 @@ func (packer *shelves) fits(outerWidth, outerHeight int) bool {
 	return packer.cursorY+packer.rowHeight+outerHeight <= packer.side
 }
 
+// usedArea is about how many pixels the rows placed so far take: every row above the current one
+// across the whole side, and the current row up to the cursor.
+func (packer *shelves) usedArea() int {
+	return packer.cursorY*packer.side + packer.cursorX*packer.rowHeight
+}
+
 // empty forgets every rectangle placed, keeping the side.
 func (packer *shelves) empty() {
 	packer.cursorX, packer.cursorY, packer.rowHeight = 0, 0, 0

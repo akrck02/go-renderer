@@ -452,14 +452,25 @@ func rasteriseGlyph(face font.Face, character rune) (*image.Alpha, Entry) {
 	return copied, entry
 }
 
-// prebuild draws the common characters of a text face at a size into the atlas.
+// prebuildShare is the part of the largest atlas that characters drawn ahead of need may fill
+// (a quarter): the rest is kept for the characters a text asks for, so large text on a small
+// device is not crowded out by common characters nobody drew.
+const prebuildShare = 4
+
+// prebuild draws the common characters of a text face at a size into the atlas, while they fill
+// less than the atlas's share for them (prebuildShare); the others are drawn when asked for.
 func (atlas *Atlas) prebuild(loaded *fonts, name faceName, size int) {
 	key := faceKey{name, size}
 	if atlas.prebuilt[key] {
 		return
 	}
 	atlas.prebuilt[key] = true
+	largest := atlas.shelves.largestSide
+	budget := largest * largest / prebuildShare
 	for _, character := range prebuiltCharacters() {
+		if atlas.shelves.usedArea() >= budget {
+			return
+		}
 		atlas.glyph(loaded, name, size, character)
 	}
 }
