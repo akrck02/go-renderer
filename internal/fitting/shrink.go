@@ -8,10 +8,17 @@ import "image"
 // channels is how many bytes make one pixel of an image.NRGBA: red, green, blue and opacity.
 const channels = 4
 
+// colourWeightsPerOpacity is how much more a step of opacity weighs a pixel's colour than the
+// pixel's mere presence does. Every pixel's colour weighs its opacity times this, plus one: where
+// some opacity is seen, the colour is its opacity-weighted average to within an eighth of a step;
+// where none is, it is the plain average, so a cut-out's transparent edge keeps the colour it was
+// painted in and smooth sampling shows no dark fringe (stb_image_resize does the same).
+const colourWeightsPerOpacity = 4096
+
 // Shrink returns the picture scaled down so neither side is longer than largestSide, keeping its
 // shape, or the picture itself when it already fits. Each new pixel is the average of the area of
 // the picture it covers, weighted by opacity, so a flat colour stays flat and a transparent
-// pixel lends no colour to its neighbours.
+// pixel lends next to no colour to its neighbours (colourWeightsPerOpacity).
 func Shrink(picture *image.NRGBA, largestSide int) *image.NRGBA {
 	width, height := picture.Rect.Dx(), picture.Rect.Dy()
 	longest := max(width, height)
@@ -49,17 +56,17 @@ func averageBlocks(picture, shrunk *image.NRGBA, factor int) {
 	}
 }
 
-// addBlock adds a run of whole pixels into one sum, each colour weighted by its opacity. Whole
-// numbers until the end: a byte times a byte, summed, is exact and cheaper than floats.
+// addBlock adds a run of whole pixels into one sum, each colour weighted by its opacity
+// (colourWeight). Whole numbers until the end: exact, and cheaper than floats.
 func addBlock(sum []float32, pixels []byte) {
 	var red, green, blue, opacity uint64
 	for start := 0; start+channels <= len(pixels); start += channels {
 		pixel := pixels[start : start+channels]
-		alpha := uint64(pixel[3])
-		red += uint64(pixel[0]) * alpha
-		green += uint64(pixel[1]) * alpha
-		blue += uint64(pixel[2]) * alpha
-		opacity += alpha
+		weight := uint64(pixel[3])*colourWeightsPerOpacity + 1
+		red += uint64(pixel[0]) * weight
+		green += uint64(pixel[1]) * weight
+		blue += uint64(pixel[2]) * weight
+		opacity += uint64(pixel[3])
 	}
 	sum[0] += float32(red)
 	sum[1] += float32(green)
@@ -135,29 +142,30 @@ func rowPixels(picture *image.NRGBA, y int) []byte {
 	return picture.Pix[start : start+picture.Rect.Dx()*channels]
 }
 
-// addPixel adds a share of one pixel into a sum, its colour weighted by its opacity: a
-// transparent pixel's colour is never seen, so it must not tint the average.
+// addPixel adds a share of one pixel into a sum, its colour weighted by its opacity
+// (colourWeightsPerOpacity): a transparent pixel's colour is not seen, so it must not tint a
+// visible average.
 func addPixel(sum []float32, pixel []byte, share float32) {
 	opacity := float32(pixel[3]) * share
-	sum[0] += float32(pixel[0]) * opacity
-	sum[1] += float32(pixel[1]) * opacity
-	sum[2] += float32(pixel[2]) * opacity
+	weight := opacity*colourWeightsPerOpacity + share
+	sum[0] += float32(pixel[0]) * weight
+	sum[1] += float32(pixel[1]) * weight
+	sum[2] += float32(pixel[2]) * weight
 	sum[3] += opacity
 }
 
 // storeRow writes a row of sums as the new picture's pixels: the opacity averaged over the area,
-// the colour averaged over the opacity.
+// the colour over its weights, which add up to the opacity times colourWeightsPerOpacity plus the
+// area.
 func storeRow(shrunk *image.NRGBA, row int, sums []float32, area float32) {
 	pixels := rowPixels(shrunk, row)
 	for start := 0; start < len(sums); start += channels {
 		opacity := sums[start+3]
 		pixels[start+3] = toByte(opacity / area)
-		if opacity == 0 {
-			continue // nothing seen here: the colour stays zero, as transparent pixels are made
-		}
-		pixels[start] = toByte(sums[start] / opacity)
-		pixels[start+1] = toByte(sums[start+1] / opacity)
-		pixels[start+2] = toByte(sums[start+2] / opacity)
+		weights := opacity*colourWeightsPerOpacity + area
+		pixels[start] = toByte(sums[start] / weights)
+		pixels[start+1] = toByte(sums[start+1] / weights)
+		pixels[start+2] = toByte(sums[start+2] / weights)
 	}
 }
 

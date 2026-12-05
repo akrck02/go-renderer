@@ -11,6 +11,10 @@ const verticesPerTriangle = 3
 // in several pieces. The rule is q's, from the device-limits plan.
 const reorderPastPiecesPerNeeded = 2
 
+// mostShortIndexVertices is how many vertices 16-bit indices can number: a larger piece would
+// wrap its indices around and draw the wrong corners.
+const mostShortIndexVertices = 1 << 16
+
 // unlimited lets splitInOrder make as many pieces as the triangles need.
 const unlimited = -1
 
@@ -27,13 +31,13 @@ type Piece struct {
 }
 
 // Split cuts a mesh's triangles (indices, three to a triangle) into pieces of at most
-// largestPieceVertices vertices each, so each piece can be drawn with 16-bit indices. Every
-// triangle lands in exactly one piece. Split keeps the mesh's own order of triangles, unless that
+// largestPieceVertices vertices each, and never more than 16-bit indices can number, so each piece
+// can be drawn with 16-bit indices. Every triangle lands in exactly one piece. Split keeps the mesh's own order of triangles, unless that
 // order repeats so many vertices across pieces that ordering the triangles by their lowest index
 // uploads fewer, and keepOrder is false. A translucent material needs keepOrder: the order its
 // triangles are drawn in changes how they blend.
 func Split(indices []uint32, largestPieceVertices int, keepOrder bool) []Piece {
-	largestPieceVertices = max(largestPieceVertices, verticesPerTriangle)
+	largestPieceVertices = min(max(largestPieceVertices, verticesPerTriangle), mostShortIndexVertices)
 	vertexCount := 0
 	if len(indices) > 0 {
 		vertexCount = int(slices.Max(indices)) + 1

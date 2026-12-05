@@ -83,7 +83,6 @@ func TestShrinkAgreesWithTheExactAverageOnAnyShape(t *testing.T) {
 // so a shrunk cut-out gets a dark fringe the original did not have. stb_image_resize keeps that
 // colour for the same reason (a tiny opacity in its alpha weighting).
 func TestAWhollyTransparentAreaKeepsItsColourWhenShrunk(t *testing.T) {
-	t.Skip("hunter: a wholly transparent area shrinks to black, so cut-outs (leaves) get dark fringes (severity 2)")
 	padded := color.NRGBA{G: 200, A: 0}
 	for _, side := range []int{8, 6} { // the cheap path (8 into 4) and the general one (6 into 4)
 		picture := flatPicture(side, side, padded)
@@ -97,7 +96,6 @@ func TestAWhollyTransparentAreaKeepsItsColourWhenShrunk(t *testing.T) {
 // cannot be numbered so, yet Split accepts it and its indices wrap around: 90,000 vertices in one
 // piece draw a quarter of their triangles with the wrong corners.
 func TestAPieceIsNeverLargerThan16BitIndicesCanNumber(t *testing.T) {
-	t.Skip("hunter: Split takes a largest piece above 65,536 vertices and its 16-bit indices wrap (severity 1)")
 	indices := grid(300) // 90,000 vertices
 	pieces := Split(indices, 100000, false)
 	if !slices.Equal(drawnTriangles(pieces), indices) {
