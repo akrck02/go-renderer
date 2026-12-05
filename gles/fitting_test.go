@@ -72,7 +72,7 @@ func largeGrid(material *scene.Material) *scene.Node {
 // numbers, piece after piece.
 func drawnTriangles(test *testing.T, fake *pieceRecorder, mesh *scene.Mesh) []uint32 {
 	test.Helper()
-	buffers := mesh.GPU.(*meshBuffers)
+	buffers := onlyBuffersOf(test, mesh)
 	if len(fake.indexBuffers) != len(buffers.pieces) {
 		test.Fatalf("%d index buffers sent for %d pieces", len(fake.indexBuffers), len(buffers.pieces))
 	}
@@ -103,7 +103,7 @@ func TestAMeshTooLargeForTheDevicesIndicesIsDrawnInPiecesThatFit(test *testing.T
 	if !slices.Equal(sortedTriangles(triangles), sortedTriangles(mesh.Indices)) {
 		test.Fatal("the pieces do not hold every triangle of the mesh exactly once")
 	}
-	for _, piece := range mesh.GPU.(*meshBuffers).pieces {
+	for _, piece := range onlyBuffersOf(test, mesh).pieces {
 		if len(piece.vertices) > largestShortIndex || len(piece.vertices) > piece.count {
 			test.Errorf("a piece of %d indices uploads %d vertices", piece.count, len(piece.vertices))
 		}

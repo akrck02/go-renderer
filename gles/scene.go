@@ -62,7 +62,7 @@ func NewSceneRenderer(functions Functions, fonts overlay.Fonts) (*SceneRenderer,
 	return &SceneRenderer{functions: functions, program: shaders, quads: quads,
 		planner:  sceneplan.NewPlanner(sceneplan.MergingStore{}),
 		textures: newTextureStore(functions, limits, told),
-		meshes:   &meshStore{functions: functions, limits: limits, notices: told}}, nil
+		meshes:   newMeshStore(functions, limits, told)}, nil
 }
 
 // Draw draws a frame of the scene seen by the camera, in the target framebuffer of width × height

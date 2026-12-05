@@ -181,7 +181,7 @@ func TestEveryPieceOfAChangedSplitMeshReadsItsOwnVerticesUVs(test *testing.T) {
 	mesh.Positions, mesh.Normals, mesh.Indices, mesh.Dirty = grown.Positions, grown.Normals, grown.Indices, true
 	withUVs(mesh)
 	renderer.Draw(world, lens, 640, 480)
-	for index, piece := range mesh.GPU.(*meshBuffers).pieces {
+	for index, piece := range onlyBuffersOf(test, mesh).pieces {
 		uvs := fake.data[piece.uvBuffer]
 		if len(uvs) != 8*len(piece.vertices) {
 			test.Fatalf("piece %d holds %d vertices and %d bytes of UVs", index, len(piece.vertices), len(uvs))
@@ -234,7 +234,7 @@ func TestAShrunkPictureThatChangesIsFittedAgain(test *testing.T) {
 // was drawn whole or in pieces.
 func trianglesDrawn(test *testing.T, fake *pieceRecorder, mesh *scene.Mesh) []uint32 {
 	test.Helper()
-	pieces := mesh.GPU.(*meshBuffers).pieces
+	pieces := onlyBuffersOf(test, mesh).pieces
 	if len(pieces) == 1 && pieces[0].vertices == nil {
 		var triangles []uint32
 		for at := 0; at+2 <= len(fake.indexBuffers[0]); at += 2 {
@@ -255,7 +255,7 @@ func TestAMeshGrowingIntoMorePiecesMakesBuffersForThem(test *testing.T) {
 		grown := gridMesh(side)
 		mesh.Positions, mesh.Normals, mesh.Indices, mesh.Dirty = grown.Positions, grown.Normals, grown.Indices, true
 		drawOneMesh(fake, renderer, mesh)
-		for index, piece := range mesh.GPU.(*meshBuffers).pieces {
+		for index, piece := range onlyBuffersOf(test, mesh).pieces {
 			if piece.vertexBuffer == 0 || piece.indexBuffer == 0 {
 				test.Fatalf("grown to a side of %d, piece %d has vertex buffer %d and index buffer %d", side, index, piece.vertexBuffer, piece.indexBuffer)
 			}
@@ -275,7 +275,7 @@ func TestASplitMeshGrowingAndShrinkingInTurnMakesBuffersOnlyForNewPieces(test *t
 		grown := gridMesh(side)
 		mesh.Positions, mesh.Normals, mesh.Indices, mesh.Dirty = grown.Positions, grown.Normals, grown.Indices, true
 		drawOneMesh(fake, renderer, mesh)
-		pieces := mesh.GPU.(*meshBuffers).pieces
+		pieces := onlyBuffersOf(test, mesh).pieces
 		for index, piece := range pieces {
 			if piece.vertexBuffer == 0 || piece.indexBuffer == 0 {
 				test.Fatalf("side %d: piece %d has no buffers", side, index)

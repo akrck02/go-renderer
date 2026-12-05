@@ -1,6 +1,7 @@
 package gles
 
 import (
+	"runtime"
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -26,7 +27,6 @@ func (fake *bufferCounter) CreateBuffer() Buffer {
 // each context: a mesh remembers one renderer's buffers (Mesh.GPU), so the other takes it for a
 // mesh from a lost context and makes new ones, every frame, never deleting the old.
 func TestTwoLiveRenderersOfOneSceneMakeEachMeshsBuffersOnce(test *testing.T) {
-	test.Skip("hunter: Mesh.GPU holds one store's buffers, so two live renderers make new buffers for every mesh in every frame and never delete them (severity 3)")
 	contexts := []*bufferCounter{{recorder: newRecorder()}, {recorder: newRecorder()}}
 	var renderers []*SceneRenderer
 	for _, context := range contexts {
@@ -56,4 +56,67 @@ func TestTwoLiveRenderersOfOneSceneMakeEachMeshsBuffersOnce(test *testing.T) {
 			test.Errorf("context %d made %d buffers in ten frames of an unchanged scene", index, made)
 		}
 	}
+}
+
+// A mesh changed (Dirty) while two renderers draw it is sent again to both contexts: the first
+// renderer to see the mark must not leave the other drawing the old vertices.
+func TestAChangedMeshIsSentAgainToEveryLiveRenderer(test *testing.T) {
+	fakes := []*recorder{newRecorder(), newRecorder()}
+	var renderers []*SceneRenderer
+	for _, fake := range fakes {
+		renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
+		if err != nil {
+			test.Fatal(err)
+		}
+		renderers = append(renderers, renderer)
+	}
+	_, _, lens := newTexturedScene(test)
+	world := scene.New()
+	mesh := gridMesh(10)
+	mesh.Material = &scene.Material{BaseColor: graphics.Vector{1, 1, 1, 1}}
+	world.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: mesh}}
+	for _, renderer := range renderers {
+		renderer.Draw(world, lens, 640, 480)
+	}
+	before := []int{fakes[0].bufferUploads[ElementArrayBuffer], fakes[1].bufferUploads[ElementArrayBuffer]}
+	mesh.Dirty = true
+	for _, renderer := range renderers {
+		renderer.Draw(world, lens, 640, 480)
+	}
+	for index, fake := range fakes {
+		if fake.bufferUploads[ElementArrayBuffer] == before[index] {
+			test.Errorf("renderer %d did not send the changed mesh again", index)
+		}
+	}
+}
+
+// A renderer that is gone (its context lost, a new one made) leaves its buffers behind only until
+// another renderer draws the mesh: a mesh does not collect one set of buffers per lost context.
+func TestAGoneRenderersBuffersAreDroppedFromTheMesh(test *testing.T) {
+	_, _, lens := newTexturedScene(test)
+	world := scene.New()
+	mesh := gridMesh(10)
+	mesh.Material = &scene.Material{BaseColor: graphics.Vector{1, 1, 1, 1}}
+	world.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: mesh}}
+	for range 3 {
+		renderer, err := NewSceneRenderer(newRecorder(), overlay.Fonts{})
+		if err != nil {
+			test.Fatal(err)
+		}
+		renderer.Draw(world, lens, 640, 480)
+		runtime.GC() // the renderer is no longer reachable: its store's weak pointer clears
+	}
+	if contexts := mesh.GPU.(*meshOnContexts); len(*contexts) != 1 {
+		test.Errorf("the mesh keeps buffers for %d contexts, want only the last one", len(*contexts))
+	}
+}
+
+// onlyBuffersOf is a mesh's buffers in the one context that drew it.
+func onlyBuffersOf(test *testing.T, mesh *scene.Mesh) *meshBuffers {
+	test.Helper()
+	contexts, _ := mesh.GPU.(*meshOnContexts)
+	if contexts == nil || len(*contexts) != 1 {
+		test.Fatalf("the mesh is on %v contexts, want one", contexts)
+	}
+	return (*contexts)[0]
 }
