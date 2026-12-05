@@ -47,7 +47,6 @@ func keyOf(texture *scene.Texture) textureKey {
 // uploadedTexture is a picture on the GPU, sampled one way, and which version of it.
 type uploadedTexture struct {
 	handle        Texture
-	filled        bool // its pixels were uploaded once
 	version       uint64
 	width, height int // the size uploaded, smaller than the picture's when it was shrunk
 }
@@ -99,8 +98,9 @@ func (store *textureStore) bind(texture *scene.Texture) {
 	store.bound = key
 }
 
-// upload sends a texture's pixels (when new or changed) and its sampling to the GPU, into the
-// texture it had if any. It runs only when something changed, never in a frame that only draws.
+// upload sends a texture's pixels and its sampling to the GPU, into the texture it had if any.
+// bind calls it only when the texture is new or its picture changed, never in a frame that only
+// draws.
 func (store *textureStore) upload(texture *scene.Texture, uploaded *uploadedTexture) *uploadedTexture {
 	functions, picture := store.functions, texture.Picture
 	if uploaded == nil {
@@ -108,15 +108,13 @@ func (store *textureStore) upload(texture *scene.Texture, uploaded *uploadedText
 		store.bySampling[keyOf(texture)] = uploaded
 	}
 	functions.BindTexture(Texture2D, uploaded.handle)
-	if !uploaded.filled || uploaded.version != picture.Version() {
-		pixels := store.fit(picture)
-		uploaded.width, uploaded.height = pixels.Rect.Dx(), pixels.Rect.Dy()
-		functions.SetPixelStorage(UnpackAlignment, 1)
-		functions.SetTextureImage(Texture2D, 0, RGBA, uploaded.width, uploaded.height, RGBA, UnsignedByte, store.rows(pixels))
-		store.uploads++
-	}
+	pixels := store.fit(picture)
+	uploaded.width, uploaded.height = pixels.Rect.Dx(), pixels.Rect.Dy()
+	functions.SetPixelStorage(UnpackAlignment, 1)
+	functions.SetTextureImage(Texture2D, 0, RGBA, uploaded.width, uploaded.height, RGBA, UnsignedByte, store.rows(pixels))
+	store.uploads++
 	setSampling(functions, texture, uploaded.width, uploaded.height)
-	uploaded.filled, uploaded.version = true, picture.Version()
+	uploaded.version = picture.Version()
 	return uploaded
 }
 
