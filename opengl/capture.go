@@ -18,21 +18,17 @@ const bytesPerPixel = 4
 
 // capture draws a Headless application's frame once it has settled and saves it.
 func (opengl *Window) capture(app *window.Application, clock *frameloop.Clock) error {
-	for range settlingFrames {
-		glfw.PollEvents()
-		if err := frameloop.RunUpdateStep(app, clock.Step()); err != nil {
-			return err
-		}
-		if err := opengl.Draw(app); err != nil {
-			return err
-		}
-	}
 	drawFrame := func() error {
 		glfw.PollEvents()
 		if err := frameloop.RunUpdateStep(app, clock.Step()); err != nil {
 			return err
 		}
 		return opengl.Draw(app)
+	}
+	for range settlingFrames {
+		if err := drawFrame(); err != nil {
+			return err
+		}
 	}
 	if app.Input != nil {
 		if err := frameloop.Settle(app.Input.Feed().TakeFrameRequest, drawFrame, time.Sleep); err != nil {
