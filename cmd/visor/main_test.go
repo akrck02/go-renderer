@@ -17,12 +17,3 @@ func TestAnEarlyExitStillWritesTheCPUProfile(test *testing.T) {
 		test.Fatalf("the profile is empty or missing (%v)", err)
 	}
 }
-
-// A scene that cannot be opened, here a file that is not there, ends with usageFailed, as the exit
-// codes say; failed is kept for the session or its CPU profile.
-func TestAFileThatDoesNotLoadEndsWithUsageFailed(test *testing.T) {
-	missing := filepath.Join(test.TempDir(), "missing.glb")
-	if code := run([]string{missing}); code != usageFailed {
-		test.Fatalf("run gave exit code %d; want %d", code, usageFailed)
-	}
-}

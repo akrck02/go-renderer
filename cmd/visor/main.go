@@ -41,7 +41,11 @@ func run(arguments []string) int {
 	options.RegisterFlags(flags)
 	cpuProfile := flags.String("cpu-profile", "", "write a CPU profile of the session to this file (go tool pprof)")
 	sampleName := flags.String("sample", "", "open a built-in scene instead of a file: island or night")
-	if err := flags.Parse(arguments); err != nil {
+	err := flags.Parse(arguments)
+	if errors.Is(err, flag.ErrHelp) {
+		return 0 // the flags were listed, as asked
+	}
+	if err != nil {
 		return usageFailed // the flag package has said what was wrong
 	}
 	if *cpuProfile != "" {
