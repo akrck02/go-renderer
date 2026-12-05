@@ -5,6 +5,7 @@ import (
 
 	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/scene"
 )
 
 // box is an axis-aligned box.
@@ -173,4 +174,18 @@ func (view Viewpoint) apparentSize(size, distanceToEye float32) float32 {
 		return size * view.screenScale
 	}
 	return size * view.screenScale / float32(math.Max(float64(distanceToEye), 1e-6))
+}
+
+// meshBoxes caches the box of every mesh the planner met.
+type meshBoxes map[*scene.Mesh]box
+
+// of returns a mesh's box, measured the first time and again whenever the mesh is Dirty.
+func (boxes meshBoxes) of(mesh *scene.Mesh) box {
+	bounds, found := boxes[mesh]
+	if !found || mesh.Dirty {
+		minimum, maximum := mesh.Bounds()
+		bounds = box{minimum, maximum}
+		boxes[mesh] = bounds
+	}
+	return bounds
 }

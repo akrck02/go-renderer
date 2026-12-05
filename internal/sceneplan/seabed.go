@@ -23,32 +23,40 @@ type SeabedPlan struct {
 	Casters   []Command // what to draw into the map, whole and without culling
 }
 
-// planSeabed decides whether the seabed map must be drawn again, and around what. Without water
+// seabedPlanner keeps the seabed map's plan from frame to frame: the scene it was fitted to, the
+// plan, and the lists the casters are sorted into, reused so planning makes no garbage.
+type seabedPlanner struct {
+	world          *scene.Scene
+	plan           SeabedPlan
+	ground, opaque []Command
+}
+
+// planFor decides whether the seabed map must be drawn again, and around what. Without water
 // there is no seabed to draw: measuring the casters, every lit mesh when none is ground, again
 // whenever one changes, would cost a scene of moving meshes most of a frame on a slow processor.
-func (planner *Planner) planSeabed(world *scene.Scene, commands []Command) SeabedPlan {
+func (seabed *seabedPlanner) planFor(world *scene.Scene, commands []Command, boxes meshBoxes) SeabedPlan {
 	if world.Environment.Water == nil {
 		return SeabedPlan{}
 	}
-	casters := planner.seabedCasters(commands)
-	if planner.seabedFor == world && !anyMeshChanged(casters) {
-		return SeabedPlan{Available: planner.seabed.Available, Region: planner.seabed.Region}
+	casters := seabed.casters(commands)
+	if seabed.world == world && !anyMeshChanged(casters) {
+		return SeabedPlan{Available: seabed.plan.Available, Region: seabed.plan.Region}
 	}
-	planner.seabedFor = world
-	planner.seabed = SeabedPlan{Available: len(casters) > 0}
-	if !planner.seabed.Available {
-		return planner.seabed
+	seabed.world = world
+	seabed.plan = SeabedPlan{Available: len(casters) > 0}
+	if !seabed.plan.Available {
+		return seabed.plan
 	}
-	planner.seabed.Region = fitSeabedRegion(planner.boundsOfCommands(casters))
-	plan := planner.seabed
+	seabed.plan.Region = fitSeabedRegion(boundsOfCommands(casters, boxes))
+	plan := seabed.plan
 	plan.Redraw, plan.Casters = true, casters
 	return plan
 }
 
-// seabedCasters returns the walkable ground, or every opaque lit mesh when nothing is marked
-// as ground, in the planner's own lists: they hold until the next call.
-func (planner *Planner) seabedCasters(commands []Command) []Command {
-	ground, opaque := planner.ground[:0], planner.opaque[:0]
+// casters returns the walkable ground, or every opaque lit mesh when nothing is marked as ground,
+// in the seabed's own lists: they hold until the next call.
+func (seabed *seabedPlanner) casters(commands []Command) []Command {
+	ground, opaque := seabed.ground[:0], seabed.opaque[:0]
 	for _, command := range commands {
 		if command.Transparent || command.Material.Kind != scene.LitKind {
 			continue
@@ -58,7 +66,7 @@ func (planner *Planner) seabedCasters(commands []Command) []Command {
 			ground = append(ground, command)
 		}
 	}
-	planner.ground, planner.opaque = ground, opaque // kept for the next frame's lists
+	seabed.ground, seabed.opaque = ground, opaque // kept for the next frame's lists
 	if len(ground) > 0 {
 		return ground
 	}
@@ -79,10 +87,10 @@ func anyMeshChanged(commands []Command) bool {
 
 // boundsOfCommands returns the world box of the commands' meshes: every instance's whole mesh at
 // its place, not only its origin, so the edges of instanced ground tiles are inside the map.
-func (planner *Planner) boundsOfCommands(commands []Command) (minimum, maximum graphics.Vector) {
+func boundsOfCommands(commands []Command, boxes meshBoxes) (minimum, maximum graphics.Vector) {
 	result := emptyBox()
 	for _, command := range commands {
-		meshBounds := planner.boundsOf(command.Node.Mesh)
+		meshBounds := boxes.of(command.Node.Mesh)
 		if command.Node.Instances == nil {
 			result.merge(meshBounds.transformed(command.World, 1))
 			continue

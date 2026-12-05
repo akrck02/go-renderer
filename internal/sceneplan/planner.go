@@ -21,7 +21,7 @@ type Planner struct {
 	WaterGridDivisions int
 
 	batches          BatchStore
-	meshMeasures     map[*scene.Mesh]*meshMeasure
+	meshBoxes        meshBoxes
 	instancedDetails map[*scene.Instances]*instancedDetail
 	waterPlane       *scene.Node // the water surface's node, made with its mesh on first use
 	waterFloor       *scene.Node // the dark floor under the water, likewise
@@ -30,15 +30,12 @@ type Planner struct {
 	measured         *scene.Scene
 	sceneSize        float32 // horizontal size of the measured scene
 	sceneHeight      float32 // vertical span of the measured scene (before vertical scaling)
-	seabedFor        *scene.Scene
-	seabed           SeabedPlan
+	seabed           seabedPlanner
 
 	// reused from frame to frame, so planning makes no garbage: a frame's commands hold until
 	// the next Plan
 	commands   []Command
 	lights     []FrameLight
-	ground     []Command
-	opaque     []Command
 	walkCamera camera.Lens
 	collectOne func(node *scene.Node, transform graphics.Matrix) // made once: a closure made every frame is garbage
 }
@@ -46,7 +43,7 @@ type Planner struct {
 // NewPlanner makes a planner whose instance batches live in batches.
 func NewPlanner(batches BatchStore) *Planner {
 	return &Planner{batches: batches,
-		meshMeasures: map[*scene.Mesh]*meshMeasure{}, instancedDetails: map[*scene.Instances]*instancedDetail{}}
+		meshBoxes: meshBoxes{}, instancedDetails: map[*scene.Instances]*instancedDetail{}}
 }
 
 // Frame is the plan of one frame.
@@ -80,7 +77,7 @@ func (planner *Planner) Plan(world *scene.Scene, camera camera.Lens, width, heig
 	frame.Commands = planner.collectCommands(world, camera)
 	sortOpaqueBeforeTransparent(frame.Commands)
 	frame.Opaque, frame.Transparent = splitOpaqueAndTransparent(frame.Commands)
-	frame.Seabed = planner.planSeabed(world, frame.Commands)
+	frame.Seabed = planner.seabed.planFor(world, frame.Commands, planner.meshBoxes)
 	if shadows.Enabled {
 		frame.Shadow = planner.planShadows(world, camera, frame, shadows)
 	}

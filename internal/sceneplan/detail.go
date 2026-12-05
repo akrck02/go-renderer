@@ -84,33 +84,17 @@ type instanceSelection struct {
 	stale        bool          // the batches hold another grid's instances: every level is filled again
 }
 
-// meshMeasure caches the box of a mesh.
-type meshMeasure struct {
-	bounds box
-}
-
 // MeshToDraw returns the version of a single (not instanced) mesh to draw from a viewpoint, at the
 // level of detail its apparent size calls for, and false when it is outside the view.
 func (planner *Planner) MeshToDraw(command Command, view Viewpoint) (*scene.Mesh, bool) {
 	mesh := command.Node.Mesh
-	worldBounds := planner.boundsOf(mesh).transformed(command.World, planner.verticalScale)
+	worldBounds := planner.meshBoxes.of(mesh).transformed(command.World, planner.verticalScale)
 	if !view.volume.containsBox(worldBounds) {
 		return nil, false
 	}
 	apparent := view.apparentSize(worldBounds.diagonal(), worldBounds.distanceTo(view.eye))
 	level := coarserLevel(mesh, mesh.LevelForScreenSize(apparent), view.levelBias)
 	return mesh.Level(level), true
-}
-
-// boundsOf returns the cached box of a mesh, measured again when the mesh changed.
-func (planner *Planner) boundsOf(mesh *scene.Mesh) box {
-	measure, found := planner.meshMeasures[mesh]
-	if !found || mesh.Dirty {
-		minimum, maximum := mesh.Bounds()
-		measure = &meshMeasure{bounds: box{minimum, maximum}}
-		planner.meshMeasures[mesh] = measure
-	}
-	return measure.bounds
 }
 
 func coarserLevel(mesh *scene.Mesh, level, bias int) int {
@@ -131,7 +115,7 @@ func (planner *Planner) InstanceBatches(command Command, view Viewpoint, which P
 // the mesh's box changed: the cells' boxes are the instances' places grown by the mesh's box.
 func (planner *Planner) instancedDetailFor(node *scene.Node) *instancedDetail {
 	detail, found := planner.instancedDetails[node.Instances]
-	meshBounds := planner.boundsOf(node.Mesh)
+	meshBounds := planner.meshBoxes.of(node.Mesh)
 	if found && !node.Instances.Dirty && detail.mesh == node.Mesh && detail.meshBounds == meshBounds {
 		detail.applyChanges(planner.batches, node.Instances, meshBounds)
 		return detail

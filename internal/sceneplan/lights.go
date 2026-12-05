@@ -100,7 +100,7 @@ func (planner *Planner) lightsOfNode(node *scene.Node, transform graphics.Matrix
 	if len(planner.lights) == 0 {
 		return DrawLights{}
 	}
-	bounds := planner.boundsOf(node.Mesh)
+	bounds := planner.meshBoxes.of(node.Mesh)
 	if node.Instances != nil {
 		bounds = planner.instancedDetailFor(node).grid.bounds()
 	}
