@@ -59,6 +59,25 @@ python3 docs/5-reference/generate.py
 It does not build Metal (macOS), Android or the 3DS yet, and it does not draw frames. A change to
 those parts is tried by hand: say what you tried.
 
+### Checking the other platforms
+
+These commands catch most mistakes before a device is at hand. Each needs its own tools, described
+in the platform's guide.
+
+```sh
+# a web page: vet what a page can import (the CI does this too)
+GOOS=js GOARCH=wasm go vet ./browser ./gles ./frameloop ./input ./draw2d ./scene/... ./internal/...
+# Android and headsets: vet with the NDK's compiler for 64-bit ARM (API level 29 here)
+CC=<ndk>/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang \
+  GOOS=android GOARCH=arm64 CGO_ENABLED=1 go vet ./android/... ./openxr/...
+# the Nintendo 3DS: build a program with TinyGo's nintendo3ds target
+tinygo build -target=nintendo3ds -o triangle.3dsx ./cmd/triangle3ds
+```
+
+Building and installing an app is in [on Android](4-guides/6-android.md#building) and
+[on the Nintendo 3DS](4-guides/8-3ds.md#building). A vet or a build proves the code compiles for
+the platform, not that it draws: say so when you send the change.
+
 `.github/workflows/publish-docs.yaml` publishes `docs/` as a website on every push to `main`.
 
 ## Hand-written and AI-written code
