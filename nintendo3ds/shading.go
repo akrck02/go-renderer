@@ -36,7 +36,7 @@ func shadingFor(environment scene.Environment, light scene.Daylight, camera came
 		sunColour:     light.LightColor,
 		ambientGround: scaled(light.GroundLight, ambient),
 		ambientSpan:   scaled(difference(light.SkyLight, light.GroundLight), ambient),
-		waterLight:    scaled(light.SkyLight, ambient).Add(scaled(light.LightColor, float32(math.Max(float64(sunDirection[1]), 0)))),
+		waterLight:    scaled(light.SkyLight, ambient).Add(scaled(light.LightColor, max(sunDirection[1], 0))),
 		skyReflection: scaled(light.SkyLight, light.Brightness),
 		fogColour:     light.Fog,
 		settings:      graphics.Vector{verticalScale, 1 / verticalScale, 0, light.Brightness},
@@ -78,7 +78,7 @@ func screenColour(colour graphics.Vector) uint32 {
 		if value <= 0 {
 			return 0
 		}
-		gamma := math.Pow(math.Min(float64(value), 1), 1/2.2)
+		gamma := math.Pow(float64(min(value, 1)), 1/2.2)
 		return uint32(math.Round(gamma * 255))
 	}
 	return channel(colour[0])<<24 | channel(colour[1])<<16 | channel(colour[2])<<8 | 0xFF

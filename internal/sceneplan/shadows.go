@@ -44,7 +44,7 @@ func shadowExtent(camera camera.Lens, sceneSize float32) float32 {
 		// ground on screen, about this wide on a wide window
 		reach = camera.OrthographicHeight * orthographicShadowReach
 	}
-	return clampFloat(reach, sceneSize*smallestShadowShareOfScene, sceneSize*largestShadowShareOfScene)
+	return min(max(reach, sceneSize*smallestShadowShareOfScene), sceneSize*largestShadowShareOfScene)
 }
 
 // orthographicShadowReach is the half-size of the shadow box, as a share of the height an
@@ -62,7 +62,7 @@ func shadowCenter(camera camera.Lens, extent float32) graphics.Vector {
 	if targetDistance == 0 {
 		return camera.Target
 	}
-	ahead := float32(math.Min(float64(targetDistance), float64(extent*0.5))) / targetDistance
+	ahead := min(targetDistance, extent*0.5) / targetDistance
 	return graphics.Vector{
 		camera.Position[0] + (camera.Target[0]-camera.Position[0])*ahead,
 		camera.Position[1] + (camera.Target[1]-camera.Position[1])*ahead,
@@ -74,10 +74,6 @@ func shadowCenter(camera camera.Lens, extent float32) graphics.Vector {
 func distance(first, second graphics.Vector) float32 {
 	deltaX, deltaY, deltaZ := first[0]-second[0], first[1]-second[1], first[2]-second[2]
 	return float32(math.Sqrt(float64(deltaX*deltaX + deltaY*deltaY + deltaZ*deltaZ)))
-}
-
-func clampFloat(value, minimum, maximum float32) float32 {
-	return float32(math.Max(float64(minimum), math.Min(float64(maximum), float64(value))))
 }
 
 // ShadowRegion is what the lighting pass needs to look up the shadow map.

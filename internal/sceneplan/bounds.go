@@ -20,8 +20,8 @@ func emptyBox() box {
 
 func (bounds *box) include(point graphics.Vector) {
 	for axis := 0; axis < 3; axis++ {
-		bounds.minimum[axis] = float32(math.Min(float64(bounds.minimum[axis]), float64(point[axis])))
-		bounds.maximum[axis] = float32(math.Max(float64(bounds.maximum[axis]), float64(point[axis])))
+		bounds.minimum[axis] = min(bounds.minimum[axis], point[axis])
+		bounds.maximum[axis] = max(bounds.maximum[axis], point[axis])
 	}
 }
 
@@ -96,7 +96,7 @@ func (bounds box) diagonal() float32 {
 func (bounds box) distanceTo(point graphics.Vector) float32 {
 	var squared float64
 	for axis := 0; axis < 3; axis++ {
-		outside := math.Max(float64(bounds.minimum[axis]-point[axis]), math.Max(0, float64(point[axis]-bounds.maximum[axis])))
+		outside := float64(max(bounds.minimum[axis]-point[axis], point[axis]-bounds.maximum[axis], 0))
 		squared += outside * outside
 	}
 	return float32(math.Sqrt(squared))
@@ -173,7 +173,7 @@ func (view Viewpoint) apparentSize(size, distanceToEye float32) float32 {
 	if view.orthographic {
 		return size * view.screenScale
 	}
-	return size * view.screenScale / float32(math.Max(float64(distanceToEye), 1e-6))
+	return size * view.screenScale / max(distanceToEye, 1e-6)
 }
 
 // meshBoxes caches the box of every mesh the planner meets, and forgets the meshes it stops

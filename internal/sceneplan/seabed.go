@@ -1,8 +1,6 @@
 package sceneplan
 
 import (
-	"math"
-
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -119,7 +117,7 @@ func boundsOfCommands(commands []Command, boxes *meshBoxes) (minimum, maximum gr
 
 // fitSeabedRegion looks straight down on the bounding box, with a small margin on every side.
 func fitSeabedRegion(minimum, maximum graphics.Vector) SeabedRegion {
-	margin := float32(math.Max(float64(maximum[0]-minimum[0]), float64(maximum[2]-minimum[2]))) * 0.01
+	margin := max(maximum[0]-minimum[0], maximum[2]-minimum[2]) * 0.01
 	top, bottom := maximum[1]+margin, minimum[1]-margin
 	centerX, centerZ := (minimum[0]+maximum[0])/2, (minimum[2]+maximum[2])/2
 	halfWidth := (maximum[0]-minimum[0])/2 + margin

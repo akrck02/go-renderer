@@ -112,7 +112,7 @@ func (planner *Planner) MeshToDraw(command Command, view Viewpoint) (*scene.Mesh
 }
 
 func coarserLevel(mesh *scene.Mesh, level, bias int) int {
-	return int(math.Min(float64(level+bias), float64(mesh.LevelCount()-1)))
+	return min(level+bias, mesh.LevelCount()-1)
 }
 
 // InstanceBatches returns the batches to draw for an instanced node from a viewpoint: its visible

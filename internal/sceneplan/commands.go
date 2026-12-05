@@ -1,7 +1,6 @@
 package sceneplan
 
 import (
-	"math"
 	"slices"
 
 	"github.com/akrck02/go-renderer/camera"
@@ -32,7 +31,7 @@ type CameraMatrices struct {
 
 // ComputeCameraMatrices returns the camera's matrices for a framebuffer of this size.
 func ComputeCameraMatrices(camera camera.Lens, width, height int) CameraMatrices {
-	aspect := float64(width) / math.Max(float64(height), 1)
+	aspect := float64(width) / float64(max(height, 1))
 	projection := camera.ProjectionMatrix(aspect)
 	view := graphics.LookAt(camera.Position, camera.Target, camera.Up)
 	return CameraMatrices{Projection: projection, View: view, ViewProjection: projection.Multiply(view)}

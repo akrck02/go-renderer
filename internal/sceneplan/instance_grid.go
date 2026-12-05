@@ -69,7 +69,7 @@ func (grid *instanceGrid) updateInstance(instances *scene.Instances, instance in
 	cell := &grid.cells[grid.cellOf[instance]]
 	instanceBounds := meshBounds.transformed(instances.Transforms[instance], 1)
 	cell.bounds.merge(instanceBounds)
-	cell.largest = float32(math.Max(float64(cell.largest), float64(instanceBounds.diagonal())))
+	cell.largest = max(cell.largest, instanceBounds.diagonal())
 	return grid.cellOf[instance]
 }
 
@@ -100,7 +100,7 @@ func cellCoordinate(value, minimum, maximum float32, perSide int) int {
 		return 0
 	}
 	coordinate := int(float32(perSide) * (value - minimum) / extent)
-	return int(math.Max(0, math.Min(float64(perSide-1), float64(coordinate))))
+	return min(max(coordinate, 0), perSide-1)
 }
 
 // assignFirstInstances gives each cell the start of its range, in cell order.
@@ -120,7 +120,7 @@ func measureCells(cells []instanceCell, packed []float32, meshBounds box) {
 		for instance := cell.first; instance < cell.first+cell.count; instance++ {
 			instanceBounds := meshBounds.transformed(unpackTransform(packed, instance), 1)
 			cell.bounds.merge(instanceBounds)
-			cell.largest = float32(math.Max(float64(cell.largest), float64(instanceBounds.diagonal())))
+			cell.largest = max(cell.largest, instanceBounds.diagonal())
 		}
 	}
 }
