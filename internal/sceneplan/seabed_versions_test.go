@@ -1,0 +1,58 @@
+package sceneplan
+
+import (
+	"testing"
+
+	"github.com/akrck02/go-renderer/camera"
+	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/scene"
+)
+
+// Hunter q, round 52: the seabed map's casters compared by their versions added up (d7b3d1e).
+
+// seabedWorld is a scene with water over two lit triangles, one moved aside, and a camera on it.
+func seabedWorld() (*scene.Scene, camera.Lens) {
+	world := scene.New()
+	world.Environment.Water = &scene.Water{Size: 100}
+	aside := graphics.Identity()
+	aside[12] = 50
+	world.Nodes = []*scene.Node{
+		{Transform: graphics.Identity(), Mesh: litTriangle()},
+		{Transform: aside, Mesh: litTriangle()},
+	}
+	return world, camera.Lens{Position: graphics.Vector{0, 0, 5, 1}, Up: graphics.Vector{0, 1, 0, 0}}
+}
+
+// A mesh changed once redraws the seabed map once: the frame that sees it Dirty fits the map,
+// and the backend's ClearDirty, which counts the mark in the mesh's version after the plan, must
+// not make the next frame fit it again.
+func TestAMeshChangedOnceRedrawsTheSeabedOnce(test *testing.T) {
+	test.Skip("hunter: the frame after a mesh's change redraws the seabed map again, since ClearDirty moved its version after the plan (severity 1, regression round 52 / d7b3d1e)")
+	world, lens := seabedWorld()
+	planner := NewPlanner(MergingStore{})
+	planner.Plan(world, lens, 400, 240, ShadowSettings{})
+	mesh := world.Nodes[0].Mesh
+	mesh.Dirty = true
+	if plan := planner.Plan(world, lens, 400, 240, ShadowSettings{}).Seabed; !plan.Redraw {
+		test.Fatal("the frame that saw the change did not redraw the seabed map")
+	}
+	mesh.ClearDirty() // the backend uploads the mesh again
+	if plan := planner.Plan(world, lens, 400, 240, ShadowSettings{}).Seabed; plan.Redraw {
+		test.Error("the frame after the change redraws the seabed map again")
+	}
+}
+
+// A caster taken out of the scene redraws the seabed map, around what is left: added-up versions
+// do not change when a caster goes (nor when one goes at version 1 while another goes up by 1, as
+// a mark another renderer took), so the map keeps drawing the ground that is gone.
+func TestACasterTakenOutOfTheSceneRedrawsTheSeabed(test *testing.T) {
+	test.Skip("hunter: a caster removed from the scene leaves the seabed map and its region as they were (severity 2, pre-existing: round 52's sum of versions misses it too)")
+	world, lens := seabedWorld()
+	planner := NewPlanner(MergingStore{})
+	before := planner.Plan(world, lens, 400, 240, ShadowSettings{}).Seabed
+	world.Nodes = world.Nodes[:1]
+	after := planner.Plan(world, lens, 400, 240, ShadowSettings{}).Seabed
+	if !after.Redraw || after.Region == before.Region {
+		test.Errorf("with a caster gone the seabed is redrawn %v, around the same region %v", after.Redraw, after.Region == before.Region)
+	}
+}
