@@ -106,3 +106,28 @@ func TestEachShrunkPictureUploadsItsOwnLatestColours(test *testing.T) {
 		}
 	}
 }
+
+// A picture drawn two ways and then changed is shrunk once more and sent once more for each
+// sampling, then not again while it stays as it is.
+func TestAPictureChangedAfterBeingDrawnTwoWaysIsSentOnceMoreASampling(test *testing.T) {
+	fake := &pictureUploadRecorder{recorder: newRecorder()}
+	fake.limits = smallDevice
+	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	renderer.quads.painter.Warn = func(string) {}
+	_, _, lens := newTexturedScene(test)
+	picture := draw2d.NewBlankImage(256, 256)
+	world := scene.New()
+	world.Nodes = []*scene.Node{triangle(&scene.Material{Texture: &scene.Texture{Picture: picture, Sharp: true}}, []float32{0, 0, 1, 0, 0, 1}),
+		triangle(&scene.Material{Texture: &scene.Texture{Picture: picture, Wrap: scene.Clamp}}, []float32{0, 0, 1, 0, 0, 1})}
+	renderer.Draw(world, lens, 640, 480)
+	picture.Changed()
+	for range 3 {
+		renderer.Draw(world, lens, 640, 480)
+	}
+	if renderer.textures.shrinks != 2 || fake.pictures != 4 {
+		test.Errorf("a change after two samplings shrank %d times and sent %d in all; want 2 and 4", renderer.textures.shrinks, fake.pictures)
+	}
+}
