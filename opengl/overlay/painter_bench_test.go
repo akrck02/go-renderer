@@ -220,8 +220,8 @@ func BenchmarkPrebuildingAFace(benchmark *testing.B) {
 			painter = newTestPainter(benchmark)
 			benchmark.StartTimer()
 		}
-		painter.prebuild(regularFace, 10+iteration%40)
-		delete(painter.prebuilt, faceKey{regularFace, 10 + iteration%40})
+		painter.atlas.prebuild(painter.fonts, regularFace, 10+iteration%40)
+		delete(painter.atlas.prebuilt, faceKey{regularFace, 10 + iteration%40})
 		// forget the entries so the next iteration rasterises again
 		for key := range painter.atlas.entries {
 			if key.kind == glyphEntry {

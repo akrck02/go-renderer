@@ -20,6 +20,7 @@ type Atlas struct {
 
 	cursorX, cursorY, rowHeight int
 	entries                     map[entryKey]Entry
+	prebuilt                    map[faceKey]bool // the text faces whose common characters are drawn (prebuild)
 }
 
 // Entry is a picture in the atlas: where its pixels are, and where to draw them relative to a
@@ -57,7 +58,8 @@ const maximumAtlasSize = 8192
 
 // NewAtlas returns an empty atlas.
 func NewAtlas() *Atlas {
-	return &Atlas{Image: image.NewAlpha(image.Rect(0, 0, initialAtlasSize, initialAtlasSize)), entries: map[entryKey]Entry{}, Version: 1}
+	return &Atlas{Image: image.NewAlpha(image.Rect(0, 0, initialAtlasSize, initialAtlasSize)), entries: map[entryKey]Entry{},
+		prebuilt: map[faceKey]bool{}, Version: 1}
 }
 
 // Size returns the side of the square image, in pixels.

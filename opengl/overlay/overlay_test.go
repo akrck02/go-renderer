@@ -24,27 +24,27 @@ func newTestPainter(test testing.TB) *Painter {
 
 func TestAtlasHoldsTheCommonCharacters(test *testing.T) {
 	painter := newTestPainter(test)
-	painter.prebuild(textFace, 13)
+	painter.atlas.prebuild(painter.fonts, textFace, 13)
 	for _, character := range "Aaz09¿¡áéíóúñüÁÉÍÓÚÑ·→" {
-		entry := painter.glyph(textFace, 13, character)
+		entry := painter.atlas.glyph(painter.fonts, textFace, 13, character)
 		if entry.Advance <= 0 || entry.Bounds.Empty() {
 			test.Fatalf("%q should be in the atlas: %+v", character, entry)
 		}
 	}
-	if space := painter.glyph(textFace, 13, ' '); space.Advance <= 0 || !space.Bounds.Empty() {
+	if space := painter.atlas.glyph(painter.fonts, textFace, 13, ' '); space.Advance <= 0 || !space.Bounds.Empty() {
 		test.Fatalf("a space moves the pen and draws nothing: %+v", space)
 	}
 }
 
 func TestAtlasGrowsAndKeepsItsPictures(test *testing.T) {
 	painter := newTestPainter(test)
-	first := painter.glyph(textFace, 40, 'W')
+	first := painter.atlas.glyph(painter.fonts, textFace, 40, 'W')
 	before := painter.atlas.Image.Pix[first.Bounds.Min.Y*painter.atlas.Image.Stride:][:painter.atlas.Image.Stride]
 	saved := append([]byte{}, before...)
 	for size := 41; painter.atlas.Size() == initialAtlasSize; size++ {
-		painter.prebuild(textFace, size)
+		painter.atlas.prebuild(painter.fonts, textFace, size)
 	}
-	again := painter.glyph(textFace, 40, 'W')
+	again := painter.atlas.glyph(painter.fonts, textFace, 40, 'W')
 	if again.Bounds != first.Bounds {
 		test.Fatalf("pictures never move")
 	}
@@ -64,7 +64,7 @@ func TestIconsAreFoundByName(test *testing.T) {
 	}
 	painter := newTestPainter(test)
 	character := painter.iconCharacter("anchor")
-	if entry := painter.glyph(iconFace, 16, character); entry.Bounds.Empty() {
+	if entry := painter.atlas.glyph(painter.fonts, iconFace, 16, character); entry.Bounds.Empty() {
 		test.Fatalf("the anchor icon should draw something")
 	}
 }

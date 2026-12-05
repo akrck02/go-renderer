@@ -24,7 +24,7 @@ func (painter *Painter) paintDrawing(list *draw2d.List, scale float32) {
 	for _, index := range painter.drawingOrder(list) {
 		command := &list.Commands[index]
 		if command.Kind == draw2d.BackdropKind {
-			painter.askForSnapshot(command, scale)
+			painter.snapshots.ask(command.Layer, command.Blur*scale, len(painter.quads))
 		}
 		first := len(painter.quads)
 		painter.paintCommand(command, scale)
@@ -71,67 +71,90 @@ func (painter *Painter) paintCommand(command *draw2d.Command, scale float32) {
 	case draw2d.BackdropKind:
 		painter.paintBackdrop(command, scale)
 	case draw2d.PointLightKind:
-		painter.paintPointLight(command, scale)
+		painter.lights.addPoint(command, scale)
 	case draw2d.SpriteLightKind:
-		painter.paintSpriteLight(command, scale)
+		if bounds, found := painter.pictures.bounds(command.Picture); found {
+			painter.lights.addPicture(command, scale, bounds)
+		}
 	case draw2d.LightingKind:
-		painter.paintLighting(command, scale)
+		painter.lights.light(command, scale, len(painter.quads))
 	}
 }
 
-// paintPointLight lays out a disc of light as a light quad over its square.
-func (painter *Painter) paintPointLight(command *draw2d.Command, scale float32) {
-	area := command.Area
-	half := area.Width / 2
-	painter.lights = append(painter.lights, LightQuad{
-		Screen: [4]float32{area.X * scale, area.Y * scale, (area.X + area.Width) * scale, (area.Y + area.Height) * scale},
-		Color:  colourOf(command.Fill), Inner: command.Radius / half,
+// frameLights are the lights a frame lays out, and the lightings that ask the backend to shine
+// them over what was drawn before a quad.
+type frameLights struct {
+	quads     []LightQuad
+	lightings []Lighting
+	lit       int        // the first light the next lighting takes
+	frameArea [4]float32 // the whole frame on screen, what a lighting with no clip lights
+}
+
+// reset empties the lights for a frame of width × height pixels, keeping their room.
+func (lights *frameLights) reset(width, height int) {
+	lights.quads, lights.lightings, lights.lit = lights.quads[:0], lights.lightings[:0], 0
+	lights.frameArea = [4]float32{0, 0, float32(width), float32(height)}
+}
+
+// addPoint lays out a disc of light as a light quad over its square.
+func (lights *frameLights) addPoint(command *draw2d.Command, scale float32) {
+	half := command.Area.Width / 2
+	lights.quads = append(lights.quads, LightQuad{
+		Screen: lightArea(command.Area, scale), Color: colourOf(command.Fill), Inner: command.Radius / half,
 	})
 }
 
-// paintSpriteLight lays out a picture shining as a light over its area.
-func (painter *Painter) paintSpriteLight(command *draw2d.Command, scale float32) {
-	bounds, found := painter.pictures.bounds(command.Picture)
-	if !found {
-		return
-	}
-	area := command.Area
-	painter.lights = append(painter.lights, LightQuad{
-		Screen:   [4]float32{area.X * scale, area.Y * scale, (area.X + area.Width) * scale, (area.Y + area.Height) * scale},
-		Color:    colourOf(command.Fill),
-		Picture:  [4]float32{float32(bounds.Min.X), float32(bounds.Min.Y), float32(bounds.Max.X), float32(bounds.Max.Y)},
-		Pictured: true,
+// addPicture lays out a picture (bounds, in the Pictures) shining as a light over its area.
+func (lights *frameLights) addPicture(command *draw2d.Command, scale float32, bounds image.Rectangle) {
+	lights.quads = append(lights.quads, LightQuad{
+		Screen: lightArea(command.Area, scale), Color: colourOf(command.Fill), Picture: rectangleOf(bounds), Pictured: true,
 	})
 }
 
-// paintLighting asks the backend to light what was drawn so far with the lights since the last
-// lighting.
-func (painter *Painter) paintLighting(command *draw2d.Command, scale float32) {
-	area := painter.frameArea
+// lightArea is a light's square on screen, in pixels that are not rounded.
+func lightArea(area draw2d.Rectangle, scale float32) [4]float32 {
+	return [4]float32{area.X * scale, area.Y * scale, (area.X + area.Width) * scale, (area.Y + area.Height) * scale}
+}
+
+// light asks the backend, before it draws the quad at, to light what was drawn so far with the
+// lights since the last lighting.
+func (lights *frameLights) light(command *draw2d.Command, scale float32, at int) {
+	area := lights.frameArea
 	if command.HasClip {
 		clip := command.Clip
 		area = [4]float32{clip.X * scale, clip.Y * scale, clip.Right() * scale, clip.Bottom() * scale}
 	}
-	painter.lightings = append(painter.lightings, Lighting{
-		At: len(painter.quads), First: painter.lit, Last: len(painter.lights), Ambient: colourOf(command.Fill), Area: area,
+	lights.lightings = append(lights.lightings, Lighting{
+		At: at, First: lights.lit, Last: len(lights.quads), Ambient: colourOf(command.Fill), Area: area,
 	})
-	painter.lit = len(painter.lights)
+	lights.lit = len(lights.quads)
+}
+
+// snapshotList is where a frame's backdrops ask the backend for a blurred picture of what was
+// drawn before them: one snapshot per layer that has backdrops.
+type snapshotList struct {
+	taken []Snapshot
+	layer int // the layer of the last snapshot taken, or noSnapshotLayer
 }
 
 // noSnapshotLayer is no layer at all: no snapshot was taken yet in this frame.
 const noSnapshotLayer = math.MinInt
 
-// askForSnapshot makes sure the backdrop's layer has a snapshot taken just before it: the first
-// backdrop of a layer asks for one, the others of the layer read it, taking the widest blur.
-func (painter *Painter) askForSnapshot(command *draw2d.Command, scale float32) {
-	blur := command.Blur * scale
-	if command.Layer == painter.snapshotLayer {
-		last := &painter.snapshots[len(painter.snapshots)-1]
+// reset empties the list for a frame, keeping its room.
+func (snapshots *snapshotList) reset() {
+	snapshots.taken, snapshots.layer = snapshots.taken[:0], noSnapshotLayer
+}
+
+// ask makes sure a backdrop's layer has a snapshot taken before the quad at: the first backdrop
+// of a layer asks for one, the others of the layer read it, taking the widest blur.
+func (snapshots *snapshotList) ask(layer int, blur float32, at int) {
+	if layer == snapshots.layer {
+		last := &snapshots.taken[len(snapshots.taken)-1]
 		last.Blur = max(last.Blur, blur)
 		return
 	}
-	painter.snapshots = append(painter.snapshots, Snapshot{At: len(painter.quads), Blur: blur})
-	painter.snapshotLayer = command.Layer
+	snapshots.taken = append(snapshots.taken, Snapshot{At: at, Blur: blur})
+	snapshots.layer = layer
 }
 
 // paintBackdrop lays out a backdrop like a filled rounded rectangle, whose quads read the blurred
@@ -320,7 +343,7 @@ func (painter *Painter) paintShadow(command *draw2d.Command, scale float32) {
 func (painter *Painter) paintText(command *draw2d.Command, scale float32) {
 	face := faceForWeight(command.Weight)
 	size := max(pixels(command.Size, scale), 1)
-	painter.prebuild(face, size)
+	painter.atlas.prebuild(painter.fonts, face, size)
 	painter.paintLine(painter.runesOf(command.Text), face, size, command.Area.X*scale, pixels(command.Baseline, scale), colourOf(command.Fill))
 }
 

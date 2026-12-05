@@ -310,21 +310,41 @@ func (loaded *fonts) hasOwnGlyph(face font.Face, character rune) bool {
 // roundPixel is a length rounded to the nearest whole pixel.
 func roundPixel(value fixed.Int26_6) float32 { return float32(math.Round(float64(toPixels(value)))) }
 
-// glyph returns the picture of a character in a face, drawing it into the atlas the first time.
-// The entry's offset places the picture relative to the dot on the baseline.
-// A glyph already drawn is found without making the closure that draws it: TinyGo keeps a
-// closure's captured values on the heap, and text asks for every glyph every frame.
-func (painter *Painter) glyph(name faceName, size int, character rune) Entry {
-	key := entryKey{kind: glyphEntry, face: name, size: size, character: character}
-	if entry, found := painter.atlas.entries[key]; found {
-		return entry
-	}
-	return painter.drawGlyph(key)
+// textWidth is a line's width in whole pixels.
+func (loaded *fonts) textWidth(text []rune, name faceName, size int) int {
+	return int(math.Ceil(float64(loaded.lineWidth(text, name, size))))
 }
 
-func (painter *Painter) drawGlyph(key entryKey) Entry {
-	return painter.atlas.lookup(key, func() (*image.Alpha, Entry) {
-		return rasteriseGlyph(painter.fonts.faceFor(key.face, key.size, key.character), key.character)
+// fitText cuts a text so it fits a width, ending it with an ellipsis.
+func (loaded *fonts) fitText(text string, name faceName, size, maximumWidth int) []rune {
+	characters := []rune(text)
+	if maximumWidth <= 0 || loaded.textWidth(characters, name, size) <= maximumWidth {
+		return characters
+	}
+	for length := len(characters) - 1; length > 0; length-- {
+		shortened := append(characters[:length:length], '…')
+		if loaded.textWidth(shortened, name, size) <= maximumWidth {
+			return shortened
+		}
+	}
+	return []rune{'…'}
+}
+
+// glyph returns the picture of a character in a face of the fonts, drawing it into the atlas the
+// first time. The entry's offset places the picture relative to the dot on the baseline.
+// A glyph already drawn is found without making the closure that draws it: TinyGo keeps a
+// closure's captured values on the heap, and text asks for every glyph every frame.
+func (atlas *Atlas) glyph(loaded *fonts, name faceName, size int, character rune) Entry {
+	key := entryKey{kind: glyphEntry, face: name, size: size, character: character}
+	if entry, found := atlas.entries[key]; found {
+		return entry
+	}
+	return atlas.drawGlyph(loaded, key)
+}
+
+func (atlas *Atlas) drawGlyph(loaded *fonts, key entryKey) Entry {
+	return atlas.lookup(key, func() (*image.Alpha, Entry) {
+		return rasteriseGlyph(loaded.faceFor(key.face, key.size, key.character), key.character)
 	})
 }
 
@@ -346,14 +366,14 @@ func rasteriseGlyph(face font.Face, character rune) (*image.Alpha, Entry) {
 }
 
 // prebuild draws the common characters of a text face at a size into the atlas.
-func (painter *Painter) prebuild(name faceName, size int) {
+func (atlas *Atlas) prebuild(loaded *fonts, name faceName, size int) {
 	key := faceKey{name, size}
-	if painter.prebuilt[key] {
+	if atlas.prebuilt[key] {
 		return
 	}
-	painter.prebuilt[key] = true
+	atlas.prebuilt[key] = true
 	for _, character := range prebuiltCharacters() {
-		painter.glyph(name, size, character)
+		atlas.glyph(loaded, name, size, character)
 	}
 }
 
