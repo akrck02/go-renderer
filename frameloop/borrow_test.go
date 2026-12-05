@@ -6,7 +6,6 @@ import (
 )
 
 func TestABorrowedStepIsCountedAmongTheSteps(test *testing.T) {
-	test.Skip("hunter: BorrowStep runs an update but does not count it, so Steps is short of the steps run (severity 2)")
 	updates := 0
 	clock := NewClock(0)
 	if err := clock.BorrowStep(countingApplication(&updates)); err != nil {

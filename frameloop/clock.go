@@ -66,6 +66,7 @@ func (clock *Clock) BorrowStep(app *window.Application) error {
 		return err
 	}
 	clock.accumulated -= clock.step
+	clock.steps++
 	return nil
 }
 
