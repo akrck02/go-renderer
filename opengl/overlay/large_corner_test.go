@@ -42,22 +42,27 @@ func TestALargeCornerStretchesTheDiscsQuarter(test *testing.T) {
 	}
 }
 
-// A border or a shadow zoomed with its circle (its width or blur growing with the radius, as a
-// map's pin does) is one stretched picture for every size past largestDiscRadius.
+// A border zoomed with its circle past largestDiscRadius keeps one picture: a thin one (its width
+// fixed, as a map's pin in layout pixels) the ring of its width it is cut from, a thick one (its
+// width growing with the radius) and a shadow the one they are stretched from.
 func TestABorderAndAShadowZoomedWithTheirCircleShareOnePicture(test *testing.T) {
 	atlas := NewAtlas()
-	ring, shadow := atlas.ring(2*largestDiscRadius, 8), atlas.shadow(2*largestDiscRadius-8, 8)
+	thin, thick := atlas.ring(2*largestDiscRadius, 8), atlas.ring(2*largestDiscRadius, 2*(thickestCutRing+1))
+	shadow := atlas.shadow(2*largestDiscRadius-8, 8)
 	for factor := 3; factor <= 24; factor++ {
 		radius := factor * largestDiscRadius
-		if entry := atlas.ring(radius, 4*factor); entry != ring {
-			test.Fatalf("a ring of radius %d drew a picture of its own", radius)
+		if entry := atlas.ring(radius, 8); entry != thin {
+			test.Fatalf("a thin ring of radius %d drew a picture of its own", radius)
+		}
+		if entry := atlas.ring(radius, factor*(thickestCutRing+1)); entry != thick {
+			test.Fatalf("a thick ring of radius %d drew a picture of its own", radius)
 		}
 		if entry := atlas.shadow(radius-4*factor, 4*factor); entry != shadow {
 			test.Fatalf("a shadow of radius %d drew a picture of its own", radius)
 		}
 	}
-	if len(atlas.entries) != 2 {
-		test.Fatalf("the atlas holds %d pictures; want the ring and the shadow", len(atlas.entries))
+	if len(atlas.entries) != 3 {
+		test.Fatalf("the atlas holds %d pictures; want two rings and the shadow", len(atlas.entries))
 	}
 }
 

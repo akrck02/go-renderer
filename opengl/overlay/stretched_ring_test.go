@@ -14,7 +14,6 @@ import (
 // width shrunk by the radius, in sixteenths of a pixel, so each step of the zoom finds a new key,
 // and the atlas grows to 8192 × 8192 pixels for one marker.
 func TestAZoomThroughABorderOfOneWidthKeepsFewPictures(test *testing.T) {
-	test.Skip("hunter: a 24-pixel border zoomed from 600 to 24,000 pixels across keeps 119 rings and grows the atlas to 8192 × 8192, 114 MB painted (severity 2, pre-existing, left by 1b7c882)")
 	const mostPictures = 16
 	painter, err := NewPainter(Fonts{})
 	if err != nil {
@@ -35,7 +34,6 @@ func TestAZoomThroughABorderOfOneWidthKeepsFewPictures(test *testing.T) {
 // pixel shows at least half its colour. Stretched, the ring is drawn a sixteenth of a pixel wide at
 // a radius of 6,000 and stretched 23 times: a black outline becomes a grey haze, 6% at its darkest.
 func TestAThinBorderOnALargeCircleKeepsItsStrength(test *testing.T) {
-	test.Skip("hunter: a one-pixel ring at radius 2,048 peaks at 32 of 255, at 6,000 at 16: the outline fades away instead of staying a line (severity 2, regression 1b7c882, disclosed as blurry)")
 	const halfStrength = 128
 	atlas := NewAtlas()
 	for _, radius := range []int{2048, 6000} {

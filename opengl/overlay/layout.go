@@ -86,6 +86,7 @@ type Painter struct {
 	Warn func(message string)
 
 	quads        []Quad
+	frame        rectangle // the frame being painted, in pixels
 	snapshots    snapshotList
 	lights       frameLights
 	occupied     []rectangle
@@ -139,6 +140,7 @@ func (painter *Painter) Paint(overlay *scene.Overlay, anchors map[*scene.Node]gr
 	painter.quads, painter.occupied = painter.quads[:0], painter.occupied[:0]
 	painter.snapshots.reset()
 	painter.lights.reset(frame.Width, frame.Height)
+	painter.frame = rectangle{right: frame.Width, bottom: frame.Height}
 	if overlay == nil || frame.Width <= 0 || frame.Height <= 0 {
 		return painter.quads
 	}
@@ -510,7 +512,7 @@ func (painter *Painter) paintRoundedBox(area rectangle, radius int, fill, border
 	shadowArea := area.grown(blur).moved(0, drop)
 	painter.ninePatch(painter.atlas.shadow(radius, blur), shadowArea, radius+blur, faded(shadowColour, opacity), true)
 	painter.ninePatch(painter.atlas.disc(radius), area, radius, faded(fill, opacity), true)
-	painter.ninePatch(painter.atlas.ring(radius, max(pixels(1, scale), 1)), area, radius, faded(border, opacity), false)
+	painter.paintRing(area, radius, max(pixels(1, scale), 1), faded(border, opacity))
 }
 
 // paintContent draws an icon and a text side by side, centred vertically in a row.

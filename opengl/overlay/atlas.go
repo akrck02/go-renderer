@@ -211,9 +211,10 @@ func discMask(radius int) *image.Alpha {
 // ring returns the outline of a circle, width pixels thick inside the radius: the pill borders.
 // A ring rounder than largestDiscRadius is drawn at it and stretched (stretchedRing).
 func (atlas *Atlas) ring(radius, width int) Entry {
-	if radius > largestDiscRadius {
+	if radius > largestDiscRadius && width > thickestCutRing {
 		return atlas.stretchedRing(radius, width)
 	}
+	radius = min(radius, largestDiscRadius) // a thinner border is cut from it (paintRing)
 	key := entryKey{kind: ringEntry, size: radius, extra: width}
 	if entry, found := atlas.entries[key]; found {
 		return entry

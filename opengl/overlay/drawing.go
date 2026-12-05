@@ -318,7 +318,7 @@ func (painter *Painter) paintFill(area rectangle, radius int, colour [4]float32)
 // four thin rectangles when they are square.
 func (painter *Painter) paintBorder(area rectangle, radius, width int, colour [4]float32) {
 	if radius > 0 {
-		painter.ninePatch(painter.atlas.ring(radius, width), area, radius, colour, false)
+		painter.paintRing(area, radius, width, colour)
 		return
 	}
 	width = min(width, area.width()/2, area.height()/2)
