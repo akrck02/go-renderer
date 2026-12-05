@@ -91,7 +91,8 @@ func (file *gltfFile) applySampler(texture *scene.Texture, number *int) {
 
 // picture reads the document's image of a number, once: from a buffer view of the file, a data
 // URI, or a file beside the scene's. Textures that name one image with other samplers share its
-// picture, so a renderer keeps (and shrinks, for a small device) one picture, not a copy each.
+// picture, so the scene holds its pixels once, under one ID; a renderer without sampler objects
+// may still upload it once for each sampling.
 func (file *gltfFile) picture(number int) (*draw2d.Image, error) {
 	if picture, decoded := file.pictures[number]; decoded {
 		return picture, nil

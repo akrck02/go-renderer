@@ -118,8 +118,8 @@ func TestATexturesPictureIsReadBesideTheFile(test *testing.T) {
 }
 
 // Two textures may name one image with different samplers (the same bark, sharp up close and
-// smooth far away). The image is decoded once and both textures share its picture: a renderer
-// keeps, and shrinks for a small device, one picture rather than two copies.
+// smooth far away). The image is decoded once and both textures share its picture: the scene holds
+// one copy of its pixels, under one ID. (A renderer may still upload it once for each sampling.)
 func TestTwoTexturesOfOneImageShareItsPicture(test *testing.T) {
 	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
 	uvs := littleEndianFloats(0, 0, 1, 0, 0, 1)
