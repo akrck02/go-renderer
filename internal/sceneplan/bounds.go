@@ -183,21 +183,25 @@ type meshBoxes struct {
 	generation uint32 // counts the sweeps: an entry not seen since the last one is forgotten
 }
 
-// seenBox is a mesh's box and the generation that last asked for it.
+// seenBox is a mesh's box, the mesh's version it was measured at, and the generation that last
+// asked for it.
 type seenBox struct {
-	bounds box
-	seen   uint32
+	bounds  box
+	version uint64
+	seen    uint32
 }
 
-// of returns a mesh's box, measured the first time and again whenever the mesh is Dirty.
+// of returns a mesh's box, measured the first time and again whenever the mesh changed: Dirty, or
+// at another version, when another renderer's backend took the mark first.
 func (boxes *meshBoxes) of(mesh *scene.Mesh) box {
 	entry, found := boxes.boxes[mesh]
-	if found && !mesh.Dirty && entry.seen == boxes.generation {
+	changed := !found || mesh.Dirty || entry.version != mesh.Version()
+	if !changed && entry.seen == boxes.generation {
 		return entry.bounds
 	}
-	if !found || mesh.Dirty {
+	if changed {
 		minimum, maximum := mesh.Bounds()
-		entry.bounds = box{minimum, maximum}
+		entry.bounds, entry.version = box{minimum, maximum}, mesh.Version()
 	}
 	entry.seen = boxes.generation
 	boxes.boxes[mesh] = entry

@@ -41,7 +41,7 @@ type meshBuffers struct {
 	// when it comes back: buffers of a store that is gone name nothing, and are dropped.
 	owner weak.Pointer[meshStore]
 	// stale is true when the mesh changed (Dirty) since these buffers were filled: the first
-	// store to see Dirty clears it, and marks every context's buffers stale.
+	// store to see Dirty clears it (ClearDirty), and marks every context's buffers stale.
 	stale bool
 	// pieces are what the mesh is drawn in: one, unless the device reads no indices large
 	// enough to number its vertices. Pieces a smaller mesh no longer needs are kept past the
@@ -122,7 +122,7 @@ func (store *meshStore) upload(mesh *scene.Mesh, material *scene.Material) *mesh
 }
 
 // contextsOf is the mesh's buffers in every context, made the first time; a mesh marked Dirty
-// has them all marked stale, and its mark cleared.
+// has them all marked stale, and its mark cleared and counted for other renderers' planners.
 func contextsOf(mesh *scene.Mesh) *meshOnContexts {
 	contexts, _ := mesh.GPU.(*meshOnContexts)
 	if contexts == nil {
@@ -133,7 +133,7 @@ func contextsOf(mesh *scene.Mesh) *meshOnContexts {
 		for _, buffers := range *contexts {
 			buffers.stale = true
 		}
-		mesh.Dirty = false
+		mesh.ClearDirty()
 	}
 	return contexts
 }

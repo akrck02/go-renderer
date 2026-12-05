@@ -137,7 +137,7 @@ type HeaderLine struct {
 
 ### Instances
 
-Instances draws a mesh many times with a transform and a color per instance. After changing instances, a simulation either sets Dirty (instances were added or removed, or most of them changed: everything is prepared again) or lists the changed ones with MarkChanged (only those are uploaded). The backend clears both.
+Instances draws a mesh many times with a transform and a color per instance. After changing instances, a simulation either sets Dirty (instances were added or removed, or most of them changed: everything is prepared again) or lists the changed ones with MarkChanged (only those are uploaded). Renderers take both with TakeChanges, which keeps them for every renderer that draws the instances.
 
 ```go
 type Instances struct {
@@ -146,12 +146,16 @@ type Instances struct {
 	Dirty      bool
 	Changed    []int // indices changed since the last draw
 	GPU        any
+	// Has unexported fields.
 }
 ```
 
 | Function or method | |
 |---|---|
+| `func (instances *Instances) ChangedSince(version uint64) (indices []int, whole bool)` | ChangedSince returns the instances changed after a version that TakeChanges returned, or whole true when every instance must be prepared again. |
 | `func (instances *Instances) MarkChanged(indices ...int)` | MarkChanged records that these instances changed their transform or color. |
+| `func (instances *Instances) TakeChanges() uint64` | TakeChanges moves the Dirty mark and the Changed list into the instances' record, which every renderer reads (ChangedSince), and returns the version they reach. |
+| `func (instances *Instances) Version() uint64` | Version is the version TakeChanges would return now, without taking the marks: a reader that only needs to know whether the instances changed leaves them for the backends that read them. |
 
 ### Label
 
@@ -266,14 +270,16 @@ type Mesh struct {
 	Material  *Material
 	Details   []DetailLevel // simpler versions for when the mesh looks small, from finer to coarser
 	Ground    bool          // walkable surface (used by GroundHeight)
-	Dirty     bool          // geometry changed: backends upload it again
+	Dirty     bool          // geometry changed: backends upload it again (ClearDirty)
 	GPU       any           // backend handle
+	// Has unexported fields.
 }
 ```
 
 | Function or method | |
 |---|---|
 | `func (mesh *Mesh) Bounds() (minimum, maximum graphics.Vector)` | Bounds returns the box around the mesh positions in its own coordinates. |
+| `func (mesh *Mesh) ClearDirty()` | ClearDirty takes the mesh's Dirty mark and counts it in Version. |
 | `func (mesh *Mesh) ComputeNormals()` | ComputeNormals fills smooth vertex normals from the triangles (weighted by triangle area). |
 | `func (mesh *Mesh) ForEachTriangle(visit func(first, second, third uint32))` | ForEachTriangle calls visit with the vertex indices of every triangle. |
 | `func (mesh *Mesh) HasUVs() bool` | HasUVs tells whether the mesh carries its own UVs, two for each vertex. |
@@ -282,6 +288,7 @@ type Mesh struct {
 | `func (mesh *Mesh) LevelForScreenSize(screenSize float32) int` | LevelForScreenSize returns the index of the version to draw for a model of this apparent size: the coarsest level whose ScreenSize is still larger than it. |
 | `func (mesh *Mesh) SurfaceUVs() []float32` | SurfaceUVs returns the mesh's UVs, or, when it has none, UVs projected from where its vertices are, one unit of the model a repeat: x and z on what faces up or down, along the wall and up on what faces sideways (its facing taken from its normals; up when it has none). |
 | `func (mesh *Mesh) Top() float32` | Top returns the highest y of the mesh's vertices (0 for an empty mesh), to lift a label above it. |
+| `func (mesh *Mesh) Version() uint64` | Version counts the Dirty marks cleared with ClearDirty. |
 | `func (mesh *Mesh) Vertex(index uint32) graphics.Vector` | Vertex returns the position of a vertex. |
 | `func (mesh *Mesh) VertexCount() int` | VertexCount returns the number of vertices. |
 

@@ -417,7 +417,8 @@ func uploadMesh(mesh *scene.Mesh) *meshBuffers {
 		attachUVs(buffers.vertexArray, buffers.uvBuffer)
 	}
 	gl.BindVertexArray(0)
-	mesh.GPU, mesh.Dirty = buffers, false
+	mesh.GPU = buffers
+	mesh.ClearDirty() // counted, so another renderer's planner still measures it again
 	return buffers
 }
 

@@ -65,6 +65,7 @@ type instancedDetail struct {
 	mesh       *scene.Mesh
 	meshBounds box    // the mesh's box the grid was built for
 	seen       uint32 // the mesh boxes' generation that last asked for it; see forgetWhatFramesNoLongerMeet
+	version    uint64 // the instances' version applied (scene.Instances.TakeChanges)
 	selections [passCount]*instanceSelection
 	// the cells' boxes in world units, for the world matrix and vertical scale they were made for:
 	// the same every frame unless the node moves or the relief's exaggeration changes
@@ -130,14 +131,18 @@ func (planner *Planner) InstanceBatches(command Command, view Viewpoint, which P
 func (planner *Planner) instancedDetailFor(node *scene.Node) *instancedDetail {
 	detail, found := planner.instancedDetails[node.Instances]
 	meshBounds := planner.meshBoxes.of(node.Mesh)
-	if found && !node.Instances.Dirty && detail.mesh == node.Mesh && detail.meshBounds == meshBounds {
-		detail.seen = planner.meshBoxes.generation
-		detail.applyChanges(planner.batches, node.Instances, meshBounds)
-		return detail
+	version := node.Instances.TakeChanges()
+	if found && detail.mesh == node.Mesh && detail.meshBounds == meshBounds {
+		changed, whole := node.Instances.ChangedSince(detail.version)
+		if !whole {
+			detail.seen, detail.version = planner.meshBoxes.generation, version
+			detail.applyChanges(planner.batches, node.Instances, changed, meshBounds)
+			return detail
+		}
 	}
 	previous := detail
 	grid := buildInstanceGrid(node.Instances, meshBounds)
-	detail = &instancedDetail{grid: grid, mesh: node.Mesh, meshBounds: meshBounds, seen: planner.meshBoxes.generation}
+	detail = &instancedDetail{grid: grid, mesh: node.Mesh, meshBounds: meshBounds, seen: planner.meshBoxes.generation, version: version}
 	for which := range detail.selections {
 		// the batches go on with their handles, so the store reuses its buffers instead of
 		// making new ones for every rebuild, or for every group that comes back after a sweep
@@ -151,14 +156,13 @@ func (planner *Planner) instancedDetailFor(node *scene.Node) *instancedDetail {
 		detail.selections[which] = selection
 	}
 	planner.instancedDetails[node.Instances] = detail
-	node.Instances.Dirty, node.Instances.Changed = false, nil
 	return detail
 }
 
 // applyChanges updates the instances a simulation marked as changed, in the grid and in the
 // batches that hold them, rewriting only their part of each batch.
-func (detail *instancedDetail) applyChanges(store BatchStore, instances *scene.Instances, meshBounds box) {
-	for _, instance := range instances.Changed {
+func (detail *instancedDetail) applyChanges(store BatchStore, instances *scene.Instances, changed []int, meshBounds box) {
+	for _, instance := range changed {
 		if instance < 0 || instance >= len(detail.grid.slots) {
 			continue
 		}
@@ -168,7 +172,6 @@ func (detail *instancedDetail) applyChanges(store BatchStore, instances *scene.I
 			selection.rewriteInstance(store, detail.grid, instance, cell)
 		}
 	}
-	instances.Changed = instances.Changed[:0]
 }
 
 // forgetCells drops the cells chosen from a grid built before, keeping the batches' handles: until

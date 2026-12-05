@@ -58,8 +58,9 @@ type Mesh struct {
 	Material  *Material
 	Details   []DetailLevel // simpler versions for when the mesh looks small, from finer to coarser
 	Ground    bool          // walkable surface (used by GroundHeight)
-	Dirty     bool          // geometry changed: backends upload it again
+	Dirty     bool          // geometry changed: backends upload it again (ClearDirty)
 	GPU       any           // backend handle
+	version   uint64        // the Dirty marks cleared so far (Version)
 }
 
 // VertexCount returns the number of vertices.
@@ -87,13 +88,15 @@ func (mesh *Mesh) ForEachTriangle(visit func(first, second, third uint32)) {
 //
 // After changing instances, a simulation either sets Dirty (instances were added or removed, or
 // most of them changed: everything is prepared again) or lists the changed ones with MarkChanged
-// (only those are uploaded). The backend clears both.
+// (only those are uploaded). Renderers take both with TakeChanges, which keeps them for every
+// renderer that draws the instances.
 type Instances struct {
 	Transforms []graphics.Matrix
 	Colors     []graphics.Vector
 	Dirty      bool
 	Changed    []int // indices changed since the last draw
 	GPU        any
+	changes    changeRecord // the marks taken so far (TakeChanges)
 }
 
 // MarkChanged records that these instances changed their transform or color.

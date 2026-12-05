@@ -32,7 +32,6 @@ func cellReaches(planner *Planner, node *scene.Node, instance int, x float32) bo
 // renderer's planner must not take the mark from the second, which would go on culling and
 // batching the instance where it was.
 func TestAnInstanceMarkedChangedIsMovedInBothRenderersPlans(test *testing.T) {
-	test.Skip("hunter: the first planner to meet Instances.Changed clears it, so a second renderer's planner keeps the instance where it was (severity 2)")
 	node := movedInstanceNode()
 	first, second := NewPlanner(MergingStore{}), NewPlanner(MergingStore{})
 	first.instancedDetailFor(node)
@@ -50,15 +49,49 @@ func TestAnInstanceMarkedChangedIsMovedInBothRenderersPlans(test *testing.T) {
 // renderer uploads it and clears the mark before the second plans, which must not cull it with the
 // box it had.
 func TestAMeshMarkedDirtyIsMeasuredAgainByBothRenderersPlans(test *testing.T) {
-	test.Skip("hunter: a backend clears Mesh.Dirty when it uploads, so a second renderer's planner keeps the mesh's old box (severity 2)")
 	mesh := &scene.Mesh{Positions: []float32{0, 0, 0, 1, 0, 0, 0, 1, 0}, Indices: []uint32{0, 1, 2}}
 	first, second := NewPlanner(MergingStore{}), NewPlanner(MergingStore{})
 	first.meshBoxes.of(mesh)
 	second.meshBoxes.of(mesh)
 	mesh.Positions[3], mesh.Dirty = 300, true // the program stretches the mesh
 	first.meshBoxes.of(mesh)                  // the first renderer plans
-	mesh.Dirty = false                        // and uploads it, as every backend does
+	mesh.ClearDirty()                         // and uploads it, as gles, opengl and the 3DS do
 	if grown := second.meshBoxes.of(mesh); grown.maximum[0] != 300 {
 		test.Errorf("the second planner's box reaches x = %v, want 300", grown.maximum[0])
+	}
+}
+
+// A ground tile moved under water is redrawn into both renderers' seabed maps: the first renderer
+// taking the instances' mark must not leave the second one's map as it was.
+func TestAMovedGroundTileRedrawsBothRenderersSeabeds(test *testing.T) {
+	world, node := instancedGroundOverWater()
+	first, second := NewPlanner(MergingStore{}), NewPlanner(MergingStore{})
+	planAndDrawMainPass(first, world, node)
+	planAndDrawMainPass(second, world, node)
+	node.Instances.Transforms[1] = graphics.Translate(graphics.Vector{40, 0, -10, 0})
+	node.Instances.MarkChanged(1)
+	for index, planner := range []*Planner{first, second} {
+		if plan := planAndDrawMainPass(planner, world, node); !plan.Redraw {
+			test.Errorf("planner %d of 2 keeps its seabed map as it was", index+1)
+		}
+	}
+}
+
+// BenchmarkTwoRenderersApplyingAThousandMovedInstances is a frame of a simulation that moves a
+// thousand of a forest's instances, planned by two renderers, each applying the moves to its grid.
+func BenchmarkTwoRenderersApplyingAThousandMovedInstances(benchmark *testing.B) {
+	const moved, spacing = 1000, 87
+	mesh := &scene.Mesh{Positions: []float32{0, 0, 0, 1, 0, 0, 0, 1, 0}, Indices: []uint32{0, 1, 2}}
+	node := &scene.Node{Transform: graphics.Identity(), Mesh: mesh, Instances: forest(moved * spacing)}
+	first, second := NewPlanner(MergingStore{}), NewPlanner(MergingStore{})
+	first.instancedDetailFor(node)
+	second.instancedDetailFor(node)
+	benchmark.ReportAllocs()
+	for benchmark.Loop() {
+		for instance := range moved {
+			node.Instances.MarkChanged(instance * spacing)
+		}
+		first.instancedDetailFor(node)
+		second.instancedDetailFor(node)
 	}
 }
