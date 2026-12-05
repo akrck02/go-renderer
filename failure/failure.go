@@ -75,14 +75,26 @@ func Is(err error, code *Code) bool { return errors.Is(err, code) }
 
 // CodeOf is the code of an error, the outermost one that has one; nil for an error without a
 // code (one from outside Go Renderer).
+//
+// It walks the chain itself, outermost first, rather than asking errors.As once for each kind of
+// coded error (which would find a bare code deep down before an outer Error), and without a
+// pointer to a local, which would cost an allocation.
 func CodeOf(err error) *Code {
-	var code *Code
-	if errors.As(err, &code) {
-		return code
-	}
-	var failed *Error
-	if errors.As(err, &failed) {
-		return failed.Code
+	for err != nil {
+		switch coded := err.(type) {
+		case *Code:
+			return coded
+		case *Error:
+			return coded.Code
+		case interface{ Unwrap() []error }: // errors.Join: the first of its errors that has a code
+			for _, each := range coded.Unwrap() {
+				if code := CodeOf(each); code != nil {
+					return code
+				}
+			}
+			return nil
+		}
+		err = errors.Unwrap(err)
 	}
 	return nil
 }

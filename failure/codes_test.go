@@ -15,7 +15,6 @@ var (
 // An error of one code made because of another code's is of the outer code first: CodeOf says
 // what the function that returned it failed at, not what failed underneath.
 func TestCodeOfIsTheOutermostCodeWhenTheCauseIsABareCode(test *testing.T) {
-	test.Skip("hunter: CodeOf asks errors.As for a bare *Code first, through the whole chain, so Wrap(outer, \"\", inner) answers inner, the innermost code, against its comment's outermost (severity 2)")
 	err := Wrap(outerCode, "reading", innerCode)
 	if code := CodeOf(err); code != outerCode {
 		test.Fatalf("CodeOf gave %v; want the outer code", code)
@@ -45,7 +44,6 @@ func TestAWrappedErrorReachesEveryCauseBeneathIt(test *testing.T) {
 
 // Reading the code of a bare code allocates nothing, as returning and checking it does not.
 func TestReadingTheCodeOfACodeAllocatesNothing(test *testing.T) {
-	test.Skip("hunter: CodeOf hands errors.As the address of a local, which escapes to the heap: reading the code of a bare code allocates once, against the rule that a code costs no allocation (severity 1)")
 	allocations := testing.AllocsPerRun(100, func() {
 		if CodeOf(returnsCode()) != outerCode {
 			test.Fatal("the code was not read")
