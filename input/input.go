@@ -135,27 +135,24 @@ const (
 
 // State is the input state for the current frame.
 type State struct {
-	keysHeld       [keyCount]bool
-	keysPressedNow [keyCount]bool
-	// keysPressedTwiceNow are the keys pressed this frame a second time in a row (PressedTwice),
-	// and lastKeyPress the press before
-	keysPressedTwiceNow [keyCount]bool
-	lastKeyPress        keyPressRecord
-	padHeld             [padButtonCount]bool // a game pad's buttons (pad.go)
-	padLayout           PadLayout            // which names the pad prints (padlayout.go)
-	padPressedNow       [padButtonCount]bool
-	keysTypedNow        [keyCount]bool // pressed or repeated by the system
-	buttonsHeld         [mouseButtonCount]bool
-	buttonsPressedNow   [mouseButtonCount]bool
-	buttonsReleasedNow  [mouseButtonCount]bool
-	clicks              [mouseButtonCount]int // clicks of the last press this step: 1, 2 (double), 3…
-	lastPress           pressRecord
-	characters          []rune
-	CursorX, CursorY    float64 // cursor position in window coordinates
-	CursorDeltaX        float64 // cursor movement since the previous frame
-	CursorDeltaY        float64
-	ScrollDelta         float64 // vertical scroll since the previous frame
-	ScrollDeltaX        float64 // horizontal scroll since the previous frame (trackpads, tilting wheels)
+	// keys, mouse buttons and a game pad's buttons (pad.go): which are held, and what happened to
+	// each during this step
+	keysHeld         [keyCount]bool
+	keysNow          [keyCount]stepEvents
+	buttonsHeld      [mouseButtonCount]bool
+	buttonsNow       [mouseButtonCount]stepEvents
+	padHeld          [padButtonCount]bool
+	padNow           [padButtonCount]stepEvents
+	lastKeyPress     keyPressRecord        // the key press before, for PressedTwice
+	clicks           [mouseButtonCount]int // clicks of the last press this step: 1, 2 (double), 3…
+	lastPress        pressRecord
+	padLayout        PadLayout // which names the pad prints (padlayout.go)
+	characters       []rune
+	CursorX, CursorY float64 // cursor position in window coordinates
+	CursorDeltaX     float64 // cursor movement since the previous frame
+	CursorDeltaY     float64
+	ScrollDelta      float64 // vertical scroll since the previous frame
+	ScrollDeltaX     float64 // horizontal scroll since the previous frame (trackpads, tilting wheels)
 	// stickX, stickY, rightStickX and rightStickY are a game pad's sticks (Stick, RightStick),
 	// set by the backend every frame (Feed.SetStick).
 	stickX, stickY           float64
@@ -183,6 +180,21 @@ type State struct {
 	touches     []Touch // the fingers on the screen now (touch.go)
 }
 
+// stepEvents is what happened to a key or a button during one step, one bit each. Held state
+// lasts from step to step; these are all forgotten at the step's end (EndFrame), and a byte each
+// keeps that a quick clear.
+type stepEvents uint8
+
+const (
+	pressed      stepEvents = 1 << iota // went down
+	released                            // went up (mouse buttons)
+	pressedTwice                        // went down a second time in a row, soon after the first (keys)
+	typed                               // went down or was repeated by the system (keys)
+)
+
+// has tells whether the event happened during this step.
+func (events stepEvents) has(event stepEvents) bool { return events&event != 0 }
+
 // pressRecord is the last mouse press, to recognise the next one as part of a double click.
 type pressRecord struct {
 	button MouseButton
@@ -205,9 +217,10 @@ func (feed Feed) SetKey(key Key, isDown bool) {
 		return
 	}
 	if isDown && !state.keysHeld[key] {
-		state.keysPressedNow[key] = true
-		state.keysPressedTwiceNow[key] = state.isSecondPress(key)
-		state.keysTypedNow[key] = true
+		state.keysNow[key] |= pressed | typed
+		if state.isSecondPress(key) {
+			state.keysNow[key] |= pressedTwice
+		}
 		state.typeLineBreak(key)
 	}
 	state.keysHeld[key] = isDown
@@ -217,7 +230,7 @@ func (feed Feed) SetKey(key Key, isDown bool) {
 func (feed Feed) RepeatKey(key Key) {
 	state := feed.state
 	if isValidKey(key) {
-		state.keysTypedNow[key] = true
+		state.keysNow[key] |= typed
 		state.typeLineBreak(key)
 	}
 }
@@ -244,11 +257,11 @@ func (feed Feed) SetButton(button MouseButton, isDown bool) {
 		return
 	}
 	if isDown && !state.buttonsHeld[button] {
-		state.buttonsPressedNow[button] = true
+		state.buttonsNow[button] |= pressed
 		state.clicks[button] = state.countClicks(button)
 	}
 	if !isDown && state.buttonsHeld[button] {
-		state.buttonsReleasedNow[button] = true
+		state.buttonsNow[button] |= released
 	}
 	state.buttonsHeld[button] = isDown
 }
@@ -352,18 +365,18 @@ func (feed Feed) AddHorizontalScroll(delta float64) { feed.state.ScrollDeltaX +=
 func (state *State) Down(key Key) bool { return isValidKey(key) && state.keysHeld[key] }
 
 // Pressed reports whether a key went down during this frame.
-func (state *State) Pressed(key Key) bool { return isValidKey(key) && state.keysPressedNow[key] }
+func (state *State) Pressed(key Key) bool { return isValidKey(key) && state.keysNow[key].has(pressed) }
 
 // PressedTwice tells whether a key went down this frame for the second time in a row: soon after
 // its last press (MultiClickInterval), with no other key pressed between, as IntelliJ's double
 // Shift. A third press is a first again.
 func (state *State) PressedTwice(key Key) bool {
-	return isValidKey(key) && state.keysPressedTwiceNow[key]
+	return isValidKey(key) && state.keysNow[key].has(pressedTwice)
 }
 
 // Typed reports whether a key went down or was repeated by the system during this step: what
 // text fields use for Backspace or the arrows, so holding them keeps acting.
-func (state *State) Typed(key Key) bool { return isValidKey(key) && state.keysTypedNow[key] }
+func (state *State) Typed(key Key) bool { return isValidKey(key) && state.keysNow[key].has(typed) }
 
 // TypedText returns the characters typed during this step, in order.
 func (state *State) TypedText() string {
@@ -388,12 +401,12 @@ func (state *State) Button(button MouseButton) bool {
 
 // ButtonPressed reports whether a mouse button went down during this step.
 func (state *State) ButtonPressed(button MouseButton) bool {
-	return isValidButton(button) && state.buttonsPressedNow[button]
+	return isValidButton(button) && state.buttonsNow[button].has(pressed)
 }
 
 // ButtonReleased reports whether a mouse button went up during this step.
 func (state *State) ButtonReleased(button MouseButton) bool {
-	return isValidButton(button) && state.buttonsReleasedNow[button]
+	return isValidButton(button) && state.buttonsNow[button].has(released)
 }
 
 // Clicks says which click a press during this step was: 1 for a single click, 2 for the second
@@ -462,12 +475,11 @@ func (state *State) Unclaimed() State {
 	copied.characters = nil
 	copied.touches = append([]Touch(nil), state.touches...) // the copy may be changed apart
 	if state.mouseClaimed {
-		copied.buttonsHeld, copied.buttonsPressedNow, copied.buttonsReleasedNow = [mouseButtonCount]bool{}, [mouseButtonCount]bool{}, [mouseButtonCount]bool{}
+		copied.buttonsHeld, copied.buttonsNow = [mouseButtonCount]bool{}, [mouseButtonCount]stepEvents{}
 		copied.CursorDeltaX, copied.CursorDeltaY, copied.ScrollDelta, copied.ScrollDeltaX = 0, 0, 0, 0
 	}
 	if state.keyboardClaimed {
-		copied.keysHeld, copied.keysPressedNow, copied.keysTypedNow = [keyCount]bool{}, [keyCount]bool{}, [keyCount]bool{}
-		copied.keysPressedTwiceNow = [keyCount]bool{}
+		copied.keysHeld, copied.keysNow = [keyCount]bool{}, [keyCount]stepEvents{}
 	} else {
 		copied.characters = state.characters
 	}
@@ -503,8 +515,8 @@ func (feed Feed) TakeFrameRequest() (time.Duration, bool) {
 // movement or scrolling.
 func (feed Feed) HasInput() bool {
 	state := feed.state
-	return state.keysTypedNow != [keyCount]bool{} || len(state.characters) > 0 ||
-		state.buttonsPressedNow != [mouseButtonCount]bool{} || state.buttonsReleasedNow != [mouseButtonCount]bool{} ||
+	return state.keysNow != [keyCount]stepEvents{} || len(state.characters) > 0 ||
+		state.buttonsNow != [mouseButtonCount]stepEvents{} ||
 		state.CursorDeltaX != 0 || state.CursorDeltaY != 0 || state.ScrollDelta != 0 || state.ScrollDeltaX != 0
 }
 
@@ -519,12 +531,7 @@ func (state *State) AnyHeld() bool {
 func (feed Feed) EndFrame() {
 	state := feed.state
 	state.CursorDeltaX, state.CursorDeltaY, state.ScrollDelta, state.ScrollDeltaX = 0, 0, 0, 0
-	state.keysPressedNow = [keyCount]bool{}
-	state.keysPressedTwiceNow = [keyCount]bool{}
-	state.padPressedNow = [padButtonCount]bool{}
-	state.keysTypedNow = [keyCount]bool{}
-	state.buttonsPressedNow = [mouseButtonCount]bool{}
-	state.buttonsReleasedNow = [mouseButtonCount]bool{}
+	state.keysNow, state.buttonsNow, state.padNow = [keyCount]stepEvents{}, [mouseButtonCount]stepEvents{}, [padButtonCount]stepEvents{}
 	state.characters = state.characters[:0]
 	state.mouseClaimed, state.keyboardClaimed = false, false
 	state.backUnanswered = state.backUnanswered || (state.backPressed && !state.backTaken)

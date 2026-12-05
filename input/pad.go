@@ -33,7 +33,7 @@ func (feed Feed) SetPadButton(button PadButton, isDown bool) {
 		return
 	}
 	if isDown && !state.padHeld[button] {
-		state.padPressedNow[button] = true
+		state.padNow[button] |= pressed
 	}
 	state.padHeld[button] = isDown
 }
@@ -45,5 +45,5 @@ func (state *State) PadDown(button PadButton) bool {
 
 // PadPressed tells whether a game pad's button went down this frame.
 func (state *State) PadPressed(button PadButton) bool {
-	return button >= 0 && button < padButtonCount && state.padPressedNow[button]
+	return button >= 0 && button < padButtonCount && state.padNow[button].has(pressed)
 }
