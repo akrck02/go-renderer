@@ -58,10 +58,7 @@ func uploadHarmonicTexture(columns, rows int, data []float32) uint32 {
 	gl.BindTexture(gl.TEXTURE_2D, texture)
 	gl.PixelStorei(gl.UNPACK_ALIGNMENT, 4)
 	gl.TexImage2D(gl.TEXTURE_2D, 0, gl.RG32F, int32(columns), int32(rows), 0, gl.RG, gl.FLOAT, gl.Ptr(data))
-	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+	setSmoothSampling()
 	return texture
 }
 

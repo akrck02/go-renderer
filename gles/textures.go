@@ -106,6 +106,15 @@ func (store *textureStore) rows(pixels *image.NRGBA) []byte {
 	return store.packed
 }
 
+// setSmoothSampling makes the bound 2D texture blend between its texels and stop at its edges:
+// the sampling of every picture drawn whole, at about its size.
+func setSmoothSampling(functions Functions) {
+	functions.SetTextureParameter(Texture2D, TextureMinFilter, int32(Linear))
+	functions.SetTextureParameter(Texture2D, TextureMagFilter, int32(Linear))
+	functions.SetTextureParameter(Texture2D, TextureWrapS, int32(ClampToEdge))
+	functions.SetTextureParameter(Texture2D, TextureWrapT, int32(ClampToEdge))
+}
+
 // glesWraps are the wrapping modes of scene.Wrap, in its order.
 var glesWraps = [...]Enum{scene.Repeat: Repeat, scene.Clamp: ClampToEdge, scene.Mirror: MirroredRepeat}
 

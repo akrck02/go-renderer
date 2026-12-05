@@ -195,10 +195,7 @@ func (pass *quadPass) uploadAtlas() {
 	functions.SetPixelStorage(UnpackAlignment, 1) // rows of a one-byte-per-pixel image are not padded
 	functions.SetTextureImage(Texture2D, 0, Luminance, size, size, Luminance, UnsignedByte, atlas.Image.Pix)
 	functions.SetPixelStorage(UnpackAlignment, 4)
-	functions.SetTextureParameter(Texture2D, TextureMinFilter, int32(Linear))
-	functions.SetTextureParameter(Texture2D, TextureMagFilter, int32(Linear))
-	functions.SetTextureParameter(Texture2D, TextureWrapS, int32(ClampToEdge))
-	functions.SetTextureParameter(Texture2D, TextureWrapT, int32(ClampToEdge))
+	setSmoothSampling(functions)
 	pass.atlasVersion = atlas.Version
 }
 
@@ -216,10 +213,7 @@ func (pass *quadPass) uploadPictures() {
 	size := pictures.Size()
 	if whole || size != pass.picturesSize {
 		functions.SetTextureImage(Texture2D, 0, RGBA, size, size, RGBA, UnsignedByte, pictures.Image.Pix)
-		functions.SetTextureParameter(Texture2D, TextureMinFilter, int32(Linear))
-		functions.SetTextureParameter(Texture2D, TextureMagFilter, int32(Linear))
-		functions.SetTextureParameter(Texture2D, TextureWrapS, int32(ClampToEdge))
-		functions.SetTextureParameter(Texture2D, TextureWrapT, int32(ClampToEdge))
+		setSmoothSampling(functions)
 		pass.picturesSize = size
 	} else {
 		for _, area := range areas {

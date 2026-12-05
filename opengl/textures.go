@@ -99,6 +99,15 @@ func uploadPixels(picture *draw2d.Image) {
 	gl.GenerateMipmap(gl.TEXTURE_2D)
 }
 
+// setSmoothSampling makes the bound 2D texture blend between its texels and stop at its edges:
+// the sampling of every picture drawn whole, at about its size.
+func setSmoothSampling() {
+	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+}
+
 // openglWraps are the wrapping modes of scene.Wrap, in its order.
 var openglWraps = [...]int32{scene.Repeat: gl.REPEAT, scene.Clamp: gl.CLAMP_TO_EDGE, scene.Mirror: gl.MIRRORED_REPEAT}
 
