@@ -1,5 +1,7 @@
 package nintendo3ds
 
+import "github.com/akrck02/go-renderer/internal/fitting"
+
 // The PICA200 reads indices of 16 bits at most, so a mesh with more vertices is drawn in pieces.
 const largestPieceVertices = 65535
 
@@ -28,20 +30,24 @@ func splitForShortIndices(vertices []float32, indices []uint32, floatsPerVertex 
 	if vertexCount <= largestPieceVertices {
 		return []meshPiece{{vertices: vertices, indices: shortIndices(reused, indices)}}
 	}
-	var pieces []meshPiece
-	current := newPieceBuilder()
-	for first := 0; first+2 < len(indices); first += 3 {
-		triangle := indices[first : first+3]
-		if current.wouldOverflow(triangle) {
-			pieces = append(pieces, current.piece)
-			current = newPieceBuilder()
-		}
-		current.addTriangle(triangle, vertices, floatsPerVertex)
-	}
-	if len(current.piece.indices) > 0 {
-		pieces = append(pieces, current.piece)
+	// The 3DS's draws do not know their material, so a split keeps the mesh's order of triangles,
+	// which a translucent one needs.
+	shared := fitting.Split(indices, largestPieceVertices, true)
+	pieces := make([]meshPiece, len(shared))
+	for index, piece := range shared {
+		pieces[index] = meshPiece{vertices: gather(vertices, floatsPerVertex, piece.Vertices), indices: piece.Indices}
 	}
 	return pieces
+}
+
+// gather copies the interleaved values of the vertices numbered, in their order.
+func gather(values []float32, perVertex int, vertices []uint32) []float32 {
+	gathered := make([]float32, 0, len(vertices)*perVertex)
+	for _, vertex := range vertices {
+		start := int(vertex) * perVertex
+		gathered = append(gathered, values[start:start+perVertex]...)
+	}
+	return gathered
 }
 
 func shortIndices(reused *[]uint16, indices []uint32) []uint16 {
@@ -67,38 +73,4 @@ func reusedIndices(reused *[]uint16, count int) []uint16 {
 	}
 	*reused = grownTo(*reused, count)
 	return *reused
-}
-
-// pieceBuilder gathers triangles into a piece, numbering each vertex the first time it is used.
-type pieceBuilder struct {
-	piece    meshPiece
-	renumber map[uint32]uint16
-}
-
-func newPieceBuilder() *pieceBuilder {
-	return &pieceBuilder{renumber: map[uint32]uint16{}}
-}
-
-// wouldOverflow tells whether the triangle's new vertices no longer fit in the piece.
-func (builder *pieceBuilder) wouldOverflow(triangle []uint32) bool {
-	newVertices := 0
-	for _, index := range triangle {
-		if _, known := builder.renumber[index]; !known {
-			newVertices++
-		}
-	}
-	return len(builder.renumber)+newVertices > largestPieceVertices
-}
-
-func (builder *pieceBuilder) addTriangle(triangle []uint32, vertices []float32, floatsPerVertex int) {
-	for _, index := range triangle {
-		local, known := builder.renumber[index]
-		if !known {
-			local = uint16(len(builder.renumber))
-			builder.renumber[index] = local
-			start := int(index) * floatsPerVertex
-			builder.piece.vertices = append(builder.piece.vertices, vertices[start:start+floatsPerVertex]...)
-		}
-		builder.piece.indices = append(builder.piece.indices, local)
-	}
 }
