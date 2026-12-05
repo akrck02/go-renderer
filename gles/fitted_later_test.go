@@ -244,3 +244,22 @@ func trianglesDrawn(test *testing.T, fake *pieceRecorder, mesh *scene.Mesh) []ui
 	}
 	return drawnTriangles(test, fake, mesh)
 }
+
+// A split mesh that grows into more pieces than it ever had makes buffers for the new ones:
+// growing from three pieces to four reaches a slot that append reserved but never filled.
+func TestAMeshGrowingIntoMorePiecesMakesBuffersForThem(test *testing.T) {
+	test.Skip("hunter: keepPieces reslices into append's spare capacity, a piece with buffer 0: the fourth piece is uploaded into and drawn from no buffer (severity 2)")
+	fake, renderer, _ := newFittedScene(test, smallDevice)
+	mesh := gridMesh(400)
+	drawOneMesh(fake, renderer, mesh)
+	for _, side := range []int{470, 600} {
+		grown := gridMesh(side)
+		mesh.Positions, mesh.Normals, mesh.Indices, mesh.Dirty = grown.Positions, grown.Normals, grown.Indices, true
+		drawOneMesh(fake, renderer, mesh)
+		for index, piece := range mesh.GPU.(*meshBuffers).pieces {
+			if piece.vertexBuffer == 0 || piece.indexBuffer == 0 {
+				test.Fatalf("grown to a side of %d, piece %d has vertex buffer %d and index buffer %d", side, index, piece.vertexBuffer, piece.indexBuffer)
+			}
+		}
+	}
+}
