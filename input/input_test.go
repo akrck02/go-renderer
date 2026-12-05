@@ -285,6 +285,28 @@ func TestAnyHeldFollowsThePad(test *testing.T) {
 	}
 }
 
+// A window that loses the focus never hears the releases of what was held: ReleaseEverything lets
+// go of all of it, the last keys too, and the next frame sees the change.
+func TestReleasingEverythingLetsGoOfEveryKeyAndButton(test *testing.T) {
+	state := NewState()
+	for _, key := range []Key{KeyA, KeySuper, KeyF12} {
+		state.Feed().SetKey(key, true)
+	}
+	state.Feed().SetButton(MouseRight, true)
+	state.Feed().SetPadButton(PadStart, true)
+	state.Feed().EndFrame()
+	state.Feed().ReleaseEverything()
+	if state.AnyHeld() {
+		test.Error("something is still held")
+	}
+	if !state.Feed().HasInput() {
+		test.Error("letting go is input: what showed it held must be drawn again")
+	}
+	if !state.ButtonReleased(MouseRight) {
+		test.Error("the mouse button was released in this step")
+	}
+}
+
 func TestAnyHeldFollowsKeysAndButtons(test *testing.T) {
 	state := NewState()
 	if state.AnyHeld() {

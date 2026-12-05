@@ -532,6 +532,26 @@ func (state *State) AnyHeld() bool {
 		state.stickX != 0 || state.stickY != 0 || state.rightStickX != 0 || state.rightStickY != 0
 }
 
+// ReleaseEverything lets go of every held key, mouse button and pad button, for a backend whose
+// window loses the focus: their releases would never arrive, and a camera would keep turning.
+// The releases count as this step's input.
+func (feed Feed) ReleaseEverything() {
+	state := feed.state
+	for key := range keyCount {
+		if state.keysHeld[key] {
+			feed.SetKey(key, false)
+		}
+	}
+	for button := range mouseButtonCount {
+		if state.buttonsHeld[button] {
+			feed.SetButton(button, false)
+		}
+	}
+	for button := range padButtonCount {
+		feed.SetPadButton(button, false)
+	}
+}
+
 // EndFrame clears per-frame movement, presses, typed characters and claims; the backend calls it
 // after each update step.
 func (feed Feed) EndFrame() {

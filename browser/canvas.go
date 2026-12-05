@@ -66,7 +66,7 @@ func (canvas *Canvas) Attach(state *input.State) {
 	canvas.listen(canvas.element, "contextmenu", func(event js.Value) { event.Call("preventDefault") })
 	canvas.listen(canvas.element, "keydown", canvas.keyPressed)
 	canvas.listen(canvas.element, "keyup", canvas.keyReleased)
-	canvas.listen(canvas.element, "blur", func(js.Value) { canvas.releaseEverything() })
+	canvas.listen(canvas.element, "blur", func(js.Value) { canvas.state.Feed().ReleaseEverything() })
 	canvas.listen(js.Global().Get("document"), "paste", canvas.pasted)
 	canvas.listen(js.Global().Get("document"), "fullscreenchange", canvas.fullscreenChanged)
 	canvas.listen(js.Global(), "gamepadconnected", canvas.padConnected)
@@ -199,21 +199,6 @@ func keepsDefault(event js.Value, shortcut bool) bool {
 func (canvas *Canvas) keyReleased(event js.Value) {
 	if key, known := keyFromCode(event.Get("code").String()); known {
 		canvas.state.Feed().SetKey(key, false)
-	}
-}
-
-// releaseEverything lets go of held keys and buttons when the canvas loses focus: their release
-// would otherwise never arrive, and a camera would keep turning.
-func (canvas *Canvas) releaseEverything() {
-	for key := input.KeyUnknown + 1; key <= input.KeySuper; key++ { // KeySuper is the last key
-		if canvas.state.Down(key) {
-			canvas.state.Feed().SetKey(key, false)
-		}
-	}
-	for _, button := range []input.MouseButton{input.MouseLeft, input.MouseMiddle, input.MouseRight} {
-		if canvas.state.Button(button) {
-			canvas.state.Feed().SetButton(button, false)
-		}
 	}
 }
 
