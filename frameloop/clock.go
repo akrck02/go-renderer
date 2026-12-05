@@ -60,8 +60,13 @@ func (clock *Clock) StepOnce(app *window.Application) error {
 }
 
 // BorrowStep runs one update step now, taken from the time of the next one: for a frame that has
-// to be laid out again (the window changed size) before a step is due.
+// to be laid out again (the window changed size) before a step is due. It borrows one step at a
+// time: while a borrowed step is still owed it does nothing, so a window resized faster than the
+// steps come never runs the world ahead of the time that passed.
 func (clock *Clock) BorrowStep(app *window.Application) error {
+	if clock.accumulated < 0 { // the last borrowed step is not paid back yet
+		return nil
+	}
 	if err := RunUpdateStep(app, clock.step); err != nil {
 		return err
 	}

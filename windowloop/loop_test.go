@@ -32,10 +32,7 @@ func TestAWindowThatChangedSizeIsUpdatedBeforeItsStepIsDue(test *testing.T) {
 	updates := 0
 	size := [2]int{800, 600}
 	follower := followerOf(countingApplication(&updates), &size)
-	if err := follower.advance(); err != nil {
-		test.Fatal(err)
-	}
-	updates = 0
+	follower.width, follower.height = size[0], size[1] // a window that has drawn at its size, owing no step
 	size = [2]int{1024, 600}
 	if err := follower.advance(); err != nil {
 		test.Fatal(err)
@@ -48,6 +45,13 @@ func TestAWindowThatChangedSizeIsUpdatedBeforeItsStepIsDue(test *testing.T) {
 	}
 	if updates != 1 {
 		test.Fatalf("the same size ran another step before one was due")
+	}
+	size = [2]int{1280, 600}
+	if err := follower.advance(); err != nil {
+		test.Fatal(err)
+	}
+	if updates != 1 {
+		test.Fatalf("a second size before the borrowed step was paid back ran %d steps, want it to wait", updates)
 	}
 }
 

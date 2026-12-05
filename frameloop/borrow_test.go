@@ -47,7 +47,6 @@ func TestABorrowedStepIsTakenFromTheNextOnesTime(test *testing.T) {
 // Borrowing a whole step for each one runs the simulation faster than time passes, and the steps
 // borrowed ahead are then owed: the world stands still after the drag for as long as it raced.
 func TestResizingFasterThanTheStepsDoesNotRunAheadOfTime(test *testing.T) {
-	test.Skip("hunter: BorrowStep borrows a whole step at every size change that finds none due, so a drag whose size events come faster than the steps (a 240 Hz screen, a 60 Hz step) runs the world four times too fast, then freezes it after the drag for three times as long (severity 2)")
 	updates := 0
 	app := countingApplication(&updates)
 	const step = 1.0 / 60
