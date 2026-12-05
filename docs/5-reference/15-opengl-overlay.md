@@ -15,10 +15,24 @@ the OpenGL scene renderer uploads its atlas and draws its quads.
 
 | Function | |
 |---|---|
+| `func AppendLightVertices(vertices []float32, lights []LightQuad) []float32` | AppendLightVertices appends the corners of every light, CornersPerQuad of FloatsPerVertex each, in the layout the OpenGL light shaders read. |
+| `func AppendQuadVertices(vertices []float32, quads []Quad) []float32` | AppendQuadVertices appends the corners of every quad, CornersPerQuad of FloatsPerVertex each, in the layout the OpenGL shaders read. |
 | `func DefaultFontFolders() []string` | DefaultFontFolders are where the system's fonts are looked for by default, for characters the program's fonts lack: Android's own, or the usual folders of the desktop's system. |
 | `func UseSystemEmoji(drawer SystemEmojiDrawer)` | UseSystemEmoji makes the overlay ask the platform to draw the emoji that no colour font file has, such as on an Android whose emoji font is drawn from outlines. |
 
 ### Constants and variables
+
+```go
+const CornersPerQuad = 6
+```
+
+CornersPerQuad is the corners a rectangle is drawn with: two triangles, as OpenGL ES 2 cannot draw instances.
+
+```go
+const FloatsPerVertex = 11
+```
+
+FloatsPerVertex is one corner of a quad or a light.
 
 ```go
 var FontNotRead = failure.Define("overlay.font-not-read", "a font could not be read")

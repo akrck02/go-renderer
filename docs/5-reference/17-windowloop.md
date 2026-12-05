@@ -59,7 +59,7 @@ type Fullscreen struct {
 | Function or method | |
 |---|---|
 | `func (fullscreen *Fullscreen) Apply(window *glfw.Window, state *input.State)` | Apply follows the application's request, when it changed. |
-| `func (fullscreen *Fullscreen) KeepDrawing(state *input.State, now time.Time)` | KeepDrawing asks for frames while the window settles into its new size. |
+| `func (fullscreen *Fullscreen) KeepDrawing(state *input.State, now time.Time)` | KeepDrawing asks for frames while the window settles into its new size: Wayland does not always send a size event, and a window that draws on demand would sleep on the old one. |
 
 ---
 
