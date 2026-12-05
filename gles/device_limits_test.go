@@ -144,10 +144,9 @@ func TestASecondUnchangedSceneFrameAllocatesNothing(test *testing.T) {
 }
 
 // A mesh without a material (a glTF file may have none) is drawn with a default one, which the
-// planner makes anew for every such mesh in every frame (sceneplan's materialOrDefault): an
-// allocation per mesh per frame, against the plan's "per frame: nothing".
+// planner made anew for every such mesh in every frame: an allocation per mesh per frame, against
+// the plan's "per frame: nothing". It now keeps one.
 func TestAnUnchangedFrameWithAMeshWithoutMaterialAllocatesNothing(test *testing.T) {
-	test.Skip("hunter: each mesh without a material allocates a default material every frame (severity 1)")
 	world, lens := aForest()
 	if allocations := unchangedFrameAllocations(test, world, lens); allocations != 0 {
 		test.Errorf("an unchanged frame with a mesh without material allocated %v times", allocations)

@@ -82,9 +82,14 @@ func BaseColorOf(material *scene.Material) graphics.Vector {
 	return graphics.Vector{color[0] * gain, color[1] * gain, color[2] * gain, color[3]}
 }
 
+// defaultMaterial is what a mesh without a material (a glTF file may have none) is drawn with:
+// white and opaque. It is one for every such mesh, so a frame allocates nothing for them; nothing
+// writes to it.
+var defaultMaterial = &scene.Material{BaseColor: graphics.Vector{1, 1, 1, 1}}
+
 func materialOrDefault(material *scene.Material) *scene.Material {
 	if material == nil {
-		return &scene.Material{BaseColor: graphics.Vector{1, 1, 1, 1}}
+		return defaultMaterial
 	}
 	return material
 }
