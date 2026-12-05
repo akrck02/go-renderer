@@ -160,6 +160,8 @@ func TestEveryFailureBeforeTheWindowIsPrintedWithItsCode(test *testing.T) {
 		{"-sample", "nowhere"},
 		{"-cpu-profile", filepath.Join(folder, "missing", "cpu.prof"), "-sample", "island"},
 		{filepath.Join(folder, "missing.glb")},
+		{"-width", "0"},
+		{"-no-such-flag"},
 	}
 	for _, arguments := range cases {
 		printed := printedBy(test, arguments...)

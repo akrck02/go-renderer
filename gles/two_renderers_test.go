@@ -118,5 +118,5 @@ func onlyBuffersOf(test *testing.T, mesh *scene.Mesh) *meshBuffers {
 	if contexts == nil || len(*contexts) != 1 {
 		test.Fatalf("the mesh is on %v contexts, want one", contexts)
 	}
-	return (*contexts)[0]
+	return (*contexts)[0].Handle
 }

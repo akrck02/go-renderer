@@ -20,7 +20,7 @@ func (renderer *SceneRenderer) drawGeometry(program *shaderProgram, command scen
 	if !visible {
 		return
 	}
-	buffers := uploadMesh(mesh)
+	buffers := uploadMesh(renderer.self, mesh)
 	if which == sceneplan.MainPass {
 		ensureUVs(buffers, mesh, command.Material)
 	}
@@ -61,12 +61,14 @@ func (batch *instanceBatch) ensureUVs(mesh *scene.Mesh, material *scene.Material
 	batch.hasUVs = true
 }
 
-// instanceBatches keeps the planner's instance batches in OpenGL buffers.
-type instanceBatches struct{}
+// instanceBatches keeps the planner's instance batches in OpenGL buffers, in the owner's context.
+type instanceBatches struct {
+	owner contextOwner
+}
 
 // FillBatch uploads a batch's instances, making a new vertex array when the mesh version changed.
-func (instanceBatches) FillBatch(handle any, mesh *scene.Mesh, packed []float32) any {
-	buffers := uploadMesh(mesh)
+func (batches instanceBatches) FillBatch(handle any, mesh *scene.Mesh, packed []float32) any {
+	buffers := uploadMesh(batches.owner, mesh)
 	batch, _ := handle.(*instanceBatch)
 	if batch != nil && batch.mesh != buffers {
 		batch.release()

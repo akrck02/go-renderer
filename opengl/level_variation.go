@@ -1,6 +1,7 @@
 package opengl
 
 import (
+	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/go-gl/gl/v4.1-core/gl"
@@ -13,11 +14,12 @@ const levelVariationUnit = 7
 // placeholder for scenes without one (some drivers check every sampler on every draw).
 type levelVariationTexture struct {
 	placeholder uint32
-	active      bool // the frame's water has a variation (draws of the sea surface turn it on)
+	active      bool         // the frame's water has a variation (draws of the sea surface turn it on)
+	owner       contextOwner // the renderer whose context the variations are uploaded in
 }
 
-func newLevelVariationTexture() *levelVariationTexture {
-	return &levelVariationTexture{placeholder: uploadHarmonicTexture(1, 1, []float32{0, 0})}
+func newLevelVariationTexture(owner contextOwner) *levelVariationTexture {
+	return &levelVariationTexture{placeholder: uploadHarmonicTexture(1, 1, []float32{0, 0}), owner: owner}
 }
 
 // bind gives the scene program the variation of the water, or turns it off.
@@ -32,22 +34,26 @@ func (textures *levelVariationTexture) bind(program *shaderProgram, water *scene
 		return
 	}
 	variation := water.Variation
-	gl.BindTexture(gl.TEXTURE_2D, uploadVariation(variation))
+	gl.BindTexture(gl.TEXTURE_2D, uploadVariation(textures.owner, variation))
 	program.setVector4("levelVariationArea", [4]float32{variation.MinimumX, variation.MinimumZ, variation.MaximumX, variation.MaximumZ})
 	program.setFloat("levelVariationAngle", variation.Angle)
 }
 
-// uploadVariation returns the texture of a variation, uploading it when new or changed.
-func uploadVariation(variation *scene.LevelVariation) uint32 {
-	texture, uploaded := variation.GPU.(uint32)
+// uploadVariation returns the texture of a variation in the owner's context, uploading it when
+// new or changed.
+func uploadVariation(owner contextOwner, variation *scene.LevelVariation) uint32 {
+	contexts := handles.In[SceneRenderer, uint32](&variation.GPU)
+	texture, uploaded := contexts.Of(owner)
 	if uploaded && !variation.Dirty {
 		return texture
 	}
 	if uploaded {
-		gl.DeleteTextures(1, &texture)
+		changed := texture // handed to cgo by address, so on the heap: only here, not in every frame
+		gl.DeleteTextures(1, &changed)
 	}
 	texture = uploadHarmonicTexture(variation.Columns, variation.Rows, sceneplan.InterleaveHarmonics(variation))
-	variation.GPU, variation.Dirty = texture, false
+	contexts.Set(owner, texture)
+	variation.Dirty = false
 	return texture
 }
 

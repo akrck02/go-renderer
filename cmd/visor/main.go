@@ -11,6 +11,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"runtime/pprof"
@@ -43,16 +44,24 @@ const (
 // program exits.
 func run(arguments []string) int {
 	flags := flag.NewFlagSet("visor", flag.ContinueOnError)
+	flags.SetOutput(io.Discard) // the visor says what was wrong itself, with a code (InvalidFlag)
+	flags.Usage = func() {}     // and lists the flags after it, below
 	options := viewer.DefaultOptions()
 	options.RegisterFlags(flags)
 	cpuProfile := flags.String("cpu-profile", "", "write a CPU profile of the session to this file (go tool pprof)")
 	sampleName := flags.String("sample", "", "open a built-in scene instead of a file: island or night")
 	err := flags.Parse(arguments)
 	if errors.Is(err, flag.ErrHelp) {
+		printUsage(flags)
 		return 0 // the flags were listed, as asked
 	}
 	if err != nil {
-		return usageFailed // the flag package has said what was wrong
+		// Parse keeps only the words of a flag's error (it formats it with %v), so a code such
+		// as viewer.not-positive is in the message but not in err's chain: the visor's own code
+		// says that a flag was refused, and the words say which and why.
+		fmt.Fprintln(os.Stderr, failure.Wrap(InvalidFlag, "", err))
+		printUsage(flags)
+		return usageFailed
 	}
 	if *cpuProfile != "" {
 		stop, err := startProfile(*cpuProfile)
@@ -65,8 +74,7 @@ func run(arguments []string) int {
 	loadingStarted := time.Now()
 	world, name, err := openScene(*sampleName, flags.Args())
 	if errors.Is(err, errUsage) {
-		fmt.Fprintln(os.Stderr, "usage: visor [flags] scene.glb (or -sample island)")
-		flags.PrintDefaults()
+		printUsage(flags)
 		return usageFailed
 	}
 	if err != nil {
@@ -79,6 +87,14 @@ func run(arguments []string) int {
 		return failed
 	}
 	return 0
+}
+
+// printUsage says how the visor is run, and lists its flags, on the standard error.
+func printUsage(flags *flag.FlagSet) {
+	fmt.Fprintln(os.Stderr, "usage: visor [flags] scene.glb (or -sample island)")
+	flags.SetOutput(os.Stderr)
+	flags.PrintDefaults()
+	flags.SetOutput(io.Discard)
 }
 
 // errUsage is a command line without a scene to open.

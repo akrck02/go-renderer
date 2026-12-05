@@ -101,14 +101,14 @@ func DefaultOptions() Options {
 func (options *Options) RegisterFlags(flags *flag.FlagSet) {
 	defaults := DefaultOptions()
 	options.Width, options.Height = defaults.Width, defaults.Height
-	flags.Var(positiveFlag{&options.Width}, "width", "window width")
-	flags.Var(positiveFlag{&options.Height}, "height", "window height")
+	flags.Var(positiveFlag{&options.Width, largestWindowSide}, "width", "window width, in `pixels`")
+	flags.Var(positiveFlag{&options.Height, largestWindowSide}, "height", "window height, in `pixels`")
 	flags.Var(&options.Backend, "backend", "what draws the scene: automatic, metal or opengl")
 	options.Start.registerFlags(flags, defaults.Start)
 	options.Rendering.registerFlags(flags, defaults.Rendering)
 	flags.StringVar(&options.Measure.CapturePath, "capture", "", "render one frame to this PNG and exit")
 	options.Measure.BenchmarkFrames = 0
-	flags.Var(positiveFlag{&options.Measure.BenchmarkFrames}, "benchmark", "measure this many frames, print CPU and GPU times per pass and exit")
+	flags.Var(positiveFlag{&options.Measure.BenchmarkFrames, math.MaxInt}, "benchmark", "measure this many `frames`, print CPU and GPU times per pass and exit")
 }
 
 func (start *Start) registerFlags(flags *flag.FlagSet, defaults Start) {
@@ -162,11 +162,19 @@ func (value pointFlag) Set(text string) error {
 	return nil
 }
 
-// positiveFlag reads a whole number above 0 from the command line: a window side or a count of
-// frames, where 0 or less would be a window GLFW cannot open or a benchmark that never starts.
+// positiveFlag reads a whole number above 0, and at most largest, from the command line: a window
+// side or a count of frames, where 0 or less would be a window GLFW cannot open or a benchmark
+// that never starts. Its usage names what it takes in back quotes (`pixels`, `frames`), as
+// flag.UnquoteUsage names only the flag package's own types.
 type positiveFlag struct {
-	value *int
+	value   *int
+	largest int
 }
+
+// largestWindowSide is the widest window side, in pixels, GLFW can be asked for: it reads a side
+// as a C int, so a larger one would arrive negative (an abort on GLFW's assertion) or wrapped (a
+// window of another size, with no word said).
+const largestWindowSide = math.MaxInt32
 
 func (number positiveFlag) String() string {
 	if number.value == nil {
@@ -177,7 +185,7 @@ func (number positiveFlag) String() string {
 
 func (number positiveFlag) Set(text string) error {
 	value, err := strconv.Atoi(text)
-	if err != nil || value <= 0 {
+	if err != nil || value <= 0 || value > number.largest {
 		return failure.Wrap(NotPositive, strconv.Quote(text), nil)
 	}
 	*number.value = value
