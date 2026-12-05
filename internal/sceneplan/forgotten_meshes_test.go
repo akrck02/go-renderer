@@ -142,3 +142,102 @@ func TestAMeshDrawnEveryOtherFrameKeepsItsBox(test *testing.T) {
 		}
 	}
 }
+
+// planAndMerge plans a frame and merges each instanced batch, as a backend without instancing does.
+func planAndMerge(planner *Planner, world *scene.Scene) []Batch {
+	frame := planner.Plan(world, lookingDownMinusZ, 800, 600, ShadowSettings{})
+	var drawn []Batch
+	for _, command := range frame.Commands {
+		if command.Node.Instances == nil {
+			planner.MeshToDraw(command, frame.View)
+			continue
+		}
+		for _, batch := range planner.InstanceBatches(command, frame.View, MainPass) {
+			if merged, isMerged := batch.Handle.(*MergedBatch); isMerged && batch.Count > 0 {
+				merged.MergedFor(batch.Mesh, batch.Count)
+				drawn = append(drawn, batch)
+			}
+		}
+	}
+	return drawn
+}
+
+// The spare selections a sweep keeps for their handles must not keep the swept group's mesh: on
+// the backends that merge instances (OpenGL ES 2, the 3DS), the handle is a MergedBatch.
+func TestASweptMergedGroupLetsItsMeshGo(test *testing.T) {
+	test.Skip("hunter: keepSpareSelections clears Batch.Mesh but not the MergedBatch behind the handle, whose mesh field (and merged copy of every instance) still holds the swept group's mesh, for as long as no new group takes the spare (severity 2)")
+	planner := NewPlanner(MergingStore{})
+	mesh := litTriangle()
+	world := scene.New()
+	world.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: mesh, Instances: inFrontOfTheCamera()}}
+	if drawn := planAndMerge(planner, world); len(drawn) == 0 {
+		test.Fatal("the group was not drawn")
+	}
+	forgotten := weak.Make(mesh)
+	mesh = nil
+	world.Nodes = nil
+	for range 3 * framesBetweenSweeps {
+		planAndMerge(planner, world)
+	}
+	runtime.GC()
+	if forgotten.Value() != nil {
+		test.Fatal("a swept group's mesh is still held by the planner's spare batches")
+	}
+	runtime.KeepAlive(planner)
+}
+
+// A spare selection taken over by a group whose mesh has more levels draws that group's own
+// meshes, every instance once.
+func TestASpareSelectionServesAGroupWithMoreLevels(test *testing.T) {
+	planner := NewPlanner(MergingStore{})
+	world := scene.New()
+	world.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: litTriangle(), Instances: inFrontOfTheCamera()}}
+	planAndMerge(planner, world)
+	world.Nodes = nil
+	for range 3 * framesBetweenSweeps {
+		planAndMerge(planner, world)
+	}
+	detailed := cube(2)
+	detailed.Details = []scene.DetailLevel{{Mesh: litTriangle(), ScreenSize: 0.5}, {Mesh: litTriangle(), ScreenSize: 0.1}}
+	instances := inFrontOfTheCamera()
+	instances.Transforms = append(instances.Transforms, graphics.Translate(graphics.Vector{0, 0, -60, 0}))
+	world.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: detailed, Instances: instances}}
+	total := 0
+	for _, batch := range planAndMerge(planner, world) {
+		total += batch.Count
+		isOwnLevel := false
+		for level := range detailed.LevelCount() {
+			isOwnLevel = isOwnLevel || batch.Mesh == detailed.Level(level)
+		}
+		if !isOwnLevel {
+			test.Fatalf("a batch is drawn with %v, not a level of the group's mesh", batch.Mesh)
+		}
+	}
+	if total != len(instances.Transforms) {
+		test.Fatalf("%d instances drawn, want %d", total, len(instances.Transforms))
+	}
+}
+
+// Leaving a scene with water for one without (a harbour, then a desert) must let the first go too:
+// with no water the seabed is not planned, so nothing refills or clears what it kept.
+func TestAWateredSceneLeftForADryOneIsLetGo(test *testing.T) {
+	test.Skip("hunter: planFor returns before casters when the scene has no water, so the seabed's ground and opaque lists (and its world field, the whole scene) keep the last watered scene's nodes and meshes alive for as long as the planner draws dry scenes (severity 2)")
+	planner := NewPlanner(MergingStore{})
+	watered := scene.New()
+	watered.Environment.Water = &scene.Water{Size: 100}
+	mesh := litTriangle()
+	watered.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: mesh}}
+	planAndDraw(planner, watered)
+	forgotten := weak.Make(mesh)
+	mesh, watered = nil, nil
+	dry := scene.New()
+	dry.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: litTriangle()}}
+	for range 3 * framesBetweenSweeps {
+		planAndDraw(planner, dry)
+	}
+	runtime.GC()
+	if forgotten.Value() != nil {
+		test.Fatal("the mesh of the watered scene left behind is still held")
+	}
+	runtime.KeepAlive(planner)
+}
