@@ -128,7 +128,8 @@ lifted while a map is shown.
 | `-map` | Start with the map seen from above (`-zoom` and `-look-at` work too) |
 | `-isometric` | Start with the isometric map |
 | `-night` | Start at night |
-| `-sun-elevation D` / `-sun-azimuth D` | Place the sun (degrees; negative elevation is below the horizon; azimuth clockwise from north) |
+| `-sun-elevation D` | Place the sun this many degrees above the horizon (negative is below it: night) |
+| `-sun-azimuth D` | Place the sun this many degrees clockwise from north |
 | `-zoom F` | Initial orbit distance as a fraction of the default (0.1 = ten times closer) |
 | `-look-at x,z` | Start centred on this point, in scene units; with `-walk`, start walking there |
 | `-heading D` | With `-walk`, start facing this way: degrees clockwise from north (−z) |
@@ -136,14 +137,15 @@ lifted while a map is shown.
 | `-eye-height H` | With `-walk`, eye height in scene units (0 = a share of the scene size) |
 | `-walk-speed S` | Walking speed in scene units per second (0 = a share of the scene size); `[` `]` then change it within a range around it, so a small scene in large units (a plant in kilometres) walks at a person's pace |
 | `-no-shadows` | Start without sun shadows |
-| `-width` / `-height` | Window size |
+| `-width W` | Window width, in pixels |
+| `-height H` | Window height, in pixels |
 | `-capture frame.png` | Render one frame to a PNG with a hidden window, and exit (the [overlay](3-overlay.md) included) |
 | `-benchmark N` | Measure N frames, print CPU and GPU times per pass, draw calls and triangles, and exit |
 | `-no-vsync` | Do not wait for the display; the window title shows the real frames per second |
 | `-cpu-profile file` | Write a CPU profile of the session for `go tool pprof` |
 | `-continuous` | Draw every frame, so the water, clouds and plants in the wind keep moving while nothing else happens |
 | `-backend B` | What draws: `automatic` (Metal on macOS, OpenGL elsewhere), `metal` or `opengl` |
-| `-sample island` / `-sample night` | Open the built-in sample island (package `scene/sample`) instead of a file |
+| `-sample S` | Open a built-in scene instead of a file: `island` (package `scene/sample`) or `night`, the island at night |
 | `-time S` | Draw every frame as if S seconds had passed: water and clouds stand still, so captures can be compared |
 
 Other programs reuse these options: `viewer.Options.RegisterFlags` adds them to any flag set, as
