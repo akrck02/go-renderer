@@ -32,7 +32,6 @@ var zoomedMarker = draw2d.Rectangle{X: 400 - zoomedMarkerSide/2, Y: 300 - zoomed
 // A round marker with a border, zoomed far past the frame, costs what the frame shows: the border
 // is a ring, and ring masks are drawn at the corner's own radius, with no cap.
 func TestAnOutlinedMarkerZoomedFarPastTheFrameCostsWhatTheFrameShows(test *testing.T) {
-	test.Skip("hunter: Atlas.ring has no largestDiscRadius cap: a bordered marker 12,000 px across allocates hundreds of MB (severity 2, pre-existing, missed by 37af61a)")
 	marker := &draw2d.List{}
 	marker.Rectangle(zoomedMarker, zoomedMarkerSide/2, draw2d.Color{1, 0, 0, 1}, draw2d.Color{0, 0, 0, 1}, 2)
 	if allocated := allocatedPainting(test, marker); allocated > largestAllocationForAShape {
@@ -42,7 +41,6 @@ func TestAnOutlinedMarkerZoomedFarPastTheFrameCostsWhatTheFrameShows(test *testi
 
 // A round marker's shadow, zoomed far past the frame, costs what the frame shows.
 func TestAShadowedMarkerZoomedFarPastTheFrameCostsWhatTheFrameShows(test *testing.T) {
-	test.Skip("hunter: Atlas.shadow has no largestDiscRadius cap: a marker's shadow 12,000 px across allocates hundreds of MB (severity 2, pre-existing, missed by 37af61a)")
 	marker := &draw2d.List{}
 	marker.Shadow(zoomedMarker, zoomedMarkerSide/2, 12, 4, draw2d.Color{0, 0, 0, 0.3})
 	if allocated := allocatedPainting(test, marker); allocated > largestAllocationForAShape {
