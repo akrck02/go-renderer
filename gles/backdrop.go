@@ -112,17 +112,17 @@ func (blur *backdropBlur) prepare(width, height, halvings int) {
 		smallest = blur.levels[halvings-1]
 	}
 	if blur.spare.width != smallest.width || blur.spare.height != smallest.height {
-		blur.deleteTarget(blur.spare)
+		deleteTarget(blur.functions, blur.spare)
 		blur.spare = newTarget(blur.functions, smallest.width, smallest.height, RGBA)
 	}
 }
 
 func (blur *backdropBlur) release() {
-	blur.deleteTarget(blur.copy)
+	deleteTarget(blur.functions, blur.copy)
 	for _, level := range blur.levels {
-		blur.deleteTarget(level)
+		deleteTarget(blur.functions, level)
 	}
-	blur.deleteTarget(blur.spare)
+	deleteTarget(blur.functions, blur.spare)
 	blur.copy, blur.levels, blur.spare = target{}, nil, target{}
 }
 
@@ -140,10 +140,11 @@ func newTarget(functions Functions, width, height int, format Enum) target {
 	return made
 }
 
-func (blur *backdropBlur) deleteTarget(made target) {
+// deleteTarget lets go of a target's framebuffer and texture; one never made holds none.
+func deleteTarget(functions Functions, made target) {
 	if made.texture == 0 {
 		return
 	}
-	blur.functions.DeleteFramebuffer(made.framebuffer)
-	blur.functions.DeleteTexture(made.texture)
+	functions.DeleteFramebuffer(made.framebuffer)
+	functions.DeleteTexture(made.texture)
 }

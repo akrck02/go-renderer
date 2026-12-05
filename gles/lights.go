@@ -128,9 +128,6 @@ func (layer *lightLayer) prepare(width, height, largestSide int) {
 	if layer.target.width == lightWidth && layer.target.height == lightHeight {
 		return
 	}
-	if layer.target.texture != 0 {
-		layer.functions.DeleteFramebuffer(layer.target.framebuffer)
-		layer.functions.DeleteTexture(layer.target.texture)
-	}
+	deleteTarget(layer.functions, layer.target)
 	layer.target = newTarget(layer.functions, lightWidth, lightHeight, RGBA)
 }
