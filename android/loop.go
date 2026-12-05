@@ -88,10 +88,9 @@ type activityWindow struct {
 	clock    *frameloop.Clock
 	reader   queueReader
 	surface  C.surface
-	open     bool          // the surface is there to draw on
-	fresh    bool          // the graphics context is new: the renderers are made again
-	interval time.Duration // between frames, at most MaxFramesPerSecond
-	lastDraw time.Time
+	open     bool      // the surface is there to draw on
+	fresh    bool      // the graphics context is new: the renderers are made again
+	limit    frameCap  // at most MaxFramesPerSecond
 	frameAt  time.Time // when a frame asked for with RequestFrame is due; zero = none
 	asked    bool      // a frame is wanted as soon as the cap lets it
 	insetsOK bool      // the window's own insets were read, not the bars' standard heights
@@ -115,7 +114,7 @@ func Run(app *window.Application, options Options, draw func(functions GL, fresh
 		app.Input.Clipboard = systemClipboard{}
 	}
 	current := &activityWindow{app: app, draw: draw, clock: frameloop.NewClock(app.FixedStepSeconds), asked: true,
-		interval: time.Second / time.Duration(rate), activityThread: activityThread{hidden: options.Hidden, shown: options.Shown}}
+		limit: frameCap{interval: time.Second / time.Duration(rate)}, activityThread: activityThread{hidden: options.Hidden, shown: options.Shown}}
 	current.reader.state = app.Input
 	drawing = current
 	done := make(chan error, 1)
@@ -167,7 +166,7 @@ func (current *activityWindow) timeout() C.int {
 	}
 	now := time.Now()
 	if current.asked {
-		return milliseconds(current.lastDraw.Add(current.interval).Sub(now))
+		return milliseconds(current.limit.wait(now))
 	}
 	if !current.frameAt.IsZero() {
 		return milliseconds(current.frameAt.Sub(now))
@@ -281,10 +280,9 @@ func barHeight(env *C.JNIEnv, name string) int {
 
 // paintWhenDue runs a step and draws, when a frame is wanted and the cap allows one.
 func (current *activityWindow) paintWhenDue() error {
-	if !current.open || !current.asked || time.Since(current.lastDraw) < current.interval {
+	if !current.open || !current.asked || !current.limit.begin(time.Now()) {
 		return nil
 	}
-	started := time.Now() // the cap counts from a frame's start, so its work is inside the interval
 	current.asked = false
 	current.readInsets()
 	current.updateSizes()
@@ -302,7 +300,6 @@ func (current *activityWindow) paintWhenDue() error {
 	behind := C.surface_behind(&current.surface) != 0
 	if current.fresh || behind || current.app.Unchanged == nil || !current.app.Unchanged(current.app) {
 		current.paint()
-		current.lastDraw = started
 	}
 	current.asked = !current.app.DrawOnDemand || hadInput // a frame with input is followed by one more
 	if behind {

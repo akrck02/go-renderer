@@ -62,9 +62,10 @@ makes it, so the first wait reads what is already there instead of sleeping on a
 **Frames.** Like the desktop and the browser, it draws only when something happens, and a frame that
 would look like the one shown is not drawn, except on a new surface (back from the background),
 which is empty until painted. After a rotation, EGL's surface keeps the old size until a frame has
-been shown, so the window paints at once and once more at the new size. It draws at most
-`Options.MaxFramesPerSecond` a second, 60 by default: a phone refreshes at 90 or 120 Hz, and a
-finger dragging a 3D view sends touch events far more often. When the context is new (the first
+been shown, so the window paints at once and once more at the new size. It runs at most
+`Options.MaxFramesPerSecond` frames a second, 60 by default, each one update step, whether it is
+painted or not: a phone refreshes at 90 or 120 Hz, and a finger dragging a 3D view sends touch
+events far more often. When the context is new (the first
 frame, or back from the background), the drawing function is told, and makes its renderers again.
 The context is OpenGL ES 3 when the phone has it, else 2; `gles` keeps to what OpenGL ES 2 (and
 WebGL2) accepts, and fits its uploads to what the context says it takes (`GL.Limits`: its largest
