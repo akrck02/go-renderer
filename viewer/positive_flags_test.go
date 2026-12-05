@@ -25,7 +25,6 @@ func parsedOptions(arguments ...string) (Options, error) {
 // so 2147483648 arrives negative and aborts the visor on GLFW's assertion (width >= 0), and
 // 4294967936 arrives as 640, a window of another size than asked, with no word said.
 func TestAWindowSideTooLargeForGLFWIsRefusedWithItsCode(test *testing.T) {
-	test.Skip("hunter: -width 2147483648 passes as above 0 and aborts in GLFW; 4294967936 opens 640 wide (severity 1, pre-existing: round 50's check stops at 0)")
 	for _, side := range []string{"2147483648", "4294967936"} {
 		if _, err := parsedOptions("-width", side); err == nil || !strings.Contains(err.Error(), "viewer.not-positive") {
 			test.Errorf("-width %s parsed with %v, want viewer.not-positive", side, err)
@@ -36,7 +35,6 @@ func TestAWindowSideTooLargeForGLFWIsRefusedWithItsCode(test *testing.T) {
 // The usage message names what a size flag takes, a number, as it did before the flags refused 0:
 // "-width value" tells a reader nothing it did not know.
 func TestTheUsageMessageNamesASizeFlagsArgument(test *testing.T) {
-	test.Skip("hunter: -h lists -width, -height and -benchmark as taking a 'value', not an int (severity 1, regression round 50 / 1575be3)")
 	var options Options
 	flags := flag.NewFlagSet("visor", flag.ContinueOnError)
 	var printed bytes.Buffer
@@ -69,15 +67,17 @@ func TestTheSizeFlagsReadWhatTheyReadBefore(test *testing.T) {
 	}
 }
 
-// A refused flag's error keeps its code through flag.FlagSet.Parse, so a program that registers
-// the viewer's flags can tell a refused size from an unknown flag without reading the text: the
-// flag package wraps what Set returns with %v, which keeps only the words.
-func TestARefusedFlagKeepsItsCodeThroughParse(test *testing.T) {
-	test.Skip("hunter: Parse's error for -width 0 or -look-at x is text only: failure.Is finds no code (severity 1, pre-existing: every flag.Value of the viewer)")
-	if _, err := parsedOptions("-width", "0"); !failure.Is(err, NotPositive) {
-		test.Errorf("-width 0 parsed with %v, which does not carry %s", err, NotPositive)
-	}
-	if _, err := parsedOptions("-look-at", "x"); !failure.Is(err, InvalidPoint) {
-		test.Errorf("-look-at x parsed with %v, which does not carry %s", err, InvalidPoint)
+// A refused flag's code cannot reach a program through flag.FlagSet.Parse: Parse formats what Set
+// returns with %v and gives back a new error of those words alone (errors.New, Go 1.26), so no
+// flag.Value can keep a code there. What does reach the program is the code's name, at the start
+// of the words, which the visor prints under its own code (visor.invalid-flag). This test holds
+// both halves, so it fails if the flag package ever keeps the chain and the visor can use it.
+func TestARefusedFlagsCodeReachesParsesWordsButNotItsChain(test *testing.T) {
+	cases := map[string]*failure.Code{"-width": NotPositive, "-look-at": InvalidPoint}
+	for name, code := range cases {
+		_, err := parsedOptions(name, "x")
+		if err == nil || failure.Is(err, code) || !strings.Contains(err.Error(), code.Name()) {
+			test.Errorf("%s x parsed with %v; want the words of %s without its chain", name, err, code.Name())
+		}
 	}
 }

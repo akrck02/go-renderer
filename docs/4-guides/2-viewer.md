@@ -140,8 +140,8 @@ lifted while a map is shown.
 | `-eye-height H` | With `-walk`, eye height in scene units (0 = a share of the scene size) |
 | `-walk-speed S` | Walking speed in scene units per second (0 = a share of the scene size); `[` `]` then change it within a range around it, so a small scene in large units (a plant in kilometres) walks at a person's pace |
 | `-no-shadows` | Start without sun shadows |
-| `-width W` | Window width, in pixels, above 0 |
-| `-height H` | Window height, in pixels, above 0 |
+| `-width W` | Window width, in pixels, from 1 to 2,147,483,647 (what GLFW takes) |
+| `-height H` | Window height, in pixels, from 1 to 2,147,483,647 |
 | `-capture frame.png` | Render one frame to a PNG with a hidden window, and exit (the [overlay](3-overlay.md) included) |
 | `-benchmark N` | Measure N frames (N above 0), print CPU and GPU times per pass, draw calls and triangles, and exit |
 | `-no-vsync` | Do not wait for the display; the window title shows the real frames per second |
@@ -154,8 +154,11 @@ lifted while a map is shown.
 `go run ./cmd/visor -h` lists the options and exits with 0. The visor exits with 2 when the scene
 could not be opened (an unknown option, a width, height or benchmark of 0 or less, no file or
 sample named, an unknown sample, a file that fails to load) and with 1 when the session itself, or
-its CPU profile, fails. Each failure is printed with its code (`viewer.not-positive`,
-`visor.unknown-sample`, `visor.profile-not-started`, `loaders.…`), to search for.
+its CPU profile, fails. Each failure is printed with its code (`visor.invalid-flag`,
+`visor.unknown-sample`, `visor.profile-not-started`, `loaders.…`), to search for. A refused flag
+names its own code after the visor's (`visor.invalid-flag: invalid value "0" for flag -width:
+viewer.not-positive: "0"`): Go's flag package keeps only an error's words, so a program that
+registers the viewer's flags gets that code as text, not as an error it can check.
 
 Other programs reuse these options: `viewer.Options.RegisterFlags` adds them to any flag set, as
 Go Simulator's live simulator does.

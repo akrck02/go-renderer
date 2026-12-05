@@ -24,7 +24,7 @@ func TestABackendNotKnownIsUnknownBackend(test *testing.T) {
 func TestASideOrFrameCountOfZeroOrLessIsNotPositive(test *testing.T) {
 	var number int
 	for _, text := range []string{"0", "-5", "many"} {
-		if err := (positiveFlag{&number}).Set(text); !errors.Is(err, NotPositive) {
+		if err := (positiveFlag{&number, largestWindowSide}).Set(text); !errors.Is(err, NotPositive) {
 			test.Errorf("%s: %v, not %s", text, err, NotPositive.Name())
 		}
 	}
