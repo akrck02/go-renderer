@@ -193,6 +193,9 @@ func (current *activityWindow) act(news event) {
 		if news.change == changeConfiguration || news.change == changeResumed {
 			current.readSystem() // the theme, the density or the bars may have changed, before Shown
 		}
+		if news.change == changePaused {
+			current.reader.letGo()
+		}
 		current.follow(news)
 		if news.change == changeContent {
 			current.insetsOK = false // the keyboard came or went: what covers the window's bottom changed

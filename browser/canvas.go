@@ -66,7 +66,7 @@ func (canvas *Canvas) Attach(state *input.State) {
 	canvas.listen(canvas.element, "contextmenu", func(event js.Value) { event.Call("preventDefault") })
 	canvas.listen(canvas.element, "keydown", canvas.keyPressed)
 	canvas.listen(canvas.element, "keyup", canvas.keyReleased)
-	canvas.listen(canvas.element, "blur", func(js.Value) { canvas.state.Feed().ReleaseEverything() })
+	canvas.listen(canvas.element, "blur", func(js.Value) { canvas.lostFocus() })
 	canvas.listen(js.Global().Get("document"), "paste", canvas.pasted)
 	canvas.listen(js.Global().Get("document"), "fullscreenchange", canvas.fullscreenChanged)
 	canvas.listen(js.Global(), "gamepadconnected", canvas.padConnected)
@@ -200,6 +200,14 @@ func (canvas *Canvas) keyReleased(event js.Value) {
 	if key, known := keyFromCode(event.Get("code").String()); known {
 		canvas.state.Feed().SetKey(key, false)
 	}
+}
+
+// lostFocus lets go of everything held when the canvas loses the focus: the releases and the
+// fingers' lifts would never arrive, so a camera would keep turning, and the next touch would
+// count as a second finger and never become the pointer.
+func (canvas *Canvas) lostFocus() {
+	canvas.state.Feed().ReleaseEverything()
+	canvas.fingers.Cancel(canvas.state)
 }
 
 func (canvas *Canvas) pasted(event js.Value) {

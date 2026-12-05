@@ -21,6 +21,14 @@ type queueReader struct {
 	touched bool      // a finger came down since the on-screen keyboard was last asked for
 }
 
+// letGo lets go of every key, button and finger held when the activity pauses: their releases
+// would never arrive, so a camera would keep turning, and the next touch would count as a second
+// finger and never become the pointer.
+func (reader *queueReader) letGo() {
+	reader.state.Feed().ReleaseEverything()
+	reader.pointer.Cancel(reader.state)
+}
+
 // readQueue takes every waiting event from the queue, and tells whether any reached the program.
 func (reader *queueReader) readQueue(queue *C.AInputQueue) bool {
 	if queue == nil {
