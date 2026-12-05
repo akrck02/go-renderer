@@ -67,7 +67,9 @@ An application that is mostly still (a window of controls) sets `DrawOnDemand`: 
 sleeps in `glfw.WaitEvents` and draws only when input arrives, when the program asked for a frame
 with `input.State.RequestFrame` (a caret's next blink), or when another goroutine calls
 `opengl.Wake` (or `windowloop.Wake`). Each such frame runs one update step, and a frame with input is followed by one
-more so hover looks catch up with a layout that just changed. Idle, it uses no processor. `Application.Unchanged` lets an application say a frame would repeat
+more so hover looks catch up with a layout that just changed. Idle, it uses no processor while no
+pad is connected; with one, it looks at the pad about 60 times a second, since GLFW raises no
+event for pads (see [pads and keys](11-pads-keys-and-the-whole-screen.md)). `Application.Unchanged` lets an application say a frame would repeat
 the last one shown (Go UI compares `draw2d.List.Fingerprint`), and the loop then neither draws nor
 presents it. In the default, continuous mode a frame is drawn only after an update step, so a
 display faster than the updates does not draw the same picture twice. While a
