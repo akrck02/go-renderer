@@ -82,12 +82,13 @@ type gltfMaterialDefinition struct {
 }
 
 type gltfAccessorDefinition struct {
-	BufferView    *int   `json:"bufferView"`
-	ByteOffset    int    `json:"byteOffset"`
-	ComponentType int    `json:"componentType"`
-	Normalized    bool   `json:"normalized"`
-	Count         int    `json:"count"`
-	Type          string `json:"type"`
+	BufferView    *int                  `json:"bufferView"`
+	ByteOffset    int                   `json:"byteOffset"`
+	ComponentType int                   `json:"componentType"`
+	Normalized    bool                  `json:"normalized"`
+	Count         int                   `json:"count"`
+	Type          string                `json:"type"`
+	Sparse        *gltfSparseDefinition `json:"sparse"`
 }
 
 type gltfBufferViewDefinition struct {
@@ -132,14 +133,15 @@ type gltfFile struct {
 	textures  map[int]*scene.Texture // made so far, by the document's texture number: materials share them
 }
 
-// LoadScene reads a glTF 2.0 file (.glb, or .gltf with external buffers) into a scene.Scene.
+// LoadScene reads a glTF 2.0 file (.glb, or .gltf with its buffers beside it or in data URIs)
+// into a scene.Scene.
 //
 // Supported: triangle primitives with POSITION, NORMAL, COLOR_0, TEXCOORD_0 and indices; node
-// trees with matrix or TRS; material base colour, its texture (PNG or JPEG, in the file or beside
-// it; its sampler's wrapping along u, and nearest magnification as sharp), doubleSided and
-// alphaMode; EXT_mesh_gpu_instancing (TRANSLATION, ROTATION, SCALE and a custom _COLOR). The
-// extras the renderer reads (sky, water, ground, labels…), and what makes a file invalid-gltf, are
-// in docs/4-guides/4-gltf-extras.md.
+// trees with matrix or TRS; sparse accessors; material base colour, its texture (PNG or JPEG, in
+// the file or beside it; its sampler's wrapping along u, and nearest magnification as sharp),
+// doubleSided and alphaMode; EXT_mesh_gpu_instancing (TRANSLATION, ROTATION, SCALE and a custom
+// _COLOR). The extras the renderer reads (sky, water, ground, labels…), and what makes a file
+// invalid-gltf, are in docs/4-guides/4-gltf-extras.md.
 func LoadScene(path string) (*scene.Scene, error) {
 	file, err := readGLTFFile(path)
 	if err != nil {
@@ -150,7 +152,7 @@ func LoadScene(path string) (*scene.Scene, error) {
 
 // ReadScene reads a scene from a .glb file's content, as LoadScene does from its path: for
 // programs with no file system (a web page) or that carry their scene inside them. Its buffers
-// must be in the file, as a .glb's are.
+// and pictures must be in the file, or in data URIs.
 func ReadScene(reader io.Reader) (*scene.Scene, error) {
 	content, err := io.ReadAll(reader)
 	if err != nil {
@@ -163,10 +165,8 @@ func ReadScene(reader io.Reader) (*scene.Scene, error) {
 	if err := file.parseGLBContainer(content); err != nil {
 		return nil, err
 	}
-	for _, buffer := range file.document.Buffers {
-		if buffer.URI != "" {
-			return nil, failure.Wrap(InvalidGLTF, "the .glb names an external buffer ("+buffer.URI+"), which needs its folder: use LoadScene", nil)
-		}
+	if err := file.loadBuffers(); err != nil {
+		return nil, err
 	}
 	return file.buildScene()
 }
@@ -188,7 +188,7 @@ func readGLTFFile(path string) (*gltfFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	return file, file.loadExternalBuffers(file.directory)
+	return file, file.loadBuffers()
 }
 
 func isGLBContainer(content []byte) bool {
@@ -225,15 +225,16 @@ func readDocument(content []byte, document *gltfDocument) error {
 	return nil
 }
 
-// loadExternalBuffers reads buffers stored next to a .gltf file.
-func (file *gltfFile) loadExternalBuffers(directory string) error {
+// loadBuffers reads the buffers a document names by URI: in a data URI, or in a file beside it.
+// A buffer without a URI is a .glb's own binary chunk, already read.
+func (file *gltfFile) loadBuffers() error {
 	for bufferNumber, buffer := range file.document.Buffers {
 		if buffer.URI == "" {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(directory, buffer.URI))
+		data, err := file.uriContent(buffer.URI, "buffer "+strconv.Itoa(bufferNumber))
 		if err != nil {
-			return failure.Wrap(FileNotRead, "buffer "+strconv.Itoa(bufferNumber)+" ("+buffer.URI+")", err)
+			return err
 		}
 		for len(file.buffers) <= bufferNumber {
 			file.buffers = append(file.buffers, nil)
@@ -303,15 +304,27 @@ func (file *gltfFile) readAccessor(accessorNumber int) ([]float32, int, error) {
 		return nil, 0, err
 	}
 	values := make([]float32, accessor.Count*accessor.components)
-	if accessor.data == nil {
-		return values, accessor.components, nil
-	}
-	for element := 0; element < accessor.Count; element++ {
-		for component := 0; component < accessor.components; component++ {
-			values[element*accessor.components+component] = readComponent(accessor.at(element, component), accessor.ComponentType, accessor.Normalized)
+	if accessor.data != nil {
+		for element := 0; element < accessor.Count; element++ {
+			accessor.readElement(element, values[element*accessor.components:])
 		}
 	}
+	substitutes, err := file.findSparse(accessorNumber, accessor)
+	if err != nil {
+		return nil, 0, err
+	}
+	for substitute := range substitutes.count {
+		element := substitutes.element(substitute)
+		substitutes.values.readElement(substitute, values[element*accessor.components:])
+	}
 	return values, accessor.components, nil
+}
+
+// readElement reads one element's components as floats into values.
+func (values accessorBytes) readElement(element int, into []float32) {
+	for component := 0; component < values.components; component++ {
+		into[component] = readComponent(values.at(element, component), values.ComponentType, values.Normalized)
+	}
 }
 
 // readComponent decodes one component, mapping normalized integers to [0, 1] or [-1, 1].
@@ -358,15 +371,30 @@ func (file *gltfFile) readIndices(accessorNumber, vertexCount int) ([]uint32, er
 		return nil, failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" holds indices that are not single numbers", nil)
 	}
 	indices := make([]uint32, accessor.Count)
-	if accessor.data == nil {
-		return indices, nil
+	substitutes, err := file.findSparse(accessorNumber, accessor)
+	if err != nil {
+		return nil, err
 	}
-	for position := range indices {
-		index, isIndex := readIndex(accessor.at(position, 0), accessor.ComponentType)
+	place := func(position int, values accessorBytes, element int) error {
+		index, isIndex := readIndex(values.at(element, 0), values.ComponentType)
 		if !isIndex || index >= uint32(vertexCount) {
-			return nil, failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" holds an index that names no vertex", nil)
+			return failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" holds an index that names no vertex", nil)
 		}
 		indices[position] = index
+		return nil
+	}
+	for position := range indices {
+		if accessor.data == nil {
+			break
+		}
+		if err := place(position, accessor, position); err != nil {
+			return nil, err
+		}
+	}
+	for substitute := range substitutes.count {
+		if err := place(substitutes.element(substitute), substitutes.values, substitute); err != nil {
+			return nil, err
+		}
 	}
 	return indices, nil
 }

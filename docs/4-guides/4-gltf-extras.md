@@ -42,8 +42,13 @@ breaks its rules instead of drawing something half broken:
   then every node must be reached from them, so a loop with no root is refused.
 * **Numbers that name something** (a node, a buffer, a buffer view, an accessor) must name one that
   exists. A material, mesh or detail mesh that names none is left out instead.
+* **Buffers and pictures** are in the .glb, in a base64 data URI, or in a file beside the document
+  named by a percent-encoded URI (`my%20plan.bin` for `my plan.bin`). `ReadScene` has no folder, so
+  it reads only the first two.
 * **Buffer views** lie inside their buffer; **accessors** lie inside their buffer view, and their
   counts are not negative. An accessor without a buffer view reads as zeros, at most 2²⁴ elements.
+  A **sparse** accessor's substitutions are applied: each names one of its elements, and its
+  indices and values lie inside their buffer views.
 * **Indices** are unsigned bytes, shorts or integers, one per element, and each names a vertex of
   its primitive.
 

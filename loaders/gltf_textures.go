@@ -2,11 +2,7 @@ package loaders
 
 import (
 	"bytes"
-	"encoding/base64"
-	"os"
-	"path/filepath"
 	"strconv"
-	"strings"
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/failure"
@@ -41,9 +37,6 @@ const (
 	clampToEdge    = 33071
 	mirroredRepeat = 33648
 )
-
-// dataURIBase64Start is where a data URI's base64 bytes begin, after its media type.
-const dataURIBase64Start = ";base64,"
 
 // applyBaseColorTexture gives a material the texture its base colour names, if any.
 func (file *gltfFile) applyBaseColorTexture(material *scene.Material, usage *gltfTextureUsage) error {
@@ -116,21 +109,11 @@ func (file *gltfFile) imageContent(definition gltfImageDefinition) ([]byte, stri
 		content, err := file.bufferViewBytes(*definition.BufferView)
 		return content, "in buffer view " + strconv.Itoa(*definition.BufferView), err
 	}
-	if start := strings.Index(definition.URI, dataURIBase64Start); strings.HasPrefix(definition.URI, "data:") && start >= 0 {
-		content, err := base64.StdEncoding.DecodeString(definition.URI[start+len(dataURIBase64Start):])
-		if err != nil {
-			return nil, "in a data URI", failure.Wrap(InvalidGLTF, "a texture's data URI", err)
-		}
-		return content, "in a data URI", nil
+	content, err := file.uriContent(definition.URI, "a texture's picture")
+	if isDataURI(definition.URI) {
+		return content, "in a data URI", err
 	}
-	if file.directory == "" {
-		return nil, definition.URI, failure.Wrap(InvalidGLTF, "the .glb names a picture beside it ("+definition.URI+"), which needs its folder: use LoadScene", nil)
-	}
-	content, err := os.ReadFile(filepath.Join(file.directory, definition.URI))
-	if err != nil {
-		return nil, definition.URI, failure.Wrap(FileNotRead, "texture picture "+definition.URI, err)
-	}
-	return content, definition.URI, nil
+	return content, definition.URI, err
 }
 
 // bufferViewBytes are the bytes of a buffer view.
