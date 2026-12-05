@@ -50,8 +50,9 @@ const (
 
 // NewPictures returns an empty picture atlas, with no image yet.
 func NewPictures() *Pictures {
-	return &Pictures{entries: map[uint64]*pictureEntry{},
-		shelves: shelves{smallestSide: initialPicturesSize, largestSide: maximumPicturesSize, margin: pictureBorder}}
+	pictures := &Pictures{entries: map[uint64]*pictureEntry{}, shelves: shelves{margin: pictureBorder}}
+	pictures.shelves.limit(initialPicturesSize, maximumPicturesSize, maximumPicturesSize)
+	return pictures
 }
 
 // Size returns the side of the square image, in pixels: 0 before the first picture.
@@ -132,8 +133,7 @@ func (pictures *Pictures) longestPicture() int {
 // limitSide keeps the image within largest pixels a side, for a device whose textures are no
 // larger. An image already larger is forgotten: the next frame makes it again, at most that side.
 func (pictures *Pictures) limitSide(largest int) {
-	pictures.shelves.largestSide = min(maximumPicturesSize, largest)
-	pictures.shelves.smallestSide = min(initialPicturesSize, pictures.shelves.largestSide)
+	pictures.shelves.limit(initialPicturesSize, maximumPicturesSize, largest)
 	if pictures.Size() <= pictures.shelves.largestSide {
 		return
 	}

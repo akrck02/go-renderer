@@ -48,3 +48,25 @@ func TestTheSquareDoublesUntilItsLargestSideThenRefuses(test *testing.T) {
 		test.Fatalf("a refused place changed the side to %d", packer.side)
 	}
 }
+
+// A packer grows to its own maximum, or to the device's largest side when that is less, and is
+// first made at its initial side, or at that largest one when that is less.
+func TestThePackersSidesAreTheSmallerOfItsOwnAndTheDevices(test *testing.T) {
+	cases := []struct {
+		largest            int
+		smallest, greatest int
+	}{
+		{largest: 16384, smallest: 512, greatest: 8192}, // a desktop: the packer's own
+		{largest: 2048, smallest: 512, greatest: 2048},  // a phone
+		{largest: 256, smallest: 256, greatest: 256},    // a device smaller than the first side
+		{largest: 0, smallest: 0, greatest: 0},          // a device that could not say
+	}
+	for _, each := range cases {
+		packer := shelves{}
+		packer.limit(512, 8192, each.largest)
+		if packer.smallestSide != each.smallest || packer.largestSide != each.greatest {
+			test.Errorf("on a device of %d the sides are %d to %d, want %d to %d",
+				each.largest, packer.smallestSide, packer.largestSide, each.smallest, each.greatest)
+		}
+	}
+}
