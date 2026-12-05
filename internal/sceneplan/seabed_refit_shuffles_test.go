@@ -1,6 +1,7 @@
 package sceneplan
 
 import (
+	"math/rand/v2"
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -42,5 +43,70 @@ func TestTheSeabedKeptFrameToFrameIsFittedAsAFreshOne(test *testing.T) {
 		if got.Region != want.Region {
 			test.Errorf("after %s the kept map is fitted around %v; a fresh one around %v", step.name, got.Region, want.Region)
 		}
+	}
+}
+
+// Hunter q, round 62: the one-pass seabed list (04e378e) after many frames of churn.
+
+// Frame after frame of casters coming, going, moving, swapping and changing their meshes, the map
+// a planner keeps is fitted where a fresh planner fits it, and redrawn whenever that moved: no box
+// kept from an earlier frame outlives the caster it measured.
+func TestTheSeabedKeptThroughManyFramesOfChurnIsFittedAsAFreshOne(test *testing.T) {
+	const frames = 400
+	world, lens := seabedWorld()
+	random := rand.New(rand.NewPCG(1, 2))
+	kept := NewPlanner(MergingStore{})
+	previous := kept.Plan(world, lens, 400, 240, ShadowSettings{}).Seabed.Region
+	for frame := range frames {
+		churn(world, random)
+		got := kept.Plan(world, lens, 400, 240, ShadowSettings{}).Seabed
+		want := NewPlanner(MergingStore{}).Plan(world, lens, 400, 240, ShadowSettings{}).Seabed
+		if got.Region != want.Region {
+			test.Fatalf("frame %d: the kept map is fitted around %v; a fresh one around %v", frame, got.Region, want.Region)
+		}
+		if want.Region != previous && !got.Redraw {
+			test.Fatalf("frame %d: the region moved but the map was not redrawn", frame)
+		}
+		previous = want.Region
+		for _, node := range world.Nodes {
+			node.Mesh.ClearDirty() // the backend uploads what changed
+			if node.Instances != nil {
+				node.Instances.TakeChanges()
+			}
+		}
+	}
+}
+
+// churn changes the scene's casters one way, picked at random, as a frame of a live scene might.
+func churn(world *scene.Scene, random *rand.Rand) {
+	const reach = 100 // how far from the middle a caster goes, in metres
+	place := func() graphics.Matrix {
+		matrix := graphics.Identity()
+		matrix[12], matrix[14] = float32(random.IntN(2*reach)-reach), float32(random.IntN(2*reach)-reach)
+		return matrix
+	}
+	nodes := world.Nodes
+	switch pick := random.IntN(6); {
+	case pick == 0 || len(nodes) < 2:
+		world.Nodes = append(nodes, &scene.Node{Transform: place(), Mesh: litTriangle()})
+	case pick == 1:
+		index := random.IntN(len(nodes))
+		world.Nodes = append(nodes[:index:index], nodes[index+1:]...)
+	case pick == 2:
+		first, second := random.IntN(len(nodes)), random.IntN(len(nodes))
+		nodes[first], nodes[second] = nodes[second], nodes[first]
+	case pick == 3:
+		nodes[random.IntN(len(nodes))].Transform = place()
+	case pick == 4:
+		mesh := nodes[random.IntN(len(nodes))].Mesh
+		mesh.Positions[0] = float32(random.IntN(2*reach) - reach)
+		mesh.Dirty = true
+	default:
+		node := nodes[random.IntN(len(nodes))]
+		if node.Instances == nil {
+			node.Instances = &scene.Instances{Transforms: []graphics.Matrix{graphics.Identity()}}
+		}
+		node.Instances.Transforms = append(node.Instances.Transforms, place())
+		node.Instances.Dirty = true
 	}
 }
