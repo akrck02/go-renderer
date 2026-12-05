@@ -64,7 +64,6 @@ func TestInstancesMarkedDirtyRedrawTheSeabedOnceAroundTheirNewPlace(test *testin
 }
 
 func TestInstancesMarkedChangedRedrawTheSeabed(test *testing.T) {
-	test.Skip("hunter: instances moved with MarkChanged, not Dirty, never redraw the seabed map: anyMeshDirty checks only Dirty, so the water shows the ground where it was (severity 2)")
 	world, node := instancedGroundOverWater()
 	planner := NewPlanner(MergingStore{})
 	before := planAndDrawMainPass(planner, world, node)

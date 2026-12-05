@@ -31,7 +31,7 @@ func (planner *Planner) planSeabed(world *scene.Scene, commands []Command) Seabe
 		return SeabedPlan{}
 	}
 	casters := planner.seabedCasters(commands)
-	if planner.seabedFor == world && !anyMeshDirty(casters) {
+	if planner.seabedFor == world && !anyMeshChanged(casters) {
 		return SeabedPlan{Available: planner.seabed.Available, Region: planner.seabed.Region}
 	}
 	planner.seabedFor = world
@@ -65,9 +65,12 @@ func (planner *Planner) seabedCasters(commands []Command) []Command {
 	return opaque
 }
 
-func anyMeshDirty(commands []Command) bool {
+// anyMeshChanged tells whether a mesh or its instances changed since the last frame: marked Dirty,
+// or instances marked with MarkChanged, which the main pass applies only after the plan.
+func anyMeshChanged(commands []Command) bool {
 	for _, command := range commands {
-		if command.Node.Mesh.Dirty || (command.Node.Instances != nil && command.Node.Instances.Dirty) {
+		instances := command.Node.Instances
+		if command.Node.Mesh.Dirty || (instances != nil && (instances.Dirty || len(instances.Changed) > 0)) {
 			return true
 		}
 	}
