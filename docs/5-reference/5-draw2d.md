@@ -55,7 +55,7 @@ type Color [4]float32
 
 | Function or method | |
 |---|---|
-| `func MustHex(text string) Color` | Hex reads a colour written as "#rrggbb" or "#rrggbbaa". |
+| `func MustHex(text string) Color` | MustHex reads a colour written as "#rrggbb" or "#rrggbbaa". |
 | `func ParseHex(text string) (Color, error)` | ParseHex reads a colour written as on a web page, "#rrggbb", "#rrggbbaa" or the short "#rgb"; InvalidColour otherwise. |
 | `func (color Color) IsVisible() bool` | IsVisible tells whether the colour paints anything. |
 | `func (color Color) Mix(other Color, amount float32) Color` | Mix blends towards another colour: 0 keeps this one, 1 gives the other. |

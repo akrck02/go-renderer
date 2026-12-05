@@ -37,9 +37,15 @@ go test ./...
 
 Tests that need OpenGL open a hidden window, and skip themselves without a display. To run them
 on a computer with no screen, use Xvfb (`xvfb-run go test ./opengl`); the CI has no display, so
-it skips them. Tests that take the screen (a window put on the whole screen and back) run only
-when asked, on a desktop: `GO_RENDERER_SCREEN_TESTS=1 go test ./windowloop`. The examples in `*_test.go` (`ExampleFlatRenderer`,
-`ExampleState_Pressed`…) are the guides' code: if a guide's code changes, change its example.
+it skips them. Tests that take the screen (a window put on the whole screen and back, the visor
+run as a person runs it) run only when asked, on a desktop or under Xvfb:
+
+```sh
+GO_RENDERER_SCREEN_TESTS=1 xvfb-run -a go test ./windowloop ./cmd/visor
+```
+
+The examples in `*_test.go` (`ExampleFlatRenderer`, `ExampleState_Pressed`…) are the guides' code:
+if a guide's code changes, change its example.
 
 After changing a public name or its comment, regenerate the reference:
 
@@ -56,7 +62,8 @@ python3 docs/5-reference/generate.py
 | `test` | `gofmt`, `go vet ./...` and `go test ./...` on Ubuntu, with the OpenGL, X11 and Wayland headers |
 | `browser` | `go vet` with `GOOS=js GOARCH=wasm` of every package a web page uses |
 
-It does not build Metal (macOS), Android or the 3DS yet, and it does not draw frames. A change to
+It does not build Metal (macOS), Android or the 3DS yet, run the WebAssembly or 32-bit tests, or
+draw frames. A change to
 those parts is tried by hand: say what you tried.
 
 ### Checking the other platforms
@@ -65,8 +72,12 @@ These commands catch most mistakes before a device is at hand. Each needs its ow
 in the platform's guide.
 
 ```sh
-# a web page: vet what a page can import (the CI does this too)
-GOOS=js GOARCH=wasm go vet ./browser ./gles ./frameloop ./input ./draw2d ./scene/... ./internal/...
+# a web page: vet what a page can import (the CI does this too), then run its tests under Node
+GOOS=js GOARCH=wasm go vet ./browser ./cmd/web-island ./gles ./frameloop ./input ./draw2d ./graphics \
+  ./camera ./loaders ./immediate ./window ./scene/... ./internal/... ./opengl/overlay/...
+GOOS=js GOARCH=wasm go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./browser ./gles ./input ./draw2d
+# 32-bit: the 3DS and old phones have a 32-bit int; the plain-Go packages run there too
+GOARCH=386 go test ./gles ./internal/... ./opengl/overlay ./loaders ./input ./scene/... ./failure
 # Android and headsets: vet with the NDK's compiler for 64-bit ARM (API level 29 here)
 CC=<ndk>/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang \
   GOOS=android GOARCH=arm64 CGO_ENABLED=1 go vet ./android/... ./openxr/...
@@ -109,7 +120,11 @@ direction. In the author's words:
     the phone's own emoji on Android (`android/emoji*`, with `EmojiPicture.java`), the file
     chooser on Android (`android/files*`, with `FileChooser.java`), and the first drawing on the
     Nintendo 3DS (`nintendo3ds`, with its C, and `cmd/triangle3ds`);
-  - in November 2026, the SVG reader and drawer (`svg`).
+  - on 2026-10-22, with the audit, the error codes (`failure`) and what the shaders agree on
+    (`internal/shading`); from October 2026, the other 3DS programs (`cmd/*3ds`);
+  - in November 2026, the SVG reader and drawer (`svg`) and headsets through OpenXR (`openxr`);
+  - in December 2026, fitting uploads to small devices (`internal/fitting`) and each renderer's
+    own GPU handles (`internal/handles`).
 - **Hand-written parts, refactored by the AI at the author's request (2026-10-22):** the
   `Renderer` contract and `models` (split into `immediate`, `window` and `camera.Lens`), the
   `graphics` maths (`Vec4`/`Mat4` became `Vector`/`Matrix`), the first OpenGL work

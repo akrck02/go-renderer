@@ -1,7 +1,8 @@
 # 🧰 Troubleshooting
 
-This page is for anyone whose build or window does not work. Find the message you see, and read
-the fix under it.
+This page is for anyone whose build, window or program does not work. Find the message you see,
+and read the fix under it. Every error of the library starts with its code (`opengl.…`,
+`loaders.…`), so searching this page for the code finds it.
 
 ## Building
 
@@ -40,7 +41,14 @@ They are warnings, not errors: the program still builds and runs.
 
 ## Opening a window
 
-### `VersionUnavailable` or `GLX: Failed to create context`
+### `opengl.window-not-opened: starting GLFW: PlatformUnavailable`
+
+There is no display to open the window on: no desktop session, or `DISPLAY` and
+`WAYLAND_DISPLAY` are both unset (a server, a container, an SSH session). Run it on the desktop,
+or under Xvfb, as below. To make a picture without a window at all, the visor's `-capture` still
+needs one; Xvfb gives it.
+
+### `opengl.window-not-opened: … VersionUnavailable`, or `GLX: Failed to create context`
 
 The renderer asks for **OpenGL 4.1, core profile**. The graphics driver offers less. Check what it
 offers:
@@ -50,7 +58,8 @@ glxinfo -B | grep "core profile version"
 ```
 
 Update the driver, or use Mesa's software one (`LIBGL_ALWAYS_SOFTWARE=1`), which gives 4.5 on
-any computer, slowly. In a virtual machine, turn on 3D acceleration.
+any computer, slowly. In a virtual machine, turn on 3D acceleration. `opengl.context-not-started`
+is the same story one step later: the window opened, but OpenGL's functions would not load in it.
 
 ### A blank or black window, or `GLX extension not found`, under Xvfb
 
@@ -97,11 +106,11 @@ func init() { runtime.LockOSThread() }
 `-sample` names a scene built into the visor, and there are two: `island` and `night`. The visor
 exits with code 2. Pick one of them, or give a file instead: `go run ./cmd/visor island.glb`.
 
-### `invalid value "0" for flag -width: viewer.not-positive: "0"`
+### `visor.invalid-flag: invalid value "0" for flag -width: viewer.not-positive: "0"`
 
 `-width`, `-height` and `-benchmark` count pixels or frames, so they take a whole number above
 zero. The visor prints its usage and exits with code 2. Give a positive number, or leave the flag
-out for its default. Its cousins are `viewer.invalid-point` (`-look-at` wants two numbers,
+out for its default. An unknown flag gives `visor.invalid-flag` alone. Its cousins are `viewer.invalid-point` (`-look-at` wants two numbers,
 `x,z`) and `viewer.unknown-backend` (`-backend` takes `opengl`, `metal` or `automatic`).
 
 ### `visor.profile-not-started: …/cpu.out: open …: no such file or directory`
@@ -156,6 +165,66 @@ allows. Some text or pictures are not drawn. Use fewer or smaller pictures, or f
 Why each one happens, and what it costs, is in [when the device is
 small](4-guides/15-when-the-device-is-small.md).
 
+## Files a program reads
+
+### `loaders.file-not-read`, `loaders.invalid-gltf` or `loaders.unsupported-accessor`
+
+The visor prints these after `cannot load scene:`, and exits with code 2.
+
+- **`loaders.file-not-read`:** the scene, or a buffer or picture it names beside it, could not be
+  opened: a wrong path, or a `.gltf` moved without its `.bin`. Check the path the message gives.
+- **`loaders.invalid-gltf`:** the file is not glTF 2.0, or breaks one of its rules (a chunk cut
+  short, an index past the vertices, a node in a loop); the message says which. Export it again,
+  as a binary `.glb`. The rules are listed in [glTF extras](4-guides/4-gltf-extras.md).
+- **`loaders.unsupported-accessor`:** the file stores some values as a kind the loader does not
+  read (a 2 × 2 or 3 × 3 matrix, or an unknown number type); the message names it. Export again
+  with the exporter's default settings.
+
+### `draw2d.image-not-decoded`, `svg.not-an-svg` or `svg.bad-path`
+
+A picture that is not a PNG, JPEG or GIF, or is damaged (`draw2d.image-not-decoded`; under the
+loader, `loaders.image-not-decoded`); a document that is not XML with `<svg>` at its root; a path
+whose `d` breaks SVG's grammar. Open the file in another program to see whether it is whole, and
+save it again.
+
+### `draw2d.invalid-colour`
+
+`draw2d.ParseHex` takes a colour as on a web page, `#rrggbb`, `#rrggbbaa` or `#rgb`: `#2563eb`,
+not `2563eb` or `blue`. `draw2d.MustHex` panics with the same error, as it is meant for colours
+written in the program.
+
+### `opengl.frame-not-saved` or `metal.nothing-captured`
+
+`-capture` drew the frame but could not write it (its folder does not exist, or you may not
+write there), or, in Metal, the capture drew nothing. Name a file in a folder you can write to;
+for Metal, try `-backend opengl` and open an issue.
+
+### `overlay.font-not-read` or `overlay.system-font-not-found`
+
+A font given in `overlay.Fonts` is not a TrueType or OpenType file; or `SystemFonts` found none of
+the interface fonts it knows on this computer. The Go fonts still draw in the second case; in the
+first, give a `.ttf` or `.otf`.
+
+## When the graphics driver says no
+
+### `…shader-not-compiled`, `…program-not-linked` or `opengl.framebuffer-incomplete`
+
+The driver refused one of the renderer's own shaders or targets (`opengl.`, `gles.` or
+`metal.`). It is a bug in Go Renderer or in the driver, not in your program. Update the driver,
+or try Mesa's software one, and open an issue with the whole message: it carries the driver's
+log.
+
+### `metal.unavailable`
+
+Metal would not start: a Mac without a Metal device (an old one, or a virtual machine). Use
+OpenGL: `go run ./cmd/visor -backend opengl …`.
+
+### `opengl.not-implemented`, or `software.`, `vulkan.`, `metal.`, `webgpu.not-implemented`
+
+The immediate-mode `Renderer` contract is most complete in OpenGL, and even there polygons and
+pictures are not drawn yet. The other backends are stubs, to be built later (see the
+[roadmap](6-project/2-roadmap.md)). Use `opengl`, or the scene renderers.
+
 ## Other platforms
 
 ### In a browser: `build constraints exclude all Go files in …/opengl`
@@ -164,16 +233,57 @@ small](4-guides/15-when-the-device-is-small.md).
 `browser` and `gles` instead; see [in a web browser](4-guides/5-web.md). The CI vets every package a
 page can use with `GOOS=js GOARCH=wasm`.
 
+### In a browser: `browser.canvas-not-found` or `browser.webgl2-missing`
+
+`OpenCanvas` found no canvas with the id it was given (or no canvas at all, for an empty id):
+check the page's `<canvas id="…">`. A browser without WebGL2 is old, or has it switched off (some
+locked-down or remote desktops); try another browser.
+
 ### Android: `ld: cannot find -llog`, or the app closes at once
 
 An Android program is a shared library built with the NDK's compiler for each architecture, with
 `CGO_ENABLED=1 GOOS=android` and `-buildmode=c-shared`. The whole command, and the 16 KB alignment
 recent phones need, are in [on Android](4-guides/6-android.md#building).
 
+### Android: `android.video-not-opened`
+
+The phone's decoders cannot open the film: a format it does not play, or a damaged file. The
+message carries what Android said. MP4 with H.264 plays on every phone.
+
+### Headsets: `openxr.…` and `android.headset-context-not-made`
+
+- **`openxr.loader-not-found`:** the app was packed without `libopenxr_loader.so`.
+- **`openxr.headset-not-found`, `openxr.instance-not-created`, `openxr.session-not-created`:** the
+  runtime has no headset, or would not start for the app. Run it on the headset, not on a phone.
+- **`openxr.extension-missing`, `openxr.graphics-unsupported`:** the runtime lacks something the
+  session needs, or wants a newer OpenGL ES. Update the headset's system.
+- **`openxr.passthrough-not-started`:** the app's manifest lacks the passthrough feature or its
+  permission.
+- **`openxr.session-lost`:** the runtime took the session away (the headset was taken off for good,
+  or the system ended the app). The program should end.
+- **The rest** (`android.headset-context-not-made`, `openxr.controls-not-created`,
+  `openxr.panel-not-created`, `openxr.framebuffer-incomplete`, `openxr.frame-failed`): the
+  runtime or the driver refused a step. Open an issue with the message.
+  `openxr.panel-not-drawable` is a program asking for a panel's picture outside a drawn frame.
+
+The details are in [headsets](4-guides/14-headsets.md).
+
 ### The Nintendo 3DS: `unknown target nintendo3ds`
 
 The 3DS build needs a TinyGo with the `nintendo3ds` target (a separate fork, not upstream TinyGo)
 and devkitPro's libctru and citro3d. See [on the Nintendo 3DS](4-guides/8-3ds.md#building).
+
+### The Nintendo 3DS: `nintendo3ds.out-of-linear-memory` and friends
+
+- **`nintendo3ds.out-of-linear-memory`:** the GPU's memory is full. Fewer or smaller meshes and
+  textures; what is not drawn for 60 frames is let go of by itself.
+- **`nintendo3ds.texture-loses-transparency`:** `CheckTexture` found a texture with see-through
+  pixels asked for in a format without opacity (RGB565 or ETC1). It is drawn in RGBA8 anyway; ask
+  for that, or give a picture without see-through pixels.
+- **`nintendo3ds.invalid-vertices`:** a list of values that does not make whole vertices: its
+  length is not a multiple of the values per vertex.
+- **`nintendo3ds.screen-not-opened`:** citro3d could not prepare the screen. Try the program in
+  the Azahar emulator, and open an issue with what it prints.
 
 ## Still stuck?
 

@@ -59,7 +59,7 @@ type Color [4]float32
 // Transparent paints nothing.
 var Transparent = Color{}
 
-// Hex reads a colour written as "#rrggbb" or "#rrggbbaa". It panics on a malformed colour, so it
+// MustHex reads a colour written as "#rrggbb" or "#rrggbbaa". It panics on a malformed colour, so it
 // is meant for constants such as a theme's; use ParseHex for colours read from files.
 func MustHex(text string) Color {
 	color, err := ParseHex(text)

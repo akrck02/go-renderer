@@ -11,7 +11,7 @@ web page or on a phone.
 [![Test](https://github.com/akrck02/go-renderer/actions/workflows/test.yaml/badge.svg)](.github/workflows/test.yaml)
 [![Licence](https://img.shields.io/github/license/akrck02/go-renderer)](LICENSE)
 [![Go](https://img.shields.io/github/go-mod/go-version/akrck02/go-renderer)](go.mod)
-![Backends](https://img.shields.io/badge/backends-OpenGL%20%7C%20Metal%20%7C%20WebGL2%20%7C%20OpenGL%20ES-informational)
+![Backends](https://img.shields.io/badge/backends-OpenGL%20%7C%20Metal%20%7C%20WebGL2%20%7C%20OpenGL%20ES%20%7C%20Nintendo%203DS-informational)
 
 </div>
 
@@ -36,7 +36,7 @@ Any `.glb` scene opens the same way: `go run ./cmd/visor scene.glb`. Every key a
 
 ## 📦 Install
 
-Go Renderer is not published as versioned modules yet, so clone it:
+The latest tagged release, v0.4.0, is far behind the code these docs describe, so clone it:
 
 ```bash
 git clone https://github.com/akrck02/go-renderer
