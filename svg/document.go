@@ -2,6 +2,8 @@ package svg
 
 import (
 	"encoding/xml"
+	"math"
+	"strconv"
 	"strings"
 
 	"github.com/akrck02/go-renderer/draw2d"
@@ -60,6 +62,8 @@ func (reader *documentReader) start(element xml.StartElement) error {
 		}
 		reader.rootSeen = true
 		reader.drawing.viewBox = viewBoxOf(all)
+	} else {
+		all.resolvePercents(reader.drawing.viewBox)
 	}
 	around := frame{look: startingLook, placement: identity}
 	if len(reader.frames) > 0 {
@@ -94,11 +98,7 @@ func (reader *documentReader) addShape(name string, all attributes, inside frame
 	if len(steps) == 0 {
 		return
 	}
-	shown := inside.look
-	scale := inside.placement.scale()
-	shown.strokeWidth, shown.dashOffset = shown.strokeWidth*scale, shown.dashOffset*scale
-	shown.dashes = scaledLengths(shown.dashes, scale)
-	reader.drawing.shapes = append(reader.drawing.shapes, shape{steps: inside.placement.placed(steps), look: shown})
+	reader.drawing.shapes = append(reader.drawing.shapes, shape{steps: steps, placement: inside.placement, look: inside.look})
 }
 
 // addUse paints again the shape a use refers to, placed by the use (its transform, then its x and
@@ -187,9 +187,10 @@ func attributesOf(element xml.StartElement) attributes {
 }
 
 // viewBoxOf is the area of the document its shapes are drawn in: its viewBox, or else its width
-// and height, or else SVG's 300 by 150.
+// and height, or else SVG's 300 by 150. A viewBox of no width or height is kept, and draws
+// nothing, as SVG says; a negative one is an error, and is not read.
 func viewBoxOf(all attributes) rectangle {
-	if values := numbers(all["viewBox"]); len(values) == 4 && values[2] > 0 && values[3] > 0 {
+	if values := numbers(all["viewBox"]); len(values) == 4 && values[2] >= 0 && values[3] >= 0 {
 		return rectangle{values[0], values[1], values[2], values[3]}
 	}
 	width, height := all.number("width"), all.number("height")
@@ -199,16 +200,28 @@ func viewBoxOf(all attributes) rectangle {
 	return rectangle{0, 0, width, height}
 }
 
-// scaledLengths are lengths multiplied by a scale, in a list of their own.
-func scaledLengths(lengths []float64, scale float64) []float64 {
-	if lengths == nil {
-		return nil
+// percentAxes are the lengths that may be written in percent, and what they are a share of: the
+// view box's width (0), its height (1), or its diagonal over √2 (2), as SVG says.
+var percentAxes = map[string]int{
+	"x": 0, "cx": 0, "x1": 0, "x2": 0, "width": 0, "rx": 0,
+	"y": 1, "cy": 1, "y1": 1, "y2": 1, "height": 1, "ry": 1,
+	"r": 2, "stroke-width": 2, "stroke-dashoffset": 2,
+}
+
+// resolvePercents writes the lengths in percent as numbers, shares of the view box. The root's
+// own width and height are shares of a window the drawing does not know, and are not read.
+func (all attributes) resolvePercents(box rectangle) {
+	sides := [3]float64{box.width, box.height, math.Hypot(box.width, box.height) / math.Sqrt2}
+	for name, value := range all {
+		axis, isLength := percentAxes[name]
+		share, isPercent := strings.CutSuffix(strings.TrimSpace(value), "%")
+		if !isLength || !isPercent {
+			continue
+		}
+		if number, err := strconv.ParseFloat(share, 64); err == nil && isFinite(number) {
+			all[name] = strconv.FormatFloat(number/100*sides[axis], 'g', -1, 64)
+		}
 	}
-	scaled := make([]float64, len(lengths))
-	for index, each := range lengths {
-		scaled[index] = each * scale
-	}
-	return scaled
 }
 
 // shownPathLength is how much of a path an error shows: enough to find it, not kilobytes of it

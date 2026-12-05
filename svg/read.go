@@ -24,9 +24,12 @@ type Drawing struct {
 // rectangle is an area in a document's units.
 type rectangle struct{ x, y, width, height float64 }
 
-// shape is an outline and how it is painted.
+// shape is an outline, in the units of the element that drew it, where its groups place it, and
+// how it is painted. A stroke is drawn around the outline in those units and placed with it, so a
+// transform that stretches or skews the shape stretches and skews its stroke too.
 type shape struct {
-	steps []step
+	steps     []step
+	placement transform
 	look
 }
 

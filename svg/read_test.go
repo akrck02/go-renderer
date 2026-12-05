@@ -2,6 +2,7 @@ package svg
 
 import (
 	"errors"
+	"math"
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
@@ -59,7 +60,7 @@ func TestAGroupPassesItsColoursAndPlaceDown(test *testing.T) {
 	if second.stroke.colour != draw2d.MustHex("#00ff00") || second.join != bevelJoin {
 		test.Errorf("a path's own style does not win over its group's: %+v", second.look)
 	}
-	if start := first.steps[0].end(); !near(start, point{10, 0}) {
+	if start := placedEnd(first, 0); !near(start, point{10, 0}) {
 		test.Errorf("the group's move does not place the path: it starts at %v", start)
 	}
 }
@@ -79,7 +80,7 @@ func TestEveryKindOfTransformPlacesAShape(test *testing.T) {
 	}
 	for transform, want := range cases {
 		drawing := mustRead(test, document(`<path transform="`+transform+`" d="M0 0 L1 0"/>`))
-		if got := drawing.shapes[0].steps[1].end(); !near(got, want) {
+		if got := placedEnd(drawing.shapes[0], 1); !near(got, want) {
 			test.Errorf("%s puts (1,0) at %v, want %v", transform, got, want)
 		}
 	}
@@ -157,10 +158,10 @@ func TestAUseOfAShapePaintsItWhereTheUseSays(test *testing.T) {
 	if len(drawing.shapes) != 2 {
 		test.Fatalf("two uses give %d shapes, want 2", len(drawing.shapes))
 	}
-	if start := drawing.shapes[0].steps[0].end(); !near(start, point{5, 0}) {
+	if start := placedEnd(drawing.shapes[0], 0); !near(start, point{5, 0}) {
 		test.Errorf("the first use starts at %v, want (5,0)", start)
 	}
-	if start := drawing.shapes[1].steps[0].end(); !near(start, point{0, 3}) {
+	if start := placedEnd(drawing.shapes[1], 0); !near(start, point{0, 3}) {
 		test.Errorf("the second use starts at %v, want (0,3)", start)
 	}
 	if drawing.shapes[0].fill.colour != draw2d.MustHex("#00ff00") {
@@ -211,5 +212,28 @@ func TestOpacityFadesAShapeAndWhatAGroupHolds(test *testing.T) {
 	}
 	if got := opacityAt(test, inGroup, 10, 10, 5, 5); got < 0.23 || got > 0.27 {
 		test.Errorf("a half-faded fill in a half-faded group covers %.2f, want a quarter", got)
+	}
+}
+
+// placedEnd gives where a shape's step ends once the shape is placed: shapes keep their
+// steps in their own units, so a stroke can be drawn there before the placement bends it.
+func placedEnd(drawn shape, step int) point {
+	return drawn.placement.place(drawn.steps[step].end())
+}
+
+// Lengths in percent are shares of the view box, each of the side SVG names: x of the width, y
+// of the height, and a radius of the diagonal over √2, so a box twice as wide as high tells them
+// apart.
+func TestLengthsInPercentAreSharesOfTheViewBox(test *testing.T) {
+	wide := func(body string) string {
+		return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10">` + body + `</svg>`
+	}
+	line := mustRead(test, wide(`<line x1="0" y1="0" x2="50%" y2="50%"/>`)).shapes[0]
+	if end := placedEnd(line, 1); !near(end, point{10, 5}) {
+		test.Errorf("a line to (50%%, 50%%) ends at %v, want (10,5)", end)
+	}
+	circle := mustRead(test, wide(`<circle cx="0" cy="0" r="10%"/>`)).shapes[0]
+	if start, want := placedEnd(circle, 0), math.Hypot(20, 10)/math.Sqrt2/10; !near(start, point{-want, 0}) {
+		test.Errorf("a circle of radius 10%% starts at %v, want (-%.3f,0), its left end", start, want)
 	}
 }

@@ -15,14 +15,16 @@ const roundJoinTolerance = 0.01
 // shorter ones blur into the whole line, which is drawn instead of thousands of specks.
 const minimumDashPattern = 0.5
 
-// pen is how a stroke is drawn: half its width, and its caps and joins.
+// pen is how a stroke is drawn, in the units of the shape it strokes: half its width, its caps
+// and joins, and how many pixels a unit becomes at the most, for the tolerances in pixels.
 type pen struct {
-	half       float64
-	cap        lineCap
-	join       lineJoin
-	miterLimit float64
-	dashes     []float64 // a dashed stroke's dashes and gaps, in pixels; none for a whole one
-	dashOffset float64
+	half          float64
+	cap           lineCap
+	join          lineJoin
+	miterLimit    float64
+	dashes        []float64 // a dashed stroke's dashes and gaps; none for a whole one
+	dashOffset    float64
+	pixelsPerUnit float64
 }
 
 // run is one stretch of an outline, cut into straight pieces: its points, and whether it is
@@ -36,8 +38,8 @@ type run struct {
 // quadrilateral along each straight piece, and a polygon for each cap and join. Each is turned the
 // same way round, so where they overlap they add up instead of cancelling out.
 func strokeOutline(steps []step, drawn pen) []step {
-	runs := runsOf(steps)
-	if drawn.dashes != nil && patternLength(drawn.dashes) >= minimumDashPattern {
+	runs := runsOf(steps, curveTolerance/drawn.pixelsPerUnit)
+	if drawn.dashes != nil && patternLength(drawn.dashes)*drawn.pixelsPerUnit >= minimumDashPattern {
 		runs = dashed(runs, drawn.dashes, drawn.dashOffset)
 	}
 	var outline []step
@@ -110,7 +112,7 @@ func (drawn pen) corner(before, at, after point) [][]point {
 	if math.Abs(turn) < 1e-9 && into.x*out.x+into.y*out.y > 0 {
 		return nil // straight on: no corner
 	}
-	if drawn.join == roundJoin && drawn.bevelMiss(into, out) >= roundJoinTolerance {
+	if drawn.join == roundJoin && drawn.bevelMiss(into, out)*drawn.pixelsPerUnit >= roundJoinTolerance {
 		return [][]point{circle(at, drawn.half)}
 	}
 	outer := -math.Copysign(1, turn) // the side of the turn's outside
@@ -127,7 +129,7 @@ func (drawn pen) corner(before, at, after point) [][]point {
 	return [][]point{{at, first, tip, second}}
 }
 
-// bevelMiss is how far, in pixels, a bevel across a turn falls inside the round join's circle:
+// bevelMiss is how far a bevel across a turn falls inside the round join's circle:
 // the half width less the bevel's distance from the corner, which is half × cos(turn / 2).
 func (drawn pen) bevelMiss(into, out point) float64 {
 	cosine := into.x*out.x + into.y*out.y

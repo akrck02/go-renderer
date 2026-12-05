@@ -30,10 +30,12 @@ func (matrix transform) place(at point) point {
 	return point{matrix[0]*at.x + matrix[2]*at.y + matrix[4], matrix[1]*at.x + matrix[3]*at.y + matrix[5]}
 }
 
-// scale is how much the transform grows a length, on average over its two axes: what a stroke's
-// width is multiplied by.
-func (matrix transform) scale() float64 {
-	return math.Sqrt(math.Abs(matrix[0]*matrix[3] - matrix[1]*matrix[2]))
+// largestStretch is the most the transform grows a length, along the direction it grows most:
+// how many pixels a unit may become, which tolerances in pixels are turned into units by.
+func (matrix transform) largestStretch() float64 {
+	squares := matrix[0]*matrix[0] + matrix[1]*matrix[1] + matrix[2]*matrix[2] + matrix[3]*matrix[3]
+	determinant := matrix[0]*matrix[3] - matrix[1]*matrix[2]
+	return math.Sqrt((squares + math.Sqrt(max(0, squares*squares-4*determinant*determinant))) / 2)
 }
 
 // transformPattern is one function of a transform list: its name and its numbers.

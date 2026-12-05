@@ -27,11 +27,9 @@ func sixteenUnits(body string) string {
 }
 
 // A colour of four hex digits is #rgba, as CSS Color 4 (which SVG 2 takes its colours from) says,
-// as one of eight is #rrggbbaa: a square filled "#f008" is red, half seen. ParseHex reads 3, 6
-// and 8 digits but not 4, so the fill is not read and the square is painted in the black every
-// shape starts with.
+// as one of eight is #rrggbbaa: a square filled "#f008" is red, half seen, not the black every
+// shape starts with when its fill cannot be read.
 func TestAColourOfFourDigitsIsReadAsRedGreenBlueAndOpacity(test *testing.T) {
-	test.Skip("hunter: fill=\"#f008\" is not read (ParseHex takes 3, 6 or 8 digits), so the shape is painted opaque black (severity 2, pre-existing)")
 	_, middle := coveredArea(test, sixteenUnits(`<rect width="16" height="16" fill="#f008"/>`), 16)
 	if middle != [4]uint8{255, 0, 0, 136} {
 		test.Errorf("#f008 paints %v; want red at 136 of 255, as #ff000088 does", middle)
@@ -48,10 +46,8 @@ func TestColoursOfThreeSixAndEightDigitsAreRead(test *testing.T) {
 }
 
 // A length in percent is a share of the view box: a rectangle 100% wide and high covers it all,
-// the background many exported icons start with. Lengths are read as plain numbers, so "100%" is
-// not one, the width is 0 and nothing is drawn; a circle at cx="50%" is drawn at the corner.
+// the background many exported icons start with, rather than a width of 0 that draws nothing.
 func TestALengthInPercentIsAShareOfTheViewBox(test *testing.T) {
-	test.Skip("hunter: lengths in percent are not read: a rect of width and height 100% draws nothing (severity 2, pre-existing)")
 	if area, _ := coveredArea(test, sixteenUnits(`<rect width="100%" height="100%" fill="#f00"/>`), 16); area < 255 {
 		test.Errorf("a rectangle 100%% a side covers %.1f of 256 pixels", area)
 	}
@@ -70,10 +66,8 @@ func TestNumbersAreReadAsSVGWritesThem(test *testing.T) {
 }
 
 // A view box of no width turns the drawing off, as SVG says ("a value of zero disables rendering
-// of the element"). It is read as no view box at all, and the document's width and height are
-// used instead, so the shapes are drawn.
+// of the element"), rather than being dropped for the document's width and height.
 func TestAViewBoxOfNoWidthDrawsNothing(test *testing.T) {
-	test.Skip("hunter: viewBox=\"0 0 0 16\" falls back to width and height and draws the shapes, where SVG draws nothing (severity 1, pre-existing)")
 	source := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 0 16" width="16" height="16"><rect width="16" height="16"/></svg>`
 	if area, _ := coveredArea(test, source, 16); area != 0 {
 		test.Errorf("a drawing with a view box of no width covers %.1f pixels", area)
@@ -82,10 +76,9 @@ func TestAViewBoxOfNoWidthDrawsNothing(test *testing.T) {
 
 // A stroke is drawn where the transform takes it, its width with it: a line stretched four times
 // across by scale(4, 1) is four times as wide, and a skew, which keeps areas, keeps the stroke's.
-// The width is multiplied by the transform's mean scale instead, and the outline is stroked after
-// it is placed, so the stretched line is half as wide as it should be and the skewed one wider.
+// So the outline is stroked in the shape's own units and then placed, rather than stroked with a
+// width scaled by one number, which leaves the stretched line half as wide and the skewed one wider.
 func TestAStrokeIsStretchedAndSkewedWithItsShape(test *testing.T) {
-	test.Skip("hunter: strokes take the transform's mean scale: under scale(4,1) a 1-unit line covers 32 units where 64 are due, under skewX(30) a 2-unit one 36.4 where 32 are (severity 2, pre-existing)")
 	const pixelsPerUnit = 10
 	for _, line := range []struct {
 		name, body string
@@ -102,11 +95,10 @@ func TestAStrokeIsStretchedAndSkewedWithItsShape(test *testing.T) {
 }
 
 // A round dot covers its area at the sizes icons are drawn at: a dot of radius 1 in a 24-unit icon
-// (the dots of a "more" icon), drawn 24 pixels a side, covers π pixels. Curves are cut into pieces
-// a pixel long, so a dot a pixel or two across is drawn as a hexagon or a diamond: 10% light at
-// 16 and 24 pixels, and a whole circle drawn in one pixel covers half of it, not π/4.
+// (the dots of a "more" icon), drawn 24 pixels a side, covers π pixels. Curves cut into pieces a
+// pixel long draw such a dot as a hexagon or a diamond, 10% light, so they are cut by how far a
+// piece may stray from the curve in pixels instead, and a circle drawn in one pixel covers π/4.
 func TestASmallDotCoversItsArea(test *testing.T) {
-	test.Skip("hunter: curves cut into 1-pixel pieces leave small dots 10% light (radius 1 px: 2.82 of 3.14) and a circle in one pixel at 0.50 of 0.785 (severity 2, pre-existing)")
 	dot := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/></svg>`
 	if area, _ := coveredArea(test, dot, 24); math.Abs(area-math.Pi) > 0.03*math.Pi {
 		test.Errorf("a dot of radius 1 pixel covers %.3f pixels; want π", area)

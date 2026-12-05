@@ -12,17 +12,21 @@ import (
 // keep the picture for as long as the size stays.
 func (drawing *Drawing) Picture(width, height int) *draw2d.Image {
 	canvas := newCanvas(width, height)
+	if drawing.viewBox.width == 0 || drawing.viewBox.height == 0 {
+		return draw2d.NewImage(canvas.straight()) // a view box of no size turns the drawing off
+	}
 	toPixels := drawing.fitting(width, height)
 	for _, each := range drawing.shapes {
-		outline := toPixels.placed(slices.Clone(each.steps))
+		placement := toPixels.then(each.placement)
 		if each.fill.visible() {
+			outline := placement.placed(slices.Clone(each.steps))
 			canvas.lay(coverage(outline, width, height, each.evenOdd), each.fill.colour)
 		}
 		if each.stroke.visible() && each.strokeWidth > 0 {
-			scale := toPixels.scale()
-			drawn := pen{half: each.strokeWidth * scale / 2, cap: each.cap, join: each.join, miterLimit: each.miterLimit,
-				dashes: scaledLengths(each.dashes, scale), dashOffset: each.dashOffset * scale}
-			canvas.lay(coverage(strokeOutline(outline, drawn), width, height, false), each.stroke.colour)
+			drawn := pen{half: each.strokeWidth / 2, cap: each.cap, join: each.join, miterLimit: each.miterLimit,
+				dashes: each.dashes, dashOffset: each.dashOffset, pixelsPerUnit: placement.largestStretch()}
+			outline := placement.placed(strokeOutline(each.steps, drawn))
+			canvas.lay(coverage(outline, width, height, false), each.stroke.colour)
 		}
 	}
 	return draw2d.NewImage(canvas.straight())

@@ -10,9 +10,13 @@ import (
 // one is found exactly, so 16 of them smooth a nearly flat edge as well as a steep one.
 const subRows = 16
 
-// curveFlatness is the length, in pixels, of the straight pieces a curve is cut into: short
-// enough that the pieces cannot be told from the curve on a screen.
-const curveFlatness = 1.0
+// curveTolerance is, in pixels, how far the straight pieces a curve is cut into may stray from
+// it. Pieces fall inside a curve, so a round dot loses a share of its area that grows with the
+// tolerance over its radius: at a hundredth of a pixel, a dot a pixel across keeps 98% of it.
+const curveTolerance = 0.01
+
+// mostCurvePieces is how many straight pieces a curve is cut into at the most.
+const mostCurvePieces = 256
 
 // edge is a straight piece of an outline, in pixels.
 type edge struct{ from, to point }
@@ -122,7 +126,7 @@ func flatten(steps []step) []edge {
 			edges = closeRun(edges, reached, runStart)
 			reached, runStart = piece.points[0], piece.points[0]
 		case curveStep:
-			edges = append(edges, curveEdges(reached, piece.points)...)
+			edges = append(edges, curveEdges(reached, piece.points, curveTolerance)...)
 			reached = piece.points[2]
 		default: // a line, or a close back to the run's start
 			edges = append(edges, edge{reached, piece.end()})
@@ -140,10 +144,14 @@ func closeRun(edges []edge, reached, runStart point) []edge {
 	return append(edges, edge{reached, runStart})
 }
 
-// curveEdges cuts a cubic curve from where the outline has reached into straight edges about curveFlatness long.
-func curveEdges(from point, controls [3]point) []edge {
-	reach := distance(from, controls[0]) + distance(controls[0], controls[1]) + distance(controls[1], controls[2])
-	pieces := min(max(int(math.Ceil(reach/curveFlatness)), 1), 256)
+// curveEdges cuts a cubic curve from where the outline has reached into straight edges that stray
+// from it by a tolerance at the most. How many it takes follows from how much the curve bends,
+// its control points' second differences, as Wang's formula gives it for a cubic:
+// √(3·2/8 · bend / tolerance).
+func curveEdges(from point, controls [3]point, tolerance float64) []edge {
+	bend := max(distance(subtract(add(from, controls[1]), controls[0]), controls[0]),
+		distance(subtract(add(controls[0], controls[2]), controls[1]), controls[1]))
+	pieces := min(max(int(math.Ceil(math.Sqrt(0.75*bend/tolerance))), 1), mostCurvePieces)
 	edges := make([]edge, 0, pieces)
 	previous := from
 	for piece := 1; piece <= pieces; piece++ {
