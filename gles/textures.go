@@ -19,13 +19,13 @@ const surfaceTextureUnit = 4
 // draw before had another. It belongs to one renderer, so a graphics context made again (a
 // phone's application back from the background) starts with an empty store.
 type textureStore struct {
-	functions  Functions
-	limits     Limits   // a picture larger than the device's largest texture is shrunk to fit
-	notices    *notices // which says so, once
+	functions Functions
+	limits    Limits   // a picture larger than the device's largest texture is shrunk to fit
+	notices   *notices // which says so, once
 	// shrunk are the pictures shrunk to fit, by picture: one shrink a version, however many
 	// samplings upload it
-	shrunk  map[uint64]shrunkPicture
-	shrinks int // pictures shrunk so far, which tests count
+	shrunk     map[uint64]shrunkPicture
+	shrinks    int // pictures shrunk so far, which tests count
 	bySampling map[textureKey]*uploadedTexture
 	bound      textureKey // the texture bound now; the zero key, none since the frame began
 	uploads    int        // pictures uploaded so far, which tests count
