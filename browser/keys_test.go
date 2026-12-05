@@ -13,11 +13,11 @@ func TestKeysFollowTheirPlaceOnTheKeyboard(test *testing.T) {
 		"KeyA": input.KeyA, "KeyZ": input.KeyZ, "Digit0": input.Key0, "Digit9": input.Key9,
 		"ArrowLeft": input.KeyLeft, "MetaRight": input.KeySuper, "NumpadEnter": input.KeyEnter,
 	} {
-		if key, known := keyFromCode(code); !known || key != want {
+		if key, known := keysFromCodes[code]; !known || key != want {
 			test.Errorf("%s = %v, %v; want %v", code, key, known, want)
 		}
 	}
-	if _, known := keyFromCode("F13"); known {
+	if _, known := keysFromCodes["F13"]; known {
 		test.Error("F13 should be unknown")
 	}
 }

@@ -41,12 +41,6 @@ func init() {
 	}
 }
 
-// keyFromCode returns the input key for a KeyboardEvent.code, if it is one the input knows.
-func keyFromCode(code string) (input.Key, bool) {
-	key, known := keysFromCodes[code]
-	return key, known
-}
-
 // typedCharacter returns the character a key press types: KeyboardEvent.key is the character
 // itself for printable keys ("a", "Ñ", "€") and a name for the others ("Enter", "ArrowUp"). A press
 // with Control or Command held is a shortcut, not typing.

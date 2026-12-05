@@ -35,11 +35,11 @@ type WebGL struct {
 	matrix3Bytes  js.Value
 }
 
-// newWebGL asks the canvas for a WebGL2 context. antialias smooths the edges of 3D geometry; flat
-// interfaces do not need it (their shapes are smoothed by the atlas).
-func newWebGL(canvas js.Value, antialias bool) (*WebGL, error) {
+// WebGL returns the canvas's WebGL2 context as gles.Functions. antialias smooths the edges of 3D
+// geometry; a flat interface does not need it (its shapes are smoothed by the atlas).
+func (canvas *Canvas) WebGL(antialias bool) (*WebGL, error) {
 	options := map[string]any{"antialias": antialias, "alpha": false, "depth": true, "premultipliedAlpha": false}
-	context := canvas.Call("getContext", "webgl2", options)
+	context := canvas.element.Call("getContext", "webgl2", options)
 	if context.IsNull() || context.IsUndefined() {
 		return nil, WebGL2Missing
 	}
@@ -157,7 +157,7 @@ func (webgl *WebGL) UniformLocation(program gles.Program, name string) gles.Unif
 
 // uniform returns a location, or null for -1 (WebGL ignores values set at null).
 func (webgl *WebGL) uniform(location gles.Uniform) js.Value {
-	if location < 0 || int(location) >= len(webgl.uniforms) {
+	if location < 0 {
 		return js.Null()
 	}
 	return webgl.uniforms[location]
@@ -190,18 +190,12 @@ func (webgl *WebGL) SetUniformFourFloats(location gles.Uniform, first, second, t
 
 // SetUniformMatrix3By3 implements gles.Functions.
 func (webgl *WebGL) SetUniformMatrix3By3(location gles.Uniform, matrix [9]float32) {
-	if location < 0 {
-		return
-	}
 	js.CopyBytesToJS(webgl.matrix3Bytes, unsafe.Slice((*byte)(unsafe.Pointer(&matrix[0])), 36))
 	webgl.context.Call("uniformMatrix3fv", webgl.uniform(location), false, webgl.matrix3)
 }
 
 // SetUniformMatrix4By4 implements gles.Functions.
 func (webgl *WebGL) SetUniformMatrix4By4(location gles.Uniform, matrix [16]float32) {
-	if location < 0 {
-		return
-	}
 	js.CopyBytesToJS(webgl.matrixBytes, unsafe.Slice((*byte)(unsafe.Pointer(&matrix[0])), 64))
 	webgl.context.Call("uniformMatrix4fv", webgl.uniform(location), false, webgl.matrix)
 }

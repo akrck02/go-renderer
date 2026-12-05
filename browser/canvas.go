@@ -47,12 +47,6 @@ func OpenCanvas(id string) (*Canvas, error) {
 	return &Canvas{element: element, changed: func() {}}, nil
 }
 
-// WebGL returns the canvas's WebGL2 context as gles.Functions. antialias smooths the edges of 3D
-// geometry; a flat interface does not need it.
-func (canvas *Canvas) WebGL(antialias bool) (*WebGL, error) {
-	return newWebGL(canvas.element, antialias)
-}
-
 // Attach makes the canvas fill an input.State from now on: pointer, wheel, keyboard, size and the
 // layout of a pad that connects.
 func (canvas *Canvas) Attach(state *input.State) {
@@ -170,7 +164,7 @@ func (canvas *Canvas) wheelTurned(event js.Value) {
 func (canvas *Canvas) keyPressed(event js.Value) {
 	canvas.applyFullscreen(true) // a key lets a page take the whole screen
 	shortcut := event.Get("ctrlKey").Bool() || event.Get("metaKey").Bool()
-	if key, known := keyFromCode(event.Get("code").String()); known {
+	if key, known := keysFromCodes[event.Get("code").String()]; known {
 		if event.Get("repeat").Bool() {
 			canvas.state.Feed().RepeatKey(key)
 		} else {
@@ -199,7 +193,7 @@ func keepsDefault(event js.Value, shortcut bool) bool {
 }
 
 func (canvas *Canvas) keyReleased(event js.Value) {
-	if key, known := keyFromCode(event.Get("code").String()); known {
+	if key, known := keysFromCodes[event.Get("code").String()]; known {
 		canvas.state.Feed().SetKey(key, false)
 	}
 }
@@ -264,9 +258,6 @@ func (canvas *Canvas) watchDensity() {
 // the cursor is in CSS pixels (the window size), the frame in device pixels (the framebuffer).
 func (canvas *Canvas) updateSize() {
 	density := js.Global().Get("devicePixelRatio").Float()
-	if density <= 0 {
-		density = 1
-	}
 	width := canvas.element.Get("clientWidth").Int()
 	height := canvas.element.Get("clientHeight").Int()
 	framebufferWidth := int(math.Round(float64(width) * density))

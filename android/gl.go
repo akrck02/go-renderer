@@ -11,7 +11,7 @@ static void shader_source(GLuint shader, const char *text, GLint length) {
 	glShaderSource(shader, 1, &text, &length);
 }
 
-// info_log reads a shader's or a program's log into a buffer.
+// shader_log and program_log read a shader's or a program's log into a buffer.
 static void shader_log(GLuint shader, char *buffer, GLsizei size) { glGetShaderInfoLog(shader, size, NULL, buffer); }
 static void program_log(GLuint program, char *buffer, GLsizei size) { glGetProgramInfoLog(program, size, NULL, buffer); }
 

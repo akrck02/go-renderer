@@ -80,7 +80,7 @@ func Wake() {
 	wake()
 }
 
-// window is the drawing thread's state.
+// activityWindow is the drawing thread's state.
 type activityWindow struct {
 	activityThread
 	app      *window.Application
@@ -301,9 +301,7 @@ func (current *activityWindow) paintWhenDue() error {
 	// looks the same as the one shown before
 	behind := C.surface_behind(&current.surface) != 0
 	if current.fresh || behind || current.app.Unchanged == nil || !current.app.Unchanged(current.app) {
-		if err := current.paint(); err != nil {
-			return err
-		}
+		current.paint()
 		current.lastDraw = started
 	}
 	current.asked = !current.app.DrawOnDemand || hadInput // a frame with input is followed by one more
@@ -319,7 +317,9 @@ func (current *activityWindow) paintWhenDue() error {
 	return nil
 }
 
-func (current *activityWindow) paint() error {
+// paint draws a frame and shows it. A draw that fails leaves the window empty, and Graphics says
+// why.
+func (current *activityWindow) paint() {
 	if current.fresh && Graphics() == "" {
 		text := description() + " · ES " + string(rune('0'+current.surface.version))
 		graphics.Store(&text)
@@ -327,11 +327,10 @@ func (current *activityWindow) paint() error {
 	if err := current.draw(GL{}, current.fresh); err != nil {
 		failure := "could not draw: " + err.Error()
 		graphics.Store(&failure)
-		return nil // the window stays, and says why it is empty
+		return
 	}
 	current.fresh = false
 	current.present()
-	return nil
 }
 
 // contextLost is what surface_present answers when the GPU lost the graphics context.
