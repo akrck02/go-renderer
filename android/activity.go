@@ -61,6 +61,61 @@ var (
 	waking  sync.Mutex
 )
 
+// prepareLooper makes the drawing thread's looper. The input queue is attached with no callback,
+// so the looper must accept that, and pollOnce then returns when it has events. The activity's
+// news (its window, above all) may have come before there was a looper to wake: it is woken at
+// once, so the first wait does not sleep on that news.
+func prepareLooper() {
+	waking.Lock()
+	defer waking.Unlock()
+	looper = C.ALooper_prepare(C.ALOOPER_PREPARE_ALLOW_NON_CALLBACKS)
+	C.ALooper_wake(looper)
+	running.Store(true)
+}
+
+// takeNews hands each piece of the activity's news waiting to act, then lets the activity's
+// callback that waits on it return.
+func takeNews(act func(news event)) {
+	for {
+		select {
+		case news := <-events:
+			act(news)
+			if news.done != nil {
+				close(news.done)
+			}
+		default:
+			return
+		}
+	}
+}
+
+// activityThread is what every drawing thread does with the activity's news: it follows the input
+// queue on its looper, and calls the program when it leaves the screen and comes back.
+type activityThread struct {
+	queue  *C.AInputQueue
+	hidden func() // the program's, when it leaves the screen (Options.Hidden)
+	shown  func() // and when it comes back, the first time included (Options.Shown)
+}
+
+// follow acts on the input queue's news and on pausing and resuming; other news is the thread's own.
+func (thread *activityThread) follow(news event) {
+	switch news.kind {
+	case inputQueueCreated:
+		thread.queue = news.queue
+		C.AInputQueue_attachLooper(news.queue, looper, 1, nil, nil)
+	case inputQueueDestroyed:
+		C.AInputQueue_detachLooper(news.queue)
+		thread.queue = nil
+	case activityChanged:
+		if news.change == changePaused && thread.hidden != nil {
+			thread.hidden()
+		}
+		if news.change == changeResumed && thread.shown != nil {
+			thread.shown()
+		}
+	}
+}
+
 //export goStartMain
 func goStartMain(code C.uintptr_t, folder *C.char) {
 	// the Go runtime read the environment when the library was loaded: what C sets now, Go does

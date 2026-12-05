@@ -36,13 +36,12 @@ type HeadsetOptions struct {
 
 // headsetThread is RunHeadset's drawing thread's state.
 type headsetThread struct {
-	options HeadsetOptions
+	activityThread
 	frame   func(headset Headset, functions GL) bool
 	context C.headset_context
 	env     *C.JNIEnv
 	handles C.headset_handles
 	headset Headset
-	queue   *C.AInputQueue
 }
 
 // RunHeadset runs a program that draws for a headset rather than into a window: an OpenXR runtime
@@ -53,7 +52,7 @@ type headsetThread struct {
 // false the context is let go and the activity finished. It must be called from main.
 func RunHeadset(options HeadsetOptions, frame func(headset Headset, functions GL) bool) error {
 	keepCrashReports()
-	current := &headsetThread{options: options, frame: frame}
+	current := &headsetThread{activityThread: activityThread{hidden: options.Hidden, shown: options.Shown}, frame: frame}
 	done := make(chan error, 1)
 	go func() { done <- current.run() }()
 	return <-done
@@ -61,7 +60,7 @@ func RunHeadset(options HeadsetOptions, frame func(headset Headset, functions GL
 
 func (current *headsetThread) run() error {
 	runtime.LockOSThread() // the graphics context, the looper and the runtime's session belong to it
-	current.prepareLooper()
+	prepareLooper()
 	defer current.end()
 	current.env = C.attach_thread()
 	if C.headset_context_open(&current.context) == 0 {
@@ -77,61 +76,13 @@ func (current *headsetThread) run() error {
 	for {
 		// never sleeps here: frame waits on the runtime, and the news must not hold it up
 		C.ALooper_pollOnce(0, nil, nil, nil)
-		current.takeNews()
+		takeNews(current.follow) // there is no window to draw on: a window is only let go when Android takes it away
 		if current.queue != nil {
 			C.headset_drain_queue(current.queue)
 		}
 		if !current.frame(current.headset, GL{}) {
 			return nil
 		}
-	}
-}
-
-// prepareLooper makes the thread's looper, as Run's thread does: the input queue is attached with no
-// callback, and news that came before the looper is read at the first poll.
-func (current *headsetThread) prepareLooper() {
-	waking.Lock()
-	defer waking.Unlock()
-	looper = C.ALooper_prepare(C.ALOOPER_PREPARE_ALLOW_NON_CALLBACKS)
-	C.ALooper_wake(looper)
-	running.Store(true)
-}
-
-// takeNews acts on what the activity said. There is no window to draw on: a window is only let go
-// when Android takes it away.
-func (current *headsetThread) takeNews() {
-	for {
-		select {
-		case news := <-events:
-			current.act(news)
-			if news.done != nil {
-				close(news.done)
-			}
-		default:
-			return
-		}
-	}
-}
-
-func (current *headsetThread) act(news event) {
-	switch news.kind {
-	case inputQueueCreated:
-		current.queue = news.queue
-		C.AInputQueue_attachLooper(news.queue, looper, 1, nil, nil)
-	case inputQueueDestroyed:
-		C.AInputQueue_detachLooper(news.queue)
-		current.queue = nil
-	case activityChanged:
-		current.changed(news.change)
-	}
-}
-
-func (current *headsetThread) changed(change int) {
-	if change == changePaused && current.options.Hidden != nil {
-		current.options.Hidden()
-	}
-	if change == changeResumed && current.options.Shown != nil {
-		current.options.Shown()
 	}
 }
 

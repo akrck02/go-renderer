@@ -82,16 +82,14 @@ func Wake() {
 
 // window is the drawing thread's state.
 type activityWindow struct {
+	activityThread
 	app      *window.Application
 	draw     func(functions GL, fresh bool) error
-	hidden   func() // the program's, when it leaves the screen (Options.Hidden)
-	shown    func() // and when it comes back (Options.Shown)
 	clock    *frameloop.Clock
 	reader   touches
 	surface  C.surface
 	open     bool // the surface is there to draw on
 	fresh    bool // the graphics context is new: the renderers are made again
-	queue    *C.AInputQueue
 	env      *C.JNIEnv
 	interval time.Duration // between frames, at most MaxFramesPerSecond
 	lastDraw time.Time
@@ -117,7 +115,7 @@ func Run(app *window.Application, options Options, draw func(functions GL, fresh
 		app.Input.Clipboard = systemClipboard{}
 	}
 	current := &activityWindow{app: app, draw: draw, clock: frameloop.NewClock(app.FixedStepSeconds), asked: true,
-		interval: time.Second / time.Duration(rate), hidden: options.Hidden, shown: options.Shown}
+		interval: time.Second / time.Duration(rate), activityThread: activityThread{hidden: options.Hidden, shown: options.Shown}}
 	current.reader.state = app.Input
 	drawing = current
 	done := make(chan error, 1)
@@ -131,21 +129,13 @@ var drawing *activityWindow
 // run is the drawing thread: it waits on its looper for touches and news, and draws.
 func (current *activityWindow) run() error {
 	runtime.LockOSThread() // the graphics context and the looper belong to this thread
-	waking.Lock()
-	// the input queue is attached with no callback: the looper must accept that, and pollOnce then
-	// returns when it has events
-	looper = C.ALooper_prepare(C.ALOOPER_PREPARE_ALLOW_NON_CALLBACKS)
-	// the activity's news (its window, above all) may have come before there was a looper to wake:
-	// the first wait must not sleep on it
-	C.ALooper_wake(looper)
-	waking.Unlock()
-	running.Store(true)
+	prepareLooper()
 	current.env = C.attach_thread()
 	current.reader.env = current.env
 	current.readSystem()
 	for !current.app.Stop {
 		C.ALooper_pollOnce(current.timeout(), nil, nil, nil)
-		current.takeNews()
+		takeNews(current.act)
 		if current.reader.readQueue(current.queue) {
 			current.asked = true
 		}
@@ -184,47 +174,24 @@ func milliseconds(wait time.Duration) C.int {
 	return C.int(math.Ceil(float64(wait) / float64(time.Millisecond)))
 }
 
-// takeNews acts on what the activity said.
-func (current *activityWindow) takeNews() {
-	for {
-		select {
-		case news := <-events:
-			current.act(news)
-			if news.done != nil {
-				close(news.done)
-			}
-		default:
-			return
-		}
-	}
-}
-
+// act acts on what the activity said: the window is its own, the rest is followed as on any thread.
 func (current *activityWindow) act(news event) {
 	switch news.kind {
 	case windowCreated:
 		current.openSurface(news.window)
 	case windowDestroyed:
 		current.closeSurface()
-	case inputQueueCreated:
-		current.queue = news.queue
-		C.AInputQueue_attachLooper(news.queue, looper, 1, nil, nil)
-	case inputQueueDestroyed:
-		C.AInputQueue_detachLooper(news.queue)
-		current.queue = nil
 	case activityChanged:
 		if news.change == changeConfiguration || news.change == changeResumed {
-			current.readSystem() // the theme, the density or the bars may have changed
+			current.readSystem() // the theme, the density or the bars may have changed, before Shown
 		}
-		if news.change == changePaused && current.hidden != nil {
-			current.hidden()
-		}
-		if news.change == changeResumed && current.shown != nil {
-			current.shown()
-		}
+		current.follow(news)
 		if news.change == changeContent {
 			current.insetsOK = false // the keyboard came or went: what covers the window's bottom changed
 		}
 		current.asked = true
+	default:
+		current.follow(news)
 	}
 }
 
