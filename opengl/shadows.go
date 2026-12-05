@@ -71,10 +71,11 @@ func newDepthFramebuffer(depthTexture uint32) (uint32, error) {
 	return framebuffer, nil
 }
 
-// renderShadowPass draws the depth of every opaque command as seen from the sun.
 // drawCaster draws one command in the shadow pass (the renderer culls it and picks its detail).
 type drawCaster func(program *shaderProgram, command sceneplan.Command)
 
+// renderShadowPass draws the depth of every opaque command as seen from the sun. It leaves the
+// shadow map's framebuffer bound: the scene renderer binds the caller's again.
 func (shadow *shadowMap) renderShadowPass(commands []sceneplan.Command, region sceneplan.ShadowRegion, verticalScale float32, wind scene.Wind, seconds float64, draw drawCaster) {
 	gl.BindFramebuffer(gl.FRAMEBUFFER, shadow.framebuffer)
 	gl.Viewport(0, 0, shadow.resolution, shadow.resolution)
@@ -98,7 +99,6 @@ func (shadow *shadowMap) renderShadowPass(commands []sceneplan.Command, region s
 		draw(program, command)
 	}
 	gl.Disable(gl.POLYGON_OFFSET_FILL)
-	gl.BindFramebuffer(gl.FRAMEBUFFER, 0)
 }
 
 // bindForLighting gives the lighting program the shadow map (texture unit 1) and its region.

@@ -39,7 +39,6 @@ func offscreenTarget(test *testing.T, width, height int) uint32 {
 // not the one it found, so the scene after it, and the overlay that now follows the binding
 // (DrawOverlay reads DRAW_FRAMEBUFFER_BINDING), land in the window instead.
 func TestASceneWithShadowsIsDrawnIntoTheFramebufferItWasGiven(test *testing.T) {
-	test.Skip("hunter: with shadows on, the scene and its overlay leave the caller's framebuffer for the window (severity 2)")
 	renderer := newTextureTestRenderer(test)
 	renderer.Shadows.Enabled = true
 	world, lens := twoTintedQuads()

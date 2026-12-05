@@ -40,7 +40,8 @@ func (seabed *seabedMap) update(plan sceneplan.SeabedPlan) {
 	}
 }
 
-// render draws the ground depth from above, without vertical exaggeration.
+// render draws the ground depth from above, without vertical exaggeration. It leaves the seabed
+// map's framebuffer bound: the scene renderer binds the caller's again.
 func (seabed *seabedMap) render(region sceneplan.SeabedRegion, commands []sceneplan.Command) {
 	gl.BindFramebuffer(gl.FRAMEBUFFER, seabed.framebuffer)
 	gl.Viewport(0, 0, seabed.resolution, seabed.resolution)
@@ -56,7 +57,6 @@ func (seabed *seabedMap) render(region sceneplan.SeabedRegion, commands []scenep
 	for _, command := range commands {
 		drawWholeMesh(program, command)
 	}
-	gl.BindFramebuffer(gl.FRAMEBUFFER, 0)
 }
 
 // bindForWater gives the lighting program the seabed map (texture unit 2) and the water colors.

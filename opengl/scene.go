@@ -26,18 +26,20 @@ type SceneRenderer struct {
 	OverlayScale float32
 	profiler     *passProfiler
 
-	planner        *sceneplan.Planner
-	sceneProgram   *shaderProgram
-	sky            *skyRenderer
-	overlay        *FlatRenderer // paints the overlay over the frame, as gles does on phones and in browsers
-	drawnInto      int32         // the framebuffer the overlay is drawn into: a field, as GL's pointer would make a local escape
-	shadow         *shadowMap
-	levelVariation *levelVariationTexture
-	seabed         *seabedMap
-	textures       *textureStore
-	frameLights    []sceneplan.FrameLight                     // the frame's point lights, which each draw takes a few of
-	lightValues    [2][4 * sceneplan.MaxLightsPerDraw]float32 // the draw's lights as uniforms: positions, colours
-	matrices       sceneplan.CameraMatrices                   // the last DrawIn's camera, which the overlay places labels with
+	planner      *sceneplan.Planner
+	sceneProgram *shaderProgram
+	sky          *skyRenderer
+	overlay      *FlatRenderer // paints the overlay over the frame, as gles does on phones and in browsers
+	// drawnInto and readFrom are the caller's framebuffers, which the frame draws into and the
+	// map passes bind again: fields, as GL's pointer would make a local escape
+	drawnInto, readFrom int32
+	shadow              *shadowMap
+	levelVariation      *levelVariationTexture
+	seabed              *seabedMap
+	textures            *textureStore
+	frameLights         []sceneplan.FrameLight                     // the frame's point lights, which each draw takes a few of
+	lightValues         [2][4 * sceneplan.MaxLightsPerDraw]float32 // the draw's lights as uniforms: positions, colours
+	matrices            sceneplan.CameraMatrices                   // the last DrawIn's camera, which the overlay places labels with
 }
 
 // ShadowSettings controls the sun shadows (see sceneplan.ShadowSettings).
@@ -176,9 +178,11 @@ func (renderer *SceneRenderer) DrawOver(world *scene.Scene, camera camera.Lens, 
 func (renderer *SceneRenderer) drawArea(world *scene.Scene, camera camera.Lens, area Area, seconds float64, over bool) {
 	started := time.Now()
 	frame := renderer.planner.Plan(world, camera, area.Width, area.Height, renderer.Shadows)
+	renderer.rememberFramebuffers()
 	renderer.measurePass("seabed", func() { renderer.seabed.update(frame.Seabed) })
 	var err error
 	renderer.measurePass("shadows", func() { err = renderer.renderShadows(world, frame, seconds) })
+	renderer.restoreFramebuffers() // the map passes drew into their own
 	shadowsReady := err == nil && frame.Shadow.Enabled
 	clearFrame(frame.Light, area, over)
 	renderer.setFrameUniforms(world.Environment, frame.Light, camera, frame.Matrices, seconds)
@@ -194,6 +198,18 @@ func (renderer *SceneRenderer) drawArea(world *scene.Scene, camera camera.Lens, 
 	renderer.measurePass("transparent", func() { renderer.executeDrawCommands(frame.Transparent, frame.View) })
 	renderer.matrices = frame.Matrices
 	renderer.recordStatistics(time.Since(started))
+}
+
+// rememberFramebuffers notes the framebuffers the caller bound, which the frame is drawn into.
+func (renderer *SceneRenderer) rememberFramebuffers() {
+	gl.GetIntegerv(gl.DRAW_FRAMEBUFFER_BINDING, &renderer.drawnInto)
+	gl.GetIntegerv(gl.READ_FRAMEBUFFER_BINDING, &renderer.readFrom)
+}
+
+// restoreFramebuffers binds the caller's framebuffers again.
+func (renderer *SceneRenderer) restoreFramebuffers() {
+	gl.BindFramebuffer(gl.DRAW_FRAMEBUFFER, uint32(renderer.drawnInto))
+	gl.BindFramebuffer(gl.READ_FRAMEBUFFER, uint32(renderer.readFrom))
 }
 
 // DrawOverlay draws a scene's overlay (its labels, notices and drawing) over the whole of the
