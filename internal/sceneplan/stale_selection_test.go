@@ -31,7 +31,6 @@ func inFront(count int) []graphics.Matrix {
 }
 
 func TestAChangedInstanceIsNotWrittenPastAStaleShadowBatch(test *testing.T) {
-	test.Skip("hunter: after a grid is built again, the shadow pass's stale selection keeps the old grid's cell offsets; a changed instance is rewritten into the old, smaller batch, past its end: MergingStore panics, Metal writes past its buffer (severity 3)")
 	instances := &scene.Instances{Transforms: inFront(1)}
 	node := &scene.Node{Mesh: cube(2), Instances: instances}
 	world := scene.New()

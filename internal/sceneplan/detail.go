@@ -145,7 +145,7 @@ func (planner *Planner) instancedDetailFor(node *scene.Node) *instancedDetail {
 			// the batches go on with their handles, so the store reuses its buffers instead of
 			// making new ones for every rebuild
 			selection = previous.selections[which]
-			selection.stale = true
+			selection.forgetCells()
 		}
 		detail.selections[which] = selection
 	}
@@ -168,6 +168,15 @@ func (detail *instancedDetail) applyChanges(store BatchStore, instances *scene.I
 		}
 	}
 	instances.Changed = instances.Changed[:0]
+}
+
+// forgetCells drops the cells chosen from a grid built before, keeping the batches' handles: until
+// the pass chooses again, no instance is rewritten into them, and then every level is filled again.
+func (selection *instanceSelection) forgetCells() {
+	selection.stale = true
+	for level := range selection.cellOffsets {
+		selection.cellOffsets[level] = nil
+	}
 }
 
 // rewriteInstance rewrites one instance in the batch of the level that holds its cell, if any.
