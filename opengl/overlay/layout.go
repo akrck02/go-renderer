@@ -130,6 +130,7 @@ func (painter *Painter) Paint(overlay *scene.Overlay, anchors map[*scene.Node]gr
 		return painter.quads
 	}
 	scale := frame.scale()
+	painter.preparePictures(overlay, scale)
 	painter.frameArea = [4]float32{0, 0, float32(frame.Width), float32(frame.Height)}
 	bottom := painter.paintHeader(overlay.Header, scale)
 	painter.paintNotices(overlay.VisibleNotices(), bottom, scale)
@@ -345,11 +346,7 @@ func (painter *Painter) paintHeader(lines []scene.HeaderLine, scale float32) int
 	rows := make([]measuredContent, len(lines))
 	widest := 0
 	for index, line := range lines {
-		lineStyle := headerStyle
-		if index == 0 {
-			lineStyle = headerFirstLineStyle
-		}
-		rows[index] = painter.measureContent(pillContent{icon: line.Icon, text: line.Text, tint: line.Tint}, lineStyle, scale)
+		rows[index] = painter.measureContent(pillContent{icon: line.Icon, text: line.Text, tint: line.Tint}, headerStyleOf(index), scale)
 		widest = max(widest, rows[index].width)
 	}
 	padding, rowHeight := pixels(headerPadding, scale), pixels(headerRowHeight, scale)
@@ -360,6 +357,14 @@ func (painter *Painter) paintHeader(lines []scene.HeaderLine, scale float32) int
 	}
 	painter.occupied = append(painter.occupied, card)
 	return card.bottom
+}
+
+// headerStyleOf is the style of a header's line: the first one stands out.
+func headerStyleOf(index int) pillStyle {
+	if index == 0 {
+		return headerFirstLineStyle
+	}
+	return headerStyle
 }
 
 // paintNotices draws the notices under the header, newest first, each fading as it ends.
@@ -475,33 +480,19 @@ func (painter *Painter) Report(message string) {
 
 func quote(text string) string { return "\"" + text + "\"" }
 
-// textWidth adds up the advances of the characters, in pixels.
+// textWidth is a line's width in whole pixels.
 func (painter *Painter) textWidth(text []rune, face faceName, size int) int {
-	width := float32(0)
-	for _, character := range painter.drawable(text, face, size) {
-		width += painter.glyph(face, size, character).Advance
-	}
-	return int(math.Ceil(float64(width)))
-}
-
-// drawable replaces the characters the font lacks with a question mark.
-func (painter *Painter) drawable(text []rune, face faceName, size int) []rune {
-	for index, character := range text {
-		if !painter.fonts.hasGlyph(face, size, character) {
-			text[index] = '?'
-		}
-	}
-	return text
+	return int(math.Ceil(float64(painter.fonts.lineWidth(text, face, size))))
 }
 
 // fitText cuts a text so it fits a width, ending it with an ellipsis.
 func (painter *Painter) fitText(text string, face faceName, size, maximumWidth int) []rune {
-	characters := painter.drawable([]rune(text), face, size)
+	characters := []rune(text)
 	if maximumWidth <= 0 || painter.textWidth(characters, face, size) <= maximumWidth {
 		return characters
 	}
 	for length := len(characters) - 1; length > 0; length-- {
-		shortened := append(append([]rune{}, characters[:length]...), '…')
+		shortened := append(characters[:length:length], '…')
 		if painter.textWidth(shortened, face, size) <= maximumWidth {
 			return shortened
 		}
@@ -545,11 +536,7 @@ func (painter *Painter) paintContent(content measuredContent, left, top, rowHeig
 	}
 	metrics := painter.fonts.metrics(content.textFace, content.textSize)
 	baseline := top + int(math.Round(float64(float32(rowHeight)+metrics.capHeight)/2))
-	position := float32(pen)
-	for _, character := range content.text {
-		entry := painter.paintGlyph(content.textFace, content.textSize, character, int(math.Round(float64(position))), baseline, faded(content.style.textColour, opacity))
-		position += entry.Advance
-	}
+	painter.paintLine(content.text, content.textFace, content.textSize, float32(pen), baseline, faded(content.style.textColour, opacity))
 }
 
 // paintGlyph draws one character with its dot at (x, y) and returns its entry.

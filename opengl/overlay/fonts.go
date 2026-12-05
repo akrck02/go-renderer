@@ -240,6 +240,67 @@ func (loaded *fonts) kerning(name faceName, size int, previous, character rune) 
 	return toPixels(face.Kern(previous, character))
 }
 
+// lineCharacter is what a line of text draws for one of its characters: an emoji's picture, or a
+// glyph (a question mark when no font has the character) moved by its kerning.
+type lineCharacter struct {
+	emoji     *emojiGlyph // nil for a glyph
+	character rune
+	kerning   float32
+	visible   bool // false for a character that draws nothing, as a variation selector
+}
+
+// characterAt is what text[index] draws after the letter previous (noLetter for none). Measuring
+// and drawing both walk a line with it, so a line is as wide as it is drawn.
+func (loaded *fonts) characterAt(text []rune, index int, name faceName, size int, previous rune) lineCharacter {
+	character := text[index]
+	if invisible(character) {
+		return lineCharacter{}
+	}
+	if emoji, coloured := loaded.colourFor(name, size, character, askedAsEmoji(text, index)); coloured {
+		return lineCharacter{emoji: emoji, visible: true}
+	}
+	if !loaded.hasGlyph(name, size, character) {
+		character = '?'
+	}
+	return lineCharacter{character: character, kerning: loaded.kerning(name, size, previous, character), visible: true}
+}
+
+// letter is what the next character kerns against: nothing after an emoji.
+func (drawn lineCharacter) letter() rune {
+	if drawn.emoji != nil {
+		return noLetter
+	}
+	return drawn.character
+}
+
+// lineWidth is a line's width in pixels, as Painter.paintLine draws it.
+func (loaded *fonts) lineWidth(text []rune, name faceName, size int) float32 {
+	width, previous := float32(0), noLetter
+	for index := range text {
+		drawn := loaded.characterAt(text, index, name, size, previous)
+		if !drawn.visible {
+			continue
+		}
+		previous = drawn.letter()
+		if drawn.emoji != nil {
+			width += drawn.emoji.advance
+			continue
+		}
+		width += drawn.kerning + loaded.advance(name, size, drawn.character)
+	}
+	return width
+}
+
+// advance is how far a character moves the pen, in pixels, in the face that draws it.
+func (loaded *fonts) advance(name faceName, size int, character rune) float32 {
+	face := loaded.faceFor(name, size, character)
+	if face == nil {
+		return 0
+	}
+	advance, _ := face.GlyphAdvance(character) // a character no face has was made a question mark
+	return toPixels(advance)
+}
+
 // hasOwnGlyph tells whether a face itself draws character, rather than a fallback font.
 func (loaded *fonts) hasOwnGlyph(face font.Face, character rune) bool {
 	_, found := face.GlyphAdvance(character)

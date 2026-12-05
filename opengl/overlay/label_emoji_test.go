@@ -36,7 +36,6 @@ func TestTextOnTheDrawingShowsItsEmojiInColour(test *testing.T) {
 }
 
 func TestALabelAndANoticeShowTheirEmojiInColourAsTheGuidesSay(test *testing.T) {
-	test.Skip("hunter: labels and notices draw an emoji as a question mark, unlike draw2d text (severity 2)")
 	painter := emojiPainter(test)
 	sea := &scene.Node{Name: "sea"}
 	labelled := &scene.Overlay{Labels: []*scene.Label{{Node: sea, Text: "Sea 🌊"}}}
@@ -47,5 +46,14 @@ func TestALabelAndANoticeShowTheirEmojiInColourAsTheGuidesSay(test *testing.T) {
 	noticed.AddNotice("", "Sea 🌊", graphics.Vector{})
 	if count := picturedQuads(painter.Paint(noticed, nil, testFrame())); count != 1 {
 		test.Errorf("the notice's wave drew %d pictures, wanted 1", count)
+	}
+}
+
+func TestAVariationSelectorTakesNoRoomInALabel(test *testing.T) {
+	painter := emojiPainter(test) // it has no picture of the anchor: the outline is drawn either way
+	plain := painter.measurePill(pillContent{text: "Harbour ⚓"}, labelStyle, 1)
+	selected := painter.measurePill(pillContent{text: "Harbour ⚓\uFE0F"}, labelStyle, 1)
+	if selected.width != plain.width {
+		test.Errorf("the label with a selector is %d pixels wide, wanted %d as without it", selected.width, plain.width)
 	}
 }

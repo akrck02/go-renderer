@@ -8,6 +8,7 @@ import (
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/opengl/overlay/lucide"
+	"github.com/akrck02/go-renderer/scene"
 )
 
 // solidCornerRadius is the disc whose centre pixel paints square corners and plain rectangles:
@@ -20,7 +21,6 @@ func (painter *Painter) paintDrawing(list *draw2d.List, scale float32) {
 	if list.IsEmpty() {
 		return
 	}
-	painter.preparePictures(list, scale)
 	for _, index := range painter.drawingOrder(list) {
 		command := &list.Commands[index]
 		if command.Kind == draw2d.BackdropKind {
@@ -148,18 +148,25 @@ func (painter *Painter) paintBackdrop(command *draw2d.Command, scale float32) {
 	}
 }
 
-// preparePictures puts the pictures the list shows in the picture atlas before anything is laid
-// out, so none moves while the frame's quads point at it: images, and the emoji in its texts.
-func (painter *Painter) preparePictures(list *draw2d.List, scale float32) {
+// preparePictures puts the pictures an overlay shows in the picture atlas before anything is laid
+// out, so none moves while the frame's quads point at it: the drawing's images, and the emoji in
+// every text.
+func (painter *Painter) preparePictures(overlay *scene.Overlay, scale float32) {
 	shown := painter.shown[:0]
-	for index := range list.Commands {
-		command := &list.Commands[index]
-		switch {
-		case (command.Kind == draw2d.ImageKind || command.Kind == draw2d.SpriteLightKind) && command.Picture != nil:
-			shown = append(shown, command.Picture)
-		case command.Kind == draw2d.TextKind:
-			shown = painter.emojiPictures(command, scale, shown)
+	for index, line := range overlay.Header {
+		shown = painter.emojiPictures(line.Text, headerStyleOf(index), scale, shown)
+	}
+	for _, notice := range overlay.Notices {
+		shown = painter.emojiPictures(notice.Text, noticeStyle, scale, shown)
+	}
+	for _, label := range overlay.Labels {
+		if label != nil {
+			shown = painter.emojiPictures(label.Text, labelStyleFor(label), scale, shown)
+			shown = painter.emojiPictures(label.Badge, badgeStyle, scale, shown)
 		}
+	}
+	if overlay.Drawing != nil {
+		shown = painter.drawingPictures(overlay.Drawing, scale, shown)
 	}
 	painter.shown = shown
 	if len(shown) > 0 {
@@ -167,15 +174,30 @@ func (painter *Painter) preparePictures(list *draw2d.List, scale float32) {
 	}
 }
 
-// emojiPictures adds the pictures of a text's emoji to a list.
-func (painter *Painter) emojiPictures(command *draw2d.Command, scale float32, shown []*draw2d.Image) []*draw2d.Image {
-	if isASCII(command.Text) {
+// drawingPictures adds the pictures a draw list shows to a list: its images and its texts' emoji.
+func (painter *Painter) drawingPictures(list *draw2d.List, scale float32, shown []*draw2d.Image) []*draw2d.Image {
+	for index := range list.Commands {
+		command := &list.Commands[index]
+		switch {
+		case (command.Kind == draw2d.ImageKind || command.Kind == draw2d.SpriteLightKind) && command.Picture != nil:
+			shown = append(shown, command.Picture)
+		case command.Kind == draw2d.TextKind:
+			style := pillStyle{face: faceForWeight(command.Weight), textSize: command.Size}
+			shown = painter.emojiPictures(command.Text, style, scale, shown)
+		}
+	}
+	return shown
+}
+
+// emojiPictures adds the pictures of a text's emoji, in a style's face and size, to a list.
+func (painter *Painter) emojiPictures(text string, style pillStyle, scale float32, shown []*draw2d.Image) []*draw2d.Image {
+	if isASCII(text) {
 		return shown // no emoji in it: most texts
 	}
-	face, size := faceForWeight(command.Weight), max(pixels(command.Size, scale), 1)
-	text := painter.runesOf(command.Text)
-	for index, character := range text {
-		if emoji, coloured := painter.fonts.colourFor(face, size, character, askedAsEmoji(text, index)); coloured {
+	size := max(pixels(style.textSize, scale), 1)
+	characters := painter.runesOf(text)
+	for index, character := range characters {
+		if emoji, coloured := painter.fonts.colourFor(style.face, size, character, askedAsEmoji(characters, index)); coloured {
 			shown = append(shown, emoji.picture)
 		}
 	}
@@ -299,30 +321,28 @@ func (painter *Painter) paintText(command *draw2d.Command, scale float32) {
 	face := faceForWeight(command.Weight)
 	size := max(pixels(command.Size, scale), 1)
 	painter.prebuild(face, size)
-	baseline := pixels(command.Baseline, scale)
-	pen := command.Area.X * scale
-	colour := colourOf(command.Fill)
-	// an emoji keeps its own colours, faded as the text is
-	emojiColour := colourOf(draw2d.Color{1, 1, 1, command.Fill[3]})
-	text := painter.runesOf(command.Text)
+	painter.paintLine(painter.runesOf(command.Text), face, size, command.Area.X*scale, pixels(command.Baseline, scale), colourOf(command.Fill))
+}
+
+// paintLine draws a line of text from pen on the baseline: its glyphs in colour, its emoji in their
+// own colours, faded as the text is.
+func (painter *Painter) paintLine(text []rune, face faceName, size int, pen float32, baseline int, colour [4]float32) {
+	emojiColour := [4]float32{1, 1, 1, colour[3]}
 	previous := noLetter
-	for index, character := range text {
-		if invisible(character) {
+	for index := range text {
+		drawn := painter.fonts.characterAt(text, index, face, size, previous)
+		if !drawn.visible {
 			continue
 		}
-		if emoji, coloured := painter.fonts.colourFor(face, size, character, askedAsEmoji(text, index)); coloured {
-			painter.paintEmoji(emoji, int(math.Round(float64(pen))), baseline, emojiColour)
-			pen += emoji.advance
-			previous = noLetter
+		previous = drawn.letter()
+		if drawn.emoji != nil {
+			painter.paintEmoji(drawn.emoji, int(math.Round(float64(pen))), baseline, emojiColour)
+			pen += drawn.emoji.advance
 			continue
 		}
-		if !painter.fonts.hasGlyph(face, size, character) {
-			character = '?'
-		}
-		pen += painter.fonts.kerning(face, size, previous, character)
-		entry := painter.paintGlyph(face, size, character, int(math.Round(float64(pen))), baseline, colour)
+		pen += drawn.kerning
+		entry := painter.paintGlyph(face, size, drawn.character, int(math.Round(float64(pen))), baseline, colour)
 		pen += entry.Advance
-		previous = character
 	}
 }
 
@@ -451,26 +471,7 @@ func (measurer *Measurer) MeasureText(text string, size float32, weight draw2d.W
 	if fontFace == nil {
 		return draw2d.TextMetrics{}
 	}
-	width := float32(0)
-	characters := []rune(text)
-	previous := noLetter
-	for index, character := range characters {
-		if invisible(character) {
-			continue
-		}
-		if emoji, coloured := measurer.fonts.colourFor(face, pixelSize, character, askedAsEmoji(characters, index)); coloured {
-			width += emoji.advance
-			previous = noLetter
-			continue
-		}
-		advance, found := measurer.fonts.faceFor(face, pixelSize, character).GlyphAdvance(character)
-		if !found {
-			character = '?'
-			advance, _ = fontFace.GlyphAdvance(character)
-		}
-		width += measurer.fonts.kerning(face, pixelSize, previous, character) + toPixels(advance)
-		previous = character
-	}
+	width := measurer.fonts.lineWidth([]rune(text), face, pixelSize)
 	metrics := measurer.fonts.metrics(face, pixelSize)
 	return draw2d.TextMetrics{Width: width / scale, Ascent: metrics.ascent / scale, Descent: metrics.descent / scale}
 }
