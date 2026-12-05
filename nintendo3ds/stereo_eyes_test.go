@@ -64,7 +64,6 @@ func TestEyesWithNoSeparationSeeAsTheCamera(test *testing.T) {
 // A map seen from straight above (orthographic) has no depth: the plane at the focal distance, its
 // target, must still lie on the screen, not float in front of it by the whole separation.
 func TestAnOrthographicViewKeepsItsFocalPlaneOnTheScreen(test *testing.T) {
-	test.Skip("hunter: EyeViewProjection moves each eye's picture by separation/2 × P[0] / focalDistance, a share of w that only a perspective projection has; in an orthographic view w is 1, so the picture is not moved back and the whole map floats in front of the screen by nearly the full separation, whatever the focal distance (severity 2)")
 	const height = 50
 	lens := camera.Lens{Position: graphics.Vector{0, height, 0, 1}, Target: graphics.Vector{0, 0, 0, 1},
 		Up: graphics.Vector{0, 0, -1, 0}, OrthographicHeight: 20, Near: 0.1, Far: 100}

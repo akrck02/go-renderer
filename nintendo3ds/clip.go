@@ -56,8 +56,10 @@ func EyeCamera(camera camera.Lens, eye Eye, separation float32) camera.Lens {
 func EyeViewProjection(camera camera.Lens, eye Eye, separation, focalDistance float32, width, height int) graphics.Matrix {
 	matrices := sceneplan.ComputeCameraMatrices(EyeCamera(camera, eye, separation), width, height)
 	// A point straight ahead at the focal distance is seen by this eye half the separation to
-	// the other side; moving clip x by this share of w puts it back in the middle.
-	shift := eye.side() * separation / 2 * matrices.Projection[0] / focalDistance
+	// the other side. Moving clip x by this share of w puts it back in the middle, whatever the
+	// projection: w is the depth in a perspective one and 1 in an orthographic one.
+	focus := matrices.Projection.Apply(graphics.Vector{-eye.side() * separation / 2, 0, -focalDistance, 1})
+	shift := -focus[0] / focus[3]
 	moveSideways := graphics.Identity()
 	moveSideways[12] = shift // x += shift × w: column 3, row 0
 	return moveSideways.Multiply(matrices.Projection).Multiply(matrices.View)
