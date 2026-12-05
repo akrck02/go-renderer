@@ -28,6 +28,7 @@ type recorder struct {
 	clearColors        [][4]float32    // the clear colour at each SetClearColor
 	attributesOn       map[uint32]bool // the vertex attributes switched on
 	limits             Limits          // what the pretend device takes: Unlimited unless a test sets it
+	pictureSides       [2]int          // the width and height of the last RGBA texture image
 }
 
 type recordedViewport struct {
@@ -114,8 +115,11 @@ func (fake *recorder) SetTextureParameter(_ Enum, name Enum, value int32) {
 }
 func (fake *recorder) GenerateMipmap(Enum)         { fake.mipmaps++ }
 func (fake *recorder) SetPixelStorage(Enum, int32) {}
-func (fake *recorder) SetTextureImage(Enum, int, Enum, int, int, Enum, Enum, []byte) {
+func (fake *recorder) SetTextureImage(_ Enum, _ int, format Enum, width, height int, _ Enum, _ Enum, _ []byte) {
 	fake.textureUploads++
+	if format == RGBA {
+		fake.pictureSides = [2]int{width, height}
+	}
 }
 func (fake *recorder) ReplaceTexturePart(Enum, int, int, int, int, int, Enum, Enum, []byte) {
 	fake.textureAreaUploads++

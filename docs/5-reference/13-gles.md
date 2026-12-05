@@ -35,6 +35,17 @@ var (
 Codes of the errors the renderers return when they are made.
 
 ```go
+var (
+	// MeshSplit is a mesh with more vertices than the device's indices can number, drawn in pieces.
+	MeshSplit = failure.Define("gles.mesh-split", "a mesh had more vertices than the device's indices can number, and is drawn in pieces")
+	// PictureShrunk is a picture wider or taller than the device's largest texture, drawn smaller.
+	PictureShrunk = failure.Define("gles.picture-shrunk", "a picture was larger than the device's largest texture, and is drawn shrunk to fit")
+)
+```
+
+Codes of what a renderer changes to fit its device, which it reports once each, through the overlay painter's Report (see Painter.Warn), and draws on.
+
+```go
 var Unlimited = Limits{LargestTextureSide: 1 << 30, ReadsLargeIndices: true}
 ```
 
@@ -81,6 +92,7 @@ const (
 
 	Float          Enum = 0x1406
 	UnsignedByte   Enum = 0x1401
+	UnsignedShort  Enum = 0x1403
 	UnsignedInt    Enum = 0x1405
 	VertexShader   Enum = 0x8B31
 	FragmentShader Enum = 0x8B30

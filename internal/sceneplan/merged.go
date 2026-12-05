@@ -7,30 +7,51 @@ import (
 	"github.com/akrck02/go-renderer/scene"
 )
 
-// MergedBatch keeps a batch's packed instances, and the batch as one mesh, for GPUs that cannot
+// MergedBatch keeps a batch's packed instances, and the batch as meshes, for GPUs that cannot
 // draw instances (OpenGL ES 2, the 3DS's PICA200): a draw call per copy is far too slow (a forest
-// is thousands of calls). The mesh is made again only when the batch changes.
+// is thousands of calls). The meshes are made again only when the batch changes.
 type MergedBatch struct {
 	packed []float32
-	merged *scene.Mesh // every copy placed and tinted; nil or stale when the batch changed
+	merged []*scene.Mesh // the copies, LargestMergedVertices at most in each; stale when the batch changed
 	stale  bool
 	// mesh and count are what merged was made from
 	mesh  *scene.Mesh
 	count int
 }
 
-// MergedFor returns the batch's first count instances of mesh as one mesh, making it when needed.
-func (batch *MergedBatch) MergedFor(mesh *scene.Mesh, count int) *scene.Mesh {
-	if batch.merged != nil && !batch.stale && batch.mesh == mesh && batch.count == count {
+// LargestMergedVertices is the most vertices a merged mesh holds: as many as 16-bit indices can
+// number below 65,535, which every OpenGL ES 2 GPU reads, so a merged batch never needs splitting.
+// A single copy larger than that is still one mesh, which the backend fits as it fits any other.
+const LargestMergedVertices = math.MaxUint16
+
+// MergedFor returns the batch's first count instances of mesh as meshes of whole copies, each of
+// LargestMergedVertices vertices at most, making them when needed.
+func (batch *MergedBatch) MergedFor(mesh *scene.Mesh, count int) []*scene.Mesh {
+	if len(batch.merged) > 0 && !batch.stale && batch.mesh == mesh && batch.count == count {
 		return batch.merged
 	}
-	if batch.merged == nil {
-		batch.merged = &scene.Mesh{Name: mesh.Name + " (instances)"}
+	copiesPerMesh := max(LargestMergedVertices/max(mesh.VertexCount(), 1), 1)
+	batch.keepMeshes((count+copiesPerMesh-1)/copiesPerMesh, mesh.Name+" (instances)")
+	for index, merged := range batch.merged {
+		first := index * copiesPerMesh
+		MergeInstances(merged, mesh, batch.packed[first*FloatsPerInstance:], min(copiesPerMesh, count-first))
+		merged.Dirty = true // upload it again, into the same buffers
 	}
-	MergeInstances(batch.merged, mesh, batch.packed, count)
-	batch.merged.Dirty = true // upload it again, into the same buffers
 	batch.stale, batch.mesh, batch.count = false, mesh, count
 	return batch.merged
+}
+
+// keepMeshes makes batch.merged that many meshes long, reusing the ones it had: their buffers on
+// the GPU go with them.
+func (batch *MergedBatch) keepMeshes(meshes int, name string) {
+	for len(batch.merged) < meshes {
+		if len(batch.merged) < cap(batch.merged) {
+			batch.merged = batch.merged[:len(batch.merged)+1]
+			continue
+		}
+		batch.merged = append(batch.merged, &scene.Mesh{Name: name})
+	}
+	batch.merged = batch.merged[:meshes]
 }
 
 // forgetMesh lets go of the mesh the batch was merged from, keeping its buffers for the next one:

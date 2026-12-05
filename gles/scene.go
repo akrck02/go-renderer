@@ -35,6 +35,8 @@ type SceneRenderer struct {
 	SeeThrough bool
 
 	functions    Functions
+	limits       Limits   // what the device takes, asked when the renderer is made
+	notices      *notices // what was fitted to the device, told once each
 	program      *program
 	quads        *quadPass
 	planner      *sceneplan.Planner
@@ -46,7 +48,8 @@ type SceneRenderer struct {
 }
 
 // NewSceneRenderer compiles the shaders and prepares the overlay's atlas; the overlay's text is
-// drawn in fonts (overlay.Fonts{} for the default ones).
+// drawn in fonts (overlay.Fonts{} for the default ones). It asks the device for its Limits, which
+// what it uploads is fitted to: a context made again needs a new renderer, which asks again.
 func NewSceneRenderer(functions Functions, fonts overlay.Fonts) (*SceneRenderer, error) {
 	shaders, err := newProgram(functions, sceneVertexShader, sceneFragmentShader, sceneAttributes)
 	if err != nil {
@@ -56,8 +59,9 @@ func NewSceneRenderer(functions Functions, fonts overlay.Fonts) (*SceneRenderer,
 	if err != nil {
 		return nil, err
 	}
-	return &SceneRenderer{functions: functions, program: shaders, quads: quads,
-		planner: sceneplan.NewPlanner(sceneplan.MergingStore{}), textures: newTextureStore(functions)}, nil
+	limits, told := functions.Limits(), &notices{painter: quads.painter}
+	return &SceneRenderer{functions: functions, limits: limits, notices: told, program: shaders, quads: quads,
+		planner: sceneplan.NewPlanner(sceneplan.MergingStore{}), textures: newTextureStore(functions, limits, told)}, nil
 }
 
 // Draw draws a frame of the scene seen by the camera, in the target framebuffer of width × height
@@ -246,7 +250,7 @@ func (renderer *SceneRenderer) drawCommand(command sceneplan.Command, view scene
 }
 
 // drawInstances draws the visible instances of a node at the level of detail the planner chose
-// for their cell: each batch in one call, as one mesh holding all its copies.
+// for their cell: each batch as meshes holding its copies, one call each.
 func (renderer *SceneRenderer) drawInstances(command sceneplan.Command, view sceneplan.Viewpoint) {
 	for _, batch := range renderer.planner.InstanceBatches(command, view, sceneplan.MainPass) {
 		instances, _ := batch.Handle.(*sceneplan.MergedBatch)
@@ -255,7 +259,9 @@ func (renderer *SceneRenderer) drawInstances(command sceneplan.Command, view sce
 		}
 		renderer.setModel(command.World)
 		renderer.program.setVector4("tint", graphics.Vector{1, 1, 1, 1})
-		renderer.drawMesh(instances.MergedFor(batch.Mesh, batch.Count), command.Material)
+		for _, merged := range instances.MergedFor(batch.Mesh, batch.Count) {
+			renderer.drawMesh(merged, command.Material)
+		}
 		renderer.planner.Count(sceneplan.MainPass, batch.Mesh, batch.Count)
 	}
 }
@@ -264,30 +270,6 @@ func (renderer *SceneRenderer) drawInstances(command sceneplan.Command, view sce
 func (renderer *SceneRenderer) setModel(model graphics.Matrix) {
 	renderer.program.setMatrix("model", model)
 	renderer.program.setMatrix3("normalMatrix", sceneplan.NormalMatrix(model))
-}
-
-// drawMesh draws a mesh with a material, reading its UVs when the material is textured.
-func (renderer *SceneRenderer) drawMesh(mesh *scene.Mesh, material *scene.Material) {
-	buffers := renderer.uploadMesh(mesh, material)
-	functions := renderer.functions
-	if !renderer.attributesOn {
-		switchAttributesOn(functions)
-		renderer.attributesOn = true
-	}
-	functions.BindBuffer(ArrayBuffer, buffers.vertexBuffer)
-	describeSceneVertexLayout(functions)
-	textured := sceneplan.IsTextured(material)
-	renderer.switchUVs(textured)
-	if textured {
-		functions.BindBuffer(ArrayBuffer, buffers.uvBuffer)
-		functions.DescribeVertexAttribute(uvAttribute, 2, Float, false, 2*4, 0)
-	}
-	if buffers.indexed {
-		functions.BindBuffer(ElementArrayBuffer, buffers.indexBuffer)
-		functions.DrawElements(Triangles, buffers.count, UnsignedInt, 0)
-		return
-	}
-	functions.DrawArrays(Triangles, 0, buffers.count)
 }
 
 // switchUVs turns the UV attribute on for textured draws and off for the others, only when it
@@ -307,61 +289,6 @@ func (renderer *SceneRenderer) switchUVs(on bool) {
 // uvAttribute is the index of the scene shader's UVs (sceneAttributes). They have a buffer of
 // their own, so a mesh without a texture keeps the vertices it had before textures.
 const uvAttribute = 3
-
-// meshBuffers is a mesh on the GPU, in the graphics context of the renderer that uploaded it.
-type meshBuffers struct {
-	// owner is the renderer that made the buffers. A phone destroys the graphics context when the
-	// application goes to the background, and the window makes a new renderer when it comes back:
-	// buffers of another renderer name nothing in its context, and are made again.
-	owner        *SceneRenderer
-	vertexBuffer Buffer
-	indexBuffer  Buffer
-	uvBuffer     Buffer // 0 until the mesh is drawn with a texture or has UVs
-	count        int
-	indexed      bool
-}
-
-// uploadMesh sends a mesh to the GPU the first time this renderer draws it, and again when it is
-// Dirty; its UVs go too when it has them or is drawn with a texture.
-func (renderer *SceneRenderer) uploadMesh(mesh *scene.Mesh, material *scene.Material) *meshBuffers {
-	buffers, _ := mesh.GPU.(*meshBuffers)
-	if buffers != nil && buffers.owner == renderer && !mesh.Dirty {
-		if buffers.uvBuffer == 0 && sceneplan.IsTextured(material) {
-			renderer.uploadUVs(buffers, sceneplan.UVsToDraw(mesh, material))
-		}
-		return buffers
-	}
-	functions := renderer.functions
-	if buffers == nil || buffers.owner != renderer {
-		buffers = &meshBuffers{owner: renderer, vertexBuffer: functions.CreateBuffer(), indexBuffer: functions.CreateBuffer()}
-	}
-	functions.BindBuffer(ArrayBuffer, buffers.vertexBuffer)
-	functions.SetBufferData(ArrayBuffer, floatBytes(sceneplan.InterleaveVertices(mesh)), StaticDraw)
-	buffers.indexed = len(mesh.Indices) > 0
-	buffers.count = sceneplan.ElementCount(mesh)
-	if buffers.indexed {
-		functions.BindBuffer(ElementArrayBuffer, buffers.indexBuffer)
-		functions.SetBufferData(ElementArrayBuffer, indexBytes(mesh.Indices), StaticDraw)
-	}
-	uvs := sceneplan.UVsToDraw(mesh, material)
-	if uvs == nil && buffers.uvBuffer != 0 {
-		uvs = mesh.SurfaceUVs() // it was drawn textured before: its UVs must follow its new vertices
-	}
-	if uvs != nil {
-		renderer.uploadUVs(buffers, uvs)
-	}
-	mesh.GPU, mesh.Dirty = buffers, false
-	return buffers
-}
-
-// uploadUVs fills a mesh's UV buffer, making it the first time.
-func (renderer *SceneRenderer) uploadUVs(buffers *meshBuffers, uvs []float32) {
-	if buffers.uvBuffer == 0 {
-		buffers.uvBuffer = renderer.functions.CreateBuffer()
-	}
-	renderer.functions.BindBuffer(ArrayBuffer, buffers.uvBuffer)
-	renderer.functions.SetBufferData(ArrayBuffer, floatBytes(uvs), StaticDraw)
-}
 
 // describeSceneVertexLayout tells where position, normal and colour are in sceneplan's interleaved
 // vertices, in the bound vertex buffer; with no vertex array objects, before every draw.

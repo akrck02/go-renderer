@@ -44,6 +44,7 @@ const (
 
 	Float          Enum = 0x1406
 	UnsignedByte   Enum = 0x1401
+	UnsignedShort  Enum = 0x1403
 	UnsignedInt    Enum = 0x1405
 	VertexShader   Enum = 0x8B31
 	FragmentShader Enum = 0x8B30
@@ -223,6 +224,14 @@ func floatBytes(values []float32) []byte {
 		return nil
 	}
 	return unsafe.Slice((*byte)(unsafe.Pointer(&values[0])), len(values)*4)
+}
+
+// shortIndexBytes views uint16 indices as bytes, without copying.
+func shortIndexBytes(values []uint16) []byte {
+	if len(values) == 0 {
+		return nil
+	}
+	return unsafe.Slice((*byte)(unsafe.Pointer(&values[0])), len(values)*2)
 }
 
 // indexBytes views uint32 indices as bytes, without copying.

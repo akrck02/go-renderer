@@ -94,7 +94,6 @@ func aForest() (*scene.Scene, camera.Lens) {
 // planner's own mesh: the plan caps it at 65,535 vertices so it never needs splitting. Today a
 // thousand merged copies of a hundred-vertex mesh are one mesh of a hundred thousand.
 func TestEveryIndexOfAMergedBatchFitsInSixteenBits(test *testing.T) {
-	test.Skip("hunter: a merged batch of instances is one mesh past 65,535 vertices, with indices no ES 2 GPU without OES_element_index_uint reads (severity 2)")
 	fake := &elementRecorder{recorder: newRecorder(), kinds: map[Enum]bool{}}
 	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
 	if err != nil {

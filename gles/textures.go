@@ -3,6 +3,7 @@ package gles
 import (
 	"image"
 
+	"github.com/akrck02/go-renderer/internal/fitting"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -18,6 +19,8 @@ const surfaceTextureUnit = 4
 // phone's application back from the background) starts with an empty store.
 type textureStore struct {
 	functions  Functions
+	limits     Limits   // a picture larger than the device's largest texture is shrunk to fit
+	notices    *notices // which says so, once
 	bySampling map[textureKey]*uploadedTexture
 	bound      textureKey // the texture bound now; the zero key, none since the frame began
 	uploads    int        // pictures uploaded so far, which tests count
@@ -38,13 +41,14 @@ func keyOf(texture *scene.Texture) textureKey {
 
 // uploadedTexture is a picture on the GPU, sampled one way, and which version of it.
 type uploadedTexture struct {
-	handle  Texture
-	filled  bool // its pixels were uploaded once
-	version uint64
+	handle        Texture
+	filled        bool // its pixels were uploaded once
+	version       uint64
+	width, height int // the size uploaded, smaller than the picture's when it was shrunk
 }
 
-func newTextureStore(functions Functions) *textureStore {
-	return &textureStore{functions: functions, bySampling: map[textureKey]*uploadedTexture{}}
+func newTextureStore(functions Functions, limits Limits, told *notices) *textureStore {
+	return &textureStore{functions: functions, limits: limits, notices: told, bySampling: map[textureKey]*uploadedTexture{}}
 }
 
 // beginFrame forgets what was bound: other passes may have used the unit since the last frame.
@@ -93,14 +97,25 @@ func (store *textureStore) upload(texture *scene.Texture, uploaded *uploadedText
 	}
 	functions.BindTexture(Texture2D, uploaded.handle)
 	if !uploaded.filled || uploaded.version != picture.Version() {
-		width, height := picture.Size()
+		pixels := store.fit(picture.Pixels)
+		uploaded.width, uploaded.height = pixels.Rect.Dx(), pixels.Rect.Dy()
 		functions.SetPixelStorage(UnpackAlignment, 1)
-		functions.SetTextureImage(Texture2D, 0, RGBA, width, height, RGBA, UnsignedByte, store.rows(picture.Pixels))
+		functions.SetTextureImage(Texture2D, 0, RGBA, uploaded.width, uploaded.height, RGBA, UnsignedByte, store.rows(pixels))
 		store.uploads++
 	}
-	setSampling(functions, texture)
+	setSampling(functions, texture, uploaded.width, uploaded.height)
 	uploaded.filled, uploaded.version = true, picture.Version()
 	return uploaded
+}
+
+// fit is a picture's pixels shrunk to the device's largest texture, when they are larger, which
+// is told once; the pixels themselves otherwise.
+func (store *textureStore) fit(pixels *image.NRGBA) *image.NRGBA {
+	fitted := fitting.Shrink(pixels, store.limits.LargestTextureSide)
+	if fitted != pixels {
+		store.notices.reportOnce(PictureShrunk)
+	}
+	return fitted
 }
 
 // rows are a picture's pixels, row after row with nothing between: OpenGL ES 2 cannot skip the
@@ -130,15 +145,15 @@ func setSmoothSampling(functions Functions) {
 // glesWraps are the wrapping modes of scene.Wrap, in its order.
 var glesWraps = [...]Enum{scene.Repeat: Repeat, scene.Clamp: ClampToEdge, scene.Mirror: MirroredRepeat}
 
-// setSampling sets how the bound texture is read, as the texture asks. OpenGL ES 2 repeats and
-// makes smaller copies of a picture only when its sides are powers of two: any other picture is
-// clamped at its edges and read without them.
-func setSampling(functions Functions, texture *scene.Texture) {
+// setSampling sets how the bound texture, of width × height texels, is read, as the texture
+// asks. OpenGL ES 2 repeats and makes smaller copies of a picture only when its sides are powers
+// of two: any other picture is clamped at its edges and read without them. The sides are the
+// uploaded ones: a picture shrunk to fit may no longer have the sides it had.
+func setSampling(functions Functions, texture *scene.Texture, width, height int) {
 	wrap := glesWraps[scene.Repeat]
 	if int(texture.Wrap) < len(glesWraps) {
 		wrap = glesWraps[texture.Wrap]
 	}
-	width, height := texture.Picture.Size()
 	powersOfTwo := isPowerOfTwo(width) && isPowerOfTwo(height)
 	if !powersOfTwo {
 		wrap = ClampToEdge

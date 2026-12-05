@@ -1,6 +1,7 @@
 package sceneplan
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -55,13 +56,13 @@ func TestAMergedBatchIsMadeAgainOnlyWhenItChanges(test *testing.T) {
 	packed := append(append([]float32{}, identity[:]...), 1, 1, 1, 1)
 	store := MergingStore{}
 	batch := store.FillBatch(nil, triangle, packed).(*MergedBatch)
-	merged := batch.MergedFor(triangle, 1)
+	merged := batch.MergedFor(triangle, 1)[0]
 	merged.Dirty = false // as if uploaded
-	if batch.MergedFor(triangle, 1).Dirty {
+	if batch.MergedFor(triangle, 1)[0].Dirty {
 		test.Fatal("an unchanged batch was made again")
 	}
 	store.RewriteInstances(batch, 0, packed)
-	if !batch.MergedFor(triangle, 1).Dirty {
+	if !batch.MergedFor(triangle, 1)[0].Dirty {
 		test.Fatal("a rewritten batch should be made and uploaded again")
 	}
 }
@@ -72,5 +73,28 @@ func TestTheWaterGridCanBeCoarser(test *testing.T) {
 	}
 	if cells := len(newWaterGrid(100, 32).Indices) / 6; cells != 32*32 {
 		test.Fatalf("%d cells, want 32 × 32", cells)
+	}
+}
+
+// A merged batch is cut into meshes of whole copies of LargestMergedVertices vertices at most, so
+// its indices fit in 16 bits on any device, and every copy is in one of them.
+func TestAMergedBatchIsCutIntoMeshesSixteenBitIndicesNumber(test *testing.T) {
+	const copies, verticesPerCopy = 1000, 100
+	mesh := &scene.Mesh{Positions: make([]float32, 3*verticesPerCopy), Indices: []uint32{0, 1, verticesPerCopy - 1}}
+	identity := graphics.Identity()
+	var packed []float32
+	for range copies {
+		packed = append(append(packed, identity[:]...), 1, 1, 1, 1)
+	}
+	batch := MergingStore{}.FillBatch(nil, mesh, packed).(*MergedBatch)
+	vertices, triangles := 0, 0
+	for _, merged := range batch.MergedFor(mesh, copies) {
+		if merged.VertexCount() > LargestMergedVertices || slices.Max(merged.Indices) >= LargestMergedVertices {
+			test.Errorf("a merged mesh has %d vertices and index %d", merged.VertexCount(), slices.Max(merged.Indices))
+		}
+		vertices, triangles = vertices+merged.VertexCount(), triangles+len(merged.Indices)/3
+	}
+	if vertices != copies*verticesPerCopy || triangles != copies {
+		test.Errorf("the merged meshes hold %d vertices and %d triangles, want %d and %d", vertices, triangles, copies*verticesPerCopy, copies)
 	}
 }

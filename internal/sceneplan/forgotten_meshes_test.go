@@ -284,7 +284,7 @@ func TestASpareMergedBatchMergesItsNewGroupsMesh(test *testing.T) {
 	if len(drawn) != 1 {
 		test.Fatalf("%d batches drawn, want 1", len(drawn))
 	}
-	merged := drawn[0].Handle.(*MergedBatch).MergedFor(drawn[0].Mesh, drawn[0].Count)
+	merged := drawn[0].Handle.(*MergedBatch).MergedFor(drawn[0].Mesh, drawn[0].Count)[0]
 	if merged.VertexCount() != mesh.VertexCount() || len(merged.Indices) != len(mesh.Indices) {
 		test.Fatalf("the merged mesh has %d vertices and %d indices, the cube %d and %d",
 			merged.VertexCount(), len(merged.Indices), mesh.VertexCount(), len(mesh.Indices))

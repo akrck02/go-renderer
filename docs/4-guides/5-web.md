@@ -78,18 +78,34 @@ with vertex colours, instances, the light of the time of day (`Environment.Dayli
 translucent water and, over everything, the overlay. What a frame draws is still decided by
 `internal/sceneplan`, so culling and levels of detail work as on the desktop.
 
-They use **only what OpenGL ES 2.0 has** (plus 32-bit indices, which every current phone has),
-so the same code runs on any phone and in WebGL2. So the shaders are GLSL ES 1.00, there are no
+They use **only what OpenGL ES 2.0 has**, so the same code runs on any phone and in WebGL2. So
+the shaders are GLSL ES 1.00, there are no
 vertex array objects (each draw describes its vertices, a handful of calls), the atlas is a
 `LUMINANCE` texture, and the normal matrix is worked out on the processor (GLSL ES 1.00 has no
 `inverse`). The fragment shaders ask for high precision only where the GPU has it
 (`GL_FRAGMENT_PRECISION_HIGH`), and a texture keeps its sampling, so a picture drawn both smooth
 and sharp is two textures: a frame that only draws uploads and sets nothing.
 
+A renderer asks its device what it can take (`Functions.Limits`) once, when it is made, and fits
+what it uploads to the answer, never in a frame:
+
+- a mesh is drawn with **16-bit indices** whenever every index fits, on every device, and with
+  32-bit ones only where the device reads them;
+- on a device that does not (an ES 2 GPU without `OES_element_index_uint`), a larger mesh is
+  drawn **in pieces** whose indices fit; a translucent one keeps its triangles' order, which
+  changes how it blends;
+- a picture larger than the **largest texture** is shrunk to it, and is repeated and given its
+  smaller copies by the size it was uploaded at.
+
+The program hears of each fit once, through the overlay painter's `Warn`, with its code
+(`gles.mesh-split`, `gles.picture-shrunk`). For now only the desktop asks its driver; the
+browser and Android answer that they take anything (`gles.Unlimited`) until they ask theirs.
+
 OpenGL ES 2 cannot draw instances either, and a draw call per instance is far too slow on a phone
 (the sample island's forest alone would be about a thousand). So each batch of instances the
-planner hands over (a level of detail of a group of cells) becomes **one mesh on the processor**,
-every copy placed and tinted, made again only when the batch changes. True instancing, which
+planner hands over (a level of detail of a group of cells) becomes **meshes on the processor**,
+every copy placed and tinted, of 65,535 vertices at most each (so they never need pieces), made
+again only when the batch changes. True instancing, which
 WebGL2 and OpenGL ES 3 have, would save the memory of the copies, behind the same interface.
 
 Each call is costly too: a browser crosses into JavaScript at each. So a renderer remembers what

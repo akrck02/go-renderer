@@ -37,7 +37,6 @@ const unsignedShort Enum = 0x1403
 // OpenGL ES 2 reads 32-bit indices only with OES_element_index_uint, which some ES 2 GPUs lack (the
 // Mali-400): a mesh small enough for 16-bit indices must be drawn with them there.
 func TestASmallMeshIsDrawnWithIndicesEveryES2GPUReads(test *testing.T) {
-	test.Skip("hunter: every indexed mesh is drawn with GL_UNSIGNED_INT, which OpenGL ES 2 reads only with OES_element_index_uint; on an ES 2 phone without it (Mali-400) every indexed draw fails with an invalid enum and nothing is drawn (severity 2)")
 	fake := &indexTypeRecorder{recorder: newRecorder()}
 	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
 	if err != nil {
