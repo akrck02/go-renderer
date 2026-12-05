@@ -32,7 +32,6 @@ func TestTheCursorFollowsTheZoomWithoutMoving(test *testing.T) {
 // scales that position again, as if it were still in the old zoom's pixels: zooming with control
 // and the wheel while the hand moves leaves the cursor at half its place until the next move.
 func TestACursorMovedAfterTheZoomChangedIsNotScaledTwice(test *testing.T) {
-	test.Skip("hunter: a pointer moved between SetZoom and the loop's next UpdateSizes is scaled twice (severity 2)")
 	window := openScreenTestWindow(test, 800, 500)
 	state := input.NewState()
 	test.Cleanup(func() { SetZoom(1); appliedZoom = 1 })

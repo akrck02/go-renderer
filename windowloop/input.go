@@ -86,6 +86,7 @@ func ForwardInput(window *glfw.Window, state *input.State) {
 	})
 	window.SetCursorPosCallback(func(moved *glfw.Window, x, y float64) {
 		shrink := missingScaleOf(moved) * zoom
+		cursorShrinks[moved] = shrink
 		state.Feed().MoveCursor(x/shrink, y/shrink)
 	})
 	window.SetScrollCallback(func(_ *glfw.Window, horizontalScroll, verticalScroll float64) {
@@ -128,6 +129,11 @@ func Zoom() float64 { return zoom }
 // carry (see missingScale). Only the main thread uses them, where GLFW's callbacks run.
 var missingScales = map[*glfw.Window]float64{}
 
+// cursorShrinks are, for each window with forwarded input, what its cursor's position was last
+// divided by: the pointer can move between a zoom change and UpdateSizes, and then its position
+// is in the new layout pixels already. Only the main thread uses them.
+var cursorShrinks = map[*glfw.Window]float64{}
+
 // missingScaleOf is the scale a window's framebuffer does not carry, as UpdateSizes last found it.
 func missingScaleOf(window *glfw.Window) float64 {
 	if missing, found := missingScales[window]; found {
@@ -159,10 +165,15 @@ func UpdateSizes(window *glfw.Window, state *input.State) {
 	missingScales[window], appliedZoom = missing, zoom
 	state.WindowWidth = int(math.Round(float64(width) / shrink))
 	state.WindowHeight = int(math.Round(float64(height) / shrink))
-	if measured && shrink != previousShrink {
+	cursorShrink, moved := cursorShrinks[window]
+	if !moved {
+		cursorShrink = previousShrink
+	}
+	cursorShrinks[window] = shrink
+	if measured && shrink != cursorShrink {
 		// the pointer has not moved, but the layout pixels have: until it moves, GLFW says nothing
-		state.CursorX *= previousShrink / shrink
-		state.CursorY *= previousShrink / shrink
+		state.CursorX *= cursorShrink / shrink
+		state.CursorY *= cursorShrink / shrink
 	}
 }
 
