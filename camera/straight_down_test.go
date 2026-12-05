@@ -1,6 +1,7 @@
 package camera
 
 import (
+	"math"
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -42,5 +43,29 @@ func TestAspectIsPositiveForAnyFrame(test *testing.T) {
 		if aspect := Aspect(size[0], size[1]); !(aspect > 0) || aspect > huge {
 			test.Errorf("Aspect%v = %v", size, aspect)
 		}
+	}
+}
+
+// Hunter q, round 61: the -z up of a lens looking straight down (cbf722e).
+
+// A lens looking straight down shows the far side (-z) at the top of the window, and the ray
+// through the pixel where a point of the ground is drawn comes back to that point.
+func TestARayThroughAStraightDownViewFindsThePointDrawnThere(test *testing.T) {
+	const width, height = 400, 300
+	lens := Lens{Position: graphics.Vector{0, 10, 0, 1}, Target: graphics.Vector{0, 0, 0, 1}, Near: 0.1, Far: 100}
+	point := graphics.Vector{3, 0, -2, 1}
+	clip := lens.ProjectionMatrix(Aspect(width, height)).Multiply(lens.ViewMatrix()).Apply(point)
+	x := (float64(clip[0]/clip[3]) + 1) / 2 * width
+	y := (1 - float64(clip[1]/clip[3])) / 2 * height
+	if y >= height/2 || x <= width/2 {
+		test.Fatalf("the point at x 3, z -2 is drawn at %v, %v; want right of the middle and above it", x, y)
+	}
+	ray, found := RayThrough(lens, width, height, x, y)
+	if !found {
+		test.Fatal("no ray through a straight-down view")
+	}
+	hit, found := ray.PointAtHeight(0)
+	if !found || math.Abs(float64(hit[0]-point[0])) > 1e-3 || math.Abs(float64(hit[2]-point[2])) > 1e-3 {
+		test.Errorf("the ray meets the ground at %v; want %v", hit, point)
 	}
 }
