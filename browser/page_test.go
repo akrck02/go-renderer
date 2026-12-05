@@ -12,9 +12,9 @@ import (
 )
 
 // fakePage installs the little of a browser page the canvas and the loop use, under node: a
-// document, a canvas element 400 × 300 CSS pixels, ResizeObserver, matchMedia and
-// requestAnimationFrame. Animation frames are kept, not run: a test delivers them, or, as a
-// hidden tab does, never does. It returns the element.
+// document, a canvas element 400 × 300 CSS pixels, ResizeObserver, matchMedia,
+// requestAnimationFrame and cancelAnimationFrame. Animation frames are kept, not run: a test
+// delivers them, or, as a hidden tab does, never does. It returns the element.
 func fakePage(test *testing.T) js.Value {
 	test.Helper()
 	js.Global().Call("eval", `
@@ -43,8 +43,10 @@ func fakePage(test *testing.T) js.Value {
 			return list;
 		};
 		globalThis.pendingFrames = [];
-		globalThis.requestAnimationFrame = (callback) => { pendingFrames.push(callback); return pendingFrames.length; };
-		globalThis.deliverFrames = () => { const due = pendingFrames; pendingFrames = []; due.forEach((f) => f(0)); };
+		globalThis.lastFrameNumber = 0;
+		globalThis.requestAnimationFrame = (callback) => { pendingFrames.push({number: ++lastFrameNumber, callback}); return lastFrameNumber; };
+		globalThis.cancelAnimationFrame = (number) => { pendingFrames = pendingFrames.filter((f) => f.number !== number); };
+		globalThis.deliverFrames = () => { const due = pendingFrames; pendingFrames = []; due.forEach((f) => f.callback(0)); };
 		// What a browser does when the screen's density changes (the window moved to another
 		// screen, the page zoomed) and the canvas keeps its CSS size: media queries on the
 		// resolution change, and only observers of the device-pixel box are called.
@@ -81,7 +83,6 @@ func TestTheDrawingBufferFollowsTheScreensDensity(test *testing.T) {
 // frames, so a Stop while the page is hidden never ends Run: the program cannot leave, and its
 // listeners stay on the page (keys still reach a program that was told to stop).
 func TestStopEndsTheLoopWhileThePageIsHidden(test *testing.T) {
-	test.Skip("hunter: Stop waits for an animation frame, which a hidden page never gives, so Run never returns (severity 2)")
 	element := fakePage(test)
 	canvas := &Canvas{element: element, changed: func() {}}
 	app := &window.Application{Options: window.Options{DrawOnDemand: true}}
