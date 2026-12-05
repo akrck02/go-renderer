@@ -69,3 +69,35 @@ func planAndDraw(planner *Planner, world *scene.Scene) {
 		planner.MeshToDraw(command, frame.View)
 	}
 }
+
+// A program that moves to a smaller scene (another level, a closed document) must not keep the
+// larger one's meshes, and their textures, alive through the planner.
+func TestTheMeshesOfALargerSceneLeftBehindAreLetGo(test *testing.T) {
+	test.Skip("hunter: the planner reuses its command lists (and the seabed's) by cutting them to [:0], so the Commands past the new length still point at the old scene's nodes: after moving from ten meshes to one, nine stay alive as long as the planner does (severity 2)")
+	planner := NewPlanner(MergingStore{})
+	larger := scene.New()
+	larger.Environment.Water = &scene.Water{Size: 100}
+	var left []weak.Pointer[scene.Mesh]
+	const meshes = 10
+	for range meshes {
+		mesh := litTriangle()
+		left = append(left, weak.Make(mesh))
+		larger.Nodes = append(larger.Nodes, &scene.Node{Transform: graphics.Identity(), Mesh: mesh})
+	}
+	planAndDraw(planner, larger)
+	larger = nil
+	smaller := scene.New()
+	smaller.Environment.Water = &scene.Water{Size: 100}
+	smaller.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: litTriangle()}}
+	const framesLater = 300 // five seconds at 60 frames a second
+	for range framesLater {
+		planAndDraw(planner, smaller)
+	}
+	runtime.GC()
+	for index, pointer := range left {
+		if pointer.Value() != nil {
+			test.Fatalf("mesh %d of the scene left five seconds ago is still held", index)
+		}
+	}
+	runtime.KeepAlive(planner)
+}
