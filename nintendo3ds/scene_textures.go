@@ -61,27 +61,39 @@ import (
 // citro3dFormats are the formats of scene.TextureFormat, in its order.
 var citro3dFormats = [...]C.int{scene.RGBA8: C.GPU_RGBA8, scene.RGB565: C.GPU_RGB565, scene.ETC1: C.GPU_ETC1}
 
-// textureStore keeps the scene's textures in linear memory, by picture: one upload for any number
-// of meshes, and again only after the picture changed. Pictures are scaled to the sides the
-// PICA200 takes and encoded in Go, once, as they are uploaded.
+// textureStore keeps the scene's textures in linear memory, by picture and by how each is kept
+// and sampled: one upload for any number of meshes, and again only after the picture changed. A
+// picture drawn two ways (smooth on one mesh, sharp on another) is two textures, as on gles, so
+// neither is made again for the other in every frame. Pictures are scaled to the sides the PICA200
+// takes and encoded in Go, once, as they are uploaded.
 type textureStore struct {
-	byPicture map[uint64]*surfaceTexture
+	byTexture map[textureKey]*surfaceTexture
 	bound     *C.C3D_Tex // what the first colour stage multiplies by; nil passes the colour on
 	stageSet  bool       // the stage was set since the eye began (the overlay changes it)
 	encoded   []byte     // reused by every upload: it only matters until it is copied
 }
 
-// surfaceTexture is a picture in linear memory: which version of it, and how it was kept.
-type surfaceTexture struct {
-	texture *C.C3D_Tex
-	version uint64
-	asked   scene.TextureFormat // the format the texture asked for (kept in RGBA8 if it would lose its transparency)
+// textureKey names a texture in linear memory: a picture, the format the texture asked for (kept
+// in RGBA8 if it would lose its transparency), and how it is sampled.
+type textureKey struct {
+	picture uint64
+	asked   scene.TextureFormat
 	wrap    scene.Wrap
 	sharp   bool
 }
 
+func keyOf(texture *scene.Texture) textureKey {
+	return textureKey{picture: texture.Picture.ID(), asked: texture.Format, wrap: texture.Wrap, sharp: texture.Sharp}
+}
+
+// surfaceTexture is a picture in linear memory, and which version of it.
+type surfaceTexture struct {
+	texture *C.C3D_Tex
+	version uint64
+}
+
 func newTextureStore() *textureStore {
-	return &textureStore{byPicture: map[uint64]*surfaceTexture{}}
+	return &textureStore{byTexture: map[textureKey]*surfaceTexture{}}
 }
 
 // beginEye forgets the colour stage: prepareScene and the overlay set it between eyes.
@@ -93,10 +105,10 @@ func (store *textureStore) useNone() { store.setStage(nil) }
 // use makes the next draws multiply their colour by a texture, uploading it first when new or
 // changed. A texture linear memory has no room for draws untextured.
 func (store *textureStore) use(texture *scene.Texture) {
-	picture := texture.Picture
-	kept := store.byPicture[picture.ID()]
-	if kept == nil || kept.version != picture.Version() || kept.asked != texture.Format || kept.wrap != texture.Wrap || kept.sharp != texture.Sharp {
-		kept = store.upload(texture, kept)
+	key := keyOf(texture)
+	kept := store.byTexture[key]
+	if kept == nil || kept.version != texture.Picture.Version() {
+		kept = store.upload(texture, key, kept)
 	}
 	if kept == nil {
 		store.setStage(nil)
@@ -114,13 +126,13 @@ func (store *textureStore) setStage(texture *C.C3D_Tex) {
 }
 
 // upload scales, encodes and copies a texture to linear memory, in place of the one it had.
-func (store *textureStore) upload(texture *scene.Texture, old *surfaceTexture) *surfaceTexture {
+func (store *textureStore) upload(texture *scene.Texture, key textureKey, old *surfaceTexture) *surfaceTexture {
 	if old != nil {
 		if store.bound == old.texture {
 			store.stageSet = false // the stage must not keep reading memory let go of
 		}
 		C.freeSurfaceTexture(old.texture)
-		delete(store.byPicture, texture.Picture.ID())
+		delete(store.byTexture, key)
 	}
 	format := formatToUse(texture)
 	pixels := fittedPixels(texture.Picture.Pixels)
@@ -135,7 +147,7 @@ func (store *textureStore) upload(texture *scene.Texture, old *surfaceTexture) *
 		wrap = scene.Repeat
 	}
 	C.fillSurfaceTexture(made, unsafe.Pointer(&store.encoded[0]), C.int(wrap), C.int(boolToInt(texture.Sharp)))
-	kept := &surfaceTexture{texture: made, version: texture.Picture.Version(), asked: texture.Format, wrap: texture.Wrap, sharp: texture.Sharp}
-	store.byPicture[texture.Picture.ID()] = kept
+	kept := &surfaceTexture{texture: made, version: texture.Picture.Version()}
+	store.byTexture[key] = kept
 	return kept
 }
