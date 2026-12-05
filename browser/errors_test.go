@@ -4,14 +4,11 @@ package browser
 
 import (
 	"errors"
-	"syscall/js"
 	"testing"
 )
 
 func TestAPageWithoutTheCanvasIsCanvasNotFound(test *testing.T) {
-	if js.Global().Get("document").IsUndefined() {
-		test.Skip("needs a page")
-	}
+	fakePage(test)
 	if _, err := OpenCanvas("no-such-canvas"); !errors.Is(err, CanvasNotFound) {
 		test.Fatalf("%v, not %s", err, CanvasNotFound.Name())
 	}

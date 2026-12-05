@@ -14,9 +14,19 @@ import (
 // fakePage installs the little of a browser page the canvas and the loop use, under node: a
 // document, a canvas element 400 × 300 CSS pixels, ResizeObserver, matchMedia,
 // requestAnimationFrame and cancelAnimationFrame. Animation frames are kept, not run: a test
-// delivers them, or, as a hidden tab does, never does. It returns the element.
+// delivers them, or, as a hidden tab does, never does. It returns the element. When the test
+// ends, the page is taken away again: the globals are as they were before (none, under node), so
+// a test that needs no page, or runs again with -count, finds none.
 func fakePage(test *testing.T) js.Value {
 	test.Helper()
+	saved := js.Global().Call("eval", `
+		["pageListeners", "listening", "document", "addEventListener",
+			"removeEventListener", "devicePixelRatio", "pageObservers", "ResizeObserver", "mediaQueries",
+			"matchMedia", "pendingFrames", "lastFrameNumber", "requestAnimationFrame",
+			"cancelAnimationFrame", "deliverFrames", "changeDensity", "pageCanvas"
+		].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
+	`)
+	test.Cleanup(func() { restoreGlobals(saved) })
 	js.Global().Call("eval", `
 		globalThis.pageListeners = [];
 		globalThis.listening = (name) => ({
@@ -25,7 +35,8 @@ func fakePage(test *testing.T) js.Value {
 				pageListeners = pageListeners.filter((l) => !(l.name === name && l.type === type && l.handle === handle));
 			},
 		});
-		globalThis.document = Object.assign(listening("document"), {fullscreenElement: null});
+		globalThis.document = Object.assign(listening("document"), {fullscreenElement: null,
+			getElementById: (id) => (id === "page-canvas" ? pageCanvas : null), querySelector: () => pageCanvas});
 		globalThis.addEventListener = listening("window").addEventListener;
 		globalThis.removeEventListener = listening("window").removeEventListener;
 		globalThis.devicePixelRatio = 1;
@@ -59,6 +70,20 @@ func fakePage(test *testing.T) js.Value {
 			{clientWidth: 400, clientHeight: 300, width: 0, height: 0, style: {}, setPointerCapture() {}});
 	`)
 	return js.Global().Get("pageCanvas")
+}
+
+// restoreGlobals puts back the globals fakePage saved, as pairs of a name and its property
+// descriptor, and deletes those that did not exist before.
+func restoreGlobals(saved js.Value) {
+	object, reflect := js.Global().Get("Object"), js.Global().Get("Reflect")
+	for index := range saved.Length() {
+		name, descriptor := saved.Index(index).Index(0), saved.Index(index).Index(1)
+		if descriptor.IsUndefined() {
+			reflect.Call("deleteProperty", js.Global(), name)
+			continue
+		}
+		object.Call("defineProperty", js.Global(), name, descriptor)
+	}
 }
 
 // A canvas keeps a drawing buffer of its CSS size times the screen's density. When the density
