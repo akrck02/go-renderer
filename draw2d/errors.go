@@ -8,4 +8,6 @@ var (
 	InvalidColour = failure.Define("draw2d.invalid-colour", "a colour must be written as #rrggbb or #rrggbbaa")
 	// ImageNotDecoded is a picture that is not a PNG, JPEG or GIF, or is damaged.
 	ImageNotDecoded = failure.Define("draw2d.image-not-decoded", "the picture could not be decoded")
+	// PictureTooLarge is a picture whose header declares more pixels than DecodeImage reads.
+	PictureTooLarge = failure.Define("draw2d.picture-too-large", "the picture declares more pixels than are read")
 )

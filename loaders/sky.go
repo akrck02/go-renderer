@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
@@ -175,7 +176,7 @@ func (file *gltfFile) readImage(name string) (image.Image, error) {
 		return nil, failure.Wrap(FileNotRead, "sky image "+path, err)
 	}
 	defer reader.Close()
-	decoded, _, err := image.Decode(reader)
+	decoded, err := draw2d.DecodePicture(reader)
 	if err != nil {
 		return nil, failure.Wrap(ImageNotDecoded, "sky image "+name, err)
 	}

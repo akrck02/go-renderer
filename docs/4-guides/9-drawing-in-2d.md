@@ -132,7 +132,8 @@ is left out as it is added, so a long scrolled list costs only its visible rows.
 ## Images
 
 A `draw2d.Image` is a picture the program keeps between frames, so the renderer uploads it once.
-`DecodeImage` reads a PNG, JPEG or GIF; `NewBlankImage` makes one to fill pixel by pixel:
+`DecodeImage` reads a PNG, JPEG or GIF, and refuses one whose header declares more than
+16,384 × 16,384 pixels (`draw2d.picture-too-large`); `NewBlankImage` makes one to fill pixel by pixel:
 
 ```go
 const side = 8

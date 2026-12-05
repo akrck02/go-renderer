@@ -132,6 +132,10 @@ type gltfFile struct {
 	directory string                 // folder of the file, for external buffers and sky images; "" when it has none (ReadScene)
 	textures  map[int]*scene.Texture // made so far, by the document's texture number: materials share them
 	pictures  map[int]*draw2d.Image  // decoded so far, by the document's image number: textures share them
+	memory    memoryAllowance        // what reading the file may allocate, and has
+	decoded   map[int]*decodedAccessor
+	// toldNotFinite is true once the file was reported for a vertex that is not finite
+	toldNotFinite bool
 }
 
 // LoadScene reads a glTF 2.0 file (.glb, or .gltf with its buffers beside it or in data URIs)
@@ -162,7 +166,7 @@ func ReadScene(reader io.Reader) (*scene.Scene, error) {
 	if !isGLBContainer(content) {
 		return nil, failure.Wrap(InvalidGLTF, "not a .glb file", nil)
 	}
-	file := &gltfFile{}
+	file := &gltfFile{memory: memoryAllowance{fileBytes: int64(len(content))}}
 	if err := file.parseGLBContainer(content); err != nil {
 		return nil, err
 	}
@@ -177,7 +181,7 @@ func readGLTFFile(path string) (*gltfFile, error) {
 	if err != nil {
 		return nil, failure.Wrap(FileNotRead, path, err)
 	}
-	file := &gltfFile{directory: filepath.Dir(path)} // "." for a bare file name, never ""
+	file := &gltfFile{directory: filepath.Dir(path), memory: memoryAllowance{fileBytes: int64(len(content))}} // "." for a bare file name, never ""
 	if isGLBContainer(content) {
 		err = file.parseGLBContainer(content)
 	} else {
@@ -197,19 +201,21 @@ func isGLBContainer(content []byte) bool {
 func (file *gltfFile) parseGLBContainer(content []byte) error {
 	var jsonChunk, binaryChunk []byte
 	for offset := 12; offset+8 <= len(content); {
-		length := int(binary.LittleEndian.Uint32(content[offset:]))
+		length := binary.LittleEndian.Uint32(content[offset:])
 		chunkType := binary.LittleEndian.Uint32(content[offset+4:])
-		if offset+8+length > len(content) {
+		// compared before it is added to anything: on a 32-bit machine a length past 2 GiB read
+		// as an int is negative, and would pass
+		if uint64(length) > uint64(len(content)-offset-8) {
 			return failure.Wrap(InvalidGLTF, "a .glb chunk is cut short", nil)
 		}
-		data := content[offset+8 : offset+8+length]
+		data := content[offset+8 : offset+8+int(length)]
 		switch chunkType {
 		case glbJSONChunk:
 			jsonChunk = data
 		case glbBinaryChunk:
 			binaryChunk = data
 		}
-		offset += 8 + length
+		offset += 8 + int(length)
 	}
 	file.buffers = [][]byte{binaryChunk}
 	return readDocument(jsonChunk, &file.document)
@@ -238,6 +244,7 @@ func (file *gltfFile) loadBuffers() error {
 			file.buffers = append(file.buffers, nil)
 		}
 		file.buffers[bufferNumber] = data
+		file.memory.fileBytes += int64(len(data))
 	}
 	return nil
 }
@@ -295,10 +302,14 @@ func (file *gltfFile) findAccessor(accessorNumber int) (accessorBytes, error) {
 	return found, nil
 }
 
-// readAccessor returns the accessor values as floats and the number of components per element.
-func (file *gltfFile) readAccessor(accessorNumber int) ([]float32, int, error) {
+// decodeAccessor returns an accessor's values as floats and the number of components per element.
+func (file *gltfFile) decodeAccessor(accessorNumber int) ([]float32, int, error) {
 	accessor, err := file.findAccessor(accessorNumber)
 	if err != nil {
+		return nil, 0, err
+	}
+	name := "accessor " + strconv.Itoa(accessorNumber)
+	if err := file.memory.reserve(int64(accessor.Count)*int64(accessor.components), bytesPerFloat, name); err != nil {
 		return nil, 0, err
 	}
 	values := make([]float32, accessor.Count*accessor.components)
@@ -367,6 +378,9 @@ func (file *gltfFile) readIndices(accessorNumber, vertexCount int) ([]uint32, er
 	}
 	if accessor.components != 1 {
 		return nil, failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" holds indices that are not single numbers", nil)
+	}
+	if err := file.memory.reserve(int64(accessor.Count), bytesPerIndex, "accessor "+strconv.Itoa(accessorNumber)); err != nil {
+		return nil, err
 	}
 	indices := make([]uint32, accessor.Count)
 	substitutes, err := file.findSparse(accessorNumber, accessor)
@@ -592,18 +606,19 @@ func (file *gltfFile) buildPrimitive(mesh gltfMeshDefinition, primitive gltfPrim
 	if !hasPositions || (primitive.Mode != nil && *primitive.Mode != trianglesMode) {
 		return nil, nil
 	}
-	positions, _, err := file.readAccessor(positionAccessor)
+	positions, _, err := file.ownedAccessor(positionAccessor)
 	if err != nil {
 		return nil, err
 	}
+	file.reportNotFinite(positions)
 	result := &scene.Mesh{Name: mesh.Name, Positions: positions, Ground: isGround(mesh.Extras) || isGround(primitive.Extras)}
 	if normalAccessor, found := primitive.Attributes["NORMAL"]; found {
-		if result.Normals, _, err = file.readAccessor(normalAccessor); err != nil {
+		if result.Normals, _, err = file.ownedAccessor(normalAccessor); err != nil {
 			return nil, err
 		}
 	}
 	if uvAccessor, found := primitive.Attributes["TEXCOORD_0"]; found {
-		if result.UVs, _, err = file.readAccessor(uvAccessor); err != nil {
+		if result.UVs, _, err = file.ownedAccessor(uvAccessor); err != nil {
 			return nil, err
 		}
 	}
@@ -628,8 +643,15 @@ func isGround(extras map[string]any) bool { return extras["ground"] == true }
 // readVertexColors reads COLOR_0 as RGBA, adding opaque alpha to RGB colors.
 func (file *gltfFile) readVertexColors(accessorNumber int) ([]float32, error) {
 	colors, components, err := file.readAccessor(accessorNumber)
-	if err != nil || components == 4 {
+	if err != nil {
+		return nil, err
+	}
+	if components == 4 {
+		colors, _, err = file.ownedAccessor(accessorNumber)
 		return colors, err
+	}
+	if err := file.memory.reserve(int64(len(colors)/3)*4, bytesPerFloat, "accessor "+strconv.Itoa(accessorNumber)); err != nil {
+		return nil, err
 	}
 	return expandRGBToRGBA(colors), nil
 }
@@ -728,6 +750,9 @@ func (file *gltfFile) readInstances(extension *gltfInstancingExtension) (*scene.
 		return nil, err
 	}
 	count := max(len(translations)/3, len(rotations)/4, len(scales)/3)
+	if err := file.memory.reserve(int64(count), bytesPerInstance, "the instances of a node"); err != nil {
+		return nil, err
+	}
 	return &scene.Instances{
 		Transforms: instanceTransforms(count, translations, rotations, scales),
 		Colors:     instanceColors(count, colors, colorComponents),

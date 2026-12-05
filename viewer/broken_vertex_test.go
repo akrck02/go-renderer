@@ -15,7 +15,6 @@ import (
 // and centre the cameras start from are NaN, and the visor's capture of such a .glb never ends
 // under Mesa's llvmpipe, stuck in the first draw.
 func TestASceneWithOneVertexThatIsNotANumberIsFramedByTheOthers(test *testing.T) {
-	test.Skip("hunter: one NaN vertex makes the scene's bounds, the cameras and the visor's capture NaN; the capture hangs under llvmpipe (severity 3, pre-existing)")
 	notANumber := float32(math.NaN())
 	world := scene.New()
 	world.Nodes = []*scene.Node{

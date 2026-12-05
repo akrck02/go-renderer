@@ -1,6 +1,8 @@
 package draw2d
 
 import (
+	"bytes"
+	"fmt"
 	"image"
 	"image/draw"
 	_ "image/gif" // the formats DecodeImage reads
@@ -40,14 +42,43 @@ func NewImage(picture image.Image) *Image {
 	return &Image{Pixels: pixels, id: nextImage.Add(1)}
 }
 
+// largestDecodedPixels is how many pixels a picture DecodePicture reads may declare: 16,384 on a
+// side, the largest texture most devices the renderer draws on take (a larger one is shrunk to
+// fit anyway), and 1 GiB as 8-bit RGBA. The header is read first: a file of a few bytes may
+// declare billions of pixels, and decoding allocates them all before finding the data short.
+const largestDecodedPixels = 16384 * 16384
+
 // DecodeImage reads a PNG, JPEG or GIF picture (a file the program embeds, a download) into an
-// Image.
+// Image. A picture declaring more than 16,384 × 16,384 pixels is refused (PictureTooLarge).
 func DecodeImage(reader io.Reader) (*Image, error) {
-	picture, _, err := image.Decode(reader)
+	picture, err := DecodePicture(reader)
+	if err != nil {
+		return nil, err
+	}
+	return NewImage(picture), nil
+}
+
+// DecodePicture reads a PNG, JPEG or GIF picture as it is stored, for a program that reads its
+// pixels itself (a sky's panorama). It reads the header first, and refuses a picture declaring
+// more than 16,384 × 16,384 pixels (PictureTooLarge) before allocating them.
+func DecodePicture(reader io.Reader) (image.Image, error) {
+	content, err := io.ReadAll(reader)
+	if err != nil {
+		return nil, failure.Wrap(ImageNotDecoded, "its content", err)
+	}
+	header, _, err := image.DecodeConfig(bytes.NewReader(content))
+	if err != nil {
+		return nil, failure.Wrap(ImageNotDecoded, "its header", err)
+	}
+	// counted in 64 bits: two sides of 65,535 overflow a 32-bit int
+	if int64(header.Width)*int64(header.Height) > largestDecodedPixels {
+		return nil, failure.Wrap(PictureTooLarge, fmt.Sprintf("%d × %d pixels", header.Width, header.Height), nil)
+	}
+	picture, _, err := image.Decode(bytes.NewReader(content))
 	if err != nil {
 		return nil, failure.Wrap(ImageNotDecoded, "", err)
 	}
-	return NewImage(picture), nil
+	return picture, nil
 }
 
 // NewBlankImage makes an Image of a size, transparent, for pixels the program writes itself (a

@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"math"
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -92,5 +93,21 @@ func TestSmoothStepGoesDownWhenHighIsBelowLow(test *testing.T) {
 	}
 	if got := smoothStep[float32](0, 1, 2); got != 1 {
 		test.Errorf("smoothStep(0, 1, 2) = %v, want 1: past high stays at its end", got)
+	}
+}
+
+// A vertex that is not finite (NaN, or infinite) is left out of a mesh's and a scene's bounds,
+// which the others decide: one broken vertex must not make every camera framed by them NaN.
+func TestVerticesThatAreNotFiniteAreLeftOutOfTheBounds(test *testing.T) {
+	infinity := float32(math.Inf(1))
+	mesh := &Mesh{Positions: []float32{0, 0, 0, float32(math.NaN()), 5, 0, 10, infinity, 0, 10, 10, 10}}
+	minimum, maximum := mesh.Bounds()
+	if minimum != (graphics.Vector{0, 0, 0, 1}) || maximum != (graphics.Vector{10, 10, 10, 1}) {
+		test.Errorf("the mesh's bounds are %v to %v, want the finite vertices' 0 to 10", minimum, maximum)
+	}
+	world := New()
+	world.Nodes = []*Node{{Transform: graphics.Identity(), Mesh: mesh}}
+	if minimum, maximum = world.Bounds(); minimum != (graphics.Vector{0, 0, 0, 1}) || maximum != (graphics.Vector{10, 10, 10, 1}) {
+		test.Errorf("the scene's bounds are %v to %v, want the finite vertices' 0 to 10", minimum, maximum)
 	}
 }

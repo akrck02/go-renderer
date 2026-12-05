@@ -53,6 +53,18 @@ breaks its rules instead of drawing something half broken:
 * **Indices** are unsigned bytes, shorts or integers, one per element, and each names a vertex of
   its primitive.
 
+A file is also read with an eye on what it asks for, since a stranger may hand it in:
+
+* **Memory.** Each accessor is decoded once, however many nodes name it. What the loader makes for
+  a file (its accessors' values, its indices, its instances) may take 64 bytes for each byte of
+  the file and its buffers, and at least 256 MiB; past that the file is refused with
+  `loaders.declares-too-much`. A kilobyte that declares millions of instances is such a file.
+* **Pictures** (textures and the sky's) declaring more than 16,384 × 16,384 pixels are refused,
+  with `draw2d.picture-too-large` under `loaders.image-not-decoded`, before their pixels are made.
+* **Vertices that are not numbers** (NaN, infinite) are read, and reported once for the file with
+  `loaders.vertex-not-finite` on log/slog's default logger. The scene's bounds leave them out, so
+  the cameras still frame the rest.
+
 ---
 
 [← All the documentation](../1-overview.md)

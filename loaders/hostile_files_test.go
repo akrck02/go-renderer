@@ -14,7 +14,6 @@ import (
 // one (GOARCH=386, a 32-bit ARM board) the length read as an int is negative, passes the check
 // that it fits and cuts the content backwards, a panic.
 func TestAChunkLongerThanTheFileIsInvalidGLTFOnEveryMachine(test *testing.T) {
-	test.Skip("hunter: a .glb chunk of length 0xFFFFFFF0 panics with slice bounds out of range on 32-bit (severity 1, pre-existing)")
 	var content bytes.Buffer
 	header := []uint32{glbMagic, 2, 32, 0xFFFFFFF0, glbJSONChunk, 0, 0, 0}
 	if err := binary.Write(&content, binary.LittleEndian, header); err != nil {
@@ -38,7 +37,6 @@ const largestAllocationForAKilobyteFile = 1 << 30
 // so eight instanced nodes naming two such accessors allocate 3.3 GB, and twice as many nodes
 // twice as much.
 func TestAccessorsOfZerosNamedByManyNodesDoNotAllocateGigabytes(test *testing.T) {
-	test.Skip("hunter: a 1 KB .glb of eight nodes instanced by accessors of zeros allocates 3.3 GB, more with each node (severity 2, pre-existing)")
 	positions := littleEndianFloats(0, 0, 0, 10, 0, 0, 0, 10, 10)
 	document := triangleDocument(positions)
 	const zeros = 1 << 22

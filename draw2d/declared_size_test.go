@@ -3,8 +3,11 @@ package draw2d
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"hash/crc32"
 	"image"
+	"image/color"
+	"image/gif"
 	"image/png"
 	"runtime"
 	"testing"
@@ -20,7 +23,6 @@ const largestAllocationForATinyPicture = 64 << 20
 // allocated: image.Decode makes the whole picture first and only then finds the data short, 2.4
 // GB for one grey channel, 32 GB for 65,535² pixels of 16-bit RGBA.
 func TestAPictureDeclaringBillionsOfPixelsIsRefusedBeforeAllocating(test *testing.T) {
-	test.Skip("hunter: a 71-byte PNG declaring 50000×50000 pixels allocates 2.4 GB before it is refused (severity 2, pre-existing)")
 	var encoded bytes.Buffer
 	if err := png.Encode(&encoded, image.NewGray(image.Rect(0, 0, 1, 1))); err != nil {
 		test.Fatal(err)
@@ -36,5 +38,22 @@ func TestAPictureDeclaringBillionsOfPixelsIsRefusedBeforeAllocating(test *testin
 	runtime.ReadMemStats(&after)
 	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > largestAllocationForATinyPicture {
 		test.Errorf("a %d-byte picture allocated %d MB before it was refused (%v)", len(content), allocated>>20, err)
+	}
+}
+
+// A picture declaring more pixels than DecodeImage reads is refused with its own code, which
+// programs check. It is a GIF, whose screen of 20,000 × 20,000 image/gif tells as it is; on a
+// 32-bit machine image/png refuses as many pixels itself, as not decoded.
+func TestAPictureDeclaringTooManyPixelsIsPictureTooLarge(test *testing.T) {
+	var encoded bytes.Buffer
+	if err := gif.Encode(&encoded, image.NewPaletted(image.Rect(0, 0, 1, 1), color.Palette{color.Black}), nil); err != nil {
+		test.Fatal(err)
+	}
+	content := encoded.Bytes()
+	const side = 20000
+	binary.LittleEndian.PutUint16(content[6:], side) // the logical screen's width, then its height
+	binary.LittleEndian.PutUint16(content[8:], side)
+	if _, err := DecodeImage(bytes.NewReader(content)); !errors.Is(err, PictureTooLarge) {
+		test.Errorf("%v, not %s", err, PictureTooLarge.Name())
 	}
 }

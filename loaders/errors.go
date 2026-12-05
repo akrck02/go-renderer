@@ -15,4 +15,14 @@ var (
 	UnsupportedAccessor = failure.Define("loaders.unsupported-accessor", "an accessor's type is not supported")
 	// ImageNotDecoded is a sky image or a texture's picture that is not a PNG or JPEG, or is damaged.
 	ImageNotDecoded = failure.Define("loaders.image-not-decoded", "an image of the scene could not be decoded")
+	// DeclaresTooMuch is a file whose accessors and instances would take more memory than its
+	// size allows: 64 bytes for each of its bytes, and at least 256 MiB.
+	DeclaresTooMuch = failure.Define("loaders.declares-too-much", "the file declares more than the loader makes for its size")
+)
+
+// Codes of what a loader reports, once for a file, as a warning on log/slog's default logger (the
+// program picks it with slog.SetDefault), and reads on.
+var (
+	// VertexNotFinite is a vertex whose position is not a number or is infinite.
+	VertexNotFinite = failure.Define("loaders.vertex-not-finite", "a vertex's position is not a number or is infinite: it is left out of the scene's bounds")
 )

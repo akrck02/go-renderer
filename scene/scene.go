@@ -312,11 +312,26 @@ func newBoundingBox() *boundingBox {
 	return &boundingBox{graphics.Vector{infinity, infinity, infinity, 1}, graphics.Vector{-infinity, -infinity, -infinity, 1}}
 }
 
+// include grows the box to hold a point. A point that is not finite (a broken export's NaN) is
+// left out: math.Min and math.Max would carry it into the box, and every camera framed by it.
 func (box *boundingBox) include(point graphics.Vector) {
+	if !isFinite(point) {
+		return
+	}
 	for axis := 0; axis < 3; axis++ {
 		box.minimum[axis] = float32(math.Min(float64(box.minimum[axis]), float64(point[axis])))
 		box.maximum[axis] = float32(math.Max(float64(box.maximum[axis]), float64(point[axis])))
 	}
+}
+
+// isFinite tells whether a point's x, y and z are all numbers, neither NaN nor infinite.
+func isFinite(point graphics.Vector) bool {
+	for axis := 0; axis < 3; axis++ {
+		if math.IsNaN(float64(point[axis])) || math.IsInf(float64(point[axis]), 0) {
+			return false
+		}
+	}
+	return true
 }
 
 // ComputeNormals fills smooth vertex normals from the triangles (weighted by triangle area).
