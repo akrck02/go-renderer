@@ -245,43 +245,71 @@ func (file *gltfFile) loadExternalBuffers(directory string) error {
 	return nil
 }
 
-// readAccessor returns the accessor values as floats and the number of components per element.
-func (file *gltfFile) readAccessor(accessorNumber int) ([]float32, int, error) {
+// accessorBytes is where an accessor's values lie: the bytes of its buffer view (none when it has
+// no view, so its values are all zero), the first value's offset in them and the step between
+// elements.
+type accessorBytes struct {
+	gltfAccessorDefinition
+	data                                 []byte
+	start, stride, components, valueSize int
+}
+
+// at is the bytes of one component of one element.
+func (values accessorBytes) at(element, component int) []byte {
+	return values.data[values.start+element*values.stride+component*values.valueSize:]
+}
+
+// findAccessor checks that an accessor exists, is of a type the loader reads and lies inside its
+// buffer view, so its values can then be read without checking each one.
+func (file *gltfFile) findAccessor(accessorNumber int) (accessorBytes, error) {
+	name := "accessor " + strconv.Itoa(accessorNumber)
 	if accessorNumber < 0 || accessorNumber >= len(file.document.Accessors) {
-		return nil, 0, failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" does not exist", nil)
+		return accessorBytes{}, failure.Wrap(InvalidGLTF, name+" does not exist", nil)
 	}
 	accessor := file.document.Accessors[accessorNumber]
-	components := componentsPerElement[accessor.Type]
-	componentSize := bytesPerComponent[accessor.ComponentType]
-	if components == 0 || componentSize == 0 {
-		return nil, 0, failure.Wrap(UnsupportedAccessor, fmt.Sprintf("accessor %d: %s of component type %d", accessorNumber, accessor.Type, accessor.ComponentType), nil)
+	found := accessorBytes{gltfAccessorDefinition: accessor, start: accessor.ByteOffset,
+		components: componentsPerElement[accessor.Type], valueSize: bytesPerComponent[accessor.ComponentType]}
+	if found.components == 0 || found.valueSize == 0 {
+		return accessorBytes{}, failure.Wrap(UnsupportedAccessor, fmt.Sprintf("%s: %s of component type %d", name, accessor.Type, accessor.ComponentType), nil)
 	}
 	if accessor.Count < 0 {
-		return nil, 0, failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" has a negative count", nil)
+		return accessorBytes{}, failure.Wrap(InvalidGLTF, name+" has a negative count", nil)
 	}
-	values := make([]float32, accessor.Count*components)
 	if accessor.BufferView == nil {
-		return values, components, nil
+		return found, nil
 	}
 	data, err := file.bufferViewBytes(*accessor.BufferView)
 	if err != nil {
+		return accessorBytes{}, err
+	}
+	found.data = data
+	found.stride = file.document.BufferViews[*accessor.BufferView].ByteStride
+	if found.stride == 0 {
+		found.stride = found.valueSize * found.components
+	}
+	end := found.start + (accessor.Count-1)*found.stride + found.components*found.valueSize
+	if found.start < 0 || found.stride < 0 || end > len(data) {
+		return accessorBytes{}, failure.Wrap(InvalidGLTF, name+" runs past its buffer view", nil)
+	}
+	return found, nil
+}
+
+// readAccessor returns the accessor values as floats and the number of components per element.
+func (file *gltfFile) readAccessor(accessorNumber int) ([]float32, int, error) {
+	accessor, err := file.findAccessor(accessorNumber)
+	if err != nil {
 		return nil, 0, err
 	}
-	stride := file.document.BufferViews[*accessor.BufferView].ByteStride
-	if stride == 0 {
-		stride = componentSize * components
+	values := make([]float32, accessor.Count*accessor.components)
+	if accessor.data == nil {
+		return values, accessor.components, nil
 	}
-	start := accessor.ByteOffset
 	for element := 0; element < accessor.Count; element++ {
-		for component := 0; component < components; component++ {
-			offset := start + element*stride + component*componentSize
-			if offset+componentSize > len(data) {
-				return nil, 0, failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" runs past its buffer view", nil)
-			}
-			values[element*components+component] = readComponent(data[offset:], accessor.ComponentType, accessor.Normalized)
+		for component := 0; component < accessor.components; component++ {
+			values[element*accessor.components+component] = readComponent(accessor.at(element, component), accessor.ComponentType, accessor.Normalized)
 		}
 	}
-	return values, components, nil
+	return values, accessor.components, nil
 }
 
 // readComponent decodes one component, mapping normalized integers to [0, 1] or [-1, 1].
@@ -317,20 +345,41 @@ func normalizeSigned(value, maximum float32, normalized bool) float32 {
 	return value
 }
 
-// readIndices reads a primitive's indices, each of which must name one of its vertices.
+// readIndices reads a primitive's indices, each of which must name one of its vertices. They are
+// read as whole numbers, not through readAccessor's floats, which lose them past 2²⁴.
 func (file *gltfFile) readIndices(accessorNumber, vertexCount int) ([]uint32, error) {
-	values, _, err := file.readAccessor(accessorNumber)
+	accessor, err := file.findAccessor(accessorNumber)
 	if err != nil {
 		return nil, err
 	}
-	indices := make([]uint32, len(values))
-	for position, value := range values {
-		if value >= float32(vertexCount) {
-			return nil, failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" names a vertex past the last one", nil)
+	if accessor.components != 1 {
+		return nil, failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" holds indices that are not single numbers", nil)
+	}
+	indices := make([]uint32, accessor.Count)
+	if accessor.data == nil {
+		return indices, nil
+	}
+	for position := range indices {
+		index, isIndex := readIndex(accessor.at(position, 0), accessor.ComponentType)
+		if !isIndex || index >= uint32(vertexCount) {
+			return nil, failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" holds an index that names no vertex", nil)
 		}
-		indices[position] = uint32(value)
+		indices[position] = index
 	}
 	return indices, nil
+}
+
+// readIndex decodes one index; glTF stores them only as unsigned bytes, shorts or integers.
+func readIndex(data []byte, componentType int) (uint32, bool) {
+	switch componentType {
+	case componentUnsigned:
+		return uint32(data[0]), true
+	case componentUShort:
+		return uint32(binary.LittleEndian.Uint16(data)), true
+	case componentUInt:
+		return binary.LittleEndian.Uint32(data), true
+	}
+	return 0, false
 }
 
 func (file *gltfFile) buildScene() (*scene.Scene, error) {
@@ -346,7 +395,7 @@ func (file *gltfFile) buildScene() (*scene.Scene, error) {
 	file.attachDetailLevels(meshes)
 	rootNodes, sceneExtras := file.rootNodesAndExtras()
 	for _, nodeNumber := range rootNodes {
-		node, err := file.buildNode(nodeNumber, meshes)
+		node, err := file.buildNode(nodeNumber, 0, meshes)
 		if err != nil {
 			return nil, err
 		}
@@ -546,9 +595,14 @@ func expandRGBToRGBA(rgb []float32) []float32 {
 	return rgba
 }
 
-func (file *gltfFile) buildNode(nodeNumber int, meshes [][]*scene.Mesh) (*scene.Node, error) {
+// buildNode builds a node and its children, depth nodes below the root. A tree of n nodes is at
+// most n deep, so a deeper one has gone round a loop of nodes that are their own ancestors.
+func (file *gltfFile) buildNode(nodeNumber, depth int, meshes [][]*scene.Mesh) (*scene.Node, error) {
 	if nodeNumber < 0 || nodeNumber >= len(file.document.Nodes) {
 		return nil, failure.Wrap(InvalidGLTF, "node "+strconv.Itoa(nodeNumber)+" does not exist", nil)
+	}
+	if depth >= len(file.document.Nodes) {
+		return nil, failure.Wrap(InvalidGLTF, "node "+strconv.Itoa(nodeNumber)+" is its own ancestor", nil)
 	}
 	definition := file.document.Nodes[nodeNumber]
 	node := &scene.Node{Name: definition.Name, Transform: nodeTransform(definition), Tags: definition.Extras}
@@ -560,7 +614,7 @@ func (file *gltfFile) buildNode(nodeNumber int, meshes [][]*scene.Mesh) (*scene.
 		attachPrimitives(node, meshes[*definition.Mesh], instances, isGround(definition.Extras))
 	}
 	for _, childNumber := range definition.Children {
-		child, err := file.buildNode(childNumber, meshes)
+		child, err := file.buildNode(childNumber, depth+1, meshes)
 		if err != nil {
 			return nil, err
 		}

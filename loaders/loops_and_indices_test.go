@@ -10,13 +10,12 @@ import (
 )
 
 func TestLargeUnsignedIndicesAreReadExactly(test *testing.T) {
-	test.Skip("hunter: indices are read through float32, so 16777217 becomes 16777216 (severity 2)")
 	const index = 1<<24 + 1 // the first whole number a float32 cannot hold
 	view := 0
 	file := &gltfFile{buffers: [][]byte{binary.LittleEndian.AppendUint32(nil, index)}}
 	file.document.BufferViews = []gltfBufferViewDefinition{{ByteLength: 4}}
 	file.document.Accessors = []gltfAccessorDefinition{{BufferView: &view, ComponentType: 5125, Count: 1, Type: "SCALAR"}}
-	indices, err := file.readIndices(0)
+	indices, err := file.readIndices(0, index+1)
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -30,7 +29,6 @@ func TestLargeUnsignedIndicesAreReadExactly(test *testing.T) {
 const insideTheLoop = "GO_RENDERER_HUNTER_NODE_LOOP"
 
 func TestANodeThatIsItsOwnChildIsInvalidGLTF(test *testing.T) {
-	test.Skip("hunter: a node listed among its own children recurses until the stack overflows (severity 3)")
 	if os.Getenv(insideTheLoop) == "1" {
 		readNodeLoop(test)
 		return
@@ -56,5 +54,40 @@ func readNodeLoop(test *testing.T) {
 	}
 	if _, err := ReadScene(bytes.NewReader(content)); !errors.Is(err, InvalidGLTF) {
 		test.Fatalf("%v, not %s", err, InvalidGLTF.Name())
+	}
+}
+
+func TestTwoNodesThatAreEachOthersChildAreInvalidGLTF(test *testing.T) {
+	expectInvalidGLTF(test, func(document map[string]any) {
+		document["nodes"] = append(document["nodes"].([]any), map[string]any{"name": "back", "children": []int{0}})
+		document["nodes"].([]any)[0].(map[string]any)["children"] = []int{1}
+	})
+}
+
+func TestIndicesStoredAsFloatsAreInvalidGLTF(test *testing.T) {
+	view := 0
+	file := &gltfFile{buffers: [][]byte{littleEndianFloats(0, 1, 2)}}
+	file.document.BufferViews = []gltfBufferViewDefinition{{ByteLength: 12}}
+	file.document.Accessors = []gltfAccessorDefinition{{BufferView: &view, ComponentType: 5126, Count: 3, Type: "SCALAR"}}
+	if _, err := file.readIndices(0, 3); !errors.Is(err, InvalidGLTF) {
+		test.Fatalf("%v, not %s", err, InvalidGLTF.Name())
+	}
+}
+
+func TestADeepChainOfNodesIsRead(test *testing.T) {
+	positions := littleEndianFloats(0, 0, 0, 10, 0, 0, 0, 10, 10)
+	document := triangleDocument(positions)
+	const depth = 50
+	nodes := make([]any, depth)
+	for index := range nodes {
+		node := map[string]any{"name": "link", "mesh": 0}
+		if index+1 < depth {
+			node["children"] = []int{index + 1}
+		}
+		nodes[index] = node
+	}
+	document["nodes"] = nodes
+	if err := readBrokenScene(test, document, positions); err != nil {
+		test.Fatal(err)
 	}
 }
