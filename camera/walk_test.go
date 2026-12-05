@@ -26,7 +26,6 @@ func TestWalkingForwardCoversItsSpeedInASecond(test *testing.T) {
 }
 
 func TestWalkingDiagonallyIsNoFasterThanWalkingStraight(test *testing.T) {
-	test.Skip("hunter: W and D together walk √2 times the walker's Speed (severity 2)")
 	if walked := walkedOneSecond(input.KeyW, input.KeyD); walked > 1+1e-5 {
 		test.Fatalf("walked %v in a second at 1 unit a second", walked)
 	}
