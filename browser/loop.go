@@ -48,9 +48,7 @@ func Run(canvas *Canvas, app *window.Application, drawFrame func() error) error 
 // takes the canvas away (an application of the page's own leaving the screen). Its listeners are
 // taken off the page. Safe from any goroutine.
 func Stop() {
-	running.Lock()
-	loop := current
-	running.Unlock()
+	loop := currentLoop()
 	if loop == nil {
 		return
 	}
@@ -61,10 +59,7 @@ func Stop() {
 // Wake makes a canvas that draws on demand draw a frame now: for a program whose data changes on
 // another goroutine (a fetch finishing). Safe from any goroutine.
 func Wake() {
-	running.Lock()
-	loop := current
-	running.Unlock()
-	if loop != nil {
+	if loop := currentLoop(); loop != nil {
 		loop.request()
 	}
 }
@@ -73,6 +68,13 @@ var (
 	running sync.Mutex
 	current *frameLoop
 )
+
+// currentLoop is the loop Run is running now, or nil, read safely from any goroutine.
+func currentLoop() *frameLoop {
+	running.Lock()
+	defer running.Unlock()
+	return current
+}
 
 // frameLoop is the state of Run between animation frames.
 type frameLoop struct {
