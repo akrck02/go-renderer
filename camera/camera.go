@@ -24,7 +24,7 @@ const (
 type Lens struct {
 	Position graphics.Vector
 	Target   graphics.Vector
-	Up       graphics.Vector
+	Up       graphics.Vector // zero is +y (UpDirection)
 	// FieldOfViewRadians is the vertical field of view; 0 is DefaultFieldOfViewRadians.
 	FieldOfViewRadians float32
 	// Near and Far are the distances of the clipping planes; 0 is DefaultNear and DefaultFar.
@@ -55,6 +55,29 @@ func (camera Lens) ProjectionMatrix(aspect float64) graphics.Matrix {
 // where its fields are zero.
 func (camera Lens) Projection() (fieldOfViewRadians, near, far float32) {
 	return cmp.Or(camera.FieldOfViewRadians, DefaultFieldOfViewRadians), cmp.Or(camera.Near, DefaultNear), cmp.Or(camera.Far, DefaultFar)
+}
+
+// UpDirection returns which way is up for the camera: Up, or +y where Up is zero, the way a
+// scene's ground lies flat along x and z. A zero up would make a view matrix of nothing.
+func (camera Lens) UpDirection() graphics.Vector {
+	if camera.Up == (graphics.Vector{}) {
+		return graphics.Vector{0, 1, 0, 0}
+	}
+	return camera.Up
+}
+
+// ViewMatrix returns the matrix from the world to the camera's eye, with +y up where Up is zero.
+func (camera Lens) ViewMatrix() graphics.Matrix {
+	return graphics.LookAt(camera.Position, camera.Target, camera.UpDirection())
+}
+
+// Aspect returns a frame's width over its height, or 1 for a frame of no size (a minimized
+// window): nothing is drawn into it, but the projection stays made of numbers a GPU can take.
+func Aspect(width, height int) float64 {
+	if width <= 0 || height <= 0 {
+		return 1
+	}
+	return float64(width) / float64(height)
 }
 
 // GroundFunc returns the ground height at (x, z) in world units, and false when there is no ground there.

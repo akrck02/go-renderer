@@ -16,7 +16,6 @@ import (
 // cross product of nothing, every vertex lands on the screen's middle, and the frame is empty
 // while a pick through the same Lens finds the ground.
 func TestALensWithNoUpIsSeenWithYUp(test *testing.T) {
-	test.Skip("hunter: a Lens without Up draws nothing (a view matrix of zero rows), while RayThrough reads it as +y up (severity 2, pre-existing)")
 	lens := camera.Lens{Position: graphics.Vector{0, 5, 10, 1}, Target: graphics.Vector{0, 0, 0, 1}}
 	withUp := lens
 	withUp.Up = graphics.Vector{0, 1, 0, 0}
@@ -39,7 +38,6 @@ func hasNotANumber(matrix graphics.Matrix) bool {
 // its aspect of 0 over 1 makes the projection's first element infinite and the view-projection
 // NaN, uploaded as they are.
 func TestAFrameOfNoSizeHasFiniteMatrices(test *testing.T) {
-	test.Skip("hunter: a 0×0 framebuffer gives a projection of +Inf and a view-projection of NaN (severity 1, pre-existing)")
 	lens := camera.Lens{Position: graphics.Vector{0, 5, 10, 1}, Up: graphics.Vector{0, 1, 0, 0}}
 	matrices := ComputeCameraMatrices(lens, 0, 0)
 	if hasNotANumber(matrices.Projection) || hasNotANumber(matrices.ViewProjection) {
@@ -51,7 +49,6 @@ func TestAFrameOfNoSizeHasFiniteMatrices(test *testing.T) {
 // it pops in) is fitted to a region a GPU can use: half a width of 0 plus a margin of 1% of 0
 // makes an orthographic box with no sides, and its view-projection NaN.
 func TestCastersWithNoWidthGiveASeabedRegionOfNumbers(test *testing.T) {
-	test.Skip("hunter: seabed casters with no extent along x and z give a NaN seabed view-projection (severity 1, pre-existing)")
 	world := scene.New()
 	world.Environment.Water = &scene.Water{Size: 100}
 	pole := litTriangle()

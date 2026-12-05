@@ -30,10 +30,9 @@ type CameraMatrices struct {
 }
 
 // ComputeCameraMatrices returns the camera's matrices for a framebuffer of this size.
-func ComputeCameraMatrices(camera camera.Lens, width, height int) CameraMatrices {
-	aspect := float64(width) / float64(max(height, 1))
-	projection := camera.ProjectionMatrix(aspect)
-	view := graphics.LookAt(camera.Position, camera.Target, camera.Up)
+func ComputeCameraMatrices(lens camera.Lens, width, height int) CameraMatrices {
+	projection := lens.ProjectionMatrix(camera.Aspect(width, height))
+	view := lens.ViewMatrix()
 	return CameraMatrices{Projection: projection, View: view, ViewProjection: projection.Multiply(view)}
 }
 

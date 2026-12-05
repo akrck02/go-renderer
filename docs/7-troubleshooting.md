@@ -110,6 +110,26 @@ out for its default. Its cousins are `viewer.invalid-point` (`-look-at` wants tw
 created: its folder does not exist, or you may not write there. The visor exits with code 1. Make
 the folder first, or name a file in one you can write to.
 
+### `loaders.declares-too-much: the file declares more than the loader makes for its size`
+
+The file asks for more memory than its size makes sense of: what the loader builds from it may
+take 64 bytes for each byte of the file and its buffers, and at least 256 MiB. A real model never
+grows that much; a broken export or a hostile file (a kilobyte declaring millions of instances of
+zeros) does. Export the file again; if it is real and still refused, open an issue with it.
+
+### `draw2d.picture-too-large: 50000 × 50000 pixels`
+
+A picture (a texture, a sky, one you decode with `draw2d.DecodeImage`) declares more than
+16,384 × 16,384 pixels, the largest most graphics chips hold. It is refused from its header,
+before its pixels are made. Save it smaller: a larger one would be shrunk to fit anyway. Under the
+loader it comes as `loaders.image-not-decoded`.
+
+### `WARN loaders.vertex-not-finite: a vertex's position is not a number or is infinite, …`
+
+A warning, printed once for the file, which is still read: some vertices are NaN or infinite, a
+broken export. The cameras frame the rest; what the chip draws of those triangles is up to it.
+Export the model again.
+
 ### `WARN gles.picture-shrunk: a picture was larger than the device's largest texture, …`
 
 The rest of these messages are warnings, not errors: each one is printed once per renderer, and

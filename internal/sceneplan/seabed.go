@@ -154,9 +154,18 @@ func boundsOfCommands(commands []Command, boxes *meshBoxes) (minimum, maximum gr
 	return result.minimum, result.maximum
 }
 
+// seabedMarginShare is the room left around the casters, as a share of their widest side.
+const seabedMarginShare = 0.01
+
+// smallestSeabedMargin is the least room left around the casters, in world units: what the share
+// gives casters one unit wide, so only narrower ones change.
+const smallestSeabedMargin = 0.01
+
 // fitSeabedRegion looks straight down on the bounding box, with a small margin on every side.
 func fitSeabedRegion(minimum, maximum graphics.Vector) SeabedRegion {
-	margin := max(maximum[0]-minimum[0], maximum[2]-minimum[2]) * 0.01
+	// casters with no width (a pole, ground scaled to 0 as it pops in) would make a box with no
+	// sides, and its projection NaN
+	margin := max(max(maximum[0]-minimum[0], maximum[2]-minimum[2])*seabedMarginShare, smallestSeabedMargin)
 	top, bottom := maximum[1]+margin, minimum[1]-margin
 	centerX, centerZ := (minimum[0]+maximum[0])/2, (minimum[2]+maximum[2])/2
 	halfWidth := (maximum[0]-minimum[0])/2 + margin

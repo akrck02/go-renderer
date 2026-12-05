@@ -6,6 +6,7 @@
 package opengl
 
 import (
+	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/frameloop"
 	"github.com/akrck02/go-renderer/graphics"
@@ -104,7 +105,7 @@ func (opengl *Window) Draw(app *window.Application) error {
 	}
 
 	width, height := opengl.framebufferSize(app)
-	app.ProjectionMatrix = app.Camera.ProjectionMatrix(float64(width) / float64(height))
+	app.ProjectionMatrix = app.Camera.ProjectionMatrix(camera.Aspect(width, height))
 	app.ViewMatrix = graphics.LookAt(app.Camera.Position, app.Camera.Target, app.Camera.Up)
 	app.Renderer.SetMatrices(app.ProjectionMatrix, app.ViewMatrix, app.ModelMatrix)
 
