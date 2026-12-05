@@ -109,13 +109,7 @@ func (meshes *meshesOnGPU) bakedFor(mesh *scene.Mesh, key bakeKey, material *sce
 		meshes.baked[mesh] = baked
 	}
 	baked.lastDrawn = meshes.frames
-	if mesh.Dirty {
-		for _, variant := range baked.variants {
-			variant.onGPU.free()
-		}
-		baked.variants, baked.uvs = baked.variants[:0], nil
-		mesh.Dirty = false
-	}
+	meshes.forgetChanged(mesh)
 	if key.textured && baked.uvs == nil {
 		baked.uvs = sceneplan.UVsToDraw(mesh, material)
 	}
@@ -165,16 +159,33 @@ type shadedMesh struct {
 // uploadShaded copies a mesh, with its normals, to linear memory for the full shader the first
 // time it is drawn, and again when it is Dirty.
 func (meshes *meshesOnGPU) uploadShaded(mesh *scene.Mesh) *meshOnGPU {
+	meshes.forgetChanged(mesh)
 	shaded := meshes.shaded[mesh]
-	if shaded != nil && !mesh.Dirty {
+	if shaded != nil {
 		shaded.lastDrawn = meshes.frames
 		return shaded.onGPU
 	}
-	if shaded != nil {
-		shaded.onGPU.free()
-	}
 	shaded = &shadedMesh{onGPU: uploadPieces(sceneplan.InterleaveVertices(mesh), mesh.Indices, sceneplan.FloatsPerVertex, &meshes.indexScratch), lastDrawn: meshes.frames}
 	meshes.shaded[mesh] = shaded
-	mesh.Dirty = false
 	return shaded.onGPU
+}
+
+// forgetChanged lets go of every copy of a mesh marked Dirty, baked and shaded, and clears the
+// mark, so each way of drawing it uploads it again. Clearing the mark for one copy alone left the
+// other drawn as it was: a mesh shared by a still node (baked) and a moving one or water (shaded).
+func (meshes *meshesOnGPU) forgetChanged(mesh *scene.Mesh) {
+	if !mesh.Dirty {
+		return
+	}
+	if baked := meshes.baked[mesh]; baked != nil {
+		for _, variant := range baked.variants {
+			variant.onGPU.free()
+		}
+		baked.variants, baked.uvs = baked.variants[:0], nil
+	}
+	if shaded := meshes.shaded[mesh]; shaded != nil {
+		shaded.onGPU.free()
+		delete(meshes.shaded, mesh)
+	}
+	mesh.Dirty = false
 }
