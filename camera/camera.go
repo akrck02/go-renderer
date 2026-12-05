@@ -57,13 +57,18 @@ func (camera Lens) Projection() (fieldOfViewRadians, near, far float32) {
 	return cmp.Or(camera.FieldOfViewRadians, DefaultFieldOfViewRadians), cmp.Or(camera.Near, DefaultNear), cmp.Or(camera.Far, DefaultFar)
 }
 
-// UpDirection returns which way is up for the camera: Up, or +y where Up is zero, the way a
-// scene's ground lies flat along x and z. A zero up would make a view matrix of nothing.
+// UpDirection returns which way is up for the camera: Up, or where Up is zero, +y, the way a
+// scene's ground lies flat along x and z. A camera looking straight down or up, along +y itself,
+// takes -z instead, so a map seen from above has its far side at the top. Up along the line of
+// sight would make a view matrix of nothing.
 func (camera Lens) UpDirection() graphics.Vector {
-	if camera.Up == (graphics.Vector{}) {
-		return graphics.Vector{0, 1, 0, 0}
+	if camera.Up != (graphics.Vector{}) {
+		return camera.Up
 	}
-	return camera.Up
+	if camera.Target[0] == camera.Position[0] && camera.Target[2] == camera.Position[2] {
+		return graphics.Vector{0, 0, -1, 0}
+	}
+	return graphics.Vector{0, 1, 0, 0}
 }
 
 // ViewMatrix returns the matrix from the world to the camera's eye, with +y up where Up is zero.

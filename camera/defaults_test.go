@@ -45,3 +45,16 @@ func TestAFrameOfNoSizeHasTheAspectOfASquare(test *testing.T) {
 		test.Errorf("a 400 × 200 frame has aspect %v, want 2", aspect)
 	}
 }
+
+// A camera looking straight down with no Up has its far side, -z, at the top of the screen, as a
+// map seen from above; one looking along the ground keeps +y.
+func TestACameraLookingStraightDownTakesMinusZAsUp(test *testing.T) {
+	down := Lens{Position: graphics.Vector{3, 10, 4, 1}, Target: graphics.Vector{3, 0, 4, 1}}
+	if up := down.UpDirection(); up != (graphics.Vector{0, 0, -1, 0}) {
+		test.Errorf("looking straight down, up is %v; want -z", up)
+	}
+	along := Lens{Position: graphics.Vector{0, 2, 10, 1}}
+	if up := along.UpDirection(); up != (graphics.Vector{0, 1, 0, 0}) {
+		test.Errorf("looking along the ground, up is %v; want +y", up)
+	}
+}

@@ -76,7 +76,6 @@ func TestACasterMovedByItsNodeRedrawsTheSeabed(test *testing.T) {
 // A caster whose node's transform holds a NaN redraws the seabed map once, not every frame: the
 // world matrices are compared with ==, and NaN is never equal to itself.
 func TestACasterWithANotANumberInItsTransformRedrawsTheSeabedOnce(test *testing.T) {
-	test.Skip("hunter: a NaN in a caster's world matrix never equals itself, so the seabed map is fitted and drawn again every frame (severity 1, regression cf231c3)")
 	world, lens := seabedWorld()
 	world.Nodes[1].Transform[0] = float32(math.NaN())
 	planner := NewPlanner(MergingStore{})

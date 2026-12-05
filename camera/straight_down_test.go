@@ -21,7 +21,6 @@ func turnsSomething(view graphics.Matrix) bool {
 // place of a zero Up lies along that line of sight, so LookAt makes a view of nothing, and the top-down
 // view a map or a plan would use draws an empty frame.
 func TestACameraLookingStraightDownWithNoUpSeesTheGround(test *testing.T) {
-	test.Skip("hunter: a Lens looking straight down with a zero Up gets +y, parallel to its sight, and a view matrix that flattens everything (severity 2, pre-existing, missed by faebcc5)")
 	lens := Lens{Position: graphics.Vector{0, 10, 0, 1}, Target: graphics.Vector{0, 0, 0, 1}}
 	if !turnsSomething(lens.ViewMatrix()) {
 		test.Errorf("the view straight down flattens the world: %v", lens.ViewMatrix())

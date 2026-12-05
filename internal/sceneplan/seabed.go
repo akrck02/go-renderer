@@ -1,6 +1,8 @@
 package sceneplan
 
 import (
+	"math"
+
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -91,20 +93,18 @@ func (seabed *seabedPlanner) casters(commands []Command) []Command {
 }
 
 // casterVersion is one caster the seabed map was fitted to: its mesh and instances, at the
-// versions they have once their marks are taken, and where its node put it. A mesh still Dirty
-// counts as the version its ClearDirty, after the plan, gives it: that frame's map already holds
-// the change. A node's transform carries no mark, so the world matrix itself is kept.
+// versions they have once their marks are taken. A mesh still Dirty counts as the version its
+// ClearDirty, after the plan, gives it: that frame's map already holds the change.
 type casterVersion struct {
 	mesh                          *scene.Mesh
 	instances                     *scene.Instances
 	meshVersion, instancesVersion uint64
-	world                         graphics.Matrix
 }
 
 // versionOf is a caster as the seabed map compares it.
 func versionOf(command Command) casterVersion {
 	mesh, instances := command.Node.Mesh, command.Node.Instances
-	caster := casterVersion{mesh: mesh, instances: instances, meshVersion: mesh.Version(), world: command.World}
+	caster := casterVersion{mesh: mesh, instances: instances, meshVersion: mesh.Version()}
 	if mesh.Dirty {
 		caster.meshVersion++
 	}
@@ -129,9 +129,11 @@ func (seabed *seabedPlanner) castersChanged(casters []Command) bool {
 	return false
 }
 
-// fittedCaster is a caster the seabed map was fitted to, and its world box then.
+// fittedCaster is a caster the seabed map was fitted to, where its node put it, and its world
+// box then. A node's transform carries no mark, so the world matrix itself is kept.
 type fittedCaster struct {
 	casterVersion
+	world  graphics.Matrix
 	bounds box
 }
 
@@ -140,7 +142,18 @@ type fittedCaster struct {
 func (fitted fittedCaster) holds(command Command) bool {
 	instances := command.Node.Instances
 	pending := command.Node.Mesh.Dirty || (instances != nil && instances.Dirty)
-	return !pending && fitted.casterVersion == versionOf(command)
+	return !pending && fitted.casterVersion == versionOf(command) && sameBits(fitted.world, command.World)
+}
+
+// sameBits tells whether two matrices hold the same numbers, bit for bit: a NaN, never equal to
+// itself under ==, is the same NaN it was, and must not fit the map again every frame.
+func sameBits(first, second graphics.Matrix) bool {
+	for index := range first {
+		if math.Float32bits(first[index]) != math.Float32bits(second[index]) {
+			return false
+		}
+	}
+	return true
 }
 
 // refit keeps the casters the map is fitted to, in the seabed's own list, and returns the box
@@ -152,7 +165,7 @@ func (seabed *seabedPlanner) refit(casters []Command, boxes *meshBoxes) box {
 	fitted, result := seabed.fitted[:0], emptyBox()
 	for index, command := range casters {
 		// read before the append below writes this index
-		caster := fittedCaster{casterVersion: versionOf(command)}
+		caster := fittedCaster{casterVersion: versionOf(command), world: command.World}
 		if index < len(previous) && previous[index].holds(command) {
 			caster.bounds = previous[index].bounds
 		} else {
@@ -167,16 +180,30 @@ func (seabed *seabedPlanner) refit(casters []Command, boxes *meshBoxes) box {
 }
 
 // casterBounds returns the world box of one command's mesh: of every instance, when it has them.
+// A place that is not finite (a NaN in a transform) is left out, as scene.Bounds leaves out such
+// vertices: the map is fitted to the rest instead of to NaN.
 func casterBounds(command Command, boxes *meshBoxes) box {
 	meshBounds := boxes.of(command.Node.Mesh)
 	if command.Node.Instances == nil {
-		return meshBounds.transformed(command.World, 1)
+		return finiteOrEmpty(meshBounds.transformed(command.World, 1))
 	}
 	result := emptyBox()
 	for _, transform := range command.Node.Instances.Transforms {
-		result.merge(meshBounds.transformed(command.World.Multiply(transform), 1))
+		result.merge(finiteOrEmpty(meshBounds.transformed(command.World.Multiply(transform), 1)))
 	}
 	return result
+}
+
+// finiteOrEmpty returns a box, or an empty one when a corner of it is not a finite number.
+func finiteOrEmpty(bounds box) box {
+	for axis := 0; axis < 3; axis++ {
+		for _, value := range [2]float32{bounds.minimum[axis], bounds.maximum[axis]} {
+			if math.IsNaN(float64(value)) || math.IsInf(float64(value), 0) {
+				return emptyBox()
+			}
+		}
+	}
+	return bounds
 }
 
 // seabedMarginShare is the room left around the casters, as a share of their widest side.

@@ -79,3 +79,14 @@ func TestCastersWithNoFiniteVertexLeaveNoSeabed(test *testing.T) {
 		test.Errorf("casters of no finite vertex give a seabed available %v, of region %v", plan.Available, plan.Region.ViewProjection)
 	}
 }
+
+// A caster whose transform holds a NaN is left out of the seabed region, which the other casters
+// frame in numbers.
+func TestACasterPlacedAtNotANumberIsLeftOutOfTheSeabedRegion(test *testing.T) {
+	world, lens := seabedWorld()
+	world.Nodes[1].Transform[12] = float32(math.NaN())
+	plan := NewPlanner(MergingStore{}).Plan(world, lens, 400, 240, ShadowSettings{}).Seabed
+	if !plan.Available || hasNotANumber(plan.Region.ViewProjection) {
+		test.Errorf("the seabed is available %v, with region %v", plan.Available, plan.Region.ViewProjection)
+	}
+}
