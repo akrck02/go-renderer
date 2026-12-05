@@ -93,9 +93,7 @@ func (renderer *overlayRenderer) drawQuads(quads []overlay.Quad, width, height i
 	}
 	renderer.uploadAtlas()
 	renderer.uploadPictures()
-	if len(quads) > 0 {
-		renderer.fillVertices(quads)
-	}
+	renderer.fillVertices(quads)
 	if len(lightings) > 0 && !renderer.prepareLights() {
 		lightings = nil // no lights on this machine: the frame is drawn unlit
 	}
@@ -130,17 +128,14 @@ func (renderer *overlayRenderer) prepareLights() bool {
 		lights, err := newLightLayer()
 		if err != nil {
 			renderer.painter.Report("2D lights unavailable: " + err.Error())
-			renderer.lights = &lightLayer{} // a layer with no program: not tried again
-			return false
+			lights = &lightLayer{} // a layer with no program: not tried again
 		}
 		renderer.lights = lights
 	}
 	if renderer.lights.addProgram == nil {
 		return false
 	}
-	if lights := renderer.painter.Lights(); len(lights) > 0 {
-		renderer.lights.fillVertices(lights)
-	}
+	renderer.lights.fillVertices(renderer.painter.Lights())
 	return true
 }
 

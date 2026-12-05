@@ -48,9 +48,6 @@ func newLightLayer(functions Functions) (*lightLayer, error) {
 // fillVertices turns every light of the frame into two triangles, for the lightings to draw in turn.
 func (layer *lightLayer) fillVertices(lights []overlay.LightQuad) {
 	layer.vertices = overlay.AppendLightVertices(layer.vertices[:0], lights)
-	if len(layer.vertices) == 0 {
-		return
-	}
 	layer.functions.BindBuffer(ArrayBuffer, layer.vertexBuffer)
 	layer.functions.SetBufferData(ArrayBuffer, floatBytes(layer.vertices), StreamDraw)
 }
