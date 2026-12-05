@@ -26,16 +26,22 @@ const (
 	padButtonCount
 )
 
-// SetPadButton records a game pad's button as held or let go; going down presses it this frame.
+// SetPadButton records a game pad's button as held or let go; going down presses it this frame,
+// and going up releases it.
 func (feed Feed) SetPadButton(button PadButton, isDown bool) {
 	state := feed.state
 	if button < 0 || button >= padButtonCount {
 		return
 	}
-	if isDown && !state.padHeld[button] {
-		state.padNow[button] |= pressed
+	if isDown == state.padHeld[button] {
+		return
 	}
 	state.padHeld[button] = isDown
+	if isDown {
+		state.padNow[button] |= pressed
+		return
+	}
+	state.padNow[button] |= released // not read by the pad's own queries, but HasInput counts it
 }
 
 // PadDown tells whether a game pad's button is held.

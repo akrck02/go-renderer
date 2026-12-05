@@ -12,7 +12,8 @@ type Feed struct {
 func (state *State) Feed() Feed { return Feed{state: state} }
 
 // SetStick sets a game pad's main stick (a console's circle pad, a pad's left stick), from -1 to
-// 1 each way, right and up positive.
+// 1 each way, right and up positive, and exactly 0 inside the backend's dead zone: AnyHeld counts
+// any other value as the stick held.
 func (feed Feed) SetStick(x, y float64) { feed.state.stickX, feed.state.stickY = x, y }
 
 // SetRightStick sets a game pad's second stick (a New 3DS's C-stick, a pad's right one).

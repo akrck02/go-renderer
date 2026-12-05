@@ -74,7 +74,7 @@ type Feed struct {
 | `func (feed Feed) BackUnanswered() bool` | BackUnanswered tells whether the last step had a back that nobody took, once, for the backend to leave the program. |
 | `func (feed Feed) ClearTouches()` | ClearTouches takes every finger off, when the system takes a gesture over (called by the backend). |
 | `func (feed Feed) EndFrame()` | EndFrame clears per-frame movement, presses, typed characters and claims; the backend calls it after each update step. |
-| `func (feed Feed) HasInput() bool` | HasInput tells whether anything arrived during this step: keys, characters, buttons, pointer movement or scrolling. |
+| `func (feed Feed) HasInput() bool` | HasInput tells whether anything arrived during this step: keys, characters, mouse or pad buttons, pointer movement or scrolling. |
 | `func (feed Feed) LiftTouch(finger int64)` | LiftTouch takes a finger off the screen (called by the backend). |
 | `func (feed Feed) MoveCursor(x, y float64)` | MoveCursor records a new cursor position (called by the backend). |
 | `func (feed Feed) PointerLeaves()` | PointerLeaves takes the pointer off the window once this frame ends: a finger lifted from a touch screen leaves nothing under it, so no control stays lit as if a mouse rested on it. |
@@ -82,10 +82,10 @@ type Feed struct {
 | `func (feed Feed) RepeatKey(key Key)` | RepeatKey records that the system repeated a held key (called by the backend). |
 | `func (feed Feed) SetButton(button MouseButton, isDown bool)` | SetButton records a mouse button transition (called by the backend). |
 | `func (feed Feed) SetKey(key Key, isDown bool)` | SetKey records a key transition (called by the backend). |
-| `func (feed Feed) SetPadButton(button PadButton, isDown bool)` | SetPadButton records a game pad's button as held or let go; going down presses it this frame. |
+| `func (feed Feed) SetPadButton(button PadButton, isDown bool)` | SetPadButton records a game pad's button as held or let go; going down presses it this frame, and going up releases it. |
 | `func (feed Feed) SetPadLayout(layout PadLayout)` | SetPadLayout records the layout of the pad being read; the backend sets it when a pad connects. |
 | `func (feed Feed) SetRightStick(x, y float64)` | SetRightStick sets a game pad's second stick (a New 3DS's C-stick, a pad's right one). |
-| `func (feed Feed) SetStick(x, y float64)` | SetStick sets a game pad's main stick (a console's circle pad, a pad's left stick), from -1 to 1 each way, right and up positive. |
+| `func (feed Feed) SetStick(x, y float64)` | SetStick sets a game pad's main stick (a console's circle pad, a pad's left stick), from -1 to 1 each way, right and up positive, and exactly 0 inside the backend's dead zone: AnyHeld counts any other value as the stick held. |
 | `func (feed Feed) SetTouch(finger int64, x, y float64)` | SetTouch puts a finger down, or moves it (called by the backend). |
 | `func (feed Feed) TakeFrameRequest() (time.Duration, bool)` | TakeFrameRequest returns how long until the frame asked for with RequestFrame (0 when it is due) and forgets the request; false when none was made (called by the backend). |
 
@@ -294,7 +294,7 @@ type State struct {
 | Function or method | |
 |---|---|
 | `func NewState() *State` | NewState returns an empty input state. |
-| `func (state *State) AnyHeld() bool` | AnyHeld tells whether a key or a mouse button is being held down: a program that draws on demand keeps drawing while one is, since holding a key (walking forward) sends no events. |
+| `func (state *State) AnyHeld() bool` | AnyHeld tells whether a key, a mouse or pad button is being held down, or a stick pushed away from the middle: a program that draws on demand keeps drawing while one is, since holding a key (walking forward) sends no events. |
 | `func (state *State) Button(button MouseButton) bool` | Button reports whether a mouse button is held. |
 | `func (state *State) ButtonPressed(button MouseButton) bool` | ButtonPressed reports whether a mouse button went down during this step. |
 | `func (state *State) ButtonReleased(button MouseButton) bool` | ButtonReleased reports whether a mouse button went up during this step. |

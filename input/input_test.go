@@ -237,6 +237,49 @@ func TestAnyEventCountsAsInput(test *testing.T) {
 	}
 }
 
+// A program that draws on demand asks HasInput whether a step needs a frame: a pad button going
+// down or up is input as much as a key is.
+func TestAPadButtonCountsAsInput(test *testing.T) {
+	state := NewState()
+	state.Feed().SetPadButton(PadA, true)
+	if !state.Feed().HasInput() {
+		test.Fatal("a pad button went down")
+	}
+	state.Feed().EndFrame()
+	if state.Feed().HasInput() {
+		test.Fatal("a pad button held from before is not new input")
+	}
+	state.Feed().SetPadButton(PadA, false)
+	if !state.Feed().HasInput() {
+		test.Fatal("a pad button went up")
+	}
+}
+
+// Holding a pad button or a stick sends no events, as holding a key does not: AnyHeld keeps a
+// program that draws on demand drawing while one is held.
+func TestAnyHeldFollowsThePad(test *testing.T) {
+	state := NewState()
+	state.Feed().SetPadButton(PadA, true)
+	state.Feed().EndFrame()
+	if !state.AnyHeld() {
+		test.Error("a pad button held down counts")
+	}
+	state.Feed().SetPadButton(PadA, false)
+	state.Feed().SetStick(0.5, 0)
+	if !state.AnyHeld() {
+		test.Error("a stick pushed away from the middle counts")
+	}
+	state.Feed().SetStick(0, 0)
+	state.Feed().SetRightStick(0, -1)
+	if !state.AnyHeld() {
+		test.Error("the second stick counts too")
+	}
+	state.Feed().SetRightStick(0, 0)
+	if state.AnyHeld() {
+		test.Error("nothing is held once the pad is let go")
+	}
+}
+
 func TestAnyHeldFollowsKeysAndButtons(test *testing.T) {
 	state := NewState()
 	if state.AnyHeld() {

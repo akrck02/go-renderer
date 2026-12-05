@@ -511,19 +511,22 @@ func (feed Feed) TakeFrameRequest() (time.Duration, bool) {
 	return delay, true
 }
 
-// HasInput tells whether anything arrived during this step: keys, characters, buttons, pointer
-// movement or scrolling.
+// HasInput tells whether anything arrived during this step: keys, characters, mouse or pad
+// buttons, pointer movement or scrolling.
 func (feed Feed) HasInput() bool {
 	state := feed.state
 	return state.keysNow != [keyCount]stepEvents{} || len(state.characters) > 0 ||
-		state.buttonsNow != [mouseButtonCount]stepEvents{} ||
+		state.buttonsNow != [mouseButtonCount]stepEvents{} || state.padNow != [padButtonCount]stepEvents{} ||
 		state.CursorDeltaX != 0 || state.CursorDeltaY != 0 || state.ScrollDelta != 0 || state.ScrollDeltaX != 0
 }
 
-// AnyHeld tells whether a key or a mouse button is being held down: a program that draws on demand
-// keeps drawing while one is, since holding a key (walking forward) sends no events.
+// AnyHeld tells whether a key, a mouse or pad button is being held down, or a stick pushed away
+// from the middle: a program that draws on demand keeps drawing while one is, since holding a key
+// (walking forward) sends no events.
 func (state *State) AnyHeld() bool {
-	return state.keysHeld != [keyCount]bool{} || state.buttonsHeld != [mouseButtonCount]bool{}
+	return state.keysHeld != [keyCount]bool{} || state.buttonsHeld != [mouseButtonCount]bool{} ||
+		state.padHeld != [padButtonCount]bool{} ||
+		state.stickX != 0 || state.stickY != 0 || state.rightStickX != 0 || state.rightStickY != 0
 }
 
 // EndFrame clears per-frame movement, presses, typed characters and claims; the backend calls it
