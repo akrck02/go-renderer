@@ -1,6 +1,7 @@
 package sceneplan
 
 import (
+	"math"
 	"testing"
 
 	"github.com/akrck02/go-renderer/camera"
@@ -67,5 +68,20 @@ func TestACasterMovedByItsNodeRedrawsTheSeabed(test *testing.T) {
 	after := planner.Plan(world, lens, 400, 240, ShadowSettings{}).Seabed
 	if !after.Redraw || after.Region == before.Region {
 		test.Errorf("with a caster moved the seabed is redrawn %v, around the same region %v", after.Redraw, after.Region == before.Region)
+	}
+}
+
+// Hunter q, round 59: the world matrix kept for each caster (cf231c3).
+
+// A caster whose node's transform holds a NaN redraws the seabed map once, not every frame: the
+// world matrices are compared with ==, and NaN is never equal to itself.
+func TestACasterWithANotANumberInItsTransformRedrawsTheSeabedOnce(test *testing.T) {
+	test.Skip("hunter: a NaN in a caster's world matrix never equals itself, so the seabed map is fitted and drawn again every frame (severity 1, regression cf231c3)")
+	world, lens := seabedWorld()
+	world.Nodes[1].Transform[0] = float32(math.NaN())
+	planner := NewPlanner(MergingStore{})
+	planner.Plan(world, lens, 400, 240, ShadowSettings{})
+	if plan := planner.Plan(world, lens, 400, 240, ShadowSettings{}).Seabed; plan.Redraw {
+		test.Error("the seabed map is drawn again with nothing changed")
 	}
 }
