@@ -64,7 +64,6 @@ func fakePage(test *testing.T) js.Value {
 // CSS size and the page zoomed), a content-box ResizeObserver is not called, so the buffer keeps
 // the old density: the frame is drawn at half the pixels and stretched, blurred.
 func TestTheDrawingBufferFollowsTheScreensDensity(test *testing.T) {
-	test.Skip("hunter: a density change without a CSS size change leaves the drawing buffer at the old density (severity 2)")
 	element := fakePage(test)
 	canvas, state := &Canvas{element: element, changed: func() {}}, input.NewState()
 	canvas.Attach(state)

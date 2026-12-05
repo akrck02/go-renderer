@@ -8,6 +8,7 @@ package browser
 
 import (
 	"math"
+	"strconv"
 	"syscall/js"
 
 	"github.com/akrck02/go-renderer/failure"
@@ -71,6 +72,7 @@ func (canvas *Canvas) Attach(state *input.State) {
 	canvas.listen(js.Global().Get("document"), "fullscreenchange", canvas.fullscreenChanged)
 	canvas.listen(js.Global(), "gamepadconnected", canvas.padConnected)
 	canvas.observeSize()
+	canvas.watchDensity()
 }
 
 // listen adds an event listener that cannot be passive, so it may stop the page's own reaction
@@ -229,6 +231,32 @@ func (canvas *Canvas) observeSize() {
 	canvas.detaches = append(canvas.detaches, func() {
 		observer.Call("disconnect")
 		resized.Release()
+	})
+}
+
+// watchDensity keeps the drawing buffer at the screen's density when only the density changes (the
+// window dragged to a denser screen, a canvas of a fixed CSS size and the page zoomed): the
+// ResizeObserver is not called then. A media query matches the density of the moment, so each
+// change asks a new one for the next.
+func (canvas *Canvas) watchDensity() {
+	var query js.Value
+	var densityChanged js.Func
+	watch := func() {
+		density := js.Global().Get("devicePixelRatio").Float()
+		query = js.Global().Call("matchMedia", "(resolution: "+strconv.FormatFloat(density, 'g', -1, 64)+"dppx)")
+		query.Call("addEventListener", "change", densityChanged)
+	}
+	densityChanged = js.FuncOf(func(js.Value, []js.Value) any {
+		query.Call("removeEventListener", "change", densityChanged)
+		watch()
+		canvas.updateSize()
+		canvas.changed()
+		return nil
+	})
+	watch()
+	canvas.detaches = append(canvas.detaches, func() {
+		query.Call("removeEventListener", "change", densityChanged)
+		densityChanged.Release()
 	})
 }
 
