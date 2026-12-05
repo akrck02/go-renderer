@@ -256,13 +256,7 @@ func (renderer *SceneRenderer) DrawStereo(world *scene.Scene, camera camera.Lens
 
 // PaintStereo is DrawStereo inside a frame begun with BeginFrame.
 func (renderer *SceneRenderer) PaintStereo(world *scene.Scene, camera camera.Lens, separation, focalDistance float32) {
-	renderer.nextFrame()
-	planStart := time.Now()
-	frame := renderer.planner.Plan(world, camera, ScreenWidth, ScreenHeight, sceneplan.ShadowSettings{})
-	renderer.planTime = time.Since(planStart)
-	renderer.frame = frame
-	renderer.shading = shadingFor(world.Environment, frame.Light, camera)
-	renderer.light = lightKeyOf(renderer.shading)
+	frame := renderer.planFrame(world, camera, ScreenWidth, ScreenHeight)
 	clear := screenColour(frame.Light.Horizon)
 	stereo := false
 	if separation > 0 && focalDistance > 0 {
@@ -284,16 +278,23 @@ func (renderer *SceneRenderer) PaintStereo(world *scene.Scene, camera camera.Len
 // PaintOn draws a frame of the scene on either screen, in one picture, inside a frame begun with
 // BeginFrame: on the bottom one, the scene can be touched.
 func (renderer *SceneRenderer) PaintOn(surface Surface, world *scene.Scene, camera camera.Lens) {
-	renderer.nextFrame()
 	width, height := surface.size()
+	frame := renderer.planFrame(world, camera, width, height)
+	surface.clear(screenColour(frame.Light.Horizon))
+	renderer.drawEye(GPUViewProjection(frame.Matrices.ViewProjection), frame)
+}
+
+// planFrame starts a frame: it lets go of what is no longer drawn, plans the frame for a picture
+// of this size, timing it, and works out its shading.
+func (renderer *SceneRenderer) planFrame(world *scene.Scene, camera camera.Lens, width, height int) sceneplan.Frame {
+	renderer.nextFrame()
 	planStart := time.Now()
 	frame := renderer.planner.Plan(world, camera, width, height, sceneplan.ShadowSettings{})
 	renderer.planTime = time.Since(planStart)
 	renderer.frame = frame
 	renderer.shading = shadingFor(world.Environment, frame.Light, camera)
 	renderer.light = lightKeyOf(renderer.shading)
-	surface.clear(screenColour(frame.Light.Horizon))
-	renderer.drawEye(GPUViewProjection(frame.Matrices.ViewProjection), frame)
+	return frame
 }
 
 // drawEye draws the planned frame with one view-projection.

@@ -36,7 +36,7 @@ func shadingFor(environment scene.Environment, light scene.Daylight, camera came
 		sunColour:     light.LightColor,
 		ambientGround: scaled(light.GroundLight, ambient),
 		ambientSpan:   scaled(difference(light.SkyLight, light.GroundLight), ambient),
-		waterLight:    sum(scaled(light.SkyLight, ambient), scaled(light.LightColor, float32(math.Max(float64(sunDirection[1]), 0)))),
+		waterLight:    scaled(light.SkyLight, ambient).Add(scaled(light.LightColor, float32(math.Max(float64(sunDirection[1]), 0)))),
 		skyReflection: scaled(light.SkyLight, light.Brightness),
 		fogColour:     light.Fog,
 		settings:      graphics.Vector{verticalScale, 1 / verticalScale, 0, light.Brightness},
@@ -101,8 +101,4 @@ func scaled(vector graphics.Vector, factor float32) graphics.Vector {
 
 func difference(first, second graphics.Vector) graphics.Vector {
 	return graphics.Vector{first[0] - second[0], first[1] - second[1], first[2] - second[2], first[3] - second[3]}
-}
-
-func sum(first, second graphics.Vector) graphics.Vector {
-	return graphics.Vector{first[0] + second[0], first[1] + second[1], first[2] + second[2], first[3] + second[3]}
 }
