@@ -67,21 +67,34 @@ type instancedDetail struct {
 	selections [passCount]*instanceSelection
 	// the cells' boxes in world units, for the world matrix and vertical scale they were made for:
 	// the same every frame unless the node moves or the relief's exaggeration changes
-	worldCells        []box
-	worldCellsFor     graphics.Matrix
-	worldCellsScale   float32
-	worldCellsLargest []float32
+	worldCells      []worldCell
+	worldCellsFor   graphics.Matrix
+	worldCellsScale float32
+}
+
+// worldCell is a grid cell in world units: its box, grown a little as the instances sway, and the
+// size of its largest instance, which chooses its level of detail.
+type worldCell struct {
+	bounds  box
+	largest float32
 }
 
 // instanceSelection holds the visible cells of one pass, grouped by level of detail, and one batch
-// per level. Batches are filled again only when the chosen cells change.
+// per level. Batches are filled again only when their cells change. The batches are a slice of
+// their own because the backends draw them as they are.
 type instanceSelection struct {
-	cellsByLevel [][]int
-	chosen       [][]int
-	batches      []Batch
-	staging      []float32
-	cellOffsets  []map[int]int // per level: where each chosen cell starts in the batch (in instances)
-	stale        bool          // the batches hold another grid's instances: every level is filled again
+	levels  []levelCells
+	batches []Batch
+	staging []float32
+	stale   bool // the batches hold another grid's instances: every level is filled again
+}
+
+// levelCells are one level of detail's cells in a pass: those visible at that level this frame,
+// those its batch was last filled with, and where each of those starts in the batch.
+type levelCells struct {
+	visible []int
+	inBatch []int
+	offsets map[int]int // in instances
 }
 
 // MeshToDraw returns the version of a single (not instanced) mesh to draw from a viewpoint, at the
@@ -158,15 +171,15 @@ func (detail *instancedDetail) applyChanges(store BatchStore, instances *scene.I
 // the pass chooses again, no instance is rewritten into them, and then every level is filled again.
 func (selection *instanceSelection) forgetCells() {
 	selection.stale = true
-	for level := range selection.cellOffsets {
-		selection.cellOffsets[level] = nil
+	for level := range selection.levels {
+		selection.levels[level].offsets = nil
 	}
 }
 
 // rewriteInstance rewrites one instance in the batch of the level that holds its cell, if any.
 func (selection *instanceSelection) rewriteInstance(store BatchStore, grid *instanceGrid, instance, cell int) {
-	for level, offsets := range selection.cellOffsets {
-		start, chosen := offsets[cell]
+	for level, cells := range selection.levels {
+		start, chosen := cells.offsets[cell]
 		batch := selection.batches[level]
 		if !chosen || batch.Handle == nil {
 			continue
@@ -181,65 +194,62 @@ func (selection *instanceSelection) rewriteInstance(store BatchStore, grid *inst
 func (selection *instanceSelection) choose(store BatchStore, detail *instancedDetail, world graphics.Matrix, verticalScale float32, view Viewpoint) {
 	levels := detail.mesh.LevelCount()
 	selection.resetLevels(levels)
-	worldCells, largest := detail.cellsInWorld(world, verticalScale)
-	for index, cellBounds := range worldCells {
-		if !view.volume.containsBox(cellBounds) {
+	for index, cell := range detail.cellsInWorld(world, verticalScale) {
+		if !view.volume.containsBox(cell.bounds) {
 			continue
 		}
-		apparent := view.apparentSize(largest[index], cellBounds.distanceTo(view.eye))
+		apparent := view.apparentSize(cell.largest, cell.bounds.distanceTo(view.eye))
 		level := coarserLevel(detail.mesh, detail.mesh.LevelForScreenSize(apparent), view.levelBias)
-		selection.cellsByLevel[level] = append(selection.cellsByLevel[level], index)
+		selection.levels[level].visible = append(selection.levels[level].visible, index)
 	}
 	for level := 0; level < levels; level++ {
-		if selection.stale || !slices.Equal(selection.cellsByLevel[level], selection.chosen[level]) || selection.batches[level].Handle == nil {
+		cells := selection.levels[level]
+		if selection.stale || !slices.Equal(cells.visible, cells.inBatch) || selection.batches[level].Handle == nil {
 			selection.fill(store, detail, level)
 		}
 	}
 	selection.stale = false
 }
 
-// cellsInWorld are the cells' boxes in world units (grown a little, as the instances sway) and the
-// size of their largest instance, made again only when the node moves or the exaggeration changes.
-func (detail *instancedDetail) cellsInWorld(world graphics.Matrix, verticalScale float32) ([]box, []float32) {
+// cellsInWorld are the grid's cells in world units, made again only when the node moves or the
+// exaggeration changes.
+func (detail *instancedDetail) cellsInWorld(world graphics.Matrix, verticalScale float32) []worldCell {
 	if detail.worldCells != nil && detail.worldCellsFor == world && detail.worldCellsScale == verticalScale {
-		return detail.worldCells, detail.worldCellsLargest
+		return detail.worldCells
 	}
 	worldScale := largestScale(world)
-	detail.worldCells = make([]box, len(detail.grid.cells))
-	detail.worldCellsLargest = make([]float32, len(detail.grid.cells))
+	detail.worldCells = make([]worldCell, len(detail.grid.cells))
 	for index, cell := range detail.grid.cells {
-		detail.worldCells[index] = cell.bounds.transformed(world, verticalScale).grown(cell.largest * worldScale * 0.05)
-		detail.worldCellsLargest[index] = cell.largest * worldScale
+		largest := cell.largest * worldScale
+		detail.worldCells[index] = worldCell{bounds: cell.bounds.transformed(world, verticalScale).grown(largest * 0.05), largest: largest}
 	}
 	detail.worldCellsFor, detail.worldCellsScale = world, verticalScale
-	return detail.worldCells, detail.worldCellsLargest
+	return detail.worldCells
 }
 
 // resetLevels empties this frame's lists, keeping the previous choice to compare with. When the
 // number of levels changes, the batches keep their handles and are all filled again.
 func (selection *instanceSelection) resetLevels(levels int) {
-	if len(selection.cellsByLevel) != levels {
+	if len(selection.levels) != levels {
 		batches := make([]Batch, levels)
 		copy(batches, selection.batches)
-		selection.cellsByLevel = make([][]int, levels)
-		selection.chosen = make([][]int, levels)
+		selection.levels = make([]levelCells, levels)
 		selection.batches = batches
-		selection.cellOffsets = make([]map[int]int, levels)
 		selection.stale = true
 	}
-	for level := range selection.cellsByLevel {
-		selection.cellsByLevel[level] = selection.cellsByLevel[level][:0]
+	for level := range selection.levels {
+		selection.levels[level].visible = selection.levels[level].visible[:0]
 	}
 }
 
 // fill copies the instances of the chosen cells of a level into its batch.
 func (selection *instanceSelection) fill(store BatchStore, detail *instancedDetail, level int) {
-	cells := selection.cellsByLevel[level]
-	selection.chosen[level] = append(selection.chosen[level][:0], cells...)
+	cells := &selection.levels[level]
+	cells.inBatch = append(cells.inBatch[:0], cells.visible...)
 	selection.staging = selection.staging[:0]
-	offsets := make(map[int]int, len(cells))
-	selection.cellOffsets[level] = offsets
-	for _, index := range cells {
+	offsets := make(map[int]int, len(cells.visible))
+	cells.offsets = offsets
+	for _, index := range cells.visible {
 		cell := detail.grid.cells[index]
 		offsets[index] = len(selection.staging) / FloatsPerInstance
 		selection.staging = append(selection.staging, detail.grid.packed[cell.first*FloatsPerInstance:(cell.first+cell.count)*FloatsPerInstance]...)
