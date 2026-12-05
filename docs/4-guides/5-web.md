@@ -1,6 +1,6 @@
 # 🌐 In a web browser
 
-**Status:** a first step (October 2026). The sample island and its labels draw in a browser
+**Status:** a first step. The sample island and its labels draw in a browser
 through WebGL2, and Go UI interfaces run there too (see Go UI's `docs/web.md`). The desktop is
 unchanged. What is still missing is listed at the end.
 
@@ -29,7 +29,7 @@ cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" cmd/web-emoji/
 python3 -m http.server -d cmd/web-emoji 8080      # then open http://localhost:8080
 ```
 
-| Before: each emoji was a question mark | Now: drawn by the browser |
+| Without the browser's help: question marks | Drawn by the browser |
 |---|---|
 | <img alt="Three labels whose emoji are all question marks" src="../images/browser-emoji-before.png" width="400"> | <img alt="The same three labels with a wave, a smiling face, a rocket, a red heart, a thumb up and a check mark in colour" src="../images/browser-emoji-after.png" width="400"> |
 
@@ -63,7 +63,7 @@ not use GLFW, and **a renderer** that speaks WebGL2.
 ### `gles`: renderers written once for OpenGL ES
 
 Browsers draw with WebGL2 (OpenGL ES 3.0) and Android phones with OpenGL ES. So the renderers are
-written once, in package `gles`, against a small interface, `gles.Functions`: about forty calls
+written once, in package `gles`, against a small interface, `gles.Functions`: about fifty calls
 to make shaders, buffers and textures and to draw. Each platform implements it:
 
 | Platform | Implementation |
@@ -79,24 +79,20 @@ translucent water and, over everything, the overlay. What a frame draws is still
 `internal/sceneplan`, so culling and levels of detail work as on the desktop.
 
 They use **only what OpenGL ES 2.0 has** (plus 32-bit indices, which every current phone has),
-because the first Android step went through `golang.org/x/mobile/gl`, which knows no newer
-function, and some phones may still give only that; WebGL2 accepts all of it. So the shaders are GLSL ES 1.00, there are no vertex array
-objects (each draw describes its vertices, a handful of calls), the atlas is a `LUMINANCE`
-texture, and the normal matrix is worked out on the processor (GLSL ES 1.00 has no `inverse`).
+so the same code runs on any phone and in WebGL2. So the shaders are GLSL ES 1.00, there are no
+vertex array objects (each draw describes its vertices, a handful of calls), the atlas is a
+`LUMINANCE` texture, and the normal matrix is worked out on the processor (GLSL ES 1.00 has no
+`inverse`).
 
-Each rectangle of the overlay is six vertices, and OpenGL ES 2 cannot draw instances either. A
-call per instance was the first try, and it was far too slow on a phone: the sample island's
-forest made about a thousand draw calls, eight thousand calls through the bindings, and a frame
-took half a second on the emulator. Now each batch of instances the planner hands over (a level
-of detail of a group of cells) becomes **one mesh on the processor**, every copy placed and
-tinted, made again only when the batch changes; the island is 16 draw calls a frame. True
-instancing, which WebGL2 and OpenGL ES 3 have, would save the memory of the copies, as a later
-step behind the same interface.
+OpenGL ES 2 cannot draw instances either, and a draw call per instance is far too slow on a phone
+(the sample island's forest alone would be about a thousand). So each batch of instances the
+planner hands over (a level of detail of a group of cells) becomes **one mesh on the processor**,
+every copy placed and tinted, made again only when the batch changes. True instancing, which
+WebGL2 and OpenGL ES 3 have, would save the memory of the copies, behind the same interface.
 
-Each call is costly too: a browser crosses into JavaScript at each, and x/mobile's bindings crossed
-to their own thread every three calls (Go Renderer's own `android` package calls OpenGL ES directly). So a program remembers what each uniform holds and sends
-only values that changed, and the vertex attributes are switched on once. On a phone dragging the
-island, a frame went from about 12.5 to 8.7 ms.
+Each call is costly too: a browser crosses into JavaScript at each. So a renderer remembers what
+each uniform holds and sends only values that changed, and switches the vertex attributes on
+once.
 
 ### `browser`: the canvas as a window
 
@@ -111,11 +107,10 @@ island, a frame went from about 12.5 to 8.7 ms.
 - **Clipboard.** Copied text is kept by the page and offered to the system clipboard; pasting takes
   what the browser's paste event brings. Reading the system clipboard at any other time needs a
   permission, so it is not done.
-- **The loop.** `browser.Run` is `windowloop.Run`'s twin: the same fixed-step clock (now in
-  `frameloop`, shared by both), the same drawing on demand. It asks for an animation frame only
+- **The loop.** `browser.Run` is `windowloop.Run`'s twin: the same fixed-step clock
+  (`frameloop`, shared by both), the same drawing on demand. It asks for an animation frame only
   when something happens (an event, a size change, `RequestFrame`, `browser.Wake`), so a page left
-  alone does nothing at all: measured, no frames in two seconds of idling, and two after moving
-  the pointer once (the frame and its follow-up).
+  alone draws no frames at all.
 - **Inside a page's own application.** A program can be one screen of a larger web application,
   drawing in a canvas the page gives it (`Options.Canvas` in Go UI). When the page takes that screen
   away, it asks the program to stop (`browser.Stop`): `Run` returns after one more frame, and every
@@ -132,7 +127,7 @@ island, a frame went from about 12.5 to 8.7 ms.
 | TinyGo | Much smaller files | Partial support for reflection and `go:embed`, which the fonts and the glTF loader use; a second compiler to keep working | Not now |
 | Software rendering to a 2D canvas | No GPU needed | Far too slow for the scene | No |
 
-**Size.** The island is a 5.4 MB `.wasm` file, about 1.8 MB compressed with gzip, which web
+**Size.** The island is a 7.5 MB `.wasm` file, about 2.3 MB compressed with gzip, which web
 servers usually do on the fly. The fonts and icons are inside it, so the page loads nothing else.
 
 ## Testing
@@ -153,7 +148,8 @@ servers usually do on the fly. The fonts and icons are inside it, so the page lo
   wind and snow (textures are drawn already, as on the desktop). It is a translation of the desktop shaders to GLSL ES, a larger piece of
   work.
 - True instanced drawing, so that very large forests do not cost a copy of each mesh.
-- Loading `.glb` files in the page (`fetch`, then `loaders` on the bytes).
+- Fetching a `.glb` from the page: `loaders.ReadScene` reads its bytes, but `browser` has no
+  `fetch` for them yet, so a program brings its own (`syscall/js`) or embeds the file.
 - Locking the pointer for the walking camera, the on-screen keyboard, and the system clipboard
   at any time.
 - WebGPU, and smaller files with TinyGo.
