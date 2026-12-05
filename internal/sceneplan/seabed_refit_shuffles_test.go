@@ -48,9 +48,10 @@ func TestTheSeabedKeptFrameToFrameIsFittedAsAFreshOne(test *testing.T) {
 
 // Hunter q, round 62: the one-pass seabed list (04e378e) after many frames of churn.
 
-// Frame after frame of casters coming, going, moving, swapping and changing their meshes, the map
-// a planner keeps is fitted where a fresh planner fits it, and redrawn whenever that moved: no box
-// kept from an earlier frame outlives the caster it measured.
+// Frame after frame of casters coming, going (a dozen at a time ahead of the rest, where 22f39c4
+// looks for each among the next eight: round 64), moving, swapping, changing their meshes or their
+// nodes taking another, the map a planner keeps is fitted where a fresh planner fits it, and
+// redrawn whenever that moved: no box kept from an earlier frame outlives the caster it measured.
 func TestTheSeabedKeptThroughManyFramesOfChurnIsFittedAsAFreshOne(test *testing.T) {
 	const frames = 400
 	world, lens := seabedWorld()
@@ -86,9 +87,21 @@ func churn(world *scene.Scene, random *rand.Rand) {
 		return matrix
 	}
 	nodes := world.Nodes
-	switch pick := random.IntN(6); {
+	switch pick := random.IntN(9); {
 	case pick == 0 || len(nodes) < 2:
 		world.Nodes = append(nodes, &scene.Node{Transform: place(), Mesh: litTriangle()})
+	case pick == 6: // a crowd comes in at the front, ahead of every caster
+		crowd := make([]*scene.Node, random.IntN(12)+1)
+		for index := range crowd {
+			crowd[index] = &scene.Node{Transform: place(), Mesh: litTriangle()}
+		}
+		world.Nodes = append(crowd, nodes...)
+	case pick == 7: // up to a dozen go at once, from the front
+		world.Nodes = nodes[min(random.IntN(12)+1, len(nodes)-1):]
+	case pick == 8: // a node is reused for another mesh
+		mesh := litTriangle()
+		mesh.Positions[0] = float32(random.IntN(2*reach) - reach)
+		nodes[random.IntN(len(nodes))].Mesh = mesh
 	case pick == 1:
 		index := random.IntN(len(nodes))
 		world.Nodes = append(nodes[:index:index], nodes[index+1:]...)
