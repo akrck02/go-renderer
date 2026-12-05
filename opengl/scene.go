@@ -7,6 +7,7 @@ import (
 	"github.com/go-gl/gl/v4.1-core/gl"
 
 	"github.com/akrck02/go-renderer/camera"
+	"github.com/akrck02/go-renderer/gles"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/opengl/overlay"
@@ -28,7 +29,8 @@ type SceneRenderer struct {
 	planner        *sceneplan.Planner
 	sceneProgram   *shaderProgram
 	sky            *skyRenderer
-	overlay        *overlayRenderer
+	overlay        *FlatRenderer // paints the overlay over the frame, as gles does on phones and in browsers
+	drawnInto      int32         // the framebuffer the overlay is drawn into: a field, as GL's pointer would make a local escape
 	shadow         *shadowMap
 	levelVariation *levelVariationTexture
 	seabed         *seabedMap
@@ -99,7 +101,7 @@ func NewSceneRenderer(fonts overlay.Fonts) (*SceneRenderer, error) {
 	}
 	renderer.levelVariation = newLevelVariationTexture()
 	renderer.textures = newTextureStore()
-	if renderer.overlay, err = newOverlayRenderer(fonts); err != nil {
+	if renderer.overlay, err = NewFlatRenderer(fonts); err != nil {
 		return nil, err
 	}
 	return renderer, nil
@@ -194,11 +196,14 @@ func (renderer *SceneRenderer) drawArea(world *scene.Scene, camera camera.Lens, 
 	renderer.recordStatistics(time.Since(started))
 }
 
-// DrawOverlay draws a scene's overlay (its labels, notices and drawing) over the whole framebuffer,
-// with the camera of the last DrawIn.
+// DrawOverlay draws a scene's overlay (its labels, notices and drawing) over the whole of the
+// current framebuffer, with the camera of the last DrawIn.
 func (renderer *SceneRenderer) DrawOverlay(world *scene.Scene, width, height int) {
-	gl.Viewport(0, 0, int32(width), int32(height))
-	renderer.measurePass("overlay", func() { renderer.overlay.draw(world, renderer.matrices, width, height, renderer.OverlayScale) })
+	gl.GetIntegerv(gl.DRAW_FRAMEBUFFER_BINDING, &renderer.drawnInto)
+	renderer.overlay.Target = gles.Framebuffer(renderer.drawnInto) // where the blur and the lights come back to
+	renderer.measurePass("overlay", func() {
+		renderer.overlay.DrawOverlay(world, renderer.matrices.ViewProjection, width, height, renderer.OverlayScale)
+	})
 }
 
 // measurePass runs a pass, timing it on the GPU when profiling.

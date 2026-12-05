@@ -9,7 +9,8 @@
 // shaders are GLSL ES 1.00, there are no vertex array objects (each draw describes its vertices)
 // and the atlas is a LUMINANCE texture.
 //
-// Desktop programs keep using the opengl and metal packages; nothing here replaces them.
+// On the desktop, the opengl package draws its overlay and its FlatRenderer through this package,
+// with an OpenGL 4.1 implementation of Functions; its 3D scene renderer is its own, as is metal's.
 package gles
 
 import "unsafe"

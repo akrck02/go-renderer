@@ -17,8 +17,9 @@ current phone has): every Android phone has it, and WebGL2 accepts it all.
 So the shaders are GLSL ES 1.00, there are no vertex array objects (each draw
 describes its vertices) and the atlas is a LUMINANCE texture.
 
-Desktop programs keep using the opengl and metal packages; nothing here replaces
-them.
+On the desktop, the opengl package draws its overlay and its FlatRenderer
+through this package, with an OpenGL 4.1 implementation of Functions; its 3D
+scene renderer is its own, as is metal's.
 
 ### Constants and variables
 
@@ -106,7 +107,7 @@ The constants the renderers use.
 
 ### FlatRenderer
 
-FlatRenderer draws a 2D draw list on a plain background, with no scene, sky or camera: the window of an application that is only an interface. It does what opengl.FlatRenderer does on the desktop, with the same atlas and one draw call per frame. Create and use it where the graphics context lives.
+FlatRenderer draws a 2D draw list on a plain background, with no scene, sky or camera: the window of an application that is only an interface, with one draw call per frame. It also paints a scene's overlay over a frame another renderer drew (DrawOverlay): opengl.SceneRenderer's. Create and use it where the graphics context lives.
 
 ```go
 type FlatRenderer struct {
@@ -126,6 +127,7 @@ type FlatRenderer struct {
 |---|---|
 | `func NewFlatRenderer(functions Functions, fonts overlay.Fonts) (*FlatRenderer, error)` | NewFlatRenderer compiles the shaders and prepares the atlas; text is drawn in fonts (overlay.Fonts{} for the default ones). |
 | `func (renderer *FlatRenderer) Draw(list *draw2d.List, background draw2d.Color, width, height int, scale float32)` | Draw clears the target framebuffer (width × height pixels) to the background colour, its alpha premultiplied (0 leaves it see-through where nothing is painted), and paints the list. |
+| `func (renderer *FlatRenderer) DrawOverlay(world *scene.Scene, viewProjection graphics.Matrix, width, height int, scale float32)` | DrawOverlay paints a scene's overlay (its labels, which follow their nodes through viewProjection, its header, notices and drawing) over what the target framebuffer (width × height pixels) holds, without clearing it. |
 
 ### Framebuffer
 

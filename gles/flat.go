@@ -4,14 +4,15 @@ import (
 	"math"
 
 	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 )
 
 // FlatRenderer draws a 2D draw list on a plain background, with no scene, sky or camera: the
-// window of an application that is only an interface. It does what opengl.FlatRenderer does on
-// the desktop, with the same atlas and one draw call per frame. Create and use it where the
-// graphics context lives.
+// window of an application that is only an interface, with one draw call per frame. It also
+// paints a scene's overlay over a frame another renderer drew (DrawOverlay): opengl.SceneRenderer's.
+// Create and use it where the graphics context lives.
 type FlatRenderer struct {
 	// Target is the framebuffer Draw draws into: 0, the screen, unless the caller made one to
 	// draw a picture offscreen.
@@ -53,6 +54,17 @@ func (renderer *FlatRenderer) Draw(list *draw2d.List, background draw2d.Color, w
 	renderer.functions.Clear(ColorBufferBit)
 	renderer.layer.Drawing = list
 	renderer.quads.paintFlat(&renderer.layer, width, height, scale)
+}
+
+// DrawOverlay paints a scene's overlay (its labels, which follow their nodes through
+// viewProjection, its header, notices and drawing) over what the target framebuffer (width ×
+// height pixels) holds, without clearing it. scale is framebuffer pixels per layout pixel.
+func (renderer *FlatRenderer) DrawOverlay(world *scene.Scene, viewProjection graphics.Matrix, width, height int, scale float32) {
+	renderer.functions.BindFramebuffer(FramebufferTarget, renderer.Target)
+	renderer.quads.target = renderer.Target
+	renderer.quads.linearOutput = renderer.LinearOutput
+	renderer.functions.SetViewport(0, 0, width, height)
+	renderer.quads.paintScene(world, viewProjection, width, height, scale)
 }
 
 // screenToLinear turns a colour in the screen's gamma (an interface's) into linear colour.

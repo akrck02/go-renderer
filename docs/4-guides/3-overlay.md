@@ -217,6 +217,13 @@ the pictures of the frame being drawn.
 A program that is only an interface, with no scene, uses `opengl.FlatRenderer`: it clears the
 window to a background colour and paints a draw list, with the same atlases.
 
+The last step, from quads to pixels, is written once, in `gles`, for OpenGL ES. The desktop's
+OpenGL draws it too: `opengl` hands gles a small translator (`desktopFunctions`) that turns each
+OpenGL ES call into its OpenGL 4.1 one, rewrites the shaders' GLSL ES 1.00 into GLSL 4.10 as they
+are compiled, and keeps the vertex array object a desktop context needs and OpenGL ES 2 has not.
+Going through an interface costs nothing that can be measured: a call through it takes the same
+22.7 ns as a direct one, and a frame makes 28 of them (61 with eight lights).
+
 ### Frosted glass: backdrops
 
 A translucent panel over a busy picture reads better when what is behind it is blurred, as frosted
@@ -246,8 +253,8 @@ and every backdrop of that layer reads the blurred copy where it sits on screen.
 - **The blur runs on a small picture.** For a 24-pixel blur the copy is halved four times, to a
   sixteenth of the screen's side, so the blur itself works on under half a percent of the pixels;
   halving is a cheap, smooth average of four pixels into one. What is left is moving the frame
-  once: on OpenGL it is halved straight from the frame (a multisampled frame is copied first), on
-  OpenGL ES 2 copied first, as ES 2 cannot copy and shrink at once.
+  once: it is copied into a texture first, then halved, as OpenGL ES 2 cannot copy and shrink at
+  once; the desktop's OpenGL draws the same code.
 - **The textures are kept.** They are made the first time and again only when the window changes
   size.
 - **Metal** reads the drawable directly, which needs the layer's `framebufferOnly` off on every
@@ -267,7 +274,8 @@ which draws every frame, it is paid every frame. A blur of 0 asks for no backdro
 system that asks for less transparency costs nothing.
 
 Not done yet: Metal blurs a flat interface's backdrops but not those over a 3D scene, which it
-leaves out (the panels show unblurred); and the snapshot is the whole frame, where copying only
+leaves out (the panels show unblurred); a multisampled OpenGL window cannot be copied that way
+(no program of the stack asks for one); and the snapshot is the whole frame, where copying only
 the area under the panels would save more on large windows.
 
 ### Light: 2D lights

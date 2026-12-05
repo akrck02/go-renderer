@@ -72,8 +72,8 @@ to make shaders, buffers and textures and to draw. Each platform implements it:
 | Android | `android.GL`, direct calls into the phone's OpenGL ES ([on Android](6-android.md)) |
 | Tests | a fake that records the calls, so the renderers are tested on any computer, without a display |
 
-`gles.FlatRenderer` paints a `draw2d.List` on a plain background, like `opengl.FlatRenderer`: the
-same atlas, one draw call. `gles.SceneRenderer` draws a scene in its **simplest form**: lit meshes
+`gles.FlatRenderer` paints a `draw2d.List` on a plain background, with one draw call. It is
+`opengl.FlatRenderer` too: the desktop draws it through OpenGL 4.1 (see [the overlay](3-overlay.md)). `gles.SceneRenderer` draws a scene in its **simplest form**: lit meshes
 with vertex colours, instances, the light of the time of day (`Environment.Daylight`), fog,
 translucent water and, over everything, the overlay. What a frame draws is still decided by
 `internal/sceneplan`, so culling and levels of detail work as on the desktop.
