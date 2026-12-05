@@ -82,7 +82,9 @@ They use **only what OpenGL ES 2.0 has** (plus 32-bit indices, which every curre
 so the same code runs on any phone and in WebGL2. So the shaders are GLSL ES 1.00, there are no
 vertex array objects (each draw describes its vertices, a handful of calls), the atlas is a
 `LUMINANCE` texture, and the normal matrix is worked out on the processor (GLSL ES 1.00 has no
-`inverse`).
+`inverse`). The fragment shaders ask for high precision only where the GPU has it
+(`GL_FRAGMENT_PRECISION_HIGH`), and a texture keeps its sampling, so a picture drawn both smooth
+and sharp is two textures: a frame that only draws uploads and sets nothing.
 
 OpenGL ES 2 cannot draw instances either, and a draw call per instance is far too slow on a phone
 (the sample island's forest alone would be about a thousand). So each batch of instances the

@@ -12,7 +12,6 @@ import (
 // the most common ES 2 only GPU) refuses a fragment shader that asks for it unguarded, and draws
 // nothing. One that wants it must ask under GL_FRAGMENT_PRECISION_HIGH, and fall back to medium.
 func TestNoFragmentShaderAsksForHighPrecisionUnguarded(test *testing.T) {
-	test.Skip("hunter: the scene's fragment shader starts with an unguarded precision highp float, which GLSL ES 1.00 makes optional in fragment shaders: on an ES 2 GPU without it (Mali-400) the scene program does not compile (severity 2)")
 	fake, _, _ := newTexturedScene(test)
 	for _, source := range fake.sourcesWith("gl_FragColor") {
 		if strings.Contains(source, "precision highp float") && !strings.Contains(source, "GL_FRAGMENT_PRECISION_HIGH") {

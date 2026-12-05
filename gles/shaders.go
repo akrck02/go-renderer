@@ -145,7 +145,13 @@ void main() {
 // target that encodes sRGB itself (a uniform rather than a second program, as it changes nothing
 // else and a power of 1 costs next to nothing).
 const sceneFragmentShader = `#version 100
+// High precision is optional for fragment shaders: a GPU without it (the Mali-400) refuses a
+// shader that asks for it unguarded. The world's positions want it where the GPU has it.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
+#else
+precision mediump float;
+#endif
 varying vec3 worldPosition;
 varying vec3 worldNormal;
 varying vec4 surfaceColor;
