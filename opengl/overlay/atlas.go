@@ -21,6 +21,7 @@ type Atlas struct {
 	shelves  shelves
 	entries  map[entryKey]Entry
 	prebuilt map[faceKey]bool // the text faces whose common characters are drawn (prebuild)
+	full     bool             // a picture found no room at the largest side: it is not drawn
 }
 
 // Entry is a picture in the atlas: where its pixels are, and where to draw them relative to a
@@ -114,6 +115,24 @@ func (packer *shelves) empty() {
 // Size returns the side of the square image, in pixels.
 func (atlas *Atlas) Size() int { return atlas.Image.Bounds().Dx() }
 
+// limitSide keeps the atlas within largest pixels a side, for a device whose textures are no
+// larger. An atlas already larger starts again, empty, at that side: what it held is drawn again
+// when next needed.
+func (atlas *Atlas) limitSide(largest int) {
+	atlas.shelves.largestSide = min(maximumAtlasSize, largest)
+	atlas.shelves.smallestSide = min(initialAtlasSize, atlas.shelves.largestSide)
+	side := atlas.shelves.largestSide
+	if atlas.Size() <= side {
+		return
+	}
+	atlas.Image = image.NewAlpha(image.Rect(0, 0, side, side))
+	atlas.shelves.side = side
+	atlas.shelves.empty()
+	clear(atlas.entries)
+	clear(atlas.prebuilt)
+	atlas.Version++
+}
+
 // lookup returns a picture, drawing it with paint the first time. paint fills a mask of the
 // size it asks for; the entry it returns says how to place it.
 func (atlas *Atlas) lookup(key entryKey, paint func() (*image.Alpha, Entry)) Entry {
@@ -133,6 +152,7 @@ func (atlas *Atlas) lookup(key entryKey, paint func() (*image.Alpha, Entry)) Ent
 func (atlas *Atlas) place(mask *image.Alpha) image.Rectangle {
 	bounds, placed := atlas.shelves.place(mask.Bounds().Dx(), mask.Bounds().Dy(), atlas.resize)
 	if !placed {
+		atlas.full = true
 		return image.Rectangle{}
 	}
 	draw.Draw(atlas.Image, bounds, mask, mask.Bounds().Min, draw.Src)

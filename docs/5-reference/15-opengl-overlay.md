@@ -182,6 +182,7 @@ type Painter struct {
 | `func (painter *Painter) PaintScene(world *scene.Scene, viewProjection graphics.Matrix, width, height int, scale float32) []Quad` | PaintScene lays out a scene's overlay for a frame of width × height pixels seen through viewProjection, its labels following their nodes: only the transforms of those nodes are worked out. |
 | `func (painter *Painter) Pictures() *Pictures` | Pictures returns the image pictured quads read their colours from. |
 | `func (painter *Painter) Report(message string)` | Report tells the program of a problem a frame works around: through Warn when the program set it, otherwise through warnByDefault (the default slog logger; a line on the console on the Nintendo 3DS, where slog would cost about 42 KB of every program). |
+| `func (painter *Painter) SetLargestTextureSide(side int)` | SetLargestTextureSide keeps the atlas and the pictures image within side pixels a side: the largest texture the device takes (gles.Limits). |
 | `func (painter *Painter) Snapshots() []Snapshot` | Snapshots lists where, in the quads Paint just gave, the backend takes and blurs a picture of the frame so far; empty when nothing on screen is frosted, which then costs nothing. |
 
 ### Pictures

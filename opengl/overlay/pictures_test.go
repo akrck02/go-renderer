@@ -118,7 +118,7 @@ func TestAFullAtlasKeepsOnlyThisFramesPictures(test *testing.T) {
 }
 
 func TestALargePictureIsScaledDown(test *testing.T) {
-	width, height := keptSize(draw2d.NewBlankImage(4000, 1000))
+	width, height := keptSize(draw2d.NewBlankImage(4000, 1000), NewPictures().longestPicture())
 	if width != maximumPictureSide || height != 512 {
 		test.Fatalf("a 4000×1000 picture is kept at %d×%d; want %d×512", width, height, maximumPictureSide)
 	}

@@ -10,6 +10,10 @@ var FontNotRead = failure.Define("overlay.font-not-read", "a font could not be r
 // emoji in black and white, so it never reaches a program.
 var colourFontInvalid = failure.Define("overlay.colour-font-invalid", "the colour emoji font cannot be read")
 
+// atlasFull is reported once, through Painter.Report, when a glyph or a picture finds no room in
+// the atlas or the pictures image at the largest side the device takes; it is then not drawn.
+var atlasFull = failure.Define("overlay.atlas-full", "the overlay's images are full at the device's largest texture: some text or pictures are not drawn")
+
 // SystemFontNotFound is returned by SystemFonts when none of the system's interface fonts it knows
 // is on this device; the Go fonts are still there to draw with.
 var SystemFontNotFound = failure.Define("overlay.system-font-not-found", "the system's interface font is not on this device")

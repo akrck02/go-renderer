@@ -106,6 +106,24 @@ func NewPainter(chosen Fonts) (*Painter, error) {
 		anchored: map[*scene.Node]bool{}}, nil
 }
 
+// SetLargestTextureSide keeps the atlas and the pictures image within side pixels a side: the
+// largest texture the device takes (gles.Limits). Without it they grow to 8192 and 4096. Call it
+// before the first frame; an image already larger starts again, empty.
+func (painter *Painter) SetLargestTextureSide(side int) {
+	painter.atlas.limitSide(side)
+	painter.pictures.limitSide(side)
+}
+
+// reportFull tells the program, once, that the atlas or the pictures image had no room for
+// something, which is then not drawn.
+func (painter *Painter) reportFull() {
+	if !painter.atlas.full && !painter.pictures.full || painter.warned[atlasFull.Name()] {
+		return
+	}
+	painter.warned[atlasFull.Name()] = true
+	painter.Report(atlasFull.Error())
+}
+
 // Atlas returns the image the quads point into.
 func (painter *Painter) Atlas() *Atlas { return painter.atlas }
 
@@ -128,6 +146,7 @@ func (painter *Painter) Paint(overlay *scene.Overlay, anchors map[*scene.Node]gr
 	painter.paintNotices(overlay.VisibleNotices(), bottom, scale)
 	painter.paintLabels(overlay.Labels, anchors, frame)
 	painter.paintDrawing(overlay.Drawing, scale)
+	painter.reportFull()
 	return painter.quads
 }
 

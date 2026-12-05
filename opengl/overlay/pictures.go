@@ -26,6 +26,7 @@ type Pictures struct {
 	frame   int
 	whole   bool              // the whole image is to be uploaded
 	changed []image.Rectangle // areas to upload, when not the whole image
+	full    bool              // a picture found no room even in an emptied image: it is not drawn
 }
 
 // pictureEntry is where a picture is, and which of its versions is there.
@@ -93,7 +94,7 @@ func (pictures *Pictures) keep(picture *draw2d.Image) bool {
 		}
 		return true
 	}
-	width, height := keptSize(picture)
+	width, height := keptSize(picture, pictures.longestPicture())
 	bounds, placed := pictures.shelves.place(width, height, pictures.resize)
 	if !placed {
 		return false
@@ -110,18 +111,39 @@ func (pictures *Pictures) emptyFor(frame []*draw2d.Image) {
 	pictures.whole, pictures.changed = true, pictures.changed[:0]
 	for _, picture := range frame {
 		if _, found := pictures.entries[picture.ID()]; !found {
-			pictures.keep(picture) // what does not fit even now is not drawn
+			pictures.full = pictures.full || !pictures.keep(picture) // what does not fit even now is not drawn
 		}
 	}
 }
 
-// keptSize is the size a picture has in the atlas: its own, or scaled down to the longest side.
-func keptSize(picture *draw2d.Image) (width, height int) {
+// keptSize is the size a picture has in the atlas: its own, or scaled down to longestSide.
+func keptSize(picture *draw2d.Image, longestSide int) (width, height int) {
 	width, height = picture.Size()
-	if longest := max(width, height); longest > maximumPictureSide {
-		width, height = max(width*maximumPictureSide/longest, 1), max(height*maximumPictureSide/longest, 1)
+	if longest := max(width, height); longest > longestSide {
+		width, height = max(width*longestSide/longest, 1), max(height*longestSide/longest, 1)
 	}
 	return width, height
+}
+
+// longestPicture is the longest side a picture keeps: maximumPictureSide, or less when the image
+// itself may not be that large, so that a picture with its border always fits alone.
+func (pictures *Pictures) longestPicture() int {
+	return max(min(maximumPictureSide, pictures.shelves.largestSide-2*pictureBorder), 1)
+}
+
+// limitSide keeps the image within largest pixels a side, for a device whose textures are no
+// larger. An image already larger is forgotten: the next frame makes it again, at most that side.
+func (pictures *Pictures) limitSide(largest int) {
+	pictures.shelves.largestSide = min(maximumPicturesSize, largest)
+	pictures.shelves.smallestSide = min(initialPicturesSize, pictures.shelves.largestSide)
+	if pictures.Size() <= pictures.shelves.largestSide {
+		return
+	}
+	pictures.Image = nil
+	pictures.shelves.side = 0
+	pictures.shelves.empty()
+	clear(pictures.entries)
+	pictures.whole, pictures.changed = true, pictures.changed[:0]
 }
 
 // resize makes the image side pixels wide, or makes it, keeping every picture where it was.
