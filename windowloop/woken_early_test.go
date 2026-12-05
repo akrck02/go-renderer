@@ -13,7 +13,6 @@ import (
 // and the window sleeps for good. With a pad connected the loop puts the request back
 // (TestAFrameAskedForLaterStaysAskedForAfterALookAtThePad); without one it does not.
 func TestAFrameAskedForLaterIsStillDueAfterAnEarlierWake(test *testing.T) {
-	test.Skip("hunter: a frame asked for later is forgotten when input or Wake comes first, without a pad (severity 2)")
 	window, state := &pretendWindow{wokenEarly: true}, input.NewState()
 	start := time.Unix(1000, 0)
 	now := start

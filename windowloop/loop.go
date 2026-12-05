@@ -257,7 +257,12 @@ func waitForWork(window waiter, state *input.State, followUp, padPresent bool) (
 	case followUp || wanted && delay == 0:
 		window.poll()
 	case wanted && (!padPresent || delay <= padLookInterval):
-		window.waitAtMost(delay) // woken or not, the frame asked for is due
+		// asked for again while waiting: input or Wake may end the wait before its time, and the
+		// frame asked for must still come then; a wait that ran its course spends it
+		state.RequestFrame(delay)
+		if window.waitAtMost(delay) {
+			state.Feed().TakeFrameRequest()
+		}
 	case padPresent:
 		if wanted {
 			state.RequestFrame(delay) // kept for its time, after this look at the pad
