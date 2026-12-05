@@ -11,7 +11,6 @@ import (
 // keeps the position the old zoom gave it until the pointer moves: a click right after zooming
 // with the keyboard (control and plus) lands where the pointer was in the old layout.
 func TestTheCursorFollowsTheZoomWithoutMoving(test *testing.T) {
-	test.Skip("hunter: after SetZoom the cursor stays in the old zoom's layout pixels until it moves (severity 2)")
 	window := openScreenTestWindow(test, 800, 500)
 	state := input.NewState()
 	test.Cleanup(func() { SetZoom(1); appliedZoom = 1 })

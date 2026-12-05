@@ -154,10 +154,16 @@ func UpdateSizes(window *glfw.Window, state *input.State) {
 	width, height := window.GetSize()
 	contentScale, _ := window.GetContentScale()
 	missing := missingScale(state.FramebufferWidth, width, contentScale)
+	previousMissing, measured := missingScales[window]
+	previousShrink, shrink := previousMissing*appliedZoom, missing*zoom
 	missingScales[window], appliedZoom = missing, zoom
-	shrink := missing * zoom
 	state.WindowWidth = int(math.Round(float64(width) / shrink))
 	state.WindowHeight = int(math.Round(float64(height) / shrink))
+	if measured && shrink != previousShrink {
+		// the pointer has not moved, but the layout pixels have: until it moves, GLFW says nothing
+		state.CursorX *= previousShrink / shrink
+		state.CursorY *= previousShrink / shrink
+	}
 }
 
 // ApplyCursorLock captures or releases the cursor when the application changes its request.
