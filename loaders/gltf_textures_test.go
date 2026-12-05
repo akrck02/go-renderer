@@ -116,3 +116,34 @@ func TestATexturesPictureIsReadBesideTheFile(test *testing.T) {
 		test.Error("ReadScene read a picture beside a file it has no folder for")
 	}
 }
+
+// Two textures may name one image with different samplers (the same bark, sharp up close and
+// smooth far away). The image is decoded once and both textures share its picture: a renderer
+// keeps, and shrinks for a small device, one picture rather than two copies.
+func TestTwoTexturesOfOneImageShareItsPicture(test *testing.T) {
+	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
+	uvs := littleEndianFloats(0, 0, 1, 0, 0, 1)
+	picture := twoPixelPNG(test)
+	document := texturedTriangle(uvs, positions, map[string]any{"bufferView": 2, "mimeType": "image/png"})
+	document["textures"] = []any{map[string]any{"source": 0, "sampler": 0}, map[string]any{"source": 0}}
+	smooth := map[string]any{"pbrMetallicRoughness": map[string]any{"baseColorTexture": map[string]any{"index": 1}}}
+	document["materials"].([]any)[1] = smooth
+	document["bufferViews"].([]any)[2].(map[string]any)["byteLength"] = len(picture)
+	binaryData := append(append(append([]byte{}, positions...), uvs...), picture...)
+	document["buffers"] = []any{map[string]any{"byteLength": len(binaryData)}}
+	content, err := os.ReadFile(writeGLB(test, document, binaryData))
+	if err != nil {
+		test.Fatal(err)
+	}
+	loaded, err := ReadScene(bytes.NewReader(content))
+	if err != nil {
+		test.Fatal(err)
+	}
+	sharp, soft := loaded.Nodes[0].Mesh.Material.Texture, loaded.Nodes[1].Mesh.Material.Texture
+	if sharp == soft || !sharp.Sharp || soft.Sharp {
+		test.Fatalf("textures %+v and %+v; want two, sharp and smooth", sharp, soft)
+	}
+	if sharp.Picture != soft.Picture {
+		test.Error("two textures of one image decoded it twice")
+	}
+}

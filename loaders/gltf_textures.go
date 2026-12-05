@@ -60,7 +60,7 @@ func (file *gltfFile) texture(number int) (*scene.Texture, error) {
 	if definition.Source == nil || *definition.Source < 0 || *definition.Source >= len(file.document.Images) {
 		return nil, failure.Wrap(InvalidGLTF, "texture "+strconv.Itoa(number)+" has no picture", nil)
 	}
-	picture, err := file.picture(file.document.Images[*definition.Source])
+	picture, err := file.picture(*definition.Source)
 	if err != nil {
 		return nil, err
 	}
@@ -89,10 +89,14 @@ func (file *gltfFile) applySampler(texture *scene.Texture, number *int) {
 	}
 }
 
-// picture reads an image's PNG or JPEG: from a buffer view of the file, a data URI, or a file
-// beside the scene's.
-func (file *gltfFile) picture(definition gltfImageDefinition) (*draw2d.Image, error) {
-	content, name, err := file.imageContent(definition)
+// picture reads the document's image of a number, once: from a buffer view of the file, a data
+// URI, or a file beside the scene's. Textures that name one image with other samplers share its
+// picture, so a renderer keeps (and shrinks, for a small device) one picture, not a copy each.
+func (file *gltfFile) picture(number int) (*draw2d.Image, error) {
+	if picture, decoded := file.pictures[number]; decoded {
+		return picture, nil
+	}
+	content, name, err := file.imageContent(file.document.Images[number])
 	if err != nil {
 		return nil, err
 	}
@@ -100,6 +104,10 @@ func (file *gltfFile) picture(definition gltfImageDefinition) (*draw2d.Image, er
 	if err != nil {
 		return nil, failure.Wrap(ImageNotDecoded, "texture picture "+name, err)
 	}
+	if file.pictures == nil {
+		file.pictures = map[int]*draw2d.Image{}
+	}
+	file.pictures[number] = picture
 	return picture, nil
 }
 

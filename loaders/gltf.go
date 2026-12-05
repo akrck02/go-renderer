@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
@@ -130,6 +131,7 @@ type gltfFile struct {
 	buffers   [][]byte
 	directory string                 // folder of the file, for external buffers and sky images; "" when it has none (ReadScene)
 	textures  map[int]*scene.Texture // made so far, by the document's texture number: materials share them
+	pictures  map[int]*draw2d.Image  // decoded so far, by the document's image number: textures share them
 }
 
 // LoadScene reads a glTF 2.0 file (.glb, or .gltf with its buffers beside it or in data URIs)
