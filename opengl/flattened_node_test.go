@@ -24,7 +24,6 @@ func middlePixel() [4]byte {
 // infinities and NaN for the normal. gles, which inverts on the processor, falls back to the
 // identity (sceneplan.NormalMatrix).
 func TestAFloorFlattenedAlongItsHeightIsLitAsItWas(test *testing.T) {
-	test.Skip("hunter: a node scaled 0 along one axis gets a NaN normal from the shader's inverse(mat3(model)) in opengl (severity 2, pre-existing)")
 	openTestContext(test, lightTestSide, lightTestSide)
 	renderer, err := NewSceneRenderer(overlay.Fonts{})
 	if err != nil {

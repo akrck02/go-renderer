@@ -9,7 +9,7 @@ import (
 // drawGeometry draws a command's mesh as seen from a viewpoint: culled against it and at the
 // level of detail its apparent size calls for (sceneplan chooses). Materials must already be set.
 func (renderer *SceneRenderer) drawGeometry(program *shaderProgram, command sceneplan.Command, view sceneplan.Viewpoint, which sceneplan.Pass) {
-	program.setMatrix("model", command.World)
+	program.setModel(command.World)
 	program.setFloat("sway", command.Material.Sway)
 	program.setFloat("depthBias", command.Material.DepthBias)
 	if command.Node.Instances != nil {

@@ -18,6 +18,7 @@ layout(location = 8) in vec2 vertexUV;
 uniform mat4 projection;
 uniform mat4 view;
 uniform mat4 model;
+uniform mat3 normalMatrix;    // turns the model's normals: sceneplan.NormalMatrix, worked out on the processor
 uniform int instanced;
 uniform float verticalScale;
 uniform float time;
@@ -55,19 +56,29 @@ float levelOffset(vec2 position) {
     return harmonic.r * cos(levelVariationAngle) + harmonic.g * sin(levelVariationAngle);
 }
 
+// cofactors turns normals as the inverse transpose does, up to a positive scale that the fragment
+// shader's normalize takes away, without dividing: an instance flattened along one axis (a scale of
+// 0) still has normals, where the inverse would give NaN.
+mat3 cofactors(mat3 matrix) {
+    mat3 turned = mat3(cross(matrix[1], matrix[2]), cross(matrix[2], matrix[0]), cross(matrix[0], matrix[1]));
+    return dot(matrix[0], turned[0]) < 0.0 ? -turned : turned; // a mirrored instance keeps its normals' side
+}
+
 void main() {
     mat4 modelMatrix = model;
     vec4 color = vertexColor;
+    // the inverse transpose keeps normals perpendicular under scales that differ per axis
+    vec3 normal = normalMatrix * vertexNormal;
     if (instanced == 1) {
-        modelMatrix = model * mat4(instanceColumnOne, instanceColumnTwo, instanceColumnThree, instanceColumnFour);
+        mat4 instance = mat4(instanceColumnOne, instanceColumnTwo, instanceColumnThree, instanceColumnFour);
+        modelMatrix = model * instance;
+        normal = normalMatrix * (cofactors(mat3(instance)) * vertexNormal);
         color *= instanceColor;
     }
     vec4 world = modelMatrix * vec4(vertexPosition, 1.0);
     world.xz += windBend(modelMatrix);
     if (kind == 2 && levelVariationEnabled == 1) world.y += levelOffset(world.xz);
     world.y *= verticalScale;
-    // the inverse transpose keeps normals perpendicular under scales that differ per axis
-    vec3 normal = transpose(inverse(mat3(modelMatrix))) * vertexNormal;
     normal.y /= verticalScale;
     worldPosition = world.xyz;
     worldNormal = normal;

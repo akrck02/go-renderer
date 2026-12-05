@@ -83,7 +83,7 @@ func (seabed *seabedMap) bindForWater(program *shaderProgram, water *scene.Water
 
 // drawWholeMesh draws a command's full mesh (or all its instances) without culling.
 func drawWholeMesh(owner contextOwner, program *shaderProgram, command sceneplan.Command) {
-	program.setMatrix("model", command.World)
+	program.setModel(command.World)
 	program.setFloat("sway", command.Material.Sway)
 	buffers := uploadMesh(owner, command.Node.Mesh)
 	if command.Node.Instances != nil {
