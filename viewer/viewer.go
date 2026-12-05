@@ -196,6 +196,7 @@ func newViewer(world *scene.Scene) *viewer {
 		fog: newFogControl(&world.Environment), sun: newSunControl(&world.Environment)}
 	session.orbit = newOrbitFor(world, center, size)
 	session.walk = newWalkFor(world, center, size)
+	session.walkLimits = walkingSpeedLimits(size, session.walk.Speed)
 	session.mapView = newMapFor(world, center, size)
 	return session
 }
@@ -407,9 +408,7 @@ func (session *viewer) placeWalker(options Start) {
 // walkingSpeedLimits keeps [ and ] within a range around both the scene's size and the speed walking starts at, so
 // a scene measured in large units (a few hundred metres in kilometres) can still be walked at a person's pace.
 func walkingSpeedLimits(sceneSize, start float32) [2]float32 {
-	minimum := float32(math.Min(float64(sceneSize*0.00002), float64(start/20)))
-	maximum := float32(math.Max(float64(sceneSize*0.02), float64(start*20)))
-	return [2]float32{minimum, maximum}
+	return [2]float32{min(sceneSize*0.00002, start/20), max(sceneSize*0.02, start*20)}
 }
 
 // adjustWalkingSpeed makes walking faster with ] and slower with [, by a factor of 1.5 per press.
@@ -424,11 +423,7 @@ func (session *viewer) adjustWalkingSpeed(state *input.State) {
 	if factor == 1 {
 		return
 	}
-	if session.walkLimits[1] == 0 {
-		session.walkLimits = walkingSpeedLimits(session.sceneSize, session.walk.Speed)
-	}
-	minimum, maximum := session.walkLimits[0], session.walkLimits[1]
-	session.walk.Speed = float32(math.Max(float64(minimum), math.Min(float64(maximum), float64(session.walk.Speed*factor))))
+	session.walk.Speed = min(max(session.walk.Speed*factor, session.walkLimits[0]), session.walkLimits[1])
 	notice := fmt.Sprintf("Walking at %.4g units a second (shift: ×%.0f)", session.walk.Speed, session.walk.RunFactor)
 	session.world.Overlay.AddNotice(walkingIcon, notice, graphics.Vector{})
 }

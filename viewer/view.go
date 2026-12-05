@@ -79,10 +79,8 @@ func (session *viewer) applyFraming(app *window.Application) {
 	centerX, centerZ := (framing[0]+framing[2])/2, (framing[1]+framing[3])/2
 	session.orbit.Target[0], session.orbit.Target[2] = centerX, centerZ
 	session.mapView.Target[0], session.mapView.Target[2] = centerX, centerZ
-	pixelsWide, pixelsHigh := app.Input.WindowWidth, app.Input.WindowHeight
-	if pixelsWide == 0 || pixelsHigh == 0 {
-		pixelsWide, pixelsHigh = app.Width, app.Height
-	}
+	window := session.view(app)
+	pixelsWide, pixelsHigh := window.Width, window.Height
 	span := depth
 	if pixelsWide > 0 && pixelsHigh > 0 {
 		span = max(depth, width*float64(pixelsHigh)/float64(pixelsWide))

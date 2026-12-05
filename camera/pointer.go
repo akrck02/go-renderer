@@ -114,8 +114,7 @@ func (ray Ray) slab(lowest, highest float32) (start, end float32, crosses bool) 
 	}
 	first := (highest - ray.Origin[1]) / ray.Direction[1]
 	second := (lowest - ray.Origin[1]) / ray.Direction[1]
-	start, end = float32(math.Min(float64(first), float64(second))), float32(math.Max(float64(first), float64(second)))
-	start = float32(math.Max(float64(start), 0))
+	start, end = max(min(first, second), 0), max(first, second)
 	return start, end, end > start
 }
 

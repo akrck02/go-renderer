@@ -17,10 +17,7 @@ func (mesh *Mesh) Level(index int) *Mesh {
 	if index <= 0 || len(mesh.Details) == 0 {
 		return mesh
 	}
-	if index > len(mesh.Details) {
-		index = len(mesh.Details)
-	}
-	return mesh.Details[index-1].Mesh
+	return mesh.Details[min(index, len(mesh.Details))-1].Mesh
 }
 
 // LevelForScreenSize returns the index of the version to draw for a model of this apparent size:

@@ -63,10 +63,8 @@ func horizontalExtent(triangles []groundTriangle) (minimum, maximum [2]float32) 
 	minimum, maximum = [2]float32{infinity, infinity}, [2]float32{-infinity, -infinity}
 	for _, triangle := range triangles {
 		for _, corner := range triangle {
-			minimum[0] = float32(math.Min(float64(minimum[0]), float64(corner[0])))
-			minimum[1] = float32(math.Min(float64(minimum[1]), float64(corner[2])))
-			maximum[0] = float32(math.Max(float64(maximum[0]), float64(corner[0])))
-			maximum[1] = float32(math.Max(float64(maximum[1]), float64(corner[2])))
+			minimum = [2]float32{min(minimum[0], corner[0]), min(minimum[1], corner[2])}
+			maximum = [2]float32{max(maximum[0], corner[0]), max(maximum[1], corner[2])}
 		}
 	}
 	return minimum, maximum

@@ -2,25 +2,27 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 )
 
-// A session that ends early, here on a sample that does not exist, still finishes its CPU profile:
-// an empty profile is what os.Exit left when it skipped the deferred stop.
+// A session that ends early, here on a sample that does not exist, still finishes its CPU profile
+// before run returns, so main's os.Exit, which skips deferred calls, has nothing left to skip.
 func TestAnEarlyExitStillWritesTheCPUProfile(test *testing.T) {
-	directory := test.TempDir()
-	program := filepath.Join(directory, "visor")
-	if output, err := exec.Command("go", "build", "-o", program, ".").CombinedOutput(); err != nil {
-		test.Fatalf("building the visor: %v\n%s", err, output)
-	}
-	profile := filepath.Join(directory, "cpu.prof")
-	err := exec.Command(program, "-cpu-profile", profile, "-sample", "nowhere").Run()
-	if exit, isExit := err.(*exec.ExitError); !isExit || exit.ExitCode() != usageFailed {
-		test.Fatalf("the visor ended with %v; want exit code %d", err, usageFailed)
+	profile := filepath.Join(test.TempDir(), "cpu.prof")
+	if code := run([]string{"-cpu-profile", profile, "-sample", "nowhere"}); code != usageFailed {
+		test.Fatalf("run gave exit code %d; want %d", code, usageFailed)
 	}
 	if information, err := os.Stat(profile); err != nil || information.Size() == 0 {
 		test.Fatalf("the profile is empty or missing (%v)", err)
+	}
+}
+
+// A scene that cannot be opened, here a file that is not there, ends with usageFailed, as the exit
+// codes say; failed is kept for the session or its CPU profile.
+func TestAFileThatDoesNotLoadEndsWithUsageFailed(test *testing.T) {
+	missing := filepath.Join(test.TempDir(), "missing.glb")
+	if code := run([]string{missing}); code != usageFailed {
+		test.Fatalf("run gave exit code %d; want %d", code, usageFailed)
 	}
 }

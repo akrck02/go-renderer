@@ -22,23 +22,28 @@ import (
 )
 
 func main() {
-	os.Exit(run())
+	os.Exit(run(os.Args[1:]))
 }
 
-// Exit codes: the session failed, or the command line named nothing to open.
+// Exit codes: failed is a session (or its CPU profile) that failed; usageFailed is a scene that
+// could not be opened: bad flags, no scene named, an unknown sample, or a file that does not load.
 const (
 	failed      = 1
 	usageFailed = 2
 )
 
-// run opens the scene and explores it, and gives the exit code. It is apart from main so that its
-// deferred work, the CPU profile's end, is done before the program exits.
-func run() int {
+// run reads the command line's arguments, opens the scene and explores it, and gives the exit
+// code. It is apart from main so that its deferred work, the CPU profile's end, is done before the
+// program exits.
+func run(arguments []string) int {
+	flags := flag.NewFlagSet("visor", flag.ContinueOnError)
 	options := viewer.DefaultOptions()
-	options.RegisterFlags(flag.CommandLine)
-	cpuProfile := flag.String("cpu-profile", "", "write a CPU profile of the session to this file (go tool pprof)")
-	sampleName := flag.String("sample", "", "open a built-in scene instead of a file: island or night")
-	flag.Parse()
+	options.RegisterFlags(flags)
+	cpuProfile := flags.String("cpu-profile", "", "write a CPU profile of the session to this file (go tool pprof)")
+	sampleName := flags.String("sample", "", "open a built-in scene instead of a file: island or night")
+	if err := flags.Parse(arguments); err != nil {
+		return usageFailed // the flag package has said what was wrong
+	}
 	if *cpuProfile != "" {
 		stop, err := startProfile(*cpuProfile)
 		if err != nil {
@@ -48,10 +53,10 @@ func run() int {
 		defer stop()
 	}
 	loadingStarted := time.Now()
-	world, name, err := openScene(*sampleName)
+	world, name, err := openScene(*sampleName, flags.Args())
 	if errors.Is(err, errUsage) {
 		fmt.Fprintln(os.Stderr, "usage: visor [flags] scene.glb (or -sample island)")
-		flag.PrintDefaults()
+		flags.PrintDefaults()
 		return usageFailed
 	}
 	if err != nil {
@@ -69,8 +74,8 @@ func run() int {
 // errUsage is a command line without a scene to open.
 var errUsage = errors.New("no scene to open")
 
-// openScene builds the named sample, or loads the file given as the argument.
-func openScene(sampleName string) (*scene.Scene, string, error) {
+// openScene builds the named sample, or loads the file given as the one argument.
+func openScene(sampleName string, arguments []string) (*scene.Scene, string, error) {
 	switch {
 	case sampleName == "island":
 		return sample.Island(), "island", nil
@@ -78,10 +83,10 @@ func openScene(sampleName string) (*scene.Scene, string, error) {
 		return sample.Night(), "island at night", nil
 	case sampleName != "":
 		return nil, "", fmt.Errorf("unknown sample %q: use island or night", sampleName)
-	case flag.NArg() != 1:
+	case len(arguments) != 1:
 		return nil, "", errUsage
 	}
-	path := flag.Arg(0)
+	path := arguments[0]
 	world, err := loaders.LoadScene(path)
 	if err != nil {
 		return nil, "", fmt.Errorf("cannot load scene: %w", err)

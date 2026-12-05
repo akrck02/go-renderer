@@ -36,17 +36,15 @@ type run struct {
 // quadrilateral along each straight piece, and a polygon for each cap and join. Each is turned the
 // same way round, so where they overlap they add up instead of cancelling out.
 func strokeOutline(steps []step, drawn pen) []step {
-	var polygons [][]point
 	runs := runsOf(steps)
 	if drawn.dashes != nil && patternLength(drawn.dashes) >= minimumDashPattern {
 		runs = dashed(runs, drawn.dashes, drawn.dashOffset)
 	}
-	for _, each := range runs {
-		polygons = append(polygons, drawn.stretch(each)...)
-	}
 	var outline []step
-	for _, polygon := range polygons {
-		outline = append(outline, polygonSteps(turnedClockwise(polygon))...)
+	for _, each := range runs {
+		for _, polygon := range drawn.stretch(each) {
+			outline = append(outline, polygonSteps(turnedClockwise(polygon))...)
+		}
 	}
 	return outline
 }

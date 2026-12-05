@@ -32,7 +32,8 @@ func TestWalkingSpeedLimitsKeepTheSceneRange(test *testing.T) {
 
 // A new walking speed is told on screen, where the person walking reads it, not printed.
 func TestANewWalkingSpeedIsShownAsANotice(test *testing.T) {
-	session := &viewer{world: &scene.Scene{}, walk: &camera.Walk{Speed: 1, RunFactor: 4}, sceneSize: 100}
+	session := &viewer{world: &scene.Scene{}, walk: &camera.Walk{Speed: 1, RunFactor: 4}, sceneSize: 100,
+		walkLimits: walkingSpeedLimits(100, 1)} // as newViewer sets them
 	state := input.NewState()
 	state.Feed().SetKey(input.KeyRightBracket, true)
 	session.adjustWalkingSpeed(state)

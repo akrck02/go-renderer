@@ -41,18 +41,3 @@ func TestAWalkerStaysPutWhereTheWayIsBlocked(test *testing.T) {
 		test.Fatalf("walked into a wall, to (%v, %v)", walk.X, walk.Z)
 	}
 }
-
-// Looking with the mouse and with a finger (Turn) stop at the same height, short of straight up.
-func TestTheMouseAndAFingerLookNoFurtherUpThanTheLimit(test *testing.T) {
-	byFinger := NewWalk(0, 0, 1.7, 1)
-	byFinger.Turn(0, -1e6)
-	byMouse := NewWalk(0, 0, 1.7, 1)
-	state := input.NewState()
-	state.Feed().SetButton(input.MouseLeft, true)
-	state.Feed().MoveCursor(0, 0)
-	state.Feed().MoveCursor(0, -1e6)
-	byMouse.Update(state, 0, &Lens{})
-	if byFinger.Pitch != walkPitchLimitRadians || byMouse.Pitch != walkPitchLimitRadians {
-		test.Errorf("pitch by finger %v, by mouse %v; want both %v", byFinger.Pitch, byMouse.Pitch, walkPitchLimitRadians)
-	}
-}

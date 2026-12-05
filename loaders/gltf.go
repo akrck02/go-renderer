@@ -99,8 +99,7 @@ type gltfBufferViewDefinition struct {
 }
 
 type gltfBufferDefinition struct {
-	ByteLength int    `json:"byteLength"`
-	URI        string `json:"uri"`
+	URI string `json:"uri"` // a buffer's byteLength is not needed: its views are checked against its bytes
 }
 
 const (
@@ -176,10 +175,7 @@ func readGLTFFile(path string) (*gltfFile, error) {
 	if err != nil {
 		return nil, failure.Wrap(FileNotRead, path, err)
 	}
-	file := &gltfFile{directory: filepath.Dir(path)}
-	if file.directory == "" {
-		file.directory = "."
-	}
+	file := &gltfFile{directory: filepath.Dir(path)} // "." for a bare file name, never ""
 	if isGLBContainer(content) {
 		err = file.parseGLBContainer(content)
 	} else {
@@ -776,10 +772,7 @@ func vectorOrDefault(values []float32, fallback graphics.Vector) graphics.Vector
 }
 
 func extraVector(extras map[string]any, key string, fallback graphics.Vector) graphics.Vector {
-	values, found := extras[key].([]any)
-	if !found {
-		return fallback
-	}
+	values, _ := extras[key].([]any) // none: the loop below leaves the fallback
 	result := fallback
 	for component := 0; component < len(values) && component < 4; component++ {
 		if number, isNumber := values[component].(float64); isNumber {
