@@ -12,12 +12,21 @@ import (
 // left alone, as OpenGL ES 3 and WebGL2 read it as the end of a strip.
 const largestShortIndex = 0xFFFF
 
-// meshBuffers is a mesh on the GPU, in the graphics context of the renderer that uploaded it.
+// meshStore keeps the scene's meshes on the GPU, fitted to the device: uploaded the first time
+// they are drawn and again when Dirty, in one piece or, where the device's indices cannot number
+// every vertex, in several. It belongs to one renderer, in one graphics context.
+type meshStore struct {
+	functions Functions
+	limits    Limits   // what the device takes, as the renderer's overlay pass asked it
+	notices   *notices // which tell, once, that a mesh was split
+}
+
+// meshBuffers is a mesh on the GPU, in the graphics context of the store that uploaded it.
 type meshBuffers struct {
-	// owner is the renderer that made the buffers. A phone destroys the graphics context when the
+	// owner is the store that made the buffers. A phone destroys the graphics context when the
 	// application goes to the background, and the window makes a new renderer when it comes back:
-	// buffers of another renderer name nothing in its context, and are made again.
-	owner *SceneRenderer
+	// buffers of another store name nothing in its context, and are made again.
+	owner *meshStore
 	// pieces are what the mesh is drawn in: one, unless the device reads no indices large
 	// enough to number its vertices. Pieces a smaller mesh no longer needs are kept past the
 	// slice's length, with their buffers, for the next upload.
@@ -39,7 +48,7 @@ type meshPiece struct {
 
 // drawMesh draws a mesh with a material, reading its UVs when the material is textured.
 func (renderer *SceneRenderer) drawMesh(mesh *scene.Mesh, material *scene.Material) {
-	buffers := renderer.uploadMesh(mesh, material)
+	buffers := renderer.meshes.upload(mesh, material)
 	functions := renderer.functions
 	if !renderer.attributesOn {
 		switchAttributesOn(functions)
@@ -64,28 +73,28 @@ func (renderer *SceneRenderer) drawMesh(mesh *scene.Mesh, material *scene.Materi
 	}
 }
 
-// uploadMesh sends a mesh to the GPU the first time this renderer draws it, and again when it is
+// upload sends a mesh to the GPU the first time it is drawn in the store's context, and again when it is
 // Dirty; its UVs go too when it has them or is drawn with a texture.
-func (renderer *SceneRenderer) uploadMesh(mesh *scene.Mesh, material *scene.Material) *meshBuffers {
+func (store *meshStore) upload(mesh *scene.Mesh, material *scene.Material) *meshBuffers {
 	buffers, _ := mesh.GPU.(*meshBuffers)
-	if buffers != nil && buffers.owner == renderer && !mesh.Dirty {
+	if buffers != nil && buffers.owner == store && !mesh.Dirty {
 		if !buffers.hasUVs && sceneplan.IsTextured(material) {
-			renderer.uploadUVs(buffers, sceneplan.UVsToDraw(mesh, material))
+			store.uploadUVs(buffers, sceneplan.UVsToDraw(mesh, material))
 		}
 		return buffers
 	}
-	if buffers == nil || buffers.owner != renderer {
-		buffers = &meshBuffers{owner: renderer}
+	if buffers == nil || buffers.owner != store {
+		buffers = &meshBuffers{owner: store}
 	}
 	buffers.indexed = len(mesh.Indices) > 0
-	renderer.uploadPieces(buffers, mesh, renderer.fitIndices(mesh, material))
+	store.uploadPieces(buffers, mesh, store.fitIndices(mesh, material))
 	uvs := sceneplan.UVsToDraw(mesh, material)
 	if uvs == nil && buffers.hasUVs {
 		uvs = mesh.SurfaceUVs() // it was drawn textured before: its UVs must follow its new vertices
 	}
 	buffers.hasUVs = false
 	if uvs != nil {
-		renderer.uploadUVs(buffers, uvs)
+		store.uploadUVs(buffers, uvs)
 	}
 	mesh.GPU, mesh.Dirty = buffers, false
 	return buffers
@@ -94,11 +103,11 @@ func (renderer *SceneRenderer) uploadMesh(mesh *scene.Mesh, material *scene.Mate
 // fitIndices cuts a mesh into pieces when the device cannot read indices that number all its
 // vertices (an OpenGL ES 2 GPU without OES_element_index_uint), and says so once; nil otherwise.
 // A translucent mesh keeps its triangles' order, which changes how they blend.
-func (renderer *SceneRenderer) fitIndices(mesh *scene.Mesh, material *scene.Material) []fitting.Piece {
-	if !needsLargeIndices(mesh.Indices) || renderer.limits.ReadsLargeIndices {
+func (store *meshStore) fitIndices(mesh *scene.Mesh, material *scene.Material) []fitting.Piece {
+	if !needsLargeIndices(mesh.Indices) || store.limits.ReadsLargeIndices {
 		return nil
 	}
-	renderer.notices.reportOnce(MeshSplit)
+	store.notices.reportOnce(MeshSplit)
 	keepOrder := material != nil && sceneplan.IsTransparent(material)
 	return fitting.Split(mesh.Indices, largestShortIndex, keepOrder)
 }
@@ -109,33 +118,33 @@ func needsLargeIndices(indices []uint32) bool {
 }
 
 // uploadPieces fills the buffers of each piece: the whole mesh when there are no pieces.
-func (renderer *SceneRenderer) uploadPieces(buffers *meshBuffers, mesh *scene.Mesh, pieces []fitting.Piece) {
+func (store *meshStore) uploadPieces(buffers *meshBuffers, mesh *scene.Mesh, pieces []fitting.Piece) {
 	vertices := sceneplan.InterleaveVertices(mesh)
 	if pieces == nil {
-		piece := renderer.keepPieces(buffers, 1)
+		piece := store.keepPieces(buffers, 1)
 		piece[0].vertices = nil
 		piece[0].count = sceneplan.ElementCount(mesh)
-		renderer.fillPiece(&piece[0], vertices, mesh.Indices)
+		store.fillPiece(&piece[0], vertices, mesh.Indices)
 		return
 	}
-	kept := renderer.keepPieces(buffers, len(pieces))
+	kept := store.keepPieces(buffers, len(pieces))
 	for index, piece := range pieces {
 		kept[index].vertices = piece.Vertices
 		kept[index].count = len(piece.Indices)
-		renderer.fillPiece(&kept[index], gather(vertices, sceneplan.FloatsPerVertex, piece.Vertices), nil)
-		renderer.fillShortIndices(&kept[index], piece.Indices)
+		store.fillPiece(&kept[index], gather(vertices, sceneplan.FloatsPerVertex, piece.Vertices), nil)
+		store.fillShortIndices(&kept[index], piece.Indices)
 	}
 }
 
 // keepPieces makes the mesh that many pieces long, reusing the pieces and buffers it had. Past
 // the slice's length its capacity holds the pieces a larger upload made, or pieces with no
 // buffers where append left room it never filled: those get theirs here.
-func (renderer *SceneRenderer) keepPieces(buffers *meshBuffers, count int) []meshPiece {
+func (store *meshStore) keepPieces(buffers *meshBuffers, count int) []meshPiece {
 	if count > cap(buffers.pieces) {
 		buffers.pieces = append(buffers.pieces[:cap(buffers.pieces)], make([]meshPiece, count-cap(buffers.pieces))...)
 	}
 	buffers.pieces = buffers.pieces[:count]
-	functions := renderer.functions
+	functions := store.functions
 	for index := range buffers.pieces {
 		piece := &buffers.pieces[index]
 		if piece.vertexBuffer == 0 {
@@ -147,8 +156,8 @@ func (renderer *SceneRenderer) keepPieces(buffers *meshBuffers, count int) []mes
 
 // fillPiece sends a piece's vertices and, when given, the whole mesh's indices: as 16-bit indices
 // whenever every one fits, on any device.
-func (renderer *SceneRenderer) fillPiece(piece *meshPiece, vertices []float32, indices []uint32) {
-	functions := renderer.functions
+func (store *meshStore) fillPiece(piece *meshPiece, vertices []float32, indices []uint32) {
+	functions := store.functions
 	functions.BindBuffer(ArrayBuffer, piece.vertexBuffer)
 	functions.SetBufferData(ArrayBuffer, floatBytes(vertices), StaticDraw)
 	if len(indices) == 0 {
@@ -164,19 +173,19 @@ func (renderer *SceneRenderer) fillPiece(piece *meshPiece, vertices []float32, i
 	for index, value := range indices {
 		short[index] = uint16(value)
 	}
-	renderer.fillShortIndices(piece, short)
+	store.fillShortIndices(piece, short)
 }
 
 // fillShortIndices sends a piece's 16-bit indices.
-func (renderer *SceneRenderer) fillShortIndices(piece *meshPiece, indices []uint16) {
+func (store *meshStore) fillShortIndices(piece *meshPiece, indices []uint16) {
 	piece.indexKind = UnsignedShort
-	renderer.functions.BindBuffer(ElementArrayBuffer, piece.indexBuffer)
-	renderer.functions.SetBufferData(ElementArrayBuffer, shortIndexBytes(indices), StaticDraw)
+	store.functions.BindBuffer(ElementArrayBuffer, piece.indexBuffer)
+	store.functions.SetBufferData(ElementArrayBuffer, shortIndexBytes(indices), StaticDraw)
 }
 
 // uploadUVs fills each piece's UV buffer, making it the first time.
-func (renderer *SceneRenderer) uploadUVs(buffers *meshBuffers, uvs []float32) {
-	functions := renderer.functions
+func (store *meshStore) uploadUVs(buffers *meshBuffers, uvs []float32) {
+	functions := store.functions
 	for index := range buffers.pieces {
 		piece := &buffers.pieces[index]
 		if piece.uvBuffer == 0 {

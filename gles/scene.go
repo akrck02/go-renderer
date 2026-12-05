@@ -35,12 +35,11 @@ type SceneRenderer struct {
 	SeeThrough bool
 
 	functions    Functions
-	limits       Limits   // what the device takes, asked when the renderer is made
-	notices      *notices // what was fitted to the device, told once each
 	program      *program
 	quads        *quadPass
 	planner      *sceneplan.Planner
 	textures     *textureStore
+	meshes       *meshStore
 	uvsOn        bool                   // the UV attribute is on: the overlay's quads need it off, as they left it
 	attributesOn bool                   // the vertex attributes were switched on in the context
 	frameLights  []sceneplan.FrameLight // the frame's point lights, which each draw takes a few of
@@ -60,8 +59,10 @@ func NewSceneRenderer(functions Functions, fonts overlay.Fonts) (*SceneRenderer,
 		return nil, err
 	}
 	limits, told := quads.limits, quads.notices // the overlay's pass asked the device
-	return &SceneRenderer{functions: functions, limits: limits, notices: told, program: shaders, quads: quads,
-		planner: sceneplan.NewPlanner(sceneplan.MergingStore{}), textures: newTextureStore(functions, limits, told)}, nil
+	return &SceneRenderer{functions: functions, program: shaders, quads: quads,
+		planner:  sceneplan.NewPlanner(sceneplan.MergingStore{}),
+		textures: newTextureStore(functions, limits, told),
+		meshes:   &meshStore{functions: functions, limits: limits, notices: told}}, nil
 }
 
 // Draw draws a frame of the scene seen by the camera, in the target framebuffer of width × height
