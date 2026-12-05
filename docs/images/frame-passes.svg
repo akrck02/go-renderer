@@ -47,17 +47,17 @@
   <text class="text" x="226.0" y="110" text-anchor="middle">the scene seen</text>
   <text class="text" x="226.0" y="127" text-anchor="middle">from the sun</text>
   <path class="arrow" d="M286,96 H306" marker-end="url(#arrow)"/>
-  <rect class="box" x="308" y="40" width="120" height="112" rx="10" stroke-width="1.2"/>
+  <rect class="accent" x="308" y="40" width="120" height="112" rx="10" stroke-width="1.2"/>
   <text class="code" x="368.0" y="66" text-anchor="middle">3</text>
-  <text class="title" x="368.0" y="88" text-anchor="middle">Sky</text>
-  <text class="text" x="368.0" y="110" text-anchor="middle">day, night,</text>
-  <text class="text" x="368.0" y="127" text-anchor="middle">stars, clouds</text>
+  <text class="title" x="368.0" y="88" text-anchor="middle">Scene</text>
+  <text class="text" x="368.0" y="110" text-anchor="middle">light, fog, patterns,</text>
+  <text class="text" x="368.0" y="127" text-anchor="middle">snow, wind</text>
   <path class="arrow" d="M428,96 H448" marker-end="url(#arrow)"/>
-  <rect class="accent" x="450" y="40" width="120" height="112" rx="10" stroke-width="1.2"/>
+  <rect class="box" x="450" y="40" width="120" height="112" rx="10" stroke-width="1.2"/>
   <text class="code" x="510.0" y="66" text-anchor="middle">4</text>
-  <text class="title" x="510.0" y="88" text-anchor="middle">Scene</text>
-  <text class="text" x="510.0" y="110" text-anchor="middle">light, fog, patterns,</text>
-  <text class="text" x="510.0" y="127" text-anchor="middle">snow, wind</text>
+  <text class="title" x="510.0" y="88" text-anchor="middle">Sky</text>
+  <text class="text" x="510.0" y="110" text-anchor="middle">day, night,</text>
+  <text class="text" x="510.0" y="127" text-anchor="middle">stars, clouds</text>
   <path class="arrow" d="M570,96 H590" marker-end="url(#arrow)"/>
   <rect class="box" x="592" y="40" width="120" height="112" rx="10" stroke-width="1.2"/>
   <text class="code" x="652.0" y="66" text-anchor="middle">5</text>

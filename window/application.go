@@ -1,7 +1,7 @@
 // Package window describes a program that draws in a window: what the window is (Options), what
 // the program does every frame (Callbacks) and what the two share while it runs (Application).
-// A backend (opengl.Window, metal.Window, the Android and browser loops) opens the window and
-// drives the application.
+// A backend (opengl.Window, metal.FlatWindow and metal.SceneWindow, the Android and browser loops)
+// opens the window and drives the application.
 package window
 
 import (

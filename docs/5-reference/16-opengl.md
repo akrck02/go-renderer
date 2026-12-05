@@ -4,6 +4,14 @@
 import "github.com/akrck02/go-renderer/opengl"
 ```
 
+Package opengl draws with OpenGL 4.1 on the desktop. Window runs a
+window.Application in a GLFW window (its loop is windowloop's) and draws
+its immediate-mode shapes with Renderer, the immediate.Renderer contract.
+SceneRenderer draws a whole scene.Scene as internal/sceneplan plans it: shadows,
+sky, water, instances and the overlay. FlatRenderer paints only a draw2d.List,
+for a window that is just an interface. The overlay's layout is plain Go,
+in the overlay package.
+
 ### Functions
 
 | Function | |

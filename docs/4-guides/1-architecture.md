@@ -23,7 +23,7 @@ scene, and it shows the result.
 | `graphics` | Vectors, matrices, coordinate spaces and transformations |
 | `window` | A program in a window: what the window is (`Options`), what runs every frame (`Callbacks`: a fixed-step `Update`, `Draw`) and what both share (`Application`) |
 | `immediate` | The hand-written immediate-mode contract: `Renderer`, `Mesh`, `Model` |
-| `opengl`, `metal` | Backends behind the contract (`opengl.Window` and `opengl.Renderer`); OpenGL is the complete one. `metal` also has `FlatWindow` and `FlatRenderer`, which draw a flat interface through Metal on macOS ([design](7-metal.md)) |
+| `opengl`, `metal` | Backends behind the contract (`opengl.Window` and `opengl.Renderer`); OpenGL is the complete one. `metal` also has `FlatWindow` and `FlatRenderer` for a flat interface, and `SceneWindow` and `SceneRenderer` for a scene, through Metal on macOS ([how](7-metal.md)) |
 | `software`, `vulkan`, `webgpu` | Backends behind the contract that will be built later. Until then every function returns its package's `NotImplemented` code (`software.not-implemented`, `vulkan.not-implemented`, `webgpu.not-implemented`), checked with `errors.Is` |
 | `failure` | Error codes: `failure.Define` declares one, `failure.Wrap` adds details; check them with `errors.Is` |
 | `internal/shading` | What the backends' shaders agree on (a sharp picture's offset, ambient light, the backdrop blur's weights); each backend keeps its own shader sources (the OpenGL ones in `opengl/*_shaders.go`) |
@@ -32,14 +32,14 @@ scene, and it shows the result.
 | `gles` | Renderers written once for OpenGL ES (WebGL2 in browsers, Android): a flat `FlatRenderer` and a simple `SceneRenderer`, over a small interface each platform implements ([in a browser](5-web.md)) |
 | `browser` | Built only for WebAssembly: a canvas as the window, its events as input, WebGL2, and the loop over `requestAnimationFrame` |
 | `android` | Built only for Android: the program as a NativeActivity's shared library, its window, touches and drawing thread, direct OpenGL ES calls ([on Android](6-android.md)) |
-| `frameloop` | The fixed-step clock and update step that the desktop and browser loops share |
+| `frameloop` | The fixed-step clock and update step that the desktop, browser and Android loops share |
 | `windowloop` | The window loop both OpenGL and Metal use: GLFW events and input, drawing on demand, the fixed-step clock, redrawing while resizing, the pointer's shape and lock |
 | `scene` | The retained, backend-independent scene, with its overlay (labels, header, notices) |
 | `loaders` | glTF 2.0 loading, including the renderer's extras |
 | `opengl/overlay` | Lays out the overlay as rectangles of one atlas of glyphs, icons and rounded corners (no graphics context needed) |
 | `draw2d` | A list of flat shapes (rounded rectangles, shadows, text, icons, pictures, clips, layers) to paint over the view, filled by a program or an interface library |
 | `input` | A backend-independent snapshot of keyboard and mouse state: held keys and buttons, presses and releases, double clicks, typed characters, clipboard, pointer shape, and what an interface claimed |
-| `camera` | The `Camera` and its controllers: orbit, walk and map; the ray through a point of the window (`RayThrough`) and where it meets a plane or the ground |
+| `camera` | The camera's `Lens` and its `Controller`s: orbit, walk and map; the ray through a point of the window (`RayThrough`) and where it meets a plane or the ground |
 | `viewer` | The interactive explorer behind `cmd/visor` |
 | `cmd/visor` | The viewer as a program |
 
@@ -95,7 +95,9 @@ backend and the Metal flat window both use it, so they behave the same way.
   night).
 
 Meshes and instances can be marked `Dirty` so a simulation changes them and the backend uploads
-them again; `Instances.MarkChanged(indices...)` uploads only the instances that changed.
+them again; `Instances.MarkChanged(indices...)` uploads only the instances that changed. One
+difference remains on Metal: over water, drawing the seabed map takes an instanced ground's
+`Dirty` before the main pass sees it, so instances moved there may be drawn where they were.
 `GroundHeight(x, z)` answers the height of the walkable meshes through a grid index.
 
 ## Loading
@@ -111,45 +113,39 @@ ground.
 
 ## The scene renderers
 
-There are two, which draw the same frame: `opengl.SceneRenderer` and, on macOS, `metal.SceneRenderer`
-(the viewer chooses with `-backend`; Metal by default on macOS). What a frame draws is decided once,
-in `internal/sceneplan`, which makes no graphics calls; each backend only uploads and draws that plan, with
-shaders that are faithful translations of each other. Their captures of the sample island match
+Two draw the whole frame: `opengl.SceneRenderer` and, on macOS, `metal.SceneRenderer` (the viewer
+chooses with `-backend`; Metal by default on macOS). `gles.SceneRenderer` draws a simpler one in
+browsers and on Android, with no shadows or sky dome. What a frame draws is decided once, in
+`internal/sceneplan`, which makes no graphics calls; each backend only uploads and draws that plan.
+The OpenGL and Metal shaders are faithful translations of each other. Their captures of the sample island match
 except for rounding and where two surfaces lie in the same plane (`cmd/visor`'s
-`TestMetalDrawsTheSceneLikeOpenGL`; [measurements](7-metal.md)).
+`TestMetalDrawsTheSceneLikeOpenGL`; [side by side, and measured](7-metal.md)).
 
-<table>
-<tr><th width="50%">OpenGL (<code>-backend opengl</code>)</th><th width="50%">Metal (<code>-backend metal</code>)</th></tr>
-<tr>
-<td><img alt="The sample island drawn through OpenGL" src="../images/backend-opengl.png"></td>
-<td><img alt="The same frame of the sample island drawn through Metal, alike to the eye" src="../images/backend-metal.png"></td>
-</tr>
-<tr><td colspan="2" align="center">The same plan, drawn by each backend: <code>go run ./cmd/visor -sample island -time 10 -backend … -capture frame.png</code></td></tr>
-</table>
-
-Each uploads each mesh once and draws instanced geometry in a single call, so a
+Each uploads each mesh once and draws an instanced node in one call per level of detail, so a
 forest of a hundred thousand trees costs a few draw calls. Every frame goes through the same passes:
 
 <p align="center">
-  <img alt="The six passes of a frame in order: 1 culling, what is in view at what detail; 2 shadows, the scene seen from the sun; 3 sky, day, night, stars and clouds; 4 scene, light, fog, patterns, snow and wind; 5 water, depth, waves, tides and foam; 6 overlay, labels, header, notices and drawing" src="../images/frame-passes.svg" width="880">
+  <img alt="The six passes of a frame in order: 1 culling, what is in view at what detail; 2 shadows, the scene seen from the sun; 3 scene, light, fog, patterns, snow and wind; 4 sky, day, night, stars and clouds; 5 water, depth, waves, tides and foam; 6 overlay, labels, header, notices and drawing" src="../images/frame-passes.svg" width="880">
 </p>
 
 1. **Culling.** Instances are kept in grid cells; cells outside the view frustum are skipped, and
    each cell picks a level of detail by its size on screen.
 2. **Shadows.** A shadow map fitted around the camera target, rendered from the sun, filtered with
    PCF (`ShadowSettings`).
-3. **Sky.** A procedural day gradient, twilight glow, stars that turn around the celestial pole, a
-   moon with phases that lights the night, clouds that drift with the wind, constellations, or
-   skybox images (equirectangular panoramas or six cube faces, one for the day and one for the
-   night).
-4. **Scene.** Sun or moon light with sky ambient, fog, procedural surface patterns, glowing
-   materials, snow on surfaces facing up, the season's tint on foliage, wind sway on plants.
-5. **Water.** Coloured by its depth, read from a top-down depth map of the ground that is rendered
-   once per scene (and again when a ground mesh is `Dirty`); waves, foam on the shore, tides that
+3. **Scene.** The opaque surfaces: sun or moon light with sky ambient, fog, procedural surface
+   patterns, glowing materials, snow on surfaces facing up, the season's tint on foliage, wind
+   sway on plants.
+4. **Sky.** Drawn after the opaque scene, only where nothing covers it: a procedural day
+   gradient, twilight glow, stars that turn around the celestial pole, a moon with phases that
+   lights the night, clouds that drift with the wind, constellations, or skybox images
+   (equirectangular panoramas or six cube faces, one for the day and one for the night).
+5. **Water** and the other see-through surfaces. Water is coloured by its depth, read from a
+   top-down depth map of the ground drawn before the shadows, once per scene and again when a
+   ground mesh or its instances are marked `Dirty`; waves, foam on the shore, tides that
    rise and fall differently from place to place, and waterfalls.
 6. **Overlay.** Labels over things in the world, a header and fading notices, and on top of them
-   a free 2D drawing (`Overlay.Drawing`, a `draw2d.List`), in screen space with one texture atlas
-   and one draw call (see [the overlay](3-overlay.md)).
+   a free 2D drawing (`Overlay.Drawing`, a `draw2d.List`), in screen space from two atlases, one of
+   glyphs and shapes and one of pictures (see [the overlay](3-overlay.md)).
 
 ## Input, cameras and the viewer
 
@@ -162,13 +158,8 @@ slider being dragged does not turn the camera. `camera.Orbit`
 (drag, pan, zoom), `camera.Walk` (first person on the ground) and `camera.Map` (a flat map, from
 above or isometric) turn it into a camera placement.
 
-A game pad is read by position, whatever its maker: `PadA` is always the bottom face button. What
-is printed on that button is not: A on an Xbox pad, ✕ on a PlayStation pad, B on a Nintendo pad.
-`State.PadLayout()` says which (`XboxLayout`, `PlayStationLayout`, `NintendoLayout`), so a game can
-write a hint with the name the player sees. The window loop sets it when a pad connects, from the
-USB vendor in the pad's GUID (`PadLayoutFromGUID`); the browser from the vendor in the Gamepad
-API's id (`PadLayoutFromName`). A vendor it does not know, Android and the 3DS read as an Xbox pad:
-the layout most pads copy (and the 3DS's own buttons already carry Nintendo's names).
+A game pad is read by position, whatever its maker: `PadA` is always the bottom face button, and
+`State.PadLayout()` says what its maker prints on it ([pads and keys](11-pads-keys-and-the-whole-screen.md)).
 
 On a touch screen the first finger is the pointer (`input.TouchPointer`): it moves the cursor and
 holds the left button, so a tap is a click and a drag turns the orbit. A second finger lets the

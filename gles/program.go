@@ -7,8 +7,7 @@ import (
 
 // program is a linked shader program with its uniform locations and values remembered: a frame
 // does not ask the driver for a location again, nor send a value the uniform already holds. Each
-// call is costly where the bindings cross to another thread (golang.org/x/mobile/gl, a few calls at
-// a time) or into JavaScript.
+// call is costly in a browser, where it crosses into JavaScript.
 type program struct {
 	functions Functions
 	handle    Program

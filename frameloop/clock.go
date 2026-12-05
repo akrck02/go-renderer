@@ -1,7 +1,7 @@
 // Package frameloop holds the parts of a window's main loop that do not depend on any window
-// system: the fixed-step update clock and the update step itself. The desktop loop
-// (windowloop, over GLFW) and the browser loop (browser, over a canvas) share them, so an
-// application advances the same way everywhere.
+// system: the fixed-step update clock, the update step itself, and Settle, which lets a capture
+// wait for the picture to stop moving. The desktop loop (windowloop, over GLFW), the browser's
+// (over a canvas) and Android's share them, so an application advances the same way everywhere.
 package frameloop
 
 import (

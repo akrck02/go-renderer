@@ -1,11 +1,11 @@
 // Package gles draws go-renderer's flat interfaces and a simple 3D scene through OpenGL ES, the
 // graphics interface both browsers (as WebGL2) and Android phones offer. It makes no graphics
 // calls of its own: it talks to a small interface, Functions, that each platform implements (the
-// browser package through syscall/js, an Android window through golang.org/x/mobile/gl). So the
+// browser package through syscall/js, the android package through OpenGL ES's C functions). So the
 // renderers are written once, in plain Go with no cgo, and tested on any computer with a fake.
 //
 // It uses only what OpenGL ES 2.0 has, plus 32-bit indices (an extension every current phone
-// has): golang.org/x/mobile/gl knows nothing newer on Android, and WebGL2 accepts it all. So the
+// has): every Android phone has it, and WebGL2 accepts it all. So the
 // shaders are GLSL ES 1.00, there are no vertex array objects (each draw describes its vertices)
 // and the atlas is a LUMINANCE texture.
 //
