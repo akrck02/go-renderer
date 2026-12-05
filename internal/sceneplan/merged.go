@@ -139,16 +139,53 @@ func (MergingStore) RewriteInstances(handle any, position int, packed []float32)
 }
 
 // NormalMatrix is the inverse transpose of a model matrix's rotation and scale: what turns normals
-// so they stay perpendicular to surfaces scaled differently along each axis.
+// so they stay perpendicular to surfaces scaled differently along each axis. It is worked out
+// from the cofactors (the inverse transpose times the determinant), which need no division: a
+// model flattened along an axis (a scale of 0) has no inverse, but its cofactors still turn
+// normals the way it faces, and are then scaled so the longest column is of unit length. A model
+// with two axes flattened, or not finite, keeps its normals (the identity).
 func NormalMatrix(model graphics.Matrix) [9]float32 {
-	inverse, invertible := model.Inverse()
-	if !invertible {
-		inverse = graphics.Identity()
+	columns := [3][3]float64{}
+	for column := range columns {
+		for row := range 3 {
+			columns[column][row] = float64(model[4*column+row])
+		}
 	}
-	// the transpose of the inverse's upper 3 × 3, column by column
-	return [9]float32{
-		inverse[0], inverse[4], inverse[8],
-		inverse[1], inverse[5], inverse[9],
-		inverse[2], inverse[6], inverse[10],
+	cofactors := [3][3]float64{
+		cross(columns[1], columns[2]),
+		cross(columns[2], columns[0]),
+		cross(columns[0], columns[1]),
 	}
+	// dividing by the determinant keeps its sign, so a mirrored model's normals keep their side
+	divisor := dot(columns[0], cofactors[0])
+	if divisor == 0 {
+		divisor = longestColumn(cofactors)
+	}
+	if divisor == 0 || math.IsNaN(divisor) || math.IsInf(divisor, 0) {
+		return [9]float32{1, 0, 0, 0, 1, 0, 0, 0, 1}
+	}
+	var turn [9]float32
+	for column := range cofactors {
+		for row := range 3 {
+			turn[3*column+row] = float32(cofactors[column][row] / divisor)
+		}
+	}
+	return turn
+}
+
+func cross(first, second [3]float64) [3]float64 {
+	return [3]float64{
+		first[1]*second[2] - first[2]*second[1],
+		first[2]*second[0] - first[0]*second[2],
+		first[0]*second[1] - first[1]*second[0],
+	}
+}
+
+func dot(first, second [3]float64) float64 {
+	return first[0]*second[0] + first[1]*second[1] + first[2]*second[2]
+}
+
+// longestColumn is the length of a 3 × 3 matrix's longest column.
+func longestColumn(columns [3][3]float64) float64 {
+	return max(math.Sqrt(dot(columns[0], columns[0])), math.Sqrt(dot(columns[1], columns[1])), math.Sqrt(dot(columns[2], columns[2])))
 }

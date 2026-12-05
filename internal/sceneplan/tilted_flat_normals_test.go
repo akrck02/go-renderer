@@ -16,7 +16,6 @@ import (
 // shader now uses for instances, turn it right. gles, the 3DS, opengl nodes and the merged
 // instances all use NormalMatrix.
 func TestAFlattenedTiltedFloorFacesTheWayItWasTilted(test *testing.T) {
-	test.Skip("hunter: NormalMatrix falls back to the identity for a model with no inverse, so a tilted model flattened along its height keeps its normals pointing up (severity 2, pre-existing, now on opengl nodes too since 561a5da)")
 	tilt := graphics.RotateX(math.Pi / 2) // the floor's up turns to face along z
 	flattened := tilt.Multiply(graphics.Scale(graphics.Vector{1, 0, 1, 1}))
 	tilted := tilt.Apply(graphics.Vector{0, 1, 0, 0})
