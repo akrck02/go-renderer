@@ -6,7 +6,7 @@
 
 <p align="center"><img alt="An island with a lighthouse among trees, a label over it and a few cards of text on screen" src="images/tutorial/tutorial-4.jpg" width="720"></p>
 
-You describe what is in the scene (*a hill here, a tower there, the sun this high*) and Go Renderer draws it, sixty times a second, as you fly round it, walk on it or look at it as a map. It can also open whole scenes made by other tools, in the glTF format.
+You describe what is in the scene (*a hill here, a tower there, the sun this high*) and Go Renderer draws it whenever something changes, as you fly round it, walk on it or look at it as a map. It can also open whole scenes made by other tools, in the glTF format.
 
 ## Is it for me?
 
@@ -110,6 +110,7 @@ The menu on the left (or the files in `docs/`) follows this order.
 - [Reading pads and keys, and filling the screen](4-guides/11-pads-keys-and-the-whole-screen.md)
 - [Textures on meshes](4-guides/12-textures-on-meshes.md): built-in textures, pictures of your own, glTF
 - [Drawing an SVG icon](4-guides/13-svg-icons.md): reading icon sets, and how a path becomes pixels
+- [Drawing for a headset](4-guides/14-headsets.md): OpenXR on Android, each eye's picture, the controllers
 
 **Reference**
 

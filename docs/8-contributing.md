@@ -13,10 +13,10 @@ Each folder is one idea, and dependencies point one way: the scene knows nothing
 | `scene`, `scene/sample`, `loaders` | The retained scene, glTF files, the sample island | plain Go |
 | `internal/shading` | What every backend's shaders agree on; the sources live in each backend | plain Go |
 | `internal/sceneplan` | What a frame draws, decided once for every backend; internal, as only the module's backends use it | plain Go |
-| `input`, `camera`, `draw2d`, `frameloop` | Input (what programs read, and the `Feed` backends write), the camera and its controllers, 2D draw lists, the clock | plain Go |
-| `opengl`, `opengl/overlay`, `windowloop` | The desktop backend: GLFW, OpenGL 4.1, the overlay | cgo |
+| `input`, `camera`, `draw2d`, `svg`, `frameloop` | Input (what programs read, and the `Feed` backends write), the camera and its controllers, 2D draw lists, SVG pictures, the clock | plain Go |
+| `opengl`, `opengl/overlay` (with its icon font in `opengl/overlay/lucide`), `windowloop` | The desktop backend: GLFW, OpenGL 4.1, the overlay | cgo |
 | `metal` | The Metal backend on macOS (Objective-C) | cgo, macOS |
-| `gles`, `browser`, `android` | OpenGL ES renderers, the web page, the Android activity | WebAssembly or the NDK |
+| `gles`, `browser`, `android`, `openxr` | OpenGL ES renderers, the web page, the Android activity, headsets through OpenXR | WebAssembly or the NDK |
 | `nintendo3ds` | The Nintendo 3DS, through citro3d | TinyGo |
 | `software`, `vulkan`, `webgpu` | Backends of the immediate-mode contract, to be built later: every function returns `<backend>.not-implemented` | — |
 | `failure` | Error codes shared by every package | — |

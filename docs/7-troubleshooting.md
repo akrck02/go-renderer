@@ -23,7 +23,7 @@ cgo is off, or there is no C compiler. Install one (`gcc`, or Xcode's command li
 with `xcode-select --install`) and check that `go env CGO_ENABLED` prints `1`.
 
 Packages that need no window (`scene`, `draw2d`, `input`, `internal/sceneplan`) build without cgo. Only
-`opengl`, `windowloop`, `viewer`, `metal` and `cmd/visor` need it.
+`opengl`, `windowloop`, `viewer`, `metal` (on macOS), `cmd/visor` and the root's `main.go` need it.
 
 ### Warnings on macOS: `'glClear' is deprecated`, `MTLStorageModeManaged is deprecated`
 
