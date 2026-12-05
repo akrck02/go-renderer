@@ -55,3 +55,40 @@ func TestPlanningAFrameAfterTheFirstAllocatesNothing(test *testing.T) {
 		test.Fatalf("a frame allocates %v times", allocations)
 	}
 }
+
+// BenchmarkPlanningAFrameWhereACasterMoves measures the island with nothing marked as ground, so
+// every opaque lit mesh casts into the seabed map, and one of them (the house, standing for a
+// boat) moving every frame: the planner fits the map again each time.
+func BenchmarkPlanningAFrameWhereACasterMoves(benchmark *testing.B) {
+	world, house := islandWithoutGround()
+	camera := camera.Lens{Position: graphics.Vector{0, 60, 220, 1}, Target: graphics.Vector{0, 0, 0, 1},
+		Up: graphics.Vector{0, 1, 0, 0}, Near: 0.5, Far: 2000}
+	planner := NewPlanner(MergingStore{})
+	planner.Plan(world, camera, benchmarkWidth, benchmarkHeight, DefaultShadowSettings())
+	benchmark.ReportAllocs()
+	for frame := 0; benchmark.Loop(); frame++ {
+		house.Transform[12] += float32(frame%2*2 - 1) // a step aside and back
+		planner.Plan(world, camera, benchmarkWidth, benchmarkHeight, DefaultShadowSettings())
+	}
+}
+
+// BenchmarkPlanningAFrameWhereNoCasterMoves is the same island, still: the map is kept.
+func BenchmarkPlanningAFrameWhereNoCasterMoves(benchmark *testing.B) {
+	world, _ := islandWithoutGround()
+	measurePlanning(benchmark, world)
+}
+
+// islandWithoutGround is the sample island with no mesh marked as ground, and its house.
+func islandWithoutGround() (*scene.Scene, *scene.Node) {
+	world := sample.Island()
+	var house *scene.Node
+	world.Walk(func(node *scene.Node, _ graphics.Matrix) {
+		if node.Mesh != nil {
+			node.Mesh.Ground = false
+		}
+		if node.Name == "house" {
+			house = node
+		}
+	})
+	return world, house
+}

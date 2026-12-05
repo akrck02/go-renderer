@@ -60,7 +60,6 @@ func TestACasterTakenOutOfTheSceneRedrawsTheSeabed(test *testing.T) {
 // mesh, instances and their versions, and a node's transform has no mark, so the map keeps the
 // caster where it was and the water stays shallow over the empty place.
 func TestACasterMovedByItsNodeRedrawsTheSeabed(test *testing.T) {
-	test.Skip("hunter: a seabed caster moved by its node's transform leaves the map and its region as they were (severity 2, pre-existing)")
 	world, lens := seabedWorld()
 	planner := NewPlanner(MergingStore{})
 	before := planner.Plan(world, lens, 400, 240, ShadowSettings{}).Seabed

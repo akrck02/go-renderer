@@ -90,18 +90,20 @@ func (seabed *seabedPlanner) casters(commands []Command) []Command {
 }
 
 // casterVersion is one caster the seabed map was fitted to: its mesh and instances, at the
-// versions they have once their marks are taken. A mesh still Dirty counts as the version its
-// ClearDirty, after the plan, gives it: that frame's map already holds the change.
+// versions they have once their marks are taken, and where its node put it. A mesh still Dirty
+// counts as the version its ClearDirty, after the plan, gives it: that frame's map already holds
+// the change. A node's transform carries no mark, so the world matrix itself is kept.
 type casterVersion struct {
 	mesh                          *scene.Mesh
 	instances                     *scene.Instances
 	meshVersion, instancesVersion uint64
+	world                         graphics.Matrix
 }
 
 // versionOf is a caster as the seabed map compares it.
 func versionOf(command Command) casterVersion {
 	mesh, instances := command.Node.Mesh, command.Node.Instances
-	caster := casterVersion{mesh: mesh, instances: instances, meshVersion: mesh.Version()}
+	caster := casterVersion{mesh: mesh, instances: instances, meshVersion: mesh.Version(), world: command.World}
 	if mesh.Dirty {
 		caster.meshVersion++
 	}
@@ -111,9 +113,9 @@ func versionOf(command Command) casterVersion {
 	return caster
 }
 
-// castersChanged tells whether the casters are not those the map was fitted to: one came or went,
-// one moved on to another version, whichever renderer took its mark, or one is still marked Dirty
-// (changed again after it was marked, it keeps the version it had).
+// castersChanged tells whether the casters are not those the map was fitted to: one came, went or
+// moved, one moved on to another version, whichever renderer took its mark, or one is still
+// marked Dirty (changed again after it was marked, it keeps the version it had).
 func (seabed *seabedPlanner) castersChanged(casters []Command) bool {
 	if len(casters) != len(seabed.fitted) {
 		return true
