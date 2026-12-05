@@ -20,6 +20,19 @@ func (mesh *Mesh) ClearDirty() {
 // looked at it when it is Dirty, or when its version is not the one the renderer kept.
 func (mesh *Mesh) Version() uint64 { return mesh.version }
 
+// ClearDirty takes the variation's Dirty mark and counts it in Version, as Mesh.ClearDirty does:
+// a backend that draws in several windows uploads the grids again in each, by the version.
+func (variation *LevelVariation) ClearDirty() {
+	if !variation.Dirty {
+		return
+	}
+	variation.Dirty = false
+	variation.version++
+}
+
+// Version counts the Dirty marks cleared with ClearDirty.
+func (variation *LevelVariation) Version() uint64 { return variation.version }
+
 // changeRecord is the changes taken from a set of instances: every changed instance and every
 // Dirty mark counts one in version, and the last instances changed are kept, so each renderer
 // finds the ones it has not applied yet.

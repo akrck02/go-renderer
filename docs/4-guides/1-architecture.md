@@ -104,8 +104,10 @@ difference remains on Metal: over water, drawing the seabed map takes an instanc
 One scene may be drawn by several renderers (two windows, a view and a small map), so the marks
 are counted rather than cleared away: a backend clears a mesh's mark with `ClearDirty`, which
 counts it in `Mesh.Version`, and `Instances.TakeChanges` moves the instances' marks into a record
-each planner reads from the version it last applied (`ChangedSince`). gles, opengl and the 3DS do
-so; Metal still sets `Dirty` to false by hand, which is right for one renderer but would hide a
+each planner reads from the version it last applied (`ChangedSince`). A water level variation
+counts its mark the same way (`LevelVariation.ClearDirty`). Each renderer's GPU handles keep the
+version they were filled at (`internal/handles`), so the second window uploads again what the
+first cleared the mark of. gles, opengl and the 3DS do so; Metal still sets `Dirty` to false by hand, which is right for one renderer but would hide a
 change from a second.
 `GroundHeight(x, z)` answers the height of the walkable meshes through a grid index.
 

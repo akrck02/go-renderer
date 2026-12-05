@@ -99,14 +99,14 @@ func drawWholeMesh(owner contextOwner, program *shaderProgram, command sceneplan
 // to the planner, whose grid of the instances must see the change too.
 func wholeInstances(owner contextOwner, instances *scene.Instances, mesh *meshBuffers) *instanceBatch {
 	contexts := handles.In[SceneRenderer, *instanceBatch](&instances.GPU)
-	batch, _ := contexts.Of(owner)
+	batch, _, _ := contexts.Of(owner)
 	if batch != nil && batch.mesh != mesh {
 		batch.release()
 		batch = nil
 	}
 	if batch == nil {
 		batch = newInstanceBatch(mesh)
-		contexts.Set(owner, batch)
+		contexts.Set(owner, batch, 0) // its mesh, not a version, tells when it is made again
 	}
 	fillInstanceBuffer(batch.instanceBuffer, sceneplan.PackInstances(instances))
 	return batch

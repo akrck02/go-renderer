@@ -12,15 +12,15 @@ type renderer struct{ name string }
 func TestEachOwnerFindsItsOwnHandle(test *testing.T) {
 	first, second := &renderer{"first"}, &renderer{"second"}
 	var slot any
-	In[renderer, int](&slot).Set(weak.Make(first), 1)
-	In[renderer, int](&slot).Set(weak.Make(second), 2)
+	In[renderer, int](&slot).Set(weak.Make(first), 1, 0)
+	In[renderer, int](&slot).Set(weak.Make(second), 2, 0)
 	list := In[renderer, int](&slot)
 	for owner, want := range map[*renderer]int{first: 1, second: 2} {
-		if got, found := list.Of(weak.Make(owner)); !found || got != want {
+		if got, _, found := list.Of(weak.Make(owner)); !found || got != want {
 			test.Errorf("%s found %d (%v); want %d", owner.name, got, found, want)
 		}
 	}
-	if _, found := list.Of(weak.Make(&renderer{"third"})); found {
+	if _, _, found := list.Of(weak.Make(&renderer{"third"})); found {
 		test.Error("an owner that set nothing found a handle")
 	}
 }
@@ -29,9 +29,9 @@ func TestEachOwnerFindsItsOwnHandle(test *testing.T) {
 func TestSettingAgainReplacesTheOwnersHandle(test *testing.T) {
 	owner := weak.Make(&renderer{"only"})
 	var list List[renderer, int]
-	list.Set(owner, 1)
-	list.Set(owner, 2)
-	if got, _ := list.Of(owner); len(list) != 1 || got != 2 {
+	list.Set(owner, 1, 0)
+	list.Set(owner, 2, 0)
+	if got, _, _ := list.Of(owner); len(list) != 1 || got != 2 {
 		test.Fatalf("%d entries, handle %d; want 1 entry, handle 2", len(list), got)
 	}
 }
@@ -40,10 +40,10 @@ func TestSettingAgainReplacesTheOwnersHandle(test *testing.T) {
 // context's buffers are not kept for ever, nor is its renderer.
 func TestTheHandlesOfAGoneOwnerAreDropped(test *testing.T) {
 	var list List[renderer, int]
-	list.Set(weak.Make(&renderer{"gone"}), 1)
+	list.Set(weak.Make(&renderer{"gone"}), 1, 0)
 	runtime.GC()
 	kept := &renderer{"kept"}
-	list.Set(weak.Make(kept), 2)
+	list.Set(weak.Make(kept), 2, 0)
 	if len(list) != 1 || list[0].Handle != 2 {
 		test.Fatalf("after the first owner went, the list holds %v", list)
 	}
@@ -54,11 +54,11 @@ func TestTheHandlesOfAGoneOwnerAreDropped(test *testing.T) {
 func TestFindingAHandleAllocatesNothing(test *testing.T) {
 	owner := &renderer{"drawing"}
 	var list List[renderer, *renderer]
-	list.Set(weak.Make(&renderer{"other"}), nil)
-	list.Set(weak.Make(owner), owner)
+	list.Set(weak.Make(&renderer{"other"}), nil, 0)
+	list.Set(weak.Make(owner), owner, 0)
 	key := weak.Make(owner)
 	allocations := testing.AllocsPerRun(100, func() {
-		if handle, _ := list.Of(key); handle != owner {
+		if handle, _, _ := list.Of(key); handle != owner {
 			test.Fatal("the handle was not found")
 		}
 	})
@@ -72,8 +72,8 @@ func TestFindingAHandleAllocatesNothing(test *testing.T) {
 func TestDropGoneForgetsAGoneOwnersHandleWithoutAllocating(test *testing.T) {
 	kept := &renderer{"kept"}
 	var list List[renderer, int]
-	list.Set(weak.Make(kept), 1)
-	list.Set(weak.Make(&renderer{"gone"}), 2)
+	list.Set(weak.Make(kept), 1, 0)
+	list.Set(weak.Make(&renderer{"gone"}), 2, 0)
 	runtime.GC()
 	if allocations := testing.AllocsPerRun(1, list.DropGone); allocations != 0 {
 		test.Errorf("dropping allocated %v times", allocations)
@@ -82,4 +82,20 @@ func TestDropGoneForgetsAGoneOwnersHandleWithoutAllocating(test *testing.T) {
 		test.Fatalf("after the second owner went, the list holds %v", list)
 	}
 	runtime.KeepAlive(kept)
+}
+
+// Each owner keeps the version of the thing its handle holds: a thing changed and uploaded by one
+// owner is still at the old version for the other, which uploads it again.
+func TestEachOwnerKeepsTheVersionItsHandleHolds(test *testing.T) {
+	first, second := &renderer{"first"}, &renderer{"second"}
+	var list List[renderer, int]
+	list.Set(weak.Make(first), 1, 0)
+	list.Set(weak.Make(second), 2, 0)
+	list.Set(weak.Make(first), 1, 1) // the first uploaded the thing at its new version
+	if _, version, _ := list.Of(weak.Make(second)); version != 0 {
+		test.Errorf("the second owner's handle holds version %d; want 0, as it did not upload again", version)
+	}
+	if _, version, _ := list.Of(weak.Make(first)); version != 1 {
+		test.Errorf("the first owner's handle holds version %d; want 1", version)
+	}
 }

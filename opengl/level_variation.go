@@ -42,9 +42,10 @@ func (textures *levelVariationTexture) bind(program *shaderProgram, water *scene
 // uploadVariation returns the texture of a variation in the owner's context, uploading it when
 // new or changed.
 func uploadVariation(owner contextOwner, variation *scene.LevelVariation) uint32 {
+	variation.ClearDirty() // counted in its version, which each context's texture is compared with
 	contexts := handles.In[SceneRenderer, uint32](&variation.GPU)
-	texture, uploaded := contexts.Of(owner)
-	if uploaded && !variation.Dirty {
+	texture, version, uploaded := contexts.Of(owner)
+	if uploaded && version == variation.Version() {
 		return texture
 	}
 	if uploaded {
@@ -52,8 +53,7 @@ func uploadVariation(owner contextOwner, variation *scene.LevelVariation) uint32
 		gl.DeleteTextures(1, &changed)
 	}
 	texture = uploadHarmonicTexture(variation.Columns, variation.Rows, sceneplan.InterleaveHarmonics(variation))
-	contexts.Set(owner, texture)
-	variation.Dirty = false
+	contexts.Set(owner, texture, variation.Version())
 	return texture
 }
 

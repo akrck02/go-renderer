@@ -14,10 +14,8 @@ import (
 // Hunter q, round 54: one scene in two windows after the per-renderer handles (67b51fe).
 
 // A mesh changed while two windows draw it is drawn changed in both: the first renderer to upload
-// it clears Dirty, and the second, which keeps buffers of its own now, finds them and no mark,
-// and goes on drawing the old vertices. gles marks every context's buffers stale; opengl does not.
+// it clears Dirty, so the second tells the change by the version its own buffers hold.
 func TestAMeshChangedWhileTwoWindowsDrawItIsDrawnChangedInBoth(test *testing.T) {
-	test.Skip("hunter: a mesh changed while two windows draw it keeps its old vertices in the window that draws second (severity 2, regression round 54 / 67b51fe)")
 	first := newTextureTestRenderer(test)
 	firstWindow := glfw.GetCurrentContext()
 	world, lens := twoTintedQuads()
@@ -54,9 +52,8 @@ func firstTexel(texture uint32) float32 {
 }
 
 // A water level variation changed while two windows draw it is uploaded again in both: the first
-// renderer clears Dirty, and the second keeps its texture of the old variation.
+// renderer clears Dirty, and the second tells the change by its texture's version.
 func TestALevelVariationChangedWhileTwoWindowsDrawItIsUploadedInBoth(test *testing.T) {
-	test.Skip("hunter: a level variation changed while two windows draw it keeps its old texture in the window that draws second (severity 2, regression round 54 / 67b51fe)")
 	openTestContext(test, lightTestSide, lightTestSide)
 	firstWindow := glfw.GetCurrentContext()
 	world, lens := nightGround()
@@ -79,7 +76,7 @@ func TestALevelVariationChangedWhileTwoWindowsDrawItIsUploadedInBoth(test *testi
 	for index, window := range windows {
 		window.MakeContextCurrent()
 		renderers[index].Draw(world, lens, lightTestSide, lightTestSide, 0)
-		texture, _ := handles.In[SceneRenderer, uint32](&variation.GPU).Of(renderers[index].self)
+		texture, _, _ := handles.In[SceneRenderer, uint32](&variation.GPU).Of(renderers[index].self)
 		texels[index] = firstTexel(texture)
 	}
 	firstWindow.MakeContextCurrent()

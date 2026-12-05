@@ -198,14 +198,17 @@ type LevelVariation struct {
 	InPhase            []float32 // Rows×Columns, row by row from MinimumZ; heights in world units
 	InQuadrature       []float32
 	Angle              float32 // radians
-	Dirty              bool    // the grids changed: backends upload them again
+	Dirty              bool    // the grids changed: backends upload them again (ClearDirty)
 	GPU                any
+	// Has unexported fields.
 }
 ```
 
 | Function or method | |
 |---|---|
+| `func (variation *LevelVariation) ClearDirty()` | ClearDirty takes the variation's Dirty mark and counts it in Version, as Mesh.ClearDirty does: a backend that draws in several windows uploads the grids again in each, by the version. |
 | `func (variation *LevelVariation) OffsetAt(x, z float32) float32` | OffsetAt returns the height of the surface above the water level at a point. |
+| `func (variation *LevelVariation) Version() uint64` | Version counts the Dirty marks cleared with ClearDirty. |
 
 ### Material
 

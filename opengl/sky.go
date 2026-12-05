@@ -186,7 +186,7 @@ func (placeholders placeholderTextures) bind(dayPanorama, nightPanorama, dayCube
 // uploadSkyImage gives the image's texture in the owner's context, uploading it the first time.
 func uploadSkyImage(owner contextOwner, skyImage *scene.SkyImage) uint32 {
 	contexts := handles.In[SceneRenderer, uint32](&skyImage.GPU)
-	if texture, uploaded := contexts.Of(owner); uploaded {
+	if texture, _, uploaded := contexts.Of(owner); uploaded {
 		return texture
 	}
 	var texture uint32
@@ -195,7 +195,7 @@ func uploadSkyImage(owner contextOwner, skyImage *scene.SkyImage) uint32 {
 	} else {
 		texture = uploadPanoramaTexture(skyImage.Equirectangular)
 	}
-	contexts.Set(owner, texture)
+	contexts.Set(owner, texture, 0) // a sky image never changes
 	return texture
 }
 
