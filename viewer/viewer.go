@@ -38,15 +38,12 @@ type viewer struct {
 	walk           *camera.Walk
 	walking        bool
 	mapView        *camera.Map
-	onMap          bool       // showing the map (top or isometric view) instead of the orbit
-	fogBeforeMap   [2]float32 // fog near and far to restore when leaving the map
+	onMap          bool // showing the map (top or isometric view) instead of the orbit
+	fog            fogControl
 	sceneSize      float32
 	walkLimits     [2]float32 // slowest and fastest walking speed [ and ] reach
-	sunAzimuth     float64
-	sunElevation   float64
+	sun            sunControl
 	started        time.Time
-	baseFogNear    float32
-	baseFogFar     float32
 	savedScale     float32 // vertical exaggeration to restore when leaving walk mode
 	shadowsEnabled bool
 	benchmark      *benchmark
@@ -54,7 +51,6 @@ type viewer struct {
 	edit           EditFunc
 	lowest         float32 // the scene's lowest and highest true heights, for finding the ground
 	highest        float32
-	dayElevation   float64     // sun elevation to return to when leaving the night
 	fixedTime      float64     // seconds every frame is drawn at; NaN = the real time
 	shown          *drawnFrame // what the window shows, when drawing on demand
 	framing        *[4]float32 // a rectangle of ground the program asked to show (View.FrameGround)
@@ -136,9 +132,9 @@ func (session *viewer) start(options Start) {
 		session.mapView.Span *= zoomOrOne(options.Zoom)
 	}
 	session.orbit.Distance *= zoomOrOne(options.Zoom)
-	session.placeSun(options.SunAzimuthDegrees, options.SunElevationDegrees)
+	session.sun.place(&session.world.Environment, options.SunAzimuthDegrees, options.SunElevationDegrees)
 	if options.Night {
-		session.toggleNight()
+		session.sun.toggleNight(&session.world.Environment)
 	}
 }
 
@@ -195,9 +191,7 @@ func newViewer(world *scene.Scene, startWalking bool) *viewer {
 	center := graphics.Vector{(minimum[0] + maximum[0]) / 2, 0, (minimum[2] + maximum[2]) / 2, 1}
 	session := &viewer{world: world, sceneSize: size, started: time.Now(), fixedTime: math.NaN(),
 		lowest: minimum[1], highest: maximum[1],
-		baseFogNear: world.Environment.FogNear, baseFogFar: world.Environment.FogFar}
-	session.sunAzimuth, session.sunElevation = sunAnglesFromDirection(world.Environment.SunDirection)
-	session.dayElevation = math.Max(session.sunElevation, 0.3)
+		fog: newFogControl(&world.Environment), sun: newSunControl(&world.Environment)}
 	session.orbit = newOrbitFor(world, center, size)
 	session.walk = newWalkFor(world, center, size)
 	session.mapView = newMapFor(world, center, size)
@@ -322,6 +316,7 @@ func (session *viewer) moveCamera(app *window.Application, state *input.State, s
 }
 
 func (session *viewer) handleShortcuts(state *input.State, seconds float64) {
+	environment := &session.world.Environment
 	if state.Pressed(input.KeyTab) {
 		session.leaveMap()
 		session.toggleWalking()
@@ -330,16 +325,16 @@ func (session *viewer) handleShortcuts(state *input.State, seconds float64) {
 		session.switchMapView()
 	}
 	if state.Pressed(input.KeyF) {
-		session.toggleFog()
+		session.fog.toggle(environment, session.sceneSize)
 	}
 	if state.Pressed(input.KeyO) {
 		session.shadowsEnabled = !session.shadowsEnabled
 	}
 	if state.Pressed(input.KeyN) {
-		session.toggleNight()
+		session.sun.toggleNight(environment)
 	}
 	session.adjustWalkingSpeed(state)
-	session.adjustSun(state, seconds)
+	session.sun.steer(environment, state, seconds)
 	session.adjustVerticalScale(state, seconds)
 }
 
@@ -380,11 +375,9 @@ func (session *viewer) enterMap(isometric bool) {
 		session.mapView.Isometric = isometric
 		return
 	}
-	environment := &session.world.Environment
 	session.onMap, session.mapView.Isometric = true, isometric
 	session.mapView.Target = session.orbit.Target
-	session.fogBeforeMap = [2]float32{environment.FogNear, environment.FogFar}
-	environment.FogNear, environment.FogFar = 0, 0
+	session.fog.liftForMap(&session.world.Environment)
 }
 
 // leaveMap goes back to the orbit, centred where the map was, with the fog it had.
@@ -392,12 +385,9 @@ func (session *viewer) leaveMap() {
 	if !session.onMap {
 		return
 	}
-	environment := &session.world.Environment
 	session.onMap = false
 	session.orbit.Target[0], session.orbit.Target[2] = session.mapView.Target[0], session.mapView.Target[2]
-	if environment.FogFar == 0 {
-		environment.FogNear, environment.FogFar = session.fogBeforeMap[0], session.fogBeforeMap[1]
-	}
+	session.fog.restoreAfterMap(&session.world.Environment)
 }
 
 // placeWalker applies the walking options: where the walker faces, looks and how tall it is.
@@ -450,72 +440,6 @@ const (
 	fallbackIcon = "triangle-alert"
 )
 
-func (session *viewer) toggleFog() {
-	environment := &session.world.Environment
-	if environment.FogFar > 0 {
-		environment.FogNear, environment.FogFar = 0, 0
-		return
-	}
-	environment.FogNear, environment.FogFar = session.baseFogNear, session.baseFogFar
-	if environment.FogFar == 0 {
-		environment.FogNear, environment.FogFar = session.sceneSize*1.1, session.sceneSize*3
-	}
-}
-
-// adjustSun moves the sun with the keys. Otherwise the viewer follows the scene's sun, which the
-// program's update may be changing.
-func (session *viewer) adjustSun(state *input.State, seconds float64) {
-	if !anyDown(state, input.KeyJ, input.KeyL, input.KeyI, input.KeyK) {
-		session.sunAzimuth, session.sunElevation = sunAnglesFromDirection(session.world.Environment.SunDirection)
-		return
-	}
-	step := 0.8 * seconds
-	if state.Down(input.KeyJ) {
-		session.sunAzimuth -= step
-	}
-	if state.Down(input.KeyL) {
-		session.sunAzimuth += step
-	}
-	if state.Down(input.KeyI) {
-		session.sunElevation = math.Min(session.sunElevation+step, 1.5)
-	}
-	if state.Down(input.KeyK) {
-		session.sunElevation = math.Max(session.sunElevation-step, -1.2)
-	}
-	session.world.Environment.SunDirection = sunDirectionFromAngles(session.sunAzimuth, session.sunElevation)
-}
-
-func anyDown(state *input.State, keys ...input.Key) bool {
-	for _, key := range keys {
-		if state.Down(key) {
-			return true
-		}
-	}
-	return false
-}
-
-// placeSun sets the sun from angles in degrees; NaN keeps the current angle.
-func (session *viewer) placeSun(azimuthDegrees, elevationDegrees float64) {
-	if !math.IsNaN(azimuthDegrees) {
-		session.sunAzimuth = azimuthDegrees * math.Pi / 180
-	}
-	if !math.IsNaN(elevationDegrees) {
-		session.sunElevation = elevationDegrees * math.Pi / 180
-	}
-	session.world.Environment.SunDirection = sunDirectionFromAngles(session.sunAzimuth, session.sunElevation)
-}
-
-// toggleNight puts the sun well below the horizon, or back where it was during the day.
-func (session *viewer) toggleNight() {
-	if session.sunElevation > 0 {
-		session.dayElevation = session.sunElevation
-		session.sunElevation = -0.45
-	} else {
-		session.sunElevation = session.dayElevation
-	}
-	session.world.Environment.SunDirection = sunDirectionFromAngles(session.sunAzimuth, session.sunElevation)
-}
-
 func (session *viewer) adjustVerticalScale(state *input.State, seconds float64) {
 	if session.walking {
 		return
@@ -535,22 +459,6 @@ func (session *viewer) adjustVerticalScale(state *input.State, seconds float64) 
 func (session *viewer) syncVerticalScale() {
 	scale := session.world.Environment.EffectiveVerticalScale()
 	session.orbit.VerticalScale, session.walk.VerticalScale, session.mapView.VerticalScale = scale, scale, scale
-}
-
-// sunDirectionFromAngles converts azimuth (from north, clockwise, radians) and elevation to a
-// direction towards the sun, with -Z as north and +X as east.
-func sunDirectionFromAngles(azimuth, elevation float64) graphics.Vector {
-	return graphics.Vector{
-		float32(math.Sin(azimuth) * math.Cos(elevation)),
-		float32(math.Sin(elevation)),
-		float32(-math.Cos(azimuth) * math.Cos(elevation)),
-		0,
-	}
-}
-
-func sunAnglesFromDirection(direction graphics.Vector) (azimuth, elevation float64) {
-	unit := direction.Normalize()
-	return math.Atan2(float64(unit[0]), float64(-unit[2])), math.Asin(float64(unit[1]))
 }
 
 func (session *viewer) draw(app *window.Application) error {
