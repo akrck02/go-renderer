@@ -8,7 +8,8 @@ const (
 	FeelingLongPress Feeling = iota
 	// FeelingTick is a light tick: something chosen, a switch flipped, a step on a dial.
 	FeelingTick
-	// FeelingConfirm says something went through. Before Android 11 it is a tick.
+	// FeelingConfirm says something went through. Before Android 11 it is a context click's buzz,
+	// and before Android 6 a tick.
 	FeelingConfirm
 	// FeelingReject says something went wrong or needs a look. Before Android 11 it is the buzz of a
 	// long press, the strongest the older phones have.

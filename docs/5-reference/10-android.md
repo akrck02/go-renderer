@@ -138,7 +138,8 @@ const (
 	FeelingLongPress Feeling = iota
 	// FeelingTick is a light tick: something chosen, a switch flipped, a step on a dial.
 	FeelingTick
-	// FeelingConfirm says something went through. Before Android 11 it is a tick.
+	// FeelingConfirm says something went through. Before Android 11 it is a context click's buzz,
+	// and before Android 6 a tick.
 	FeelingConfirm
 	// FeelingReject says something went wrong or needs a look. Before Android 11 it is the buzz of a
 	// long press, the strongest the older phones have.
@@ -148,7 +149,7 @@ const (
 
 ### GL
 
-GL is OpenGL ES 2, called directly on the drawing thread, for go-renderer's gles renderers. Use it only from that thread, inside the drawing function Run calls.
+GL is OpenGL ES 2, called directly on the drawing thread, for go-renderer's gles renderers. Use it only from that thread, inside the function Run or RunHeadset calls.
 
 ```go
 type GL struct{}

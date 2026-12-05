@@ -40,7 +40,7 @@ import (
 )
 
 // GL is OpenGL ES 2, called directly on the drawing thread, for go-renderer's gles renderers.
-// Use it only from that thread, inside the drawing function Run calls.
+// Use it only from that thread, inside the function Run or RunHeadset calls.
 type GL struct{}
 
 // CreateShader implements gles.Functions.

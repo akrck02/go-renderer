@@ -100,8 +100,8 @@ type activityWindow struct {
 // Run draws the application in the activity's window until the program ends (Android ends it).
 // draw paints one frame with gl; fresh says the graphics context is new (the first frame, or the
 // first after coming back from the background), when renderers must be made again. When the
-// application sets Stop, or a frame fails, the activity is finished and Run returns. It must be
-// called from main.
+// application sets Stop, or its Update returns an error, the activity is finished and Run returns
+// that error; when draw fails, the window stays and Graphics says why. It must be called from main.
 func Run(app *window.Application, options Options, draw func(functions GL, fresh bool) error) error {
 	keepCrashReports()
 	if app.Input == nil {
@@ -153,7 +153,7 @@ func (current *activityWindow) run() error {
 	return nil
 }
 
-// end lets go of the surface, then ends as any drawing thread: when the program stops or a frame
+// end lets go of the surface, then ends as any drawing thread: when the program stops or a step
 // fails, the activity finishes instead of hanging on its next window or input queue taken away.
 func (current *activityWindow) end() {
 	current.closeSurface()
