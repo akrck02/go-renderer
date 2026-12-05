@@ -33,7 +33,6 @@ func TestTheMapStartsWhereTheOrbitLooksAndGivesItBack(test *testing.T) {
 // Leaving the walk for the orbit or the map keeps the place the walker reached: the orbit looks
 // there, as the walker started where the orbit looked.
 func TestLeavingTheWalkLooksWhereTheWalkerIs(test *testing.T) {
-	test.Skip("hunter: toggleWalking gives the walker the orbit's target but never gives the walker's place back: after walking, Tab returns the orbit to where the walk began, and M from walking centres the map there too (severity 2)")
 	session, app := openViewer(test, sample.Island())
 	press(test, session, app, input.KeyTab)
 	session.walk.X, session.walk.Z = 25, 15 // where the walk led
@@ -63,5 +62,23 @@ func TestTheSunStopsAtItsHighestAndLowest(test *testing.T) {
 	}
 	if lowest := hold(input.KeyK); math.Abs(lowest-lowestSunElevation) > tolerance {
 		test.Errorf("held down, the sun stops at %v; want %v", lowest, lowestSunElevation)
+	}
+}
+
+// Tab back to the orbit looks at the walker, facing the way it walked; in and out without moving
+// leaves the orbit as it was.
+func TestTabBackLooksAtTheWalkerTheWayItFaced(test *testing.T) {
+	session, app := openViewer(test, sample.Island())
+	before := session.orbit.Yaw
+	press(test, session, app, input.KeyTab)
+	press(test, session, app, input.KeyTab)
+	if math.Abs(session.orbit.Yaw-before) > 1e-9 {
+		test.Fatalf("in and out of the walk turned the orbit from %v to %v", before, session.orbit.Yaw)
+	}
+	press(test, session, app, input.KeyTab)
+	session.walk.X, session.walk.Z, session.walk.Yaw = 25, 15, 0.5
+	press(test, session, app, input.KeyTab)
+	if session.orbit.Target[0] != 25 || session.orbit.Target[2] != 15 || session.orbit.Yaw != math.Pi-0.5 {
+		test.Fatalf("the orbit looks at %v with yaw %v; want (25, 15) and %v", session.orbit.Target, session.orbit.Yaw, math.Pi-0.5)
 	}
 }

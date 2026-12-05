@@ -69,6 +69,9 @@ viewer.Edit(world, options, "Editor", func(world *scene.Scene, state *input.Stat
 
 ## Walking (`Tab` switches)
 
+The walk starts where the orbit looks, facing the same way; `Tab` back (or `M` for the map) looks
+at where the walker stands, the way it faced.
+
 | Control | Action |
 |---|---|
 | `W` `A` `S` `D` | Move forward, left, back, right |

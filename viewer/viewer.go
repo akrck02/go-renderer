@@ -343,7 +343,11 @@ func (session *viewer) toggleWalking() {
 	environment := &session.world.Environment
 	session.walking = !session.walking
 	if !session.walking {
+		// the orbit looks where the walker stands, the way it faced; its target's height is the
+		// orbit's own to find on the ground, never below zero
 		environment.VerticalScale = session.savedScale
+		session.orbit.Target[0], session.orbit.Target[2] = session.walk.X, session.walk.Z
+		session.orbit.Yaw = math.Pi - session.walk.Yaw
 		return
 	}
 	session.savedScale = environment.EffectiveVerticalScale()
