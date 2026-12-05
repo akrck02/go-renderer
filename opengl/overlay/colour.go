@@ -254,7 +254,7 @@ func (font *colourFont) readPicture(offset int, format uint16, shared []byte) (c
 		return colourPicture{}, false
 	}
 	length := int(binary.BigEndian.Uint32(rest))
-	if length <= 0 || 4+length > len(rest) {
+	if length <= 0 || length > len(rest)-4 { // 4+length would wrap where int has 32 bits
 		return colourPicture{}, false
 	}
 	picture.png = rest[4 : 4+length]

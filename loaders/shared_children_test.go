@@ -24,7 +24,7 @@ func TestABufferViewWithANegativeLengthIsInvalidGLTF(test *testing.T) {
 
 func TestAnAccessorWhoseCountOverflowsItsEndIsInvalidGLTF(test *testing.T) {
 	expectInvalidGLTF(test, func(document map[string]any) {
-		document["accessors"].([]any)[0].(map[string]any)["count"] = 1 << 61
+		document["accessors"].([]any)[0].(map[string]any)["count"] = uint64(1) << 61
 	})
 }
 

@@ -21,12 +21,10 @@ const colourWeightsPerOpacity = 4096
 // pixel lends next to no colour to its neighbours (colourWeightsPerOpacity).
 func Shrink(picture *image.NRGBA, largestSide int) *image.NRGBA {
 	width, height := picture.Rect.Dx(), picture.Rect.Dy()
-	longest := max(width, height)
-	if longest <= largestSide {
+	if max(width, height) <= largestSide {
 		return picture
 	}
-	targetWidth := max(width*largestSide/longest, 1)
-	targetHeight := max(height*largestSide/longest, 1)
+	targetWidth, targetHeight := FittedSize(width, height, largestSide)
 	shrunk := image.NewNRGBA(image.Rect(0, 0, targetWidth, targetHeight))
 	factor := width / targetWidth
 	if factor*targetWidth == width && factor*targetHeight == height {
@@ -35,6 +33,19 @@ func Shrink(picture *image.NRGBA, largestSide int) *image.NRGBA {
 	}
 	averageAreas(picture, shrunk)
 	return shrunk
+}
+
+// FittedSize is the size of a width × height picture scaled down, keeping its shape, so neither
+// side is longer than largestSide; its own size when it already fits. The products are worked out
+// in 64 bits: a 524,288-pixel strip times a 4,096 side passes what a 32-bit int holds (386, 32-bit
+// ARM, TinyGo on the 3DS).
+func FittedSize(width, height, largestSide int) (fittedWidth, fittedHeight int) {
+	longest := max(width, height)
+	if longest <= largestSide {
+		return width, height
+	}
+	scaled := func(side int) int { return max(int(int64(side)*int64(largestSide)/int64(longest)), 1) }
+	return scaled(width), scaled(height)
 }
 
 // averageBlocks shrinks by a whole factor: each new pixel is a square of factor×factor pixels,

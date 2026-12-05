@@ -5,6 +5,7 @@ import (
 	"image/draw"
 
 	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/internal/fitting"
 	scaling "golang.org/x/image/draw"
 )
 
@@ -119,10 +120,7 @@ func (pictures *Pictures) emptyFor(frame []*draw2d.Image) {
 // keptSize is the size a picture has in the atlas: its own, or scaled down to longestSide.
 func keptSize(picture *draw2d.Image, longestSide int) (width, height int) {
 	width, height = picture.Size()
-	if longest := max(width, height); longest > longestSide {
-		width, height = max(width*longestSide/longest, 1), max(height*longestSide/longest, 1)
-	}
-	return width, height
+	return fitting.FittedSize(width, height, longestSide)
 }
 
 // longestPicture is the longest side a picture keeps: maximumPictureSide, or less when the image

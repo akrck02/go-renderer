@@ -23,7 +23,7 @@ func TestANegativeSceneNumberIsNotAPanic(test *testing.T) {
 func TestIndicesWithoutABufferViewAndAHugeCountAreInvalidGLTF(test *testing.T) {
 	expectInvalidGLTF(test, func(document map[string]any) {
 		document["accessors"] = append(document["accessors"].([]any),
-			map[string]any{"componentType": 5125, "count": 1 << 62, "type": "SCALAR"})
+			map[string]any{"componentType": 5125, "count": uint64(1) << 62, "type": "SCALAR"})
 		primitive := document["meshes"].([]any)[0].(map[string]any)["primitives"].([]any)[0].(map[string]any)
 		primitive["indices"] = 1
 	})
