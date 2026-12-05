@@ -21,11 +21,11 @@ import (
 type Pictures struct {
 	Image *image.NRGBA
 
-	entries                     map[uint64]*pictureEntry
-	cursorX, cursorY, rowHeight int
-	frame                       int
-	whole                       bool              // the whole image is to be uploaded
-	changed                     []image.Rectangle // areas to upload, when not the whole image
+	entries map[uint64]*pictureEntry
+	shelves shelves
+	frame   int
+	whole   bool              // the whole image is to be uploaded
+	changed []image.Rectangle // areas to upload, when not the whole image
 }
 
 // pictureEntry is where a picture is, and which of its versions is there.
@@ -48,7 +48,8 @@ const (
 
 // NewPictures returns an empty picture atlas, with no image yet.
 func NewPictures() *Pictures {
-	return &Pictures{entries: map[uint64]*pictureEntry{}}
+	return &Pictures{entries: map[uint64]*pictureEntry{},
+		shelves: shelves{smallestSide: initialPicturesSize, largestSide: maximumPicturesSize, margin: pictureBorder}}
 }
 
 // Size returns the side of the square image, in pixels: 0 before the first picture.
@@ -93,7 +94,7 @@ func (pictures *Pictures) keep(picture *draw2d.Image) bool {
 		return true
 	}
 	width, height := keptSize(picture)
-	bounds, placed := pictures.place(width, height)
+	bounds, placed := pictures.shelves.place(width, height, pictures.resize)
 	if !placed {
 		return false
 	}
@@ -105,7 +106,7 @@ func (pictures *Pictures) keep(picture *draw2d.Image) bool {
 // emptyFor starts the image again with only the pictures of this frame.
 func (pictures *Pictures) emptyFor(frame []*draw2d.Image) {
 	clear(pictures.entries)
-	pictures.cursorX, pictures.cursorY, pictures.rowHeight = 0, 0, 0
+	pictures.shelves.empty()
 	pictures.whole, pictures.changed = true, pictures.changed[:0]
 	for _, picture := range frame {
 		if _, found := pictures.entries[picture.ID()]; !found {
@@ -123,47 +124,13 @@ func keptSize(picture *draw2d.Image) (width, height int) {
 	return width, height
 }
 
-// place finds room for a picture and its border (rows of pictures, left to right), growing the
-// image when needed.
-func (pictures *Pictures) place(width, height int) (image.Rectangle, bool) {
-	outerWidth, outerHeight := width+2*pictureBorder, height+2*pictureBorder
-	for !pictures.fits(outerWidth, outerHeight) {
-		if !pictures.grow() {
-			return image.Rectangle{}, false
-		}
-	}
-	if pictures.cursorX+outerWidth > pictures.Size() {
-		pictures.cursorX, pictures.cursorY, pictures.rowHeight = 0, pictures.cursorY+pictures.rowHeight, 0
-	}
-	origin := image.Pt(pictures.cursorX+pictureBorder, pictures.cursorY+pictureBorder)
-	pictures.cursorX += outerWidth
-	pictures.rowHeight = max(pictures.rowHeight, outerHeight)
-	return image.Rectangle{Min: origin, Max: origin.Add(image.Pt(width, height))}, true
-}
-
-func (pictures *Pictures) fits(width, height int) bool {
-	size := pictures.Size()
-	if width > size {
-		return false
-	}
-	if pictures.cursorX+width <= size {
-		return pictures.cursorY+height <= size
-	}
-	return pictures.cursorY+pictures.rowHeight+height <= size
-}
-
-// grow makes the image, or doubles it, keeping every picture where it was.
-func (pictures *Pictures) grow() bool {
-	size := max(pictures.Size()*2, initialPicturesSize)
-	if size > maximumPicturesSize {
-		return false
-	}
-	larger := image.NewNRGBA(image.Rect(0, 0, size, size))
+// resize makes the image side pixels wide, or makes it, keeping every picture where it was.
+func (pictures *Pictures) resize(side int) {
+	larger := image.NewNRGBA(image.Rect(0, 0, side, side))
 	if pictures.Image != nil {
 		draw.Draw(larger, pictures.Image.Rect, pictures.Image, image.Point{}, draw.Src)
 	}
 	pictures.Image, pictures.whole = larger, true
-	return true
 }
 
 // copyInto copies a picture's pixels into its place, scaled to it, and repeats its edge pixels in

@@ -260,8 +260,8 @@ func BenchmarkGrowingTheAtlas(benchmark *testing.B) {
 	benchmark.ReportAllocs()
 	for range benchmark.N {
 		atlas := NewAtlas() // 512
-		atlas.grow()        // 1024
-		atlas.grow()        // 2048
+		atlas.resize(1024)
+		atlas.resize(2048)
 	}
 }
 

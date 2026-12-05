@@ -18,9 +18,9 @@ type Atlas struct {
 	Image   *image.Alpha
 	Version int
 
-	cursorX, cursorY, rowHeight int
-	entries                     map[entryKey]Entry
-	prebuilt                    map[faceKey]bool // the text faces whose common characters are drawn (prebuild)
+	shelves  shelves
+	entries  map[entryKey]Entry
+	prebuilt map[faceKey]bool // the text faces whose common characters are drawn (prebuild)
 }
 
 // Entry is a picture in the atlas: where its pixels are, and where to draw them relative to a
@@ -59,7 +59,56 @@ const maximumAtlasSize = 8192
 // NewAtlas returns an empty atlas.
 func NewAtlas() *Atlas {
 	return &Atlas{Image: image.NewAlpha(image.Rect(0, 0, initialAtlasSize, initialAtlasSize)), entries: map[entryKey]Entry{},
-		prebuilt: map[faceKey]bool{}, Version: 1}
+		prebuilt: map[faceKey]bool{}, Version: 1,
+		shelves: shelves{side: initialAtlasSize, smallestSide: initialAtlasSize, largestSide: maximumAtlasSize, margin: entryPadding}}
+}
+
+// shelves packs rectangles into a square image, in rows from left to right (a shelf packer), each
+// with a margin of its own around it that no neighbour shares. When none is left, the square
+// doubles, keeping what it holds where it was.
+type shelves struct {
+	side                        int // the square's side, in pixels: 0 before it is made
+	smallestSide, largestSide   int // the side it is first made with, and the most it grows to
+	margin                      int // pixels kept around each rectangle
+	cursorX, cursorY, rowHeight int // where the row being filled has room, and its height
+}
+
+// place finds room for a width × height rectangle and returns where it is, without its margin.
+// While there is none, it doubles the side (or makes the first) and calls resize with it, so the
+// owner makes its image as large; false when the side would pass its largest.
+func (packer *shelves) place(width, height int, resize func(side int)) (image.Rectangle, bool) {
+	outerWidth, outerHeight := width+2*packer.margin, height+2*packer.margin
+	for !packer.fits(outerWidth, outerHeight) {
+		side := max(packer.side*2, packer.smallestSide)
+		if side > packer.largestSide {
+			return image.Rectangle{}, false
+		}
+		resize(side)
+		packer.side = side
+	}
+	if packer.cursorX+outerWidth > packer.side {
+		packer.cursorX, packer.cursorY, packer.rowHeight = 0, packer.cursorY+packer.rowHeight, 0
+	}
+	origin := image.Pt(packer.cursorX+packer.margin, packer.cursorY+packer.margin)
+	packer.cursorX += outerWidth
+	packer.rowHeight = max(packer.rowHeight, outerHeight)
+	return image.Rectangle{Min: origin, Max: origin.Add(image.Pt(width, height))}, true
+}
+
+// fits tells whether a rectangle, with its margin, fits on the current row or on a new one.
+func (packer *shelves) fits(outerWidth, outerHeight int) bool {
+	if outerWidth > packer.side {
+		return false
+	}
+	if packer.cursorX+outerWidth <= packer.side {
+		return packer.cursorY+outerHeight <= packer.side
+	}
+	return packer.cursorY+packer.rowHeight+outerHeight <= packer.side
+}
+
+// empty forgets every rectangle placed, keeping the side.
+func (packer *shelves) empty() {
+	packer.cursorX, packer.cursorY, packer.rowHeight = 0, 0, 0
 }
 
 // Size returns the side of the square image, in pixels.
@@ -79,50 +128,24 @@ func (atlas *Atlas) lookup(key entryKey, paint func() (*image.Alpha, Entry)) Ent
 	return entry
 }
 
-// place copies a mask into free space (a shelf packer: rows of pictures, left to right) and
-// returns where it went.
+// place copies a mask into free space and returns where it went: an empty rectangle when the
+// atlas is full at its largest.
 func (atlas *Atlas) place(mask *image.Alpha) image.Rectangle {
-	width, height := mask.Bounds().Dx(), mask.Bounds().Dy()
-	for !atlas.fits(width, height) {
-		if !atlas.grow() {
-			return image.Rectangle{}
-		}
+	bounds, placed := atlas.shelves.place(mask.Bounds().Dx(), mask.Bounds().Dy(), atlas.resize)
+	if !placed {
+		return image.Rectangle{}
 	}
-	if atlas.cursorX+width+2*entryPadding > atlas.Size() {
-		atlas.cursorX, atlas.cursorY, atlas.rowHeight = 0, atlas.cursorY+atlas.rowHeight+entryPadding, 0
-	}
-	origin := image.Pt(atlas.cursorX+entryPadding, atlas.cursorY+entryPadding)
-	bounds := image.Rectangle{Min: origin, Max: origin.Add(image.Pt(width, height))}
 	draw.Draw(atlas.Image, bounds, mask, mask.Bounds().Min, draw.Src)
-	atlas.cursorX += width + entryPadding
-	atlas.rowHeight = max(atlas.rowHeight, height+entryPadding)
 	atlas.Version++
 	return bounds
 }
 
-// fits tells whether a picture fits on the current row or on a new one.
-func (atlas *Atlas) fits(width, height int) bool {
-	size := atlas.Size()
-	if width+2*entryPadding > size {
-		return false
-	}
-	if atlas.cursorX+width+2*entryPadding <= size {
-		return atlas.cursorY+height+2*entryPadding <= size
-	}
-	return atlas.cursorY+atlas.rowHeight+height+2*entryPadding <= size
-}
-
-// grow doubles the image, keeping every picture where it was.
-func (atlas *Atlas) grow() bool {
-	size := atlas.Size() * 2
-	if size > maximumAtlasSize {
-		return false
-	}
-	larger := image.NewAlpha(image.Rect(0, 0, size, size))
+// resize makes the image side pixels wide, keeping every picture where it was.
+func (atlas *Atlas) resize(side int) {
+	larger := image.NewAlpha(image.Rect(0, 0, side, side))
 	draw.Draw(larger, atlas.Image.Bounds(), atlas.Image, image.Point{}, draw.Src)
 	atlas.Image = larger
 	atlas.Version++
-	return true
 }
 
 // disc returns a filled circle of a radius, anti-aliased; its quarters are the corners of pills.
