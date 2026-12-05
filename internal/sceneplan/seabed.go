@@ -34,7 +34,7 @@ type seabedPlanner struct {
 // planFor decides whether the seabed map must be drawn again, and around what. Without water
 // there is no seabed to draw: measuring the casters, every lit mesh when none is ground, again
 // whenever one changes, would cost a scene of moving meshes most of a frame on a slow processor.
-func (seabed *seabedPlanner) planFor(world *scene.Scene, commands []Command, boxes meshBoxes) SeabedPlan {
+func (seabed *seabedPlanner) planFor(world *scene.Scene, commands []Command, boxes *meshBoxes) SeabedPlan {
 	if world.Environment.Water == nil {
 		return SeabedPlan{}
 	}
@@ -87,7 +87,7 @@ func anyMeshChanged(commands []Command) bool {
 
 // boundsOfCommands returns the world box of the commands' meshes: every instance's whole mesh at
 // its place, not only its origin, so the edges of instanced ground tiles are inside the map.
-func boundsOfCommands(commands []Command, boxes meshBoxes) (minimum, maximum graphics.Vector) {
+func boundsOfCommands(commands []Command, boxes *meshBoxes) (minimum, maximum graphics.Vector) {
 	result := emptyBox()
 	for _, command := range commands {
 		meshBounds := boxes.of(command.Node.Mesh)

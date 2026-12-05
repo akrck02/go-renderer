@@ -31,6 +31,7 @@ type Planner struct {
 	sceneSize        float32 // horizontal size of the measured scene
 	sceneHeight      float32 // vertical span of the measured scene (before vertical scaling)
 	seabed           seabedPlanner
+	framesToSweep    int // frames left before the meshes and instances not met are forgotten
 
 	// reused from frame to frame, so planning makes no garbage: a frame's commands hold until
 	// the next Plan
@@ -43,7 +44,7 @@ type Planner struct {
 // NewPlanner makes a planner whose instance batches live in batches.
 func NewPlanner(batches BatchStore) *Planner {
 	return &Planner{batches: batches,
-		meshBoxes: meshBoxes{}, instancedDetails: map[*scene.Instances]*instancedDetail{}}
+		meshBoxes: meshBoxes{boxes: map[*scene.Mesh]seenBox{}}, instancedDetails: map[*scene.Instances]*instancedDetail{}}
 }
 
 // Frame is the plan of one frame.
@@ -69,6 +70,7 @@ type ShadowPlan struct {
 // Plan plans a frame of the scene from the camera, for a framebuffer of this size. It also resets
 // the counts that Count adds to.
 func (planner *Planner) Plan(world *scene.Scene, camera camera.Lens, width, height int, shadows ShadowSettings) Frame {
+	planner.forgetWhatFramesNoLongerMeet()
 	planner.verticalScale = world.Environment.EffectiveVerticalScale()
 	planner.counters = [passCount]counter{}
 	frame := Frame{Matrices: ComputeCameraMatrices(camera, width, height), Light: world.Environment.Daylight()}
@@ -77,11 +79,32 @@ func (planner *Planner) Plan(world *scene.Scene, camera camera.Lens, width, heig
 	frame.Commands = planner.collectCommands(world, camera)
 	sortOpaqueBeforeTransparent(frame.Commands)
 	frame.Opaque, frame.Transparent = splitOpaqueAndTransparent(frame.Commands)
-	frame.Seabed = planner.seabed.planFor(world, frame.Commands, planner.meshBoxes)
+	frame.Seabed = planner.seabed.planFor(world, frame.Commands, &planner.meshBoxes)
 	if shadows.Enabled {
 		frame.Shadow = planner.planShadows(world, camera, frame, shadows)
 	}
 	return frame
+}
+
+// framesBetweenSweeps is how often the planner forgets what it no longer meets: a mesh or a group
+// of instances left out of the scene is let go one to two seconds later, at 60 frames a second.
+// Sweeping now and then, not every frame, keeps planning a frame free of the work.
+const framesBetweenSweeps = 60
+
+// forgetWhatFramesNoLongerMeet counts a frame and, every framesBetweenSweeps frames, drops the
+// mesh boxes and instance grids no frame asked for since the last sweep.
+func (planner *Planner) forgetWhatFramesNoLongerMeet() {
+	if planner.framesToSweep > 0 {
+		planner.framesToSweep--
+		return
+	}
+	planner.framesToSweep = framesBetweenSweeps
+	for instances, detail := range planner.instancedDetails {
+		if detail.seen != planner.meshBoxes.generation {
+			delete(planner.instancedDetails, instances)
+		}
+	}
+	planner.meshBoxes.forgetUnseen()
 }
 
 // planShadows fits the shadow map's region to the camera and the scene.

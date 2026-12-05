@@ -176,16 +176,40 @@ func (view Viewpoint) apparentSize(size, distanceToEye float32) float32 {
 	return size * view.screenScale / float32(math.Max(float64(distanceToEye), 1e-6))
 }
 
-// meshBoxes caches the box of every mesh the planner met.
-type meshBoxes map[*scene.Mesh]box
+// meshBoxes caches the box of every mesh the planner meets, and forgets the meshes it stops
+// meeting, so a program that makes its meshes again does not keep the old ones alive.
+type meshBoxes struct {
+	boxes      map[*scene.Mesh]seenBox
+	generation uint32 // counts the sweeps: an entry not seen since the last one is forgotten
+}
+
+// seenBox is a mesh's box and the generation that last asked for it.
+type seenBox struct {
+	bounds box
+	seen   uint32
+}
 
 // of returns a mesh's box, measured the first time and again whenever the mesh is Dirty.
-func (boxes meshBoxes) of(mesh *scene.Mesh) box {
-	bounds, found := boxes[mesh]
+func (boxes *meshBoxes) of(mesh *scene.Mesh) box {
+	entry, found := boxes.boxes[mesh]
+	if found && !mesh.Dirty && entry.seen == boxes.generation {
+		return entry.bounds
+	}
 	if !found || mesh.Dirty {
 		minimum, maximum := mesh.Bounds()
-		bounds = box{minimum, maximum}
-		boxes[mesh] = bounds
+		entry.bounds = box{minimum, maximum}
 	}
-	return bounds
+	entry.seen = boxes.generation
+	boxes.boxes[mesh] = entry
+	return entry.bounds
+}
+
+// forgetUnseen drops the boxes of the meshes not seen since the last sweep, and starts a new one.
+func (boxes *meshBoxes) forgetUnseen() {
+	for mesh, entry := range boxes.boxes {
+		if entry.seen != boxes.generation {
+			delete(boxes.boxes, mesh)
+		}
+	}
+	boxes.generation++
 }

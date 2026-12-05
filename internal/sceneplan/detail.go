@@ -63,7 +63,8 @@ func (planner *Planner) Count(which Pass, mesh *scene.Mesh, instances int) {
 type instancedDetail struct {
 	grid       *instanceGrid
 	mesh       *scene.Mesh
-	meshBounds box // the mesh's box the grid was built for
+	meshBounds box    // the mesh's box the grid was built for
+	seen       uint32 // the mesh boxes' generation that last asked for it; see forgetWhatFramesNoLongerMeet
 	selections [passCount]*instanceSelection
 	// the cells' boxes in world units, for the world matrix and vertical scale they were made for:
 	// the same every frame unless the node moves or the relief's exaggeration changes
@@ -130,12 +131,13 @@ func (planner *Planner) instancedDetailFor(node *scene.Node) *instancedDetail {
 	detail, found := planner.instancedDetails[node.Instances]
 	meshBounds := planner.meshBoxes.of(node.Mesh)
 	if found && !node.Instances.Dirty && detail.mesh == node.Mesh && detail.meshBounds == meshBounds {
+		detail.seen = planner.meshBoxes.generation
 		detail.applyChanges(planner.batches, node.Instances, meshBounds)
 		return detail
 	}
 	previous := detail
 	grid := buildInstanceGrid(node.Instances, meshBounds)
-	detail = &instancedDetail{grid: grid, mesh: node.Mesh, meshBounds: meshBounds}
+	detail = &instancedDetail{grid: grid, mesh: node.Mesh, meshBounds: meshBounds, seen: planner.meshBoxes.generation}
 	for which := range detail.selections {
 		selection := &instanceSelection{}
 		if found {
