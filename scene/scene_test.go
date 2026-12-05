@@ -1,0 +1,86 @@
+package scene
+
+import (
+	"testing"
+
+	"github.com/akrck02/go-renderer/graphics"
+)
+
+// square returns a walkable 10 by 10 square at a height, as two triangles.
+func square(height float32) *Mesh {
+	return &Mesh{
+		Positions: []float32{0, height, 0, 10, height, 0, 10, height, 10, 0, height, 10},
+		Indices:   []uint32{0, 1, 2, 0, 2, 3},
+		Ground:    true,
+	}
+}
+
+func TestGroundHeightIsTheHighestWalkableSurfaceUnderThePoint(test *testing.T) {
+	world := New()
+	world.Nodes = []*Node{
+		{Mesh: square(3), Transform: graphics.Translate(graphics.Vector{5, 0, 0, 0})},
+		{Mesh: square(1)},
+		{Mesh: square(9), Hidden: true},
+		{Mesh: &Mesh{Positions: square(7).Positions, Indices: square(7).Indices}}, // not walkable
+	}
+	cases := []struct {
+		x, z   float32
+		height float32
+		found  bool
+	}{
+		{2, 5, 1, true},   // only the first square
+		{7, 5, 3, true},   // both squares: the higher one, moved by its node
+		{14, 5, 3, true},  // only the moved square
+		{-1, 5, 0, false}, // beside every square
+		{5, 20, 0, false}, // past every square
+	}
+	for _, each := range cases {
+		height, found := world.GroundHeight(each.x, each.z)
+		if found != each.found || (found && height != each.height) {
+			test.Errorf("GroundHeight(%v, %v) = %v, %v; want %v, %v", each.x, each.z, height, found, each.height, each.found)
+		}
+	}
+}
+
+func TestGroundHeightSeesChangesOnlyAfterInvalidateGround(test *testing.T) {
+	world := New()
+	world.Nodes = []*Node{{Mesh: square(1)}}
+	if height, _ := world.GroundHeight(5, 5); height != 1 {
+		test.Fatalf("height %v, want 1", height)
+	}
+	world.Nodes[0].Mesh = square(4)
+	world.InvalidateGround()
+	if height, _ := world.GroundHeight(5, 5); height != 4 {
+		test.Fatalf("height %v after InvalidateGround, want 4", height)
+	}
+}
+
+func TestAnEmptySceneHasNoGround(test *testing.T) {
+	if _, found := New().GroundHeight(0, 0); found {
+		test.Fatal("an empty scene has ground")
+	}
+}
+
+func TestBoundsCoverVisibleMeshesAndInstanceOriginsInTheWorld(test *testing.T) {
+	world := New()
+	world.Nodes = []*Node{
+		{Mesh: square(1), Children: []*Node{{Mesh: square(2), Transform: graphics.Translate(graphics.Vector{0, 0, -20, 0})}}},
+		{Mesh: square(50), Hidden: true},
+		{Mesh: square(0), Instances: &Instances{Transforms: []graphics.Matrix{graphics.Translate(graphics.Vector{30, 5, 0, 0})}}},
+	}
+	minimum, maximum := world.Bounds()
+	if minimum != (graphics.Vector{0, 1, -20, 1}) || maximum != (graphics.Vector{30, 5, 10, 1}) {
+		test.Fatalf("bounds %v to %v, want (0, 1, -20) to (30, 5, 10)", minimum, maximum)
+	}
+}
+
+func TestComputeNormalsPointAwayFromCounterClockwiseFacesAndUpWhenFlat(test *testing.T) {
+	mesh := &Mesh{Positions: []float32{0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 5, 5, 5, 5, 5, 5, 5, 5}}
+	mesh.ComputeNormals()
+	want := []float32{0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0}
+	for index := range want {
+		if mesh.Normals[index] != want[index] {
+			test.Fatalf("normals %v, want %v", mesh.Normals, want)
+		}
+	}
+}
