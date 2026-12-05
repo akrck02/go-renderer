@@ -81,7 +81,7 @@ func (packer *shelves) place(width, height int, resize func(side int)) (image.Re
 	outerWidth, outerHeight := width+2*packer.margin, height+2*packer.margin
 	for !packer.fits(outerWidth, outerHeight) {
 		side := max(packer.side*2, packer.smallestSide)
-		if side > packer.largestSide {
+		if side > packer.largestSide || side <= packer.side { // a side of 0 never grows: nothing fits
 			return image.Rectangle{}, false
 		}
 		resize(side)

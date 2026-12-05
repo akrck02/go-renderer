@@ -101,7 +101,6 @@ func TestASideSmallerThanAGlyphOrAPictureWarnsOnceAndGoesOn(test *testing.T) {
 
 // A device that answers no largest side at all (Limits' zero value) must not stop the program.
 func TestASideOfZeroDoesNotHangThePainter(test *testing.T) {
-	test.Skip("hunter: SetLargestTextureSide(0) makes shelves.place double a side of 0 forever (severity 1)")
 	painter, err := NewPainter(Fonts{})
 	if err != nil {
 		test.Fatal(err)

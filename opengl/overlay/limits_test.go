@@ -82,3 +82,21 @@ func TestAnOverlayThatFitsWarnsNothing(test *testing.T) {
 		test.Fatalf("a small overlay warned %q", warnings)
 	}
 }
+
+// A negative side would make a rectangle that reads as a positive one turned around; it holds
+// nothing, as 0 does, and the frame goes on with one warning.
+func TestANegativeSideHoldsNothing(test *testing.T) {
+	var list draw2d.List
+	list.Text("Harbour", 0, 40, 20, draw2d.Regular, white)
+	painter, err := NewPainter(Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	var warnings []string
+	painter.Warn = func(message string) { warnings = append(warnings, message) }
+	painter.SetLargestTextureSide(-64)
+	painter.Paint(&scene.Overlay{Drawing: &list}, nil, Frame{Width: 800, Height: 600})
+	if side := painter.Atlas().Size(); side != 0 || len(warnings) != 1 {
+		test.Errorf("a side of -64 gave an atlas of %d and warned %q", side, warnings)
+	}
+}
