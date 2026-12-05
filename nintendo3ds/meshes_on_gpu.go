@@ -60,9 +60,10 @@ type mergedForest struct {
 	lastDrawn int
 }
 
-// forgetAfter is how many frames a mesh stays on the GPU without being drawn: a program that
-// makes its scene again (a plan whose machines change colour) leaves its old meshes behind, and
-// their memory, in the Go heap and in linear memory, would never come back.
+// forgetAfter is how many frames a mesh, or a texture (textureStore), stays on the GPU without
+// being drawn: a program that makes its scene again (a plan whose machines change colour) leaves
+// its old meshes and pictures behind, and their memory, in the Go heap and in linear memory, would
+// never come back.
 const forgetAfter = 60
 
 // nextFrame counts a frame, and every forgetAfter frames lets go of the meshes not drawn since.

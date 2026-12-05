@@ -278,6 +278,7 @@ func (renderer *SceneRenderer) PaintOn(surface Surface, world *scene.Scene, came
 // of this size, timing it, and works out its shading.
 func (renderer *SceneRenderer) planFrame(world *scene.Scene, camera camera.Lens, width, height int) sceneplan.Frame {
 	renderer.meshes.nextFrame()
+	renderer.textures.nextFrame(renderer.meshes.frames)
 	planStart := time.Now()
 	frame := renderer.planner.Plan(world, camera, width, height, sceneplan.ShadowSettings{})
 	renderer.planTime = time.Since(planStart)
