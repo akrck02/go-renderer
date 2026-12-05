@@ -15,7 +15,6 @@ system. A backend only has to draw and show a frame.
 
 | Function | |
 |---|---|
-| `func ApplyCursorLock(window *glfw.Window, state *input.State, currentlyLocked *bool)` | ApplyCursorLock captures or releases the cursor when the application changes its request. |
 | `func ForwardInput(window *glfw.Window, state *input.State)` | ForwardInput sends GLFW keyboard, mouse, scroll and text events into an input.State, and gives it the system clipboard. |
 | `func OnMainThread() bool` | OnMainThread is only checked on macOS, the one system that requires it. |
 | `func Run(glfwWindow *glfw.Window, app *window.Application, clock *frameloop.Clock, drawFrame func() error) error` | Run calls the application's update steps and drawFrame until the window closes or the application stops. |
@@ -31,6 +30,20 @@ system. A backend only has to draw and show a frame.
 ```go
 var NotOnMainThread = failure.Define("windowloop.not-on-main-thread",
 ```
+
+### CursorLock
+
+CursorLock captures the pointer while the application asks (input.State's LockCursor), for a camera turned by the mouse, and releases it when it asks no more.
+
+```go
+type CursorLock struct {
+	// Has unexported fields.
+}
+```
+
+| Function or method | |
+|---|---|
+| `func (lock *CursorLock) Apply(window *glfw.Window, state *input.State)` | Apply captures or releases the pointer when the application's request changed. |
 
 ### CursorShapes
 

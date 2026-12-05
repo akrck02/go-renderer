@@ -191,17 +191,23 @@ func UpdateSizes(window *glfw.Window, state *input.State) {
 	}
 }
 
-// ApplyCursorLock captures or releases the cursor when the application changes its request.
-func ApplyCursorLock(window *glfw.Window, state *input.State, currentlyLocked *bool) {
-	if state.CursorLocked() == *currentlyLocked {
+// CursorLock captures the pointer while the application asks (input.State's LockCursor), for a
+// camera turned by the mouse, and releases it when it asks no more.
+type CursorLock struct {
+	locked bool // the lock applied to the window
+}
+
+// Apply captures or releases the pointer when the application's request changed.
+func (lock *CursorLock) Apply(window *glfw.Window, state *input.State) {
+	if state.CursorLocked() == lock.locked {
 		return
 	}
-	*currentlyLocked = state.CursorLocked()
-	if *currentlyLocked {
+	lock.locked = state.CursorLocked()
+	if lock.locked {
 		window.SetInputMode(glfw.CursorMode, glfw.CursorDisabled)
-	} else {
-		window.SetInputMode(glfw.CursorMode, glfw.CursorNormal)
+		return
 	}
+	window.SetInputMode(glfw.CursorMode, glfw.CursorNormal)
 }
 
 // windowClipboard is the system clipboard through GLFW; it must be used on the main thread, where

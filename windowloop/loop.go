@@ -29,7 +29,7 @@ type loop struct {
 	onDemand  bool
 	followUp  bool // the next frame follows one with input (see waitForWork)
 
-	cursorLocked bool
+	cursorLock   CursorLock
 	shapes       CursorShapes
 	fullscreen   Fullscreen
 	pad          gamePad
@@ -117,7 +117,7 @@ func (running *loop) applyRequests() {
 	if state == nil {
 		return
 	}
-	ApplyCursorLock(running.window, state, &running.cursorLocked)
+	running.cursorLock.Apply(running.window, state)
 	running.shapes.Apply(running.window, state)
 	running.fullscreen.Apply(running.window, state)
 }

@@ -4,6 +4,8 @@ import (
 	"math"
 	"testing"
 
+	"github.com/go-gl/glfw/v3.4/glfw"
+
 	"github.com/akrck02/go-renderer/input"
 )
 
@@ -83,5 +85,18 @@ func TestEachWindowFollowsTheZoomOnItsOwn(test *testing.T) {
 	UpdateSizes(second, secondState)
 	if secondState.WindowWidth != 300 || zoomChanged(second) {
 		test.Errorf("the second window is %d layout pixels wide at zoom 2, want 300", secondState.WindowWidth)
+	}
+}
+
+// The pointer is captured while the application asks for it, and released when it asks no more.
+func TestTheCursorLockFollowsTheApplicationsRequest(test *testing.T) {
+	window := openScreenTestWindow(test, 400, 300)
+	state, lock := input.NewState(), CursorLock{}
+	for _, wanted := range []bool{true, false} {
+		state.LockCursor(wanted)
+		lock.Apply(window, state)
+		if captured := window.GetInputMode(glfw.CursorMode) == glfw.CursorDisabled; captured != wanted {
+			test.Errorf("asked for a lock %v, the pointer is captured: %v", wanted, captured)
+		}
 	}
 }
