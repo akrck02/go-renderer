@@ -235,6 +235,11 @@ func TestAnyEventCountsAsInput(test *testing.T) {
 	if !state.Feed().HasInput() {
 		test.Fatal("the pointer moved")
 	}
+	state.Feed().EndFrame()
+	state.Feed().SetKey(KeyA, false)
+	if !state.Feed().HasInput() {
+		test.Fatal("a key went up: what showed it held must be drawn again")
+	}
 }
 
 // A program that draws on demand asks HasInput whether a step needs a frame: a pad button going

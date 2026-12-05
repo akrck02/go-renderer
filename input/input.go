@@ -187,7 +187,7 @@ type stepEvents uint8
 
 const (
 	pressed      stepEvents = 1 << iota // went down
-	released                            // went up (mouse buttons)
+	released                            // went up (read for mouse buttons; for keys and pad buttons, only HasInput counts it)
 	pressedTwice                        // went down a second time in a row, soon after the first (keys)
 	typed                               // went down or was repeated by the system (keys)
 )
@@ -222,6 +222,9 @@ func (feed Feed) SetKey(key Key, isDown bool) {
 			state.keysNow[key] |= pressedTwice
 		}
 		state.typeLineBreak(key)
+	}
+	if !isDown && state.keysHeld[key] {
+		state.keysNow[key] |= released // not read by the key queries, but HasInput counts it
 	}
 	state.keysHeld[key] = isDown
 }
