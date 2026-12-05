@@ -144,3 +144,13 @@ func BenchmarkSplitAMillionVerticesInOrder(b *testing.B) { benchmarkSplit(b, gri
 func BenchmarkSplitAMillionVerticesShuffled(b *testing.B) {
 	benchmarkSplit(b, shuffled(grid(1000)))
 }
+
+// A piece uploads only its own vertices' data, in the order its indices number them: here three
+// values a vertex, the vertices 4, 0 and 2.
+func TestGatherCopiesAPiecesVerticesInItsOrder(test *testing.T) {
+	values := []float32{0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4}
+	got := Gather(values, 3, []uint32{4, 0, 2})
+	if want := []float32{4, 4, 4, 0, 0, 0, 2, 2, 2}; !slices.Equal(got, want) {
+		test.Fatalf("gathered %v, want %v", got, want)
+	}
+}

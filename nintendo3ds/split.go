@@ -35,19 +35,9 @@ func splitForShortIndices(vertices []float32, indices []uint32, floatsPerVertex 
 	shared := fitting.Split(indices, largestPieceVertices, true)
 	pieces := make([]meshPiece, len(shared))
 	for index, piece := range shared {
-		pieces[index] = meshPiece{vertices: gather(vertices, floatsPerVertex, piece.Vertices), indices: piece.Indices}
+		pieces[index] = meshPiece{vertices: fitting.Gather(vertices, floatsPerVertex, piece.Vertices), indices: piece.Indices}
 	}
 	return pieces
-}
-
-// gather copies the interleaved values of the vertices numbered, in their order.
-func gather(values []float32, perVertex int, vertices []uint32) []float32 {
-	gathered := make([]float32, 0, len(vertices)*perVertex)
-	for _, vertex := range vertices {
-		start := int(vertex) * perVertex
-		gathered = append(gathered, values[start:start+perVertex]...)
-	}
-	return gathered
 }
 
 func shortIndices(reused *[]uint16, indices []uint32) []uint16 {

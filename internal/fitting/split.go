@@ -155,3 +155,14 @@ func lowestCorner(indices []uint32, triangle int) uint32 {
 	first := triangle * verticesPerTriangle
 	return min(indices[first], indices[first+1], indices[first+2])
 }
+
+// Gather copies the values of a piece's vertices (Piece.Vertices), perVertex values each, in the
+// order given: the vertex data a backend uploads with the piece's indices.
+func Gather(values []float32, perVertex int, vertices []uint32) []float32 {
+	gathered := make([]float32, 0, len(vertices)*perVertex)
+	for _, vertex := range vertices {
+		start := int(vertex) * perVertex
+		gathered = append(gathered, values[start:start+perVertex]...)
+	}
+	return gathered
+}

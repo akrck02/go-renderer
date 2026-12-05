@@ -131,7 +131,7 @@ func (store *meshStore) uploadPieces(buffers *meshBuffers, mesh *scene.Mesh, pie
 	for index, piece := range pieces {
 		kept[index].vertices = piece.Vertices
 		kept[index].count = len(piece.Indices)
-		store.fillPiece(&kept[index], gather(vertices, sceneplan.FloatsPerVertex, piece.Vertices), nil)
+		store.fillPiece(&kept[index], fitting.Gather(vertices, sceneplan.FloatsPerVertex, piece.Vertices), nil)
 		store.fillShortIndices(&kept[index], piece.Indices)
 	}
 }
@@ -193,20 +193,10 @@ func (store *meshStore) uploadUVs(buffers *meshBuffers, uvs []float32) {
 		}
 		pieceUVs := uvs
 		if piece.vertices != nil {
-			pieceUVs = gather(uvs, 2, piece.vertices)
+			pieceUVs = fitting.Gather(uvs, 2, piece.vertices)
 		}
 		functions.BindBuffer(ArrayBuffer, piece.uvBuffer)
 		functions.SetBufferData(ArrayBuffer, floatBytes(pieceUVs), StaticDraw)
 	}
 	buffers.hasUVs = true
-}
-
-// gather copies the values of some vertices, perVertex values each, in the order given.
-func gather(values []float32, perVertex int, vertices []uint32) []float32 {
-	gathered := make([]float32, 0, len(vertices)*perVertex)
-	for _, vertex := range vertices {
-		start := int(vertex) * perVertex
-		gathered = append(gathered, values[start:start+perVertex]...)
-	}
-	return gathered
 }
