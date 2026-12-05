@@ -9,7 +9,6 @@ import "testing"
 // number free, so the new pair has the old pair's numbers, and a quick second pinch elsewhere
 // jumps the camera across the scene.
 func TestTwoFingersPutDownAgainBetweenStepsStartANewGesture(test *testing.T) {
-	test.Skip("hunter: two fingers lifted and put down again within a step, with their numbers reused, read as a pinch and pan from the old pair (severity 2, pre-existing)")
 	state := NewState()
 	var pointer TouchPointer
 	var follower TwoFingers

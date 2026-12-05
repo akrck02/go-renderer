@@ -178,6 +178,10 @@ type State struct {
 	// frameWanted is the earliest time a frame was asked for (RequestFrame); zero = none.
 	frameWanted time.Time
 	touches     []Touch // the fingers on the screen now (touch.go)
+	// fingersDown counts every finger put down: Android and the browsers give a new finger the
+	// lowest number free, so a finger lifted and put down again keeps its number, and only the
+	// count tells it from the one before (touch.go)
+	fingersDown uint64
 }
 
 // stepEvents is what happened to a key or a button during one step, one bit each. Held state

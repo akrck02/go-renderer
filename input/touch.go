@@ -24,6 +24,7 @@ func (feed Feed) SetTouch(finger int64, x, y float64) {
 		}
 	}
 	state.touches = append(state.touches, Touch{Finger: finger, X: x, Y: y})
+	state.fingersDown++
 }
 
 // LiftTouch takes a finger off the screen (called by the backend).
@@ -104,7 +105,8 @@ func (pointer *TouchPointer) letGo(state *State) {
 // TwoFingers follows a gesture of two fingers from one step to the next: how much they spread
 // (pinch), turned (twist) and moved together (pan).
 type TwoFingers struct {
-	first, second Touch // where the two fingers were at the last step
+	first, second Touch  // where the two fingers were at the last step
+	fingersDown   uint64 // the state's count of fingers put down at the last step
 	following     bool
 }
 
@@ -120,7 +122,10 @@ type Gesture struct {
 }
 
 // Step reads the state's touches and returns the gesture since the last step; false when there
-// are not exactly two fingers, or they just came down (a gesture starts at the next step).
+// are not exactly two fingers, or they just came down (a gesture starts at the next step). Two
+// fingers lifted and put down again within a step are new ones, though their numbers are the
+// old pair's (Android and the browsers reuse them): any finger put down since the last step
+// starts a new gesture, so the camera does not jump to where the new pair landed.
 func (follower *TwoFingers) Step(state *State) (Gesture, bool) {
 	touches := state.Touches()
 	if len(touches) != 2 {
@@ -128,9 +133,11 @@ func (follower *TwoFingers) Step(state *State) (Gesture, bool) {
 		return Gesture{}, false
 	}
 	first, second := touches[0], touches[1]
-	same := follower.following && first.Finger == follower.first.Finger && second.Finger == follower.second.Finger
+	same := follower.following && first.Finger == follower.first.Finger && second.Finger == follower.second.Finger &&
+		state.fingersDown == follower.fingersDown
 	before, after := [2]Touch{follower.first, follower.second}, [2]Touch{first, second}
 	follower.first, follower.second, follower.following = first, second, true
+	follower.fingersDown = state.fingersDown
 	if !same {
 		return Gesture{}, false
 	}
