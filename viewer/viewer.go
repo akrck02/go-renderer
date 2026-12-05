@@ -68,7 +68,7 @@ type UpdateFunc func(world *scene.Scene, state *input.State, step float64)
 // Run shows the scene until the window closes (or, for a capture or a benchmark, until it is
 // done). update may be nil. It must be called from the main goroutine.
 func Run(world *scene.Scene, options Options, title string, update UpdateFunc) error {
-	session := newViewer(world, false)
+	session := newViewer(world)
 	session.update = update
 	return session.run(options, title)
 }
@@ -85,7 +85,7 @@ type EditFunc func(world *scene.Scene, state *input.State, step float64, view Vi
 // (input.State.ClaimMouse) keeps it from the camera for that step. It must be called from the main
 // goroutine.
 func Edit(world *scene.Scene, options Options, title string, edit EditFunc) error {
-	session := newViewer(world, false)
+	session := newViewer(world)
 	session.edit = edit
 	return session.run(options, title)
 }
@@ -179,7 +179,9 @@ func newApplication(session *viewer, options Options, title string) *window.Appl
 	return app
 }
 
-func newViewer(world *scene.Scene, startWalking bool) *viewer {
+// newViewer opens a session on a scene, its cameras fitted to the scene's size; Start options,
+// walking among them, are applied later by configure.
+func newViewer(world *scene.Scene) *viewer {
 	minimum, maximum := world.Bounds()
 	if minimum[0] > maximum[0] { // an empty scene has no bounds: look at the origin
 		minimum, maximum = graphics.Vector{}, graphics.Vector{}
@@ -195,9 +197,6 @@ func newViewer(world *scene.Scene, startWalking bool) *viewer {
 	session.orbit = newOrbitFor(world, center, size)
 	session.walk = newWalkFor(world, center, size)
 	session.mapView = newMapFor(world, center, size)
-	if startWalking {
-		session.toggleWalking()
-	}
 	return session
 }
 

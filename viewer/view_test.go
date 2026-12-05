@@ -48,7 +48,7 @@ func isFinite(vector graphics.Vector) bool {
 // cameraAfter runs a step of a session and gives its camera.
 func cameraAfter(test *testing.T, world *scene.Scene, seconds float64, keys ...input.Key) (graphics.Vector, graphics.Vector) {
 	test.Helper()
-	session := newViewer(world, false)
+	session := newViewer(world)
 	app := newApplication(session, DefaultOptions(), "test")
 	app.Input.FramebufferWidth, app.Input.FramebufferHeight = 800, 500
 	for _, key := range keys {

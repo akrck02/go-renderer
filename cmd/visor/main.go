@@ -22,6 +22,18 @@ import (
 )
 
 func main() {
+	os.Exit(run())
+}
+
+// Exit codes: the session failed, or the command line named nothing to open.
+const (
+	failed      = 1
+	usageFailed = 2
+)
+
+// run opens the scene and explores it, and gives the exit code. It is apart from main so that its
+// deferred work, the CPU profile's end, is done before the program exits.
+func run() int {
 	options := viewer.DefaultOptions()
 	options.RegisterFlags(flag.CommandLine)
 	cpuProfile := flag.String("cpu-profile", "", "write a CPU profile of the session to this file (go tool pprof)")
@@ -31,7 +43,7 @@ func main() {
 		stop, err := startProfile(*cpuProfile)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
+			return failed
 		}
 		defer stop()
 	}
@@ -40,17 +52,18 @@ func main() {
 	if errors.Is(err, errUsage) {
 		fmt.Fprintln(os.Stderr, "usage: visor [flags] scene.glb (or -sample island)")
 		flag.PrintDefaults()
-		os.Exit(2)
+		return usageFailed
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		os.Exit(2)
+		return usageFailed
 	}
 	options.Measure.LoadingTime = time.Since(loadingStarted)
 	if err := viewer.Run(world, options, "Visor · "+name, nil); err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return failed
 	}
+	return 0
 }
 
 // errUsage is a command line without a scene to open.

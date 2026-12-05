@@ -10,7 +10,7 @@ import (
 
 // The options' fonts reach the session, which hands them to the renderer it makes.
 func TestTheOptionsFontsAreTheSessions(test *testing.T) {
-	session := newViewer(scene.New(), false)
+	session := newViewer(scene.New())
 	options := DefaultOptions()
 	options.Rendering.Fonts = overlay.Fonts{Display: gomonobold.TTF}
 	session.configure(options)

@@ -18,7 +18,7 @@ const stepSeconds = 1.0 / 60
 // openViewer starts a viewer of the scene, as Run would, without a window.
 func openViewer(test *testing.T, world *scene.Scene) (*viewer, *window.Application) {
 	test.Helper()
-	session := newViewer(world, false)
+	session := newViewer(world)
 	app := newApplication(session, DefaultOptions(), "test")
 	app.Input.FramebufferWidth, app.Input.FramebufferHeight = 800, 500
 	stepOnce(test, session, app)
