@@ -95,10 +95,14 @@ what it uploads to the answer, never in a frame:
   drawn **in pieces** whose indices fit; a translucent one keeps its triangles' order, which
   changes how it blends;
 - a picture larger than the **largest texture** is shrunk to it, and is repeated and given its
-  smaller copies by the size it was uploaded at.
+  smaller copies by the size it was uploaded at;
+- the overlay's atlas and pictures sheet grow no larger than it (`Painter.SetLargestTextureSide`),
+  its 2D lights are drawn into a coarser picture of light when half the screen would not fit, and
+  a backdrop over a frame larger than it is drawn **unblurred**, leaving the pixels under it as
+  they are: the blur starts from a copy of the whole frame.
 
 The program hears of each fit once, through the overlay painter's `Warn`, with its code
-(`gles.mesh-split`, `gles.picture-shrunk`). For now only the desktop asks its driver; the
+(`gles.mesh-split`, `gles.picture-shrunk`, `gles.backdrop-unblurred`, `overlay.atlas-full`). For now only the desktop asks its driver; the
 browser and Android answer that they take anything (`gles.Unlimited`) until they ask theirs.
 
 OpenGL ES 2 cannot draw instances either, and a draw call per instance is far too slow on a phone

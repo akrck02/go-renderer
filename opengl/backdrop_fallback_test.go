@@ -70,3 +70,30 @@ func TestABackdropWithoutItsBlurLeavesThePixelsUnderItAndTintsThem(test *testing
 	checkPixel(test, "white under the tint", 20, 20, overlayTestSide, [3]uint8{255, 128, 128}, blendingTolerance)
 	checkPixel(test, "black under the tint", 44, 20, overlayTestSide, [3]uint8{128, 0, 0}, blendingTolerance)
 }
+
+// smallDeviceFunctions is the desktop's OpenGL answering that its textures are side texels a side
+// at most: a frame larger than that cannot be copied for the blur.
+type smallDeviceFunctions struct {
+	*desktopFunctions
+	side int
+}
+
+func (functions smallDeviceFunctions) Limits() gles.Limits {
+	return gles.Limits{LargestTextureSide: functions.side, ReadsLargeIndices: true}
+}
+
+// A backdrop over a frame larger than the device's largest texture is drawn unblurred: the pixels
+// under it stay as they are, sharp, not black and not blurred.
+func TestABackdropOverAFrameLargerThanTheDeviceLeavesThePixelsUnderIt(test *testing.T) {
+	openTestContext(test, overlayTestSide, overlayTestSide)
+	renderer, err := gles.NewFlatRenderer(smallDeviceFunctions{newDesktopFunctions(), overlayTestSide / 2}, overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	list := &draw2d.List{}
+	list.Rectangle(draw2d.Rectangle{Width: 32, Height: 64}, 0, opaqueWhite, draw2d.Color{}, 0) // white left, black right
+	list.Backdrop(draw2d.Rectangle{X: 16, Y: 16, Width: 32, Height: 32}, 0, 4)
+	renderer.Draw(list, black, overlayTestSide, overlayTestSide, 1)
+	checkPixel(test, "white beside the edge under the glass", 30, 32, overlayTestSide, [3]uint8{255, 255, 255}, blendingTolerance)
+	checkPixel(test, "black beside the edge under the glass", 34, 32, overlayTestSide, [3]uint8{0, 0, 0}, blendingTolerance)
+}

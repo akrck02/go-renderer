@@ -59,7 +59,7 @@ func NewSceneRenderer(functions Functions, fonts overlay.Fonts) (*SceneRenderer,
 	if err != nil {
 		return nil, err
 	}
-	limits, told := functions.Limits(), &notices{painter: quads.painter}
+	limits, told := quads.limits, quads.notices // the overlay's pass asked the device
 	return &SceneRenderer{functions: functions, limits: limits, notices: told, program: shaders, quads: quads,
 		planner: sceneplan.NewPlanner(sceneplan.MergingStore{}), textures: newTextureStore(functions, limits, told)}, nil
 }

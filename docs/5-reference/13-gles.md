@@ -40,10 +40,13 @@ var (
 	MeshSplit = failure.Define("gles.mesh-split", "a mesh had more vertices than the device's indices can number, and is drawn in pieces")
 	// PictureShrunk is a picture wider or taller than the device's largest texture, drawn smaller.
 	PictureShrunk = failure.Define("gles.picture-shrunk", "a picture was larger than the device's largest texture, and is drawn shrunk to fit")
+	// BackdropUnblurred is a frame wider or taller than the device's largest texture, whose
+	// backdrops leave the pixels under them unblurred: the blur copies the whole frame.
+	BackdropUnblurred = failure.Define("gles.backdrop-unblurred", "the frame was larger than the device's largest texture, so its backdrops are not blurred")
 )
 ```
 
-Codes of what a renderer changes to fit its device, which it reports once each, through the overlay painter's Report (see Painter.Warn), and draws on.
+Codes of what a renderer changes to fit its device, which it reports once each, through the overlay painter's Report (see Painter.Warn), and draw on.
 
 ```go
 var Unlimited = Limits{LargestTextureSide: 1 << 30, ReadsLargeIndices: true}

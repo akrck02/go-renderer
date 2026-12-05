@@ -54,9 +54,9 @@ func (layer *lightLayer) fillVertices(lights []overlay.LightQuad) {
 // light lights what the target framebuffer (width × height pixels) shows with one lighting. The
 // target is bound again when it returns, with blending off; the caller sets its own program and
 // buffer up.
-func (layer *lightLayer) light(lighting overlay.Lighting, target Framebuffer, width, height, picturesSize int) {
+func (layer *lightLayer) light(lighting overlay.Lighting, target Framebuffer, width, height, picturesSize, largestSide int) {
 	functions := layer.functions
-	layer.prepare(width, height)
+	layer.prepare(width, height, largestSide)
 	functions.Disable(DepthTest)
 	layer.addLights(lighting, width, height, picturesSize)
 
@@ -116,9 +116,14 @@ func (layer *lightLayer) describeVertexLayout() {
 	functions.DescribeVertexAttribute(lightInnerAttribute, 1, Float, false, stride, 10*4)
 }
 
-// prepare makes the picture of light for a screen of this size, when it changed.
-func (layer *lightLayer) prepare(width, height int) {
-	const lightResolution = 2 // screen pixels a side to one of the light's
+// prepare makes the picture of light for a screen of this size, when it changed: at half the
+// screen's resolution, or coarser when that is still larger than the device's largest texture
+// (light is soft, so a coarser picture of it hardly shows).
+func (layer *lightLayer) prepare(width, height, largestSide int) {
+	lightResolution := 2 // screen pixels a side to one of the light's
+	for largestSide > 0 && max(width, height) > lightResolution*largestSide {
+		lightResolution *= 2
+	}
 	lightWidth, lightHeight := max(width/lightResolution, 1), max(height/lightResolution, 1)
 	if layer.target.width == lightWidth && layer.target.height == lightHeight {
 		return

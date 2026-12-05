@@ -32,6 +32,10 @@ const (
 type quadPass struct {
 	functions Functions
 	painter   *overlay.Painter
+	// limits are what the device takes, asked when the pass is made; notices tells the program,
+	// once each, what was fitted to them
+	limits  Limits
+	notices *notices
 	// program draws for a screen; linearProgram for a target that encodes sRGB itself
 	program, linearProgram *program
 	vertexBuffer           Buffer
@@ -76,7 +80,10 @@ func newQuadPass(functions Functions, fonts overlay.Fonts) (*quadPass, error) {
 	if err != nil {
 		return nil, err
 	}
-	pass := &quadPass{functions: functions, painter: painter, program: shaders, linearProgram: linearShaders, atlasVersion: -1}
+	limits := functions.Limits()
+	painter.SetLargestTextureSide(limits.LargestTextureSide)
+	pass := &quadPass{functions: functions, painter: painter, limits: limits, notices: &notices{painter: painter},
+		program: shaders, linearProgram: linearShaders, atlasVersion: -1}
 	pass.vertexBuffer = functions.CreateBuffer()
 	pass.atlasTexture = functions.CreateTexture()
 	pass.picturesTexture = functions.CreateTexture()
@@ -144,7 +151,7 @@ func (pass *quadPass) drawQuads(quads []overlay.Quad, width, height int) {
 	for len(snapshots) > 0 || len(lightings) > 0 {
 		if len(lightings) > 0 && (len(snapshots) == 0 || lightings[0].At <= snapshots[0].At) {
 			pass.drawVertices(drawn, lightings[0].At, width, height)
-			pass.lights.light(lightings[0], pass.target, width, height, pass.picturesSize)
+			pass.lights.light(lightings[0], pass.target, width, height, pass.picturesSize, pass.limits.LargestTextureSide)
 			drawn, lightings = lightings[0].At, lightings[1:]
 			continue
 		}
@@ -179,8 +186,13 @@ func (pass *quadPass) prepareLights() bool {
 }
 
 // takeSnapshot blurs the frame so far for the backdrops that follow; false when the blur's shaders
-// could not be made.
+// could not be made, or the frame is wider or taller than the device's largest texture, which
+// the copy of it must be (said once).
 func (pass *quadPass) takeSnapshot(width, height int, deviation float32) bool {
+	if largest := pass.limits.LargestTextureSide; width > largest || height > largest {
+		pass.notices.reportOnce(BackdropUnblurred)
+		return false
+	}
 	if pass.blur == nil {
 		blur, err := newBackdropBlur(pass.functions)
 		if err != nil {
