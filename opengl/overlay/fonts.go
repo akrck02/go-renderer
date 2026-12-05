@@ -419,20 +419,13 @@ func (loaded *fonts) ellipsisWidth(name faceName, size int, previous rune) float
 
 // glyph returns the picture of a character in a face of the fonts, drawing it into the atlas the
 // first time. The entry's offset places the picture relative to the dot on the baseline.
-// A glyph already drawn is found without making the closure that draws it: TinyGo keeps a
-// closure's captured values on the heap, and text asks for every glyph every frame.
 func (atlas *Atlas) glyph(loaded *fonts, name faceName, size int, character rune) Entry {
 	key := entryKey{kind: glyphEntry, face: name, size: size, character: character}
 	if entry, found := atlas.entries[key]; found {
 		return entry
 	}
-	return atlas.drawGlyph(loaded, key)
-}
-
-func (atlas *Atlas) drawGlyph(loaded *fonts, key entryKey) Entry {
-	return atlas.lookup(key, func() (*image.Alpha, Entry) {
-		return rasteriseGlyph(loaded.faceFor(key.face, key.size, key.character), key.character)
-	})
+	mask, entry := rasteriseGlyph(loaded.faceFor(name, size, character), character)
+	return atlas.store(key, mask, entry)
 }
 
 func rasteriseGlyph(face font.Face, character rune) (*image.Alpha, Entry) {

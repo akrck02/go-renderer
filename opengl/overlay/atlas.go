@@ -59,9 +59,10 @@ const maximumAtlasSize = 8192
 
 // NewAtlas returns an empty atlas.
 func NewAtlas() *Atlas {
-	return &Atlas{Image: image.NewAlpha(image.Rect(0, 0, initialAtlasSize, initialAtlasSize)), entries: map[entryKey]Entry{},
-		prebuilt: map[faceKey]bool{}, Version: 1,
-		shelves: shelves{side: initialAtlasSize, smallestSide: initialAtlasSize, largestSide: maximumAtlasSize, margin: entryPadding}}
+	atlas := &Atlas{Image: image.NewAlpha(image.Rect(0, 0, initialAtlasSize, initialAtlasSize)), entries: map[entryKey]Entry{},
+		prebuilt: map[faceKey]bool{}, Version: 1, shelves: shelves{side: initialAtlasSize, margin: entryPadding}}
+	atlas.shelves.limit(initialAtlasSize, maximumAtlasSize, maximumAtlasSize)
+	return atlas
 }
 
 // shelves packs rectangles into a square image, in rows from left to right (a shelf packer), each
@@ -113,6 +114,14 @@ func (packer *shelves) usedArea() int {
 	return packer.cursorY*packer.side + packer.cursorX*packer.rowHeight
 }
 
+// limit sets the sides the square may take: it grows to maximum, or to largest when that is less
+// (a device's largest texture), and is first made initial pixels a side, or largest when that is
+// less.
+func (packer *shelves) limit(initial, maximum, largest int) {
+	packer.largestSide = min(maximum, largest)
+	packer.smallestSide = min(initial, packer.largestSide)
+}
+
 // empty forgets every rectangle placed, keeping the side.
 func (packer *shelves) empty() {
 	packer.cursorX, packer.cursorY, packer.rowHeight = 0, 0, 0
@@ -125,8 +134,7 @@ func (atlas *Atlas) Size() int { return atlas.Image.Bounds().Dx() }
 // larger. An atlas already larger starts again, empty, at that side: what it held is drawn again
 // when next needed.
 func (atlas *Atlas) limitSide(largest int) {
-	atlas.shelves.largestSide = min(maximumAtlasSize, largest)
-	atlas.shelves.smallestSide = min(initialAtlasSize, atlas.shelves.largestSide)
+	atlas.shelves.limit(initialAtlasSize, maximumAtlasSize, largest)
 	side := atlas.shelves.largestSide
 	if atlas.Size() <= side {
 		return
@@ -139,13 +147,10 @@ func (atlas *Atlas) limitSide(largest int) {
 	atlas.Version++
 }
 
-// lookup returns a picture, drawing it with paint the first time. paint fills a mask of the
-// size it asks for; the entry it returns says how to place it.
-func (atlas *Atlas) lookup(key entryKey, paint func() (*image.Alpha, Entry)) Entry {
-	if entry, found := atlas.entries[key]; found {
-		return entry
-	}
-	mask, entry := paint()
+// store keeps a picture just drawn under its key: its mask copied into free space, and the entry
+// that says how to place it. Each picture's method looks its key up first and draws only on a
+// miss, so a frame that asks for pictures it has drawn draws and allocates nothing.
+func (atlas *Atlas) store(key entryKey, mask *image.Alpha, entry Entry) Entry {
 	if mask != nil && !mask.Bounds().Empty() {
 		entry.Bounds = atlas.place(mask)
 	}
@@ -178,16 +183,16 @@ func (atlas *Atlas) resize(side int) {
 func (atlas *Atlas) disc(radius int) Entry {
 	key := entryKey{kind: discEntry, size: radius}
 	if entry, found := atlas.entries[key]; found {
-		return entry // without making the closure below, which would allocate (see Painter.glyph)
+		return entry
 	}
-	return atlas.drawDisc(key)
+	return atlas.store(key, discMask(radius), Entry{})
 }
 
-func (atlas *Atlas) drawDisc(key entryKey) Entry {
-	radius := key.size
-	return atlas.lookup(key, func() (*image.Alpha, Entry) {
-		return circleMask(radius, func(distance float64) float64 { return clamp01(float64(radius) - distance + 0.5) }), Entry{}
-	})
+// discMask, ringMask and shadowMask draw the shapes. They are functions of their own, not written
+// inside disc, ring and shadow, so their closures' captured values (which TinyGo keeps on the
+// heap) are made only when a shape is drawn, never when one is found.
+func discMask(radius int) *image.Alpha {
+	return circleMask(radius, func(distance float64) float64 { return clamp01(float64(radius) - distance + 0.5) })
 }
 
 // ring returns the outline of a circle, width pixels thick inside the radius: the pill borders.
@@ -196,17 +201,14 @@ func (atlas *Atlas) ring(radius, width int) Entry {
 	if entry, found := atlas.entries[key]; found {
 		return entry
 	}
-	return atlas.drawRing(key)
+	return atlas.store(key, ringMask(radius, width), Entry{})
 }
 
-func (atlas *Atlas) drawRing(key entryKey) Entry {
-	radius, width := key.size, key.extra
-	return atlas.lookup(key, func() (*image.Alpha, Entry) {
-		return circleMask(radius, func(distance float64) float64 {
-			outer := clamp01(float64(radius) - distance + 0.5)
-			inner := clamp01(float64(radius-width) - distance + 0.5)
-			return outer - inner
-		}), Entry{}
+func ringMask(radius, width int) *image.Alpha {
+	return circleMask(radius, func(distance float64) float64 {
+		outer := clamp01(float64(radius) - distance + 0.5)
+		inner := clamp01(float64(radius-width) - distance + 0.5)
+		return outer - inner
 	})
 }
 
@@ -217,15 +219,12 @@ func (atlas *Atlas) shadow(radius, blur int) Entry {
 	if entry, found := atlas.entries[key]; found {
 		return entry
 	}
-	return atlas.drawShadow(key)
+	return atlas.store(key, shadowMask(radius, blur), Entry{})
 }
 
-func (atlas *Atlas) drawShadow(key entryKey) Entry {
-	radius, blur := key.size, key.extra
-	return atlas.lookup(key, func() (*image.Alpha, Entry) {
-		inner, outer := float64(radius-blur), float64(radius+blur)
-		return circleMask(radius+blur, func(distance float64) float64 { return 1 - smoothStep(inner, outer, distance) }), Entry{}
-	})
+func shadowMask(radius, blur int) *image.Alpha {
+	inner, outer := float64(radius-blur), float64(radius+blur)
+	return circleMask(radius+blur, func(distance float64) float64 { return 1 - smoothStep(inner, outer, distance) })
 }
 
 // circleMask paints a square of side 2·radius with coverage as a function of the distance of
