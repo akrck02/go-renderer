@@ -121,8 +121,8 @@ func (layer *lightLayer) describeVertexLayout() {
 // (light is soft, so a coarser picture of it hardly shows).
 func (layer *lightLayer) prepare(width, height, largestSide int) {
 	lightResolution := 2 // screen pixels a side to one of the light's
-	for largestSide > 0 && max(width, height) > lightResolution*largestSide {
-		lightResolution *= 2
+	for largestSide > 0 && max(width, height)/lightResolution > largestSide {
+		lightResolution *= 2 // dividing the screen, not multiplying the side, which may be 1<<30
 	}
 	lightWidth, lightHeight := max(width/lightResolution, 1), max(height/lightResolution, 1)
 	if layer.target.width == lightWidth && layer.target.height == lightHeight {

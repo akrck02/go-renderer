@@ -64,7 +64,6 @@ func TestALightWithNoSideIsAtHalfResolution(test *testing.T) {
 // Unlimited (a side of 1 << 30) must not overflow the light's search for a scale where int has 32
 // bits (Android on 32-bit ARM, GOARCH=386): 2 × (1 << 30) wraps negative and the loop never ends.
 func TestTheLightOfAnUnlimitedDeviceEndsWhereIntHasThirtyTwoBits(test *testing.T) {
-	test.Skip("hunter: lightLayer.prepare loops forever on Unlimited where int has 32 bits; run with GOARCH=386 (severity 1)")
 	layer, err := newLightLayer(newRecorder())
 	if err != nil {
 		test.Fatal(err)

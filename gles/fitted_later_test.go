@@ -248,7 +248,6 @@ func trianglesDrawn(test *testing.T, fake *pieceRecorder, mesh *scene.Mesh) []ui
 // A split mesh that grows into more pieces than it ever had makes buffers for the new ones:
 // growing from three pieces to four reaches a slot that append reserved but never filled.
 func TestAMeshGrowingIntoMorePiecesMakesBuffersForThem(test *testing.T) {
-	test.Skip("hunter: keepPieces reslices into append's spare capacity, a piece with buffer 0: the fourth piece is uploaded into and drawn from no buffer (severity 2)")
 	fake, renderer, _ := newFittedScene(test, smallDevice)
 	mesh := gridMesh(400)
 	drawOneMesh(fake, renderer, mesh)

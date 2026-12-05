@@ -42,16 +42,18 @@ func (batch *MergedBatch) MergedFor(mesh *scene.Mesh, count int) []*scene.Mesh {
 }
 
 // keepMeshes makes batch.merged that many meshes long, reusing the ones it had: their buffers on
-// the GPU go with them.
+// the GPU go with them. Past the slice's length its capacity holds the meshes a larger batch
+// made, or nothing where append left room it never filled.
 func (batch *MergedBatch) keepMeshes(meshes int, name string) {
-	for len(batch.merged) < meshes {
-		if len(batch.merged) < cap(batch.merged) {
-			batch.merged = batch.merged[:len(batch.merged)+1]
-			continue
-		}
-		batch.merged = append(batch.merged, &scene.Mesh{Name: name})
+	if meshes > cap(batch.merged) {
+		batch.merged = append(batch.merged[:cap(batch.merged)], make([]*scene.Mesh, meshes-cap(batch.merged))...)
 	}
 	batch.merged = batch.merged[:meshes]
+	for index, merged := range batch.merged {
+		if merged == nil {
+			batch.merged[index] = &scene.Mesh{Name: name}
+		}
+	}
 }
 
 // forgetMesh lets go of the mesh the batch was merged from, keeping its buffers for the next one:

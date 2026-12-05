@@ -127,17 +127,21 @@ func (renderer *SceneRenderer) uploadPieces(buffers *meshBuffers, mesh *scene.Me
 	}
 }
 
-// keepPieces makes the mesh that many pieces long, reusing the pieces and buffers it had.
+// keepPieces makes the mesh that many pieces long, reusing the pieces and buffers it had. Past
+// the slice's length its capacity holds the pieces a larger upload made, or pieces with no
+// buffers where append left room it never filled: those get theirs here.
 func (renderer *SceneRenderer) keepPieces(buffers *meshBuffers, count int) []meshPiece {
-	for len(buffers.pieces) < count {
-		if len(buffers.pieces) < cap(buffers.pieces) {
-			buffers.pieces = buffers.pieces[:len(buffers.pieces)+1]
-			continue
-		}
-		functions := renderer.functions
-		buffers.pieces = append(buffers.pieces, meshPiece{vertexBuffer: functions.CreateBuffer(), indexBuffer: functions.CreateBuffer()})
+	if count > cap(buffers.pieces) {
+		buffers.pieces = append(buffers.pieces[:cap(buffers.pieces)], make([]meshPiece, count-cap(buffers.pieces))...)
 	}
 	buffers.pieces = buffers.pieces[:count]
+	functions := renderer.functions
+	for index := range buffers.pieces {
+		piece := &buffers.pieces[index]
+		if piece.vertexBuffer == 0 {
+			piece.vertexBuffer, piece.indexBuffer = functions.CreateBuffer(), functions.CreateBuffer()
+		}
+	}
 	return buffers.pieces
 }
 

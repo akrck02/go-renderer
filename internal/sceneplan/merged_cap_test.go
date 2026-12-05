@@ -109,7 +109,6 @@ func TestAMergedBatchThatShrinksAndGrowsKeepsItsMeshes(test *testing.T) {
 // A batch that grows into more meshes than it ever had makes the new ones: growing from three
 // meshes to four reaches a slot that append reserved but never filled.
 func TestAMergedBatchGrowingPastItsMeshesMakesNewOnes(test *testing.T) {
-	test.Skip("hunter: keepMeshes reslices into append's spare capacity, a nil mesh: growing from 3 to 4 meshes panics (severity 3)")
 	mesh := meshOfVertices(30000)
 	batch := batchOf(9)
 	for _, count := range []int{5, 7, 9} {
