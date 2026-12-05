@@ -52,7 +52,7 @@ build headers: [get started](docs/2-get-started.md) lists them for each system.
 3. [The quest](docs/3-the-quest/0-the-quest.md): six levels that build an island with a lighthouse.
 4. [Guides](docs/4-guides/1-architecture.md): the architecture, the viewer, web, Android, the 3DS…
 5. [Reference](docs/5-reference/0-packages.md): every package, type and function.
-6. [The project](docs/6-project/2-roadmap.md): goals, roadmap and the optimization plan.
+6. [The project](docs/6-project/1-performance.md): performance and the roadmap.
 7. [Troubleshooting](docs/7-troubleshooting.md): the errors people meet, and the fix.
 8. [Contributing](docs/8-contributing.md): the code's layout, building, testing, proposing a change.
 

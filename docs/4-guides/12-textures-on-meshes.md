@@ -90,4 +90,4 @@ materials that name the same texture share one `scene.Texture`.
 | Nintendo 3DS | Sides scaled to powers of two from 8 to 1024; RGBA8, RGB565 or ETC1; the texture multiplies the baked light. Water and moving nodes draw without it. See [the 3DS guide](8-3ds.md#textures) |
 
 A scene without textures costs what it did before them: UVs live in a buffer of their own, made
-only for meshes drawn with a texture (see [the optimization plan](../6-project/1-optimization-plan.md#textures-2026-10-26)).
+only for meshes drawn with a texture (see [the measurements](../proposals/2-textures-on-meshes.md#measurements-2026-10-26)).
