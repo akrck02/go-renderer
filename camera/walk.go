@@ -1,6 +1,7 @@
 package camera
 
 import (
+	"cmp"
 	"math"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -115,7 +116,7 @@ func (walk *Walk) groundUnderFeet() float32 {
 	if walk.Ground == nil {
 		return 0
 	}
-	scale := scaleOrOne(walk.VerticalScale)
+	scale := cmp.Or(walk.VerticalScale, 1)
 	radius := walk.EyeHeight * 0.8
 	highest := float32(0)
 	for _, offset := range [][2]float32{{0, 0}, {radius, 0}, {-radius, 0}, {0, radius}, {0, -radius}} {

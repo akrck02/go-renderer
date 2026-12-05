@@ -1,6 +1,7 @@
 package camera
 
 import (
+	"cmp"
 	"math"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -149,7 +150,7 @@ func (orbit *Orbit) cameraPositionAboveGround() graphics.Vector {
 		return position
 	}
 	if height, found := orbit.Ground(position[0], position[2]); found {
-		lowest := height*scaleOrOne(orbit.VerticalScale) + orbit.GroundClearance
+		lowest := height*cmp.Or(orbit.VerticalScale, 1) + orbit.GroundClearance
 		position[1] = float32(math.Max(float64(position[1]), float64(lowest)))
 	}
 	return position

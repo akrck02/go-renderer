@@ -7,6 +7,7 @@
 package scene
 
 import (
+	"cmp"
 	"math"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -220,18 +221,12 @@ var fallbackSky = DefaultSky()
 
 // EffectiveSky returns the sky, or the default sky when unset.
 func (environment Environment) EffectiveSky() *Sky {
-	if environment.Sky == nil {
-		return fallbackSky
-	}
-	return environment.Sky
+	return cmp.Or(environment.Sky, fallbackSky)
 }
 
 // EffectiveVerticalScale returns the vertical scale, treating 0 as 1.
 func (environment Environment) EffectiveVerticalScale() float32 {
-	if environment.VerticalScale == 0 {
-		return 1
-	}
-	return environment.VerticalScale
+	return cmp.Or(environment.VerticalScale, 1)
 }
 
 // Scene is the root of a scene.

@@ -1,6 +1,9 @@
 package scene
 
-import "github.com/akrck02/go-renderer/draw2d"
+import (
+	"cmp"
+	"github.com/akrck02/go-renderer/draw2d"
+)
 
 // Texture is a picture a material lays over its surfaces: a tiling detail (panels, stones, a
 // weave) or a whole picture. A program makes one, keeps it, and can give it to any number of
@@ -93,11 +96,5 @@ func abs(value float32) float32 {
 // EffectiveTextureScale is how many times the texture repeats for each unit of UV, along each
 // side, with 0 meaning 1.
 func (material *Material) EffectiveTextureScale() [2]float32 {
-	scale := material.TextureScale
-	for side := range scale {
-		if scale[side] == 0 {
-			scale[side] = 1
-		}
-	}
-	return scale
+	return [2]float32{cmp.Or(material.TextureScale[0], 1), cmp.Or(material.TextureScale[1], 1)}
 }

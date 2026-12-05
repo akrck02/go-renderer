@@ -5,6 +5,7 @@
 package camera
 
 import (
+	"cmp"
 	"math"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -53,17 +54,7 @@ func (camera Lens) ProjectionMatrix(aspect float64) graphics.Matrix {
 // Projection returns the camera's field of view (radians) and clipping planes, with the defaults
 // where its fields are zero.
 func (camera Lens) Projection() (fieldOfViewRadians, near, far float32) {
-	fieldOfViewRadians, near, far = camera.FieldOfViewRadians, camera.Near, camera.Far
-	if fieldOfViewRadians == 0 {
-		fieldOfViewRadians = DefaultFieldOfViewRadians
-	}
-	if near == 0 {
-		near = DefaultNear
-	}
-	if far == 0 {
-		far = DefaultFar
-	}
-	return fieldOfViewRadians, near, far
+	return cmp.Or(camera.FieldOfViewRadians, DefaultFieldOfViewRadians), cmp.Or(camera.Near, DefaultNear), cmp.Or(camera.Far, DefaultFar)
 }
 
 // GroundFunc returns the ground height at (x, z) in world units, and false when there is no ground there.
@@ -86,7 +77,7 @@ func targetOnGround(target graphics.Vector, limits [4]float32, ground GroundFunc
 		return target
 	}
 	if height, found := ground(target[0], target[2]); found {
-		target[1] = max(0, height*scaleOrOne(verticalScale))
+		target[1] = max(0, height*cmp.Or(verticalScale, 1))
 	}
 	return target
 }
@@ -106,11 +97,4 @@ func keyAxis(state *input.State, negative, positive input.Key) float64 {
 
 func clamp(value, minimum, maximum float64) float64 {
 	return math.Max(minimum, math.Min(maximum, value))
-}
-
-func scaleOrOne(scale float32) float32 {
-	if scale == 0 {
-		return 1
-	}
-	return scale
 }
