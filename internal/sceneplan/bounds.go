@@ -24,7 +24,13 @@ func (bounds *box) include(point graphics.Vector) {
 	}
 }
 
+// isEmpty tells whether the box holds no point: a mesh with no vertices yet.
+func (bounds box) isEmpty() bool { return bounds.minimum[0] > bounds.maximum[0] }
+
 func (bounds *box) merge(other box) {
+	if other.isEmpty() {
+		return // its corners are infinite the wrong way round, and would stretch the box to infinity
+	}
 	bounds.include(other.minimum)
 	bounds.include(other.maximum)
 }
@@ -49,6 +55,9 @@ func (bounds box) corners() [8]graphics.Vector {
 // vertical scale as the vertex shader does.
 func (bounds box) transformed(matrix graphics.Matrix, verticalScale float32) box {
 	result := emptyBox()
+	if bounds.isEmpty() {
+		return result // a mesh with no vertices: its infinite corners would turn to NaN in the matrix
+	}
 	for _, corner := range bounds.corners() {
 		point := movedPoint(matrix, corner)
 		point[1] *= verticalScale

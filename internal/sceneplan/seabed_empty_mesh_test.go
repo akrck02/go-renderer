@@ -11,7 +11,6 @@ import (
 // A program may add a mesh before filling it (a simulation's ground, grown later); the seabed map
 // must still be fitted to the ground that is there.
 func TestAnEmptyMeshLeavesTheSeabedRegionFinite(test *testing.T) {
-	test.Skip("hunter: regression of dfa0d7b: a lit mesh with no vertices merges its empty box (+Inf to -Inf) through the matrix, Inf times 0 gives NaN, and the whole seabed region becomes NaN; scene.Bounds used to skip it (severity 2)")
 	empty := &scene.Mesh{Material: &scene.Material{Kind: scene.LitKind, BaseColor: graphics.Vector{1, 1, 1, 1}}}
 	world := scene.New()
 	world.Environment.Water = &scene.Water{Size: 100}
