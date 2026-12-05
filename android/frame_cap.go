@@ -1,6 +1,11 @@
 package android
 
-import "time"
+import (
+	"time"
+
+	"github.com/akrck02/go-renderer/frameloop"
+	"github.com/akrck02/go-renderer/window"
+)
 
 // frameCap keeps the drawing thread to at most one frame per interval (Options.MaxFramesPerSecond).
 // It is plain Go, without the activity, so its rule is tested on any computer.
@@ -24,4 +29,18 @@ func (limit *frameCap) begin(now time.Time) bool {
 // wait is how long, from now, until the next frame may begin: zero or less when it may now.
 func (limit *frameCap) wait(now time.Time) time.Duration {
 	return limit.lastFrame.Add(limit.interval).Sub(now)
+}
+
+// stepFrame runs a frame's update steps and tells whether any ran. A program that draws on demand
+// runs one step a frame, as on every platform. One that draws continuously runs as many as the
+// time since the last frame requires, as the desktop and the browser do, so its pace follows the
+// clock: at one step a frame, a game ran twice as fast at 120 frames a second and slowed down on a
+// phone that could not keep 60.
+func stepFrame(clock *frameloop.Clock, app *window.Application) (bool, error) {
+	if app.DrawOnDemand {
+		return true, clock.StepOnce(app)
+	}
+	before := clock.Steps()
+	err := clock.Advance(app)
+	return clock.Steps() > before, err
 }

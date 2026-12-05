@@ -278,7 +278,8 @@ func barHeight(env *C.JNIEnv, name string) int {
 	return int(C.bar_height(env, text))
 }
 
-// paintWhenDue runs a step and draws, when a frame is wanted and the cap allows one.
+// paintWhenDue runs the frame's update steps and draws, when a frame is wanted and the cap allows
+// one.
 func (current *activityWindow) paintWhenDue() error {
 	if !current.open || !current.asked || !current.limit.begin(time.Now()) {
 		return nil
@@ -288,7 +289,8 @@ func (current *activityWindow) paintWhenDue() error {
 	current.updateSizes()
 	state := current.app.Input
 	hadInput := state.Feed().HasInput()
-	if err := current.clock.StepOnce(current.app); err != nil {
+	stepped, err := stepFrame(current.clock, current.app)
+	if err != nil {
 		return err
 	}
 	if state.Feed().BackUnanswered() {
@@ -296,9 +298,9 @@ func (current *activityWindow) paintWhenDue() error {
 	}
 	// a new surface (back from the background) is empty, and a surface behind its window's new size
 	// (a rotation) takes that size only once a frame is shown: both are painted even if the frame
-	// looks the same as the one shown before
+	// looks the same as the one shown before; otherwise a frame that ran no step shows nothing new
 	behind := C.surface_behind(&current.surface) != 0
-	if current.fresh || behind || current.app.Unchanged == nil || !current.app.Unchanged(current.app) {
+	if current.fresh || behind || stepped && (current.app.Unchanged == nil || !current.app.Unchanged(current.app)) {
 		current.paint()
 	}
 	current.asked = !current.app.DrawOnDemand || hadInput // a frame with input is followed by one more
