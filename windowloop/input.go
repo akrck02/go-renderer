@@ -107,6 +107,12 @@ func ForwardInput(window *glfw.Window, state *input.State) {
 // be drawn at half size on a screen of twice the density. So the window's size and the cursor are
 // given in layout pixels: divided by the scale the framebuffer does not carry.
 
+// smallestZoom is the smallest zoom SetZoom gives: a hundred times smaller than the screen's
+// scale. A window's side in layout pixels is its side divided by the zoom, so a much smaller one
+// (1e-20) no longer fits an int and the interface would be laid out in a window of negative width;
+// at a hundredth a 20,000-pixel window is 2,000,000 layout pixels, which fits even a 32-bit int.
+const smallestZoom = 0.01
+
 // zoom is how much larger than the screen's scale the program draws, 1 unless SetZoom changed it.
 // Only the main thread uses it.
 var zoom = 1.0
@@ -114,9 +120,14 @@ var zoom = 1.0
 // SetZoom makes the program draw that many times larger than the screen's scale (1 for its own
 // size), as a browser's zoom does: the window's size and the cursor reach the input state divided
 // by it, so an interface laid out by them grows. The next frame comes at once with the new size.
-// Call it on the main thread, from an update step.
+// Call it on the main thread, from an update step. A zoom of 0 or less, NaN or infinity is
+// refused; one below smallestZoom is taken as smallestZoom.
 func SetZoom(factor float64) {
-	if factor <= 0 || math.IsNaN(factor) || math.IsInf(factor, 1) || factor == zoom {
+	if factor <= 0 || math.IsNaN(factor) || math.IsInf(factor, 1) {
+		return
+	}
+	factor = max(factor, smallestZoom)
+	if factor == zoom {
 		return
 	}
 	zoom = factor

@@ -12,7 +12,6 @@ import (
 // negatives and NaN, but takes a positive zoom so small that the window's width divided by it no
 // longer fits an int, and the interface is laid out in a window of negative width.
 func TestAZoomSetZoomTakesGivesTheWindowAPositiveSize(test *testing.T) {
-	test.Skip("hunter: SetZoom takes 1e-20, and UpdateSizes then gives the window -9223372036854775808 layout pixels a side (severity 1, pre-existing)")
 	window := openScreenTestWindow(test, 800, 500)
 	state := input.NewState()
 	test.Cleanup(func() { SetZoom(1) })
@@ -24,5 +23,18 @@ func TestAZoomSetZoomTakesGivesTheWindowAPositiveSize(test *testing.T) {
 	UpdateSizes(window, state)
 	if state.WindowWidth <= 0 || state.WindowHeight <= 0 {
 		test.Errorf("at zoom %v the window is %d × %d layout pixels", Zoom(), state.WindowWidth, state.WindowHeight)
+	}
+}
+
+// A zoom below smallestZoom is taken as smallestZoom, so a pinch that keeps zooming out stops
+// there rather than being refused where it was.
+func TestAZoomBelowTheSmallestIsTheSmallest(test *testing.T) {
+	test.Cleanup(func() { SetZoom(1) })
+	for _, factor := range []float64{1e-20, smallestZoom / 2} {
+		SetZoom(1)
+		SetZoom(factor)
+		if Zoom() != smallestZoom {
+			test.Errorf("SetZoom(%v) gave %v; want %v", factor, Zoom(), smallestZoom)
+		}
 	}
 }
