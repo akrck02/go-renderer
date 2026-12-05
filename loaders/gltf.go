@@ -1,3 +1,5 @@
+// Package loaders reads glTF 2.0 files: LoadScene and ReadScene into a scene.Scene, with the
+// extras the renderer understands, and LoadModel into meshes for the immediate-mode Renderer.
 package loaders
 
 import (
@@ -133,21 +135,11 @@ type gltfFile struct {
 // LoadScene reads a glTF 2.0 file (.glb, or .gltf with external buffers) into a scene.Scene.
 //
 // Supported: triangle primitives with POSITION, NORMAL, COLOR_0, TEXCOORD_0 and indices; node
-// hierarchy with matrix or TRS; material base color, its texture (PNG or JPEG, in the file or beside
-// it; its sampler's wrapping along u, and nearest magnification as sharp), doubleSided and alphaMode; EXT_mesh_gpu_instancing
-// (TRANSLATION, ROTATION, SCALE and a custom _COLOR). Extras understood by the renderer:
-//   - scene extras "environment": sunDirection, sunColor, skyZenith, skyHorizon, groundAmbient,
-//     ambient, fog {color, near, far}, water {level, deep, shallow, size, waveLength, floorDepth, colorDepth},
-//     verticalScale, sky (see applySky); water.variation (see applyLevelVariation)
-//   - scene extras "environment" also: wind {direction, strength}
-//   - material extras "kind": "lit" | "unlit" | "water" | "waterfall" | "glow"; "sway": bending in the wind;
-//     "texture": a built-in texture (scene.BuiltInTexture) for a material without a texture of its own,
-//     with "textureScale" (repeats a unit of UV); deprecated: "pattern" and "patternScale" (a cell's size)
-//     "foliage": true (takes the environment's foliageTint)
-//   - scene extras "environment" also: snow {level, blend, color}, foliageTint [r, g, b, amount]
-//   - mesh, primitive or node extras "ground": true (walkable surface)
-//   - mesh extras "detail": [{"mesh": index, "screenSize": fraction}, ...] simpler versions, finer first
-//   - node extras "label", "icon", "badge", "label_color", "pinned": the overlay (see readOverlay)
+// trees with matrix or TRS; material base colour, its texture (PNG or JPEG, in the file or beside
+// it; its sampler's wrapping along u, and nearest magnification as sharp), doubleSided and
+// alphaMode; EXT_mesh_gpu_instancing (TRANSLATION, ROTATION, SCALE and a custom _COLOR). The
+// extras the renderer reads (sky, water, ground, labels…), and what makes a file invalid-gltf, are
+// in docs/4-guides/4-gltf-extras.md.
 func LoadScene(path string) (*scene.Scene, error) {
 	file, err := readGLTFFile(path)
 	if err != nil {

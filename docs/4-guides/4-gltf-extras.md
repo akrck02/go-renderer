@@ -22,11 +22,30 @@ can use them.
   * `constellations [{name, stars: [[x, y, z], ...] as seen at midnight, lines: [[first, second], ...], color}]`
   * `dayImage`, `nightImage`: `"panorama.png"` or `{faces: [+X, -X, +Y, -Y, +Z, -Z]}`, paths relative to the glTF file (PNG or JPEG); the night image turns with the stars
 * `water.variation`: a surface that rises and falls with one harmonic that differs from place to place (tides): `{minimum: [x, z], maximum: [x, z], columns, rows, inPhase: accessor, inQuadrature: accessor, angle}`; the offset at a point is `inPhase·cos(angle) + inQuadrature·sin(angle)`. A simulation moves the angle (`Water.Variation.Angle`); walking uses `Water.LevelAt(x, z)`
-* material `extras.kind`: `lit` | `unlit` | `water` | `waterfall`; `extras.depthBias`: share of its distance the surface is pulled towards the camera, so rivers and roads lying on the terrain stay visible over its simpler far versions; `extras.sway`: how much the wind bends it (plants modelled with height 1 and the base at the origin)
+* scene `extras.environment` also: `snow {level, blend, color}` (lit surfaces facing up above `level` turn white, fading in over `blend`), `foliageTint [r, g, b, amount]` (the colour foliage materials take, a season's)
+* material `extras.kind`: `lit` | `unlit` | `water` | `waterfall` | `glow` (lit by day, shining with its own colour in the dark); `extras.foliage: true` takes the environment's `foliageTint`; `extras.depthBias`: share of its distance the surface is pulled towards the camera, so rivers and roads lying on the terrain stay visible over its simpler far versions; `extras.sway`: how much the wind bends it (plants modelled with height 1 and the base at the origin)
 * material `extras.texture`: a built-in texture (`cobbles`, `planks`, `panels`…, see [textures on meshes](12-textures-on-meshes.md)) for a material without a texture of its own, repeated `extras.textureScale` times a unit of UV. *Deprecated:* `extras.pattern` and `extras.patternScale` (the size of one stone, course or board in model units) still give the same texture, at the scale that keeps cells of that size
 * mesh `extras.detail`: `[{"mesh": index, "screenSize": fraction of the screen height}, ...]`, simpler versions from finer to coarser; the renderer culls instanced nodes by cells and picks a level per cell
 * mesh, primitive or node `extras.ground: true`: walkable surface
 * node `extras.label`, `icon`, `badge`, `label_color`, `pinned`: the [overlay](3-overlay.md). A node with a `label` (text), an `icon` (a [Lucide](https://lucide.dev/icons) name) or a `badge` (a short text) gets a label above it, as high as its mesh; `label_color` (`"#rrggbb"`) tints the icon and the badge. With `pinned` (a number) it becomes that line of the header instead: `{"label": "12:00", "icon": "clock", "pinned": 1}`
+
+## 🧱 What a file may hold
+
+The loader reads glTF 2.0 and refuses, with the error code `loaders.invalid-gltf`, a file that
+breaks its rules instead of drawing something half broken:
+
+* **Nodes form trees.** No node has two parents, and none is its own ancestor. A node listed twice
+  (by two parents, or in a loop) is refused: built as written, it would be copied once per listing,
+  or forever.
+* **The scene.** `scene` chooses one of `scenes`, whose `nodes` are the roots. A file without one
+  (or with a `scene` that names none) shows every node, from those no other node lists as a child;
+  then every node must be reached from them, so a loop with no root is refused.
+* **Numbers that name something** (a node, a buffer, a buffer view, an accessor) must name one that
+  exists. A material, mesh or detail mesh that names none is left out instead.
+* **Buffer views** lie inside their buffer; **accessors** lie inside their buffer view, and their
+  counts are not negative. An accessor without a buffer view reads as zeros, at most 2²⁴ elements.
+* **Indices** are unsigned bytes, shorts or integers, one per element, and each names a vertex of
+  its primitive.
 
 ---
 

@@ -5,10 +5,10 @@ import "github.com/akrck02/go-renderer/draw2d"
 ```
 
 Package draw2d is a list of flat shapes to draw over the 3D view, in screen
-space: rounded rectangles with a border, soft shadows, lines of text and icons,
-each optionally clipped to a rectangle and placed on a layer. A program (or
-an interface library) fills a List every frame; a backend paints it on top of
-everything else.
+space: rounded rectangles with a border, soft shadows, frosted backdrops,
+lines of text, icons, pictures, strokes and 2D lights, each optionally clipped
+to a rectangle and placed on a layer. A program (or an interface library) fills
+a List every frame; a backend paints it on top of everything else.
 
 Coordinates are layout pixels with the origin at the top-left corner of the
 window: the same units as the cursor in input.State. The backend multiplies them

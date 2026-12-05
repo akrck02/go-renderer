@@ -183,7 +183,7 @@ pixels, whatever the scale. `CurveTo` is SVG's `C`: a cubic Bézier curve with t
 
 ### Why a stroke is a cached picture
 
-A list only knows rectangles, text and pictures: that keeps every renderer small, from OpenGL to the
+A list knows no curves, only rectangles, text, icons, pictures and lights: that keeps every renderer small, from OpenGL to the
 3DS. So a stroke is drawn on the processor into a picture of its own, a **mask**. The mask is white,
 and the line's coverage is its opacity, with smoothed edges. The list shows it tinted with the
 colour, like any image.

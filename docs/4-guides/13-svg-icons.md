@@ -40,8 +40,10 @@ draws more simply than a browser:
 
 - A gradient is drawn in the plain colour of its stops' average, which at 16 pixels is hard to
   tell from the real thing.
-- Colours are read as `#rgb`, `#rrggbb`, `#rrggbbaa`, `black`, `white` and `none`; `rgb(…)` and
-  CSS's other names are drawn black. The icon sets we checked use none of them.
+- Colours are read as `#rgb`, `#rrggbb`, `#rrggbbaa`, `black`, `white`, `none`, `transparent`
+  and `currentColor` (black, as an icon has no text around it). `rgb(…)` and CSS's other names
+  are skipped: the shape keeps the colour it would have without them, its group's or SVG's
+  default. The icon sets we checked use none of them.
 - Opacity fades each shape on its own, not its group as one picture: overlapping shapes of a
   half-faded group darken where they meet, and a shape's fill shows through the inner half of its
   stroke.

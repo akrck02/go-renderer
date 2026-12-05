@@ -74,7 +74,7 @@ viewer.Edit(world, options, "Editor", func(world *scene.Scene, state *input.Stat
 | `W` `A` `S` `D` | Move forward, left, back, right |
 | `↑` `↓` | Move forward or back |
 | `←` `→` | Turn |
-| Drag with any mouse button | Look around |
+| Drag with the left or right button | Look around |
 | `Shift` | Run |
 | `[` `]` | Walk slower or faster (×1.5 per press) |
 
@@ -95,7 +95,7 @@ lifted while a map is shown.
 
 | Control | Action |
 |---|---|
-| Drag with any mouse button | Move the map (the ground follows the cursor) |
+| Drag with the left or right button | Move the map (the ground follows the cursor) |
 | `←` `→` `↑` `↓` | Move the map |
 | Scroll, `+` `-` | Zoom |
 | `Q` `E` | Turn a quarter (the top view starts with north up) |
@@ -108,7 +108,7 @@ lifted while a map is shown.
 | `J` `L` | Turn the sun |
 | `I` `K` | Raise or lower the sun (below the horizon it is night) |
 | `N` | Jump between day and night |
-| `Z` `X` | Less or more vertical exaggeration (orbit only) |
+| `Z` `X` | Less or more vertical exaggeration, from 1 to 8 (not while walking) |
 | `F` | Fog (toggle) |
 | `O` | Shadows (toggle) |
 

@@ -11,7 +11,8 @@ fixed step, to change the scene while it is shown (a simulation, for example);
 the viewer itself knows nothing about what changes it.
 
 Controls: left drag rotates, right drag pans, scroll zooms (orbit camera).
-Tab switches to walking on the ground: WASD or arrows move, mouse looks, shift
+Tab switches to walking on the ground: WASD or the up and down arrows move,
+the left and right arrows turn, the mouse looks while a button is held, shift
 runs, [ and ] change the walking speed. J/L turn the sun, I/K raise or lower it
 (below the horizon it is night), N jumps between day and night, Z/X change the
 vertical exaggeration, F toggles fog, O toggles shadows. M switches to a map:
