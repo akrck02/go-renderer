@@ -23,8 +23,11 @@ type Canvas struct {
 	state    *input.State
 	detaches []func() // each listener and observer the canvas added, taken off again
 	cursor   input.CursorShape
-	buttons  int                // the mouse buttons held, as PointerEvent.buttons' bits
-	fingers  input.TouchPointer // a phone's or a tablet's fingers, as the pointer and as touches
+	buttons  int // the mouse buttons held, as PointerEvent.buttons' bits
+	// cursorLocked is the browser's pointer lock on the canvas, as its last pointerlockchange said
+	cursorLocked    bool
+	lockRefusalTold bool               // a refused lock was reported (CursorLockRefused), once
+	fingers         input.TouchPointer // a phone's or a tablet's fingers, as the pointer and as touches
 	// changed is called after every event, so the loop can schedule a frame.
 	changed func()
 }
@@ -65,6 +68,8 @@ func (canvas *Canvas) Attach(state *input.State) {
 	canvas.listen(canvas.element, "blur", func(js.Value) { canvas.lostFocus() })
 	canvas.listen(js.Global().Get("document"), "paste", canvas.pasted)
 	canvas.listen(js.Global().Get("document"), "fullscreenchange", canvas.fullscreenChanged)
+	canvas.listen(js.Global().Get("document"), "pointerlockchange", canvas.cursorLockChanged)
+	canvas.listen(js.Global().Get("document"), "pointerlockerror", func(js.Value) { canvas.cursorLockRefused() })
 	canvas.listen(js.Global(), "gamepadconnected", canvas.padConnected)
 	canvas.observeSize()
 	canvas.watchDensity()
@@ -89,6 +94,9 @@ func (canvas *Canvas) listen(target js.Value, event string, handle func(event js
 // Detach takes off what Attach added: a program that stops, while the page goes on, leaves no
 // listener behind (the document's would call into a program that has exited).
 func (canvas *Canvas) Detach() {
+	if canvas.cursorLocked {
+		js.Global().Get("document").Call("exitPointerLock")
+	}
 	for _, detach := range canvas.detaches {
 		detach()
 	}
@@ -114,7 +122,11 @@ func (canvas *Canvas) pointerMoved(event js.Value) {
 		canvas.fingers.Move(canvas.state, finger, x, y, 1)
 		return
 	}
-	canvas.state.Feed().MoveCursor(event.Get("offsetX").Float(), event.Get("offsetY").Float())
+	if canvas.cursorLocked {
+		canvas.lockedPointerMoved(event)
+	} else {
+		canvas.state.Feed().MoveCursor(event.Get("offsetX").Float(), event.Get("offsetY").Float())
+	}
 	if canvas.buttons != 0 { // only a press on the canvas starts a drag: not one from elsewhere
 		canvas.followButtons(event.Get("buttons").Int())
 	}
@@ -134,7 +146,8 @@ func (canvas *Canvas) followButtons(held int) {
 
 func (canvas *Canvas) pointerPressed(event js.Value) {
 	canvas.element.Call("focus")
-	canvas.applyFullscreen(true) // a press lets a page take the whole screen
+	canvas.applyFullscreen(true) // a press lets a page take the whole screen, and lock the pointer
+	canvas.applyCursorLock(true)
 	// keep receiving the pointer's events while it is held, even outside the canvas (a drag)
 	canvas.element.Call("setPointerCapture", event.Get("pointerId"))
 	event.Call("preventDefault")
@@ -174,7 +187,8 @@ func (canvas *Canvas) wheelTurned(event js.Value) {
 }
 
 func (canvas *Canvas) keyPressed(event js.Value) {
-	canvas.applyFullscreen(true) // a key lets a page take the whole screen
+	canvas.applyFullscreen(true) // a key lets a page take the whole screen, and lock the pointer
+	canvas.applyCursorLock(true)
 	shortcut := event.Get("ctrlKey").Bool() || event.Get("metaKey").Bool()
 	if key, known := keysFromCodes[event.Get("code").String()]; known {
 		if event.Get("repeat").Bool() {

@@ -36,6 +36,7 @@ func fakePage(test *testing.T) js.Value {
 			},
 		});
 		globalThis.document = Object.assign(listening("document"), {fullscreenElement: null,
+			pointerLockElement: null, lockExits: 0, exitPointerLock() { this.lockExits++; },
 			getElementById: (id) => (id === "page-canvas" ? pageCanvas : null), querySelector: () => pageCanvas});
 		globalThis.addEventListener = listening("window").addEventListener;
 		globalThis.removeEventListener = listening("window").removeEventListener;
@@ -67,7 +68,8 @@ func fakePage(test *testing.T) js.Value {
 			pageObservers.filter((o) => o.options.box === "device-pixel-content-box").forEach((o) => o.callback([], o));
 		};
 		globalThis.pageCanvas = Object.assign(listening("canvas"),
-			{clientWidth: 400, clientHeight: 300, width: 0, height: 0, style: {}, setPointerCapture() {}});
+			{clientWidth: 400, clientHeight: 300, width: 0, height: 0, style: {}, setPointerCapture() {},
+				focus() {}, lockRequests: 0, requestPointerLock() { this.lockRequests++; }});
 	`)
 	return js.Global().Get("pageCanvas")
 }

@@ -129,6 +129,15 @@ once.
   go of held keys when it loses it. A mouse button pressed or let go while another is held arrives
   only in the event's `buttons`, which the canvas follows, so a right click inside a left drag
   works as on the desktop; a drag that began outside the canvas presses nothing.
+- **Locking the pointer.** `State.LockCursor(true)` locks the pointer to the canvas through the
+  Pointer Lock API, as the desktop's `CursorLock` disables GLFW's cursor: the pointer disappears,
+  and its movement (`movementX`, `movementY`) moves the cursor on past the canvas's edges, so a
+  camera turned by the mouse reads the same `CursorDeltaX`. Two things differ from the desktop.
+  A browser locks the pointer only while the page answers a press or a key, so a lock asked for
+  in an update comes at the next click; and Escape always ends it, after which `CursorLocked()`
+  turns false, as `Fullscreen()` does when the person leaves the whole screen. A browser that
+  refuses the lock (a sandboxed frame, a request right after Escape) is told once on
+  `log/slog`'s default logger as `browser.cursor-lock-refused`, and the pointer stays free.
 - **Clipboard.** Copied text is kept by the page and offered to the system clipboard; pasting takes
   what the browser's paste event brings. Reading the system clipboard at any other time needs a
   permission, so it is not done.
@@ -175,8 +184,7 @@ servers usually do on the fly. The fonts and icons are inside it, so the page lo
 - True instanced drawing, so that very large forests do not cost a copy of each mesh.
 - Fetching a `.glb` from the page: `loaders.ReadScene` reads its bytes, but `browser` has no
   `fetch` for them yet, so a program brings its own (`syscall/js`) or embeds the file.
-- Locking the pointer for the walking camera, the on-screen keyboard, and the system clipboard
-  at any time.
+- The on-screen keyboard, and the system clipboard at any time.
 - WebGPU, and smaller files with TinyGo.
 
 ---

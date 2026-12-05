@@ -239,6 +239,13 @@ page can use with `GOOS=js GOARCH=wasm`.
 check the page's `<canvas id="…">`. A browser without WebGL2 is old, or has it switched off (some
 locked-down or remote desktops); try another browser.
 
+### In a browser: `WARN browser.cursor-lock-refused`
+
+The program asked to lock the pointer (`LockCursor`), and the browser said no: the page runs in a
+sandboxed frame without `allow-pointer-lock`, or it asked again within a second of the person
+pressing Escape, which browsers refuse. The program goes on with a free pointer; the next click
+asks again. In a frame, add `allow-pointer-lock` to its `sandbox`.
+
 ### Android: `ld: cannot find -llog`, or the app closes at once
 
 An Android program is a shared library built with the NDK's compiler for each architecture, with
