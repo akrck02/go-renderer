@@ -25,7 +25,7 @@ type SeabedPlan struct {
 // plan, and the lists the casters are sorted into, reused so planning makes no garbage.
 type seabedPlanner struct {
 	world          *scene.Scene
-	fitted         []casterVersion // the casters the map was fitted to, at their versions
+	fitted         []fittedCaster // the casters the map was fitted to, at their versions
 	plan           SeabedPlan
 	ground, opaque []Command
 }
@@ -43,12 +43,13 @@ func (seabed *seabedPlanner) planFor(world *scene.Scene, commands []Command, box
 		return SeabedPlan{Available: seabed.plan.Available, Region: seabed.plan.Region}
 	}
 	seabed.world = world
-	seabed.rememberCasters(casters)
-	seabed.plan = SeabedPlan{Available: len(casters) > 0}
+	bounds := seabed.refit(casters, boxes)
+	// no casters, or none with a vertex that is a number: a box of no size has no region
+	seabed.plan = SeabedPlan{Available: !bounds.isEmpty()}
 	if !seabed.plan.Available {
 		return seabed.plan
 	}
-	seabed.plan.Region = fitSeabedRegion(boundsOfCommands(casters, boxes))
+	seabed.plan.Region = fitSeabedRegion(bounds.minimum, bounds.maximum)
 	plan := seabed.plan
 	plan.Redraw, plan.Casters = true, casters
 	return plan
@@ -121,39 +122,61 @@ func (seabed *seabedPlanner) castersChanged(casters []Command) bool {
 		return true
 	}
 	for index, command := range casters {
-		instances := command.Node.Instances
-		if command.Node.Mesh.Dirty || (instances != nil && instances.Dirty) || versionOf(command) != seabed.fitted[index] {
+		if !seabed.fitted[index].holds(command) {
 			return true
 		}
 	}
 	return false
 }
 
-// rememberCasters keeps the casters the map is fitted to, in the seabed's own list.
-func (seabed *seabedPlanner) rememberCasters(casters []Command) {
-	fitted := seabed.fitted[:0]
-	for _, command := range casters {
-		fitted = append(fitted, versionOf(command))
-	}
-	clearTail(fitted, len(seabed.fitted))
-	seabed.fitted = fitted
+// fittedCaster is a caster the seabed map was fitted to, and its world box then.
+type fittedCaster struct {
+	casterVersion
+	bounds box
 }
 
-// boundsOfCommands returns the world box of the commands' meshes: every instance's whole mesh at
-// its place, not only its origin, so the edges of instanced ground tiles are inside the map.
-func boundsOfCommands(commands []Command, boxes *meshBoxes) (minimum, maximum graphics.Vector) {
-	result := emptyBox()
-	for _, command := range commands {
-		meshBounds := boxes.of(command.Node.Mesh)
-		if command.Node.Instances == nil {
-			result.merge(meshBounds.transformed(command.World, 1))
-			continue
+// holds tells whether a fitted caster is still the command's: the same, unmoved, at the same
+// versions, and with no mark pending.
+func (fitted fittedCaster) holds(command Command) bool {
+	instances := command.Node.Instances
+	pending := command.Node.Mesh.Dirty || (instances != nil && instances.Dirty)
+	return !pending && fitted.casterVersion == versionOf(command)
+}
+
+// refit keeps the casters the map is fitted to, in the seabed's own list, and returns the box
+// that holds them all. A caster still the one at its place in the list keeps its box; only the
+// others are measured again, which for a forest means every one of its instances. The union of
+// the boxes is the box a full fit gives: a minimum and a maximum do not depend on the order.
+func (seabed *seabedPlanner) refit(casters []Command, boxes *meshBoxes) box {
+	previous := seabed.fitted
+	fitted, result := seabed.fitted[:0], emptyBox()
+	for index, command := range casters {
+		// read before the append below writes this index
+		caster := fittedCaster{casterVersion: versionOf(command)}
+		if index < len(previous) && previous[index].holds(command) {
+			caster.bounds = previous[index].bounds
+		} else {
+			caster.bounds = casterBounds(command, boxes)
 		}
-		for _, transform := range command.Node.Instances.Transforms {
-			result.merge(meshBounds.transformed(command.World.Multiply(transform), 1))
-		}
+		fitted = append(fitted, caster)
+		result.merge(caster.bounds)
 	}
-	return result.minimum, result.maximum
+	clearTail(fitted, len(previous))
+	seabed.fitted = fitted
+	return result
+}
+
+// casterBounds returns the world box of one command's mesh: of every instance, when it has them.
+func casterBounds(command Command, boxes *meshBoxes) box {
+	meshBounds := boxes.of(command.Node.Mesh)
+	if command.Node.Instances == nil {
+		return meshBounds.transformed(command.World, 1)
+	}
+	result := emptyBox()
+	for _, transform := range command.Node.Instances.Transforms {
+		result.merge(meshBounds.transformed(command.World.Multiply(transform), 1))
+	}
+	return result
 }
 
 // seabedMarginShare is the room left around the casters, as a share of their widest side.
