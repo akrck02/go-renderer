@@ -22,7 +22,6 @@ func (store *handleStore) FillBatch(handle any, _ *scene.Mesh, packed []float32)
 func (*handleStore) RewriteInstances(any, int, []float32) {}
 
 func TestRebuildingAnInstanceGridHandsItsBatchesBackToTheStore(test *testing.T) {
-	test.Skip("hunter: a grid built again (Instances.Dirty, or a new mesh box) drops its batches' handles and asks the store for new ones, so OpenGL makes a new vertex array and buffer each time and never frees the old (severity 3)")
 	instances := &scene.Instances{Transforms: []graphics.Matrix{graphics.Translate(graphics.Vector{0, 0, -10, 0})}}
 	node := &scene.Node{Mesh: cube(2), Instances: instances}
 	world := scene.New()

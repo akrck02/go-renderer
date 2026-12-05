@@ -81,6 +81,7 @@ type instanceSelection struct {
 	batches      []Batch
 	staging      []float32
 	cellOffsets  []map[int]int // per level: where each chosen cell starts in the batch (in instances)
+	stale        bool          // the batches hold another grid's instances: every level is filled again
 }
 
 // meshMeasure caches the box of a mesh.
@@ -135,10 +136,18 @@ func (planner *Planner) instancedDetailFor(node *scene.Node) *instancedDetail {
 		detail.applyChanges(planner.batches, node.Instances, meshBounds)
 		return detail
 	}
+	previous := detail
 	grid := buildInstanceGrid(node.Instances, meshBounds)
 	detail = &instancedDetail{grid: grid, mesh: node.Mesh, meshBounds: meshBounds}
 	for which := range detail.selections {
-		detail.selections[which] = &instanceSelection{}
+		selection := &instanceSelection{}
+		if found {
+			// the batches go on with their handles, so the store reuses its buffers instead of
+			// making new ones for every rebuild
+			selection = previous.selections[which]
+			selection.stale = true
+		}
+		detail.selections[which] = selection
 	}
 	planner.instancedDetails[node.Instances] = detail
 	node.Instances.Dirty, node.Instances.Changed = false, nil
@@ -189,10 +198,11 @@ func (selection *instanceSelection) choose(store BatchStore, detail *instancedDe
 		selection.cellsByLevel[level] = append(selection.cellsByLevel[level], index)
 	}
 	for level := 0; level < levels; level++ {
-		if !slices.Equal(selection.cellsByLevel[level], selection.chosen[level]) || selection.batches[level].Handle == nil {
+		if selection.stale || !slices.Equal(selection.cellsByLevel[level], selection.chosen[level]) || selection.batches[level].Handle == nil {
 			selection.fill(store, detail, level)
 		}
 	}
+	selection.stale = false
 }
 
 // cellsInWorld are the cells' boxes in world units (grown a little, as the instances sway) and the
@@ -212,13 +222,17 @@ func (detail *instancedDetail) cellsInWorld(world graphics.Matrix, verticalScale
 	return detail.worldCells, detail.worldCellsLargest
 }
 
-// resetLevels empties this frame's lists, keeping the previous choice to compare with.
+// resetLevels empties this frame's lists, keeping the previous choice to compare with. When the
+// number of levels changes, the batches keep their handles and are all filled again.
 func (selection *instanceSelection) resetLevels(levels int) {
 	if len(selection.cellsByLevel) != levels {
+		batches := make([]Batch, levels)
+		copy(batches, selection.batches)
 		selection.cellsByLevel = make([][]int, levels)
 		selection.chosen = make([][]int, levels)
-		selection.batches = make([]Batch, levels)
+		selection.batches = batches
 		selection.cellOffsets = make([]map[int]int, levels)
+		selection.stale = true
 	}
 	for level := range selection.cellsByLevel {
 		selection.cellsByLevel[level] = selection.cellsByLevel[level][:0]
