@@ -22,7 +22,7 @@ func TestAPadsLeftStickIsTheMainOneAndItsRightTheSecond(test *testing.T) {
 	var axes [6]float32
 	axes[glfw.AxisLeftX], axes[glfw.AxisLeftY] = 1, 0
 	axes[glfw.AxisRightX], axes[glfw.AxisRightY] = 0, -1
-	sticksFromPad(state, axes)
+	new(gamePad).follow(state, axes, [15]glfw.Action{})
 	stickX, stickY := state.Stick()
 	rightX, rightY := state.RightStick()
 	if stickX != 1 || stickY != 0 || rightX != 0 || rightY != 1 {
@@ -37,5 +37,35 @@ func TestAPadsButtonsKeepGLFWsOrder(test *testing.T) {
 	buttonsFromPad(state, buttons)
 	if !state.PadDown(input.PadStart) || !state.PadDown(input.PadA) || state.PadDown(input.PadB) {
 		test.Fatal("the pad's buttons are not read in GLFW's order")
+	}
+}
+
+func TestAPadAsksForAFrameOnlyWhenItMovesSomething(test *testing.T) {
+	state, pad := input.NewState(), &gamePad{}
+	var axes [6]float32
+	var buttons [15]glfw.Action
+	if pad.follow(state, axes, buttons) {
+		test.Fatal("a pad at rest asked for a frame")
+	}
+	buttons[glfw.ButtonA] = glfw.Press
+	if !pad.follow(state, axes, buttons) {
+		test.Fatal("pressing A asked for no frame")
+	}
+	if pad.follow(state, axes, buttons) {
+		test.Fatal("A held, with nothing else moving, asked for another frame")
+	}
+	buttons[glfw.ButtonA] = glfw.Release
+	if !pad.follow(state, axes, buttons) {
+		test.Fatal("letting A go asked for no frame")
+	}
+	axes[glfw.AxisLeftX] = 1
+	for range 2 {
+		if !pad.follow(state, axes, buttons) {
+			test.Fatal("a stick held to one side keeps steering, so it asks for every frame")
+		}
+	}
+	axes[glfw.AxisLeftX] = 0
+	if !pad.follow(state, axes, buttons) || pad.follow(state, axes, buttons) {
+		test.Fatal("a stick let go asks for the one frame that shows it at rest, then none")
 	}
 }

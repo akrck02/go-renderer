@@ -134,7 +134,10 @@ Leaving needs no such moment, anywhere.
 | Nintendo 3DS (`nintendo3ds`) | its buttons, as keys | — | circle pad, C-stick | — | always |
 
 On the desktop, GLFW gives every known pad Xbox's order, so one program reads them all the same
-way.
+way. GLFW raises no event for a pad, so a window that draws on demand looks at a connected pad
+about 60 times a second instead of sleeping until an event. It draws only when the pad moves
+something: a button goes down or up, or a stick is off its centre. While a pad is connected, an
+idle window does not give its unused memory back to the system.
 
 ## Not yet
 

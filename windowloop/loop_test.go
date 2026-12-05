@@ -93,16 +93,22 @@ func TestTheFramesPerSecondAreCountedOnceASecond(test *testing.T) {
 	}
 }
 
-// pretendWindow records what sleepReleasingMemory asked of it.
+// pretendWindow records what waiting for work asked of it.
 type pretendWindow struct {
 	wokenEarly, input      bool
 	released, sleptForever bool
+	polled                 bool
+	waits                  []time.Duration
 }
 
-func (window *pretendWindow) waitAtMost(time.Duration) bool { return !window.wokenEarly }
-func (window *pretendWindow) waitForever()                  { window.sleptForever = true }
-func (window *pretendWindow) hadInput() bool                { return window.input }
-func (window *pretendWindow) release()                      { window.released = true }
+func (window *pretendWindow) poll() { window.polled = true }
+func (window *pretendWindow) waitAtMost(duration time.Duration) bool {
+	window.waits = append(window.waits, duration)
+	return !window.wokenEarly
+}
+func (window *pretendWindow) waitForever()   { window.sleptForever = true }
+func (window *pretendWindow) hadInput() bool { return window.input }
+func (window *pretendWindow) release()       { window.released = true }
 
 func TestAnIdleWindowGivesItsMemoryBackThenSleepsOn(test *testing.T) {
 	window := &pretendWindow{}
@@ -135,5 +141,42 @@ func TestAWindowDrawingOnDemandDrawsItsFirstFrameWithoutWaiting(test *testing.T)
 	app := &window.Application{Options: window.Options{DrawOnDemand: true}, Input: input.NewState()}
 	if running := newLoop(nil, app, frameloop.NewClock(1), nil); !running.followUp {
 		test.Fatal("the first frame waits for an event, which a Wayland window never gets before it shows")
+	}
+}
+
+// GLFW raises no event for a game pad, so a window that draws on demand and sleeps until an
+// event would never see a button pressed. While a pad is connected it must look at it on a clock,
+// and a look that finds nothing else is no frame.
+
+func TestAConnectedPadKeepsAnIdleWindowLookingAtItOnAClock(test *testing.T) {
+	window := &pretendWindow{}
+	followUp, woken := waitForWork(window, input.NewState(), false, true)
+	if window.sleptForever || len(window.waits) != 1 || window.waits[0] != padLookInterval {
+		test.Fatalf("with a pad connected an idle window waited %v (for ever: %v); want one wait of %v",
+			window.waits, window.sleptForever, padLookInterval)
+	}
+	if followUp || woken {
+		test.Fatalf("a look at the pad that nothing else interrupted asked for a frame (follow-up %v, woken %v)", followUp, woken)
+	}
+}
+
+func TestWithoutAPadAnIdleWindowSleepsUntilAnEvent(test *testing.T) {
+	window := &pretendWindow{}
+	if _, woken := waitForWork(window, input.NewState(), false, false); !window.sleptForever || !woken {
+		test.Fatalf("without a pad an idle window slept for ever %v, woken %v", window.sleptForever, woken)
+	}
+}
+
+func TestAFrameAskedForLaterStaysAskedForAfterALookAtThePad(test *testing.T) {
+	window, state := &pretendWindow{}, input.NewState()
+	start := time.Unix(1000, 0)
+	state.Now = func() time.Time { return start }
+	state.RequestFrame(time.Second)
+	waitForWork(window, state, false, true)
+	if delay, wanted := state.Feed().TakeFrameRequest(); !wanted || delay != time.Second {
+		test.Fatalf("after the look the frame asked for in a second is wanted %v, in %v", wanted, delay)
+	}
+	if len(window.waits) != 1 || window.waits[0] != padLookInterval {
+		test.Fatalf("waited %v; want one look at the pad", window.waits)
 	}
 }
