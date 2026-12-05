@@ -35,6 +35,16 @@ const curveSteps = 24
 // stroke stays sharp on a screen of twice the density.
 const strokeDensity = 2
 
+// maximumStrokePictureSide is the longest side, in pixels, a stroke's picture may have: the
+// longest the overlay keeps of a picture (opengl/overlay's maximumPictureSide). A path zoomed so
+// far that it would need more is drawn at a lower density instead, so its line turns soft rather
+// than the picture growing with the square of the zoom.
+const maximumStrokePictureSide = 2048
+
+// thinnestHalfLine is half the narrowest line a stroke's picture holds, in its pixels: a line of
+// one pixel, so that a stroke drawn at a low density still shows.
+const thinnestHalfLine = 0.5
+
 // MoveTo starts a new run of the line at a point.
 func (path *Path) MoveTo(x, y float32) {
 	path.runs = append(path.runs, []Point{{x, y}})
@@ -129,7 +139,10 @@ func (path *Path) Bounds() Rectangle {
 }
 
 // Stroke draws a path's line, width layout pixels wide, in a colour: the path's point (0, 0) goes
-// at (x, y) of the screen and each of its units is scale layout pixels.
+// at (x, y) of the screen and each of its units is scale layout pixels. The whole path is drawn,
+// on screen or not, into a picture no longer than maximumStrokePictureSide: zoomed in so far that
+// it would be longer, the line is drawn at a lower density and looks soft, and at least a picture
+// pixel wide, so it may look wider than asked.
 func (list *List) Stroke(path *Path, x, y, scale, width float32, color Color) {
 	if path == nil || len(path.runs) == 0 || width <= 0 || scale <= 0 || !color.IsVisible() {
 		return
@@ -147,15 +160,16 @@ func (list *List) Stroke(path *Path, x, y, scale, width float32, color Color) {
 // strokePicture draws the path's line into a mask: each piece as a capsule of the line's width,
 // so pieces join and end round.
 func (path *Path) strokePicture(bounds Rectangle, size strokeSize) *Image {
-	pixelsPerUnit := size.scale * strokeDensity
-	margin := size.width * strokeDensity
+	density := strokePictureDensity(bounds, size)
+	pixelsPerUnit := size.scale * density
+	margin := size.width * density
 	width := int(math.Ceil(float64(bounds.Width*pixelsPerUnit + 2*margin)))
 	height := int(math.Ceil(float64(bounds.Height*pixelsPerUnit + 2*margin)))
 	picture := NewBlankImage(max(width, 1), max(height, 1))
 	place := func(point Point) Point {
 		return Point{(point.X-bounds.X)*pixelsPerUnit + margin, (point.Y-bounds.Y)*pixelsPerUnit + margin}
 	}
-	half := size.width * strokeDensity / 2
+	half := max(size.width*density/2, thinnestHalfLine)
 	for _, run := range path.runs {
 		for index := range run {
 			from := place(run[max(index-1, 0)])
@@ -163,6 +177,13 @@ func (path *Path) strokePicture(bounds Rectangle, size strokeSize) *Image {
 		}
 	}
 	return picture
+}
+
+// strokePictureDensity is how many pixels of a stroke's picture a layout pixel holds: strokeDensity,
+// or fewer when the picture would otherwise be longer than maximumStrokePictureSide.
+func strokePictureDensity(bounds Rectangle, size strokeSize) float32 {
+	longest := max(bounds.Width, bounds.Height)*size.scale + 2*size.width
+	return min(strokeDensity, (maximumStrokePictureSide-1)/longest)
 }
 
 // strokePiece covers the pixels of a mask within half a line's width of a straight piece, its
