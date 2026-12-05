@@ -18,9 +18,6 @@ type lightLayer struct {
 	vertices                    []float32
 }
 
-// floatsPerLightVertex: screen position 2, corner 2, colour 4, picture position 2, inner 1.
-const floatsPerLightVertex = 11
-
 // lightTextureUnit is free of the overlay's and the scene's textures.
 const lightTextureUnit = 11
 
@@ -39,7 +36,7 @@ func newLightLayer() (*lightLayer, error) {
 	gl.GenBuffers(1, &layer.vertexBuffer)
 	gl.BindVertexArray(layer.vertexArray)
 	gl.BindBuffer(gl.ARRAY_BUFFER, layer.vertexBuffer)
-	stride := int32(floatsPerLightVertex * bytesPerFloat)
+	stride := int32(overlay.FloatsPerVertex * bytesPerFloat)
 	sizes := []int32{2, 2, 4, 2, 1}
 	offset := 0
 	for attribute, size := range sizes {
@@ -53,22 +50,9 @@ func newLightLayer() (*lightLayer, error) {
 
 // fillVertices turns every light of the frame into two triangles, for the lightings to draw in turn.
 func (layer *lightLayer) fillVertices(lights []overlay.LightQuad) {
-	vertices := layer.vertices[:0]
-	corners := [6][2]int{{0, 0}, {0, 2}, {2, 2}, {0, 0}, {2, 2}, {2, 0}} // edges: 0 left or top, 2 right or bottom
-	for _, light := range lights {
-		picture := [4]float32{-1, -1, -1, -1}
-		if light.Pictured {
-			picture = light.Picture
-		}
-		for _, corner := range corners {
-			x, y := corner[0], corner[1]
-			vertices = append(vertices, light.Screen[x], light.Screen[y+1], float32(x-1), float32(y-1),
-				light.Color[0], light.Color[1], light.Color[2], light.Color[3], picture[x], picture[y+1], light.Inner)
-		}
-	}
-	layer.vertices = vertices
+	layer.vertices = overlay.AppendLightVertices(layer.vertices[:0], lights)
 	gl.BindBuffer(gl.ARRAY_BUFFER, layer.vertexBuffer)
-	gl.BufferData(gl.ARRAY_BUFFER, len(vertices)*bytesPerFloat, firstFloat(vertices), gl.STREAM_DRAW)
+	gl.BufferData(gl.ARRAY_BUFFER, len(layer.vertices)*bytesPerFloat, firstFloat(layer.vertices), gl.STREAM_DRAW)
 }
 
 // light lights what framebuffer drawn (width × height pixels) shows with one lighting, in its
@@ -92,7 +76,7 @@ func (layer *lightLayer) light(lighting overlay.Lighting, drawn uint32, width, h
 	// frame × light + light × frame: twice the light, so half is neutral; the frame's alpha stays
 	gl.BlendFuncSeparate(gl.DST_COLOR, gl.SRC_COLOR, gl.ZERO, gl.ONE)
 	gl.BindVertexArray(layer.emptyArray)
-	gl.DrawArrays(gl.TRIANGLES, 0, verticesPerQuad)
+	gl.DrawArrays(gl.TRIANGLES, 0, overlay.CornersPerQuad)
 	gl.BindVertexArray(0)
 	gl.Disable(gl.BLEND)
 	gl.DepthMask(true)
@@ -117,7 +101,7 @@ func (layer *lightLayer) addLights(lighting overlay.Lighting, width, height int,
 	gl.Enable(gl.BLEND)
 	gl.BlendFunc(gl.ONE, gl.ONE)
 	gl.BindVertexArray(layer.vertexArray)
-	gl.DrawArrays(gl.TRIANGLES, int32(lighting.First*verticesPerQuad), int32((lighting.Last-lighting.First)*verticesPerQuad))
+	gl.DrawArrays(gl.TRIANGLES, int32(lighting.First*overlay.CornersPerQuad), int32((lighting.Last-lighting.First)*overlay.CornersPerQuad))
 	gl.BindVertexArray(0)
 	gl.Disable(gl.BLEND)
 }

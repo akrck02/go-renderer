@@ -2,7 +2,6 @@ package opengl
 
 import (
 	"github.com/akrck02/go-renderer/internal/sceneplan"
-	"github.com/akrck02/go-renderer/internal/shading"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/go-gl/gl/v4.1-core/gl"
@@ -24,10 +23,6 @@ type overlayRenderer struct {
 	blur                      *backdropBlur // made the first time a frame has a backdrop
 	lights                    *lightLayer   // made the first time a frame has lights
 }
-
-// floatsPerOverlayVertex: screen position 2, atlas position 2, colour 4, picture position 2,
-// backdrop 1.
-const floatsPerOverlayVertex = 11
 
 // overlayTextureUnit and picturesTextureUnit are free of the scene's textures (shadows, seabed,
 // level variation, sky).
@@ -58,7 +53,7 @@ func newOverlayRenderer(fonts overlay.Fonts) (*overlayRenderer, error) {
 func (renderer *overlayRenderer) describeVertexLayout() {
 	gl.BindVertexArray(renderer.vertexArray)
 	gl.BindBuffer(gl.ARRAY_BUFFER, renderer.vertexBuffer)
-	stride := int32(floatsPerOverlayVertex * bytesPerFloat)
+	stride := int32(overlay.FloatsPerVertex * bytesPerFloat)
 	gl.EnableVertexAttribArray(0)
 	gl.VertexAttribPointerWithOffset(0, 2, gl.FLOAT, false, stride, 0)
 	gl.EnableVertexAttribArray(1)
@@ -232,37 +227,12 @@ func (renderer *overlayRenderer) uploadPictures() {
 	pictures.Uploaded()
 }
 
-// fillVertices turns every quad into two triangles: position, atlas position, colour, picture
-// position (-1 for a quad that shows no picture) and whether it shows the blurred backdrop.
+// fillVertices turns every quad into two triangles and sends them to the GPU.
 func (renderer *overlayRenderer) fillVertices(quads []overlay.Quad) {
-	vertices := renderer.vertices[:0]
-	corners := [6][2]int{{0, 0}, {0, 2}, {2, 2}, {0, 0}, {2, 2}, {2, 0}} // edges: 0 left or top, 2 right or bottom
-	for _, quad := range quads {
-		picture := [4]float32{-1, -1, -1, -1}
-		if quad.Pictured {
-			picture = quad.Picture
-		}
-		if quad.Pictured && quad.Sharp {
-			picture[0] += shading.SharpPictureOffset
-			picture[2] += shading.SharpPictureOffset
-		}
-		backdrop := float32(0)
-		if quad.Backdrop {
-			backdrop = 1
-		}
-		for _, corner := range corners {
-			x, y := corner[0], corner[1]
-			vertices = append(vertices, quad.Screen[x], quad.Screen[y+1], quad.Atlas[x], quad.Atlas[y+1],
-				quad.Color[0], quad.Color[1], quad.Color[2], quad.Color[3], picture[x], picture[y+1], backdrop)
-		}
-	}
-	renderer.vertices = vertices
+	renderer.vertices = overlay.AppendQuadVertices(renderer.vertices[:0], quads)
 	gl.BindBuffer(gl.ARRAY_BUFFER, renderer.vertexBuffer)
-	gl.BufferData(gl.ARRAY_BUFFER, len(vertices)*bytesPerFloat, firstFloat(vertices), gl.STREAM_DRAW)
+	gl.BufferData(gl.ARRAY_BUFFER, len(renderer.vertices)*bytesPerFloat, firstFloat(renderer.vertices), gl.STREAM_DRAW)
 }
-
-// verticesPerQuad: two triangles.
-const verticesPerQuad = 6
 
 // drawVertices draws the quads from first up to (not including) last.
 func (renderer *overlayRenderer) drawVertices(first, last, width, height int) {
@@ -283,7 +253,7 @@ func (renderer *overlayRenderer) drawVertices(first, last, width, height int) {
 	gl.Enable(gl.BLEND)
 	gl.BlendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
 	gl.BindVertexArray(renderer.vertexArray)
-	gl.DrawArrays(gl.TRIANGLES, int32(first*verticesPerQuad), int32((last-first)*verticesPerQuad))
+	gl.DrawArrays(gl.TRIANGLES, int32(first*overlay.CornersPerQuad), int32((last-first)*overlay.CornersPerQuad))
 	gl.BindVertexArray(0)
 	gl.Disable(gl.BLEND)
 	gl.DepthMask(true)

@@ -121,25 +121,6 @@ func TestAnEmptyListDrawsNothing(test *testing.T) {
 	}
 }
 
-func TestQuadVerticesKeepTheirCornersAndColour(test *testing.T) {
-	quad := overlay.Quad{Screen: [4]float32{10, 20, 30, 40}, Atlas: [4]float32{1, 2, 3, 4}, Color: [4]float32{0.5, 0.25, 1, 1}}
-	vertices := appendQuadVertices(nil, []overlay.Quad{quad})
-	if len(vertices) != 6*floatsPerQuadVertex {
-		test.Fatalf("floats = %d, want %d", len(vertices), 6*floatsPerQuadVertex)
-	}
-	topLeft := vertices[0:8]
-	want := []float32{10, 20, 1, 2, 0.5, 0.25, 1, 1}
-	for index := range want {
-		if topLeft[index] != want[index] {
-			test.Fatalf("first corner = %v, want %v", topLeft, want)
-		}
-	}
-	lastCorner := vertices[5*floatsPerQuadVertex : 5*floatsPerQuadVertex+4]
-	if lastCorner[0] != 30 || lastCorner[1] != 20 || lastCorner[2] != 3 || lastCorner[3] != 2 {
-		test.Fatalf("last corner = %v, want the top-right one", lastCorner)
-	}
-}
-
 func islandCamera() camera.Lens {
 	return camera.Lens{Position: graphics.Vector{0, 600, 900, 1}, Target: graphics.Vector{0, 0, 0, 1}, Up: graphics.Vector{0, 1, 0, 0}, Far: 20000}
 }
@@ -328,8 +309,8 @@ func TestALightingAddsItsLightsAndMultipliesTheScreenInTwoDraws(test *testing.T)
 	if len(fake.draws) != 4 {
 		test.Fatalf("got %d draws, wanted 4", len(fake.draws))
 	}
-	if lights := fake.draws[1].count; lights != 2*cornersPerQuad {
-		test.Errorf("the lights draw %d corners, wanted %d", lights, 2*cornersPerQuad)
+	if lights := fake.draws[1].count; lights != 2*overlay.CornersPerQuad {
+		test.Errorf("the lights draw %d corners, wanted %d", lights, 2*overlay.CornersPerQuad)
 	}
 	if fake.snapshots != 0 {
 		test.Errorf("lights copy no frame, got %d copies", fake.snapshots)

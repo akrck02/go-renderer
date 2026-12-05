@@ -4,14 +4,9 @@ import (
 	"image"
 
 	"github.com/akrck02/go-renderer/graphics"
-	"github.com/akrck02/go-renderer/internal/shading"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 )
-
-// floatsPerQuadVertex is a corner of a rectangle: screen position 2, atlas position 2, colour 4,
-// picture position 2, backdrop 1.
-const floatsPerQuadVertex = 11
 
 // atlasTextureUnit and picturesTextureUnit are where the overlay's two atlases are bound; the
 // scene uses no textures.
@@ -85,7 +80,7 @@ func (pass *quadPass) describeVertexLayout() {
 		switchAttributesOn(functions)
 		pass.attributesOn = true
 	}
-	stride := floatsPerQuadVertex * 4
+	stride := overlay.FloatsPerVertex * 4
 	functions.DescribeVertexAttribute(0, 2, Float, false, stride, 0)
 	functions.DescribeVertexAttribute(1, 2, Float, false, stride, 2*4)
 	functions.DescribeVertexAttribute(2, 4, Float, false, stride, 4*4)
@@ -261,39 +256,10 @@ func areaRows(into []byte, picture *image.NRGBA, area image.Rectangle) []byte {
 
 // fillVertices turns every rectangle into two triangles and sends them to the GPU.
 func (pass *quadPass) fillVertices(quads []overlay.Quad) {
-	pass.vertices = appendQuadVertices(pass.vertices[:0], quads)
+	pass.vertices = overlay.AppendQuadVertices(pass.vertices[:0], quads)
 	pass.functions.BindBuffer(ArrayBuffer, pass.vertexBuffer)
 	pass.functions.SetBufferData(ArrayBuffer, floatBytes(pass.vertices), StreamDraw)
 }
-
-// appendQuadVertices writes six corners per rectangle: position, atlas position, colour, picture
-// position (-1 for a quad that shows no picture) and whether it shows the blurred backdrop.
-func appendQuadVertices(vertices []float32, quads []overlay.Quad) []float32 {
-	for _, quad := range quads {
-		picture := [4]float32{-1, -1, -1, -1}
-		if quad.Pictured {
-			picture = quad.Picture
-		}
-		if quad.Pictured && quad.Sharp {
-			picture[0] += shading.SharpPictureOffset
-			picture[2] += shading.SharpPictureOffset
-		}
-		backdrop := float32(0)
-		if quad.Backdrop {
-			backdrop = 1
-		}
-		for _, corner := range quadCorners {
-			x, y := corner[0], corner[1] // 0 for the left or top edge, 2 for the right or bottom
-			vertices = append(vertices, quad.Screen[x], quad.Screen[y+1], quad.Atlas[x], quad.Atlas[y+1],
-				quad.Color[0], quad.Color[1], quad.Color[2], quad.Color[3], picture[x], picture[y+1], backdrop)
-		}
-	}
-	return vertices
-}
-
-// quadCorners are a rectangle's two triangles: for each corner, which edges it is on (0 left or
-// top, 2 right or bottom), into a quad's left, top, right, bottom.
-var quadCorners = [6][2]int{{0, 0}, {0, 2}, {2, 2}, {0, 0}, {2, 2}, {2, 0}}
 
 // colorExponent is the power the colours are raised to: none for a screen, the screen's gamma
 // to undo it for a target that encodes sRGB itself.
@@ -303,9 +269,6 @@ func (pass *quadPass) colorExponent() float32 {
 	}
 	return 1
 }
-
-// cornersPerQuad: two triangles.
-const cornersPerQuad = 6
 
 // drawVertices draws the quads from first up to (not including) last.
 func (pass *quadPass) drawVertices(first, last, width, height int) {
@@ -331,7 +294,7 @@ func (pass *quadPass) drawVertices(first, last, width, height int) {
 	functions.SetBlendFactors(SourceAlpha, OneMinusSourceAlpha, One, OneMinusSourceAlpha)
 	functions.BindBuffer(ArrayBuffer, pass.vertexBuffer)
 	pass.describeVertexLayout()
-	functions.DrawArrays(Triangles, first*cornersPerQuad, (last-first)*cornersPerQuad)
+	functions.DrawArrays(Triangles, first*overlay.CornersPerQuad, (last-first)*overlay.CornersPerQuad)
 	functions.DisableVertexAttribute(pictureAttribute)
 	functions.DisableVertexAttribute(backdropAttribute)
 	functions.Disable(Blend)

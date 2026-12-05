@@ -9,9 +9,6 @@ import (
 // lightTextureUnit is where the picture of light is bound while it multiplies the screen.
 const lightTextureUnit = 3
 
-// floatsPerLightVertex: screen position 2, corner 2, colour 4, picture position 2, inner 1.
-const floatsPerLightVertex = 11
-
 // The lights' attributes past the three every program reads: on only while the lights draw.
 const (
 	lightPictureAttribute = 3
@@ -50,24 +47,12 @@ func newLightLayer(functions Functions) (*lightLayer, error) {
 
 // fillVertices turns every light of the frame into two triangles, for the lightings to draw in turn.
 func (layer *lightLayer) fillVertices(lights []overlay.LightQuad) {
-	vertices := layer.vertices[:0]
-	for _, light := range lights {
-		picture := [4]float32{-1, -1, -1, -1}
-		if light.Pictured {
-			picture = light.Picture
-		}
-		for _, corner := range quadCorners {
-			x, y := corner[0], corner[1]
-			vertices = append(vertices, light.Screen[x], light.Screen[y+1], float32(x-1), float32(y-1),
-				light.Color[0], light.Color[1], light.Color[2], light.Color[3], picture[x], picture[y+1], light.Inner)
-		}
-	}
-	layer.vertices = vertices
-	if len(vertices) == 0 {
+	layer.vertices = overlay.AppendLightVertices(layer.vertices[:0], lights)
+	if len(layer.vertices) == 0 {
 		return
 	}
 	layer.functions.BindBuffer(ArrayBuffer, layer.vertexBuffer)
-	layer.functions.SetBufferData(ArrayBuffer, floatBytes(vertices), StreamDraw)
+	layer.functions.SetBufferData(ArrayBuffer, floatBytes(layer.vertices), StreamDraw)
 }
 
 // light lights what the target framebuffer (width × height pixels) shows with one lighting. The
@@ -116,7 +101,7 @@ func (layer *lightLayer) addLights(lighting overlay.Lighting, width, height, pic
 	functions.SetBlendFactors(One, One, One, One)
 	functions.BindBuffer(ArrayBuffer, layer.vertexBuffer)
 	layer.describeVertexLayout()
-	functions.DrawArrays(Triangles, lighting.First*cornersPerQuad, (lighting.Last-lighting.First)*cornersPerQuad)
+	functions.DrawArrays(Triangles, lighting.First*overlay.CornersPerQuad, (lighting.Last-lighting.First)*overlay.CornersPerQuad)
 	functions.DisableVertexAttribute(lightPictureAttribute)
 	functions.DisableVertexAttribute(lightInnerAttribute)
 	functions.Disable(Blend)
@@ -125,7 +110,7 @@ func (layer *lightLayer) addLights(lighting overlay.Lighting, width, height, pic
 // describeVertexLayout tells where each attribute is in the bound light vertices.
 func (layer *lightLayer) describeVertexLayout() {
 	functions := layer.functions
-	stride := floatsPerLightVertex * 4
+	stride := overlay.FloatsPerVertex * 4
 	functions.DescribeVertexAttribute(0, 2, Float, false, stride, 0)
 	functions.DescribeVertexAttribute(1, 2, Float, false, stride, 2*4)
 	functions.DescribeVertexAttribute(2, 4, Float, false, stride, 4*4)
