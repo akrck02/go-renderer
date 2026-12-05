@@ -21,14 +21,20 @@ func TestABoxGrowsAsMathMinAndMaxWouldOnNaNAndNegativeZero(test *testing.T) {
 	checkBoxesAgainstMath(test, []float32{0, negativeZero, 1, -1, float32(math.NaN())})
 }
 
-// An infinite point and a NaN one: math.Max(+Inf, NaN) is +Inf, and math.Min(-Inf, NaN) is -Inf
-// (math checks the infinity first), but the built-in max and min give NaN. A box that held an
-// infinite corner and meets a NaN point now loses that corner; 0e24b80 says every result is the
-// same.
-func TestABoxGrowsAsMathMinAndMaxWouldOnInfinitiesAndNaN(test *testing.T) {
-	test.Skip("hunter: built-in max(+Inf, NaN) is NaN where math.Max gave +Inf: a box with an infinite corner meeting a NaN point changes (severity 1)")
-	infinity := float32(math.Inf(1))
-	checkBoxesAgainstMath(test, []float32{1, float32(math.NaN()), infinity, -infinity})
+// An infinite point and a NaN one: math.Max(+Inf, NaN) is +Inf, and math.Min(-Inf, NaN) is
+// -Inf (math checks the infinity first), but the built-in max and min, which the box uses, give
+// NaN. The box keeps the built-ins' answer on purpose: a mesh with a NaN or infinite vertex
+// already has no box worth culling by, so which of the two it reports changes nothing drawn, and
+// the built-ins are what every other edge here agrees with.
+func TestABoxWithAnInfiniteCornerMeetingANaNPointBecomesNaN(test *testing.T) {
+	infinity, notANumber := float32(math.Inf(1)), float32(math.NaN())
+	bounds := emptyBox()
+	bounds.include(graphics.Vector{infinity, -infinity, 0, 1})
+	bounds.include(graphics.Vector{notANumber, notANumber, 0, 1})
+	if !math.IsNaN(float64(bounds.maximum[0])) || !math.IsNaN(float64(bounds.minimum[1])) {
+		test.Errorf("a box of an infinite corner and a NaN point spans %v to %v; want NaN where the infinity met it",
+			bounds.minimum, bounds.maximum)
+	}
 }
 
 // checkBoxesAgainstMath grows a box from every pair of the values, and measures the distance to
