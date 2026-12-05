@@ -438,19 +438,28 @@ const (
 	fallbackIcon = "triangle-alert"
 )
 
+// The range X and Z move the vertical exaggeration within. A program may set any other scale:
+// the keys never pull it into the range, they only stop at its ends when they move it.
+const (
+	smallestKeyedVerticalScale = 1
+	largestKeyedVerticalScale  = 8
+)
+
+// adjustVerticalScale grows the exaggeration while X is held and shrinks it while Z is, by e
+// times a second, up to the keys' range; a scale already past an end is left where it is.
 func (session *viewer) adjustVerticalScale(state *input.State, seconds float64) {
-	if session.walking {
+	growing, shrinking := state.Down(input.KeyX), state.Down(input.KeyZ)
+	if session.walking || growing == shrinking {
 		return
 	}
 	environment := &session.world.Environment
 	scale := float64(environment.EffectiveVerticalScale())
-	if state.Down(input.KeyX) {
-		scale *= math.Exp(seconds)
+	if growing {
+		scale = math.Max(scale, math.Min(largestKeyedVerticalScale, scale*math.Exp(seconds)))
+	} else {
+		scale = math.Min(scale, math.Max(smallestKeyedVerticalScale, scale*math.Exp(-seconds)))
 	}
-	if state.Down(input.KeyZ) {
-		scale *= math.Exp(-seconds)
-	}
-	environment.VerticalScale = float32(math.Max(1, math.Min(8, scale)))
+	environment.VerticalScale = float32(scale)
 }
 
 // syncVerticalScale tells the controllers the current exaggeration so they follow the drawn ground.

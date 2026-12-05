@@ -124,6 +124,44 @@ func TestXAndZKeepTheExaggerationBetweenOneAndEight(test *testing.T) {
 	}
 }
 
+// A program may exaggerate the ground beyond what X and Z reach (a flat plain at 10, a mountain
+// at 0.5); the keys must not take that away while nobody presses them, and pressing one only
+// moves the scale its own way.
+func TestAnExaggerationTheProgramSetIsKeptUntilXOrZMoveIt(test *testing.T) {
+	for _, set := range []struct {
+		scale float32
+		away  input.Key // the key that would push it further out of the keys' range
+		key   input.Key // the key that moves it back toward that range
+		want  float32   // after a minute of that key
+	}{{0.5, input.KeyZ, input.KeyX, 8}, {10, input.KeyX, input.KeyZ, 1}} {
+		world := sample.Island()
+		world.Environment.VerticalScale = set.scale
+		session, app := openViewer(test, world)
+		if err := session.advance(app, 1); err != nil {
+			test.Fatal(err)
+		}
+		if world.Environment.VerticalScale != set.scale {
+			test.Fatalf("a second with no key turned the program's %v into %v", set.scale, world.Environment.VerticalScale)
+		}
+		app.Input.Feed().SetKey(set.away, true)
+		if err := session.advance(app, 1); err != nil {
+			test.Fatal(err)
+		}
+		app.Input.Feed().SetKey(set.away, false)
+		app.Input.Feed().EndFrame()
+		if world.Environment.VerticalScale != set.scale {
+			test.Fatalf("%v pressed at the program's %v gave %v; want it left there", set.away, set.scale, world.Environment.VerticalScale)
+		}
+		app.Input.Feed().SetKey(set.key, true)
+		if err := session.advance(app, 60); err != nil {
+			test.Fatal(err)
+		}
+		if world.Environment.VerticalScale != set.want {
+			test.Fatalf("a minute of %v from %v gives %v; want %v", set.key, set.scale, world.Environment.VerticalScale, set.want)
+		}
+	}
+}
+
 func TestAKeyboardTheProgramClaimedTriggersNoShortcut(test *testing.T) {
 	world := sample.Island()
 	far := world.Environment.FogFar
