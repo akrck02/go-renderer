@@ -45,18 +45,17 @@ func (feed Feed) ClearTouches() { feed.state.touches = feed.state.touches[:0] }
 // finger lets the pointer go: two fingers are a gesture (pinch, twist), not a click or a drag; the
 // pointer comes back with the next finger down once all are lifted. Positions come in screen
 // pixels and go to the state in layout pixels, divided by the screen's scale; every finger is also
-// in the state's touches.
+// in the state's touches, which are also how it counts them: when a backend lets go of everything
+// (ReleaseEverything), the next finger down is the first again.
 type TouchPointer struct {
-	finger  int64 // the touch that is the pointer
-	down    bool  // the pointer's finger presses the button
-	fingers int   // how many fingers are on the screen
+	finger int64 // the touch that is the pointer
+	down   bool  // the pointer's finger presses the button
 }
 
 // Begin puts a finger down: the first becomes the pointer, a second lets it go.
 func (pointer *TouchPointer) Begin(state *State, finger int64, x, y, scale float32) {
-	pointer.fingers++
 	state.Feed().SetTouch(finger, float64(x/scale), float64(y/scale))
-	if pointer.fingers > 1 {
+	if len(state.touches) > 1 {
 		pointer.letGo(state)
 		return
 	}
@@ -76,7 +75,6 @@ func (pointer *TouchPointer) Move(state *State, finger int64, x, y, scale float3
 
 // End lifts a finger: lifting the pointer's is a click where it was.
 func (pointer *TouchPointer) End(state *State, finger int64, x, y, scale float32) {
-	pointer.fingers = max(pointer.fingers-1, 0)
 	state.Feed().LiftTouch(finger)
 	if !pointer.down || finger != pointer.finger {
 		return
@@ -90,7 +88,6 @@ func (pointer *TouchPointer) End(state *State, finger int64, x, y, scale float32
 // Cancel lets go of every finger, when the system takes the gesture over (a swipe from the
 // screen's edge): the button is released, so nothing stays pressed.
 func (pointer *TouchPointer) Cancel(state *State) {
-	pointer.fingers = 0
 	state.Feed().ClearTouches()
 	pointer.letGo(state)
 }
