@@ -25,6 +25,7 @@ func followerOf(app *window.Application, size *[2]int) *resizeFollower {
 		framebufferSize: func() (int, int) { return size[0], size[1] },
 		app:             app,
 		clock:           frameloop.NewClock(1), // one step a second: none is due in a test
+		onDemand:        app.DrawOnDemand && app.Input != nil,
 	}
 }
 
@@ -34,20 +35,20 @@ func TestAWindowThatChangedSizeIsUpdatedBeforeItsStepIsDue(test *testing.T) {
 	follower := followerOf(countingApplication(&updates), &size)
 	follower.width, follower.height = size[0], size[1] // a window that has drawn at its size, owing no step
 	size = [2]int{1024, 600}
-	if err := follower.advance(); err != nil {
+	if _, err := follower.advance(); err != nil {
 		test.Fatal(err)
 	}
 	if updates != 1 {
 		test.Fatalf("a new size ran %d update steps, want one borrowed step", updates)
 	}
-	if err := follower.advance(); err != nil {
+	if _, err := follower.advance(); err != nil {
 		test.Fatal(err)
 	}
 	if updates != 1 {
 		test.Fatalf("the same size ran another step before one was due")
 	}
 	size = [2]int{1280, 600}
-	if err := follower.advance(); err != nil {
+	if _, err := follower.advance(); err != nil {
 		test.Fatal(err)
 	}
 	if updates != 1 {
@@ -62,7 +63,7 @@ func TestAWindowDrawingOnDemandRunsOneStepPerFrame(test *testing.T) {
 	size := [2]int{800, 600}
 	follower := followerOf(app, &size)
 	for range 3 {
-		if err := follower.advance(); err != nil {
+		if _, err := follower.advance(); err != nil {
 			test.Fatal(err)
 		}
 	}
@@ -71,12 +72,23 @@ func TestAWindowDrawingOnDemandRunsOneStepPerFrame(test *testing.T) {
 	}
 }
 
-func TestAFrameIsDrawnOnlyAfterAStepUnlessOnDemand(test *testing.T) {
-	if frameDue(false, 4, 4) {
-		test.Error("a frame without a new step would repeat the last one")
+// advance tells the loop whether a step ran, since a frame without one would repeat the last: a
+// borrowed step counts, and so does a step owed but not yet paid back, which does not.
+func TestTheFollowerTellsWhetherAStepRan(test *testing.T) {
+	updates := 0
+	size := [2]int{800, 600}
+	follower := followerOf(countingApplication(&updates), &size)
+	follower.width, follower.height = size[0], size[1]
+	if stepped, _ := follower.advance(); stepped {
+		test.Error("no step was due at the same size, yet the follower says one ran")
 	}
-	if !frameDue(false, 4, 5) || !frameDue(true, 4, 4) {
-		test.Error("a step, or a loop woken on demand, draws a frame")
+	size = [2]int{1024, 600}
+	if stepped, _ := follower.advance(); !stepped {
+		test.Error("a borrowed step at a new size ran, yet the follower says none did")
+	}
+	size = [2]int{1280, 600}
+	if stepped, _ := follower.advance(); stepped {
+		test.Error("a second size while the borrowed step is owed ran no step, yet the follower says one did")
 	}
 }
 
