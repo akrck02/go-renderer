@@ -66,6 +66,8 @@ func (seabed *seabedPlanner) casters(commands []Command) []Command {
 			ground = append(ground, command)
 		}
 	}
+	clearTail(ground, len(seabed.ground))
+	clearTail(opaque, len(seabed.opaque))
 	seabed.ground, seabed.opaque = ground, opaque // kept for the next frame's lists
 	if len(ground) > 0 {
 		return ground

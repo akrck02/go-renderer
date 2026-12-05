@@ -73,7 +73,6 @@ func planAndDraw(planner *Planner, world *scene.Scene) {
 // A program that moves to a smaller scene (another level, a closed document) must not keep the
 // larger one's meshes, and their textures, alive through the planner.
 func TestTheMeshesOfALargerSceneLeftBehindAreLetGo(test *testing.T) {
-	test.Skip("hunter: the planner reuses its command lists (and the seabed's) by cutting them to [:0], so the Commands past the new length still point at the old scene's nodes: after moving from ten meshes to one, nine stay alive as long as the planner does (severity 2)")
 	planner := NewPlanner(MergingStore{})
 	larger := scene.New()
 	larger.Environment.Water = &scene.Water{Size: 100}
@@ -106,7 +105,6 @@ func TestTheMeshesOfALargerSceneLeftBehindAreLetGo(test *testing.T) {
 // a couple of seconds) and comes back must not cost the backend new buffers each time: the store
 // has no way to free the ones the sweep dropped, so they would stay on the GPU for good.
 func TestAGroupBackAfterASweepGetsNoNewBuffersTheOldOnesAreLost(test *testing.T) {
-	test.Skip("hunter: the sweep drops an unseen group's instance grid with its batch handles, and BatchStore has no release, so OpenGL's vertex arrays and instance buffers (and Metal's buffers) of a group out of view for two seconds are never freed; each return makes new ones (severity 2)")
 	instances := inFrontOfTheCamera()
 	node := &scene.Node{Transform: graphics.Identity(), Mesh: cube(2), Instances: instances}
 	world := scene.New()

@@ -139,13 +139,15 @@ func (planner *Planner) instancedDetailFor(node *scene.Node) *instancedDetail {
 	grid := buildInstanceGrid(node.Instances, meshBounds)
 	detail = &instancedDetail{grid: grid, mesh: node.Mesh, meshBounds: meshBounds, seen: planner.meshBoxes.generation}
 	for which := range detail.selections {
-		selection := &instanceSelection{}
+		// the batches go on with their handles, so the store reuses its buffers instead of
+		// making new ones for every rebuild, or for every group that comes back after a sweep
+		var selection *instanceSelection
 		if found {
-			// the batches go on with their handles, so the store reuses its buffers instead of
-			// making new ones for every rebuild
 			selection = previous.selections[which]
-			selection.forgetCells()
+		} else {
+			selection = planner.newSelection(Pass(which))
 		}
+		selection.forgetCells()
 		detail.selections[which] = selection
 	}
 	planner.instancedDetails[node.Instances] = detail
@@ -175,6 +177,15 @@ func (selection *instanceSelection) forgetCells() {
 	selection.stale = true
 	for level := range selection.levels {
 		selection.levels[level].offsets = nil
+	}
+}
+
+// forgetBatchMeshes lets go of the meshes the batches were drawn with, keeping their handles, for
+// a selection kept spare: until a group takes it over, it must not keep a swept group's meshes.
+func (selection *instanceSelection) forgetBatchMeshes() {
+	selection.forgetCells()
+	for level := range selection.batches {
+		selection.batches[level].Mesh, selection.batches[level].Count = nil, 0
 	}
 }
 

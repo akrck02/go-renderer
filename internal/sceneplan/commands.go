@@ -97,6 +97,7 @@ func squaredHorizontalDistance(first, second graphics.Vector) float32 {
 // collectCommands lists every node with a mesh, and the sea and its floor when there is water,
 // in the planner's own list: it holds until the next call.
 func (planner *Planner) collectCommands(world *scene.Scene, camera camera.Lens) []Command {
+	previousLength := len(planner.commands)
 	planner.commands, planner.walkCamera = planner.commands[:0], camera
 	if planner.collectOne == nil {
 		planner.collectOne = planner.collectNode
@@ -106,7 +107,16 @@ func (planner *Planner) collectCommands(world *scene.Scene, camera camera.Lens) 
 		planner.commands = append(planner.commands, planner.waterFloorCommand(world.Environment.Water, camera))
 		planner.commands = append(planner.commands, planner.waterCommand(world.Environment.Water, camera))
 	}
+	clearTail(planner.commands, previousLength)
 	return planner.commands
+}
+
+// clearTail zeroes what a reused list held past its new length, up to the length it had before:
+// cut to [:0], its backing array would keep the last frames' nodes, and their meshes, alive.
+func clearTail[Element any](list []Element, previousLength int) {
+	if previousLength > len(list) {
+		clear(list[len(list):previousLength])
+	}
 }
 
 // collectNode adds a node's command, when it has a mesh.
