@@ -214,3 +214,25 @@ func TestAnUnchangedFrameOfFittedMeshesAndPicturesAllocatesNothing(test *testing
 		test.Errorf("an unchanged frame allocated %v times", allocations)
 	}
 }
+
+// A picture drawn two ways (smooth on one mesh, sharp on another) is two textures, but shrinking
+// it is the same work: it is shrunk once and uploaded once a sampling, and again only when it
+// changes.
+func TestAPictureDrawnTwoWaysIsShrunkOnce(test *testing.T) {
+	fake, renderer, _ := newFittedScene(test, smallDevice)
+	_, _, lens := newTexturedScene(test)
+	picture := draw2d.NewBlankImage(256, 256)
+	uvs := []float32{0, 0, 1, 0, 0, 1}
+	world := scene.New()
+	world.Nodes = []*scene.Node{triangle(&scene.Material{Texture: &scene.Texture{Picture: picture}}, uvs),
+		triangle(&scene.Material{Texture: &scene.Texture{Picture: picture, Sharp: true}}, uvs)}
+	renderer.Draw(world, lens, 640, 480)
+	if renderer.textures.shrinks != 1 || fake.textureUploads != 2 {
+		test.Fatalf("shrunk %d times and uploaded %d, want once and twice", renderer.textures.shrinks, fake.textureUploads)
+	}
+	picture.Changed()
+	renderer.Draw(world, lens, 640, 480)
+	if renderer.textures.shrinks != 2 {
+		test.Errorf("after a change the picture was shrunk %d times in all, want 2", renderer.textures.shrinks)
+	}
+}

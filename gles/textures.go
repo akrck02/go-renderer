@@ -3,6 +3,7 @@ package gles
 import (
 	"image"
 
+	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/internal/fitting"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/scene"
@@ -21,6 +22,10 @@ type textureStore struct {
 	functions  Functions
 	limits     Limits   // a picture larger than the device's largest texture is shrunk to fit
 	notices    *notices // which says so, once
+	// shrunk are the pictures shrunk to fit, by picture: one shrink a version, however many
+	// samplings upload it
+	shrunk  map[uint64]shrunkPicture
+	shrinks int // pictures shrunk so far, which tests count
 	bySampling map[textureKey]*uploadedTexture
 	bound      textureKey // the texture bound now; the zero key, none since the frame began
 	uploads    int        // pictures uploaded so far, which tests count
@@ -47,8 +52,15 @@ type uploadedTexture struct {
 	width, height int // the size uploaded, smaller than the picture's when it was shrunk
 }
 
+// shrunkPicture is a picture's pixels shrunk to fit the device, and which version of it.
+type shrunkPicture struct {
+	pixels  *image.NRGBA
+	version uint64
+}
+
 func newTextureStore(functions Functions, limits Limits, told *notices) *textureStore {
-	return &textureStore{functions: functions, limits: limits, notices: told, bySampling: map[textureKey]*uploadedTexture{}}
+	return &textureStore{functions: functions, limits: limits, notices: told,
+		bySampling: map[textureKey]*uploadedTexture{}, shrunk: map[uint64]shrunkPicture{}}
 }
 
 // beginFrame forgets what was bound: other passes may have used the unit since the last frame.
@@ -97,7 +109,7 @@ func (store *textureStore) upload(texture *scene.Texture, uploaded *uploadedText
 	}
 	functions.BindTexture(Texture2D, uploaded.handle)
 	if !uploaded.filled || uploaded.version != picture.Version() {
-		pixels := store.fit(picture.Pixels)
+		pixels := store.fit(picture)
 		uploaded.width, uploaded.height = pixels.Rect.Dx(), pixels.Rect.Dy()
 		functions.SetPixelStorage(UnpackAlignment, 1)
 		functions.SetTextureImage(Texture2D, 0, RGBA, uploaded.width, uploaded.height, RGBA, UnsignedByte, store.rows(pixels))
@@ -109,13 +121,20 @@ func (store *textureStore) upload(texture *scene.Texture, uploaded *uploadedText
 }
 
 // fit is a picture's pixels shrunk to the device's largest texture, when they are larger, which
-// is told once; the pixels themselves otherwise.
-func (store *textureStore) fit(pixels *image.NRGBA) *image.NRGBA {
-	fitted := fitting.Shrink(pixels, store.limits.LargestTextureSide)
-	if fitted != pixels {
-		store.notices.reportOnce(PictureShrunk)
+// is told once; the pixels themselves otherwise. A version is shrunk once, for every sampling.
+func (store *textureStore) fit(picture *draw2d.Image) *image.NRGBA {
+	pixels, largest := picture.Pixels, store.limits.LargestTextureSide
+	if pixels.Rect.Dx() <= largest && pixels.Rect.Dy() <= largest {
+		return pixels
 	}
-	return fitted
+	if kept, found := store.shrunk[picture.ID()]; found && kept.version == picture.Version() {
+		return kept.pixels
+	}
+	store.notices.reportOnce(PictureShrunk)
+	shrunk := fitting.Shrink(pixels, largest)
+	store.shrunk[picture.ID()] = shrunkPicture{pixels: shrunk, version: picture.Version()}
+	store.shrinks++
+	return shrunk
 }
 
 // rows are a picture's pixels, row after row with nothing between: OpenGL ES 2 cannot skip the
