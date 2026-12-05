@@ -96,7 +96,11 @@ func drawWholeMesh(program *shaderProgram, command sceneplan.Command) {
 // to the planner, whose grid of the instances must see the change too.
 func wholeInstances(instances *scene.Instances, mesh *meshBuffers) *instanceBatch {
 	batch, _ := instances.GPU.(*instanceBatch)
-	if batch == nil || batch.mesh != mesh {
+	if batch != nil && batch.mesh != mesh {
+		batch.release()
+		batch = nil
+	}
+	if batch == nil {
 		batch = newInstanceBatch(mesh)
 		instances.GPU = batch
 	}

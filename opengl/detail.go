@@ -68,13 +68,24 @@ type instanceBatches struct{}
 func (instanceBatches) FillBatch(handle any, mesh *scene.Mesh, packed []float32) any {
 	buffers := uploadMesh(mesh)
 	batch, _ := handle.(*instanceBatch)
-	if batch == nil || batch.mesh != buffers {
+	if batch != nil && batch.mesh != buffers {
+		batch.release()
+		batch = nil
+	}
+	if batch == nil {
 		batch = newInstanceBatch(buffers)
 	}
 	if len(packed) > 0 {
 		fillInstanceBuffer(batch.instanceBuffer, packed)
 	}
 	return batch
+}
+
+// release deletes what the batch owns, its vertex array and instance buffer; its mesh's buffers
+// stay, as other batches draw them.
+func (batch *instanceBatch) release() {
+	gl.DeleteVertexArrays(1, &batch.vertexArray)
+	gl.DeleteBuffers(1, &batch.instanceBuffer)
 }
 
 // RewriteInstances replaces some instances of a batch in place.
