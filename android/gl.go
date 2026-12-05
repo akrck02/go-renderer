@@ -27,6 +27,7 @@ static GLint program_status(GLuint program, GLenum which) { GLint value = 0; glG
 static void attribute_layout(GLuint index, GLint size, GLenum kind, GLboolean normalized, GLsizei stride, GLintptr offset) {
 	glVertexAttribPointer(index, size, kind, normalized, stride, (const void *)offset);
 }
+static GLint largest_texture_side(void) { GLint side = 0; glGetIntegerv(GL_MAX_TEXTURE_SIZE, &side); return side; }
 static void draw_elements(GLenum mode, GLsizei count, GLenum kind, GLintptr offset) {
 	glDrawElements(mode, count, kind, (const void *)offset);
 }
@@ -300,13 +301,22 @@ func (GL) DrawElements(mode gles.Enum, count int, kind gles.Enum, offset int) {
 	C.draw_elements(C.GLenum(mode), C.GLsizei(count), C.GLenum(kind), C.GLintptr(offset))
 }
 
-// Limits implements gles.Functions.
-// TODO(akrck02): ask the context (glGetIntegerv, the ES version and OES_element_index_uint);
-// until then nothing is fitted.
-func (GL) Limits() gles.Limits { return gles.Unlimited }
+// Limits implements gles.Functions: it asks the current context each time, so a renderer made
+// again after the context was lost and remade reads the new context's limits.
+func (GL) Limits() gles.Limits {
+	return limitsOf(int(C.largest_texture_side()), glString(C.GL_VERSION), glString(C.GL_EXTENSIONS))
+}
+
+// glString is one of the context's strings, or "" when it gives none.
+func glString(name C.GLenum) string {
+	text := C.glGetString(name)
+	if text == nil {
+		return ""
+	}
+	return C.GoString((*C.char)(unsafe.Pointer(text)))
+}
 
 // description names the OpenGL ES version and the GPU, as the driver gives them.
 func description() string {
-	return C.GoString((*C.char)(unsafe.Pointer(C.glGetString(C.GL_VERSION)))) + " · " +
-		C.GoString((*C.char)(unsafe.Pointer(C.glGetString(C.GL_RENDERER))))
+	return glString(C.GL_VERSION) + " · " + glString(C.GL_RENDERER)
 }

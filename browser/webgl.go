@@ -11,8 +11,9 @@ import (
 
 // The WebGL2 parameters this file asks for.
 const (
-	compileStatus = 0x8B81
-	linkStatus    = 0x8B82
+	compileStatus      = 0x8B81
+	linkStatus         = 0x8B82
+	maximumTextureSize = 0x0D33
 )
 
 // WebGL implements gles.Functions over a canvas's WebGL2 context. JavaScript objects (shaders,
@@ -356,6 +357,8 @@ func (webgl *WebGL) DrawElements(mode gles.Enum, count int, kind gles.Enum, offs
 	webgl.context.Call("drawElements", uint32(mode), count, uint32(kind), offset)
 }
 
-// Limits implements gles.Functions.
-// TODO(akrck02): ask the context (getParameter(MAX_TEXTURE_SIZE)); until then nothing is fitted.
-func (webgl *WebGL) Limits() gles.Limits { return gles.Unlimited }
+// Limits implements gles.Functions: the context's largest texture side, and 32-bit indices, which
+// WebGL2 always reads.
+func (webgl *WebGL) Limits() gles.Limits {
+	return gles.Limits{LargestTextureSide: webgl.context.Call("getParameter", maximumTextureSize).Int(), ReadsLargeIndices: true}
+}

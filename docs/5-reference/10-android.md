@@ -182,7 +182,7 @@ type GL struct{}
 | `func (GL) Enable(capability gles.Enum)` | Enable implements gles.Functions. |
 | `func (GL) EnableVertexAttribute(index uint32)` | EnableVertexAttribute implements gles.Functions. |
 | `func (GL) GenerateMipmap(target gles.Enum)` | GenerateMipmap implements gles.Functions. |
-| `func (GL) Limits() gles.Limits` | Limits implements gles.Functions. |
+| `func (GL) Limits() gles.Limits` | Limits implements gles.Functions: it asks the current context each time, so a renderer made again after the context was lost and remade reads the new context's limits. |
 | `func (GL) LinkProgram(program gles.Program)` | LinkProgram implements gles.Functions. |
 | `func (GL) ProgramLinked(program gles.Program) (bool, string)` | ProgramLinked implements gles.Functions. |
 | `func (GL) ReplaceTexturePart(target gles.Enum, level, x, y, width, height int, format, kind gles.Enum, pixels []byte)` | ReplaceTexturePart implements gles.Functions. |
