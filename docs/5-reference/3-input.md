@@ -79,7 +79,7 @@ type Feed struct {
 | `func (feed Feed) MoveCursor(x, y float64)` | MoveCursor records a new cursor position (called by the backend). |
 | `func (feed Feed) PointerLeaves()` | PointerLeaves takes the pointer off the window once this frame ends: a finger lifted from a touch screen leaves nothing under it, so no control stays lit as if a mouse rested on it. |
 | `func (feed Feed) PressBack()` | PressBack records the system's back: a phone's back gesture or button (called by the backend). |
-| `func (feed Feed) ReleaseEverything()` | ReleaseEverything lets go of every held key, mouse button and pad button, for a backend whose window loses the focus: their releases would never arrive, and a camera would keep turning. |
+| `func (feed Feed) ReleaseEverything()` | ReleaseEverything lets go of every held key, mouse button and pad button, and lifts every finger off the screen, for a backend whose window loses the focus: their releases would never arrive, a camera would keep turning, and the next touch would read as two fingers. |
 | `func (feed Feed) RepeatKey(key Key)` | RepeatKey records that the system repeated a held key (called by the backend). |
 | `func (feed Feed) SetButton(button MouseButton, isDown bool)` | SetButton records a mouse button transition (called by the backend). |
 | `func (feed Feed) SetKey(key Key, isDown bool)` | SetKey records a key transition (called by the backend). |

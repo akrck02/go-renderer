@@ -30,7 +30,6 @@ func TestReleasingEverythingLetsGoOfKeysButtonsAndThePad(test *testing.T) {
 // A finger on the screen when the focus goes is lifted too: kept, the next touch would make a
 // two-finger gesture (a pinch) of a single finger.
 func TestReleasingEverythingLiftsTheFingers(test *testing.T) {
-	test.Skip("hunter: ReleaseEverything lets go of keys and buttons but not of the fingers on the screen: a finger down when the canvas loses the focus stays in Touches, so the next single touch reads as a two-finger gesture (severity 2)")
 	state := NewState()
 	state.Feed().SetTouch(1, 100, 100)
 	state.Feed().EndFrame()
