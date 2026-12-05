@@ -2,6 +2,7 @@ package opengl
 
 import (
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/go-gl/gl/v4.1-core/gl"
@@ -15,16 +16,17 @@ type seabedMap struct {
 	resolution                int32
 	program                   *shaderProgram
 	plan                      sceneplan.SeabedPlan
+	owner                     contextOwner // the renderer whose context the ground is drawn in
 }
 
 const seabedResolution = 2048
 
-func newSeabedMap(resolution int32) (*seabedMap, error) {
+func newSeabedMap(resolution int32, owner contextOwner) (*seabedMap, error) {
 	program, err := newShaderProgram(sceneVertexShader, depthOnlyFragmentShader)
 	if err != nil {
 		return nil, err
 	}
-	seabed := &seabedMap{resolution: resolution, program: program}
+	seabed := &seabedMap{resolution: resolution, program: program, owner: owner}
 	seabed.depthTexture = newDepthTexture(resolution)
 	if seabed.framebuffer, err = newDepthFramebuffer(seabed.depthTexture); err != nil {
 		return nil, err
@@ -55,7 +57,7 @@ func (seabed *seabedMap) render(region sceneplan.SeabedRegion, commands []scenep
 	program.setMatrix("view", graphics.Identity())
 	program.setFloat("verticalScale", 1)
 	for _, command := range commands {
-		drawWholeMesh(program, command)
+		drawWholeMesh(seabed.owner, program, command)
 	}
 }
 
@@ -80,29 +82,31 @@ func (seabed *seabedMap) bindForWater(program *shaderProgram, water *scene.Water
 }
 
 // drawWholeMesh draws a command's full mesh (or all its instances) without culling.
-func drawWholeMesh(program *shaderProgram, command sceneplan.Command) {
+func drawWholeMesh(owner contextOwner, program *shaderProgram, command sceneplan.Command) {
 	program.setMatrix("model", command.World)
 	program.setFloat("sway", command.Material.Sway)
-	buffers := uploadMesh(command.Node.Mesh)
+	buffers := uploadMesh(owner, command.Node.Mesh)
 	if command.Node.Instances != nil {
-		drawInstanced(program, wholeInstances(command.Node.Instances, buffers), len(command.Node.Instances.Transforms))
+		drawInstanced(program, wholeInstances(owner, command.Node.Instances, buffers), len(command.Node.Instances.Transforms))
 		return
 	}
 	drawSingle(program, buffers)
 }
 
-// wholeInstances is every instance of a set in one batch, kept in Instances.GPU and filled again
+// wholeInstances is every instance of a set in one batch, kept in Instances.GPU for the owner's
+// context and filled again
 // on every call: the map is drawn again only when its ground changed. It leaves Instances.Dirty
 // to the planner, whose grid of the instances must see the change too.
-func wholeInstances(instances *scene.Instances, mesh *meshBuffers) *instanceBatch {
-	batch, _ := instances.GPU.(*instanceBatch)
+func wholeInstances(owner contextOwner, instances *scene.Instances, mesh *meshBuffers) *instanceBatch {
+	contexts := handles.In[SceneRenderer, *instanceBatch](&instances.GPU)
+	batch, _ := contexts.Of(owner)
 	if batch != nil && batch.mesh != mesh {
 		batch.release()
 		batch = nil
 	}
 	if batch == nil {
 		batch = newInstanceBatch(mesh)
-		instances.GPU = batch
+		contexts.Set(owner, batch)
 	}
 	fillInstanceBuffer(batch.instanceBuffer, sceneplan.PackInstances(instances))
 	return batch

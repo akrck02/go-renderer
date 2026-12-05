@@ -8,6 +8,7 @@ import (
 
 	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -19,6 +20,7 @@ type skyRenderer struct {
 	emptyArray           uint32
 	constellations       *constellationBuffers
 	placeholders         placeholderTextures
+	owner                contextOwner // the renderer whose context the sky images are uploaded in
 }
 
 // placeholderTextures fill the image units of the sky when there is no image: some drivers check
@@ -87,8 +89,8 @@ func (renderer *skyRenderer) drawDome(environment scene.Environment, light scene
 	setClouds(program, sky.Clouds)
 	setWind(program, environment.Wind)
 	renderer.placeholders.bind(dayPanoramaUnit, nightPanoramaUnit, dayCubeUnit, nightCubeUnit)
-	bindSkyImage(program, sky.DayImage, "dayImageKind", "dayPanorama", "dayCube", dayPanoramaUnit, dayCubeUnit)
-	bindSkyImage(program, sky.NightImage, "nightImageKind", "nightPanorama", "nightCube", nightPanoramaUnit, nightCubeUnit)
+	renderer.bindSkyImage(program, sky.DayImage, "dayImageKind", "dayPanorama", "dayCube", dayPanoramaUnit, dayCubeUnit)
+	renderer.bindSkyImage(program, sky.NightImage, "nightImageKind", "nightPanorama", "nightCube", nightPanoramaUnit, nightCubeUnit)
 	gl.BindVertexArray(renderer.emptyArray)
 	gl.DrawArrays(gl.TRIANGLES, 0, 3)
 }
@@ -142,14 +144,14 @@ func setWind(program *shaderProgram, wind scene.Wind) {
 
 // bindSkyImage uploads the image once and binds it to its texture unit; kind tells the shader
 // whether it is absent (0), a panorama (1) or a cube (2).
-func bindSkyImage(program *shaderProgram, skyImage *scene.SkyImage, kindName, panoramaName, cubeName string, panoramaUnit, cubeUnit int32) {
+func (renderer *skyRenderer) bindSkyImage(program *shaderProgram, skyImage *scene.SkyImage, kindName, panoramaName, cubeName string, panoramaUnit, cubeUnit int32) {
 	program.setInteger(panoramaName, panoramaUnit)
 	program.setInteger(cubeName, cubeUnit)
 	if skyImage == nil {
 		program.setInteger(kindName, 0)
 		return
 	}
-	texture := uploadSkyImage(skyImage)
+	texture := uploadSkyImage(renderer.owner, skyImage)
 	if skyImage.IsCube() {
 		gl.ActiveTexture(gl.TEXTURE0 + uint32(cubeUnit))
 		gl.BindTexture(gl.TEXTURE_CUBE_MAP, texture)
@@ -181,8 +183,10 @@ func (placeholders placeholderTextures) bind(dayPanorama, nightPanorama, dayCube
 	gl.ActiveTexture(gl.TEXTURE0)
 }
 
-func uploadSkyImage(skyImage *scene.SkyImage) uint32 {
-	if texture, uploaded := skyImage.GPU.(uint32); uploaded {
+// uploadSkyImage gives the image's texture in the owner's context, uploading it the first time.
+func uploadSkyImage(owner contextOwner, skyImage *scene.SkyImage) uint32 {
+	contexts := handles.In[SceneRenderer, uint32](&skyImage.GPU)
+	if texture, uploaded := contexts.Of(owner); uploaded {
 		return texture
 	}
 	var texture uint32
@@ -191,7 +195,7 @@ func uploadSkyImage(skyImage *scene.SkyImage) uint32 {
 	} else {
 		texture = uploadPanoramaTexture(skyImage.Equirectangular)
 	}
-	skyImage.GPU = texture
+	contexts.Set(owner, texture)
 	return texture
 }
 

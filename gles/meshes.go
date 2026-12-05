@@ -5,6 +5,7 @@ import (
 	"weak"
 
 	"github.com/akrck02/go-renderer/internal/fitting"
+	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -29,17 +30,14 @@ func newMeshStore(functions Functions, limits Limits, told *notices) *meshStore 
 	return store
 }
 
-// meshOnContexts is a mesh's buffers in each graphics context that draws it (Mesh.GPU): usually
-// one. Two renderers that both live (two canvases, a view and a small map) each find their own,
-// instead of taking the other's for buffers of a lost context and making new ones every frame.
-type meshOnContexts []*meshBuffers
+// meshOnContexts is a mesh's buffers in each graphics context that draws it (Mesh.GPU), each
+// with the store that made them (see package handles). A phone destroys the graphics context
+// when the application goes to the background, and the window makes a new renderer when it
+// comes back: buffers of a store that is gone name nothing, and are dropped.
+type meshOnContexts = handles.List[meshStore, *meshBuffers]
 
 // meshBuffers is a mesh on the GPU, in the graphics context of the store that uploaded it.
 type meshBuffers struct {
-	// owner is the store that made the buffers, held weakly. A phone destroys the graphics
-	// context when the application goes to the background, and the window makes a new renderer
-	// when it comes back: buffers of a store that is gone name nothing, and are dropped.
-	owner weak.Pointer[meshStore]
 	// stale is true when the mesh changed (Dirty) since these buffers were filled: the first
 	// store to see Dirty clears it, and marks every context's buffers stale.
 	stale bool
@@ -93,7 +91,7 @@ func (renderer *SceneRenderer) drawMesh(mesh *scene.Mesh, material *scene.Materi
 // Dirty; its UVs go too when it has them or is drawn with a texture.
 func (store *meshStore) upload(mesh *scene.Mesh, material *scene.Material) *meshBuffers {
 	contexts := contextsOf(mesh)
-	buffers := contexts.of(store.self)
+	buffers, _ := contexts.Of(store.self)
 	if buffers != nil && !buffers.stale {
 		if !buffers.hasUVs && sceneplan.IsTextured(material) {
 			store.uploadUVs(buffers, sceneplan.UVsToDraw(mesh, material))
@@ -101,8 +99,8 @@ func (store *meshStore) upload(mesh *scene.Mesh, material *scene.Material) *mesh
 		return buffers
 	}
 	if buffers == nil {
-		buffers = &meshBuffers{owner: store.self}
-		contexts.add(buffers)
+		buffers = &meshBuffers{}
+		contexts.Set(store.self, buffers)
 	}
 	buffers.stale = false
 	buffers.indexed = len(mesh.Indices) > 0
@@ -121,34 +119,14 @@ func (store *meshStore) upload(mesh *scene.Mesh, material *scene.Material) *mesh
 // contextsOf is the mesh's buffers in every context, made the first time; a mesh marked Dirty
 // has them all marked stale, and its mark cleared.
 func contextsOf(mesh *scene.Mesh) *meshOnContexts {
-	contexts, _ := mesh.GPU.(*meshOnContexts)
-	if contexts == nil {
-		contexts = &meshOnContexts{}
-		mesh.GPU = contexts
-	}
+	contexts := handles.In[meshStore, *meshBuffers](&mesh.GPU)
 	if mesh.Dirty {
-		for _, buffers := range *contexts {
-			buffers.stale = true
+		for _, entry := range *contexts {
+			entry.Handle.stale = true
 		}
 		mesh.Dirty = false
 	}
 	return contexts
-}
-
-// of is the buffers of one store, or nil.
-func (contexts meshOnContexts) of(owner weak.Pointer[meshStore]) *meshBuffers {
-	for _, buffers := range contexts {
-		if buffers.owner == owner {
-			return buffers
-		}
-	}
-	return nil
-}
-
-// add keeps a store's new buffers, dropping those of stores that are gone.
-func (contexts *meshOnContexts) add(buffers *meshBuffers) {
-	*contexts = slices.DeleteFunc(*contexts, func(kept *meshBuffers) bool { return kept.owner.Value() == nil })
-	*contexts = append(*contexts, buffers)
 }
 
 // fitIndices cuts a mesh into pieces when the device cannot read indices that number all its

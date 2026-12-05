@@ -3,12 +3,14 @@ package opengl
 import (
 	"time"
 	"unsafe"
+	"weak"
 
 	"github.com/go-gl/gl/v4.1-core/gl"
 
 	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/gles"
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
@@ -25,6 +27,7 @@ type SceneRenderer struct {
 	// notices): 2 on a high-density screen, so they keep their size; 0 = 1.
 	OverlayScale float32
 	profiler     *passProfiler
+	self         contextOwner // this renderer in the handles of the scene's things
 
 	planner      *sceneplan.Planner
 	sceneProgram *shaderProgram
@@ -63,6 +66,11 @@ type shaderProgram struct {
 	staging [16]float32
 }
 
+// contextOwner is a renderer, and so its OpenGL context, as the handles a scene's things keep
+// (Mesh.GPU, Instances.GPU, SkyImage.GPU, LevelVariation.GPU) name it: two windows each have a
+// context and a renderer of their own, and each draws with its own names (see package handles).
+type contextOwner = weak.Pointer[SceneRenderer]
+
 type meshBuffers struct {
 	vertexArray, vertexBuffer, indexBuffer uint32
 	uvBuffer                               uint32 // 0 until the mesh is drawn with a texture or has UVs
@@ -93,15 +101,17 @@ func NewSceneRenderer(fonts overlay.Fonts) (*SceneRenderer, error) {
 	if err != nil {
 		return nil, err
 	}
-	renderer := &SceneRenderer{sceneProgram: sceneProgram, sky: sky, Shadows: DefaultShadowSettings(), profiler: newPassProfiler(),
-		planner: sceneplan.NewPlanner(instanceBatches{})}
+	renderer := &SceneRenderer{sceneProgram: sceneProgram, sky: sky, Shadows: DefaultShadowSettings(), profiler: newPassProfiler()}
+	renderer.self = weak.Make(renderer)
+	renderer.planner = sceneplan.NewPlanner(instanceBatches{owner: renderer.self})
+	sky.owner = renderer.self
 	if renderer.shadow, err = newShadowMap(renderer.Shadows.EffectiveResolution()); err != nil {
 		return nil, err
 	}
-	if renderer.seabed, err = newSeabedMap(seabedResolution); err != nil {
+	if renderer.seabed, err = newSeabedMap(seabedResolution, renderer.self); err != nil {
 		return nil, err
 	}
-	renderer.levelVariation = newLevelVariationTexture()
+	renderer.levelVariation = newLevelVariationTexture(renderer.self)
 	renderer.textures = newTextureStore()
 	if renderer.overlay, err = NewFlatRenderer(fonts); err != nil {
 		return nil, err
@@ -395,14 +405,17 @@ func drawInstanced(program *shaderProgram, batch *instanceBatch, count int) {
 	}
 }
 
-// uploadMesh returns the GPU buffers of a mesh, creating or refreshing them when needed.
-func uploadMesh(mesh *scene.Mesh) *meshBuffers {
-	buffers, _ := mesh.GPU.(*meshBuffers)
+// uploadMesh returns a mesh's GPU buffers in the owner's context, creating or refreshing them
+// when needed.
+func uploadMesh(owner contextOwner, mesh *scene.Mesh) *meshBuffers {
+	contexts := handles.In[SceneRenderer, *meshBuffers](&mesh.GPU)
+	buffers, _ := contexts.Of(owner)
 	if buffers != nil && !mesh.Dirty {
 		return buffers
 	}
 	if buffers == nil {
 		buffers = newMeshBuffers()
+		contexts.Set(owner, buffers)
 	}
 	gl.BindVertexArray(buffers.vertexArray)
 	fillVertexBuffer(buffers.vertexBuffer, sceneplan.InterleaveVertices(mesh))
@@ -417,7 +430,7 @@ func uploadMesh(mesh *scene.Mesh) *meshBuffers {
 		attachUVs(buffers.vertexArray, buffers.uvBuffer)
 	}
 	gl.BindVertexArray(0)
-	mesh.GPU, mesh.Dirty = buffers, false
+	mesh.Dirty = false
 	return buffers
 }
 
