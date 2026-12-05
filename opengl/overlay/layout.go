@@ -94,7 +94,8 @@ type Painter struct {
 	order         []int         // the drawing's commands sorted by layer, reused every frame
 	placedLabels  []placedLabel // the labels on screen this frame, reused
 	shown         []*draw2d.Image
-	runes         []rune // a text's characters, reused: converting every text every frame is garbage
+	runes         []rune               // a text's characters, reused: converting every text every frame is garbage
+	anchored      map[*scene.Node]bool // the nodes PaintScene's labels follow, reused
 
 	lights    []LightQuad // the lights laid out this frame, in order
 	lightings []Lighting  // where and how this frame's lights light what is under them
@@ -108,7 +109,8 @@ func NewPainter(chosen Fonts) (*Painter, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Painter{atlas: NewAtlas(), pictures: NewPictures(), fonts: loaded, prebuilt: map[faceKey]bool{}, warned: map[string]bool{}}, nil
+	return &Painter{atlas: NewAtlas(), pictures: NewPictures(), fonts: loaded, prebuilt: map[faceKey]bool{}, warned: map[string]bool{},
+		anchored: map[*scene.Node]bool{}}, nil
 }
 
 // Atlas returns the image the quads point into.
@@ -134,6 +136,21 @@ func (painter *Painter) Paint(overlay *scene.Overlay, anchors map[*scene.Node]gr
 	painter.paintLabels(overlay.Labels, anchors, frame)
 	painter.paintDrawing(overlay.Drawing, scale)
 	return painter.quads
+}
+
+// PaintScene lays out a scene's overlay for a frame of width × height pixels seen through
+// viewProjection, its labels following their nodes: only the transforms of those nodes are worked
+// out. scale is framebuffer pixels per layout pixel. The returned slice is reused by the next call.
+func (painter *Painter) PaintScene(world *scene.Scene, viewProjection graphics.Matrix, width, height int, scale float32) []Quad {
+	clear(painter.anchored)
+	for _, label := range world.Overlay.Labels {
+		if label != nil && label.Node != nil && !label.Hidden {
+			painter.anchored[label.Node] = true
+		}
+	}
+	frame := Frame{ViewProjection: viewProjection, Width: width, Height: height, Scale: scale,
+		VerticalScale: world.Environment.EffectiveVerticalScale()}
+	return painter.Paint(&world.Overlay, world.WorldTransforms(painter.anchored), frame)
 }
 
 // Snapshots lists where, in the quads Paint just gave, the backend takes and blurs a picture of the

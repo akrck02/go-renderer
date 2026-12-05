@@ -267,3 +267,37 @@ func TestTextCanUseAProgramsFontsAndAMonospacedOneForCodes(test *testing.T) {
 		test.Errorf("the chosen regular font draws the text: %v, want %v", text.Width, narrow.Width)
 	}
 }
+
+func TestASceneLabelFollowsItsNode(test *testing.T) {
+	painter := newTestPainter(test)
+	boat := &scene.Node{Name: "boat"}
+	world := scene.New()
+	world.Nodes = []*scene.Node{boat}
+	world.Overlay.AddLabel(&scene.Label{Node: boat, Text: "Boat"})
+	frame := testFrame()
+	still := boundsOf(painter.PaintScene(world, frame.ViewProjection, frame.Width, frame.Height, frame.Scale))
+	boat.Transform = graphics.Translate(graphics.Vector{1, 0, 0, 0})
+	moved := boundsOf(painter.PaintScene(world, frame.ViewProjection, frame.Width, frame.Height, frame.Scale))
+	if moved[0] <= still[0]+10 {
+		test.Fatalf("the label moves right with its node: from %v to %v", still, moved)
+	}
+}
+
+func TestOnlyTheNodesOfShownLabelsAreFollowed(test *testing.T) {
+	painter := newTestPainter(test)
+	boat, quay := &scene.Node{Name: "boat"}, &scene.Node{Name: "quay"}
+	world := scene.New()
+	world.Nodes = []*scene.Node{boat, quay}
+	world.Overlay.AddLabel(&scene.Label{Node: boat, Text: "Boat"})
+	world.Overlay.AddLabel(&scene.Label{Node: quay, Text: "Quay", Hidden: true})
+	frame := testFrame()
+	painter.PaintScene(world, frame.ViewProjection, frame.Width, frame.Height, frame.Scale)
+	if len(painter.anchored) != 1 || !painter.anchored[boat] {
+		test.Fatalf("followed %v, want only the boat: a hidden label's node costs nothing", painter.anchored)
+	}
+	world.Overlay.Labels = nil
+	painter.PaintScene(world, frame.ViewProjection, frame.Width, frame.Height, frame.Scale)
+	if len(painter.anchored) != 0 {
+		test.Fatalf("followed %v after the labels went, want none", painter.anchored)
+	}
+}

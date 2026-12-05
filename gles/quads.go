@@ -111,21 +111,8 @@ func (pass *quadPass) paintScene(world *scene.Scene, viewProjection graphics.Mat
 	if world.Overlay.IsEmpty() {
 		return
 	}
-	frame := overlay.Frame{ViewProjection: viewProjection, Width: width, Height: height, Scale: scale,
-		VerticalScale: world.Environment.EffectiveVerticalScale()}
-	quads := pass.painter.Paint(&world.Overlay, world.WorldTransforms(anchoredNodes(world.Overlay.Labels)), frame)
+	quads := pass.painter.PaintScene(world, viewProjection, width, height, scale)
 	pass.drawQuads(quads, width, height)
-}
-
-// anchoredNodes lists the nodes labels follow, so only their transforms are worked out.
-func anchoredNodes(labels []*scene.Label) map[*scene.Node]bool {
-	nodes := map[*scene.Node]bool{}
-	for _, label := range labels {
-		if label != nil && label.Node != nil && !label.Hidden {
-			nodes[label.Node] = true
-		}
-	}
-	return nodes
 }
 
 func (pass *quadPass) drawQuads(quads []overlay.Quad, width, height int) {

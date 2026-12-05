@@ -73,9 +73,7 @@ func (renderer *overlayRenderer) draw(world *scene.Scene, matrices sceneplan.Cam
 	if world.Overlay.IsEmpty() {
 		return
 	}
-	frame := overlay.Frame{ViewProjection: matrices.ViewProjection, Width: width, Height: height,
-		Scale: scale, VerticalScale: world.Environment.EffectiveVerticalScale()}
-	quads := renderer.painter.Paint(&world.Overlay, world.WorldTransforms(anchoredNodes(world.Overlay.Labels)), frame)
+	quads := renderer.painter.PaintScene(world, matrices.ViewProjection, width, height, scale)
 	renderer.drawQuads(quads, width, height)
 }
 
@@ -164,17 +162,6 @@ func (renderer *overlayRenderer) takeSnapshot(width, height int, deviation float
 	gl.ActiveTexture(gl.TEXTURE0 + blurredTextureUnit) // new targets bind their textures here, not over the atlas
 	renderer.blur.snapshot(width, height, deviation, blurredTextureUnit)
 	return true
-}
-
-// anchoredNodes lists the nodes labels follow, so only their transforms are worked out.
-func anchoredNodes(labels []*scene.Label) map[*scene.Node]bool {
-	nodes := map[*scene.Node]bool{}
-	for _, label := range labels {
-		if label != nil && label.Node != nil && !label.Hidden {
-			nodes[label.Node] = true
-		}
-	}
-	return nodes
 }
 
 // uploadAtlas sends the atlas to the GPU when glyphs, icons or corners were added to it.
