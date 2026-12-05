@@ -8,7 +8,7 @@
 // mouse looks while a button is held, shift runs, [ and ] change the walking speed. J/L turn the sun, I/K raise or lower it (below the horizon it is night), N jumps between
 // day and night, Z/X change the vertical exaggeration, F toggles fog, O toggles shadows. M switches
 // to a map: the ground from straight above without perspective, then an isometric view, then back;
-// on the map any drag moves it, scroll zooms and Q/E turn it a quarter.
+// on the map a left or right drag moves it, scroll zooms and Q/E turn it a quarter.
 package viewer
 
 import (

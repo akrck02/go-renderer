@@ -21,7 +21,7 @@ type Texture struct {
 	Gain float32
 }
 
-// EffectiveGain is the texture's Gain, 1 when unset.
+// EffectiveGain is the texture's Gain, 1 when it is zero or below.
 func (texture *Texture) EffectiveGain() float32 {
 	if texture.Gain <= 0 {
 		return 1

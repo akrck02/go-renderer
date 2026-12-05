@@ -378,7 +378,7 @@ type PointLight struct {
 
 ### Scene
 
-Scene is the root of a scene.
+Scene is everything a renderer draws: the tree of nodes, the environment, the point lights and the overlay. Backends read it; programs build it and change it between frames.
 
 ```go
 type Scene struct {
@@ -492,7 +492,7 @@ type Texture struct {
 | Function or method | |
 |---|---|
 | `func BuiltInTexture(name string) (texture *Texture, found bool)` | BuiltInTexture returns a texture made in Go, by name: surfaces (cobbles, masonry, plaster, shingles, planks, grass) and tiling details (panels, grid, stripes, carbon, hexagons, worn, camouflage, windows). |
-| `func (texture *Texture) EffectiveGain() float32` | EffectiveGain is the texture's Gain, 1 when unset. |
+| `func (texture *Texture) EffectiveGain() float32` | EffectiveGain is the texture's Gain, 1 when it is zero or below. |
 
 ### TextureFormat
 
@@ -525,7 +525,7 @@ type VisibleNotice struct {
 
 ### Water
 
-Water is an infinite animated water plane.
+Water is an animated sea: a plane Size wide at Level, deep and shallow colours, and waves.
 
 ```go
 type Water struct {

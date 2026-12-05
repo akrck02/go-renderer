@@ -116,7 +116,7 @@ type Node struct {
 	Tags   map[string]any // free data from the file (glTF extras) for the application
 }
 
-// Water is an infinite animated water plane.
+// Water is an animated sea: a plane Size wide at Level, deep and shallow colours, and waves.
 type Water struct {
 	Level      float32
 	Shallow    graphics.Vector
@@ -229,7 +229,8 @@ func (environment Environment) EffectiveVerticalScale() float32 {
 	return cmp.Or(environment.VerticalScale, 1)
 }
 
-// Scene is the root of a scene.
+// Scene is everything a renderer draws: the tree of nodes, the environment, the point lights
+// and the overlay. Backends read it; programs build it and change it between frames.
 type Scene struct {
 	Nodes       []*Node
 	Environment Environment
@@ -271,6 +272,7 @@ func localTransform(node *Node) graphics.Matrix {
 }
 
 // Bounds returns the world-space bounding box of all meshes (instances counted by their origin).
+// A scene with nothing to measure gives a minimum above its maximum: +Inf to −Inf.
 func (scene *Scene) Bounds() (minimum, maximum graphics.Vector) {
 	box := newBoundingBox()
 	scene.Walk(func(node *Node, world graphics.Matrix) {

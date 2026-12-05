@@ -9,7 +9,7 @@ import (
 )
 
 // Orbit rotates around a target: left drag rotates, right drag (or shift + left drag) pans,
-// scroll zooms. Arrow keys rotate and +/- zoom from the keyboard.
+// scroll zooms. From the keyboard, the left and right arrows rotate, up and down tilt and +/- zoom.
 type Orbit struct {
 	Target          graphics.Vector
 	Distance        float64

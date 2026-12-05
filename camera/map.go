@@ -27,7 +27,7 @@ const (
 
 // Map looks at the ground like a map, without perspective: from straight above, with north up,
 // or isometric, from 35.26° up and at 45° to the axes, like the drawings of a town in an atlas.
-// Any drag moves the map with the cursor, scroll and +/- zoom, arrows move it too, and Q and E
+// A drag with the left or right button moves the map with the cursor, scroll and +/- zoom, arrows move it too, and Q and E
 // turn it a quarter.
 type Map struct {
 	Target        graphics.Vector
