@@ -133,24 +133,10 @@ func (view *Map) move(right, up float64) {
 
 func (view *Map) applyKeyboard(state *input.State, seconds float64) {
 	step := view.Span * mapArrowSpanPerSecond * seconds
-	if state.Down(input.KeyLeft) {
-		view.move(-step, 0)
+	if right, up := keyAxis(state, input.KeyLeft, input.KeyRight), keyAxis(state, input.KeyDown, input.KeyUp); right != 0 || up != 0 {
+		view.move(right*step, up*step)
 	}
-	if state.Down(input.KeyRight) {
-		view.move(step, 0)
-	}
-	if state.Down(input.KeyUp) {
-		view.move(0, step)
-	}
-	if state.Down(input.KeyDown) {
-		view.move(0, -step)
-	}
-	if state.Down(input.KeyPlus) {
-		view.Span *= math.Exp(-mapKeyZoomPerSecond * seconds)
-	}
-	if state.Down(input.KeyMinus) {
-		view.Span *= math.Exp(mapKeyZoomPerSecond * seconds)
-	}
+	view.Span *= math.Exp(keyAxis(state, input.KeyPlus, input.KeyMinus) * mapKeyZoomPerSecond * seconds)
 	if state.Pressed(input.KeyQ) {
 		view.Turns = (view.Turns + quarterTurnsInATurn - 1) % quarterTurnsInATurn
 	}

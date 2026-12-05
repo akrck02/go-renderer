@@ -114,24 +114,9 @@ func (orbit *Orbit) pan(deltaX, deltaY float64, windowHeight int) {
 
 func (orbit *Orbit) applyKeyboard(state *input.State, seconds float64) {
 	angleStep := 1.6 * seconds
-	if state.Down(input.KeyLeft) {
-		orbit.Yaw += angleStep
-	}
-	if state.Down(input.KeyRight) {
-		orbit.Yaw -= angleStep
-	}
-	if state.Down(input.KeyUp) {
-		orbit.Pitch += angleStep
-	}
-	if state.Down(input.KeyDown) {
-		orbit.Pitch -= angleStep
-	}
-	if state.Down(input.KeyPlus) {
-		orbit.Distance *= math.Exp(-2 * seconds)
-	}
-	if state.Down(input.KeyMinus) {
-		orbit.Distance *= math.Exp(2 * seconds)
-	}
+	orbit.Yaw -= keyAxis(state, input.KeyLeft, input.KeyRight) * angleStep
+	orbit.Pitch += keyAxis(state, input.KeyDown, input.KeyUp) * angleStep
+	orbit.Distance *= math.Exp(keyAxis(state, input.KeyPlus, input.KeyMinus) * 2 * seconds)
 }
 
 // applyStick moves the target over the ground the way the stick leans, as a game moves its

@@ -91,6 +91,19 @@ func targetOnGround(target graphics.Vector, limits [4]float32, ground GroundFunc
 	return target
 }
 
+// keyAxis reads two opposite keys as one axis: -1 while the first is held, 1 while the second is,
+// 0 while neither or both are.
+func keyAxis(state *input.State, negative, positive input.Key) float64 {
+	axis := 0.0
+	if state.Down(negative) {
+		axis--
+	}
+	if state.Down(positive) {
+		axis++
+	}
+	return axis
+}
+
 func clamp(value, minimum, maximum float64) float64 {
 	return math.Max(minimum, math.Min(maximum, value))
 }
