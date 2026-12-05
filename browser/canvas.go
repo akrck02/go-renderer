@@ -23,6 +23,7 @@ type Canvas struct {
 	state    *input.State
 	detaches []func() // each listener and observer the canvas added, taken off again
 	cursor   input.CursorShape
+	buttons  int                // the mouse buttons held, as PointerEvent.buttons' bits
 	fingers  input.TouchPointer // a phone's or a tablet's fingers, as the pointer and as touches
 	// changed is called after every event, so the loop can schedule a frame.
 	changed func()
@@ -114,6 +115,21 @@ func (canvas *Canvas) pointerMoved(event js.Value) {
 		return
 	}
 	canvas.state.Feed().MoveCursor(event.Get("offsetX").Float(), event.Get("offsetY").Float())
+	if canvas.buttons != 0 { // only a press on the canvas starts a drag: not one from elsewhere
+		canvas.followButtons(event.Get("buttons").Int())
+	}
+}
+
+// followButtons presses and releases the mouse buttons whose bits (PointerEvent.buttons) changed. Pointer Events send
+// pointerdown only for the first button down and pointerup only for the last one up: a button
+// pressed or let go while another is held arrives as a pointermove, seen only in event.buttons.
+func (canvas *Canvas) followButtons(held int) {
+	for _, each := range mouseButtonBits {
+		if held&each.bit != canvas.buttons&each.bit {
+			canvas.state.Feed().SetButton(each.button, held&each.bit != 0)
+		}
+	}
+	canvas.buttons = held
 }
 
 func (canvas *Canvas) pointerPressed(event js.Value) {
@@ -128,9 +144,7 @@ func (canvas *Canvas) pointerPressed(event js.Value) {
 		return
 	}
 	canvas.pointerMoved(event)
-	if button, known := mouseButtonFrom(event.Get("button").Int()); known {
-		canvas.state.Feed().SetButton(button, true)
-	}
+	canvas.followButtons(event.Get("buttons").Int())
 }
 
 func (canvas *Canvas) pointerReleased(event js.Value) {
@@ -140,9 +154,7 @@ func (canvas *Canvas) pointerReleased(event js.Value) {
 		return
 	}
 	canvas.pointerMoved(event)
-	if button, known := mouseButtonFrom(event.Get("button").Int()); known {
-		canvas.state.Feed().SetButton(button, false)
-	}
+	canvas.followButtons(event.Get("buttons").Int())
 }
 
 // pointerCancelled lets everything go when the browser takes a gesture over.
@@ -151,7 +163,7 @@ func (canvas *Canvas) pointerCancelled(event js.Value) {
 		canvas.fingers.Cancel(canvas.state)
 		return
 	}
-	canvas.pointerReleased(event)
+	canvas.followButtons(0)
 }
 
 func (canvas *Canvas) wheelTurned(event js.Value) {
@@ -203,6 +215,7 @@ func (canvas *Canvas) keyReleased(event js.Value) {
 // count as a second finger and never become the pointer.
 func (canvas *Canvas) lostFocus() {
 	canvas.state.Feed().ReleaseEverything()
+	canvas.buttons = 0 // released above
 	canvas.fingers.Cancel(canvas.state)
 }
 

@@ -46,12 +46,3 @@ func TestTheWheelScrollsInLinesUpPositive(test *testing.T) {
 		test.Errorf("three lines up = %v, want 3", lines)
 	}
 }
-
-func TestTheMouseButtonsPressAndRelease(test *testing.T) {
-	if button, known := mouseButtonFrom(2); !known || button != input.MouseRight {
-		test.Errorf("button 2 = %v, %v; want the right button", button, known)
-	}
-	if _, known := mouseButtonFrom(4); known {
-		test.Error("button 4 should be unknown")
-	}
-}

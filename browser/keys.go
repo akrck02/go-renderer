@@ -52,18 +52,12 @@ func typedCharacter(key string, shortcut bool) (rune, bool) {
 	return character, character >= ' '
 }
 
-// mouseButtonFrom maps PointerEvent.button (0 main, 1 middle, 2 secondary) to an input button.
-func mouseButtonFrom(button int) (input.MouseButton, bool) {
-	switch button {
-	case 0:
-		return input.MouseLeft, true
-	case 1:
-		return input.MouseMiddle, true
-	case 2:
-		return input.MouseRight, true
-	}
-	return 0, false
-}
+// mouseButtonBits are the bits of PointerEvent.buttons (1 main, 2 secondary, 4 middle) for the
+// input's buttons.
+var mouseButtonBits = [...]struct {
+	bit    int
+	button input.MouseButton
+}{{1, input.MouseLeft}, {2, input.MouseRight}, {4, input.MouseMiddle}}
 
 // wheelLines turns a WheelEvent's delta into lines scrolled, the unit GLFW reports, with up
 // positive as there. deltaMode 0 counts pixels (about 100 for a notch of a mouse wheel), 1 lines,

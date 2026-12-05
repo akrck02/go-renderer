@@ -26,7 +26,6 @@ func mouseEvent(button, buttons int) js.Value {
 // from pointerdown and pointerup, a left drag with a right click in it leaves the left button held
 // for good, and the right never pressed.
 func TestAButtonPressedWhileAnotherIsHeldIsFollowed(test *testing.T) {
-	test.Skip("hunter: a left drag with a right click in it leaves the left button held for good in the browser; the right is never pressed (severity 2, pre-existing)")
 	element := fakePage(test)
 	element.Set("focus", js.FuncOf(func(js.Value, []js.Value) any { return nil }))
 	state := input.NewState()
@@ -41,5 +40,17 @@ func TestAButtonPressedWhileAnotherIsHeldIsFollowed(test *testing.T) {
 	}
 	if state.Button(input.MouseLeft) || state.Button(input.MouseRight) {
 		test.Errorf("with every button let go, left held %v, right held %v", state.Button(input.MouseLeft), state.Button(input.MouseRight))
+	}
+}
+
+// A drag that began outside the canvas and crosses it presses nothing: only a press on the canvas
+// starts one, so the program sees no click it never got.
+func TestADragFromOutsideTheCanvasPressesNothing(test *testing.T) {
+	element := fakePage(test)
+	state := input.NewState()
+	canvas := &Canvas{element: element, state: state}
+	canvas.pointerMoved(mouseEvent(-1, 1)) // the left button, held since before the canvas
+	if state.Button(input.MouseLeft) {
+		test.Error("a drag from outside the canvas pressed the left button")
 	}
 }
