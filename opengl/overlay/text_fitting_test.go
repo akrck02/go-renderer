@@ -82,3 +82,39 @@ func TestAWordLongerThanItsBoxEndsInAnEllipsisThatFits(test *testing.T) {
 		test.Fatalf("%q does not end in an ellipsis within %d pixels", string(fitted), box)
 	}
 }
+
+// A family emoji (people joined by zero-width joiners) is kept whole or left out, never cut at
+// a joiner.
+func TestFittingATextKeepsAJoinedEmojiWhole(test *testing.T) {
+	painter := newTestPainter(test)
+	family := "👩‍👩‍👧"
+	for _, box := range []int{30, 60, 70, 120} {
+		fitted := string(painter.fonts.fitText(strings.Repeat(family, 3), textFace, 13, box))
+		kept := strings.TrimSuffix(fitted, "…")
+		if strings.ReplaceAll(kept, family, "") != "" {
+			test.Errorf("in %d pixels: %q cuts a family", box, fitted)
+		}
+	}
+}
+
+// A cut never leaves an accent written apart without its letter, nor a letter without its accent.
+func TestFittingATextKeepsALetterWithItsAccent(test *testing.T) {
+	painter := newTestPainter(test)
+	text := strings.Repeat("é", 30)
+	for box := 20; box <= 80; box += 3 {
+		fitted := painter.fonts.fitText(text, textFace, 13, box)
+		kept := fitted[:len(fitted)-1]
+		if len(kept)%2 != 0 {
+			test.Errorf("in %d pixels the cut left %q", box, string(fitted))
+		}
+	}
+}
+
+// Fitting a long text allocates only its copy as runes.
+func TestFittingALongTextAllocatesOnlyItsCopy(test *testing.T) {
+	painter := newTestPainter(test)
+	text := strings.Repeat("abcdefghij ", 100)
+	if allocations := testing.AllocsPerRun(10, func() { painter.fonts.fitText(text, textFace, 13, 420) }); allocations > 1 {
+		test.Fatalf("fitting a long text allocated %v times", allocations)
+	}
+}
