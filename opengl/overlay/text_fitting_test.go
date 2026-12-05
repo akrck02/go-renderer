@@ -12,7 +12,6 @@ import (
 // with the accent above it, as wide as the letter written whole: the Go fonts' combining acute is
 // a spacing glyph, so it must be joined to its letter before it is drawn.
 func TestADecomposedAccentIsAsWideAsTheLetterWrittenWhole(test *testing.T) {
-	test.Skip("hunter: a combining mark is drawn as a glyph of its own: in the Go fonts U+0301 has an advance, so \"cafe\\u0301\" (decomposed, as macOS file names are) shows \"cafe\" and an accent standing beside it, wider than \"café\" (severity 2)")
 	painter := newTestPainter(test)
 	whole := painter.fonts.textWidth([]rune("café"), textFace, 13)
 	decomposed := painter.fonts.textWidth([]rune("café"), textFace, 13)
@@ -21,9 +20,24 @@ func TestADecomposedAccentIsAsWideAsTheLetterWrittenWhole(test *testing.T) {
 	}
 }
 
+// The accent written apart is drawn over its letter, not beside it.
+func TestADecomposedAccentIsDrawnOverItsLetter(test *testing.T) {
+	painter := newTestPainter(test)
+	list := &draw2d.List{}
+	list.Text("e\u0301", 10, 20, 13, draw2d.Regular, white)
+	quads := paintFrame(painter, list)
+	if len(quads) != 2 {
+		test.Fatalf("\"e\" and its accent drew %d quads, want 2", len(quads))
+	}
+	letter, accent := quads[0].Screen, quads[1].Screen
+	const slack = 1 // pixels: the accent's ink is rounded to whole pixels on its own
+	if accent[0] < letter[0]-slack || accent[2] > letter[2]+slack {
+		test.Fatalf("the accent spans %v..%v, outside its letter's %v..%v", accent[0], accent[2], letter[0], letter[2])
+	}
+}
+
 // A text cut to fit keeps a flag whole or leaves it out: half a flag is a lone letter.
 func TestFittingATextNeverCutsAFlagInHalf(test *testing.T) {
-	test.Skip("hunter: fitText cuts between any two runes, so a flag (two regional indicators) can be cut in half: seven flags in 30 pixels give a lone regional indicator and an ellipsis (severity 1)")
 	painter := newTestPainter(test)
 	flags := strings.Repeat("\U0001F1EA\U0001F1F8", 7)
 	fitted := painter.fonts.fitText(flags, textFace, 13, 30)
@@ -35,7 +49,6 @@ func TestFittingATextNeverCutsAFlagInHalf(test *testing.T) {
 // A long notice (an error that quotes a path, a pasted paragraph) is cut to fit every frame: the
 // cut must cost a frame about what a short notice does, not a measure of every shorter text.
 func TestALongNoticeIsCutWithoutAGarbageOfShorterCopies(test *testing.T) {
-	test.Skip("hunter: fitText tries every shorter length, from the longest, measuring and allocating a copy each time, every frame: a notice of 1 100 characters costs about 100 ms and 4 MB of garbage a frame, against 8 µs for a short one (severity 2)")
 	painter := newTestPainter(test)
 	long := &scene.Overlay{Notices: []scene.Notice{{Text: strings.Repeat("abcdefghij ", 100)}}}
 	frame := Frame{Width: 800, Height: 600, Scale: 1}

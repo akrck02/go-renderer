@@ -7,6 +7,7 @@ import (
 	"math"
 	"strconv"
 	"sync"
+	"unicode"
 
 	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/opengl/overlay/lucide"
@@ -247,6 +248,7 @@ type lineCharacter struct {
 	character rune
 	kerning   float32
 	visible   bool // false for a character that draws nothing, as a variation selector
+	mark      bool // a combining mark (an accent written apart): no width, drawn over the letter before
 }
 
 // characterAt is what text[index] draws after the letter previous (noLetter for none). Measuring
@@ -255,6 +257,12 @@ func (loaded *fonts) characterAt(text []rune, index int, name faceName, size int
 	character := text[index]
 	if invisible(character) {
 		return lineCharacter{}
+	}
+	if isMark(character) {
+		if !loaded.hasGlyph(name, size, character) {
+			return lineCharacter{} // a question mark over a letter would hide it
+		}
+		return lineCharacter{character: character, visible: true, mark: true}
 	}
 	if emoji, coloured := loaded.colourFor(name, size, character, askedAsEmoji(text, index)); coloured {
 		return lineCharacter{emoji: emoji, visible: true}
@@ -278,17 +286,31 @@ func (loaded *fonts) lineWidth(text []rune, name faceName, size int) float32 {
 	width, previous := float32(0), noLetter
 	for index := range text {
 		drawn := loaded.characterAt(text, index, name, size, previous)
-		if !drawn.visible {
-			continue
-		}
-		previous = drawn.letter()
-		if drawn.emoji != nil {
-			width += drawn.emoji.advance
-			continue
-		}
-		width += drawn.kerning + loaded.advance(name, size, drawn.character)
+		width += loaded.widthOf(drawn, name, size)
+		previous = drawn.letterAfter(previous)
 	}
 	return width
+}
+
+// widthOf is how far a character drawn in a line moves the pen: nothing for a mark or a character
+// that draws nothing.
+func (loaded *fonts) widthOf(drawn lineCharacter, name faceName, size int) float32 {
+	switch {
+	case !drawn.visible || drawn.mark:
+		return 0
+	case drawn.emoji != nil:
+		return drawn.emoji.advance
+	}
+	return drawn.kerning + loaded.advance(name, size, drawn.character)
+}
+
+// letterAfter is what the next character kerns against, previous being what this one did: a mark
+// or a character that draws nothing leaves the letter before it.
+func (drawn lineCharacter) letterAfter(previous rune) rune {
+	if !drawn.visible || drawn.mark {
+		return previous
+	}
+	return drawn.letter()
 }
 
 // advance is how far a character moves the pen, in pixels, in the face that draws it.
@@ -315,19 +337,84 @@ func (loaded *fonts) textWidth(text []rune, name faceName, size int) int {
 	return int(math.Ceil(float64(loaded.lineWidth(text, name, size))))
 }
 
-// fitText cuts a text so it fits a width, ending it with an ellipsis.
+// ellipsis ends a text cut to fit.
+const ellipsis = '…'
+
+// fitText cuts a text so it fits a width, ending it with an ellipsis. It walks the text once,
+// keeping a running width and the last place a cut with an ellipsis still fits; it cuts only
+// between grapheme clusters, so a flag, a letter and its accents or an emoji sequence stay whole.
+// A cut text ends in place, in the text's own copy: only the conversion to runes allocates.
 func (loaded *fonts) fitText(text string, name faceName, size, maximumWidth int) []rune {
 	characters := []rune(text)
-	if maximumWidth <= 0 || loaded.textWidth(characters, name, size) <= maximumWidth {
+	if maximumWidth <= 0 {
 		return characters
 	}
-	for length := len(characters) - 1; length > 0; length-- {
-		shortened := append(characters[:length:length], '…')
-		if loaded.textWidth(shortened, name, size) <= maximumWidth {
-			return shortened
+	width, previous := float32(0), noLetter
+	cut, regionalRun := 0, 0
+	for index := range characters {
+		if startsCluster(characters, index, regionalRun) && fits(width+loaded.ellipsisWidth(name, size, previous), maximumWidth) {
+			cut = index
+		}
+		regionalRun = regionalRunAfter(characters[index], regionalRun)
+		drawn := loaded.characterAt(characters, index, name, size, previous)
+		width += loaded.widthOf(drawn, name, size)
+		previous = drawn.letterAfter(previous)
+		if !fits(width, maximumWidth) {
+			characters[cut] = ellipsis // no later cut can fit: the width only grows
+			return characters[:cut+1]
 		}
 	}
-	return []rune{'…'}
+	return characters
+}
+
+// zeroWidthJoiner joins the emoji on either side of it into one (a family, a profession).
+const zeroWidthJoiner = 0x200d
+
+// The skin tones, which change the emoji before them.
+const (
+	firstSkinTone = 0x1F3FB
+	lastSkinTone  = 0x1F3FF
+)
+
+// startsCluster tells whether a text may be cut before text[index]: not inside a grapheme cluster,
+// as far as accents, joiners, skin tones, variation selectors and flags go. regionalRun is how many
+// regional indicators come right before it: a flag is two, so an odd run is half a flag.
+func startsCluster(text []rune, index, regionalRun int) bool {
+	if index == 0 {
+		return true
+	}
+	character := text[index]
+	if text[index-1] == zeroWidthJoiner || isMark(character) || invisible(character) ||
+		character >= firstSkinTone && character <= lastSkinTone {
+		return false
+	}
+	return !isRegionalIndicator(character) || regionalRun%2 == 0
+}
+
+// regionalRunAfter is how many regional indicators in a row end with character.
+func regionalRunAfter(character rune, regionalRun int) int {
+	if isRegionalIndicator(character) {
+		return regionalRun + 1
+	}
+	return 0
+}
+
+// isRegionalIndicator tells a letter of a flag: two of them name a country.
+func isRegionalIndicator(character rune) bool { return character >= 0x1F1E6 && character <= 0x1F1FF }
+
+// isMark tells a combining mark, which joins the letter before it (an accent written apart).
+func isMark(character rune) bool {
+	return unicode.In(character, unicode.Mn, unicode.Me)
+}
+
+// fits tells whether a width, rounded up to whole pixels as textWidth does, fits a maximum.
+func fits(width float32, maximumWidth int) bool {
+	return int(math.Ceil(float64(width))) <= maximumWidth
+}
+
+// ellipsisWidth is how much an ellipsis after the letter previous widens a line.
+func (loaded *fonts) ellipsisWidth(name faceName, size int, previous rune) float32 {
+	return loaded.kerning(name, size, previous, ellipsis) + loaded.advance(name, size, ellipsis)
 }
 
 // glyph returns the picture of a character in a face of the fonts, drawing it into the atlas the

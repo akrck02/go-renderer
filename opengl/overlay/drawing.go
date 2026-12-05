@@ -352,21 +352,37 @@ func (painter *Painter) paintText(command *draw2d.Command, scale float32) {
 func (painter *Painter) paintLine(text []rune, face faceName, size int, pen float32, baseline int, colour [4]float32) {
 	emojiColour := [4]float32{1, 1, 1, colour[3]}
 	previous := noLetter
+	var letterPen, letterAdvance float32 // where the last letter or emoji was drawn, for the marks over it
 	for index := range text {
 		drawn := painter.fonts.characterAt(text, index, face, size, previous)
-		if !drawn.visible {
-			continue
-		}
-		previous = drawn.letter()
-		if drawn.emoji != nil {
+		previous = drawn.letterAfter(previous)
+		switch {
+		case !drawn.visible:
+		case drawn.mark:
+			painter.paintMark(face, size, drawn.character, letterPen, letterAdvance, baseline, colour)
+		case drawn.emoji != nil:
 			painter.paintEmoji(drawn.emoji, int(math.Round(float64(pen))), baseline, emojiColour)
+			letterPen, letterAdvance = pen, drawn.emoji.advance
 			pen += drawn.emoji.advance
-			continue
+		default:
+			pen += drawn.kerning
+			entry := painter.paintGlyph(face, size, drawn.character, int(math.Round(float64(pen))), baseline, colour)
+			letterPen, letterAdvance = pen, entry.Advance
+			pen += entry.Advance
 		}
-		pen += drawn.kerning
-		entry := painter.paintGlyph(face, size, drawn.character, int(math.Round(float64(pen))), baseline, colour)
-		pen += entry.Advance
 	}
+}
+
+// paintMark draws a combining mark over the letter drawn at letterPen, letterAdvance wide. A mark
+// with an advance of its own (the Go fonts' accents are spacing glyphs) is centred over the letter;
+// one without is drawn at the letter's end, where its font places it itself, as fonts expect.
+func (painter *Painter) paintMark(face faceName, size int, mark rune, letterPen, letterAdvance float32, baseline int, colour [4]float32) {
+	markAdvance := painter.fonts.advance(face, size, mark)
+	pen := letterPen + letterAdvance
+	if markAdvance > 0 {
+		pen = letterPen + (letterAdvance-markAdvance)/2
+	}
+	painter.paintGlyph(face, size, mark, int(math.Round(float64(pen))), baseline, colour)
 }
 
 // paintEmoji draws an emoji's picture with its left edge and top placed from the pen on the

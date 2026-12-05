@@ -139,5 +139,5 @@ func askedAsEmoji(text []rune, index int) bool {
 // invisible characters steer how emoji and scripts join (a variation selector asking for the
 // emoji picture, a zero width joiner) and are not drawn themselves.
 func invisible(character rune) bool {
-	return character == 0x200d || unicode.Is(unicode.Variation_Selector, character)
+	return character == zeroWidthJoiner || unicode.Is(unicode.Variation_Selector, character)
 }
