@@ -86,3 +86,81 @@ func TestASceneWithoutShadowsIsDrawnIntoTheFramebufferItWasGiven(test *testing.T
 		test.Errorf("OpenGL error %#x after the frame", code)
 	}
 }
+
+// A caller may draw into one framebuffer while another is bound for reading (the window, to read
+// back from later). The scene remembers and restores both, but the overlay's frosted glass binds
+// its framebuffers for drawing and reading at once and ends on the draw one: after the frame the
+// caller reads from the framebuffer it drew into, not the one it bound for reading.
+func TestAFrostedPanelBlursTheFramebufferDrawnIntoWhenAnotherIsRead(test *testing.T) {
+	test.Skip("hunter: a frame with glass leaves the draw framebuffer bound for reading, not the caller's read one (severity 2)")
+	renderer := newTextureTestRenderer(test)
+	world, lens := twoTintedQuads()
+	world.Overlay.Drawing = &draw2d.List{}
+	world.Overlay.Drawing.Backdrop(draw2d.Rectangle{X: 32, Y: 32, Width: 192, Height: 64}, 0, 6)
+	renderer.Draw(world, lens, texturedWidth, texturedHeight, 0) // on the window: makes the glass's targets
+	gl.Viewport(0, 0, texturedWidth, texturedHeight)
+	gl.ClearColor(1, 0, 1, 1)
+	gl.Clear(gl.COLOR_BUFFER_BIT) // the window, magenta: what the glass must not show
+	framebuffer := offscreenTarget(test, texturedWidth, texturedHeight)
+	gl.BindFramebuffer(gl.READ_FRAMEBUFFER, 0)
+	renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
+	var read int32
+	gl.GetIntegerv(gl.READ_FRAMEBUFFER_BINDING, &read)
+	if read != 0 {
+		test.Errorf("framebuffer %d is bound for reading after the frame, wanted the caller's 0", read)
+	}
+	checkNoMagentaUnderTheGlass(test, framebuffer, "with the window read")
+}
+
+// The glass's targets are made on the first frame that has glass (and again when the size
+// changes). Making them binds framebuffer 0 (gles newTarget), and the frame is copied for the blur
+// after that: so that frame blurs the window, not the caller's framebuffer. Shadows or not, the
+// first frost of a frame drawn offscreen shows what is on the window.
+func TestTheFirstFrostedFrameBlursTheFramebufferItIsDrawnInto(test *testing.T) {
+	test.Skip("hunter: the first frame with glass, or after a resize, blurs framebuffer 0 instead of the caller's (severity 2)")
+	renderer := newTextureTestRenderer(test)
+	world, lens := twoTintedQuads()
+	world.Overlay.Drawing = &draw2d.List{}
+	world.Overlay.Drawing.Backdrop(draw2d.Rectangle{X: 32, Y: 32, Width: 192, Height: 64}, 0, 6)
+	gl.Viewport(0, 0, texturedWidth, texturedHeight)
+	gl.ClearColor(1, 0, 1, 1)
+	gl.Clear(gl.COLOR_BUFFER_BIT) // the window, magenta: what the glass must not show
+	framebuffer := offscreenTarget(test, texturedWidth, texturedHeight)
+	renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
+	checkNoMagentaUnderTheGlass(test, framebuffer, "the first frame")
+}
+
+// Once the glass's targets exist, a frame drawn offscreen blurs its own framebuffer, and leaves
+// it bound for drawing and reading.
+func TestALaterFrostedFrameBlursTheFramebufferItIsDrawnInto(test *testing.T) {
+	renderer := newTextureTestRenderer(test)
+	renderer.Shadows.Enabled = true
+	world, lens := twoTintedQuads()
+	world.Overlay.Drawing = &draw2d.List{}
+	world.Overlay.Drawing.Backdrop(draw2d.Rectangle{X: 32, Y: 32, Width: 192, Height: 64}, 0, 6)
+	renderer.Draw(world, lens, texturedWidth, texturedHeight, 0) // on the window: makes the targets
+	gl.ClearColor(1, 0, 1, 1)
+	gl.Clear(gl.COLOR_BUFFER_BIT)
+	framebuffer := offscreenTarget(test, texturedWidth, texturedHeight)
+	renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
+	var drawn, read int32
+	gl.GetIntegerv(gl.DRAW_FRAMEBUFFER_BINDING, &drawn)
+	gl.GetIntegerv(gl.READ_FRAMEBUFFER_BINDING, &read)
+	if uint32(drawn) != framebuffer || uint32(read) != framebuffer {
+		test.Errorf("after the frame %d is drawn into and %d read; want the caller's %d for both", drawn, read, framebuffer)
+	}
+	checkNoMagentaUnderTheGlass(test, framebuffer, "a later frame")
+	if code := gl.GetError(); code != gl.NO_ERROR {
+		test.Errorf("OpenGL error %#x after the frame", code)
+	}
+}
+
+// checkNoMagentaUnderTheGlass reads the middle of the glass in a framebuffer: the window's
+// magenta there means the blur copied the window.
+func checkNoMagentaUnderTheGlass(test *testing.T, framebuffer uint32, frame string) {
+	test.Helper()
+	gl.BindFramebuffer(gl.READ_FRAMEBUFFER, framebuffer)
+	if under := pixelFromTop(texturedWidth/2, 64, texturedHeight); under[0] > 200 && under[2] > 200 && under[1] < 100 {
+		test.Errorf("%s: the glass shows %v, the window's magenta", frame, under)
+	}
+}

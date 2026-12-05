@@ -38,7 +38,7 @@ func fakePage(test *testing.T) js.Value {
 		globalThis.mediaQueries = [];
 		globalThis.matchMedia = (query) => {
 			const list = {query, handlers: [], addEventListener(type, handle) { this.handlers.push(handle); },
-				removeEventListener() {}, addListener(handle) { this.handlers.push(handle); }, removeListener() {}};
+				removeEventListener(type, handle) { this.handlers = this.handlers.filter((h) => h !== handle); }, addListener(handle) { this.handlers.push(handle); }, removeListener() {}};
 			mediaQueries.push(list);
 			return list;
 		};
