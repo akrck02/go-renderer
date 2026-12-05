@@ -92,3 +92,21 @@ func islandWithoutGround() (*scene.Scene, *scene.Node) {
 	})
 	return world, house
 }
+
+// BenchmarkPlanningAFrameWhereACasterComesAndGoes measures the island with nothing marked as
+// ground and a small caster ahead of all the others, its forest among them, hidden and shown
+// again in turn every frame: one caster leaves the seabed map's list, or comes back to it.
+func BenchmarkPlanningAFrameWhereACasterComesAndGoes(benchmark *testing.B) {
+	world, _ := islandWithoutGround()
+	comer := &scene.Node{Transform: graphics.Translate(graphics.Vector{10, 0, 10, 0}), Mesh: litTriangle()}
+	world.Nodes = append([]*scene.Node{comer}, world.Nodes...)
+	camera := camera.Lens{Position: graphics.Vector{0, 60, 220, 1}, Target: graphics.Vector{0, 0, 0, 1},
+		Up: graphics.Vector{0, 1, 0, 0}, Near: 0.5, Far: 2000}
+	planner := NewPlanner(MergingStore{})
+	planner.Plan(world, camera, benchmarkWidth, benchmarkHeight, DefaultShadowSettings())
+	benchmark.ReportAllocs()
+	for benchmark.Loop() {
+		comer.Hidden = !comer.Hidden
+		planner.Plan(world, camera, benchmarkWidth, benchmarkHeight, DefaultShadowSettings())
+	}
+}

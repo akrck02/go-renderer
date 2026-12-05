@@ -28,6 +28,7 @@ type SeabedPlan struct {
 // scene has other casters, so the scene itself need not be kept.
 type seabedPlanner struct {
 	fitted         []fittedCaster // the casters the map was fitted to, at their versions
+	earlier        []fittedCaster // while refit rebuilds fitted, the casters it held from the first change on
 	plan           SeabedPlan
 	ground, opaque []Command
 }
@@ -93,6 +94,7 @@ func (seabed *seabedPlanner) casters(commands []Command) []Command {
 // still Dirty counts as the version its ClearDirty, after the plan, gives it: that frame's map
 // already holds the change. A node's transform carries no mark, so the world matrix itself is kept.
 type fittedCaster struct {
+	node                          *scene.Node // which caster it is, wherever it is in the list
 	mesh                          *scene.Mesh
 	instances                     *scene.Instances
 	meshVersion, instancesVersion uint64
@@ -103,7 +105,7 @@ type fittedCaster struct {
 // fittedFor is a command as the seabed map compares it, its box not measured yet.
 func fittedFor(command Command) fittedCaster {
 	mesh, instances := command.Node.Mesh, command.Node.Instances
-	caster := fittedCaster{mesh: mesh, instances: instances, meshVersion: mesh.Version(), world: command.World}
+	caster := fittedCaster{node: command.Node, mesh: mesh, instances: instances, meshVersion: mesh.Version(), world: command.World}
 	if mesh.Dirty {
 		caster.meshVersion++
 	}
@@ -136,27 +138,33 @@ func (caster *fittedCaster) holds(command Command) bool {
 }
 
 // refit keeps the casters the map is fitted to, in the seabed's own list, and tells whether any
-// came, went, moved or changed; when one did, it returns the box that holds them all. A caster that still
-// holds its place in the list keeps its box; only the others are measured again, which for a
-// forest means every one of its instances. The union of the boxes is the box a full fit gives: a
-// minimum and a maximum do not depend on the order.
+// came, went, moved or changed; when one did, it returns the box that holds them all. A caster
+// that still holds its place keeps its box, and one that moved or changed there is measured
+// again, a forest instance by instance. From the first place a caster came or went, each is
+// looked for by its node among the next few of the list before, so one added or taken out ahead
+// of a forest does not measure the forest again. The union of the boxes is the box a full fit
+// gives: a minimum and a maximum do not depend on the order.
 func (seabed *seabedPlanner) refit(casters []Command, boxes *meshBoxes) (bounds box, changed bool) {
-	fitted := seabed.fitted
-	changed = len(casters) != len(fitted)
-	for index, command := range casters {
-		if index < len(fitted) && fitted[index].holds(command) {
-			continue
-		}
-		caster := fittedFor(command)
-		caster.bounds, changed = casterBounds(command, boxes), true
-		if index < len(fitted) {
-			fitted[index] = caster
-		} else {
-			fitted = append(fitted, caster)
+	fitted, kept := seabed.fitted, 0
+	for ; kept < len(casters) && kept < len(fitted) && fitted[kept].node == casters[kept].Node; kept++ {
+		if !fitted[kept].holds(casters[kept]) {
+			fitted[kept], changed = measuredCaster(casters[kept], boxes), true
 		}
 	}
-	clearTail(fitted[:len(casters)], len(fitted))
-	seabed.fitted = fitted[:len(casters)]
+	if kept < len(casters) || kept < len(fitted) {
+		seabed.earlier = append(seabed.earlier[:0], fitted[kept:]...)
+		fitted, next := fitted[:kept], 0
+		for _, command := range casters[kept:] {
+			caster, found := seabed.takeEarlier(command, &next)
+			if !found {
+				caster = measuredCaster(command, boxes)
+			}
+			fitted = append(fitted, caster)
+		}
+		clearTail(fitted, kept+len(seabed.earlier))
+		clear(seabed.earlier) // it must not keep casters taken out of the scene
+		seabed.fitted, changed = fitted, true
+	}
 	bounds = emptyBox()
 	if !changed {
 		return bounds, false // the map keeps the region it was fitted to
@@ -165,6 +173,31 @@ func (seabed *seabedPlanner) refit(casters []Command, boxes *meshBoxes) (bounds 
 		bounds.merge(seabed.fitted[index].bounds)
 	}
 	return bounds, true
+}
+
+// measuredCaster is a command as the seabed map keeps it, its box measured.
+func measuredCaster(command Command, boxes *meshBoxes) fittedCaster {
+	caster := fittedFor(command)
+	caster.bounds = casterBounds(command, boxes)
+	return caster
+}
+
+// lookAhead is how many casters of the list before refit looks through for one: as many as may be
+// added or taken out together ahead of it while it keeps its box.
+const lookAhead = 8
+
+// takeEarlier finds a command's caster among the next casters of the list before, by its node,
+// from next on, and moves next past it: found when it still holds, so its box is kept.
+func (seabed *seabedPlanner) takeEarlier(command Command, next *int) (fittedCaster, bool) {
+	last := min(len(seabed.earlier), *next+lookAhead)
+	for index := *next; index < last; index++ {
+		if seabed.earlier[index].node != command.Node {
+			continue
+		}
+		*next = index + 1
+		return seabed.earlier[index], seabed.earlier[index].holds(command)
+	}
+	return fittedCaster{}, false
 }
 
 // casterBounds returns the world box of one command's mesh: of every instance, when it has them.

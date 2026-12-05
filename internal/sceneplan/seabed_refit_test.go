@@ -3,6 +3,7 @@ package sceneplan
 import (
 	"math"
 	"math/rand"
+	"slices"
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -14,8 +15,8 @@ func placedTriangle(x, z float32) *scene.Node {
 	return &scene.Node{Transform: graphics.Translate(graphics.Vector{x, 0, z, 0}), Mesh: litTriangle()}
 }
 
-// changeAtRandom changes the scene as a program might between two frames: moves a node, adds or
-// takes out one, moves an instance, or stretches a mesh.
+// changeAtRandom changes the scene as a program might between two frames: moves a node, adds one
+// anywhere or takes one out, moves an instance, or stretches a mesh.
 func changeAtRandom(random *rand.Rand, world *scene.Scene, forest *scene.Node) {
 	const reach = 100
 	place := func() float32 { return random.Float32()*2*reach - reach }
@@ -25,7 +26,7 @@ func changeAtRandom(random *rand.Rand, world *scene.Scene, forest *scene.Node) {
 		node := nodes[random.Intn(len(nodes))]
 		node.Transform = graphics.Translate(graphics.Vector{place(), place() / 10, place(), 0})
 	case 1:
-		world.Nodes = append(nodes, placedTriangle(place(), place()))
+		world.Nodes = slices.Insert(nodes, random.Intn(len(nodes)+1), placedTriangle(place(), place()))
 	case 2:
 		if index := random.Intn(len(nodes)); nodes[index] != forest && len(nodes) > 2 {
 			world.Nodes = append(nodes[:index:index], nodes[index+1:]...)
