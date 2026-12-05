@@ -3,6 +3,7 @@ package overlay
 import (
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/scene"
@@ -116,5 +117,20 @@ func TestFittingALongTextAllocatesOnlyItsCopy(test *testing.T) {
 	text := strings.Repeat("abcdefghij ", 100)
 	if allocations := testing.AllocsPerRun(10, func() { painter.fonts.fitText(text, textFace, 13, 420) }); allocations > 1 {
 		test.Fatalf("fitting a long text allocated %v times", allocations)
+	}
+}
+
+// isMark and invisible skip Unicode's tables below a first code point; no mark, variation selector
+// or joiner may lie below it, or it would be drawn as a letter of its own.
+func TestNoMarkOrInvisibleCharacterLiesBeforeTheFastPaths(test *testing.T) {
+	for character := rune(0); character < firstCombiningMark; character++ {
+		if unicode.In(character, unicode.Mn, unicode.Me) {
+			test.Fatalf("U+%04X is a combining mark before firstCombiningMark", character)
+		}
+	}
+	for character := rune(0); character < firstVariationSelector; character++ {
+		if character == zeroWidthJoiner || unicode.Is(unicode.Variation_Selector, character) {
+			test.Fatalf("U+%04X draws nothing, before firstVariationSelector", character)
+		}
 	}
 }

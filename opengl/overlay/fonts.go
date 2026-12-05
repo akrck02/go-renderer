@@ -402,9 +402,14 @@ func regionalRunAfter(character rune, regionalRun int) int {
 // isRegionalIndicator tells a letter of a flag: two of them name a country.
 func isRegionalIndicator(character rune) bool { return character >= 0x1F1E6 && character <= 0x1F1FF }
 
+// firstCombiningMark is the lowest code point of a combining mark (U+0300, the combining grave
+// accent): every character before it, which is most of what an interface writes, is told without
+// searching Unicode's tables.
+const firstCombiningMark = 0x0300
+
 // isMark tells a combining mark, which joins the letter before it (an accent written apart).
 func isMark(character rune) bool {
-	return unicode.In(character, unicode.Mn, unicode.Me)
+	return character >= firstCombiningMark && unicode.In(character, unicode.Mn, unicode.Me)
 }
 
 // fits tells whether a width, rounded up to whole pixels as textWidth does, fits a maximum.

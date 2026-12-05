@@ -139,5 +139,11 @@ func askedAsEmoji(text []rune, index int) bool {
 // invisible characters steer how emoji and scripts join (a variation selector asking for the
 // emoji picture, a zero width joiner) and are not drawn themselves.
 func invisible(character rune) bool {
-	return character == zeroWidthJoiner || unicode.Is(unicode.Variation_Selector, character)
+	return character >= firstVariationSelector &&
+		(character == zeroWidthJoiner || unicode.Is(unicode.Variation_Selector, character))
 }
+
+// firstVariationSelector is the lowest code point of a variation selector (U+180B, Mongolian's
+// first); the zero width joiner comes after it. Every character before it is visible, and is told
+// without searching Unicode's tables.
+const firstVariationSelector = 0x180B

@@ -355,21 +355,24 @@ func (painter *Painter) paintLine(text []rune, face faceName, size int, pen floa
 	var letterPen, letterAdvance float32 // where the last letter or emoji was drawn, for the marks over it
 	for index := range text {
 		drawn := painter.fonts.characterAt(text, index, face, size, previous)
-		previous = drawn.letterAfter(previous)
-		switch {
-		case !drawn.visible:
-		case drawn.mark:
+		if !drawn.visible {
+			continue
+		}
+		if drawn.mark { // over the letter before, which the next one still kerns against
 			painter.paintMark(face, size, drawn.character, letterPen, letterAdvance, baseline, colour)
-		case drawn.emoji != nil:
+			continue
+		}
+		previous = drawn.letter()
+		if drawn.emoji != nil {
 			painter.paintEmoji(drawn.emoji, int(math.Round(float64(pen))), baseline, emojiColour)
 			letterPen, letterAdvance = pen, drawn.emoji.advance
 			pen += drawn.emoji.advance
-		default:
-			pen += drawn.kerning
-			entry := painter.paintGlyph(face, size, drawn.character, int(math.Round(float64(pen))), baseline, colour)
-			letterPen, letterAdvance = pen, entry.Advance
-			pen += entry.Advance
+			continue
 		}
+		pen += drawn.kerning
+		advance := painter.paintGlyph(face, size, drawn.character, int(math.Round(float64(pen))), baseline, colour).Advance
+		letterPen, letterAdvance = pen, advance
+		pen += advance
 	}
 }
 
