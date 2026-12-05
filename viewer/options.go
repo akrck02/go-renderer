@@ -36,7 +36,8 @@ type Start struct {
 	// LookAt is the point (x, z) the view starts centred on, and where walking starts; nil is the
 	// scene's centre.
 	LookAt *[2]float32
-	// Zoom is the starting orbit distance (or map span) as a fraction of the default; 0 is 1.
+	// Zoom is the starting orbit distance (or map span) as a fraction of the default; 0, less or
+	// NaN is 1.
 	Zoom float64
 	// SunElevationDegrees and SunAzimuthDegrees (clockwise from north) place the sun; NaN keeps
 	// the scene's.
@@ -99,13 +100,15 @@ func DefaultOptions() Options {
 // flags.PrintDefaults lists them for a usage message.
 func (options *Options) RegisterFlags(flags *flag.FlagSet) {
 	defaults := DefaultOptions()
-	flags.IntVar(&options.Width, "width", defaults.Width, "window width")
-	flags.IntVar(&options.Height, "height", defaults.Height, "window height")
+	options.Width, options.Height = defaults.Width, defaults.Height
+	flags.Var(positiveFlag{&options.Width}, "width", "window width")
+	flags.Var(positiveFlag{&options.Height}, "height", "window height")
 	flags.Var(&options.Backend, "backend", "what draws the scene: automatic, metal or opengl")
 	options.Start.registerFlags(flags, defaults.Start)
 	options.Rendering.registerFlags(flags, defaults.Rendering)
 	flags.StringVar(&options.Measure.CapturePath, "capture", "", "render one frame to this PNG and exit")
-	flags.IntVar(&options.Measure.BenchmarkFrames, "benchmark", 0, "measure this many frames, print CPU and GPU times per pass and exit")
+	options.Measure.BenchmarkFrames = 0
+	flags.Var(positiveFlag{&options.Measure.BenchmarkFrames}, "benchmark", "measure this many frames, print CPU and GPU times per pass and exit")
 }
 
 func (start *Start) registerFlags(flags *flag.FlagSet, defaults Start) {
@@ -156,6 +159,28 @@ func (value pointFlag) Set(text string) error {
 		point[index] = float32(number)
 	}
 	*value.point = &point
+	return nil
+}
+
+// positiveFlag reads a whole number above 0 from the command line: a window side or a count of
+// frames, where 0 or less would be a window GLFW cannot open or a benchmark that never starts.
+type positiveFlag struct {
+	value *int
+}
+
+func (number positiveFlag) String() string {
+	if number.value == nil {
+		return "0"
+	}
+	return strconv.Itoa(*number.value)
+}
+
+func (number positiveFlag) Set(text string) error {
+	value, err := strconv.Atoi(text)
+	if err != nil || value <= 0 {
+		return failure.Wrap(NotPositive, strconv.Quote(text), nil)
+	}
+	*number.value = value
 	return nil
 }
 

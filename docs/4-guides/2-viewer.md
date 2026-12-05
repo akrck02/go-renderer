@@ -133,27 +133,29 @@ lifted while a map is shown.
 | `-night` | Start at night |
 | `-sun-elevation D` | Place the sun this many degrees above the horizon (negative is below it: night) |
 | `-sun-azimuth D` | Place the sun this many degrees clockwise from north |
-| `-zoom F` | Initial orbit distance as a fraction of the default (0.1 = ten times closer) |
+| `-zoom F` | Initial orbit distance as a fraction of the default (0.1 = ten times closer; 0, less or NaN keep the default) |
 | `-look-at x,z` | Start centred on this point, in scene units; with `-walk`, start walking there |
 | `-heading D` | With `-walk`, start facing this way: degrees clockwise from north (−z) |
 | `-pitch D` | With `-walk`, start looking up this many degrees (negative = down) |
 | `-eye-height H` | With `-walk`, eye height in scene units (0 = a share of the scene size) |
 | `-walk-speed S` | Walking speed in scene units per second (0 = a share of the scene size); `[` `]` then change it within a range around it, so a small scene in large units (a plant in kilometres) walks at a person's pace |
 | `-no-shadows` | Start without sun shadows |
-| `-width W` | Window width, in pixels |
-| `-height H` | Window height, in pixels |
+| `-width W` | Window width, in pixels, above 0 |
+| `-height H` | Window height, in pixels, above 0 |
 | `-capture frame.png` | Render one frame to a PNG with a hidden window, and exit (the [overlay](3-overlay.md) included) |
-| `-benchmark N` | Measure N frames, print CPU and GPU times per pass, draw calls and triangles, and exit |
+| `-benchmark N` | Measure N frames (N above 0), print CPU and GPU times per pass, draw calls and triangles, and exit |
 | `-no-vsync` | Do not wait for the display; the window title shows the real frames per second |
-| `-cpu-profile file` | Write a CPU profile of the session for `go tool pprof` |
+| `-cpu-profile file` | Write a CPU profile of the session for `go tool pprof`; Ctrl-C ends the session with 130 and still writes it |
 | `-continuous` | Draw every frame, so the water, clouds and plants in the wind keep moving while nothing else happens |
 | `-backend B` | What draws: `automatic` (Metal on macOS, OpenGL elsewhere), `metal` or `opengl` |
 | `-sample S` | Open a built-in scene instead of a file: `island` (package `scene/sample`) or `night`, the island at night |
 | `-time S` | Draw every frame as if S seconds had passed: water and clouds stand still, so captures can be compared |
 
 `go run ./cmd/visor -h` lists the options and exits with 0. The visor exits with 2 when the scene
-could not be opened (an unknown option, no file or sample named, an unknown sample, a file that
-fails to load) and with 1 when the session itself, or its CPU profile, fails.
+could not be opened (an unknown option, a width, height or benchmark of 0 or less, no file or
+sample named, an unknown sample, a file that fails to load) and with 1 when the session itself, or
+its CPU profile, fails. Each failure is printed with its code (`viewer.not-positive`,
+`visor.unknown-sample`, `visor.profile-not-started`, `loaders.…`), to search for.
 
 Other programs reuse these options: `viewer.Options.RegisterFlags` adds them to any flag set, as
 Go Simulator's live simulator does.

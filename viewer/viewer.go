@@ -150,8 +150,10 @@ func runOpenGL(session *viewer, app *window.Application) error {
 	return (&opengl.Window{}).Run(app)
 }
 
+// zoomOrOne is the zoom, or 1 for a zoom that is not a number above 0: written as !(zoom > 0) so
+// that NaN, for which every comparison is false, is taken as no zoom too.
 func zoomOrOne(zoom float64) float64 {
-	if zoom <= 0 {
+	if !(zoom > 0) {
 		return 1
 	}
 	return zoom

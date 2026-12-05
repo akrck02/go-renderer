@@ -12,9 +12,13 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
 	"runtime/pprof"
+	"strconv"
+	"sync"
 	"time"
 
+	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/loaders"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
@@ -26,10 +30,12 @@ func main() {
 }
 
 // Exit codes: failed is a session (or its CPU profile) that failed; usageFailed is a scene that
-// could not be opened: bad flags, no scene named, an unknown sample, or a file that does not load.
+// could not be opened: bad flags, no scene named, an unknown sample, or a file that does not load;
+// interrupted is a profiled session ended with Ctrl-C, 128 plus SIGINT's number, as shells say it.
 const (
 	failed      = 1
 	usageFailed = 2
+	interrupted = 130
 )
 
 // run reads the command line's arguments, opens the scene and explores it, and gives the exit
@@ -86,7 +92,7 @@ func openScene(sampleName string, arguments []string) (*scene.Scene, string, err
 	case sampleName == "night":
 		return sample.Night(), "island at night", nil
 	case sampleName != "":
-		return nil, "", fmt.Errorf("unknown sample %q: use island or night", sampleName)
+		return nil, "", failure.Wrap(UnknownSample, strconv.Quote(sampleName), nil)
 	case len(arguments) != 1:
 		return nil, "", errUsage
 	}
@@ -98,15 +104,34 @@ func openScene(sampleName string, arguments []string) (*scene.Scene, string, err
 	return world, path, nil
 }
 
-// startProfile records where the processor spends its time until the returned function is called.
+// startProfile records where the processor spends its time until the returned function is called,
+// or until Ctrl-C (SIGINT) ends the visor with the interrupted code: a session started from a
+// terminal is usually ended that way, and what was measured until then is what the profile is for.
 func startProfile(path string) (func(), error) {
 	file, err := os.Create(path)
 	if err != nil {
-		return nil, err
+		return nil, failure.Wrap(ProfileNotStarted, path, err)
 	}
 	if err := pprof.StartCPUProfile(file); err != nil {
-		file.Close()
-		return nil, err
+		file.Close() // the profile's own failure is the one worth reporting
+		return nil, failure.Wrap(ProfileNotStarted, path, err)
 	}
-	return func() { pprof.StopCPUProfile(); file.Close() }, nil
+	interrupts := make(chan os.Signal, 1)
+	signal.Notify(interrupts, os.Interrupt)
+	var once sync.Once
+	stop := func() {
+		once.Do(func() {
+			signal.Stop(interrupts) // no signal is sent to it after this, so it can be closed
+			close(interrupts)
+			pprof.StopCPUProfile()
+			file.Close() // the profile has its bytes; a close failure cannot be reported on any exit
+		})
+	}
+	go func() {
+		if _, interruptedNow := <-interrupts; interruptedNow {
+			stop()
+			os.Exit(interrupted)
+		}
+	}()
+	return stop, nil
 }

@@ -32,6 +32,8 @@ the map a left or right drag moves it, scroll zooms and Q/E turn it a quarter.
 var (
 	// InvalidPoint is a point flag (-look-at) not written as two numbers, "x,z".
 	InvalidPoint = failure.Define("viewer.invalid-point", "a point is written as two numbers, x,z")
+	// NotPositive is a -width, -height or -benchmark that is not a whole number above 0.
+	NotPositive = failure.Define("viewer.not-positive", "a window side or a count of frames is a whole number above 0")
 	// UnknownBackend is a -backend that is not automatic, metal or opengl.
 	UnknownBackend = failure.Define("viewer.unknown-backend", "the backend is automatic, metal or opengl")
 )
@@ -142,7 +144,8 @@ type Start struct {
 	// LookAt is the point (x, z) the view starts centred on, and where walking starts; nil is the
 	// scene's centre.
 	LookAt *[2]float32
-	// Zoom is the starting orbit distance (or map span) as a fraction of the default; 0 is 1.
+	// Zoom is the starting orbit distance (or map span) as a fraction of the default; 0, less or
+	// NaN is 1.
 	Zoom float64
 	// SunElevationDegrees and SunAzimuthDegrees (clockwise from north) place the sun; NaN keeps
 	// the scene's.
