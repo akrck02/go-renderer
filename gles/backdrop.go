@@ -50,6 +50,7 @@ func (blur *backdropBlur) snapshot(target Framebuffer, width, height int, deviat
 	halvings := shading.BackdropHalvings(deviation)
 	blur.prepare(width, height, halvings)
 
+	functions.BindFramebuffer(FramebufferTarget, target) // making the textures bound others
 	functions.SelectTextureUnit(TextureUnit0)
 	functions.BindTexture(Texture2D, blur.copy.texture)
 	functions.CopyFramebufferToTexture(Texture2D, 0, 0, 0, 0, 0, width, height)

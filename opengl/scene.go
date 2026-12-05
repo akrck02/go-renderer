@@ -215,11 +215,12 @@ func (renderer *SceneRenderer) restoreFramebuffers() {
 // DrawOverlay draws a scene's overlay (its labels, notices and drawing) over the whole of the
 // current framebuffer, with the camera of the last DrawIn.
 func (renderer *SceneRenderer) DrawOverlay(world *scene.Scene, width, height int) {
-	gl.GetIntegerv(gl.DRAW_FRAMEBUFFER_BINDING, &renderer.drawnInto)
+	renderer.rememberFramebuffers()
 	renderer.overlay.Target = gles.Framebuffer(renderer.drawnInto) // where the blur and the lights come back to
 	renderer.measurePass("overlay", func() {
 		renderer.overlay.DrawOverlay(world, renderer.matrices.ViewProjection, width, height, renderer.OverlayScale)
 	})
+	renderer.restoreFramebuffers() // OpenGL ES binds one framebuffer for both: the glass reads what it draws into
 }
 
 // measurePass runs a pass, timing it on the GPU when profiling.

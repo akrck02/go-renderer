@@ -92,7 +92,6 @@ func TestASceneWithoutShadowsIsDrawnIntoTheFramebufferItWasGiven(test *testing.T
 // its framebuffers for drawing and reading at once and ends on the draw one: after the frame the
 // caller reads from the framebuffer it drew into, not the one it bound for reading.
 func TestAFrostedPanelBlursTheFramebufferDrawnIntoWhenAnotherIsRead(test *testing.T) {
-	test.Skip("hunter: a frame with glass leaves the draw framebuffer bound for reading, not the caller's read one (severity 2)")
 	renderer := newTextureTestRenderer(test)
 	world, lens := twoTintedQuads()
 	world.Overlay.Drawing = &draw2d.List{}
@@ -117,7 +116,6 @@ func TestAFrostedPanelBlursTheFramebufferDrawnIntoWhenAnotherIsRead(test *testin
 // after that: so that frame blurs the window, not the caller's framebuffer. Shadows or not, the
 // first frost of a frame drawn offscreen shows what is on the window.
 func TestTheFirstFrostedFrameBlursTheFramebufferItIsDrawnInto(test *testing.T) {
-	test.Skip("hunter: the first frame with glass, or after a resize, blurs framebuffer 0 instead of the caller's (severity 2)")
 	renderer := newTextureTestRenderer(test)
 	world, lens := twoTintedQuads()
 	world.Overlay.Drawing = &draw2d.List{}
