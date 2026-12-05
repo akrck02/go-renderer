@@ -256,22 +256,27 @@ func (file *gltfFile) readAccessor(accessorNumber int) ([]float32, int, error) {
 	if components == 0 || componentSize == 0 {
 		return nil, 0, failure.Wrap(UnsupportedAccessor, fmt.Sprintf("accessor %d: %s of component type %d", accessorNumber, accessor.Type, accessor.ComponentType), nil)
 	}
+	if accessor.Count < 0 {
+		return nil, 0, failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" has a negative count", nil)
+	}
 	values := make([]float32, accessor.Count*components)
 	if accessor.BufferView == nil {
 		return values, components, nil
 	}
-	view := file.document.BufferViews[*accessor.BufferView]
-	data := file.buffers[view.Buffer]
-	stride := view.ByteStride
+	data, err := file.bufferViewBytes(*accessor.BufferView)
+	if err != nil {
+		return nil, 0, err
+	}
+	stride := file.document.BufferViews[*accessor.BufferView].ByteStride
 	if stride == 0 {
 		stride = componentSize * components
 	}
-	start := view.ByteOffset + accessor.ByteOffset
+	start := accessor.ByteOffset
 	for element := 0; element < accessor.Count; element++ {
 		for component := 0; component < components; component++ {
 			offset := start + element*stride + component*componentSize
 			if offset+componentSize > len(data) {
-				return nil, 0, failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" runs past its buffer", nil)
+				return nil, 0, failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" runs past its buffer view", nil)
 			}
 			values[element*components+component] = readComponent(data[offset:], accessor.ComponentType, accessor.Normalized)
 		}
@@ -312,13 +317,17 @@ func normalizeSigned(value, maximum float32, normalized bool) float32 {
 	return value
 }
 
-func (file *gltfFile) readIndices(accessorNumber int) ([]uint32, error) {
+// readIndices reads a primitive's indices, each of which must name one of its vertices.
+func (file *gltfFile) readIndices(accessorNumber, vertexCount int) ([]uint32, error) {
 	values, _, err := file.readAccessor(accessorNumber)
 	if err != nil {
 		return nil, err
 	}
 	indices := make([]uint32, len(values))
 	for position, value := range values {
+		if value >= float32(vertexCount) {
+			return nil, failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" names a vertex past the last one", nil)
+		}
 		indices[position] = uint32(value)
 	}
 	return indices, nil
@@ -467,7 +476,7 @@ func (file *gltfFile) attachDetailLevels(meshes [][]*scene.Mesh) {
 		for _, entry := range levels {
 			level, isObject := entry.(map[string]any)
 			simplerNumber, hasMesh := level["mesh"].(float64)
-			if !isObject || !hasMesh || int(simplerNumber) >= len(meshes) || len(meshes[int(simplerNumber)]) == 0 {
+			if !isObject || !hasMesh || simplerNumber < 0 || int(simplerNumber) >= len(meshes) || len(meshes[int(simplerNumber)]) == 0 {
 				continue
 			}
 			for _, mesh := range meshes[meshNumber] {
@@ -506,11 +515,11 @@ func (file *gltfFile) buildPrimitive(mesh gltfMeshDefinition, primitive gltfPrim
 		}
 	}
 	if primitive.Indices != nil {
-		if result.Indices, err = file.readIndices(*primitive.Indices); err != nil {
+		if result.Indices, err = file.readIndices(*primitive.Indices, len(positions)/positionValues); err != nil {
 			return nil, err
 		}
 	}
-	if primitive.Material != nil && *primitive.Material < len(materials) {
+	if primitive.Material != nil && *primitive.Material >= 0 && *primitive.Material < len(materials) {
 		result.Material = materials[*primitive.Material]
 	}
 	return result, nil
@@ -538,19 +547,19 @@ func expandRGBToRGBA(rgb []float32) []float32 {
 }
 
 func (file *gltfFile) buildNode(nodeNumber int, meshes [][]*scene.Mesh) (*scene.Node, error) {
+	if nodeNumber < 0 || nodeNumber >= len(file.document.Nodes) {
+		return nil, failure.Wrap(InvalidGLTF, "node "+strconv.Itoa(nodeNumber)+" does not exist", nil)
+	}
 	definition := file.document.Nodes[nodeNumber]
 	node := &scene.Node{Name: definition.Name, Transform: nodeTransform(definition), Tags: definition.Extras}
 	instances, err := file.readInstances(definition.Extensions.Instancing)
 	if err != nil {
 		return nil, err
 	}
-	if definition.Mesh != nil && *definition.Mesh < len(meshes) {
+	if definition.Mesh != nil && *definition.Mesh >= 0 && *definition.Mesh < len(meshes) {
 		attachPrimitives(node, meshes[*definition.Mesh], instances, isGround(definition.Extras))
 	}
 	for _, childNumber := range definition.Children {
-		if childNumber < 0 || childNumber >= len(file.document.Nodes) {
-			continue
-		}
 		child, err := file.buildNode(childNumber, meshes)
 		if err != nil {
 			return nil, err

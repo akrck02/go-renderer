@@ -50,7 +50,7 @@ func (file *gltfFile) buildModelMesh(primitive gltfPrimitiveDefinition) (immedia
 	}
 	mesh := immediate.Mesh{Vertices: pointsFromPositions(positions)}
 	if primitive.Indices != nil {
-		if mesh.Indices, err = file.readIndices(*primitive.Indices); err != nil {
+		if mesh.Indices, err = file.readIndices(*primitive.Indices, len(positions)/positionValues); err != nil {
 			return immediate.Mesh{}, false, err
 		}
 	}
