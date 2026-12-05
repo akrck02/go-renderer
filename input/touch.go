@@ -9,7 +9,9 @@ type Touch struct {
 }
 
 // Touches returns the fingers on the screen now: for gestures of more than one finger (pinch,
-// twist). One finger alone is also the pointer (TouchPointer).
+// twist). One finger alone is also the pointer (TouchPointer). The slice is the state's own, read
+// during this step: the next touch event changes it in place, so a program that keeps fingers
+// for a later step copies them (as TwoFingers does).
 func (state *State) Touches() []Touch { return state.touches }
 
 // SetTouch puts a finger down, or moves it (called by the backend).
