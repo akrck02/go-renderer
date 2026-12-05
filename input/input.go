@@ -467,6 +467,7 @@ func (state *State) Unclaimed() State {
 	}
 	if state.keyboardClaimed {
 		copied.keysHeld, copied.keysPressedNow, copied.keysTypedNow = [keyCount]bool{}, [keyCount]bool{}, [keyCount]bool{}
+		copied.keysPressedTwiceNow = [keyCount]bool{}
 	} else {
 		copied.characters = state.characters
 	}

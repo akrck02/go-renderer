@@ -3,7 +3,6 @@ package input
 import "testing"
 
 func TestAClaimedKeyboardHidesAKeyPressedTwice(test *testing.T) {
-	test.Skip("hunter: Unclaimed clears held, pressed and typed keys but not pressed-twice, so a double Shift typed into a field still reaches the viewer's shortcuts (severity 2)")
 	state, clock := newStateWithClock()
 	tap(state, clock, KeyShift)
 	state.Feed().SetKey(KeyShift, true)
