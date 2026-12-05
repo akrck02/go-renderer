@@ -25,7 +25,7 @@ renderers, so they ask the new context.
 | A mesh with an index of 65,535 or more, on a device without 32-bit indices | drawn in pieces whose indices fit: more draws, the whole mesh | `gles.mesh-split` |
 | More text and overlay pictures than the largest texture holds | the atlas and the pictures sheet stop growing at that side; what finds no room is not drawn | `overlay.atlas-full` |
 | A frame wider or taller than the largest texture, with a blurred backdrop | the backdrop's tint is drawn over the pixels as they are, without the blur | `gles.backdrop-unblurred` |
-| The same frame with 2D lights | the light is drawn into a coarser picture of light, which hardly shows | nothing |
+| A frame more than twice as wide or tall as the largest texture, with 2D lights | the light, drawn at half the screen's resolution on every device, is drawn into a coarser picture still, which hardly shows | nothing |
 
 Some fits happen on every device:
 
@@ -37,12 +37,14 @@ Some fits happen on every device:
   sides are powers of two, OpenGL ES 2's rule. They decide on the size actually uploaded, so a
   picture shrunk to such sides gains both.
 - **Order.** A translucent mesh that is split keeps its triangles' order, because that order
-  changes how it blends.
+  changes how it blends. So when its triangles come in no useful order, it may split into many
+  more pieces: a shuffled grid of a million vertices makes 89 where 16 would do.
 
 ## Hearing about it
 
-The renderers tell you through the default `slog` logger, so `slog.SetDefault` decides where the
-notices go. Each one starts with its code, which is stable; the rest of the line is for people.
+The renderers tell you with a warning on `log/slog`'s default logger. A program that wants the
+notices elsewhere sets its own logger with `slog.SetDefault`; the renderers have no hook of their
+own for them. Each one starts with its code, which is stable; the rest of the line is for people.
 Each code is said once per renderer, the first time it applies.
 
 ```go
