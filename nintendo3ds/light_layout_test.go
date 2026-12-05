@@ -88,7 +88,7 @@ func TestTheAmbientIsClearedAtHalf(test *testing.T) {
 }
 
 func TestOrthographicPutsTheLightCanvasCornersOnTheClipCorners(test *testing.T) {
-	projection := Orthographic(0, lightCanvasWidth, lightCanvasHeight, 0, 0, 1)
+	projection := orthographic(0, lightCanvasWidth, lightCanvasHeight, 0, 0, 1)
 	cases := []struct {
 		point        graphics.Vector
 		clipX, clipY float32
