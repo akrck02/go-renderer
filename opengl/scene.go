@@ -409,6 +409,9 @@ func drawInstanced(program *shaderProgram, batch *instanceBatch, count int) {
 // when needed.
 func uploadMesh(owner contextOwner, mesh *scene.Mesh) *meshBuffers {
 	contexts := handles.In[SceneRenderer, *meshBuffers](&mesh.GPU)
+	if len(*contexts) > 1 {
+		contexts.DropGone() // a renderer replaced before a collection leaves its buffers here
+	}
 	buffers, _ := contexts.Of(owner)
 	if buffers != nil && !mesh.Dirty {
 		return buffers
@@ -430,7 +433,7 @@ func uploadMesh(owner contextOwner, mesh *scene.Mesh) *meshBuffers {
 		attachUVs(buffers.vertexArray, buffers.uvBuffer)
 	}
 	gl.BindVertexArray(0)
-	mesh.Dirty = false
+	mesh.ClearDirty() // counted, so another renderer's planner still measures it again
 	return buffers
 }
 

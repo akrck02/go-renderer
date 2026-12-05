@@ -101,6 +101,12 @@ Meshes and instances can be marked `Dirty` so a simulation changes them and the 
 them again; `Instances.MarkChanged(indices...)` uploads only the instances that changed. One
 difference remains on Metal: over water, drawing the seabed map takes an instanced ground's
 `Dirty` before the main pass sees it, so instances moved there may be drawn where they were.
+One scene may be drawn by several renderers (two windows, a view and a small map), so the marks
+are counted rather than cleared away: a backend clears a mesh's mark with `ClearDirty`, which
+counts it in `Mesh.Version`, and `Instances.TakeChanges` moves the instances' marks into a record
+each planner reads from the version it last applied (`ChangedSince`). gles, opengl and the 3DS do
+so; Metal still sets `Dirty` to false by hand, which is right for one renderer but would hide a
+change from a second.
 `GroundHeight(x, z)` answers the height of the walkable meshes through a grid index.
 
 ## Loading

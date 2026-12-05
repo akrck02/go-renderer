@@ -27,11 +27,13 @@ world, err := loaders.LoadScene("island.glb")
 if err != nil {
 	log.Fatal(err)
 }
-viewer.Run(world, options, "Island", nil)
+if err := viewer.Run(world, options, "Island", nil); err != nil {
+	log.Fatal(err)
+}
 ```
 
-That is the whole of `cmd/visor`, give or take its flags: `go run ./cmd/visor island.glb` opens
-any file without writing a line.
+That is the heart of `cmd/visor`: `go run ./cmd/visor island.glb` opens any file without writing
+a line, and `-sample island` opens a built-in one.
 
 The loader reads the node tree, positions, normals, vertex colours (`COLOR_0`), UVs
 (`TEXCOORD_0`), indices, the base colour of materials and its texture (a PNG or JPEG in the file or

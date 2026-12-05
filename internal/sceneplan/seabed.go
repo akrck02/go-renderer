@@ -25,6 +25,7 @@ type SeabedPlan struct {
 // plan, and the lists the casters are sorted into, reused so planning makes no garbage.
 type seabedPlanner struct {
 	world          *scene.Scene
+	versions       uint64 // the casters' versions added up when the map was fitted (castersVersion)
 	plan           SeabedPlan
 	ground, opaque []Command
 }
@@ -38,10 +39,11 @@ func (seabed *seabedPlanner) planFor(world *scene.Scene, commands []Command, box
 		return SeabedPlan{}
 	}
 	casters := seabed.casters(commands)
-	if seabed.world == world && !anyMeshChanged(casters) {
+	versions, dirty := castersVersion(casters)
+	if seabed.world == world && !dirty && versions == seabed.versions {
 		return SeabedPlan{Available: seabed.plan.Available, Region: seabed.plan.Region}
 	}
-	seabed.world = world
+	seabed.world, seabed.versions = world, versions
 	seabed.plan = SeabedPlan{Available: len(casters) > 0}
 	if !seabed.plan.Available {
 		return seabed.plan
@@ -86,16 +88,21 @@ func (seabed *seabedPlanner) casters(commands []Command) []Command {
 	return opaque
 }
 
-// anyMeshChanged tells whether a mesh or its instances changed since the last frame: marked Dirty,
-// or instances marked with MarkChanged, which the main pass applies only after the plan.
-func anyMeshChanged(commands []Command) bool {
+// castersVersion adds up the versions of the casters' meshes and instances, and tells whether one
+// is still marked Dirty: changed again after it was marked, it keeps the version it had. Versions
+// only grow, so the sum changes when any of them changed, whichever renderer took its mark. The
+// instances' marks are left for the backend's seabed pass (Metal's reads Dirty) and the main pass.
+func castersVersion(commands []Command) (versions uint64, dirty bool) {
 	for _, command := range commands {
-		instances := command.Node.Instances
-		if command.Node.Mesh.Dirty || (instances != nil && (instances.Dirty || len(instances.Changed) > 0)) {
-			return true
+		mesh, instances := command.Node.Mesh, command.Node.Instances
+		versions += mesh.Version()
+		dirty = dirty || mesh.Dirty
+		if instances != nil {
+			versions += instances.Version()
+			dirty = dirty || instances.Dirty
 		}
 	}
-	return false
+	return versions, dirty
 }
 
 // boundsOfCommands returns the world box of the commands' meshes: every instance's whole mesh at

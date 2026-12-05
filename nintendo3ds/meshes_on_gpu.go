@@ -39,23 +39,24 @@ func (meshes *meshesOnGPU) wholeForest(node *scene.Node) *scene.Mesh {
 	if forest != nil {
 		forest.lastDrawn = meshes.frames
 	}
-	if forest != nil && forest.source == node.Mesh && !instances.Dirty && len(instances.Changed) == 0 {
+	version := instances.TakeChanges()
+	if forest != nil && forest.source == node.Mesh && forest.version == version {
 		return forest.merged
 	}
 	if forest == nil {
 		forest = &mergedForest{merged: &scene.Mesh{Name: node.Mesh.Name + " (all instances)"}, lastDrawn: meshes.frames}
 		meshes.forests[instances] = forest
 	}
-	forest.source = node.Mesh
+	forest.source, forest.version = node.Mesh, version
 	sceneplan.MergeInstances(forest.merged, node.Mesh, sceneplan.PackInstances(instances), len(instances.Transforms))
 	forest.merged.Dirty = true // bake and upload it again
-	instances.Dirty, instances.Changed = false, instances.Changed[:0]
 	return forest.merged
 }
 
 // mergedForest is a node's instances as one mesh.
 type mergedForest struct {
 	source    *scene.Mesh // the instanced mesh it was made from
+	version   uint64      // the instances' version it was merged at (TakeChanges)
 	merged    *scene.Mesh
 	lastDrawn int
 }
@@ -98,6 +99,7 @@ func (meshes *meshesOnGPU) nextFrame() {
 // nodes turned differently or with different materials.
 type bakedMesh struct {
 	variants  []bakedVariant
+	version   uint64    // the mesh's version the variants were baked at
 	lastDrawn int       // the frame it was last drawn in
 	uvs       []float32 // the UVs its textured bakes take (sceneplan.UVsToDraw), worked out once
 }
@@ -106,7 +108,7 @@ type bakedMesh struct {
 func (meshes *meshesOnGPU) bakedFor(mesh *scene.Mesh, key bakeKey, material *scene.Material) *meshOnGPU {
 	baked := meshes.baked[mesh]
 	if baked == nil {
-		baked = &bakedMesh{}
+		baked = &bakedMesh{version: mesh.Version()}
 		meshes.baked[mesh] = baked
 	}
 	baked.lastDrawn = meshes.frames
@@ -154,6 +156,7 @@ func (meshes *meshesOnGPU) uploadBaked(mesh *scene.Mesh, key bakeKey, uvs []floa
 // shadedMesh is a mesh with its normals on the GPU, for the full shader.
 type shadedMesh struct {
 	onGPU     *meshOnGPU
+	version   uint64 // the mesh's version it was copied at
 	lastDrawn int
 }
 
@@ -166,27 +169,25 @@ func (meshes *meshesOnGPU) uploadShaded(mesh *scene.Mesh) *meshOnGPU {
 		shaded.lastDrawn = meshes.frames
 		return shaded.onGPU
 	}
-	shaded = &shadedMesh{onGPU: uploadPieces(sceneplan.InterleaveVertices(mesh), mesh.Indices, sceneplan.FloatsPerVertex, &meshes.indexScratch), lastDrawn: meshes.frames}
+	shaded = &shadedMesh{onGPU: uploadPieces(sceneplan.InterleaveVertices(mesh), mesh.Indices, sceneplan.FloatsPerVertex, &meshes.indexScratch), lastDrawn: meshes.frames, version: mesh.Version()}
 	meshes.shaded[mesh] = shaded
 	return shaded.onGPU
 }
 
-// forgetChanged lets go of every copy of a mesh marked Dirty, baked and shaded, and clears the
-// mark, so each way of drawing it uploads it again. Clearing the mark for one copy alone left the
-// other drawn as it was: a mesh shared by a still node (baked) and a moving one or water (shaded).
+// forgetChanged lets go of every copy of a mesh that changed, baked and shaded: marked Dirty, or
+// at another version, when another renderer took the mark first. Forgetting one copy alone left
+// the other drawn as it was: a mesh shared by a still node (baked) and a moving one or water (shaded).
 func (meshes *meshesOnGPU) forgetChanged(mesh *scene.Mesh) {
-	if !mesh.Dirty {
-		return
-	}
-	if baked := meshes.baked[mesh]; baked != nil {
+	mesh.ClearDirty()
+	version := mesh.Version()
+	if baked := meshes.baked[mesh]; baked != nil && baked.version != version {
 		for _, variant := range baked.variants {
 			variant.onGPU.free()
 		}
-		baked.variants, baked.uvs = baked.variants[:0], nil
+		baked.variants, baked.uvs, baked.version = baked.variants[:0], nil, version
 	}
-	if shaded := meshes.shaded[mesh]; shaded != nil {
+	if shaded := meshes.shaded[mesh]; shaded != nil && shaded.version != version {
 		shaded.onGPU.free()
 		delete(meshes.shaded, mesh)
 	}
-	mesh.Dirty = false
 }

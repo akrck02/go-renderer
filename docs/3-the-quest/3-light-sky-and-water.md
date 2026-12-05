@@ -88,10 +88,10 @@ outer one, and lights the lit materials it reaches, besides the sun and the sky:
 
 ```go
 world.Lights = []scene.PointLight{{
-	Position: graphics.Vector{2, 3.2, 0, 1},       // the lamp, at the top of the tower
+	Position: graphics.Vector{0, 12, 0, 1},        // the lamp: the tower's foot at 4, eight metres up
 	Color:    graphics.Vector{1, 0.85, 0.5, 1.5},  // warm, at one and a half times (alpha is the intensity)
 	Inner:    0.5,
-	Outer:    6,
+	Outer:    12, // far enough to reach the hill, eight metres below
 }}
 ```
 
@@ -102,7 +102,7 @@ reach meets it (`MaxLightsPerDraw` in the module's `internal/sceneplan`), chosen
 shaders stay short on every platform: this is what Unity's and Godot's forward renderers do on
 phones. Lamps far apart can light a whole village; four lamps piled on one small thing are as
 many as it shows. Move a lamp by changing its position between frames. The 3DS bakes the lamps
-into its colours with the sun (its guide).
+into its colours with the sun ([the 3DS guide](../4-guides/8-3ds.md#point-lights-in-3d)).
 
 ### Material kinds
 

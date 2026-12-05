@@ -66,3 +66,20 @@ func TestFindingAHandleAllocatesNothing(test *testing.T) {
 		test.Fatalf("finding a handle allocated %v times", allocations)
 	}
 }
+
+// DropGone forgets a gone owner's handle without another owner setting its own, and allocates
+// nothing doing it.
+func TestDropGoneForgetsAGoneOwnersHandleWithoutAllocating(test *testing.T) {
+	kept := &renderer{"kept"}
+	var list List[renderer, int]
+	list.Set(weak.Make(kept), 1)
+	list.Set(weak.Make(&renderer{"gone"}), 2)
+	runtime.GC()
+	if allocations := testing.AllocsPerRun(1, list.DropGone); allocations != 0 {
+		test.Errorf("dropping allocated %v times", allocations)
+	}
+	if len(list) != 1 || list[0].Handle != 1 {
+		test.Fatalf("after the second owner went, the list holds %v", list)
+	}
+	runtime.KeepAlive(kept)
+}

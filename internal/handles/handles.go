@@ -54,6 +54,14 @@ func (list *List[Owner, Handle]) Set(owner weak.Pointer[Owner], handle Handle) {
 			return
 		}
 	}
-	*list = slices.DeleteFunc(*list, func(entry Entry[Owner, Handle]) bool { return entry.Owner.Value() == nil })
+	list.DropGone()
 	*list = append(*list, Entry[Owner, Handle]{Owner: owner, Handle: handle})
+}
+
+// DropGone forgets the handles of owners that are gone, in place: it allocates nothing, so a
+// backend can call it on every draw of a thing more than one owner holds, for a renderer replaced
+// before a collection (Android makes the new one first) would leave its handles there until
+// another owner set its own.
+func (list *List[Owner, Handle]) DropGone() {
+	*list = slices.DeleteFunc(*list, func(entry Entry[Owner, Handle]) bool { return entry.Owner.Value() == nil })
 }

@@ -39,7 +39,7 @@ type meshOnContexts = handles.List[meshStore, *meshBuffers]
 // meshBuffers is a mesh on the GPU, in the graphics context of the store that uploaded it.
 type meshBuffers struct {
 	// stale is true when the mesh changed (Dirty) since these buffers were filled: the first
-	// store to see Dirty clears it, and marks every context's buffers stale.
+	// store to see Dirty clears it (ClearDirty), and marks every context's buffers stale.
 	stale bool
 	// pieces are what the mesh is drawn in: one, unless the device reads no indices large
 	// enough to number its vertices. Pieces a smaller mesh no longer needs are kept past the
@@ -91,6 +91,9 @@ func (renderer *SceneRenderer) drawMesh(mesh *scene.Mesh, material *scene.Materi
 // Dirty; its UVs go too when it has them or is drawn with a texture.
 func (store *meshStore) upload(mesh *scene.Mesh, material *scene.Material) *meshBuffers {
 	contexts := contextsOf(mesh)
+	if len(*contexts) > 1 {
+		contexts.DropGone() // a renderer replaced before a collection leaves its buffers here
+	}
 	buffers, _ := contexts.Of(store.self)
 	if buffers != nil && !buffers.stale {
 		if !buffers.hasUVs && sceneplan.IsTextured(material) {
@@ -117,14 +120,14 @@ func (store *meshStore) upload(mesh *scene.Mesh, material *scene.Material) *mesh
 }
 
 // contextsOf is the mesh's buffers in every context, made the first time; a mesh marked Dirty
-// has them all marked stale, and its mark cleared.
+// has them all marked stale, and its mark cleared and counted for other renderers' planners.
 func contextsOf(mesh *scene.Mesh) *meshOnContexts {
 	contexts := handles.In[meshStore, *meshBuffers](&mesh.GPU)
 	if mesh.Dirty {
 		for _, entry := range *contexts {
 			entry.Handle.stale = true
 		}
-		mesh.Dirty = false
+		mesh.ClearDirty()
 	}
 	return contexts
 }
