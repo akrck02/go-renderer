@@ -354,23 +354,6 @@ type Video struct {
 | `func (video *Video) Rewind()` | Rewind goes back to the film's start. |
 | `func (video *Video) Size() (width, height int)` | Size is the film's pictures' width and height, in pixels. |
 
-### YUVPlanes
-
-YUVPlanes is a decoded video picture: a full-size luma plane and two chroma planes of half its width and height, each with how far apart its rows are, and its chroma pixels (1 when a plane holds only its own, 2 when the two are interleaved). Crop is the part that shows.
-
-```go
-type YUVPlanes struct {
-	Luma, Blue, Red          []byte
-	LumaRow, BlueRow, RedRow int
-	BluePixel, RedPixel      int
-	Crop                     image.Rectangle
-}
-```
-
-| Function or method | |
-|---|---|
-| `func (planes YUVPlanes) ToRGBA(into *image.NRGBA)` | ToRGBA turns the picture into straight RGBA, as many pixels as fit into, from the top-left of the crop. |
-
 ---
 
 [← Reference](0-packages.md) · generated from the doc comments by `generate.py`

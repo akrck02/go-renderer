@@ -86,7 +86,7 @@ type activityWindow struct {
 	app      *window.Application
 	draw     func(functions GL, fresh bool) error
 	clock    *frameloop.Clock
-	reader   touches
+	reader   queueReader
 	surface  C.surface
 	open     bool          // the surface is there to draw on
 	fresh    bool          // the graphics context is new: the renderers are made again

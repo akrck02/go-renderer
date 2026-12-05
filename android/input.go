@@ -11,9 +11,9 @@ import "C"
 
 import "github.com/akrck02/go-renderer/input"
 
-// touches turns the input queue's events into an input.State: fingers as the pointer, and a
+// queueReader turns the input queue's events into an input.State: fingers as the pointer, and a
 // hardware keyboard's keys and letters.
-type touches struct {
+type queueReader struct {
 	state   *input.State
 	pointer input.TouchPointer
 	scale   float32   // screen pixels per layout pixel
@@ -22,7 +22,7 @@ type touches struct {
 }
 
 // readQueue takes every waiting event from the queue, and tells whether any reached the program.
-func (reader *touches) readQueue(queue *C.AInputQueue) bool {
+func (reader *queueReader) readQueue(queue *C.AInputQueue) bool {
 	if queue == nil {
 		return false
 	}
@@ -47,7 +47,7 @@ func boolInt(value bool) C.int {
 }
 
 // handle passes one event on; false leaves it to Android.
-func (reader *touches) handle(event *C.AInputEvent) bool {
+func (reader *queueReader) handle(event *C.AInputEvent) bool {
 	switch C.AInputEvent_getType(event) {
 	case C.AINPUT_EVENT_TYPE_MOTION:
 		reader.motion(event)
@@ -59,7 +59,7 @@ func (reader *touches) handle(event *C.AInputEvent) bool {
 }
 
 // motion follows fingers: the first one down is the pointer.
-func (reader *touches) motion(event *C.AInputEvent) {
+func (reader *queueReader) motion(event *C.AInputEvent) {
 	action := C.AMotionEvent_getAction(event)
 	kind := action & C.AMOTION_EVENT_ACTION_MASK
 	index := C.size_t((action & C.AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> C.AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT)
@@ -87,7 +87,7 @@ func (reader *touches) motion(event *C.AInputEvent) {
 }
 
 // key passes a key on, from a hardware keyboard or the on-screen one, with the character it types.
-func (reader *touches) key(event *C.AInputEvent) bool {
+func (reader *queueReader) key(event *C.AInputEvent) bool {
 	code := C.AKeyEvent_getKeyCode(event)
 	if code == C.AKEYCODE_BACK {
 		// the program answers it (a dialog closes); one it leaves unanswered leaves the program
@@ -117,7 +117,7 @@ func (reader *touches) key(event *C.AInputEvent) bool {
 
 // characterOf asks Android what a key types, which knows every layout; what the key code tells is
 // kept when it cannot be asked. Control characters (Enter's new line, Tab) are keys, not text.
-func (reader *touches) characterOf(action, code, meta C.int32_t, known rune) rune {
+func (reader *queueReader) characterOf(action, code, meta C.int32_t, known rune) rune {
 	if reader.env == nil {
 		return known
 	}

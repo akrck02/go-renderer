@@ -2,20 +2,20 @@ package android
 
 import "image"
 
-// YUVPlanes is a decoded video picture: a full-size luma plane and two chroma planes of half its
+// yuvPlanes is a decoded video picture: a full-size luma plane and two chroma planes of half its
 // width and height, each with how far apart its rows are, and its chroma pixels (1 when a plane
 // holds only its own, 2 when the two are interleaved). Crop is the part that shows.
-type YUVPlanes struct {
+type yuvPlanes struct {
 	Luma, Blue, Red          []byte
 	LumaRow, BlueRow, RedRow int
 	BluePixel, RedPixel      int
 	Crop                     image.Rectangle
 }
 
-// ToRGBA turns the picture into straight RGBA, as many pixels as fit into, from the top-left of
+// toRGBA turns the picture into straight RGBA, as many pixels as fit into, from the top-left of
 // the crop. Films are in video's limited range; the colours of pictures 720 lines tall and over are
 // the high-definition standard's (BT.709), those of smaller ones the older standard's (BT.601).
-func (planes YUVPlanes) ToRGBA(into *image.NRGBA) {
+func (planes yuvPlanes) toRGBA(into *image.NRGBA) {
 	width := min(planes.Crop.Dx(), into.Rect.Dx())
 	height := min(planes.Crop.Dy(), into.Rect.Dy())
 	weights := standardDefinition

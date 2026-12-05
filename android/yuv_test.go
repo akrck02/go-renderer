@@ -7,9 +7,9 @@ import (
 
 // flatPicture is a 4×2 picture of one luma and one chroma, the chroma planes interleaved as many
 // decoders give them.
-func flatPicture(luma, blue, red byte) YUVPlanes {
+func flatPicture(luma, blue, red byte) yuvPlanes {
 	chroma := []byte{blue, red, blue, red, blue, red, blue, red}
-	return YUVPlanes{
+	return yuvPlanes{
 		Luma: []byte{luma, luma, luma, luma, luma, luma, luma, luma}, LumaRow: 4,
 		Blue: chroma, Red: chroma[1:], BlueRow: 4, RedRow: 4, BluePixel: 2, RedPixel: 2,
 		Crop: image.Rect(0, 0, 4, 2),
@@ -28,7 +28,7 @@ func TestVideoColoursBecomeRGBA(test *testing.T) {
 		{"blue", 41, 240, 110, [3]byte{0, 0, 255}},
 	} {
 		into := image.NewNRGBA(image.Rect(0, 0, 4, 2))
-		flatPicture(colour.luma, colour.blue, colour.red).ToRGBA(into)
+		flatPicture(colour.luma, colour.blue, colour.red).toRGBA(into)
 		got := into.NRGBAAt(3, 1)
 		for channel, want := range colour.want {
 			value := [3]byte{got.R, got.G, got.B}[channel]
@@ -45,7 +45,7 @@ func TestOnlyTheCropShows(test *testing.T) {
 	planes.Luma[1] = 16 // a black pixel just inside the crop's start
 	planes.Crop = image.Rect(1, 0, 3, 2)
 	into := image.NewNRGBA(image.Rect(0, 0, 2, 2))
-	planes.ToRGBA(into)
+	planes.toRGBA(into)
 	if first := into.NRGBAAt(0, 0); first.R > 3 {
 		test.Fatalf("the picture's first pixel is %v; want the crop's first, black", first)
 	}

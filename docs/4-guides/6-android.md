@@ -200,7 +200,7 @@ draws: `Advance(until, pixels)` decodes up to a moment and copies the picture du
 pictures come out in the decoder's own buffers, laid out as its output format says: the three
 planes one after another (I420, from software decoders such as the emulator's) or the luma then the
 chroma interleaved (NV12, from most hardware decoders), with rows padded to the decoder's liking.
-`YUVPlanes.ToRGBA` turns them into colours, in video's limited range, with the high-definition
+The package turns them into colours, in video's limited range, with the high-definition
 standard's weights from 720 lines up. An `AImageReader` would look simpler, but on a OnePlus 7 Pro
 the decoder then writes its pictures compressed in its maker's own layout, which no processor
 reads: green noise. The sound is not played yet.
