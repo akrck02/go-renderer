@@ -27,7 +27,6 @@ func seabedWorld() (*scene.Scene, camera.Lens) {
 // and the backend's ClearDirty, which counts the mark in the mesh's version after the plan, must
 // not make the next frame fit it again.
 func TestAMeshChangedOnceRedrawsTheSeabedOnce(test *testing.T) {
-	test.Skip("hunter: the frame after a mesh's change redraws the seabed map again, since ClearDirty moved its version after the plan (severity 1, regression round 52 / d7b3d1e)")
 	world, lens := seabedWorld()
 	planner := NewPlanner(MergingStore{})
 	planner.Plan(world, lens, 400, 240, ShadowSettings{})
@@ -46,7 +45,6 @@ func TestAMeshChangedOnceRedrawsTheSeabedOnce(test *testing.T) {
 // do not change when a caster goes (nor when one goes at version 1 while another goes up by 1, as
 // a mark another renderer took), so the map keeps drawing the ground that is gone.
 func TestACasterTakenOutOfTheSceneRedrawsTheSeabed(test *testing.T) {
-	test.Skip("hunter: a caster removed from the scene leaves the seabed map and its region as they were (severity 2, pre-existing: round 52's sum of versions misses it too)")
 	world, lens := seabedWorld()
 	planner := NewPlanner(MergingStore{})
 	before := planner.Plan(world, lens, 400, 240, ShadowSettings{}).Seabed

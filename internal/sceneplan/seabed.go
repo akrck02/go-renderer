@@ -25,7 +25,7 @@ type SeabedPlan struct {
 // plan, and the lists the casters are sorted into, reused so planning makes no garbage.
 type seabedPlanner struct {
 	world          *scene.Scene
-	versions       uint64 // the casters' versions added up when the map was fitted (castersVersion)
+	fitted         []casterVersion // the casters the map was fitted to, at their versions
 	plan           SeabedPlan
 	ground, opaque []Command
 }
@@ -39,11 +39,11 @@ func (seabed *seabedPlanner) planFor(world *scene.Scene, commands []Command, box
 		return SeabedPlan{}
 	}
 	casters := seabed.casters(commands)
-	versions, dirty := castersVersion(casters)
-	if seabed.world == world && !dirty && versions == seabed.versions {
+	if seabed.world == world && !seabed.castersChanged(casters) {
 		return SeabedPlan{Available: seabed.plan.Available, Region: seabed.plan.Region}
 	}
-	seabed.world, seabed.versions = world, versions
+	seabed.world = world
+	seabed.rememberCasters(casters)
 	seabed.plan = SeabedPlan{Available: len(casters) > 0}
 	if !seabed.plan.Available {
 		return seabed.plan
@@ -62,8 +62,9 @@ func (seabed *seabedPlanner) forget() {
 	}
 	clear(seabed.ground)
 	clear(seabed.opaque)
+	clear(seabed.fitted)
 	seabed.world, seabed.plan = nil, SeabedPlan{}
-	seabed.ground, seabed.opaque = seabed.ground[:0], seabed.opaque[:0]
+	seabed.ground, seabed.opaque, seabed.fitted = seabed.ground[:0], seabed.opaque[:0], seabed.fitted[:0]
 }
 
 // casters returns the walkable ground, or every opaque lit mesh when nothing is marked as ground,
@@ -88,21 +89,52 @@ func (seabed *seabedPlanner) casters(commands []Command) []Command {
 	return opaque
 }
 
-// castersVersion adds up the versions of the casters' meshes and instances, and tells whether one
-// is still marked Dirty: changed again after it was marked, it keeps the version it had. Versions
-// only grow, so the sum changes when any of them changed, whichever renderer took its mark. The
-// instances' marks are left for the backend's seabed pass (Metal's reads Dirty) and the main pass.
-func castersVersion(commands []Command) (versions uint64, dirty bool) {
-	for _, command := range commands {
-		mesh, instances := command.Node.Mesh, command.Node.Instances
-		versions += mesh.Version()
-		dirty = dirty || mesh.Dirty
-		if instances != nil {
-			versions += instances.Version()
-			dirty = dirty || instances.Dirty
+// casterVersion is one caster the seabed map was fitted to: its mesh and instances, at the
+// versions they have once their marks are taken. A mesh still Dirty counts as the version its
+// ClearDirty, after the plan, gives it: that frame's map already holds the change.
+type casterVersion struct {
+	mesh                          *scene.Mesh
+	instances                     *scene.Instances
+	meshVersion, instancesVersion uint64
+}
+
+// versionOf is a caster as the seabed map compares it.
+func versionOf(command Command) casterVersion {
+	mesh, instances := command.Node.Mesh, command.Node.Instances
+	caster := casterVersion{mesh: mesh, instances: instances, meshVersion: mesh.Version()}
+	if mesh.Dirty {
+		caster.meshVersion++
+	}
+	if instances != nil {
+		caster.instancesVersion = instances.Version()
+	}
+	return caster
+}
+
+// castersChanged tells whether the casters are not those the map was fitted to: one came or went,
+// one moved on to another version, whichever renderer took its mark, or one is still marked Dirty
+// (changed again after it was marked, it keeps the version it had).
+func (seabed *seabedPlanner) castersChanged(casters []Command) bool {
+	if len(casters) != len(seabed.fitted) {
+		return true
+	}
+	for index, command := range casters {
+		instances := command.Node.Instances
+		if command.Node.Mesh.Dirty || (instances != nil && instances.Dirty) || versionOf(command) != seabed.fitted[index] {
+			return true
 		}
 	}
-	return versions, dirty
+	return false
+}
+
+// rememberCasters keeps the casters the map is fitted to, in the seabed's own list.
+func (seabed *seabedPlanner) rememberCasters(casters []Command) {
+	fitted := seabed.fitted[:0]
+	for _, command := range casters {
+		fitted = append(fitted, versionOf(command))
+	}
+	clearTail(fitted, len(seabed.fitted))
+	seabed.fitted = fitted
 }
 
 // boundsOfCommands returns the world box of the commands' meshes: every instance's whole mesh at
