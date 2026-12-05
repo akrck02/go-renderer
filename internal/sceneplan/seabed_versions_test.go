@@ -54,3 +54,19 @@ func TestACasterTakenOutOfTheSceneRedrawsTheSeabed(test *testing.T) {
 		test.Errorf("with a caster gone the seabed is redrawn %v, around the same region %v", after.Redraw, after.Region == before.Region)
 	}
 }
+
+// A caster moved by its node's transform (a boat, when nothing is marked as ground, and every
+// opaque lit mesh casts) redraws the seabed map around its new place: the casters are compared by
+// mesh, instances and their versions, and a node's transform has no mark, so the map keeps the
+// caster where it was and the water stays shallow over the empty place.
+func TestACasterMovedByItsNodeRedrawsTheSeabed(test *testing.T) {
+	test.Skip("hunter: a seabed caster moved by its node's transform leaves the map and its region as they were (severity 2, pre-existing)")
+	world, lens := seabedWorld()
+	planner := NewPlanner(MergingStore{})
+	before := planner.Plan(world, lens, 400, 240, ShadowSettings{}).Seabed
+	world.Nodes[1].Transform[12] = 80 // the triangle aside moves further aside
+	after := planner.Plan(world, lens, 400, 240, ShadowSettings{}).Seabed
+	if !after.Redraw || after.Region == before.Region {
+		test.Errorf("with a caster moved the seabed is redrawn %v, around the same region %v", after.Redraw, after.Region == before.Region)
+	}
+}
