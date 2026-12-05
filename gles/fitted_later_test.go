@@ -262,3 +262,28 @@ func TestAMeshGrowingIntoMorePiecesMakesBuffersForThem(test *testing.T) {
 		}
 	}
 }
+
+// Growing, shrinking and growing past any earlier number of pieces, every piece drawn has its
+// buffers, and buffers are made only for pieces past the most the mesh ever had.
+func TestASplitMeshGrowingAndShrinkingInTurnMakesBuffersOnlyForNewPieces(test *testing.T) {
+	fake, renderer, _ := newFittedScene(test, smallDevice)
+	mesh := gridMesh(10)
+	drawOneMesh(fake, renderer, mesh)
+	most := 1 // the small grid is drawn whole, one piece
+	for _, side := range []int{300, 10, 470, 200, 600, 330} {
+		handles := fake.nextHandle
+		grown := gridMesh(side)
+		mesh.Positions, mesh.Normals, mesh.Indices, mesh.Dirty = grown.Positions, grown.Normals, grown.Indices, true
+		drawOneMesh(fake, renderer, mesh)
+		pieces := mesh.GPU.(*meshBuffers).pieces
+		for index, piece := range pieces {
+			if piece.vertexBuffer == 0 || piece.indexBuffer == 0 {
+				test.Fatalf("side %d: piece %d has no buffers", side, index)
+			}
+		}
+		if made, want := int(fake.nextHandle-handles), 2*max(len(pieces)-most, 0); made != want {
+			test.Errorf("side %d: %d pieces made %d handles, want %d", side, len(pieces), made, want)
+		}
+		most = max(most, len(pieces))
+	}
+}

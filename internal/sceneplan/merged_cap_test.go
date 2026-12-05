@@ -118,3 +118,25 @@ func TestAMergedBatchGrowingPastItsMeshesMakesNewOnes(test *testing.T) {
 		}
 	}
 }
+
+// Growing, shrinking and growing past any earlier length, a batch never hands out a missing mesh,
+// and a mesh it had keeps its place, with its buffers.
+func TestAMergedBatchGrowingAndShrinkingInTurnKeepsEveryMesh(test *testing.T) {
+	mesh := meshOfVertices(30000)
+	batch := batchOf(18)
+	var seen []*scene.Mesh
+	for _, count := range []int{2, 6, 1, 12, 4, 18, 3} {
+		merged := batch.MergedFor(mesh, count)
+		if len(merged) != (count+1)/2 || slices.Contains(merged, nil) {
+			test.Fatalf("%d copies merged into %d meshes, some missing", count, len(merged))
+		}
+		for index, each := range merged {
+			if index < len(seen) && seen[index] != each {
+				test.Fatalf("%d copies: mesh %d is new, though the batch had one there", count, index)
+			}
+		}
+		if len(merged) > len(seen) {
+			seen = append(seen, merged[len(seen):]...)
+		}
+	}
+}
