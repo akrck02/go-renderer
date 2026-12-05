@@ -23,10 +23,10 @@ type SeabedPlan struct {
 	Casters   []Command // what to draw into the map, whole and without culling
 }
 
-// seabedPlanner keeps the seabed map's plan from frame to frame: the scene it was fitted to, the
-// plan, and the lists the casters are sorted into, reused so planning makes no garbage.
+// seabedPlanner keeps the seabed map's plan from frame to frame: the casters it was fitted to, the
+// plan, and the lists the casters are sorted into, reused so planning makes no garbage. Another
+// scene has other casters, so the scene itself need not be kept.
 type seabedPlanner struct {
-	world          *scene.Scene
 	fitted         []fittedCaster // the casters the map was fitted to, at their versions
 	plan           SeabedPlan
 	ground, opaque []Command
@@ -41,11 +41,10 @@ func (seabed *seabedPlanner) planFor(world *scene.Scene, commands []Command, box
 		return SeabedPlan{}
 	}
 	casters := seabed.casters(commands)
-	if seabed.world == world && !seabed.castersChanged(casters) {
+	bounds, changed := seabed.refit(casters, boxes)
+	if !changed {
 		return SeabedPlan{Available: seabed.plan.Available, Region: seabed.plan.Region}
 	}
-	seabed.world = world
-	bounds := seabed.refit(casters, boxes)
 	// no casters, or none with a vertex that is a number: a box of no size has no region
 	seabed.plan = SeabedPlan{Available: !bounds.isEmpty()}
 	if !seabed.plan.Available {
@@ -58,15 +57,12 @@ func (seabed *seabedPlanner) planFor(world *scene.Scene, commands []Command, box
 }
 
 // forget lets go of the last scene with water, once a scene without it is planned: nothing else
-// would refill or clear the lists, and the scene itself, kept to tell when to fit again.
+// would refill or clear the lists.
 func (seabed *seabedPlanner) forget() {
-	if seabed.world == nil {
-		return
-	}
 	clear(seabed.ground)
 	clear(seabed.opaque)
 	clear(seabed.fitted)
-	seabed.world, seabed.plan = nil, SeabedPlan{}
+	seabed.plan = SeabedPlan{}
 	seabed.ground, seabed.opaque, seabed.fitted = seabed.ground[:0], seabed.opaque[:0], seabed.fitted[:0]
 }
 
@@ -92,19 +88,22 @@ func (seabed *seabedPlanner) casters(commands []Command) []Command {
 	return opaque
 }
 
-// casterVersion is one caster the seabed map was fitted to: its mesh and instances, at the
-// versions they have once their marks are taken. A mesh still Dirty counts as the version its
-// ClearDirty, after the plan, gives it: that frame's map already holds the change.
-type casterVersion struct {
+// fittedCaster is a caster the seabed map was fitted to: its mesh and instances, at the versions
+// they have once their marks are taken, where its node put it, and its world box then. A mesh
+// still Dirty counts as the version its ClearDirty, after the plan, gives it: that frame's map
+// already holds the change. A node's transform carries no mark, so the world matrix itself is kept.
+type fittedCaster struct {
 	mesh                          *scene.Mesh
 	instances                     *scene.Instances
 	meshVersion, instancesVersion uint64
+	world                         graphics.Matrix
+	bounds                        box
 }
 
-// versionOf is a caster as the seabed map compares it.
-func versionOf(command Command) casterVersion {
+// fittedFor is a command as the seabed map compares it, its box not measured yet.
+func fittedFor(command Command) fittedCaster {
 	mesh, instances := command.Node.Mesh, command.Node.Instances
-	caster := casterVersion{mesh: mesh, instances: instances, meshVersion: mesh.Version()}
+	caster := fittedCaster{mesh: mesh, instances: instances, meshVersion: mesh.Version(), world: command.World}
 	if mesh.Dirty {
 		caster.meshVersion++
 	}
@@ -114,69 +113,58 @@ func versionOf(command Command) casterVersion {
 	return caster
 }
 
-// castersChanged tells whether the casters are not those the map was fitted to: one came, went or
-// moved, one moved on to another version, whichever renderer took its mark, or one is still
-// marked Dirty (changed again after it was marked, it keeps the version it had).
-func (seabed *seabedPlanner) castersChanged(casters []Command) bool {
-	if len(casters) != len(seabed.fitted) {
-		return true
-	}
-	for index, command := range casters {
-		if !seabed.fitted[index].holds(command) {
-			return true
-		}
-	}
-	return false
-}
-
-// fittedCaster is a caster the seabed map was fitted to, where its node put it, and its world
-// box then. A node's transform carries no mark, so the world matrix itself is kept.
-type fittedCaster struct {
-	casterVersion
-	world  graphics.Matrix
-	bounds box
-}
-
-// holds tells whether a fitted caster is still the command's: the same, unmoved, at the same
-// versions, and with no mark pending.
-func (fitted fittedCaster) holds(command Command) bool {
+// holds tells whether a fitted caster is still the command's: the same mesh and instances at the
+// same versions, with no mark pending, and in the same place. The world matrices are compared bit
+// for bit: a NaN, never equal to itself under ==, is the same NaN it was, and must not fit the
+// map again every frame.
+func (caster *fittedCaster) holds(command Command) bool {
 	instances := command.Node.Instances
-	pending := command.Node.Mesh.Dirty || (instances != nil && instances.Dirty)
-	return !pending && fitted.casterVersion == versionOf(command) && sameBits(fitted.world, command.World)
-}
-
-// sameBits tells whether two matrices hold the same numbers, bit for bit: a NaN, never equal to
-// itself under ==, is the same NaN it was, and must not fit the map again every frame.
-func sameBits(first, second graphics.Matrix) bool {
-	for index := range first {
-		if math.Float32bits(first[index]) != math.Float32bits(second[index]) {
+	if command.Node.Mesh.Dirty || (instances != nil && instances.Dirty) {
+		return false
+	}
+	now := fittedFor(command)
+	if caster.mesh != now.mesh || caster.instances != now.instances ||
+		caster.meshVersion != now.meshVersion || caster.instancesVersion != now.instancesVersion {
+		return false
+	}
+	for index := range caster.world {
+		if math.Float32bits(caster.world[index]) != math.Float32bits(now.world[index]) {
 			return false
 		}
 	}
 	return true
 }
 
-// refit keeps the casters the map is fitted to, in the seabed's own list, and returns the box
-// that holds them all. A caster still the one at its place in the list keeps its box; only the
-// others are measured again, which for a forest means every one of its instances. The union of
-// the boxes is the box a full fit gives: a minimum and a maximum do not depend on the order.
-func (seabed *seabedPlanner) refit(casters []Command, boxes *meshBoxes) box {
-	previous := seabed.fitted
-	fitted, result := seabed.fitted[:0], emptyBox()
+// refit keeps the casters the map is fitted to, in the seabed's own list, and tells whether any
+// came, went, moved or changed; when one did, it returns the box that holds them all. A caster that still
+// holds its place in the list keeps its box; only the others are measured again, which for a
+// forest means every one of its instances. The union of the boxes is the box a full fit gives: a
+// minimum and a maximum do not depend on the order.
+func (seabed *seabedPlanner) refit(casters []Command, boxes *meshBoxes) (bounds box, changed bool) {
+	fitted := seabed.fitted
+	changed = len(casters) != len(fitted)
 	for index, command := range casters {
-		// read before the append below writes this index
-		caster := fittedCaster{casterVersion: versionOf(command), world: command.World}
-		if index < len(previous) && previous[index].holds(command) {
-			caster.bounds = previous[index].bounds
-		} else {
-			caster.bounds = casterBounds(command, boxes)
+		if index < len(fitted) && fitted[index].holds(command) {
+			continue
 		}
-		fitted = append(fitted, caster)
-		result.merge(caster.bounds)
+		caster := fittedFor(command)
+		caster.bounds, changed = casterBounds(command, boxes), true
+		if index < len(fitted) {
+			fitted[index] = caster
+		} else {
+			fitted = append(fitted, caster)
+		}
 	}
-	clearTail(fitted, len(previous))
-	seabed.fitted = fitted
-	return result
+	clearTail(fitted[:len(casters)], len(fitted))
+	seabed.fitted = fitted[:len(casters)]
+	bounds = emptyBox()
+	if !changed {
+		return bounds, false // the map keeps the region it was fitted to
+	}
+	for index := range seabed.fitted {
+		bounds.merge(seabed.fitted[index].bounds)
+	}
+	return bounds, true
 }
 
 // casterBounds returns the world box of one command's mesh: of every instance, when it has them.

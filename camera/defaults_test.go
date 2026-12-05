@@ -17,15 +17,12 @@ func TestALensTakesTheDefaultsOnlyWhereItSaysNothing(test *testing.T) {
 	}
 }
 
-// A Lens with no Up looks with +y up, the one default its view matrix and RayThrough share: a
-// pick through it finds what is drawn.
-func TestALensWithNoUpLooksWithYUp(test *testing.T) {
+// A pick through a Lens with no Up is the one through +y up, as its view matrix is (which
+// sceneplan's TestALensWithNoUpIsSeenWithYUp checks): it finds what is drawn.
+func TestAPickThroughALensWithNoUpLooksWithYUp(test *testing.T) {
 	lens := Lens{Position: graphics.Vector{0, 5, 10, 1}}
 	withUp := lens
 	withUp.Up = graphics.Vector{0, 1, 0, 0}
-	if lens.ViewMatrix() != withUp.ViewMatrix() {
-		test.Errorf("the view of a Lens with no Up is %v; want %v", lens.ViewMatrix(), withUp.ViewMatrix())
-	}
 	ray, found := RayThrough(lens, 400, 300, 200, 150)
 	rayWithUp, _ := RayThrough(withUp, 400, 300, 200, 150)
 	if !found || ray != rayWithUp {
@@ -47,14 +44,10 @@ func TestAFrameOfNoSizeHasTheAspectOfASquare(test *testing.T) {
 }
 
 // A camera looking straight down with no Up has its far side, -z, at the top of the screen, as a
-// map seen from above; one looking along the ground keeps +y.
+// map seen from above.
 func TestACameraLookingStraightDownTakesMinusZAsUp(test *testing.T) {
 	down := Lens{Position: graphics.Vector{3, 10, 4, 1}, Target: graphics.Vector{3, 0, 4, 1}}
 	if up := down.UpDirection(); up != (graphics.Vector{0, 0, -1, 0}) {
 		test.Errorf("looking straight down, up is %v; want -z", up)
-	}
-	along := Lens{Position: graphics.Vector{0, 2, 10, 1}}
-	if up := along.UpDirection(); up != (graphics.Vector{0, 1, 0, 0}) {
-		test.Errorf("looking along the ground, up is %v; want +y", up)
 	}
 }

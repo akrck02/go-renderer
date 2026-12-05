@@ -2,8 +2,6 @@ package loaders
 
 import (
 	"image"
-	_ "image/jpeg" // sky images may be JPEG
-	_ "image/png"  // or PNG
 	"math"
 	"os"
 	"path/filepath"

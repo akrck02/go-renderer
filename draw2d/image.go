@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"image"
 	"image/draw"
-	_ "image/gif" // the formats DecodeImage reads
+	_ "image/gif" // the formats DecodePicture reads
 	_ "image/jpeg"
 	_ "image/png"
 	"io"
