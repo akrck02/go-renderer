@@ -287,8 +287,9 @@ func (file *gltfFile) findAccessor(accessorNumber int) (accessorBytes, error) {
 	if found.stride == 0 {
 		found.stride = found.valueSize * found.components
 	}
-	end := found.start + (accessor.Count-1)*found.stride + found.components*found.valueSize
-	if found.start < 0 || found.stride < 0 || end > len(data) {
+	// the room left after the first element, counted so that no product can overflow
+	room := len(data) - found.start - found.components*found.valueSize
+	if accessor.Count > 0 && (found.start < 0 || found.stride < 0 || room < 0 || accessor.Count-1 > room/found.stride) {
 		return accessorBytes{}, failure.Wrap(InvalidGLTF, name+" runs past its buffer view", nil)
 	}
 	return found, nil
@@ -394,8 +395,9 @@ func (file *gltfFile) buildScene() (*scene.Scene, error) {
 	}
 	file.attachDetailLevels(meshes)
 	rootNodes, sceneExtras := file.rootNodesAndExtras()
+	built := make([]bool, len(file.document.Nodes))
 	for _, nodeNumber := range rootNodes {
-		node, err := file.buildNode(nodeNumber, 0, meshes)
+		node, err := file.buildNode(nodeNumber, built, meshes)
 		if err != nil {
 			return nil, err
 		}
@@ -421,11 +423,26 @@ func (file *gltfFile) rootNodesAndExtras() ([]int, map[string]any) {
 		chosen := document.Scenes[document.Scene]
 		return chosen.Nodes, chosen.Extras
 	}
-	all := make([]int, len(document.Nodes))
-	for nodeNumber := range all {
-		all[nodeNumber] = nodeNumber
+	return parentlessNodes(document.Nodes), nil
+}
+
+// parentlessNodes are the nodes no other node lists as a child: the roots of a file without scenes.
+func parentlessNodes(nodes []gltfNodeDefinition) []int {
+	isChild := make([]bool, len(nodes))
+	for _, node := range nodes {
+		for _, child := range node.Children {
+			if child >= 0 && child < len(nodes) {
+				isChild[child] = true
+			}
+		}
 	}
-	return all, nil
+	var roots []int
+	for nodeNumber, child := range isChild {
+		if !child {
+			roots = append(roots, nodeNumber)
+		}
+	}
+	return roots
 }
 
 func (file *gltfFile) buildMaterials() ([]*scene.Material, error) {
@@ -595,15 +612,17 @@ func expandRGBToRGBA(rgb []float32) []float32 {
 	return rgba
 }
 
-// buildNode builds a node and its children, depth nodes below the root. A tree of n nodes is at
-// most n deep, so a deeper one has gone round a loop of nodes that are their own ancestors.
-func (file *gltfFile) buildNode(nodeNumber, depth int, meshes [][]*scene.Mesh) (*scene.Node, error) {
+// buildNode builds a node and its children, marking each in built. glTF's nodes form trees, so a
+// node met a second time has two parents, or is its own ancestor: both are invalid, and building
+// either would copy it once per listing, or forever.
+func (file *gltfFile) buildNode(nodeNumber int, built []bool, meshes [][]*scene.Mesh) (*scene.Node, error) {
 	if nodeNumber < 0 || nodeNumber >= len(file.document.Nodes) {
 		return nil, failure.Wrap(InvalidGLTF, "node "+strconv.Itoa(nodeNumber)+" does not exist", nil)
 	}
-	if depth >= len(file.document.Nodes) {
-		return nil, failure.Wrap(InvalidGLTF, "node "+strconv.Itoa(nodeNumber)+" is its own ancestor", nil)
+	if built[nodeNumber] {
+		return nil, failure.Wrap(InvalidGLTF, "node "+strconv.Itoa(nodeNumber)+" is listed twice in the tree", nil)
 	}
+	built[nodeNumber] = true
 	definition := file.document.Nodes[nodeNumber]
 	node := &scene.Node{Name: definition.Name, Transform: nodeTransform(definition), Tags: definition.Extras}
 	instances, err := file.readInstances(definition.Extensions.Instancing)
@@ -614,7 +633,7 @@ func (file *gltfFile) buildNode(nodeNumber, depth int, meshes [][]*scene.Mesh) (
 		attachPrimitives(node, meshes[*definition.Mesh], instances, isGround(definition.Extras))
 	}
 	for _, childNumber := range definition.Children {
-		child, err := file.buildNode(childNumber, depth+1, meshes)
+		child, err := file.buildNode(childNumber, built, meshes)
 		if err != nil {
 			return nil, err
 		}

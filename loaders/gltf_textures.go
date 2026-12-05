@@ -139,7 +139,8 @@ func (file *gltfFile) bufferViewBytes(number int) ([]byte, error) {
 		return nil, failure.Wrap(InvalidGLTF, "buffer view "+strconv.Itoa(number)+" does not exist", nil)
 	}
 	view := file.document.BufferViews[number]
-	if view.Buffer < 0 || view.Buffer >= len(file.buffers) || view.ByteOffset+view.ByteLength > len(file.buffers[view.Buffer]) {
+	if view.Buffer < 0 || view.Buffer >= len(file.buffers) || view.ByteOffset < 0 || view.ByteLength < 0 ||
+		view.ByteLength > len(file.buffers[view.Buffer])-view.ByteOffset {
 		return nil, failure.Wrap(InvalidGLTF, "buffer view "+strconv.Itoa(number)+" lies past its buffer", nil)
 	}
 	return file.buffers[view.Buffer][view.ByteOffset : view.ByteOffset+view.ByteLength], nil

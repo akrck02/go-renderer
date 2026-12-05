@@ -10,14 +10,12 @@ import (
 )
 
 func TestABufferViewWithANegativeOffsetIsInvalidGLTF(test *testing.T) {
-	test.Skip("hunter: a buffer view with a negative byteOffset passes the end check and panics slicing (severity 3)")
 	expectInvalidGLTF(test, func(document map[string]any) {
 		document["bufferViews"].([]any)[0].(map[string]any)["byteOffset"] = -4
 	})
 }
 
 func TestABufferViewWithANegativeLengthIsInvalidGLTF(test *testing.T) {
-	test.Skip("hunter: a buffer view with a negative byteLength panics slicing (severity 3)")
 	expectInvalidGLTF(test, func(document map[string]any) {
 		view := document["bufferViews"].([]any)[0].(map[string]any)
 		view["byteOffset"], view["byteLength"] = 8, -4
@@ -25,7 +23,6 @@ func TestABufferViewWithANegativeLengthIsInvalidGLTF(test *testing.T) {
 }
 
 func TestAnAccessorWhoseCountOverflowsItsEndIsInvalidGLTF(test *testing.T) {
-	test.Skip("hunter: a count of 2^61 wraps the accessor's end below the view's length, passes the check and panics in make (severity 3)")
 	expectInvalidGLTF(test, func(document map[string]any) {
 		document["accessors"].([]any)[0].(map[string]any)["count"] = 1 << 61
 	})
@@ -44,7 +41,6 @@ func countNodes(nodes []*scene.Node) int {
 // glTF wants nodes to form trees (no node has two parents); built as a tree, the chain doubles at
 // every node: 2^n nodes for a file of n. Twelve keep the test fast; thirty would never finish.
 func TestNodesSharingAChildAreInvalidGLTF(test *testing.T) {
-	test.Skip("hunter: a node listed twice as a child is copied for each listing, so a chain of n such nodes builds 2^n nodes (severity 3)")
 	const chainLength = 12
 	nodes := make([]any, chainLength)
 	for number := range nodes {
@@ -72,4 +68,26 @@ func TestNodesSharingAChildAreInvalidGLTF(test *testing.T) {
 		test.Fatal(err)
 	}
 	test.Fatalf("a file of %d nodes built %d nodes, not %s", chainLength, countNodes(loaded.Nodes), InvalidGLTF.Name())
+}
+
+func TestAFileWithoutScenesHasItsParentlessNodesAsRoots(test *testing.T) {
+	positions := littleEndianFloats(0, 0, 0, 10, 0, 0, 0, 10, 10)
+	document := triangleDocument(positions)
+	delete(document, "scene")
+	delete(document, "scenes")
+	document["nodes"] = []any{
+		map[string]any{"name": "child", "mesh": 0},
+		map[string]any{"name": "parent", "children": []int{0}},
+	}
+	content, err := os.ReadFile(writeGLB(test, document, positions))
+	if err != nil {
+		test.Fatal(err)
+	}
+	loaded, err := ReadScene(bytes.NewReader(content))
+	if err != nil {
+		test.Fatal(err)
+	}
+	if len(loaded.Nodes) != 1 || loaded.Nodes[0].Name != "parent" || countNodes(loaded.Nodes) != 2 {
+		test.Fatalf("%d roots, %d nodes in all; want the parent alone at the root, holding its child", len(loaded.Nodes), countNodes(loaded.Nodes))
+	}
 }
