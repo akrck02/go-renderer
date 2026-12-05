@@ -41,3 +41,35 @@ func TestALargeCornerStretchesTheDiscsQuarter(test *testing.T) {
 		test.Errorf("the top left corner is drawn %v from %v; want %v from %v", corner.Screen, corner.Atlas, wantScreen, wantAtlas)
 	}
 }
+
+// A border or a shadow zoomed with its circle (its width or blur growing with the radius, as a
+// map's pin does) is one stretched picture for every size past largestDiscRadius.
+func TestABorderAndAShadowZoomedWithTheirCircleShareOnePicture(test *testing.T) {
+	atlas := NewAtlas()
+	ring, shadow := atlas.ring(2*largestDiscRadius, 8), atlas.shadow(2*largestDiscRadius-8, 8)
+	for factor := 3; factor <= 24; factor++ {
+		radius := factor * largestDiscRadius
+		if entry := atlas.ring(radius, 4*factor); entry != ring {
+			test.Fatalf("a ring of radius %d drew a picture of its own", radius)
+		}
+		if entry := atlas.shadow(radius-4*factor, 4*factor); entry != shadow {
+			test.Fatalf("a shadow of radius %d drew a picture of its own", radius)
+		}
+	}
+	if len(atlas.entries) != 2 {
+		test.Fatalf("the atlas holds %d pictures; want the ring and the shadow", len(atlas.entries))
+	}
+}
+
+// A thin border on a circle far rounder than largestDiscRadius is still drawn, faint, not dropped:
+// its stretched ring has some coverage.
+func TestAThinBorderOnAHugeCircleIsNotDropped(test *testing.T) {
+	mask := ringMask(largestDiscRadius, 1.0/sixteenths)
+	covered := false
+	for _, alpha := range mask.Pix {
+		covered = covered || alpha > 0
+	}
+	if !covered {
+		test.Fatal("the thinnest stretched ring covers nothing")
+	}
+}

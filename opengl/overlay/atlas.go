@@ -38,7 +38,7 @@ type entryKey struct {
 	face      faceName
 	size      int // pixels
 	character rune
-	extra     int // ring width, shadow blur
+	extra     int // ring width, shadow blur; in sixteenths of a pixel for the stretched kinds
 }
 
 type entryKind int
@@ -48,7 +48,13 @@ const (
 	discEntry
 	ringEntry
 	shadowEntry
+	stretchedRingEntry   // a ring rounder than largestDiscRadius, drawn at it (stretchedRing)
+	stretchedShadowEntry // a shadow wider than largestDiscRadius, drawn at it (stretchedShadow)
 )
+
+// sixteenths is how finely a stretched ring's width and a stretched shadow's blur are told apart
+// in the atlas's keys, per pixel of the drawn picture.
+const sixteenths = 16
 
 // entryPadding keeps one empty pixel around every picture, so linear filtering never mixes
 // neighbours.
@@ -203,35 +209,69 @@ func discMask(radius int) *image.Alpha {
 }
 
 // ring returns the outline of a circle, width pixels thick inside the radius: the pill borders.
+// A ring rounder than largestDiscRadius is drawn at it and stretched (stretchedRing).
 func (atlas *Atlas) ring(radius, width int) Entry {
+	if radius > largestDiscRadius {
+		return atlas.stretchedRing(radius, width)
+	}
 	key := entryKey{kind: ringEntry, size: radius, extra: width}
 	if entry, found := atlas.entries[key]; found {
 		return entry
 	}
-	return atlas.store(key, ringMask(radius, width), Entry{})
+	return atlas.store(key, ringMask(radius, float64(width)), Entry{})
 }
 
-func ringMask(radius, width int) *image.Alpha {
+// stretchedRing is a ring drawn at largestDiscRadius with its width shrunk by as much, which the
+// nine-patch stretches back over the corner: the border keeps its weight, a thin one blurred over
+// radius/largestDiscRadius pixels. A zoom that grows width with the radius finds the same one.
+func (atlas *Atlas) stretchedRing(radius, width int) Entry {
+	shrunk := float64(width) * largestDiscRadius / float64(radius)
+	// at least a sixteenth, so a thin border on a huge circle stays faint rather than gone
+	key := entryKey{kind: stretchedRingEntry, size: largestDiscRadius, extra: max(1, int(math.Round(shrunk*sixteenths)))}
+	if entry, found := atlas.entries[key]; found {
+		return entry
+	}
+	return atlas.store(key, ringMask(largestDiscRadius, float64(key.extra)/sixteenths), Entry{})
+}
+
+func ringMask(radius int, width float64) *image.Alpha {
 	return circleMask(radius, func(distance float64) float64 {
 		outer := clamp01(float64(radius) - distance + 0.5)
-		inner := clamp01(float64(radius-width) - distance + 0.5)
+		inner := clamp01(float64(radius) - width - distance + 0.5)
 		return outer - inner
 	})
 }
 
 // shadow returns a soft disc: solid up to radius minus blur, fading out to radius plus blur. Its
 // side is 2·(radius+blur), so its corners are radius+blur wide.
+// A shadow wider than largestDiscRadius is drawn at it and stretched (stretchedShadow).
 func (atlas *Atlas) shadow(radius, blur int) Entry {
+	if radius+blur > largestDiscRadius {
+		return atlas.stretchedShadow(radius, blur)
+	}
 	key := entryKey{kind: shadowEntry, size: radius, extra: blur}
 	if entry, found := atlas.entries[key]; found {
 		return entry
 	}
-	return atlas.store(key, shadowMask(radius, blur), Entry{})
+	return atlas.store(key, shadowMask(float64(radius), float64(blur)), Entry{})
 }
 
-func shadowMask(radius, blur int) *image.Alpha {
-	inner, outer := float64(radius-blur), float64(radius+blur)
-	return circleMask(radius+blur, func(distance float64) float64 { return 1 - smoothStep(inner, outer, distance) })
+// stretchedShadow is a shadow drawn largestDiscRadius wide, its radius and blur shrunk by as
+// much, which the nine-patch stretches back: a soft edge loses nothing to the stretch.
+func (atlas *Atlas) stretchedShadow(radius, blur int) Entry {
+	shrunk := float64(blur) * largestDiscRadius / float64(radius+blur)
+	key := entryKey{kind: stretchedShadowEntry, size: largestDiscRadius, extra: int(math.Round(shrunk * sixteenths))}
+	if entry, found := atlas.entries[key]; found {
+		return entry
+	}
+	blurDrawn := float64(key.extra) / sixteenths
+	return atlas.store(key, shadowMask(largestDiscRadius-blurDrawn, blurDrawn), Entry{})
+}
+
+// shadowMask draws a soft disc whose side is 2·(radius+blur), rounded to whole pixels.
+func shadowMask(radius, blur float64) *image.Alpha {
+	inner, outer := radius-blur, radius+blur
+	return circleMask(int(math.Round(outer)), func(distance float64) float64 { return 1 - smoothStep(inner, outer, distance) })
 }
 
 // circleMask paints a square of side 2·radius with coverage as a function of the distance of
