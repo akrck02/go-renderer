@@ -145,7 +145,14 @@ void surface_close(surface *opened) {
 	opened->window = NULL; // Android takes it away after this
 }
 
-int surface_present(surface *opened) { return eglSwapBuffers(opened->display, opened->surface); }
+// surface_present shows what was drawn: 1 when it was shown, 0 when the swap failed, and -1 when
+// the GPU lost the context (a reset, a driver update), which only a new context mends.
+int surface_present(surface *opened) {
+	if (eglSwapBuffers(opened->display, opened->surface)) {
+		return 1;
+	}
+	return eglGetError() == EGL_CONTEXT_LOST ? -1 : 0;
+}
 
 // surface_size is the size of what is drawn into, in pixels.
 void surface_size(surface *opened, int *width, int *height) {

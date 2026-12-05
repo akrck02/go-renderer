@@ -224,6 +224,8 @@ func (current *activityWindow) showPlainBackground() {
 	}
 	GL{}.SetClearColor(shade, shade, shade, 1)
 	GL{}.Clear(gles.ColorBufferBit)
+	// not present(): a context lost here, just made, would be made again in a loop; the first
+	// frame's present notices it instead
 	C.surface_present(&current.surface)
 }
 
@@ -325,8 +327,24 @@ func (current *activityWindow) paint() error {
 		return nil // the window stays, and says why it is empty
 	}
 	current.fresh = false
-	C.surface_present(&current.surface)
+	current.present()
 	return nil
+}
+
+// contextLost is what surface_present answers when the GPU lost the graphics context.
+const contextLost = -1
+
+// present shows the frame drawn. A context the GPU lost leaves the window black for as long as the
+// window stays, so the surface is made again: the next frame is fresh, and the renderers are made
+// again, as after a return from the background.
+func (current *activityWindow) present() {
+	if C.surface_present(&current.surface) != contextLost {
+		return // a swap that failed otherwise has no remedy here: the next frame swaps again
+	}
+	logError("the graphics context was lost: making it again")
+	window := current.surface.window // surface_close forgets it
+	current.closeSurface()
+	current.openSurface(window)
 }
 
 // updateSizes tells the input state the framebuffer's size in pixels and the window's in layout
