@@ -50,6 +50,10 @@ type quadPass struct {
 	blur *backdropBlur
 	// lights draws the 2D lights; made, as the blur, the first time a frame has them
 	lights *lightLayer
+	// blurShown is whether the backdrops of the frame read a blurred snapshot: false while none
+	// was taken, or when the blur cannot run, so a backdrop leaves the pixels under it unchanged
+	// and only its panel's tint is drawn over them
+	blurShown bool
 	// target is the framebuffer the frame is drawn into, which the blur and the lights bind
 	// again after drawing into their own
 	target Framebuffer
@@ -135,6 +139,7 @@ func (pass *quadPass) drawQuads(quads []overlay.Quad, width, height int) {
 		lightings = nil // no lights here: the frame is drawn unlit
 	}
 	// without backdrops nor lights this is one draw call; each snapshot or lighting cuts it in two
+	pass.blurShown = false
 	drawn := 0
 	for len(snapshots) > 0 || len(lightings) > 0 {
 		if len(lightings) > 0 && (len(snapshots) == 0 || lightings[0].At <= snapshots[0].At) {
@@ -146,9 +151,10 @@ func (pass *quadPass) drawQuads(quads []overlay.Quad, width, height int) {
 		pass.drawVertices(drawn, snapshots[0].At, width, height)
 		drawn = snapshots[0].At
 		blurred := pass.takeSnapshot(width, height, snapshots[0].Blur)
+		pass.blurShown = blurred
 		snapshots = snapshots[1:]
 		if !blurred {
-			snapshots = nil // no blur here: the backdrops show nothing, the panels over them stay
+			snapshots = nil // no blur here: the backdrops leave their pixels as they are, the panels tint them
 		}
 	}
 	pass.drawVertices(drawn, len(quads), width, height)
@@ -280,6 +286,7 @@ func (pass *quadPass) drawVertices(first, last, width, height int) {
 	if pass.linearOutput {
 		shaders.setFloat("colorExponent", screenGamma)
 	}
+	shaders.setFloat("blurShown", shownAsNumber(pass.blurShown))
 	functions.Disable(DepthTest)
 	functions.SetDepthWrite(false)
 	functions.Enable(Blend)
@@ -291,4 +298,12 @@ func (pass *quadPass) drawVertices(first, last, width, height int) {
 	functions.DisableVertexAttribute(backdropAttribute)
 	functions.Disable(Blend)
 	functions.SetDepthWrite(true)
+}
+
+// shownAsNumber is a shader's switch: 1 for on, 0 for off.
+func shownAsNumber(shown bool) float32 {
+	if shown {
+		return 1
+	}
+	return 0
 }

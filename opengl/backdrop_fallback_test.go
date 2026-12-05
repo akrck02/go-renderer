@@ -34,10 +34,8 @@ func (functions *blurlessFunctions) ShaderCompiled(shader gles.Shader) (bool, st
 }
 
 // A backdrop that cannot blur must leave the pixels under it as they are (the device-limits plan,
-// step 1). Today its quads still sample the blur's texture unit, which has nothing bound: the
-// glass is an opaque black panel.
+// step 1): never an opaque black panel.
 func TestABackdropThatCannotBlurLeavesThePixelsUnderIt(test *testing.T) {
-	test.Skip("hunter: a backdrop whose blur cannot run is drawn opaque black (severity 2)")
 	openTestContext(test, overlayTestSide, overlayTestSide)
 	renderer, err := gles.NewFlatRenderer(&blurlessFunctions{newDesktopFunctions(), map[gles.Shader]bool{}}, overlay.Fonts{})
 	if err != nil {
@@ -50,4 +48,25 @@ func TestABackdropThatCannotBlurLeavesThePixelsUnderIt(test *testing.T) {
 	grey := [3]uint8{128, 128, 128}
 	checkPixel(test, "beside the glass", 4, 4, overlayTestSide, grey, blendingTolerance)
 	checkPixel(test, "under the glass", 32, 32, overlayTestSide, grey, blendingTolerance)
+}
+
+// A backdrop whose blur cannot run leaves the pixels under it as they were, and its panel's tint
+// is drawn over them: never a black hole where the glass should be.
+func TestABackdropWithoutItsBlurLeavesThePixelsUnderItAndTintsThem(test *testing.T) {
+	openTestContext(test, overlayTestSide, overlayTestSide)
+	functions := &blurlessFunctions{desktopFunctions: newDesktopFunctions(), broken: map[gles.Shader]bool{}}
+	renderer, err := gles.NewFlatRenderer(functions, overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	list := &draw2d.List{}
+	list.Rectangle(draw2d.Rectangle{Width: 32, Height: 64}, 0, opaqueWhite, draw2d.Color{}, 0) // white left, black right
+	glass := draw2d.Rectangle{X: 16, Y: 16, Width: 32, Height: 32}
+	list.Backdrop(glass, 0, 4)
+	list.Rectangle(draw2d.Rectangle{X: 16, Y: 16, Width: 32, Height: 16}, 0, draw2d.Color{1, 0, 0, 0.5}, draw2d.Color{}, 0) // the tint, on the glass's top half
+	renderer.Draw(list, black, overlayTestSide, overlayTestSide, 1)
+	checkPixel(test, "white under the bare glass", 20, 40, overlayTestSide, [3]uint8{255, 255, 255}, blendingTolerance)
+	checkPixel(test, "black under the bare glass", 44, 40, overlayTestSide, [3]uint8{0, 0, 0}, blendingTolerance)
+	checkPixel(test, "white under the tint", 20, 20, overlayTestSide, [3]uint8{255, 128, 128}, blendingTolerance)
+	checkPixel(test, "black under the tint", 44, 20, overlayTestSide, [3]uint8{128, 0, 0}, blendingTolerance)
 }

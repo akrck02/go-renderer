@@ -77,6 +77,7 @@ uniform sampler2D atlas;
 uniform sampler2D pictures;
 uniform sampler2D blurred;
 uniform vec2 frameSize; // the screen's size: screenSize is highp to the vertex stage, so not shared
+uniform float blurShown; // 1 when the blurred snapshot was taken; 0 leaves a backdrop's pixels as they are
 #ifdef LINEAR_OUTPUT
 uniform float colorExponent; // the gamma that turns the colours linear (FlatRenderer.LinearOutput)
 #endif
@@ -99,7 +100,7 @@ void main() {
     painted.rgb = pow(max(painted.rgb, vec3(0.0)), vec3(colorExponent));
 #endif
     if (backdrop > 0.5) {
-        painted = vec4(texture2D(blurred, gl_FragCoord.xy / frameSize).rgb, 1.0);
+        painted = vec4(texture2D(blurred, gl_FragCoord.xy / frameSize).rgb, 1.0) * blurShown;
     }
     gl_FragColor = vec4(painted.rgb, painted.a * coverage);
 }
