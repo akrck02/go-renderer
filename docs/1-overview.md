@@ -37,6 +37,51 @@ go run ./cmd/visor -sample island
 
 Drag to turn, scroll to come closer, **Tab** to walk, **M** for a map and **N** for the night. Any `.glb` file opens the same way: `go run ./cmd/visor scene.glb`.
 
+## ✨ What it looks like
+
+<table>
+<tr>
+<th width="33%">Walking on the ground</th>
+<th width="33%">A map without perspective</th>
+<th width="33%">The sun at any hour</th>
+</tr>
+<tr>
+<td>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/walk-dark.png">
+  <img alt="Standing in the square in front of the harbour house, under clouds by day or stars at night" src="images/walk-light.png">
+</picture>
+</td>
+<td><img alt="The whole island from straight above: the forest, the bare summit, the river and the village" src="images/map.png"></td>
+<td><img alt="The island at dusk, with long shadows and the sky fading towards the horizon" src="images/dusk.png"></td>
+</tr>
+<tr>
+<td>Eye height, the sky with clouds, the moon and the stars; labels follow what they name.</td>
+<td>From straight above or at the isometric angle, so lengths can be compared anywhere.</td>
+<td>Shadows from the sun, fog, a sea that fades into the shore, and night under the moon.</td>
+</tr>
+<tr>
+<td colspan="3" align="center">All of it is the built-in, made-up sample island (<code>-sample island</code>), captured with <code>cmd/visor -capture</code>.</td>
+</tr>
+</table>
+
+## 🔍 How it works
+
+<p align="center">
+  <img alt="A scene, from a glTF file or built in Go → scene and sceneplan decide what a frame draws, with no graphics calls → it is drawn through OpenGL in a desktop window, through Metal on a Mac, or through OpenGL ES in a web page or on a phone" src="images/how-it-works.svg" width="880">
+</p>
+
+What a frame draws (culling, levels of detail, instance batches, shadows, sky, water, the overlay)
+is decided once, in plain Go; each backend only uploads and draws that plan. Next to it sits the
+original, hand-written immediate-mode contract, where a program says "draw this triangle" every
+frame. [More on the architecture →](4-guides/1-architecture.md)
+
+## 🎯 Goals
+
+* **Understand the pipeline:** vertex processing, clipping, rasterization and fragment shading.
+* **Clean abstraction:** an idiomatic Go API that hides backend complexity from the application.
+* **Minimal dependencies:** core maths and rendering concepts built by hand, to understand them.
+
 ## All the pages, in reading order
 
 The menu on the left (or the files in `docs/`) follows this order.
@@ -120,7 +165,7 @@ Go Renderer is one of a family of small projects that work together:
 | [Go UI for Android](https://github.com/akrck02/go-ui-android) | Android apps that look like Android's own |
 | [Go Sound](https://github.com/akrck02/go-sound) | sound and music |
 | [Go Scene Builder](https://github.com/akrck02/go-scene-builder) | 3D scenes from a flat map |
-| [Go Simulator](https://github.com/akrck02/go-simulator) | simulations that change a scene |
+| [Go Simulator](https://github.com/akrck02/go-simulator) | simulations (moving things, weather, growing towns) that change the scene while the viewer shows it |
 | [Go Terrain Simulator](https://github.com/akrck02/go-simulator-terrain) | ground shaped by rivers |
 | [Go Climate Simulator](https://github.com/akrck02/go-simulator-climate) | weather and biomes |
 | [Go Flora Simulator](https://github.com/akrck02/go-simulator-flora) | forests that grow |

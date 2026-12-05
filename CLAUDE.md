@@ -40,6 +40,6 @@ The OpenGL packages use cgo (GLFW): they need the OpenGL, X11/Wayland and GLFW b
   by the author after review.
 - The immediate-mode `Renderer` contract and the `software`, `vulkan`, `metal` and `webgpu`
   backends are hand-written: don't change them without asking. The AI-written parts are listed in
-  the README's *AI disclosure*.
+  `docs/8-contributing.md`, which the README's *AI disclosure* links to.
 - Rendering changes can't be checked without a display: say what was tested (build, unit tests)
   and what still needs a look on screen.

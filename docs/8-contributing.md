@@ -64,15 +64,44 @@ those parts is tried by hand: say what you tried.
 ## Hand-written and AI-written code
 
 Part of this project is written by hand by its author, and part by an AI assistant under his
-direction. The README's *AI disclosure* lists which.
+direction. In the author's words:
 
-- **Hand-written by the author:** the immediate-mode `Renderer` contract (now `immediate`, with
-  `window`), the `graphics` maths, the first OpenGL work, and the `software`, `vulkan`, `metal`
-  (its stubs) and `webgpu` backends. On 2026-10-22 the author asked the AI to refactor them to the
-  guidelines (whole-word names, coded errors, no panics or prints); that refactoring is pending his
-  review. Do not change them further without asking him.
+> I write most of my code by hand, so I want to be clear about where AI was used here.
+
+- **Hand-written (May 2026):** the immediate-mode `Renderer` contract, the `software`, `vulkan`,
+  `metal` and `webgpu` backends, the `graphics` maths and the first OpenGL work. Do not change
+  them further without asking the author.
+- **Written by an AI assistant (Claude, by Anthropic) under the author's direction, since
+  September 2026:**
+  - the retained scene (`scene`), the glTF loader, the OpenGL scene renderer (sky, shadows, water,
+    instancing, levels of detail, the overlay of labels and notices with its font and icon atlas
+    in `opengl/overlay`, and the 2D draw lists of `draw2d` it paints), `camera`, `input`,
+    `viewer`, `cmd/visor` and the documentation in `docs/`; it also extended `graphics`,
+    `loaders` and the first `models` package;
+  - since October 2026: the shared window loop (`windowloop`), the frame planning both scene
+    renderers share (`internal/sceneplan`), the sample island (`scene/sample`) and the Metal
+    renderers in `metal/` (flat and 3D: `FlatWindow`, `FlatRenderer`, `SceneWindow`,
+    `SceneRenderer`, the Objective-C files and the translated shaders), next to the hand-written
+    `metal` stubs, which it left as they were;
+  - the first step towards browsers and phones: the OpenGL ES renderers (`gles`), the browser
+    canvas and loop (`browser`), the Android activity and loop (`android`, with its C), the shared
+    clock (`frameloop`) and `cmd/web-island`; later emoji in a page (`cmd/web-emoji`), the screen
+    reader's side on Android (`android/screenreader*`, with the Java class in `android/java`),
+    the phone's own emoji on Android (`android/emoji*`, with `EmojiPicture.java`), the file
+    chooser on Android (`android/files*`, with `FileChooser.java`), and the first drawing on the
+    Nintendo 3DS (`nintendo3ds`, with its C, and `cmd/triangle3ds`);
+  - in November 2026, the SVG reader and drawer (`svg`).
+- **Hand-written parts, refactored by the AI at the author's request (2026-10-22):** the
+  `Renderer` contract and `models` (split into `immediate`, `window` and `camera.Lens`), the
+  `graphics` maths (`Vec4`/`Mat4` became `Vector`/`Matrix`), the first OpenGL work
+  (`opengl.Window`, `opengl.Renderer`), `loaders.LoadModel`, the root `main.go` and the stubs:
+  whole-word names, comments, coded errors instead of panics and prints. This refactoring is
+  pending his review.
 - **AI-written work** goes on a `feature/…` branch, never on `main`. Its commits end with a
-  `Co-Authored-By:` line, and the author merges it after review. Until then it is pending review.
+  `Co-Authored-By: Claude` line, and the author merges it after review.
+
+**Status: pending thorough review.** The code compiles and its tests pass, but the author has not
+yet reviewed it line by line. Treat it as a working draft, not as code he vouches for.
 
 ## Proposing a change
 
