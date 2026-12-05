@@ -46,7 +46,7 @@ var (
 )
 ```
 
-Codes of what a renderer changes to fit its device, which it reports once each, through the overlay painter's Report (see Painter.Warn), and draw on.
+Codes of what a renderer changes to fit its device.
 
 ```go
 var Unlimited = Limits{LargestTextureSide: 1 << 30, ReadsLargeIndices: true}

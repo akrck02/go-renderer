@@ -8,7 +8,8 @@ import (
 )
 
 // notices tells the program, once each, of what a renderer changed to fit its device, through
-// the painter's Report: where a program hears of every problem a frame works around.
+// the painter's Report. The renderers' painters are their own, with no Warn set, so that is
+// log/slog's default logger.
 type notices struct {
 	painter  *overlay.Painter
 	reported []*failure.Code

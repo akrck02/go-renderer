@@ -11,8 +11,8 @@ var (
 	ProgramNotLinked = failure.Define("gles.program-not-linked", "the driver could not link a program")
 )
 
-// Codes of what a renderer changes to fit its device, which it reports once each, through the
-// overlay painter's Report (see Painter.Warn), and draw on.
+// Codes of what a renderer changes to fit its device. It reports each once, as a warning on
+// log/slog's default logger (the program picks it with slog.SetDefault), and draws on.
 var (
 	// MeshSplit is a mesh with more vertices than the device's indices can number, drawn in pieces.
 	MeshSplit = failure.Define("gles.mesh-split", "a mesh had more vertices than the device's indices can number, and is drawn in pieces")

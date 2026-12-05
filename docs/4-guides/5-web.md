@@ -101,9 +101,10 @@ what it uploads to the answer, never in a frame:
   a backdrop over a frame larger than it is drawn **unblurred**, leaving the pixels under it as
   they are: the blur starts from a copy of the whole frame.
 
-The program hears of each fit once, through the overlay painter's `Warn`, with its code
-(`gles.mesh-split`, `gles.picture-shrunk`, `gles.backdrop-unblurred`, `overlay.atlas-full`). For now only the desktop asks its driver; the
-browser and Android answer that they take anything (`gles.Unlimited`) until they ask theirs.
+Each fit is told once, as a warning on `log/slog`'s default logger, with its code
+(`gles.mesh-split`, `gles.picture-shrunk`, `gles.backdrop-unblurred`, `overlay.atlas-full`). A
+program that wants them elsewhere sets its own logger with `slog.SetDefault`; the renderers have
+no hook of their own for them.
 
 OpenGL ES 2 cannot draw instances either, and a draw call per instance is far too slow on a phone
 (the sample island's forest alone would be about a thousand). So each batch of instances the
