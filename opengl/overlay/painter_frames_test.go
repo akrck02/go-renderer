@@ -91,3 +91,33 @@ func TestASecondPictureAsksOnlyForItsOwnArea(test *testing.T) {
 		test.Fatal("Uploaded left something pending")
 	}
 }
+
+func TestEachFrostedFrameTakesItsOwnSnapshot(test *testing.T) {
+	painter := newTestPainter(test)
+	var list draw2d.List
+	list.Backdrop(draw2d.Rectangle{Width: 100, Height: 100}, 8, 12)
+	list.Backdrop(draw2d.Rectangle{X: 200, Width: 100, Height: 100}, 8, 4)
+	for frame := range 2 {
+		paintFrame(painter, &list)
+		if snapshots := painter.Snapshots(); len(snapshots) != 1 || snapshots[0].At != 0 || snapshots[0].Blur != 12 {
+			test.Fatalf("frame %d asks for %+v; want one snapshot before the first quad, at the widest blur", frame, snapshots)
+		}
+	}
+}
+
+func TestTextAtASecondSizeIsDrawnAtThatSize(test *testing.T) {
+	painter := newTestPainter(test)
+	height := func(size float32) float32 {
+		var list draw2d.List
+		list.Text("H", 10, 50, size, draw2d.Regular, white)
+		quads := paintFrame(painter, &list)
+		if len(quads) != 1 {
+			test.Fatalf("an H at %v is %d quads", size, len(quads))
+		}
+		return quads[0].Screen[3] - quads[0].Screen[1]
+	}
+	small, large := height(14), height(28)
+	if large < small*1.8 || large > small*2.2 {
+		test.Fatalf("an H is %v pixels tall at 14 and %v at 28; want about twice", small, large)
+	}
+}
