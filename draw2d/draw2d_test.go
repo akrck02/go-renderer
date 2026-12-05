@@ -17,6 +17,9 @@ func TestMustHexReadsColoursWithAndWithoutAlpha(test *testing.T) {
 	if MustHex("#fff") != (Color{1, 1, 1, 1}) {
 		test.Fatal("the short form should be read")
 	}
+	if MustHex("#f008") != MustHex("#ff000088") {
+		test.Fatal("the short form with alpha should be read as each digit twice")
+	}
 	if _, err := ParseHex("orange"); err == nil {
 		test.Fatal("a name is not a hex colour")
 	}

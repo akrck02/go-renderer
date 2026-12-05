@@ -125,7 +125,7 @@ var colourNames = map[string]draw2d.Color{
 	"currentColor": {0, 0, 0, 1}, // the colour of the text around, which an icon on its own has not: black
 }
 
-// readPaint reads a fill or a stroke: a colour by name, #rgb, #rrggbb, #rrggbbaa, or url(#id).
+// readPaint reads a fill or a stroke: a colour by name, #rgb, #rgba, #rrggbb, #rrggbbaa, or url(#id).
 func readPaint(value string) (draw2d.Color, string, bool) {
 	if colour, found := colourNames[value]; found {
 		return colour, "", true
