@@ -22,7 +22,7 @@ func wrap(index, count int) int { return ((index % count) + count) % count }
 func periodicNoise(u, v float64, columns, rows, seed int) float64 {
 	x, y := u*float64(columns), v*float64(rows)
 	column, row := int(math.Floor(x)), int(math.Floor(y))
-	easedX, easedY := easedStep(0, 1, x-math.Floor(x)), easedStep(0, 1, y-math.Floor(y))
+	easedX, easedY := smoothStep(0, 1, x-math.Floor(x)), smoothStep(0, 1, y-math.Floor(y))
 	corner := func(offsetColumn, offsetRow int) float64 {
 		return hashOf(wrap(column+offsetColumn, columns), wrap(row+offsetRow, rows), seed)
 	}
@@ -75,15 +75,7 @@ func lineDistance(coordinate float64, count int) float64 {
 
 // edgeFade is 0 at both ends of a cell (0 and 1) and 1 once width away from them: a joint.
 func edgeFade(inside, width float64) float64 {
-	return easedStep(0, width, inside) * easedStep(1, 1-width, inside)
-}
-
-// easedStep goes smoothly from 0 at low to 1 at high.
-func easedStep(low, high, value float64) float64 {
-	share := clampToUnit((value - low) / (high - low))
-	return share * share * (3 - 2*share)
+	return smoothStep(0, width, inside) * smoothStep(1, 1-width, inside)
 }
 
 func mix(from, to, share float64) float64 { return from + (to-from)*share }
-
-func clampToUnit(value float64) float64 { return math.Max(0, math.Min(1, value)) }

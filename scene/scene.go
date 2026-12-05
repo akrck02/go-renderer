@@ -243,6 +243,17 @@ type Scene struct {
 	ground *groundIndex
 }
 
+// PointLight is a light that shines from a point all around, as a lamp: full within Inner of it
+// and fading smoothly to nothing at Outer (world units), the same fade as draw2d's point lights.
+// It lights the lit materials it reaches, besides the sun and the sky; each draw takes the few
+// that reach it (see sceneplan.MaxLightsPerDraw).
+type PointLight struct {
+	Position graphics.Vector // in the world, before the vertical scale
+	// Color is linear, like the materials'; its alpha is the intensity (1 a plain lamp, up to a few).
+	Color        graphics.Vector
+	Inner, Outer float32
+}
+
 // New returns an empty scene with the default environment.
 func New() *Scene { return &Scene{Environment: DefaultEnvironment()} }
 
@@ -337,3 +348,13 @@ func normalizeEachTriple(values []float32) {
 		values[index], values[index+1], values[index+2] = unit[0], unit[1], unit[2]
 	}
 }
+
+// smoothStep goes smoothly from 0 at low to 1 at high (high may be below low, to go down). The
+// sky works in float32 and the built-in textures in float64, so it takes either.
+func smoothStep[Number float32 | float64](low, high, value Number) Number {
+	share := clampToUnit((value - low) / (high - low))
+	return share * share * (3 - 2*share)
+}
+
+// clampToUnit keeps a value between 0 and 1; NaN stays NaN.
+func clampToUnit[Number float32 | float64](value Number) Number { return min(max(value, 0), 1) }

@@ -31,7 +31,7 @@ func (environment Environment) Daylight() Daylight {
 	sunHeight := environment.SunDirection.Normalize()[1]
 	light := Daylight{
 		DayAmount:      smoothStep(-0.12, 0.08, sunHeight),
-		TwilightAmount: clampUnit(1 - float32(math.Abs(float64(sunHeight+0.03)))/0.22),
+		TwilightAmount: clampToUnit(1 - float32(math.Abs(float64(sunHeight+0.03)))/0.22),
 		SunVisible:     smoothStep(-0.03, 0.02, sunHeight),
 		StarRotation:   starRotation(environment.SunDirection, sky.CelestialPole),
 	}
@@ -104,15 +104,6 @@ func perpendicularTo(axis graphics.Vector) graphics.Vector {
 		helper = graphics.Vector{0, 0, -1, 0}
 	}
 	return helper.Cross(axis).Cross(axis).Normalize()
-}
-
-func smoothStep(edgeLow, edgeHigh, value float32) float32 {
-	amount := clampUnit((value - edgeLow) / (edgeHigh - edgeLow))
-	return amount * amount * (3 - 2*amount)
-}
-
-func clampUnit(value float32) float32 {
-	return float32(math.Max(0, math.Min(1, float64(value))))
 }
 
 func mixColor(from, to graphics.Vector, amount float32) graphics.Vector {

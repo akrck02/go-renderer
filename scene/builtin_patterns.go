@@ -7,7 +7,7 @@ import "math"
 
 func cobbles(u, v float64) float64 {
 	cell := nearestCells(u, v, 5, 5, 0.7, false, 1)
-	joint := easedStep(0.03, 0.12, cell.second-cell.nearest)
+	joint := smoothStep(0.03, 0.12, cell.second-cell.nearest)
 	return mix(0.55, 0.8+0.2*cell.tone, joint) * (1 - 0.1*cell.nearest)
 }
 
@@ -62,13 +62,13 @@ func panels(u, v float64) float64 {
 func grid(u, v float64) float64 {
 	const lines = 4
 	near := min(lineDistance(u, lines), lineDistance(v, lines))
-	return mix(0.55, 0.95, easedStep(0.012, 0.02, near))
+	return mix(0.55, 0.95, smoothStep(0.012, 0.02, near))
 }
 
 func stripes(u, v float64) float64 {
 	const stripesAcross = 4
 	along := math.Mod((u+v)*stripesAcross, 1)
-	return mix(0.55, 0.95, easedStep(0.45, 0.5, along)*edgeFade(along, 0.05))
+	return mix(0.55, 0.95, smoothStep(0.45, 0.5, along)*edgeFade(along, 0.05))
 }
 
 func carbon(u, v float64) float64 {
@@ -84,13 +84,13 @@ func carbon(u, v float64) float64 {
 
 func hexagons(u, v float64) float64 {
 	cell := nearestCells(u, v, 4, 4, 0, true, 12)
-	edge := easedStep(0.02, 0.06, cell.second-cell.nearest)
+	edge := smoothStep(0.02, 0.06, cell.second-cell.nearest)
 	return mix(0.5, 0.85+0.1*cell.tone, edge)
 }
 
 func worn(u, v float64) float64 {
-	blotch := easedStep(0.55, 0.7, periodicNoise(u, v, 4, 4, 13))
-	scratch := easedStep(0.8, 0.9, periodicNoise(u, v, 2, 32, 14))
+	blotch := smoothStep(0.55, 0.7, periodicNoise(u, v, 4, 4, 13))
+	scratch := smoothStep(0.8, 0.9, periodicNoise(u, v, 2, 32, 14))
 	return 0.92 - 0.2*blotch - 0.15*scratch + 0.04*periodicNoise(u, v, 32, 32, 15)
 }
 

@@ -84,3 +84,13 @@ func TestComputeNormalsPointAwayFromCounterClockwiseFacesAndUpWhenFlat(test *tes
 		}
 	}
 }
+
+// The built-in textures fade a cell's joints with a step whose high end is below its low end.
+func TestSmoothStepGoesDownWhenHighIsBelowLow(test *testing.T) {
+	if got := smoothStep(1.0, 0.0, 0.25); got != 0.84375 {
+		test.Errorf("smoothStep(1, 0, 0.25) = %v, want 0.84375", got)
+	}
+	if got := smoothStep[float32](0, 1, 2); got != 1 {
+		test.Errorf("smoothStep(0, 1, 2) = %v, want 1: past high stays at its end", got)
+	}
+}

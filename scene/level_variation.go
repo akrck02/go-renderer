@@ -33,7 +33,7 @@ func (variation *LevelVariation) sample(grid []float32, x, z float32) float32 {
 	column := gridCoordinate(x, variation.MinimumX, variation.MaximumX, variation.Columns)
 	row := gridCoordinate(z, variation.MinimumZ, variation.MaximumZ, variation.Rows)
 	firstColumn, firstRow := int(column), int(row)
-	nextColumn, nextRow := minimumInteger(firstColumn+1, variation.Columns-1), minimumInteger(firstRow+1, variation.Rows-1)
+	nextColumn, nextRow := min(firstColumn+1, variation.Columns-1), min(firstRow+1, variation.Rows-1)
 	alongColumns, alongRows := column-float32(firstColumn), row-float32(firstRow)
 	at := func(row, column int) float32 { return grid[row*variation.Columns+column] }
 	top := at(firstRow, firstColumn) + (at(firstRow, nextColumn)-at(firstRow, firstColumn))*alongColumns
@@ -48,11 +48,4 @@ func gridCoordinate(value, minimum, maximum float32, cells int) float32 {
 	}
 	coordinate := (value-minimum)/(maximum-minimum)*float32(cells) - 0.5
 	return float32(math.Max(0, math.Min(float64(cells-1), float64(coordinate))))
-}
-
-func minimumInteger(first, second int) int {
-	if first < second {
-		return first
-	}
-	return second
 }
