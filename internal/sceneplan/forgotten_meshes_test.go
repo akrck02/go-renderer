@@ -239,3 +239,54 @@ func TestAWateredSceneLeftForADryOneIsLetGo(test *testing.T) {
 	}
 	runtime.KeepAlive(planner)
 }
+
+// Back at the watered scene after a dry one, the seabed is fitted and drawn again: what it forgot
+// must not make it think the map it drew before is still there.
+func TestBackAtAWateredSceneTheSeabedIsDrawnAgain(test *testing.T) {
+	planner := NewPlanner(MergingStore{})
+	watered := scene.New()
+	watered.Environment.Water = &scene.Water{Size: 100}
+	watered.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: litTriangle()}}
+	dry := scene.New()
+	dry.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: litTriangle()}}
+	plan := func(world *scene.Scene) SeabedPlan {
+		return planner.Plan(world, lookingDownMinusZ, 800, 600, ShadowSettings{}).Seabed
+	}
+	first := plan(watered)
+	if !first.Redraw || !first.Available {
+		test.Fatalf("the first watered frame: %+v", first)
+	}
+	if again := plan(watered); again.Redraw || !again.Available {
+		test.Fatalf("the same watered scene again: %+v", again)
+	}
+	if dried := plan(dry); dried.Available || dried.Redraw {
+		test.Fatalf("a dry scene has a seabed: %+v", dried)
+	}
+	back := plan(watered)
+	if !back.Redraw || !back.Available || back.Region != first.Region || len(back.Casters) != 1 {
+		test.Fatalf("back at the watered scene: %+v; want it drawn again over %+v", back, first.Region)
+	}
+}
+
+// A spare merged batch that forgot its mesh merges the new group's mesh, not an empty one.
+func TestASpareMergedBatchMergesItsNewGroupsMesh(test *testing.T) {
+	planner := NewPlanner(MergingStore{})
+	world := scene.New()
+	world.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: litTriangle(), Instances: inFrontOfTheCamera()}}
+	planAndMerge(planner, world)
+	world.Nodes = nil
+	for range 3 * framesBetweenSweeps {
+		planAndMerge(planner, world)
+	}
+	mesh := cube(2)
+	world.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: mesh, Instances: inFrontOfTheCamera()}}
+	drawn := planAndMerge(planner, world)
+	if len(drawn) != 1 {
+		test.Fatalf("%d batches drawn, want 1", len(drawn))
+	}
+	merged := drawn[0].Handle.(*MergedBatch).MergedFor(drawn[0].Mesh, drawn[0].Count)
+	if merged.VertexCount() != mesh.VertexCount() || len(merged.Indices) != len(mesh.Indices) {
+		test.Fatalf("the merged mesh has %d vertices and %d indices, the cube %d and %d",
+			merged.VertexCount(), len(merged.Indices), mesh.VertexCount(), len(mesh.Indices))
+	}
+}
