@@ -44,7 +44,8 @@ breaks its rules instead of drawing something half broken:
   exists. A material, mesh or detail mesh that names none is left out instead.
 * **Buffers and pictures** are in the .glb, in a base64 data URI, or in a file beside the document
   named by a percent-encoded URI (`my%20plan.bin` for `my plan.bin`). `ReadScene` has no folder, so
-  it reads only the first two.
+  it reads only the first two. Textures that name one image, even with different samplers,
+  share one picture: the image is decoded once.
 * **Buffer views** lie inside their buffer; **accessors** lie inside their buffer view, and their
   counts are not negative. An accessor without a buffer view reads as zeros, at most 2²⁴ elements.
   A **sparse** accessor's substitutions are applied: each names one of its elements, and its

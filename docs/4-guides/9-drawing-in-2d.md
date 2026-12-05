@@ -196,7 +196,8 @@ width changes. Moving the stroke or changing its colour costs nothing more. So:
 - **Change the colour freely**; change the size only when needed (a zoom, not every frame).
 - **A stroke is a picture**, so it covers and is covered like one, and follows clips and layers.
 - **A zoomed stroke goes soft.** The mask holds the whole path, on screen or not, and is never
-  longer than 2048 pixels, the most the overlay keeps of a picture. Zoomed in so far that it
+  longer than 2048 pixels, the most the overlay keeps of a picture (on a device whose textures
+  are smaller, the overlay shrinks it further). Zoomed in so far that it
   would need more (a 100-metre plan at more than about 10 pixels a metre), the line is drawn at
   a lower density and looks soft, at least a mask pixel wide. A picture that grew with the zoom
   would cost the square of it: 1.6 GB at 100 pixels a metre.

@@ -101,7 +101,7 @@ lifted while a map is shown.
 | Drag with the left or right button | Move the map (the ground follows the cursor) |
 | `←` `→` `↑` `↓` | Move the map |
 | Scroll, `+` `-` | Zoom |
-| `Q` `E` | Turn a quarter (the top view starts with north up) |
+| `Q` `E` | Turn a quarter (north is up until you turn it; the map keeps its turn when you leave and come back) |
 | `Tab` | Leave the map and walk |
 
 ## Sun, sky and scene (all modes)
@@ -111,7 +111,7 @@ lifted while a map is shown.
 | `J` `L` | Turn the sun |
 | `I` `K` | Raise or lower the sun (below the horizon it is night) |
 | `N` | Jump between day and night |
-| `Z` `X` | Less or more vertical exaggeration, from 1 to 8 (not while walking) |
+| `Z` `X` | Less or more vertical exaggeration, from 1 to 8 (not while walking); a scale the program set outside that range stays until a key moves it back in |
 | `F` | Fog (toggle) |
 | `O` | Shadows (toggle) |
 
@@ -150,6 +150,10 @@ lifted while a map is shown.
 | `-backend B` | What draws: `automatic` (Metal on macOS, OpenGL elsewhere), `metal` or `opengl` |
 | `-sample S` | Open a built-in scene instead of a file: `island` (package `scene/sample`) or `night`, the island at night |
 | `-time S` | Draw every frame as if S seconds had passed: water and clouds stand still, so captures can be compared |
+
+`go run ./cmd/visor -h` lists the options and exits with 0. The visor exits with 2 when the scene
+could not be opened (an unknown option, no file or sample named, an unknown sample, a file that
+fails to load) and with 1 when the session itself, or its CPU profile, fails.
 
 Other programs reuse these options: `viewer.Options.RegisterFlags` adds them to any flag set, as
 Go Simulator's live simulator does.
