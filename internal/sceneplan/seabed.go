@@ -39,7 +39,7 @@ func (planner *Planner) planSeabed(world *scene.Scene, commands []Command) Seabe
 	if !planner.seabed.Available {
 		return planner.seabed
 	}
-	planner.seabed.Region = fitSeabedRegion(boundsOfCommands(casters))
+	planner.seabed.Region = fitSeabedRegion(planner.boundsOfCommands(casters))
 	plan := planner.seabed
 	plan.Redraw, plan.Casters = true, casters
 	return plan
@@ -77,13 +77,21 @@ func anyMeshChanged(commands []Command) bool {
 	return false
 }
 
-// boundsOfCommands returns the world bounding box of the commands' meshes.
-func boundsOfCommands(commands []Command) (minimum, maximum graphics.Vector) {
-	partial := &scene.Scene{}
+// boundsOfCommands returns the world box of the commands' meshes: every instance's whole mesh at
+// its place, not only its origin, so the edges of instanced ground tiles are inside the map.
+func (planner *Planner) boundsOfCommands(commands []Command) (minimum, maximum graphics.Vector) {
+	result := emptyBox()
 	for _, command := range commands {
-		partial.Nodes = append(partial.Nodes, &scene.Node{Transform: command.World, Mesh: command.Node.Mesh, Instances: command.Node.Instances})
+		meshBounds := planner.boundsOf(command.Node.Mesh)
+		if command.Node.Instances == nil {
+			result.merge(meshBounds.transformed(command.World, 1))
+			continue
+		}
+		for _, transform := range command.Node.Instances.Transforms {
+			result.merge(meshBounds.transformed(command.World.Multiply(transform), 1))
+		}
 	}
-	return partial.Bounds()
+	return result.minimum, result.maximum
 }
 
 // fitSeabedRegion looks straight down on the bounding box, with a small margin on every side.
