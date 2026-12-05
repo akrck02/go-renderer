@@ -101,7 +101,7 @@ what it uploads to the answer, never in a frame:
   a backdrop over a frame larger than it is drawn **unblurred**, leaving the pixels under it as
   they are: the blur starts from a copy of the whole frame.
 
-Each fit is told once, as a warning on `log/slog`'s default logger, with its code
+Each fit is told once per renderer, as a warning on `log/slog`'s default logger, with its code
 (`gles.mesh-split`, `gles.picture-shrunk`, `gles.backdrop-unblurred`, `overlay.atlas-full`). A
 program that wants them elsewhere sets its own logger with `slog.SetDefault`; the renderers have
 no hook of their own for them.
@@ -126,7 +126,9 @@ once.
   `input.State`. A finger is also the pointer, as on Android (`input.TouchPointer`), and every
   finger on the screen is listed in `State.Touches`, for gestures. Keys follow their place on the keyboard (`KeyboardEvent.code`), as GLFW's do;
   typed characters come from `KeyboardEvent.key`. The canvas takes the focus when pressed, and lets
-  go of held keys when it loses it.
+  go of held keys when it loses it. A mouse button pressed or let go while another is held arrives
+  only in the event's `buttons`, which the canvas follows, so a right click inside a left drag
+  works as on the desktop; a drag that began outside the canvas presses nothing.
 - **Clipboard.** Copied text is kept by the page and offered to the system clipboard; pasting takes
   what the browser's paste event brings. Reading the system clipboard at any other time needs a
   permission, so it is not done.

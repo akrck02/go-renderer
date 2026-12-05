@@ -28,7 +28,7 @@ scene, and it shows the result.
 | `failure` | Error codes: `failure.Define` declares one, `failure.Wrap` adds details; check them with `errors.Is` |
 | `internal/shading` | What the backends' shaders agree on (a sharp picture's offset, ambient light, the backdrop blur's weights); each backend keeps its own shader sources (OpenGL's 3D scene in `opengl/*_shaders.go`; the overlay's, for OpenGL and OpenGL ES alike, in `gles/shaders.go`) |
 | `internal/sceneplan` | Decides what a frame of a scene draws, for any backend: the draw commands in order, culling and levels of detail, instance batches, where the shadow and seabed maps look |
-| `internal/handles` | What a backend made on the GPU for a scene's thing (a mesh's buffers, a sky image's texture), kept in its `GPU` field once for each renderer that draws it: two windows each have their own graphics context, and each draws with its own names |
+| `internal/handles` | What a backend made on the GPU for a scene's thing (a mesh's buffers, a sky image's texture), kept in its `GPU` field once for each renderer that draws it: two windows each have their own graphics context, and each draws with its own names. gles and opengl use it; Metal keeps one handle per thing, and the 3DS its own records |
 | `scene/sample` | A made-up island that uses every feature the renderers draw, for tests and comparisons |
 | `gles` | Renderers written once for OpenGL ES (WebGL2 in browsers, Android): a flat `FlatRenderer` and a simple `SceneRenderer`, over a small interface each platform implements ([in a browser](5-web.md)). The desktop's OpenGL implements it too, and draws its overlay and `opengl.FlatRenderer` through it |
 | `browser` | Built only for WebAssembly: a canvas as the window, its events as input, WebGL2, and the loop over `requestAnimationFrame` |
@@ -106,9 +106,10 @@ are counted rather than cleared away: a backend clears a mesh's mark with `Clear
 counts it in `Mesh.Version`, and `Instances.TakeChanges` moves the instances' marks into a record
 each planner reads from the version it last applied (`ChangedSince`). A water level variation
 counts its mark the same way (`LevelVariation.ClearDirty`). Each renderer's GPU handles keep the
-version they were filled at (`internal/handles`), so the second window uploads again what the
-first cleared the mark of. gles, opengl and the 3DS do so; Metal still sets `Dirty` to false by hand, which is right for one renderer but would hide a
-change from a second.
+version they were filled at, so the second window uploads again what the first cleared the mark
+of. gles and opengl keep it through `internal/handles`, the 3DS in its own records; Metal still
+sets `Dirty` to false by hand, which is right for one renderer but would hide a change from a
+second.
 `GroundHeight(x, z)` answers the height of the walkable meshes through a grid index.
 
 ## Loading
@@ -152,7 +153,8 @@ forest of a hundred thousand trees costs a few draw calls. Every frame goes thro
    (equirectangular panoramas or six cube faces, one for the day and one for the night).
 5. **Water** and the other see-through surfaces. Water is coloured by its depth, read from a
    top-down depth map of the ground drawn before the shadows, once per scene and again when a
-   ground mesh or its instances are marked `Dirty`; waves, foam on the shore, tides that
+   ground mesh or its instances change (still marked `Dirty`, or at a version the map was not
+   drawn from); waves, foam on the shore, tides that
    rise and fall differently from place to place, and waterfalls.
 6. **Overlay.** Labels over things in the world, a header and fading notices, and on top of them
    a free 2D drawing (`Overlay.Drawing`, a `draw2d.List`), in screen space from two atlases, one of

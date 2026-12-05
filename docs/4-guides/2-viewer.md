@@ -152,10 +152,12 @@ lifted while a map is shown.
 | `-time S` | Draw every frame as if S seconds had passed: water and clouds stand still, so captures can be compared |
 
 `go run ./cmd/visor -h` lists the options and exits with 0. The visor exits with 2 when the scene
-could not be opened (an unknown option, a width, height or benchmark of 0 or less, no file or
-sample named, an unknown sample, a file that fails to load) and with 1 when the session itself, or
-its CPU profile, fails. Each failure is printed with its code (`visor.invalid-flag`,
-`visor.unknown-sample`, `visor.profile-not-started`, `loaders.…`), to search for. A refused flag
+could not be opened (an unknown option, a width, height or benchmark of 0 or less, a `-look-at`
+that is not `x,z`, an unknown `-backend`, no file or sample named, an unknown sample, a file that
+fails to load) and with 1 when the session itself, or its CPU profile, fails. Each failure but a
+missing scene, which prints only the usage, is printed with its code (`visor.invalid-flag`,
+`visor.unknown-sample`, `visor.profile-not-started`, `viewer.invalid-point`,
+`viewer.unknown-backend`, `loaders.…`), to search for. A refused flag
 names its own code after the visor's (`visor.invalid-flag: invalid value "0" for flag -width:
 viewer.not-positive: "0"`): Go's flag package keeps only an error's words, so a program that
 registers the viewer's flags gets that code as text, not as an error it can check.

@@ -58,10 +58,10 @@ if err != nil {
 poster := &scene.Texture{Picture: picture}
 ```
 
-Give it to as many materials as you like: each backend uploads its pixels once. To show other
-pixels, write them into `picture.Pixels` and call `picture.Changed()`: the texture is uploaded
-again, once, and every mesh that shows it changes. A picture's colours are sRGB, as a PNG's are,
-and come out as they went in under white light.
+Give it to as many materials as you like: each renderer uploads its pixels once for each way it is
+sampled (its `Wrap` and `Sharp`). To show other pixels, write them into `picture.Pixels` and call
+`picture.Changed()`: each renderer uploads it again, once, and every mesh that shows it changes. A
+picture's colours are sRGB, as a PNG's are, and come out as they went in under white light.
 
 | Setting | Values | Default |
 |---|---|---|

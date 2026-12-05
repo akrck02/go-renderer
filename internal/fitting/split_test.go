@@ -139,7 +139,8 @@ func benchmarkSplit(b *testing.B, indices []uint32) {
 	}
 }
 
-// The plan's numbers: a million-vertex mesh splits in 120–160 ms.
+// The numbers in "When the device is small": a million-vertex mesh splits in about 23 ms in
+// order, and up to about 185 ms shuffled.
 func BenchmarkSplitAMillionVerticesInOrder(b *testing.B) { benchmarkSplit(b, grid(1000)) }
 func BenchmarkSplitAMillionVerticesShuffled(b *testing.B) {
 	benchmarkSplit(b, shuffled(grid(1000)))

@@ -1,20 +1,63 @@
 # 🗺️ Roadmap
 
-These are the goals for the next versions of the library. The feature implementation order can change.
+Where Go Renderer stands, what is planned next, and what is still undecided. Plans are the
+author's: what he has not decided is written as a question, not as a promise. The latest release
+is v0.4.0; what landed since is on `main` without a version yet.
 
-## v1.0.0 Prototype
-* Local space, world space and viewport space coordinate transformations.
-* Render of 2D objects on world space
-* Render of 2D objects on viewport space
-* Render of 3D objects on world space
-* Render of 3D objects on viewport space
-* Camera movement
-* Input bindings
+## Done
 
-## v2.0.0 Support expansion
-* Metal support (Apple silicon)
-* Vulkan support
-* WebGPU support
+The first prototype's goals are reached: local, world and viewport coordinates; 2D and 3D drawn in
+world and in viewport space; a moving camera; input bindings. Beyond them:
+
+| Where it draws | Through | State |
+|---|---|---|
+| Linux, Windows, macOS | OpenGL 4.1 (`opengl`) | the full scene renderer, the overlay and 2D |
+| macOS | Metal (`metal`) | the scene renderer and the overlay, the default on a Mac; see [Metal](../4-guides/7-metal.md) |
+| A web page | WebGL2 (`browser`, `gles`) | the overlay, 2D and a simpler scene; see [in a web browser](../4-guides/5-web.md) |
+| Android, and headsets | OpenGL ES (`android`, `openxr`, `gles`) | as the browser; see [on Android](../4-guides/6-android.md) and [headsets](../4-guides/14-headsets.md) |
+| The Nintendo 3DS | citro3d (`nintendo3ds`) | scenes, textures, the overlay and the controls; see [on the Nintendo 3DS](../4-guides/8-3ds.md) |
+
+The renderers for browsers, phones and the 3DS fit what they upload to what the device takes, and
+say so once ([when the device is small](../4-guides/15-when-the-device-is-small.md)); every error
+carries a code.
+
+## Next: towards 1.0
+
+The plan is [proposal 1, towards version 1.0](../proposals/1-towards-version-1.md), approved by
+the author. Its aim is trust, not new features: a 1.0 that promises every package stays stable.
+
+- **Done:** the CI (format, vet, tests, the browser's packages); the `failure` package and codes
+  for every error; the baseline benchmarks; the [audit](../proposals/1-audit.md) of every package
+  and its phases A to D, which await the author's review.
+- **Open:**
+  - frames of the sample island drawn under Mesa in CI and compared with reference pictures (the
+    tests that draw skip in CI today, which has no display);
+  - Metal on a real Mac before each release. Its renderers already use shared storage; only
+    reading a frame back on an Intel Mac still uses the deprecated managed storage;
+  - the page that says what 1.0 promises, and the README's status;
+  - the author's review of every AI-written part, and the AI disclosure updated after it.
+
+## Known gaps
+
+Smaller things that are true today and not yet planned; the details are under each guide's *Not
+yet*, gathered in the [overview](../1-overview.md#-not-done-yet).
+
+- Metal does not fit pictures and meshes to a small device yet.
+- Metal still clears a mesh's change mark itself instead of taking it by version, so a second
+  renderer drawing the same scene in Metal misses the change.
+- The browser and Android draw a simpler scene than the desktop: no shadows, sky dome or waves.
+- No true instanced drawing in WebGL2 and OpenGL ES: a forest costs a copy of each mesh.
+
+## Open questions
+
+- **Vulkan, WebGPU and the software painter.** They are stubs that return
+  `<backend>.not-implemented`, and the author decided they stay, to be built later. When, and in
+  which order, is not decided. An earlier version of this page put them in a 2.0.
+- **Android and the 3DS in CI.** Building them needs the NDK and a TinyGo fork; the 1.0 proposal
+  leaves them to go-engine's [proposal 14](https://github.com/akrck02/go-engine/blob/main/docs/proposals/14-stable-releases.md).
+  Whether Go Renderer gets its own job is open.
+- **Which version comes before 1.0.** Whether the work since v0.4.0 is released as a 0.5 first is
+  not decided.
 
 ---
 

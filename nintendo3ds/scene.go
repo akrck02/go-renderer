@@ -118,8 +118,8 @@ var bakedTexturedShaderBinary []byte
 // SceneRenderer draws a scene.Scene on the top screen in gles's simple form: lit meshes and
 // instances, the light of the time of day, fog and translucent water. What a frame draws is
 // planned by sceneplan, as on every other platform. The PICA200 cannot draw instances either, so
-// each batch is merged into one mesh on the processor (sceneplan's MergedBatch), again only when
-// it changes.
+// each node's instances are merged into one mesh on the processor (wholeForest), again only when
+// they change.
 //
 // Lighting every vertex on the GPU was too slow (30 frames a second for the sample island on a
 // New 3DS XL), so meshes are drawn with their light worked out on the processor (bake.go) through

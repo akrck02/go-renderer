@@ -29,6 +29,7 @@ A `scene.Label` floats above something in the world:
 | `Icon` | The name of a [Lucide](https://lucide.dev/icons) icon (`anchor`, `sailboat`, `clock`…), drawn before the text or alone in a circle |
 | `Badge` | A very short text in a small pill under the label: `7/10`, `open` |
 | `Tint` | Colour of the icon and the badge (`graphics.Vector(draw2d.MustHex("#2563eb"))`); the text stays dark |
+| `Display` | Write the text in the display font (`Fonts.Display`), as a theme's titles |
 | `Hidden` | Keep it, but do not draw it |
 
 ```go
@@ -200,19 +201,23 @@ libraries such as [Go UI](https://github.com/akrck02/go-ui) build on these two p
 ### Pictures
 
 A picture is a `draw2d.Image`: `draw2d.DecodeImage(reader)` reads a PNG, JPEG or GIF (a file the
-program embeds), `draw2d.NewImage(picture)` takes an `image.Image`, and `draw2d.NewBlankImage`
-makes one whose pixels the program writes itself. Keep it between frames: its pixels are uploaded
-once. To show other pixels in it (a video's next frame), write them into `Pixels` and call
-`Changed`; only its own area is uploaded again. Pixel art sets `Sharp`: scaled up, its pixels stay
-square blocks instead of blending into their neighbours. The shaders read such a picture at the
-middle of its nearest pixel; the quads say so by adding a large offset (`SharpPictureOffset`, in the module's `internal/shading`) to their
-picture position, so every other picture is read smoothly and the vertices keep their layout.
+program embeds), refusing one that declares more than 16,384 × 16,384 pixels
+(`draw2d.picture-too-large`) before making its pixels; `draw2d.NewImage(picture)` takes an
+`image.Image`, and `draw2d.NewBlankImage` makes one whose pixels the program writes itself. Keep it
+between frames: its pixels are uploaded once. To show other pixels in it (a video's next frame),
+write them into `Pixels` and call `Changed`; only its own area is uploaded again. Pixel art sets
+`Sharp`: scaled up, its pixels stay square blocks instead of blending into their neighbours. The
+shaders read such a picture at the middle of its nearest pixel; the quads say so by adding a large
+offset (`SharpPictureOffset`, in the module's `internal/shading`) to their picture position, so
+every other picture is read smoothly and the vertices keep their layout.
 
 Pictures sit side by side in a second atlas, of colours (`overlay.Pictures`, RGBA, made with the
 first picture). A picture's quads read their colours there and their coverage in the grey atlas,
 as any rounded rectangle does, so corners and clips work as for every other shape. Photos larger than 2048 pixels are scaled down to it as they are
 copied in; the atlas grows to 4096 pixels, and when even that is full it is emptied and holds only
-the pictures of the frame being drawn.
+the pictures of the frame being drawn. On a device whose largest texture is smaller, both atlases
+stop there; what still finds no room is not drawn, and `overlay.atlas-full` says so once (see
+[when the device is small](15-when-the-device-is-small.md)).
 
 A program that is only an interface, with no scene, uses `opengl.FlatRenderer`: it clears the
 window to a background colour and paints a draw list, with the same atlases.
@@ -276,7 +281,9 @@ system that asks for less transparency costs nothing.
 Not done yet: Metal blurs a flat interface's backdrops but not those over a 3D scene, which it
 leaves out (the panels show unblurred); a multisampled OpenGL window cannot be copied that way
 (no program of the stack asks for one); and the snapshot is the whole frame, where copying only
-the area under the panels would save more on large windows.
+the area under the panels would save more on large windows. In gles, a frame wider or taller than
+the device's largest texture leaves its backdrops unblurred, said once as
+`gles.backdrop-unblurred`.
 
 ### Light: 2D lights
 

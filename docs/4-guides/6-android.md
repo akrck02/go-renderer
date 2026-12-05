@@ -67,7 +67,9 @@ been shown, so the window paints at once and once more at the new size. It draws
 finger dragging a 3D view sends touch events far more often. When the context is new (the first
 frame, or back from the background), the drawing function is told, and makes its renderers again.
 The context is OpenGL ES 3 when the phone has it, else 2; `gles` keeps to what OpenGL ES 2 (and
-WebGL2) accepts.
+WebGL2) accepts, and fits its uploads to what the context says it takes (`GL.Limits`: its largest
+texture side, and 32-bit indices on ES 3 or with `GL_OES_element_index_uint`); see [when the
+device is small](15-when-the-device-is-small.md).
 
 **The bars and the cutout.** `CurrentInsets` gives what the status bar, the gesture or navigation
 bar and a camera's cutout cover, on every side: a phone on its side has its cutout at the left or the

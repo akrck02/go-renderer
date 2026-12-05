@@ -23,7 +23,8 @@ list.Image(picture, draw2d.Rectangle{X: 10, Y: 10, Width: 16, Height: 16}, 0, dr
 ```
 
 Here a 16-pixel icon is drawn into a 32-pixel picture, so it stays sharp on a screen of twice the
-density. `ExampleDrawing_Picture`, in `svg/example_test.go`, runs this and checks what it paints.
+density. `ExampleDrawing_Picture`, in `svg/example_test.go`, does the same with an icon written
+inline and checks the pixels it paints.
 
 Drawing is the slow part, about a millisecond for a stroked icon at 32 pixels: do it once per
 size, never every frame, as the overlay does with the letters of a font.
