@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-gl/gl/v4.1-core/gl"
+
 	"github.com/akrck02/go-renderer/gles"
 )
 
@@ -33,5 +35,17 @@ func TestAnOpenGLESShaderIsRewrittenForTheCoreProfile(test *testing.T) {
 				test.Errorf("stage %#x: %q is left in\n%s", shader.stage, word, translated)
 			}
 		}
+	}
+}
+
+// OpenGL 4.1 promises textures of at least 16,384 pixels a side and always reads 32-bit
+// indices: the desktop's answer is the driver's, and never fits anything away.
+func TestTheDesktopSaysWhatItsDeviceTakes(test *testing.T) {
+	openTestContext(test, 64, 64)
+	limits := newDesktopFunctions().Limits()
+	var largestSide int32
+	gl.GetIntegerv(gl.MAX_TEXTURE_SIZE, &largestSide)
+	if limits.LargestTextureSide != int(largestSide) || limits.LargestTextureSide < 16384 || !limits.ReadsLargeIndices {
+		test.Fatalf("the desktop says %+v; the driver's side is %d, and 4.1 promises 16384 and 32-bit indices", limits, largestSide)
 	}
 }

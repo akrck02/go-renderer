@@ -209,6 +209,11 @@ type Functions interface {
 	DrawArrays(mode Enum, first, count int)
 	// DrawElements is glDrawElements.
 	DrawElements(mode Enum, count int, kind Enum, offset int)
+
+	// Limits is what the device can take (OpenGL ES: glGetIntegerv(GL_MAX_TEXTURE_SIZE), the
+	// version and the extensions). It is required, so a fork that forgets it does not compile
+	// rather than fitting nothing on a small GPU or everything on a large one.
+	Limits() Limits
 }
 
 // floatBytes views float32 values as the bytes the GPU reads, without copying. Every platform this

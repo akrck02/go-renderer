@@ -311,3 +311,11 @@ func (functions *desktopFunctions) DrawArrays(mode gles.Enum, first, count int) 
 func (functions *desktopFunctions) DrawElements(mode gles.Enum, count int, kind gles.Enum, offset int) {
 	gl.DrawElementsWithOffset(uint32(mode), int32(count), uint32(kind), uintptr(offset))
 }
+
+// Limits reads the largest texture side from the driver; desktop OpenGL always reads 32-bit
+// indices.
+func (functions *desktopFunctions) Limits() gles.Limits {
+	var largestSide int32
+	gl.GetIntegerv(gl.MAX_TEXTURE_SIZE, &largestSide)
+	return gles.Limits{LargestTextureSide: int(largestSide), ReadsLargeIndices: true}
+}

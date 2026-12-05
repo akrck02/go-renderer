@@ -27,6 +27,7 @@ type recorder struct {
 	clears             []Framebuffer   // the framebuffer bound at each clear
 	clearColors        [][4]float32    // the clear colour at each SetClearColor
 	attributesOn       map[uint32]bool // the vertex attributes switched on
+	limits             Limits          // what the pretend device takes: Unlimited unless a test sets it
 }
 
 type recordedViewport struct {
@@ -43,7 +44,7 @@ type recordedDraw struct {
 
 func newRecorder() *recorder {
 	return &recorder{uniforms: map[string]Uniform{}, bufferUploads: map[Enum]int{}, parameters: map[Enum]int32{},
-		floats: map[Uniform]float32{}, attributesOn: map[uint32]bool{}}
+		floats: map[Uniform]float32{}, attributesOn: map[uint32]bool{}, limits: Unlimited}
 }
 
 func (fake *recorder) handle() uint32 {
@@ -145,6 +146,8 @@ func (fake *recorder) SetDepthFunction(Enum)                  {}
 func (fake *recorder) DrawArrays(_ Enum, _ int, count int) {
 	fake.draws = append(fake.draws, recordedDraw{count: count, framebuffer: fake.bound, positionsOn: fake.attributesOn[0]})
 }
+func (fake *recorder) Limits() Limits { return fake.limits }
+
 func (fake *recorder) DrawElements(_ Enum, count int, _ Enum, _ int) {
 	fake.draws = append(fake.draws, recordedDraw{elements: true, count: count, framebuffer: fake.bound, positionsOn: fake.attributesOn[0]})
 }

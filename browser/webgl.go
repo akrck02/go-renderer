@@ -355,3 +355,7 @@ func (webgl *WebGL) DrawArrays(mode gles.Enum, first, count int) {
 func (webgl *WebGL) DrawElements(mode gles.Enum, count int, kind gles.Enum, offset int) {
 	webgl.context.Call("drawElements", uint32(mode), count, uint32(kind), offset)
 }
+
+// Limits implements gles.Functions.
+// TODO(akrck02): ask the context (getParameter(MAX_TEXTURE_SIZE)); until then nothing is fitted.
+func (webgl *WebGL) Limits() gles.Limits { return gles.Unlimited }

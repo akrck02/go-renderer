@@ -300,6 +300,11 @@ func (GL) DrawElements(mode gles.Enum, count int, kind gles.Enum, offset int) {
 	C.draw_elements(C.GLenum(mode), C.GLsizei(count), C.GLenum(kind), C.GLintptr(offset))
 }
 
+// Limits implements gles.Functions.
+// TODO(akrck02): ask the context (glGetIntegerv, the ES version and OES_element_index_uint);
+// until then nothing is fitted.
+func (GL) Limits() gles.Limits { return gles.Unlimited }
+
 // description names the OpenGL ES version and the GPU, as the driver gives them.
 func description() string {
 	return C.GoString((*C.char)(unsafe.Pointer(C.glGetString(C.GL_VERSION)))) + " · " +

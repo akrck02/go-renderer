@@ -34,6 +34,12 @@ var (
 
 Codes of the errors the renderers return when they are made.
 
+```go
+var Unlimited = Limits{LargestTextureSide: 1 << 30, ReadsLargeIndices: true}
+```
+
+Unlimited is a device that takes anything, so nothing is fitted: what a backend answers until it asks its device.
+
 ### Buffer
 
 Handles name objects the graphics driver keeps. 0 is never a valid one.
@@ -261,6 +267,26 @@ type Functions interface {
 	DrawArrays(mode Enum, first, count int)
 	// DrawElements is glDrawElements.
 	DrawElements(mode Enum, count int, kind Enum, offset int)
+
+	// Limits is what the device can take (OpenGL ES: glGetIntegerv(GL_MAX_TEXTURE_SIZE), the
+	// version and the extensions). It is required, so a fork that forgets it does not compile
+	// rather than fitting nothing on a small GPU or everything on a large one.
+	Limits() Limits
+}
+```
+
+### Limits
+
+Limits is what a graphics device can take: what the renderers fit their uploads to, so a program never draws blank on a smaller GPU. Each Functions reads it from its device; a renderer asks once, when it is made, so a context made again is asked again.
+
+```go
+type Limits struct {
+	// LargestTextureSide is the widest texture the device accepts, in pixels a side
+	// (GL_MAX_TEXTURE_SIZE).
+	LargestTextureSide int
+	// ReadsLargeIndices is whether indexed draws may use 32-bit indices: always on desktop
+	// OpenGL, OpenGL ES 3 and WebGL2; on OpenGL ES 2 only with OES_element_index_uint.
+	ReadsLargeIndices bool
 }
 ```
 
