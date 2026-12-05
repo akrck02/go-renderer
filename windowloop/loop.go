@@ -43,6 +43,7 @@ type loop struct {
 func Run(glfwWindow *glfw.Window, app *window.Application, clock *frameloop.Clock, drawFrame func() error) error {
 	running := newLoop(glfwWindow, app, clock, drawFrame)
 	running.resize = followResizing(glfwWindow, app, clock, drawFrame, &running.failure)
+	defer forgetWindow(glfwWindow)
 	for !glfwWindow.ShouldClose() && !app.Stop {
 		if err := running.frame(); err != nil {
 			return err
@@ -72,7 +73,7 @@ func (running *loop) frame() error {
 		if running.pad.read(running.app.Input) {
 			woken, running.followUp = true, true // a pad moving is input, which GLFW does not see
 		}
-		if zoom != appliedZoom {
+		if zoomChanged(running.window) {
 			UpdateSizes(running.window, running.app.Input)
 		}
 	}

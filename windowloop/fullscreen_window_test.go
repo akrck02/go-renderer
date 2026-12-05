@@ -48,6 +48,7 @@ func openScreenTestWindow(test *testing.T, width, height int) *glfw.Window {
 	if err != nil {
 		test.Skip("no window: ", err)
 	}
+	test.Cleanup(func() { forgetWindow(window) }) // GLFW may hand a later test's window the same address
 	window.MakeContextCurrent()
 	showFor(window, settleWait)
 	return window

@@ -14,7 +14,7 @@ import (
 func TestTheCursorFollowsTheZoomWithoutMoving(test *testing.T) {
 	window := openScreenTestWindow(test, 800, 500)
 	state := input.NewState()
-	test.Cleanup(func() { SetZoom(1); appliedZoom = 1 })
+	test.Cleanup(func() { SetZoom(1) })
 	UpdateSizes(window, state)
 	state.Feed().MoveCursor(400, 200) // the pointer in the middle, as the callback gives it at zoom 1
 	SetZoom(2)
@@ -34,7 +34,7 @@ func TestTheCursorFollowsTheZoomWithoutMoving(test *testing.T) {
 func TestACursorMovedAfterTheZoomChangedIsNotScaledTwice(test *testing.T) {
 	window := openScreenTestWindow(test, 800, 500)
 	state := input.NewState()
-	test.Cleanup(func() { SetZoom(1); appliedZoom = 1 })
+	test.Cleanup(func() { SetZoom(1) })
 	ForwardInput(window, state)
 	SetZoom(2)
 	window.SetCursorPos(400, 200) // the pointer moves before the loop's next look at the zoom
@@ -52,7 +52,7 @@ func TestACursorMovedAfterTheZoomChangedIsNotScaledTwice(test *testing.T) {
 func TestZoomingInAndOutBringsTheCursorBack(test *testing.T) {
 	window := openScreenTestWindow(test, 800, 500)
 	state := input.NewState()
-	test.Cleanup(func() { SetZoom(1); appliedZoom = 1 })
+	test.Cleanup(func() { SetZoom(1) })
 	UpdateSizes(window, state)
 	state.Feed().MoveCursor(333, 111)
 	for _, factor := range []float64{1.25, 3, 1} {
@@ -63,5 +63,25 @@ func TestZoomingInAndOutBringsTheCursorBack(test *testing.T) {
 	const rounding = 1e-9 // the scaling multiplies by ratios, which floating point rounds
 	if math.Abs(state.CursorX-333) > rounding || math.Abs(state.CursorY-111) > rounding {
 		test.Errorf("after zooming in and out the pointer is at %v, %v; want 333, 111", state.CursorX, state.CursorY)
+	}
+}
+
+// Each window keeps the zoom its sizes were given with: after SetZoom, a window whose sizes were
+// given again does not make another's look up to date, so each loop gives its own window the new
+// size.
+func TestEachWindowFollowsTheZoomOnItsOwn(test *testing.T) {
+	first, second := openScreenTestWindow(test, 800, 500), openScreenTestWindow(test, 600, 400)
+	firstState, secondState := input.NewState(), input.NewState()
+	test.Cleanup(func() { SetZoom(1) })
+	UpdateSizes(first, firstState)
+	UpdateSizes(second, secondState)
+	SetZoom(2)
+	UpdateSizes(first, firstState)
+	if !zoomChanged(second) {
+		test.Fatal("the second window's sizes were taken for up to date once the first had the new zoom")
+	}
+	UpdateSizes(second, secondState)
+	if secondState.WindowWidth != 300 || zoomChanged(second) {
+		test.Errorf("the second window is %d layout pixels wide at zoom 2, want 300", secondState.WindowWidth)
 	}
 }
