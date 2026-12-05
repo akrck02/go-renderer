@@ -112,7 +112,10 @@ backend applies it after the frame, in its own way:
 
 - **A desktop window** (`windowloop`) moves to the screen that holds most of it, at that screen's
   size. Asked no more, it goes back to its place and size. Without a screen (a headless display),
-  the request is dropped and `Fullscreen()` turns false.
+  the request is dropped and `Fullscreen()` turns false. The system gives the new size when it
+  likes, on Wayland not always with a size event, so for half a second after the change the
+  window draws a frame every 16 ms, reading the size as it arrives: a window that draws on demand
+  does not sleep on its old size.
 - **A web page** (`browser`) can take the whole screen only while it answers a key or a click: the
   browser forbids it otherwise. So the request waits for the next press. When the person leaves
   with Escape, `Fullscreen()` turns false, so a toggle stays right.
