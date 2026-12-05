@@ -14,7 +14,7 @@ import (
 
 // Planner plans the frames of one renderer. It remembers what does not change between frames:
 // the boxes of meshes, the grids of instances and the batches the backend keeps for them, the
-// water meshes, the size of the scene.
+// water meshes, the size of the scene. It forgets the meshes and instances frames stop meeting.
 type Planner struct {
 	// WaterGridDivisions is the number of cells per side of the water surface (0 = 256). Fewer
 	// suit GPUs that draw few triangles and no waves, such as the 3DS's.
