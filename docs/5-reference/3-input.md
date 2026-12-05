@@ -343,7 +343,7 @@ type Touch struct {
 
 ### TouchPointer
 
-TouchPointer turns fingers into the pointer every interface already understands: one finger down moves the cursor and presses the left button, lifting it releases the button. A second finger lets the pointer go: two fingers are a gesture (pinch, twist), not a click or a drag; the pointer comes back with the next finger down once all are lifted. Positions come in screen pixels and go to the state in layout pixels, divided by the screen's scale; every finger is also in the state's touches.
+TouchPointer turns fingers into the pointer every interface already understands: one finger down moves the cursor and presses the left button, lifting it releases the button. A second finger lets the pointer go: two fingers are a gesture (pinch, twist), not a click or a drag; the pointer comes back with the next finger down once all are lifted. Positions come in screen pixels and go to the state in layout pixels, divided by the screen's scale; every finger is also in the state's touches, which are also how it counts them: when a backend lets go of everything (ReleaseEverything), the next finger down is the first again.
 
 ```go
 type TouchPointer struct {
