@@ -17,6 +17,10 @@ python3 -m http.server -d cmd/web-island 8080      # then open http://localhost:
 Drag to turn around the island, drag with the right button to move, turn the wheel to come
 closer.
 
+The program is 7.7 MB, and the page says "Loading the island…" until it arrives. Python's
+little server sends it as it is; a real host (GitHub Pages, nginx with gzip) compresses it to
+about 2.4 MB, which on a 10 Mbit/s line is the difference between six seconds and two.
+
 ### Emoji
 
 Labels and interfaces draw emoji in colour in a page, as on Android and the desktop. A page cannot

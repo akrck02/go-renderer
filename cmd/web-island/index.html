@@ -7,15 +7,22 @@
 <style>
   html, body { margin: 0; height: 100%; background: #9fb6c4; overflow: hidden; }
   canvas { display: block; width: 100vw; height: 100vh; }
+  /* Shown at once while the 8 MB program downloads, which takes seconds on a slow line. */
+  #loading { position: fixed; inset: 0; margin: 0; display: grid; place-items: center;
+             font: 18px system-ui, sans-serif; color: #24323b; }
 </style>
 </head>
 <body>
 <canvas id="view"></canvas>
+<p id="loading">Loading the island…</p>
 <script src="wasm_exec.js"></script>
 <script>
   const go = new Go();
   WebAssembly.instantiateStreaming(fetch("island.wasm"), go.importObject)
-    .then((result) => go.run(result.instance))
+    .then((result) => {
+      document.getElementById("loading").remove();
+      go.run(result.instance);
+    })
     .catch((error) => { document.body.textContent = "Could not start: " + error; });
 </script>
 </body>
