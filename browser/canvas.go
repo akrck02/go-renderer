@@ -191,13 +191,20 @@ func (canvas *Canvas) pointerLeft(event js.Value) {
 	canvas.state.Feed().PointerLeaves()
 }
 
-// pointerCancelled lets everything go when the browser takes a gesture over.
+// pointerCancelled lets everything go when the browser takes a gesture over (a pen's palm
+// rejection, a pan the page scrolls): the person did not let go, so a held button ends without
+// a click.
 func (canvas *Canvas) pointerCancelled(event js.Value) {
 	if isFinger(event) {
 		canvas.fingers.Cancel(canvas.state)
 		return
 	}
-	canvas.followButtons(0)
+	for _, each := range mouseButtonBits {
+		if canvas.buttons&each.bit != 0 {
+			canvas.state.Feed().CancelButton(each.button)
+		}
+	}
+	canvas.buttons = 0
 }
 
 func (canvas *Canvas) wheelTurned(event js.Value) {
