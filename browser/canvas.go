@@ -27,6 +27,7 @@ type Canvas struct {
 	// cursorLocked is the browser's pointer lock on the canvas, as its last pointerlockchange said
 	cursorLocked    bool
 	lockRefusalTold bool               // a refused lock was reported (CursorLockRefused), once
+	lockAsked       bool               // a lock was asked of the browser, which has not answered yet
 	fingers         input.TouchPointer // a phone's or a tablet's fingers, as the pointer and as touches
 	// heldKeys are the keys held, by KeyboardEvent.code: what each was read as when pressed, so
 	// its release lets go of the same key whatever it prints by then.
@@ -72,7 +73,10 @@ func (canvas *Canvas) Attach(state *input.State) {
 	canvas.listen(js.Global().Get("document"), "paste", canvas.pasted)
 	canvas.listen(js.Global().Get("document"), "fullscreenchange", canvas.fullscreenChanged)
 	canvas.listen(js.Global().Get("document"), "pointerlockchange", canvas.cursorLockChanged)
-	canvas.listen(js.Global().Get("document"), "pointerlockerror", func(js.Value) { canvas.cursorLockRefused() })
+	canvas.listen(js.Global().Get("document"), "pointerlockerror", func(js.Value) {
+		canvas.lockAsked = false
+		canvas.cursorLockRefused()
+	})
 	canvas.listen(js.Global(), "gamepadconnected", canvas.padConnected)
 	canvas.observeSize()
 	canvas.watchDensity()
@@ -97,8 +101,11 @@ func (canvas *Canvas) listen(target js.Value, event string, handle func(event js
 // Detach takes off what Attach added: a program that stops, while the page goes on, leaves no
 // listener behind (the document's would call into a program that has exited).
 func (canvas *Canvas) Detach() {
-	if canvas.cursorLocked {
+	if canvas.cursorLocked || canvas.lockAsked {
 		js.Global().Get("document").Call("exitPointerLock")
+	}
+	if canvas.lockAsked {
+		leaveLateLock(canvas.element)
 	}
 	for _, detach := range canvas.detaches {
 		detach()

@@ -28,7 +28,28 @@ func (canvas *Canvas) applyCursorLock(answering bool) {
 		canvas.cursorLockRefused() // a browser without the Pointer Lock API
 		return
 	}
+	canvas.lockAsked = true
 	settle(canvas.element.Call("requestPointerLock"))
+}
+
+// leaveLateLock lets go of a lock the browser grants after the program stopped: the request was
+// asked by a press, the answer comes some moments later, and with the canvas's listeners gone
+// nothing else would hear it, so the page would keep the pointer until Escape. It listens for the
+// one answer, granted or refused, and then takes itself off.
+func leaveLateLock(element js.Value) {
+	document := js.Global().Get("document")
+	var answered js.Func
+	answered = js.FuncOf(func(js.Value, []js.Value) any {
+		if document.Get("pointerLockElement").Equal(element) {
+			document.Call("exitPointerLock")
+		}
+		document.Call("removeEventListener", "pointerlockchange", answered)
+		document.Call("removeEventListener", "pointerlockerror", answered)
+		answered.Release()
+		return nil
+	})
+	document.Call("addEventListener", "pointerlockchange", answered)
+	document.Call("addEventListener", "pointerlockerror", answered)
 }
 
 // settle waits for what requestPointerLock answered, when it is a promise (newer browsers), so a
@@ -50,6 +71,7 @@ func settle(answer js.Value) {
 // whole screen.
 func (canvas *Canvas) cursorLockChanged(js.Value) {
 	locked := js.Global().Get("document").Get("pointerLockElement").Equal(canvas.element)
+	canvas.lockAsked = false
 	if canvas.cursorLocked && !locked && canvas.state.CursorLocked() {
 		canvas.state.LockCursor(false)
 	}
