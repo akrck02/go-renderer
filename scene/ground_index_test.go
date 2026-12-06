@@ -128,3 +128,39 @@ func TestANodeMarkedAsGroundIsWalkableAndItsMeshStaysAsItIs(test *testing.T) {
 		test.Errorf("the unmarked node showing the same mesh is walkable, at %v", height)
 	}
 }
+
+// squareGrid is a walkable grid of side × side squares, each squareSide wide, at one height.
+func squareGrid(side int, squareSide, height float32) *Mesh {
+	mesh := &Mesh{Ground: true}
+	for row := range side + 1 {
+		for column := range side + 1 {
+			mesh.Positions = append(mesh.Positions, float32(column)*squareSide, height, float32(row)*squareSide)
+		}
+	}
+	for row := range side {
+		for column := range side {
+			corner := uint32(row*(side+1) + column)
+			below := corner + uint32(side+1)
+			mesh.Indices = append(mesh.Indices, corner, corner+1, below+1, corner, below+1, below)
+		}
+	}
+	return mesh
+}
+
+// Ground of many small triangles and many large ones (a detailed path across wide fields) sizes
+// its cells for the small ones; the large ones get cells of their own size, where every question
+// tested every one of them.
+func TestManyLargeTrianglesBesideSmallOnesAreIndexedToo(test *testing.T) {
+	const pathHeight, fieldHeight = 5, 0
+	world := New()
+	world.Nodes = []*Node{{Mesh: squareGrid(40, 0.1, pathHeight)}, {Mesh: squareGrid(30, 10, fieldHeight)}}
+	if height, found := world.GroundHeight(2, 2); !found || height != pathHeight {
+		test.Errorf("the path is at %v (%v), want %v", height, found, pathHeight)
+	}
+	if height, found := world.GroundHeight(100, 100); !found || height != fieldHeight {
+		test.Errorf("the field is at %v (%v), want %v", height, found, fieldHeight)
+	}
+	if large := len(world.ground.large); large > mostLargeTriangles {
+		test.Errorf("every question tests %d large triangles, want at most %d", large, mostLargeTriangles)
+	}
+}

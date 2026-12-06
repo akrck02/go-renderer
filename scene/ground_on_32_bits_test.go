@@ -27,7 +27,6 @@ func islandOverSeaFloor() *Scene {
 // counted past an int's range wrapped to a number below zero, which passed for "few cells", and
 // making the list of them panicked (makeslice: cap out of range).
 func TestASeaFloorOfManyCellsIsGroundOn32Bits(test *testing.T) {
-	test.Skip("hunter: on a 32-bit int (the 3DS), countCellsTouched multiplies a large triangle's columns by its rows past 2^31, the product wraps below zero, passes for at most 16 cells, and make panics with a capacity below zero: GroundHeight crashes over an island with a wide sea floor (severity 3, regression dc5365e)")
 	world := islandOverSeaFloor()
 	if height, found := world.GroundHeight(30000, 10000); !found || height != -5 {
 		test.Errorf("the sea floor is at %v, %v, want -5", height, found)

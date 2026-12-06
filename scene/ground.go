@@ -26,6 +26,8 @@ type groundIndex struct {
 	// large are the triangles that cover too many cells, or lie too far to number theirs: every
 	// question tests them
 	large []int32
+	// coarser indexes the large triangles instead, when they are many (coarserIndex)
+	coarser *groundIndex
 	// placed are the walkable nodes the index was built from, where they were then
 	placed []placedGround
 }
@@ -152,7 +154,29 @@ func buildGroundIndex(triangles []groundTriangle) *groundIndex {
 	index.originX, index.originZ = minimum[0], minimum[1]
 	index.cellSize = typicalTriangleSide(triangles)
 	index.fillCells(index.cellsTouched())
+	if index.coarser = coarserIndex(triangles, index.large); index.coarser != nil {
+		index.large = nil
+	}
 	return index
+}
+
+// mostLargeTriangles is the most large triangles every question tests one by one; more get an
+// index of their own, with cells sized for them.
+const mostLargeTriangles = 16
+
+// coarserIndex indexes the large triangles by themselves, when they are many: ground of many small
+// triangles and many large ones (a detailed path across wide fields) sizes its cells for the
+// small ones, which put every large one aside. It gives nil when they are few, or when they are
+// all the triangles there are, as a coarser grid would put them aside again.
+func coarserIndex(triangles []groundTriangle, large []int32) *groundIndex {
+	if len(large) <= mostLargeTriangles || len(large) == len(triangles) {
+		return nil
+	}
+	largeTriangles := make([]groundTriangle, len(large))
+	for position, number := range large {
+		largeTriangles[position] = triangles[number]
+	}
+	return buildGroundIndex(largeTriangles)
 }
 
 // horizontalExtent returns the minimum and maximum x (first value) and z (second value).
@@ -312,7 +336,10 @@ func (index *groundIndex) countCellsTouched() (listed, large int) {
 // cells at all, not large (mostCellsATriangle, farthestCell).
 func (index *groundIndex) cellsOfTriangle(triangle groundTriangle) (firstColumn, firstRow, lastColumn, lastRow int, listed bool) {
 	firstColumn, firstRow, lastColumn, lastRow, numbered := index.cellsUnder(triangle)
-	listed = numbered && (lastColumn-firstColumn+1)*(lastRow-firstRow+1) <= mostCellsATriangle
+	columns, rows := lastColumn-firstColumn+1, lastRow-firstRow+1
+	// each side is checked before their product: a sea floor's would pass a 32-bit int's range
+	// (the 3DS), wrap below zero and pass for a few cells
+	listed = numbered && columns <= mostCellsATriangle && rows <= mostCellsATriangle && columns*rows <= mostCellsATriangle
 	return firstColumn, firstRow, lastColumn, lastRow, listed
 }
 
@@ -375,6 +402,12 @@ func (index *groundIndex) heightAt(x, z float32) (float32, bool) {
 		}
 	}
 	consider(index.large)
+	if index.coarser == nil {
+		return highest, found
+	}
+	if height, inside := index.coarser.heightAt(x, z); inside && (!found || height > highest) {
+		highest, found = height, true
+	}
 	return highest, found
 }
 

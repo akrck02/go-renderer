@@ -139,7 +139,8 @@ second.
 `GroundHeight(x, z)` answers the height of the walkable meshes through a grid index. Its cells are
 about as wide as a typical triangle, and only the cells that hold ground are kept, as a sorted
 list: ground far apart (an island and a rock far out at sea) costs no cells in between, and no
-cell holds the whole island.
+cell holds the whole island. Triangles too wide for those cells, when there are many (wide fields
+beside a detailed path), get a coarser grid of their own.
 
 ## Loading
 
