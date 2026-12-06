@@ -167,7 +167,7 @@ say so, or it keeps drawing the old ones:
 | Instances added, removed, or most of them moved | `instances.Dirty = true` |
 | A few instances | `instances.MarkChanged(3, 17)`: only those are uploaded |
 | A mesh's positions, colours or indices | `mesh.Dirty = true` |
-| A walkable mesh | Also `world.InvalidateGround()`, so `GroundHeight` sees it |
+| A walkable mesh's positions or indices | Also `world.InvalidateGround()`, so `GroundHeight` sees it (a walkable node moved, hidden or added needs nothing) |
 
 Forests of a hundred thousand trees stay fast: instances are kept in cells, cells out of sight are
 skipped, and a mesh with simpler versions (`Mesh.Details`) uses them far away

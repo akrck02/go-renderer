@@ -24,7 +24,6 @@ func raftScene() (*Scene, *Node) {
 // After a walkable node moves, is hidden, or is added, as the table says such changes need no
 // call, GroundHeight finds the ground where it is now.
 func TestTheGroundFollowsWalkableNodesMovedHiddenOrAdded(test *testing.T) {
-	test.Skip("hunter: GroundHeight keeps the index built at its first call until InvalidateGround, so a walkable node moved, hidden or added later is not seen where it is, though the quest's table says a Transform or Hidden needs nothing (severity 2, pre-existing)")
 	test.Run("moved", func(test *testing.T) {
 		world, raft := raftScene()
 		world.GroundHeight(5, 5)
