@@ -426,6 +426,7 @@ type Scene struct {
 | `func (scene *Scene) GroundHeight(x, z float32) (float32, bool)` | GroundHeight returns the highest walkable surface at (x, z), before vertical scaling. |
 | `func (scene *Scene) GroundHeights() (lowest, highest float32, found bool)` | GroundHeights returns the lowest and highest walkable surface anywhere, before vertical scaling, as the ground is now: a search along a ray for the ground (camera.Ray.PointOnGround) covers only those heights, and a program that edits its ground moves them. |
 | `func (scene *Scene) InvalidateGround()` | InvalidateGround drops the ground index; call it after changing walkable meshes' vertices. |
+| `func (scene *Scene) UntakenMarks() []string` | UntakenMarks lists the change marks a renderer has left on the scene's visible nodes and its water: a mesh still Dirty, instances still Dirty or with Changed, a level variation still Dirty. |
 | `func (scene *Scene) Walk(visit func(node *Node, world graphics.Matrix))` | Walk visits every visible node with its world transform, each before its children. |
 | `func (scene *Scene) WorldTransforms(wanted map[*Node]bool) map[*Node]graphics.Matrix` | WorldTransforms returns the world transform of every visible node, for anchoring labels. |
 

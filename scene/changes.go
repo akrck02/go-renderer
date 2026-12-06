@@ -1,9 +1,29 @@
 package scene
 
+import (
+	"strconv"
+
+	"github.com/akrck02/go-renderer/graphics"
+)
+
+// The change marks are how a program tells the renderers what it changed, and this file is
+// their contract. A program sets a mark after an edit; a renderer takes it once it has the new
+// state, and the scene counts it so that every renderer sees it:
+//
+//   - Mesh.Dirty: the geometry changed. A renderer uploads the mesh again, then calls
+//     Mesh.ClearDirty, never Dirty = false; other renderers compare Mesh.Version with the one
+//     they kept.
+//   - Instances.Dirty (instances added or removed) and Instances.Changed (some moved): a renderer
+//     calls Instances.TakeChanges and prepares what Instances.ChangedSince names since the
+//     version it kept.
+//   - LevelVariation.Dirty: the grids changed. A renderer uploads them again, then calls
+//     LevelVariation.ClearDirty, as for a mesh.
+//
 // One scene may be drawn by several renderers (two windows, a view and a small map), each
-// planning its own frames. A mark that the first renderer clears would be gone before the second
-// one looked, so the marks are counted instead: every mesh and every set of instances keeps a
-// version, and each renderer keeps the version it last saw and compares.
+// planning its own frames. A mark that the first renderer cleared would be gone before the
+// second one looked, so the marks are counted instead: every mesh and every set of instances
+// keeps a version, and each renderer keeps the version it last saw and compares. After a frame,
+// no mark of what it drew is left; UntakenMarks lists those left, for a renderer's tests.
 
 // ClearDirty takes the mesh's Dirty mark and counts it in Version. A backend calls it, instead
 // of setting Dirty to false, once it has uploaded the mesh again: the planners of other renderers
@@ -86,4 +106,26 @@ func (instances *Instances) ChangedSince(version uint64) (indices []int, whole b
 		return nil, true
 	}
 	return record.indices[version-record.oldest:], false
+}
+
+// UntakenMarks lists the change marks a renderer has left on the scene's visible nodes and its
+// water: a mesh still Dirty, instances still Dirty or with Changed, a level variation still
+// Dirty. A renderer takes the marks of what it draws, so after it draws a scene every part of
+// which is in view the list is empty; its tests check that, so a renderer that forgets a mark
+// fails a test, not a frame. A simpler version of a mesh (Mesh.Details) is left out: it is taken
+// only when it is drawn.
+func (scene *Scene) UntakenMarks() []string {
+	var untaken []string
+	scene.Walk(func(node *Node, _ graphics.Matrix) {
+		if node.Mesh != nil && node.Mesh.Dirty {
+			untaken = append(untaken, "mesh of node "+strconv.Quote(node.Name)+" is still Dirty")
+		}
+		if node.Instances != nil && (node.Instances.Dirty || len(node.Instances.Changed) > 0) {
+			untaken = append(untaken, "instances of node "+strconv.Quote(node.Name)+" are still marked")
+		}
+	})
+	if water := scene.Environment.Water; water != nil && water.Variation != nil && water.Variation.Dirty {
+		untaken = append(untaken, "the water's level variation is still Dirty")
+	}
+	return untaken
 }
