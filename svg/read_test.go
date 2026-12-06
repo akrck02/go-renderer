@@ -237,3 +237,17 @@ func TestLengthsInPercentAreSharesOfTheViewBox(test *testing.T) {
 		test.Errorf("a circle of radius 10%% starts at %v, want (-%.3f,0), its left end", start, want)
 	}
 }
+
+// An svg inside another places what it holds at its x and y, and lengths in percent inside it are
+// shares of its own view box, not the root's.
+func TestAnSVGInsideAnotherIsAViewportOfItsOwn(test *testing.T) {
+	drawing := mustRead(test, document(`<svg x="4" y="2" width="10" height="10" viewBox="0 0 100 100">`+
+		`<line x1="0" y1="0" x2="50%" y2="100%"/></svg>`))
+	line := drawing.shapes[0]
+	if start := placedEnd(line, 0); !near(start, point{4, 2}) {
+		test.Errorf("the inner svg's line starts at %v, want its corner (4,2)", start)
+	}
+	if end := placedEnd(line, 1); !near(end, point{9, 12}) {
+		test.Errorf("a line to (50%%, 100%%) of the inner view box ends at %v, want (9,12)", end)
+	}
+}

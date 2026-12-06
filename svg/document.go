@@ -56,20 +56,26 @@ func (reader *documentReader) take(token xml.Token) error {
 // start reads an element's opening: the root's view box, a gradient's stops, a shape.
 func (reader *documentReader) start(element xml.StartElement) error {
 	name, all := element.Name.Local, attributesOf(element)
-	if !reader.rootSeen {
+	isRoot := !reader.rootSeen
+	if isRoot {
 		if name != "svg" {
 			return NotAnSVG
 		}
 		reader.rootSeen = true
 		reader.drawing.viewBox = viewBoxOf(all)
-	} else {
-		all.resolvePercents(reader.drawing.viewBox)
 	}
-	around := frame{look: startingLook, placement: identity}
+	around := frame{look: startingLook, placement: identity, viewBox: reader.drawing.viewBox}
 	if len(reader.frames) > 0 {
 		around = reader.frames[len(reader.frames)-1]
 	}
-	inside := frame{look: around.look.with(all), placement: around.placement.then(readTransform(all["transform"])), hidden: around.hidden}
+	if !isRoot {
+		all.resolvePercents(around.viewBox)
+	}
+	inside := frame{look: around.look.with(all), placement: around.placement.then(readTransform(all["transform"])),
+		hidden: around.hidden, viewBox: around.viewBox}
+	if name == "svg" && !isRoot {
+		inside = inside.viewport(all)
+	}
 	inside.hidden = inside.hidden || hiddenElements[name] || all["display"] == "none"
 	reader.frames = append(reader.frames, inside)
 	reader.readGradient(name, all)
@@ -184,6 +190,25 @@ func attributesOf(element xml.StartElement) attributes {
 		}
 	}
 	return all
+}
+
+// viewport is the frame an svg inside another gives what it holds: placed at its x and y, its
+// view box fitted into its width and height, which are its parent's when not given. One of no
+// size draws nothing, as the root's does.
+func (inside frame) viewport(all attributes) frame {
+	width, height := length(all["width"], inside.viewBox.width), length(all["height"], inside.viewBox.height)
+	box := rectangle{0, 0, width, height}
+	if values := numbers(all["viewBox"]); len(values) == 4 && values[2] >= 0 && values[3] >= 0 {
+		box = rectangle{values[0], values[1], values[2], values[3]}
+	}
+	if !(width > 0 && height > 0 && box.width > 0 && box.height > 0) {
+		inside.hidden = true
+		return inside
+	}
+	at := transform{1, 0, 0, 1, all.number("x"), all.number("y")}
+	inside.placement = inside.placement.then(at).then(fitted(box, width, height))
+	inside.viewBox = box
+	return inside
 }
 
 // viewBoxOf is the area of the document its shapes are drawn in: its viewBox, or else its width
