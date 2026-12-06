@@ -229,8 +229,12 @@ func (renderer *SceneRenderer) Bakes() int {
 	return renderer.meshes.bakes
 }
 
+// FrameStatistics describes the last frame drawn (see sceneplan.FrameStatistics), under a name a
+// program can write: sceneplan is internal to the module.
+type FrameStatistics = sceneplan.FrameStatistics
+
 // Statistics are what the last frame drew; processorTime is how long the program took for it.
-func (renderer *SceneRenderer) Statistics(processorTime time.Duration) sceneplan.FrameStatistics {
+func (renderer *SceneRenderer) Statistics(processorTime time.Duration) FrameStatistics {
 	return renderer.planner.Statistics(processorTime)
 }
 

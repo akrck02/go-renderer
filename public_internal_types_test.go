@@ -106,7 +106,7 @@ func aliasedIn(file *ast.File, internal map[string]bool) []string {
 // bare, so a program on those backends cannot write "var last X = renderer.Statistics". Every
 // internal type a public package hands out has a name in that package.
 func TestEveryInternalTypeAPublicPackageHandsOutHasANameThere(test *testing.T) {
-	test.Skip("hunter: metal and nintendo3ds hand out sceneplan's types with no name a program can write (round 213)")
+	test.Skip("hunter: metal, the author's, is the last to hand out sceneplan's types (SceneRenderer.Shadows, .Statistics) with no name a program can write (round 213)")
 	handed, aliased := map[string][]string{}, map[string]map[string]bool{}
 	for _, path := range moduleSources(test) {
 		folder := filepath.Dir(path)
