@@ -44,3 +44,13 @@ func TestTheEffectiveLightAllocatesNothing(test *testing.T) {
 		test.Fatalf("EffectiveLight allocates %v times", allocations)
 	}
 }
+
+// A light marked exact keeps its zeros: a cave asks for no ambient and gets none, where an
+// ambient of 0 would otherwise mean the default one.
+func TestAnExactLightKeepsItsZeros(test *testing.T) {
+	cave := DefaultEnvironment()
+	cave.Ambient, cave.GroundAmbient = 0, graphics.Vector{}
+	if light := cave.EffectiveLight(); light.Ambient != 0 || light.GroundAmbient != (graphics.Vector{}) {
+		test.Fatalf("a cave with no ambient is drawn with %v and %v", light.Ambient, light.GroundAmbient)
+	}
+}

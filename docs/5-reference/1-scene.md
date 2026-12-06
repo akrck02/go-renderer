@@ -113,7 +113,7 @@ type DetailLevel struct {
 
 ### Environment
 
-Environment holds the lighting and atmosphere. Its zero value is daylight, as DefaultEnvironment gives: each light field left zero means the default one (EffectiveLight), and every other field says what its zero means, so a Scene literal is lit.
+Environment holds the lighting and atmosphere. Its zero value is daylight, as DefaultEnvironment gives: each light field left zero means the default one (EffectiveLight), and every other field says what its zero means, so a Scene literal is lit. A light whose zeros mean none (a cave, a night lit only by lamps) says so with ExactLight, which DefaultEnvironment, scene.New and the loaders' scenes already set.
 
 ```go
 type Environment struct {
@@ -132,6 +132,9 @@ type Environment struct {
 	Wind          Wind
 	Snow          *Snow           // snow on the ground above a height (nil = none)
 	FoliageTint   graphics.Vector // colour foliage materials take (alpha = how much; zero = none): the season's
+	// ExactLight says the light fields are exact: a field left zero is none, an ambient of 0 no
+	// ambient at all. Without it, each light field left zero takes its default (EffectiveLight).
+	ExactLight bool
 }
 ```
 

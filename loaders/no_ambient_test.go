@@ -24,7 +24,6 @@ func sceneWithAmbient(test *testing.T, ambient float64) []byte {
 // that asks for 0.01: the less ambient it asks for, the less it gets, until it asks for none and
 // gets the most. A scene's own number, written in its file, is what it is drawn with.
 func TestASceneFileThatAsksForNoAmbientGetsNone(test *testing.T) {
-	test.Skip("hunter: \"ambient\": 0 in a scene file is drawn as the default 0.55 (round 220)")
 	for _, asked := range []float64{0.01, 0} {
 		world, err := ReadScene(bytes.NewReader(sceneWithAmbient(test, asked)))
 		if err != nil {

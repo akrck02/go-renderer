@@ -61,7 +61,9 @@ func (water *Water) EffectiveColorDepth() float32 {
 
 // Environment holds the lighting and atmosphere. Its zero value is daylight, as DefaultEnvironment
 // gives: each light field left zero means the default one (EffectiveLight), and every other field
-// says what its zero means, so a Scene literal is lit.
+// says what its zero means, so a Scene literal is lit. A light whose zeros mean none (a cave, a
+// night lit only by lamps) says so with ExactLight, which DefaultEnvironment, scene.New and the
+// loaders' scenes already set.
 type Environment struct {
 	SunDirection  graphics.Vector // towards the sun, normalized
 	SunColor      graphics.Vector
@@ -78,6 +80,9 @@ type Environment struct {
 	Wind          Wind
 	Snow          *Snow           // snow on the ground above a height (nil = none)
 	FoliageTint   graphics.Vector // colour foliage materials take (alpha = how much; zero = none): the season's
+	// ExactLight says the light fields are exact: a field left zero is none, an ambient of 0 no
+	// ambient at all. Without it, each light field left zero takes its default (EffectiveLight).
+	ExactLight bool
 }
 
 // Snow covers the lit surfaces that face up above a height, blending over a band.
@@ -102,6 +107,7 @@ func DefaultEnvironment() Environment {
 		SkyHorizon:    graphics.Vector{0.74, 0.82, 0.86, 1},
 		GroundAmbient: graphics.Vector{0.23, 0.27, 0.2, 1},
 		Ambient:       0.55,
+		ExactLight:    true,
 		FogColor:      graphics.Vector{0.74, 0.82, 0.86, 1},
 		VerticalScale: 1,
 		Sky:           DefaultSky(),
@@ -122,9 +128,12 @@ func (environment Environment) EffectiveSky() *Sky {
 // EffectiveLight returns the environment with each light field left zero set to the default
 // one: the sun's direction and colour, the sky's and the ground's ambient colours, the ambient
 // amount and the fog's colour, one by one, as Material's Effective fields are. A program that sets
-// only the sun's direction keeps the default colours; a dim moon set dim stays dim. A field cannot
-// ask for nothing with 0: a light of none at all is a small amount, such as 1e-6.
+// only the sun's direction keeps the default colours; a dim moon set dim stays dim. With
+// ExactLight the light is returned as it is, its zeros meaning none.
 func (environment Environment) EffectiveLight() Environment {
+	if environment.ExactLight {
+		return environment
+	}
 	defaults := fallbackLight
 	environment.SunDirection = orDefault(environment.SunDirection, defaults.SunDirection)
 	environment.SunColor = orDefault(environment.SunColor, defaults.SunColor)
