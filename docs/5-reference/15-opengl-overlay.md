@@ -35,6 +35,12 @@ const FloatsPerVertex = 11
 FloatsPerVertex is one corner of a quad or a light.
 
 ```go
+var FontMissing = failure.Define("overlay.font-missing", "built with the ownfonts tag, the overlay needs Fonts.Regular")
+```
+
+FontMissing is returned by NewPainter and NewMeasurer built with the ownfonts tag, which builds in no font, when Fonts gives no Regular to draw text with.
+
+```go
 var FontNotRead = failure.Define("overlay.font-not-read", "a font could not be read")
 ```
 
@@ -80,7 +86,7 @@ type Entry struct {
 
 ### Fonts
 
-Fonts are what a Painter or a Measurer draws text with: the TrueType or OpenType fonts, one per weight, and where the system's fonts are, for the characters they lack. The zero value is the default: the Go fonts and the system's usual folders.
+Fonts are what a Painter or a Measurer draws text with: the TrueType or OpenType fonts, one per weight, and where the system's fonts are, for the characters they lack. The zero value is the default: the Go fonts and the system's usual folders. Built with the ownfonts tag, which embeds no font, Regular must be given, and each other weight left empty is drawn with it.
 
 ```go
 type Fonts struct {
@@ -89,6 +95,9 @@ type Fonts struct {
 	// weight) is drawn as a made-up bold, its strokes widened. Display is a decorative font for the labels that ask for it
 	// (scene.Label.Display); an empty one writes them in the labels' own font (Medium).
 	Regular, Medium, Bold, Mono, Display []byte
+	// Icons is an icon font with Lucide's characters (lucide.ttf, or a part of it); an empty one
+	// keeps the built-in Lucide.
+	Icons []byte
 	// Folders are where the system's fonts and colour emoji are looked for, for characters the
 	// fonts lack. nil is DefaultFontFolders(); an empty, non-nil list looks nowhere, and such
 	// characters are drawn as a question mark, unless UseSystemEmoji has a drawer for them. In
