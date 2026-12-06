@@ -86,6 +86,14 @@ func (clock *fakeClock) BorrowStepOwingAtMost(app *window.Application, mostOwedS
 	return app.Update(app, fakeStep.Seconds())
 }
 
+// ForgiveDebtLongerThanAStep forgets the steps owed when they are more than one, as
+// frameloop.Clock's does.
+func (clock *fakeClock) ForgiveDebtLongerThanAStep() {
+	if -clock.accumulated > fakeStep {
+		clock.accumulated = 0
+	}
+}
+
 // runFrames runs the drawing thread's frames for a while of the fake clock's time, as its loop
 // does: a frame begins when the cap lets it, and runs its update steps; between frames, the loop
 // sleeps until the cap lets the next one. It returns the updates and the frames.

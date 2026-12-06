@@ -71,6 +71,7 @@ func (clock *Clock) StepOnce(app *window.Application) error {
 type Stepper interface {
 	Advance(app *window.Application) error
 	BorrowStepOwingAtMost(app *window.Application, mostOwedSeconds float64) error
+	ForgiveDebtLongerThanAStep()
 	UntilNextStep() time.Duration
 	Steps() int
 }
@@ -82,13 +83,19 @@ type Stepper interface {
 //   - A frame of a new size (resized), so a layout made in Update is made for the size it is drawn
 //     at. A window dragged in split screen changes size on frame after frame, faster than steps
 //     come at 120 frames a second, so these borrow while less than mostSecondsCaughtUp is owed:
-//     the program runs at most that far ahead of its clock, and pays it back once the drag ends.
+//     the program runs at most that far ahead of its clock. Once the size stops changing, a
+//     debt of more than a step is forgiven, not paid back: paying it ran no step for a quarter
+//     of a second after every drag, the picture still and a click unanswered. The program stays
+//     as far ahead as a stall leaves it behind, which the cap already allows.
 //   - Any frame of a program that draws on demand, which comes only when input or the program
 //     asked for it, one step at a time. One that finds a step still owed runs none, and asks for
 //     the frame again when the next step is due: an animating program on demand, which asks for
 //     every next frame, keeps the clock's pace too, where one step a frame ran it at a third of
 //     its pace at 20 frames a second and 2.4 times too fast at 144.
 func StepFrame(clock Stepper, app *window.Application, resized bool) (bool, error) {
+	if !resized {
+		clock.ForgiveDebtLongerThanAStep()
+	}
 	before := clock.Steps()
 	if err := clock.Advance(app); err != nil {
 		return false, err
@@ -131,6 +138,14 @@ func (clock *Clock) BorrowStepOwingAtMost(app *window.Application, mostOwedSecon
 	clock.accumulated -= clock.step
 	clock.steps++
 	return nil
+}
+
+// ForgiveDebtLongerThanAStep forgets the borrowed steps owed when they are more than one, as a
+// drag leaves them; one step owed, as a frame on demand leaves it, is still paid back.
+func (clock *Clock) ForgiveDebtLongerThanAStep() {
+	if -clock.accumulated > clock.step {
+		clock.accumulated = 0
+	}
 }
 
 // UntilNextStep is how long until the next update step is due.

@@ -44,7 +44,6 @@ func longestStillAfterDrag(test *testing.T, onDemand bool) int {
 // drag runs no step for about 30 frames instead: the picture stands still, and a program on demand
 // does not answer a click, for a quarter of a second after every drag.
 func TestAProgramDoesNotStandStillAfterADrag(test *testing.T) {
-	test.Skip("hunter: after a drag that borrowed up to mostSecondsCaughtUp, Advance runs no step until it is paid back: about 30 frames (a quarter of a second) at 120 Hz with no step, so a continuous program freezes and one on demand does not answer, after every drag (severity 2, regression e3486fd)")
 	for _, onDemand := range []bool{false, true} {
 		if longest := longestStillAfterDrag(test, onDemand); longest > 2 {
 			test.Errorf("on demand %v: %d frames in a row ran no step after the drag", onDemand, longest)
