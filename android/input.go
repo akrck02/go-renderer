@@ -11,21 +11,17 @@ import "C"
 
 import "github.com/akrck02/go-renderer/input"
 
-// queueReader turns the input queue's events into an input.State: fingers as the pointer, a
-// mouse as a mouse, and a hardware keyboard's keys and letters.
+// queueReader turns the input queue's events into an input.State: fingers and a pen as the
+// touch router follows them, a mouse as a mouse, and a hardware keyboard's keys and letters.
 type queueReader struct {
 	state   *input.State
-	pointer input.TouchPointer
+	touches touchRouter
+	points  []touchPoint // a motion event's pointers, read again into the same room each time
 	mouse   mouseReader
-	pen     penReader
-	// penStream is whether the touch stream under way began with a pen: its route is kept until
-	// it ends, so a finger left behind when the pen lifts, or a pen left behind when the finger
-	// lifts, does not switch path halfway and leave a button held or a touch down
-	penStream bool
-	scale     float32   // screen pixels per layout pixel
-	env       *C.JNIEnv // the drawing thread's, to ask Android what a key types
-	touched   bool      // a finger came down since the on-screen keyboard was last asked for
-	accents   accentComposer
+	scale   float32   // screen pixels per layout pixel
+	env     *C.JNIEnv // the drawing thread's, to ask Android what a key types
+	touched bool      // a finger came down since the on-screen keyboard was last asked for
+	accents accentComposer
 	// swallowed is a key whose press took a waiting accent back (Backspace), so its release is not
 	// passed on either; input.KeyUnknown when none
 	swallowed input.Key
@@ -36,8 +32,8 @@ type queueReader struct {
 // finger and never become the pointer.
 func (reader *queueReader) letGo() {
 	reader.state.Feed().ReleaseEverything()
-	reader.pointer.Cancel(reader.state)
-	reader.mouse, reader.pen = mouseReader{}, penReader{}
+	reader.touches.letGo(reader.state)
+	reader.mouse = mouseReader{}
 }
 
 // readQueue takes every waiting event from the queue, and tells whether any reached the program.
@@ -77,52 +73,71 @@ func (reader *queueReader) handle(event *C.AInputEvent) bool {
 	return false
 }
 
-// motion follows fingers: the first one down is the pointer. A mouse and a pen go their own way.
+// motion follows a touch screen's fingers and pen (touchRouter); a mouse goes its own way.
 func (reader *queueReader) motion(event *C.AInputEvent) {
 	if C.AInputEvent_getSource(event)&C.AINPUT_SOURCE_MOUSE == C.AINPUT_SOURCE_MOUSE {
 		reader.mouseMotion(event)
 		return
 	}
-	// a screen that takes a pen marks its fingers' events with SOURCE_STYLUS too: the pointer's tool
-	// tells a pen, when a stream begins; a hover belongs to no stream
-	action := C.AMotionEvent_getAction(event)
-	kind := action & C.AMOTION_EVENT_ACTION_MASK
-	if kind == C.AMOTION_EVENT_ACTION_DOWN {
-		reader.penStream = isPenTool(C.AMotionEvent_getToolType(event, 0))
-	}
-	if inTouchStream(kind) && reader.penStream || !inTouchStream(kind) && isPenTool(C.AMotionEvent_getToolType(event, 0)) {
-		reader.penMotion(event, kind)
-		return
-	}
-	index := actionPointer(event)
-	finger := pointerFinger(event, index)
-	x, y := pointerPosition(event, index)
-	switch kind {
-	case C.AMOTION_EVENT_ACTION_DOWN, C.AMOTION_EVENT_ACTION_POINTER_DOWN:
-		reader.pointer.Begin(reader.state, finger, x, y, reader.scale)
-		reader.touched = true
-	case C.AMOTION_EVENT_ACTION_UP, C.AMOTION_EVENT_ACTION_POINTER_UP:
-		reader.pointer.End(reader.state, finger, x, y, reader.scale)
-	case C.AMOTION_EVENT_ACTION_CANCEL:
-		reader.pointer.Cancel(reader.state)
-	case C.AMOTION_EVENT_ACTION_HOVER_ENTER, C.AMOTION_EVENT_ACTION_HOVER_MOVE, C.AMOTION_EVENT_ACTION_HOVER_EXIT:
+	read := reader.readMotion(event)
+	cameDown, explored := reader.touches.follow(reader.state, read, reader.scale)
+	reader.touched = reader.touched || cameDown
+	if explored {
 		// a finger exploring the screen while a screen reader is on: it reads what is under it, and
 		// a double tap then presses it (screenreader.go)
-		hoverForReader(kind, x, y)
-	case C.AMOTION_EVENT_ACTION_MOVE:
-		// a move event carries every finger: the pointer follows its own
-		for each := C.size_t(0); each < C.AMotionEvent_getPointerCount(event); each++ {
-			x, y := pointerPosition(event, each)
-			reader.pointer.Move(reader.state, pointerFinger(event, each), x, y, reader.scale)
-		}
+		point := read.pointers[read.actionPointer]
+		hoverForReader(C.AMotionEvent_getAction(event)&C.AMOTION_EVENT_ACTION_MASK, point.x, point.y)
 	}
+}
+
+// readMotion reads a motion event into plain Go, its pointers into the reader's own room.
+func (reader *queueReader) readMotion(event *C.AInputEvent) motionEvent {
+	reader.points = reader.points[:0]
+	for each := C.size_t(0); each < C.AMotionEvent_getPointerCount(event); each++ {
+		x, y := pointerPosition(event, each)
+		reader.points = append(reader.points, touchPoint{finger: pointerFinger(event, each), x: x, y: y,
+			pen: isPenTool(C.AMotionEvent_getToolType(event, each))})
+	}
+	return motionEvent{
+		action:        actionOf(C.AMotionEvent_getAction(event) & C.AMOTION_EVENT_ACTION_MASK),
+		actionPointer: int(actionPointer(event)),
+		pointers:      reader.points,
+		buttons:       int(C.AMotionEvent_getButtonState(event)),
+	}
+}
+
+// actionOf names an Android motion action (AMOTION_EVENT_ACTION_*, masked) in plain Go.
+func actionOf(kind C.int32_t) motionAction {
+	switch kind {
+	case C.AMOTION_EVENT_ACTION_DOWN:
+		return actionDown
+	case C.AMOTION_EVENT_ACTION_MOVE:
+		return actionMove
+	case C.AMOTION_EVENT_ACTION_UP:
+		return actionUp
+	case C.AMOTION_EVENT_ACTION_CANCEL:
+		return actionCancel
+	case C.AMOTION_EVENT_ACTION_POINTER_DOWN:
+		return actionPointerDown
+	case C.AMOTION_EVENT_ACTION_POINTER_UP:
+		return actionPointerUp
+	case C.AMOTION_EVENT_ACTION_HOVER_ENTER:
+		return actionHoverEnter
+	case C.AMOTION_EVENT_ACTION_HOVER_MOVE:
+		return actionHoverMove
+	case C.AMOTION_EVENT_ACTION_HOVER_EXIT:
+		return actionHoverExit
+	case C.AMOTION_EVENT_ACTION_SCROLL:
+		return actionScroll
+	}
+	return actionOther
 }
 
 // mouseMotion follows a mouse, or a touchpad's pointer: where it hovers, its buttons and its wheel.
 func (reader *queueReader) mouseMotion(event *C.AInputEvent) {
 	kind := C.AMotionEvent_getAction(event) & C.AMOTION_EVENT_ACTION_MASK
 	fingerTool := C.AMotionEvent_getToolType(event, 0) == C.AMOTION_EVENT_TOOL_TYPE_FINGER
-	if isTouchpadGesture(fingerTool, inTouchStream(kind), int(C.AMotionEvent_getButtonState(event)), reader.mouse.buttons) {
+	if isTouchpadGesture(fingerTool, actionOf(kind).inTouchStream(), int(C.AMotionEvent_getButtonState(event)), reader.mouse.buttons) {
 		reader.touchpadGesture(event, kind)
 		return
 	}
@@ -141,16 +156,6 @@ func (reader *queueReader) mouseMotion(event *C.AInputEvent) {
 	default:
 		reader.mouse.follow(reader.state, x, y, reader.scale, int(C.AMotionEvent_getButtonState(event)))
 	}
-}
-
-// inTouchStream tells whether a motion action is a touch's, not a hover, a wheel or a button's.
-func inTouchStream(kind C.int32_t) bool {
-	switch kind {
-	case C.AMOTION_EVENT_ACTION_DOWN, C.AMOTION_EVENT_ACTION_MOVE, C.AMOTION_EVENT_ACTION_UP,
-		C.AMOTION_EVENT_ACTION_CANCEL, C.AMOTION_EVENT_ACTION_POINTER_DOWN, C.AMOTION_EVENT_ACTION_POINTER_UP:
-		return true
-	}
-	return false
 }
 
 // touchpadGesture follows a touchpad's two-finger swipe, which scrolls, and its pinch, whose two
@@ -207,54 +212,6 @@ func axisTotal(event *C.AInputEvent, axis C.int32_t) float32 {
 // isPenTool tells whether a pointer's tool is a pen's: its tip or its eraser.
 func isPenTool(tool C.int32_t) bool {
 	return tool == C.AMOTION_EVENT_TOOL_TYPE_STYLUS || tool == C.AMOTION_EVENT_TOOL_TYPE_ERASER
-}
-
-// penPointer is the index of the pen among an event's pointers, and false when only fingers are
-// left (a hand resting on the screen after the pen lifted).
-func penPointer(event *C.AInputEvent) (C.size_t, bool) {
-	for each := C.size_t(0); each < C.AMotionEvent_getPointerCount(event); each++ {
-		if isPenTool(C.AMotionEvent_getToolType(event, each)) {
-			return each, true
-		}
-	}
-	return 0, false
-}
-
-// penMotion follows a stylus: where it hovers or touches, and which button its touch presses. A
-// finger on the screen with it is left out: the pen alone is the pointer.
-func (reader *queueReader) penMotion(event *C.AInputEvent, kind C.int32_t) {
-	index, found := penPointer(event)
-	if kind == C.AMOTION_EVENT_ACTION_CANCEL {
-		reader.pen.cancel(reader.state)
-		return
-	}
-	if kind == C.AMOTION_EVENT_ACTION_HOVER_EXIT {
-		reader.pen.leave(reader.state)
-		return
-	}
-	if !found {
-		return // only fingers are left on the screen: the pen lifted already
-	}
-	x, y := pointerPosition(event, index)
-	buttons := int(C.AMotionEvent_getButtonState(event))
-	switch kind {
-	case C.AMOTION_EVENT_ACTION_DOWN:
-		reader.touched = true // a pen in a field asks for the on-screen keyboard again, as a finger does
-		reader.pen.follow(reader.state, x, y, reader.scale, true, buttons)
-	case C.AMOTION_EVENT_ACTION_MOVE:
-		reader.pen.follow(reader.state, x, y, reader.scale, true, buttons)
-	case C.AMOTION_EVENT_ACTION_POINTER_DOWN:
-		if actionPointer(event) == index { // the pen touches again while a finger stays
-			reader.touched = true
-			reader.pen.follow(reader.state, x, y, reader.scale, true, buttons)
-		}
-	case C.AMOTION_EVENT_ACTION_POINTER_UP:
-		if actionPointer(event) == index { // the pen lifts while a finger stays
-			reader.pen.follow(reader.state, x, y, reader.scale, false, buttons)
-		}
-	case C.AMOTION_EVENT_ACTION_HOVER_ENTER, C.AMOTION_EVENT_ACTION_HOVER_MOVE, C.AMOTION_EVENT_ACTION_UP:
-		reader.pen.follow(reader.state, x, y, reader.scale, false, buttons)
-	}
 }
 
 // key passes a key on, from a hardware keyboard or the on-screen one, with the character it types.
