@@ -76,7 +76,7 @@ const cutWidthStep = 25
 // paintLargeRingSides draws the four straight sides between the corners, each the drawn ring's
 // middle row or column, stretched along the side only, so the line keeps its width: its outer
 // half read from the drawn ring's outer edge and its inner half from its inner edge.
-func (painter *Painter) paintLargeRingSides(entry Entry, area rectangle, corner ringCorner, colour [4]float32) {
+func (quads *frameQuads) paintLargeRingSides(entry Entry, area rectangle, corner ringCorner, colour [4]float32) {
 	side := float32(largestDiscRadius)
 	left, top := float32(entry.Bounds.Min.X), float32(entry.Bounds.Min.Y)
 	middleX, middleY := side-0.5, side-0.5
@@ -93,10 +93,10 @@ func (painter *Painter) paintLargeRingSides(entry Entry, area rectangle, corner 
 		for _, far := range [2]bool{false, true} {
 			column := along[0]
 			column.atlasStart, column.atlasEnd = column.atlasStart+left, column.atlasEnd+left
-			painter.addSpanQuad(column, placeSpan(across, area.top, area.bottom, entry.Bounds.Min.Y, far), colour)
+			quads.addSpanQuad(column, placeSpan(across, area.top, area.bottom, entry.Bounds.Min.Y, far), colour)
 			row := along[1]
 			row.atlasStart, row.atlasEnd = row.atlasStart+top, row.atlasEnd+top
-			painter.addSpanQuad(placeSpan(across, area.left, area.right, entry.Bounds.Min.X, far), row, colour)
+			quads.addSpanQuad(placeSpan(across, area.left, area.right, entry.Bounds.Min.X, far), row, colour)
 		}
 	}
 }
@@ -111,12 +111,12 @@ type ringCorner struct {
 // paintLargeRingCorner draws a corner in strips: rows from the side to the 45° point, columns from
 // there to the top or bottom, so that no pixel is drawn twice. Distances are measured inward from
 // the corner of the area, along and across (see ringCorner.pieces).
-func (painter *Painter) paintLargeRingCorner(entry Entry, area rectangle, corner ringCorner, colour [4]float32) {
+func (quads *frameQuads) paintLargeRingCorner(entry Entry, area rectangle, corner ringCorner, colour [4]float32) {
 	diagonal := float64(corner.radius) * (1 - 1/math.Sqrt2) // where the outer edge meets the 45° line
 	for _, column := range [2]bool{false, true} {
 		for start := diagonal; start < float64(corner.radius); start += largeRingStrip {
 			end := min(start+largeRingStrip, float64(corner.radius))
-			if !painter.alongShown(area, corner, start, end, column) {
+			if !quads.alongShown(area, corner, start, end, column) {
 				continue // a zoomed border is mostly off the frame: skip working its pieces out
 			}
 			for _, piece := range corner.pieces(start, end) {
@@ -124,21 +124,21 @@ func (painter *Painter) paintLargeRingCorner(entry Entry, area rectangle, corner
 					piece.across.screenEnd = min(piece.across.screenEnd, float32(diagonal))
 					piece.across.atlasEnd = piece.across.atlasStart + piece.across.screenEnd - piece.across.screenStart
 				}
-				painter.addRingQuad(entry, area, corner, span{float32(start), float32(end), 0, 0}, piece, column, colour)
+				quads.addRingQuad(entry, area, corner, span{float32(start), float32(end), 0, 0}, piece, column, colour)
 			}
 		}
 	}
 }
 
 // alongShown tells whether a strip from along = start to end lies, along its side, on the frame.
-func (painter *Painter) alongShown(area rectangle, corner ringCorner, start, end float64, column bool) bool {
+func (quads *frameQuads) alongShown(area rectangle, corner ringCorner, start, end float64, column bool) bool {
 	along := span{screenStart: float32(start), screenEnd: float32(end)}
 	if column {
 		placed := placeSpan(along, area.left, area.right, 0, corner.right)
-		return placed.screenEnd > 0 && placed.screenStart < float32(painter.frame.right)
+		return placed.screenEnd > 0 && placed.screenStart < float32(quads.frame.right)
 	}
 	placed := placeSpan(along, area.top, area.bottom, 0, corner.bottom)
-	return placed.screenEnd > 0 && placed.screenStart < float32(painter.frame.bottom)
+	return placed.screenEnd > 0 && placed.screenStart < float32(quads.frame.bottom)
 }
 
 // ringPiece is part of a strip read from the drawn ring: its stretch across, on screen and in
@@ -204,7 +204,7 @@ func edgeAcross(radius, edge, along float64) float64 {
 // addRingQuad places a piece of a strip of a large border's corner on screen and reads it from the
 // drawn ring. A row strip runs along the side's height, a column strip along its width; the right
 // and bottom corners are mirrored, on screen and in the drawn ring alike.
-func (painter *Painter) addRingQuad(entry Entry, area rectangle, corner ringCorner, along span, piece ringPiece, column bool, colour [4]float32) {
+func (quads *frameQuads) addRingQuad(entry Entry, area rectangle, corner ringCorner, along span, piece ringPiece, column bool, colour [4]float32) {
 	middle := (along.screenStart + along.screenEnd) / 2
 	drawnMiddle := float32(piece.drawnMiddle)
 	drawnLong := span{along.screenStart, along.screenEnd, drawnMiddle - (middle - along.screenStart), drawnMiddle + (along.screenEnd - middle)}
@@ -212,7 +212,7 @@ func (painter *Painter) addRingQuad(entry Entry, area rectangle, corner ringCorn
 	if column {
 		horizontal, vertical = drawnLong, piece.across
 	}
-	painter.addVisibleQuad(placeSpan(horizontal, area.left, area.right, entry.Bounds.Min.X, corner.right),
+	quads.addVisibleQuad(placeSpan(horizontal, area.left, area.right, entry.Bounds.Min.X, corner.right),
 		placeSpan(vertical, area.top, area.bottom, entry.Bounds.Min.Y, corner.bottom), colour)
 }
 
@@ -229,10 +229,10 @@ func placeSpan(inward span, low, high, atlasLow int, mirrored bool) span {
 
 // addVisibleQuad adds a quad only when some of it is on the frame: a zoomed border is mostly off
 // it, and costs only the strips the frame shows.
-func (painter *Painter) addVisibleQuad(column, row span, colour [4]float32) {
+func (quads *frameQuads) addVisibleQuad(column, row span, colour [4]float32) {
 	if column.screenEnd <= 0 || row.screenEnd <= 0 ||
-		column.screenStart >= float32(painter.frame.right) || row.screenStart >= float32(painter.frame.bottom) {
+		column.screenStart >= float32(quads.frame.right) || row.screenStart >= float32(quads.frame.bottom) {
 		return
 	}
-	painter.addSpanQuad(column, row, colour)
+	quads.addSpanQuad(column, row, colour)
 }

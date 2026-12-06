@@ -85,8 +85,7 @@ type Painter struct {
 	// on the console).
 	Warn func(message string)
 
-	quads        []Quad
-	frame        rectangle // the frame being painted, in pixels
+	frameQuads
 	snapshots    snapshotList
 	lights       frameLights
 	occupied     []rectangle
@@ -610,7 +609,7 @@ func rectangleOf(bounds image.Rectangle) [4]float32 {
 // ninePatch stretches a square picture over a rectangle: its four corners (corner pixels wide)
 // keep their size, or are stretched from a picture whose corners are smaller, the middle row and column of the picture stretch along the edges, and its
 // centre pixel fills the middle when fillCentre is set.
-func (painter *Painter) ninePatch(entry Entry, area rectangle, corner int, colour [4]float32, fillCentre bool) {
+func (quads *frameQuads) ninePatch(entry Entry, area rectangle, corner int, colour [4]float32, fillCentre bool) {
 	if entry.Bounds.Empty() || colour[3] <= 0 {
 		return
 	}
@@ -635,7 +634,7 @@ func (painter *Painter) ninePatch(entry Entry, area rectangle, corner int, colou
 			if rowIndex == 1 && columnIndex == 1 && !fillCentre {
 				continue
 			}
-			painter.addSpanQuad(column, row, colour)
+			quads.addSpanQuad(column, row, colour)
 		}
 	}
 }
@@ -643,11 +642,20 @@ func (painter *Painter) ninePatch(entry Entry, area rectangle, corner int, colou
 // span is a stretch of the screen and the stretch of the atlas drawn on it, along one axis.
 type span struct{ screenStart, screenEnd, atlasStart, atlasEnd float32 }
 
-func (painter *Painter) addSpanQuad(column, row span, colour [4]float32) {
+// frameQuads are the quads a frame is painted with, and the frame they fall on, in pixels:
+// what every part of the painter writes to, so a part that needs nothing else is a method here.
+type frameQuads struct {
+	quads []Quad
+	frame rectangle
+}
+
+// addSpanQuad adds a quad drawing the atlas's stretch of row and column on their stretch of the
+// screen, unless it is empty.
+func (quads *frameQuads) addSpanQuad(column, row span, colour [4]float32) {
 	if column.screenEnd <= column.screenStart || row.screenEnd <= row.screenStart {
 		return
 	}
-	painter.quads = append(painter.quads, Quad{
+	quads.quads = append(quads.quads, Quad{
 		Screen: [4]float32{column.screenStart, row.screenStart, column.screenEnd, row.screenEnd},
 		Atlas:  [4]float32{column.atlasStart, row.atlasStart, column.atlasEnd, row.atlasEnd},
 		Color:  colour,
