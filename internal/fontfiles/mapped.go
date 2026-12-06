@@ -1,16 +1,16 @@
-package overlay
+package fontfiles
 
 import (
 	"io"
 	"os"
 )
 
-// Font files are mapped where the system shares them (mapFile), and read through readMapped, which
+// Font files are mapped where the system shares them (MapFile), and read through ReadMapped, which
 // turns a fault on a page gone from a file cut shorter into an error. This file holds what every
-// system shares; mapped_files_unix.go maps, mapped_files_other.go reads whole.
+// system shares; mapped_unix.go maps, mapped_other.go reads whole.
 
 // mappedReader reads a mapped font file's bytes for x/image (opentype.ParseCollectionReaderAt),
-// copying each piece through readMapped: a font of the system's, which any program may write over,
+// copying each piece through ReadMapped: a font of the system's, which any program may write over,
 // then draws nothing for a glyph whose page is gone, rather than ending the program.
 type mappedReader []byte
 
@@ -19,7 +19,7 @@ func (data mappedReader) ReadAt(into []byte, offset int64) (count int, err error
 	if offset < 0 || offset >= int64(len(data)) {
 		return 0, io.EOF
 	}
-	if !readMapped(func() { count = copy(into, data[offset:]) }) {
+	if !ReadMapped(func() { count = copy(into, data[offset:]) }) {
 		return 0, fileChanged
 	}
 	if count < len(into) {

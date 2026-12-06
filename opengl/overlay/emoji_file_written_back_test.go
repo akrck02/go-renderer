@@ -8,10 +8,10 @@ import (
 	"testing"
 )
 
-// cp writes a newer emoji font over the old one by emptying the file first, then writing it
-// again. An emoji asked for in between is not drawn (readMapped), but once the file is whole again
-// it must be drawn: the fallback fonts' outlines come back at once, and an emoji left out for the
-// rest of the program, at every size asked for during that moment, is lost for good.
+// cp writes a newer emoji font over the old one by emptying the file first, then writing it again.
+// An emoji asked for in between is not drawn (fontfiles.ReadMapped), but once the file is whole
+// again it must be drawn: the fallback fonts' outlines come back at once, and an emoji left out for
+// the rest of the program, at every size asked for during that moment, is lost for good.
 func TestAnEmojiAskedForWhileItsFileIsRewrittenIsDrawnOnceTheFileIsWhole(test *testing.T) {
 	if runtime.GOOS == "windows" || runtime.GOOS == "js" {
 		test.Skip("this system reads fonts whole")

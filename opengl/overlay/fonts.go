@@ -9,6 +9,7 @@ import (
 	"strconv"
 
 	"github.com/akrck02/go-renderer/failure"
+	"github.com/akrck02/go-renderer/internal/fontfiles"
 	"github.com/akrck02/go-renderer/internal/grapheme"
 	"github.com/akrck02/go-renderer/opengl/overlay/lucide"
 	"golang.org/x/image/font"
@@ -105,7 +106,7 @@ type fonts struct {
 	fallbackFaces map[fallbackKey]font.Face
 	// system and emoji are the system's fonts and colour emoji in the chosen folders, shared with
 	// every painter and measurer that looks in the same folders
-	system *fallbackFonts
+	system *fontfiles.Fallbacks
 	emoji  *emojiFont
 	// boldMadeUp tells that the bold is the regular font's own file, a variable font's: x/image
 	// draws only its default weight, so the strong face is emboldened by hand
@@ -246,7 +247,7 @@ func (loaded *fonts) faceFor(name faceName, size int, character rune) font.Face 
 	if _, found := face.GlyphAdvance(character); found || name == iconFace {
 		return face
 	}
-	system := loaded.system.fontFor(character)
+	system := loaded.system.FontFor(character)
 	if system == nil {
 		return face
 	}

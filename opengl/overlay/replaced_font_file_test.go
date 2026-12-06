@@ -17,10 +17,10 @@ const replacedFontChild = "HUNTER_REPLACED_FONT_FILE"
 
 // A system font file can be written over while a program draws with it: a user copying a newer
 // version of a font into ~/.local/share/fonts with cp, which empties the file before writing it
-// again. The overlay keeps the fallback fonts it found mapped, not copied (mapFile); a page of
-// a mapped file past its new end is gone, and reading it faults (SIGBUS), which would kill the
-// program unless the read is guarded (readMapped). Drawing with a font whose file changed may draw
-// wrong, but must not crash.
+// again. The overlay keeps the fallback fonts it found mapped, not copied (fontfiles.MapFile); a
+// page of a mapped file past its new end is gone, and reading it faults (SIGBUS), which would kill
+// the program unless the read is guarded (fontfiles.ReadMapped). Drawing with a font whose file
+// changed may draw wrong, but must not crash.
 func TestAFallbackFontFileWrittenOverDoesNotCrashTheProgram(test *testing.T) {
 	if runtime.GOOS == "js" {
 		test.Skip("the browser starts no processes, and reads font files whole")

@@ -37,7 +37,7 @@ const (
 	// emojiFound is a picture, given with it.
 	emojiFound
 	// emojiUnread is no picture for now: its font file was being written over while it was read
-	// (see readMapped), so the answer is not kept, and the character is asked for again.
+	// (see fontfiles.ReadMapped), so the answer is not kept, and the character is asked for again.
 	emojiUnread
 )
 

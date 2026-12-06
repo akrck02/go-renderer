@@ -14,7 +14,7 @@ import (
 // codedPackages are the folders, with what is under them, whose errors all carry a code: made with
 // failure.Define in each package's errors.go, never with errors.New or fmt.Errorf, so a program can
 // tell them apart by code and not by text.
-var codedPackages = []string{"opengl", "gles", "windowloop", "window", "frameloop", "internal/colourfont"}
+var codedPackages = []string{"opengl", "gles", "windowloop", "window", "frameloop", "internal/colourfont", "internal/fontfiles"}
 
 // Every error the drawing packages make carries a code. A tool run by hand (a file built only with
 // the ignore tag, such as overlay's font cutter) is no part of the packages and is left out.

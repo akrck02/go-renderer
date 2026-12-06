@@ -1,4 +1,4 @@
-package overlay
+package fontfiles
 
 import (
 	"os"
@@ -12,7 +12,7 @@ func TestAMappedFileReadsAsItsContents(test *testing.T) {
 	if err := os.WriteFile(path, []byte("every glyph"), 0o644); err != nil {
 		test.Fatal(err)
 	}
-	data, release, err := mapFile(path)
+	data, release, err := MapFile(path)
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -27,7 +27,7 @@ func TestAnEmptyFileIsReadRatherThanMapped(test *testing.T) {
 	if err := os.WriteFile(path, nil, 0o644); err != nil {
 		test.Fatal(err)
 	}
-	data, release, err := mapFile(path)
+	data, release, err := MapFile(path)
 	if err != nil || len(data) != 0 {
 		test.Errorf("an empty file gave %q, %v", data, err)
 	}
@@ -46,7 +46,7 @@ func TestAMappedFontCostsTheProgramsMemoryNothing(test *testing.T) {
 	var before, after runtime.MemStats
 	runtime.GC()
 	runtime.ReadMemStats(&before)
-	data, release, err := mapFile(path)
+	data, release, err := MapFile(path)
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestAMappedFileCutShorterReadsAsAnErrorRatherThanACrash(test *testing.T) {
 	if err := os.WriteFile(path, make([]byte, size), 0o644); err != nil {
 		test.Fatal(err)
 	}
-	data, release, err := mapFile(path)
+	data, release, err := MapFile(path)
 	if err != nil {
 		test.Fatal(err)
 	}

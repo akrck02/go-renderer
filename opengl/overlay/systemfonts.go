@@ -84,7 +84,7 @@ func interfaceFontsIn(folders []string, faces []systemFace) (Fonts, error) {
 // one x/image refuses (some CJK fonts have a table off the four-byte boundary it asks for), gives
 // nil. The file is read whole, not mapped: the bytes are handed out as Fonts, read unguarded by
 // whoever takes them, and a mapped file written over on disk would end the program the next time
-// a glyph of it is read (see readMapped).
+// a glyph of it is read (see fontfiles.ReadMapped).
 func readableFontFile(path string, index int) []byte {
 	data, err := os.ReadFile(path)
 	if err != nil {

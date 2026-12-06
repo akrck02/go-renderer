@@ -17,7 +17,3 @@ var atlasFull = failure.Define("overlay.atlas-full", "the overlay's images are f
 // SystemFontNotFound is returned by SystemFonts when none of the system's interface fonts it knows
 // is on this device; the Go fonts are still there to draw with.
 var SystemFontNotFound = failure.Define("overlay.system-font-not-found", "the system's interface font is not on this device")
-
-// fileChanged is what reading a mapped font file gives once its file was cut shorter on disk (see
-// readMapped); x/image then reads no glyph, so it never reaches a program.
-var fileChanged = failure.Define("overlay.font-file-changed", "the font file changed on disk while it was read")

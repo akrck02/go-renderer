@@ -10,6 +10,7 @@ import (
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/internal/colourfont"
+	"github.com/akrck02/go-renderer/internal/fontfiles"
 	scaling "golang.org/x/image/draw"
 )
 
@@ -75,11 +76,11 @@ func (file *emojiFile) read() {
 		return // gone, or unchanged since it last failed: tried again once it changes
 	}
 	file.size, file.modified = information.Size(), information.ModTime()
-	data, release, err := mapFile(file.path) // kept for as long as the program draws once read
+	data, release, err := fontfiles.MapFile(file.path) // kept for as long as the program draws once read
 	if err != nil {
 		return
 	}
-	if !readMapped(func() { file.font, err = colourfont.Parse(data) }) || err != nil {
+	if !fontfiles.ReadMapped(func() { file.font, err = colourfont.Parse(data) }) || err != nil {
 		file.font = nil
 		release()
 	}
@@ -97,15 +98,15 @@ func colourEmojiFiles(folders []string) []string {
 	var found []string
 	for _, folder := range folders {
 		filepath.WalkDir(folder, func(path string, entry os.DirEntry, err error) error {
-			name := plainName(path)
-			if err == nil && !entry.IsDir() && hasFontExtension(path) && strings.Contains(name, "emoji") && (strings.Contains(name, "color") || strings.Contains(name, "colour")) {
+			name := fontfiles.PlainName(path)
+			if err == nil && !entry.IsDir() && fontfiles.HasFontExtension(path) && strings.Contains(name, "emoji") && (strings.Contains(name, "color") || strings.Contains(name, "colour")) {
 				found = append(found, path)
 			}
 			return nil
 		})
 	}
 	slices.SortStableFunc(found, func(first, second string) int {
-		return emojiFilePenalty(plainName(first)) - emojiFilePenalty(plainName(second))
+		return emojiFilePenalty(fontfiles.PlainName(first)) - emojiFilePenalty(fontfiles.PlainName(second))
 	})
 	return found
 }
@@ -124,7 +125,7 @@ func emojiFilePenalty(name string) int {
 func (files *fontFileEmoji) make(character rune, size int) (*emojiGlyph, emojiAnswer) {
 	var picture colourfont.Picture
 	var decoded image.Image
-	if !readMapped(func() { picture, decoded = files.pictureOf(character) }) {
+	if !fontfiles.ReadMapped(func() { picture, decoded = files.pictureOf(character) }) {
 		return nil, emojiUnread
 	}
 	if decoded == nil && files.unread() {

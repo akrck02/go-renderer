@@ -161,8 +161,8 @@ macOS's colour emoji is about 180 MB, and reading the fallbacks of a few scripts
 read files whole.
 
 One risk comes with it: a font file cut shorter, in place, while a program has it mapped (`cp`
-empties a file before writing it again) loses pages, and touching one faults (`SIGBUS`), which
-would end the program. Every read of a mapped font goes through `readMapped`, which turns that
+empties a file before writing it again) loses pages, and touching one faults (`SIGBUS`), which would
+end the program. Every read of a mapped font goes through `fontfiles.ReadMapped`, which turns that
 fault into an error: the glyph is not drawn, and the program goes on. An emoji not drawn so is
 asked for again, so it is drawn once the file is whole again. A colour font file that cannot be
 read when the first emoji is asked for (`cp` still writing it) is tried again once its size or
