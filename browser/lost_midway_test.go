@@ -66,7 +66,6 @@ func caught(work func()) (panicked any) {
 // program is linked (a GPU reset that comes then), makes NewSceneRenderer and NewFlatRenderer
 // fail with an error, as a context lost before they began does (0d3ab43), not panic.
 func TestAContextLostWhileARendererIsMadeFailsWithAnError(test *testing.T) {
-	test.Skip("hunter: a context lost after the shaders compiled gives a null program (createProgram), which the binding passes on to attachShader, so making a renderer still panics with a TypeError (severity 3, pre-existing; 0d3ab43 guards only the shaders)")
 	for _, loseAt := range []string{"createProgram", "linkProgram"} {
 		for name, make := range map[string]func(gles.Functions) error{
 			"scene": func(functions gles.Functions) error {
@@ -85,8 +84,8 @@ func TestAContextLostWhileARendererIsMadeFailsWithAnError(test *testing.T) {
 				test.Errorf("lost at %s, the %s renderer panicked: %v", loseAt, name, fmt.Sprint(panicked))
 				continue
 			}
-			if err == nil {
-				test.Errorf("lost at %s, the %s renderer was made without an error", loseAt, name)
+			if !errors.Is(err, gles.ProgramNotLinked) {
+				test.Errorf("lost at %s, the %s renderer gave %v, want gles.program-not-linked", loseAt, name, err)
 			}
 		}
 	}

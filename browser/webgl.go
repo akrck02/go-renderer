@@ -16,7 +16,8 @@ const (
 	maximumTextureSize = 0x0D33
 )
 
-// contextLostLog is what ShaderCompiled says for a shader made over a lost context.
+// contextLostLog is what ShaderCompiled and ProgramLinked say for what was made over a lost
+// context.
 const contextLostLog = "the WebGL context is lost"
 
 // WebGL implements gles.Functions over a canvas's WebGL2 context. JavaScript objects (shaders,
@@ -131,8 +132,8 @@ func (webgl *WebGL) CreateShader(stage gles.Enum) gles.Shader {
 	return gles.Shader(webgl.keep(webgl.call("createShader", uint32(stage))))
 }
 
-// SetShaderSource implements gles.Functions. A lost context makes no shader (handle 0), and
-// WebGL throws for a null one, so there is nothing to give a source to.
+// SetShaderSource implements gles.Functions. A lost context makes no shader or program (handle
+// 0), and WebGL throws for a null one, so this and the calls on programs below do nothing with it.
 func (webgl *WebGL) SetShaderSource(shader gles.Shader, source string) {
 	if shader == 0 {
 		return
@@ -181,16 +182,26 @@ func (webgl *WebGL) CreateProgram() gles.Program {
 
 // AttachShader implements gles.Functions.
 func (webgl *WebGL) AttachShader(program gles.Program, shader gles.Shader) {
+	if program == 0 || shader == 0 {
+		return // made over a lost context, as SetShaderSource says
+	}
 	webgl.call("attachShader", webgl.object(uint32(program)), webgl.object(uint32(shader)))
 }
 
 // LinkProgram implements gles.Functions.
 func (webgl *WebGL) LinkProgram(program gles.Program) {
+	if program == 0 {
+		return
+	}
 	webgl.call("linkProgram", webgl.object(uint32(program)))
 }
 
-// ProgramLinked implements gles.Functions.
+// ProgramLinked implements gles.Functions. As ShaderCompiled, it says a program made or linked
+// over a lost context did not link, so the renderer fails with gles.program-not-linked.
 func (webgl *WebGL) ProgramLinked(program gles.Program) (bool, string) {
+	if program == 0 || webgl.call("isContextLost").Truthy() {
+		return false, contextLostLog
+	}
 	object := webgl.object(uint32(program))
 	if webgl.call("getProgramParameter", object, linkStatus).Truthy() {
 		return true, ""
@@ -200,6 +211,9 @@ func (webgl *WebGL) ProgramLinked(program gles.Program) (bool, string) {
 
 // BindAttributeLocation implements gles.Functions.
 func (webgl *WebGL) BindAttributeLocation(program gles.Program, index uint32, name string) {
+	if program == 0 {
+		return
+	}
 	webgl.call("bindAttribLocation", webgl.object(uint32(program)), index, name)
 }
 
