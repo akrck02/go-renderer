@@ -84,13 +84,8 @@ func ForwardInput(window *glfw.Window, state *input.State) {
 			state.Feed().SetButton(mapped, action == glfw.Press)
 		}
 	})
-	window.SetCursorPosCallback(func(moved *glfw.Window, x, y float64) {
-		shrink := missingScaleOf(moved) * zoom
-		if scale := windowScales[moved]; scale != nil {
-			scale.cursorShrink = shrink
-		}
-		state.Feed().MoveCursor(x/shrink, y/shrink)
-	})
+	window.SetCursorPosCallback(func(moved *glfw.Window, x, y float64) { moveCursor(moved, state, x, y) })
+	window.SetFocusCallback(func(focused *glfw.Window, hasFocus bool) { focusChanged(focused, state, hasFocus) })
 	window.SetScrollCallback(func(_ *glfw.Window, horizontalScroll, verticalScroll float64) {
 		state.Feed().AddScroll(verticalScroll)
 		state.Feed().AddHorizontalScroll(horizontalScroll)
@@ -98,6 +93,39 @@ func ForwardInput(window *glfw.Window, state *input.State) {
 	window.SetContentScaleCallback(func(scaled *glfw.Window, _, _ float32) { UpdateSizes(scaled, state) })
 	state.Clipboard = windowClipboard{window}
 	UpdateSizes(window, state)
+	readCursorIfInside(window, state)
+}
+
+// moveCursor gives the state the cursor's place, in layout pixels.
+func moveCursor(window *glfw.Window, state *input.State, x, y float64) {
+	shrink := missingScaleOf(window) * zoom
+	if scale := windowScales[window]; scale != nil {
+		scale.cursorShrink = shrink
+	}
+	state.Feed().MoveCursor(x/shrink, y/shrink)
+}
+
+// focusChanged follows the window's focus. Losing it lets go of everything held, whose releases
+// would go to another window: a key held while switching away would stay down. Gaining it reads
+// where the pointer is, which GLFW tells only once it moves: a click that gives the focus, the
+// pointer still, would otherwise come before any position.
+func focusChanged(window *glfw.Window, state *input.State, hasFocus bool) {
+	if !hasFocus {
+		state.Feed().ReleaseEverything()
+		return
+	}
+	readCursorIfInside(window, state)
+}
+
+// readCursorIfInside asks GLFW where the pointer is and gives it to the state when it is over the
+// window: one outside it is over another window, not this one.
+func readCursorIfInside(window *glfw.Window, state *input.State) {
+	x, y := window.GetCursorPos()
+	width, height := window.GetSize()
+	if x < 0 || y < 0 || x >= float64(width) || y >= float64(height) {
+		return
+	}
+	moveCursor(window, state, x, y)
 }
 
 // On macOS and Wayland a window on a dense screen is measured in points, and its framebuffer has
