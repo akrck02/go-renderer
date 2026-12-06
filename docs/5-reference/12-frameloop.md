@@ -15,6 +15,7 @@ them, so an application advances the same way everywhere.
 | Function | |
 |---|---|
 | `func NoteFrameRequest(clock Stepper, app *window.Application)` | NoteFrameRequest looks at the program's request for another frame (input.State.RequestFrame), leaving it for the loop to take, and tells the clock whether the next frame continues an animation, owed the time until it, or only answers input or a wait, owed none. |
+| `func PaintWanted(app *window.Application, fresh, behind, stepped bool) bool` | PaintWanted tells whether a frame is painted. |
 | `func RunUpdateStep(app *window.Application, step float64) error` | RunUpdateStep calls the application update once and clears the per-step input deltas. |
 | `func Settle(nextRequest func() (time.Duration, bool), drawFrame func() error, sleep func(time.Duration)) error` | Settle draws frames while the program asks for the next one soon, so a capture shows the interface at rest rather than half way through a motion. |
 | `func StepFrame(clock Stepper, app *window.Application, resized bool) (bool, error)` | StepFrame runs a frame's update steps and tells whether any ran: as many as the time since the last frame requires, so a program's pace follows the clock and not the frame rate. |
@@ -42,6 +43,39 @@ type Clock struct {
 | `func (clock *Clock) StepOnce(app *window.Application) error` | StepOnce runs exactly one update step and restarts the clock from now, forgetting the time that passed. |
 | `func (clock *Clock) Steps() int` | Steps is the number of update steps run so far. |
 | `func (clock *Clock) UntilNextStep() time.Duration` | UntilNextStep is how long until the next update step is due. |
+
+### FrameCap
+
+FrameCap keeps a drawing thread to at most one frame per Interval (Android's Options.MaxFramesPerSecond). It is plain Go, without the window system, so its rule is tested on any computer.
+
+```go
+type FrameCap struct {
+	Interval time.Duration // between the starts of two frames
+	// Has unexported fields.
+}
+```
+
+| Function or method | |
+|---|---|
+| `func (limit *FrameCap) Begin(now time.Time) bool` | Begin tells whether a frame may begin at now, and if so counts it. |
+| `func (limit *FrameCap) Wait(now time.Time) time.Duration` | Wait is how long, from now, until the next frame may begin: zero or less when it may now. |
+
+### FrameSchedule
+
+FrameSchedule is when a drawing thread draws next: as soon as the cap lets it (Asked: input came, the program called Wake, or a frame was not the last one wanted), at a time the program asked for (Feed.RequestFrame with a delay), or not until something happens.
+
+```go
+type FrameSchedule struct {
+	Asked bool
+	// Has unexported fields.
+}
+```
+
+| Function or method | |
+|---|---|
+| `func (schedule *FrameSchedule) Arrive(now time.Time)` | Arrive turns a frame asked for at a time that has come into one asked for now. |
+| `func (schedule *FrameSchedule) RequestAt(at time.Time)` | RequestAt asks for a frame at a time: of two requests, the earlier stands. |
+| `func (schedule *FrameSchedule) Wait(now time.Time, limit *FrameCap) (time.Duration, bool)` | Wait is how long, from now, the drawing thread may sleep before its next frame is due, and false when none is: it sleeps until something happens. |
 
 ### Stepper
 

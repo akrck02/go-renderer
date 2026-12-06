@@ -311,7 +311,7 @@ func (GL) DrawElements(mode gles.Enum, count int, kind gles.Enum, offset int) {
 // Limits implements gles.Functions: it asks the current context each time, so a renderer made
 // again after the context was lost and remade reads the new context's limits.
 func (GL) Limits() gles.Limits {
-	return limitsOf(int(C.largest_texture_side()), glString(C.GL_VERSION), glString(C.GL_EXTENSIONS))
+	return gles.LimitsOfOpenGLES(int(C.largest_texture_side()), glString(C.GL_VERSION), glString(C.GL_EXTENSIONS))
 }
 
 // glString is one of the context's strings, or "" when it gives none.

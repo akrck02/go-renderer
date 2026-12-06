@@ -305,6 +305,10 @@ type Limits struct {
 }
 ```
 
+| Function or method | |
+|---|---|
+| `func LimitsOfOpenGLES(largestSide int, version, extensions string) Limits` | LimitsOfOpenGLES works out what an OpenGL ES context takes from what it says of itself, for a Functions over one (Android's): its largest texture side (GL_MAX_TEXTURE_SIZE), its version (GL_VERSION, "OpenGL ES 3.2 …") and its extensions (GL_EXTENSIONS, names apart by spaces). |
+
 ### Program
 
 Handles name objects the graphics driver keeps. 0 is never a valid one.

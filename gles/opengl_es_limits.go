@@ -1,10 +1,8 @@
-package android
+package gles
 
 import (
 	"slices"
 	"strings"
-
-	"github.com/akrck02/go-renderer/gles"
 )
 
 // The least each OpenGL ES version promises for GL_MAX_TEXTURE_SIZE, taken when the driver
@@ -17,10 +15,10 @@ const (
 // largeIndicesExtension lets an OpenGL ES 2 context draw with 32-bit indices; ES 3 always can.
 const largeIndicesExtension = "GL_OES_element_index_uint"
 
-// limitsOf works out what an OpenGL ES context takes from what it says of itself: its largest
-// texture side (GL_MAX_TEXTURE_SIZE), its version (GL_VERSION, "OpenGL ES 3.2 …") and its
-// extensions (GL_EXTENSIONS, names apart by spaces).
-func limitsOf(largestSide int, version, extensions string) gles.Limits {
+// LimitsOfOpenGLES works out what an OpenGL ES context takes from what it says of itself, for a
+// Functions over one (Android's): its largest texture side (GL_MAX_TEXTURE_SIZE), its version
+// (GL_VERSION, "OpenGL ES 3.2 …") and its extensions (GL_EXTENSIONS, names apart by spaces).
+func LimitsOfOpenGLES(largestSide int, version, extensions string) Limits {
 	isES3 := majorVersionOf(version) >= 3
 	if largestSide <= 0 {
 		largestSide = smallestTextureSideOfES2
@@ -29,7 +27,7 @@ func limitsOf(largestSide int, version, extensions string) gles.Limits {
 		}
 	}
 	readsLargeIndices := isES3 || slices.Contains(strings.Fields(extensions), largeIndicesExtension)
-	return gles.Limits{LargestTextureSide: largestSide, ReadsLargeIndices: readsLargeIndices}
+	return Limits{LargestTextureSide: largestSide, ReadsLargeIndices: readsLargeIndices}
 }
 
 // majorVersionOf reads the major version from an OpenGL ES GL_VERSION string ("OpenGL ES 3.2

@@ -1,10 +1,9 @@
-package android
+package frameloop
 
 import (
 	"testing"
 	"time"
 
-	"github.com/akrck02/go-renderer/frameloop"
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/window"
 )
@@ -16,15 +15,15 @@ import (
 func TestAFrameThatRepeatsTheLastStillCountsTowardTheCap(test *testing.T) {
 	const framesPerSecond = 60
 	const mostTurns = 10_000
-	limit := frameCap{interval: time.Second / framesPerSecond}
+	limit := FrameCap{Interval: time.Second / framesPerSecond}
 	now := time.Unix(0, 0)
 	end := now.Add(time.Second)
 	frames := 0
 	for turn := 0; turn < mostTurns && now.Before(end); turn++ {
-		if limit.begin(now) {
+		if limit.Begin(now) {
 			frames++ // the frame runs; the picture is unchanged, so nothing is painted
 		}
-		now = now.Add(max(limit.wait(now), 0))
+		now = now.Add(max(limit.Wait(now), 0))
 	}
 	if frames > framesPerSecond+1 {
 		test.Errorf("%d frames in a second at a cap of %d frames a second", frames, framesPerSecond)
@@ -33,20 +32,20 @@ func TestAFrameThatRepeatsTheLastStillCountsTowardTheCap(test *testing.T) {
 
 // A frame may begin once a whole interval has passed since the last one began, not before.
 func TestAFrameBeginsOnlyAnIntervalAfterTheLast(test *testing.T) {
-	limit := frameCap{interval: 10 * time.Millisecond}
+	limit := FrameCap{Interval: 10 * time.Millisecond}
 	start := time.Unix(100, 0)
-	if !limit.begin(start) {
+	if !limit.Begin(start) {
 		test.Fatal("the first frame may not begin")
 	}
-	if limit.begin(start.Add(9 * time.Millisecond)) {
+	if limit.Begin(start.Add(9 * time.Millisecond)) {
 		test.Error("a frame began 9 ms after the last, at a 10 ms interval")
 	}
-	if !limit.begin(start.Add(10 * time.Millisecond)) {
+	if !limit.Begin(start.Add(10 * time.Millisecond)) {
 		test.Error("a frame could not begin a whole interval after the last")
 	}
 }
 
-// fakeClock steps as frameloop.Clock does, on a time the test moves instead of the real one, so
+// fakeClock steps as Clock does, on a time the test moves instead of the real one, so
 // a loaded machine cannot make a step late.
 type fakeClock struct {
 	now, previous time.Time
@@ -76,7 +75,7 @@ func (clock *fakeClock) Advance(app *window.Application) error {
 }
 
 // BorrowStepOwingAtMost runs a step taken from the next ones' time, unless more than mostOwedSeconds
-// is owed already, as frameloop.Clock's does.
+// is owed already, as Clock's does.
 func (clock *fakeClock) BorrowStepOwingAtMost(app *window.Application, mostOwedSeconds float64) error {
 	if -clock.accumulated.Seconds() > mostOwedSeconds {
 		return nil
@@ -87,7 +86,7 @@ func (clock *fakeClock) BorrowStepOwingAtMost(app *window.Application, mostOwedS
 }
 
 // ForgiveDebtLongerThanAStep forgets the steps owed when they are more than one, as
-// frameloop.Clock's does; that one also counts them against later drags, which no test here has.
+// Clock's does; that one also counts them against later drags, which no test here has.
 func (clock *fakeClock) ForgiveDebtLongerThanAStep() {
 	if -clock.accumulated > fakeStep {
 		clock.accumulated = 0
@@ -106,14 +105,14 @@ func runFrames(test *testing.T, framesPerSecond int, onDemand bool, length time.
 	app.Update = func(*window.Application, float64) error { updates++; return nil }
 	start := time.Unix(0, 0)
 	clock := &fakeClock{now: start, previous: start}
-	limit := frameCap{interval: time.Second / time.Duration(framesPerSecond)}
+	limit := FrameCap{Interval: time.Second / time.Duration(framesPerSecond)}
 	for clock.now.Sub(start) < length {
-		if !limit.begin(clock.now) {
-			clock.now = clock.now.Add(limit.wait(clock.now))
+		if !limit.Begin(clock.now) {
+			clock.now = clock.now.Add(limit.Wait(clock.now))
 			continue
 		}
 		frames++
-		if _, err := frameloop.StepFrame(clock, app, false); err != nil {
+		if _, err := StepFrame(clock, app, false); err != nil {
 			test.Fatal(err)
 		}
 	}
@@ -171,11 +170,11 @@ func TestAFramePaintedAfterAResizeIsLaidOutForItsSize(test *testing.T) {
 			}
 			before := size{app.Input.FramebufferWidth, app.Input.FramebufferHeight}
 			app.Input.FramebufferWidth, app.Input.FramebufferHeight = surface.width, surface.height
-			stepped, err := frameloop.StepFrame(clock, app, surface != before)
+			stepped, err := StepFrame(clock, app, surface != before)
 			if err != nil {
 				test.Fatal(err)
 			}
-			if !paintWanted(app, frame == 0, surface != window, stepped) {
+			if !PaintWanted(app, frame == 0, surface != window, stepped) {
 				continue
 			}
 			if laidOut != surface {

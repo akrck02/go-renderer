@@ -25,7 +25,7 @@ was tested.
 |---|---|
 | The library's entry point and the activity's callbacks, EGL, the screen's density | `android/activity.c` |
 | The activity's news, handed to the drawing thread; starting main | `android/activity.go`, `android/callmain` |
-| The window's drawing thread: waiting, the frame cap, steps and frames | `android/loop.go` |
+| The window's drawing thread: waiting, the frame cap, steps and frames | `android/loop.go`, with the cap and the schedule in `frameloop` |
 | Touches, a mouse, a pen and a hardware keyboard | `android/input.go`; fingers as the pointer in `input.TouchPointer`, a mouse and a pen in `android/internal/pointerreading` |
 | OpenGL ES, called directly | `android/gl.go` |
 | Running without a window, for a headset (OpenXR) | `android/headset.go`, `android/headset.c` |

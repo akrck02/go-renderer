@@ -1,4 +1,4 @@
-package android
+package gles
 
 import "testing"
 
@@ -38,7 +38,7 @@ func TestOnlyTheExactExtensionNameCounts(test *testing.T) {
 		"":                                              false,
 	}
 	for extensions, want := range cases {
-		if got := limitsOf(2048, "OpenGL ES 2.0", extensions).ReadsLargeIndices; got != want {
+		if got := LimitsOfOpenGLES(2048, "OpenGL ES 2.0", extensions).ReadsLargeIndices; got != want {
 			test.Errorf("extensions %q read large indices: %v, want %v", extensions, got, want)
 		}
 	}

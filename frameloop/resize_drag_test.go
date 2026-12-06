@@ -1,10 +1,9 @@
-package android
+package frameloop
 
 import (
 	"testing"
 	"time"
 
-	"github.com/akrck02/go-renderer/frameloop"
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/window"
 )
@@ -31,11 +30,11 @@ func staleFrames(framesPerSecond int, sizes []size) []int {
 		}
 		before := size{app.Input.FramebufferWidth, app.Input.FramebufferHeight}
 		app.Input.FramebufferWidth, app.Input.FramebufferHeight = surface.width, surface.height
-		stepped, err := frameloop.StepFrame(clock, app, surface != before)
+		stepped, err := StepFrame(clock, app, surface != before)
 		if err != nil {
 			return []int{-1}
 		}
-		if !paintWanted(app, frame == 0, surface != window, stepped) {
+		if !PaintWanted(app, frame == 0, surface != window, stepped) {
 			continue
 		}
 		if laidOut != surface {
