@@ -29,7 +29,9 @@ of lesson 5.
 
 > 💡 **Captures.** From lesson 1 on, your program registers the viewer's flags (`options.RegisterFlags`). `-capture shot.png`
 > draws one frame into a picture and exits, which is how the pictures in these lessons were made;
-> `-time 3` draws it as if three seconds had passed, so two captures can be compared.
+> `-time 3` draws it as if three seconds had passed, so two captures can be compared. Lessons 3
+> and 4's pictures are `go run . -width 800 -height 450 -time 2 -capture shot.png` (and `-night`),
+> drawn from the code on their pages by a test in `viewer/tutorial_build_test.go`.
 
 ---
 

@@ -51,6 +51,15 @@ of a third, 0.1, makes it bend as a one-metre plant of 0.3 grown to three metres
 forest.Mesh.Material.Sway = 0.1 // 0.3 for a plant one unit tall; the cone is three
 ```
 
+### The evening sun
+
+`SunDirection` points towards the sun. Low in the west, it makes an evening, with long shadows
+through the forest:
+
+```go
+world.Environment.SunDirection = graphics.Vector{-0.8, 0.3, 0.3, 0}.Normalize() // west is −x
+```
+
 ### Clouds
 
 `scene.Sky` describes the sky over a whole day: stars, a moon with phases, clouds, constellations,
