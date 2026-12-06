@@ -48,3 +48,34 @@ func TestLettersThatFitTogetherAreMeasuredCloser(t *testing.T) {
 		t.Errorf("«AV» is %v wide; its letters apart are %v, and the font kerns them by %v", together, apart, kern)
 	}
 }
+
+// A line is as wide as its face's own advances and kerning pairs add up to: measuring takes each
+// glyph's advance from the same lookup that tells the face draws it, and must not lose any of it.
+func TestALineIsAsWideAsItsAdvancesAndKerningsAddUp(t *testing.T) {
+	fonts, err := SystemFonts()
+	if err != nil {
+		t.Skip("no system font with kerning to measure")
+	}
+	loaded, err := loadFonts(fonts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const size = 26
+	face := loaded.face(regularFace, size)
+	if face.Kern('A', 'V') == 0 {
+		t.Skip("the system font has no kerning for «AV»")
+	}
+	text := []rune("AVATAR To WAVE, yes.")
+	expected, previous := fixed.Int26_6(0), noLetter
+	for _, character := range text {
+		advance, _ := face.GlyphAdvance(character)
+		if previous != noLetter {
+			expected += face.Kern(previous, character)
+		}
+		expected += advance
+		previous = character
+	}
+	if width := loaded.lineWidth(text, regularFace, size); width != toPixels(expected) {
+		t.Fatalf("the line is %v pixels wide, its advances and kernings add up to %v", width, toPixels(expected))
+	}
+}

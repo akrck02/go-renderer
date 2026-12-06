@@ -230,12 +230,13 @@ func (loaded *fonts) metrics(name faceName, size int) faceMetrics {
 	return rounded
 }
 
-// noLetter stands for no letter before the first, or before one after an emoji: nothing to
-// kern against.
+// noLetter stands for no letter before the first, or before one after an emoji or a character
+// from another font: nothing to kern against.
 const noLetter rune = -1
 
 // kerning is how much closer, or further, character sits to the letter before it in a face, as
-// the font asks and browsers do («AV», «To»). Letters from different fonts are not kerned.
+// the font asks and browsers do («AV», «To»). Letters from different fonts are not kerned:
+// previous is a letter the face draws itself, or noLetter, as lineCharacter.letter gives.
 func (loaded *fonts) kerning(name faceName, size int, previous, character rune) float32 {
 	face := loaded.face(name, size)
 	return loaded.kerningIn(face, name, previous, character, face != nil && loaded.hasOwnGlyph(face, character))
@@ -244,7 +245,7 @@ func (loaded *fonts) kerning(name faceName, size int, previous, character rune) 
 // kerningIn is kerning with the face already looked up and whether it draws character itself
 // (own) already known, as a line drawing each character has them.
 func (loaded *fonts) kerningIn(face font.Face, name faceName, previous, character rune, own bool) float32 {
-	if previous == noLetter || name == iconFace || !own || !loaded.hasOwnGlyph(face, previous) {
+	if previous == noLetter || name == iconFace || !own {
 		return 0
 	}
 	return toPixels(face.Kern(previous, character))
@@ -256,8 +257,10 @@ type lineCharacter struct {
 	emoji     *emojiGlyph // nil for a glyph
 	character rune
 	kerning   float32
-	visible   bool // false for a character that draws nothing, as a variation selector
-	mark      bool // a combining mark (an accent written apart): no width, drawn over the letter before
+	own       bool    // drawn by the face itself, not a system font
+	advance   float32 // the face's advance for the glyph, in pixels, when own: asked with own, once
+	visible   bool    // false for a character that draws nothing, as a variation selector
+	mark      bool    // a combining mark (an accent written apart): no width, drawn over the letter before
 }
 
 // characterAt is what text[index] draws after the letter previous (noLetter for none). Measuring
@@ -276,18 +279,20 @@ func (loaded *fonts) characterAt(text []rune, index int, name faceName, size int
 	if emoji, coloured := loaded.colourFor(name, size, character, askedAsEmoji(text, index)); coloured {
 		return lineCharacter{emoji: emoji, visible: true}
 	}
-	face := loaded.face(name, size) // looked up once, for the glyph and its kerning
-	own := face != nil && loaded.hasOwnGlyph(face, character)
+	face := loaded.face(name, size) // looked up once, for the glyph, its advance and its kerning
+	advance, own := ownAdvance(face, character)
 	if !own && !loaded.hasGlyph(name, size, character) {
 		character = '?'
-		own = face != nil && loaded.hasOwnGlyph(face, character)
+		advance, own = ownAdvance(face, character)
 	}
-	return lineCharacter{character: character, kerning: loaded.kerningIn(face, name, previous, character, own), visible: true}
+	return lineCharacter{character: character, kerning: loaded.kerningIn(face, name, previous, character, own),
+		own: own, advance: advance, visible: true}
 }
 
-// letter is what the next character kerns against: nothing after an emoji.
+// letter is what the next character kerns against: nothing after an emoji or a character from
+// another font.
 func (drawn lineCharacter) letter() rune {
-	if drawn.emoji != nil {
+	if !drawn.own { // an emoji is not a glyph of the face either
 		return noLetter
 	}
 	return drawn.character
@@ -312,6 +317,8 @@ func (loaded *fonts) widthOf(drawn lineCharacter, name faceName, size int) float
 		return 0
 	case drawn.emoji != nil:
 		return drawn.emoji.advance
+	case drawn.own:
+		return drawn.kerning + drawn.advance
 	}
 	return drawn.kerning + loaded.advance(name, size, drawn.character)
 }
@@ -347,6 +354,16 @@ func (loaded *fonts) drawsIcon(character rune) bool {
 	}
 	loaded.iconsDrawn[character] = drawn
 	return drawn
+}
+
+// ownAdvance is how far a face's own glyph for character moves the pen, in pixels, and whether
+// the face has one (false for a nil face).
+func ownAdvance(face font.Face, character rune) (float32, bool) {
+	if face == nil {
+		return 0, false
+	}
+	advance, own := face.GlyphAdvance(character)
+	return toPixels(advance), own
 }
 
 // hasOwnGlyph tells whether a face itself draws character, rather than a fallback font.
