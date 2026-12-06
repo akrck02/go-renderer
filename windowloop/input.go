@@ -99,7 +99,7 @@ func ForwardInput(window *glfw.Window, state *input.State) {
 		state.Feed().AddHorizontalScroll(horizontalScroll)
 	})
 	window.SetContentScaleCallback(func(scaled *glfw.Window, _, _ float32) { UpdateSizes(scaled, state) })
-	state.Clipboard = windowClipboard{window}
+	state.Clipboard = windowClipboard{}
 	UpdateSizes(window, state)
 	readCursorIfInside(window, state)
 }
@@ -275,13 +275,25 @@ func (lock *CursorLock) Apply(window *glfw.Window, state *input.State) {
 }
 
 // windowClipboard is the system clipboard through GLFW; it must be used on the main thread, where
-// update steps run.
-type windowClipboard struct{ window *glfw.Window }
+// update steps run. It needs no window, and once StopGLFW has run (the window closed, the state
+// kept) it answers as no clipboard does, where GLFW would panic.
+type windowClipboard struct{}
 
-func (clipboard windowClipboard) ClipboardText() string { return clipboard.window.GetClipboardString() }
+func (windowClipboard) ClipboardText() string {
+	glfwState.RLock()
+	defer glfwState.RUnlock()
+	if !glfwState.running {
+		return ""
+	}
+	return glfw.GetClipboardString()
+}
 
-func (clipboard windowClipboard) SetClipboardText(text string) {
-	clipboard.window.SetClipboardString(text)
+func (windowClipboard) SetClipboardText(text string) {
+	glfwState.RLock()
+	defer glfwState.RUnlock()
+	if glfwState.running {
+		glfw.SetClipboardString(text)
+	}
 }
 
 // CursorShapes shows the pointer shape the application asks for, creating each system cursor once.

@@ -50,7 +50,6 @@ func panicOf(work func()) (message string) {
 // as one without a clipboard does (ClipboardText "" and SetClipboardText nothing), not with a
 // panic from a GLFW that has stopped.
 func TestTheClipboardOfAClosedWindowAnswersAsNoClipboard(test *testing.T) {
-	test.Skip("hunter: after Run returns, the input state's Clipboard still points at the closed GLFW window, so ClipboardText and SetClipboardText panic with NotInitialized (severity 3, pre-existing)")
 	app := runOneFrame(test, func(app *window.Application) { app.Input.SetClipboardText("copied") })
 	if message := panicOf(func() { app.Input.ClipboardText() }); message != "" {
 		test.Errorf("ClipboardText after the window closed panics: %s", message)
@@ -67,5 +66,17 @@ func TestAWindowStoppedFromDrawDrawsNoFurtherFrame(test *testing.T) {
 	runOneFrame(test, func(app *window.Application) { frames++ })
 	if frames != 1 {
 		test.Errorf("a window that stopped in its first Draw drew %d frames", frames)
+	}
+}
+
+// While the window is open the clipboard is the system's: what a program copies, it pastes back.
+func TestTheClipboardOfAnOpenWindowKeepsWhatWasCopied(test *testing.T) {
+	pasted := ""
+	runOneFrame(test, func(app *window.Application) {
+		app.Input.SetClipboardText("copied")
+		pasted = app.Input.ClipboardText()
+	})
+	if pasted != "copied" {
+		test.Errorf("pasted %q after copying %q", pasted, "copied")
 	}
 }
