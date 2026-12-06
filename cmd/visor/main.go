@@ -130,22 +130,35 @@ func asksForHelpAfterTheScene(leftOver []string) bool {
 	return false
 }
 
-// fileNamedLikeAFlag finds, before any "--", an argument that names no flag but a file that is
-// there, such as -scene.glb: Go reads it as a flag, and only "--" before it opens it.
+// fileNamedLikeAFlag finds the argument Parse refused as a flag it does not define, when it
+// names a file that is there, such as -scene.glb: Go reads it as a flag, and only "--" before it
+// opens it. It walks the arguments as Parse does, so a flag's value (-capture -shot.png) is never
+// taken for the refused one.
 func fileNamedLikeAFlag(flags *flag.FlagSet, arguments []string) (string, bool) {
-	for _, argument := range arguments {
-		if argument == "--" {
-			return "", false
+	for index := 0; index < len(arguments); index++ {
+		argument := arguments[index]
+		if argument == "--" || argument == "-" || !strings.HasPrefix(argument, "-") {
+			return "", false // the flags end here
 		}
-		name, _, _ := strings.Cut(strings.TrimLeft(argument, "-"), "=")
-		if !strings.HasPrefix(argument, "-") || flags.Lookup(name) != nil {
-			continue
-		}
-		if _, err := os.Stat(argument); err == nil {
+		name, _, hasValue := strings.Cut(strings.TrimLeft(argument, "-"), "=")
+		defined := flags.Lookup(name)
+		if defined == nil {
+			if _, err := os.Stat(argument); err != nil {
+				return "", false // no such file: the flag was only mistyped
+			}
 			return argument, true
+		}
+		if !hasValue && !isBoolFlag(defined) {
+			index++ // the next argument is this flag's value
 		}
 	}
 	return "", false
+}
+
+// isBoolFlag reports whether a flag takes no value after it, as Go's flag package tells.
+func isBoolFlag(defined *flag.Flag) bool {
+	boolean, ok := defined.Value.(interface{ IsBoolFlag() bool })
+	return ok && boolean.IsBoolFlag()
 }
 
 // openScene builds the named sample, or loads the file given as the one argument. Anything more
