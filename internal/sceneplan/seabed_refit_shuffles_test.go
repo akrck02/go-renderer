@@ -78,48 +78,70 @@ func TestTheSeabedKeptThroughManyFramesOfChurnIsFittedAsAFreshOne(test *testing.
 	}
 }
 
-// churn changes the scene's casters one way, picked at random, as a frame of a live scene might.
+// churnReach is how far from the middle a caster goes, in metres.
+const churnReach = 100
+
+// churn changes the scene's casters one way, picked at random, as a frame of a live scene might:
+// which nodes there are, or what one of them is.
 func churn(world *scene.Scene, random *rand.Rand) {
-	const reach = 100 // how far from the middle a caster goes, in metres
-	place := func() graphics.Matrix {
-		matrix := graphics.Identity()
-		matrix[12], matrix[14] = float32(random.IntN(2*reach)-reach), float32(random.IntN(2*reach)-reach)
-		return matrix
+	pick := random.IntN(9)
+	if pick == 0 || pick == 1 || pick == 6 || pick == 7 || len(world.Nodes) < 2 {
+		changeWhichNodes(world, random, pick)
+		return
 	}
+	changeANode(world.Nodes, random, pick)
+}
+
+// changeWhichNodes adds or removes casters: one, a crowd at the front, or up to a dozen at once.
+func changeWhichNodes(world *scene.Scene, random *rand.Rand, pick int) {
 	nodes := world.Nodes
-	switch pick := random.IntN(9); {
+	switch {
 	case pick == 0 || len(nodes) < 2:
-		world.Nodes = append(nodes, &scene.Node{Transform: place(), Mesh: litTriangle()})
+		world.Nodes = append(nodes, &scene.Node{Transform: randomPlace(random), Mesh: litTriangle()})
 	case pick == 6: // a crowd comes in at the front, ahead of every caster
 		crowd := make([]*scene.Node, random.IntN(12)+1)
 		for index := range crowd {
-			crowd[index] = &scene.Node{Transform: place(), Mesh: litTriangle()}
+			crowd[index] = &scene.Node{Transform: randomPlace(random), Mesh: litTriangle()}
 		}
 		world.Nodes = append(crowd, nodes...)
 	case pick == 7: // up to a dozen go at once, from the front
 		world.Nodes = nodes[min(random.IntN(12)+1, len(nodes)-1):]
-	case pick == 8: // a node is reused for another mesh
-		mesh := litTriangle()
-		mesh.Positions[0] = float32(random.IntN(2*reach) - reach)
-		nodes[random.IntN(len(nodes))].Mesh = mesh
-	case pick == 1:
+	default:
 		index := random.IntN(len(nodes))
 		world.Nodes = append(nodes[:index:index], nodes[index+1:]...)
-	case pick == 2:
+	}
+}
+
+// changeANode changes what a caster is or where: two swap places, one moves, its shape changes,
+// it is given another mesh, or it gains an instance.
+func changeANode(nodes []*scene.Node, random *rand.Rand, pick int) {
+	switch pick {
+	case 8: // a node is reused for another mesh
+		mesh := litTriangle()
+		mesh.Positions[0] = float32(random.IntN(2*churnReach) - churnReach)
+		nodes[random.IntN(len(nodes))].Mesh = mesh
+	case 2:
 		first, second := random.IntN(len(nodes)), random.IntN(len(nodes))
 		nodes[first], nodes[second] = nodes[second], nodes[first]
-	case pick == 3:
-		nodes[random.IntN(len(nodes))].Transform = place()
-	case pick == 4:
+	case 3:
+		nodes[random.IntN(len(nodes))].Transform = randomPlace(random)
+	case 4:
 		mesh := nodes[random.IntN(len(nodes))].Mesh
-		mesh.Positions[0] = float32(random.IntN(2*reach) - reach)
+		mesh.Positions[0] = float32(random.IntN(2*churnReach) - churnReach)
 		mesh.Dirty = true
 	default:
 		node := nodes[random.IntN(len(nodes))]
 		if node.Instances == nil {
 			node.Instances = &scene.Instances{Transforms: []graphics.Matrix{graphics.Identity()}}
 		}
-		node.Instances.Transforms = append(node.Instances.Transforms, place())
+		node.Instances.Transforms = append(node.Instances.Transforms, randomPlace(random))
 		node.Instances.Dirty = true
 	}
+}
+
+// randomPlace is a transform to a random point within churnReach of the middle, on the ground.
+func randomPlace(random *rand.Rand) graphics.Matrix {
+	matrix := graphics.Identity()
+	matrix[12], matrix[14] = float32(random.IntN(2*churnReach)-churnReach), float32(random.IntN(2*churnReach)-churnReach)
+	return matrix
 }

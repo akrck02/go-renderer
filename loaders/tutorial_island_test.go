@@ -76,34 +76,60 @@ func islandBox(width, height, depth float32) islandMesh {
 // glowing lamp, and the sea and the wind in the scene's extras. The renderer works out the normals.
 func islandFile(test *testing.T) []byte {
 	test.Helper()
-	var buffer bytes.Buffer
-	var bufferViews, accessors, meshes []any
-	add := func(mesh islandMesh, material int) {
-		minimum, maximum := [3]float32{math.MaxFloat32, math.MaxFloat32, math.MaxFloat32}, [3]float32{-math.MaxFloat32, -math.MaxFloat32, -math.MaxFloat32}
-		for index, value := range mesh.positions {
-			minimum[index%3], maximum[index%3] = min(minimum[index%3], value), max(maximum[index%3], value)
-		}
-		bufferViews = append(bufferViews, map[string]any{"buffer": 0, "byteOffset": buffer.Len(), "byteLength": len(mesh.positions) * 4})
-		if err := binary.Write(&buffer, binary.LittleEndian, mesh.positions); err != nil {
-			test.Fatal(err)
-		}
-		bufferViews = append(bufferViews, map[string]any{"buffer": 0, "byteOffset": buffer.Len(), "byteLength": len(mesh.indices) * 2})
-		if err := binary.Write(&buffer, binary.LittleEndian, mesh.indices); err != nil {
-			test.Fatal(err)
-		}
-		for buffer.Len()%4 != 0 {
-			buffer.WriteByte(0)
-		}
-		accessors = append(accessors,
-			map[string]any{"bufferView": len(bufferViews) - 2, "componentType": 5126, "count": len(mesh.positions) / 3, "type": "VEC3", "min": minimum, "max": maximum},
-			map[string]any{"bufferView": len(bufferViews) - 1, "componentType": 5123, "count": len(mesh.indices), "type": "SCALAR"})
-		meshes = append(meshes, map[string]any{"primitives": []any{map[string]any{
-			"attributes": map[string]any{"POSITION": len(accessors) - 2}, "indices": len(accessors) - 1, "material": material}}})
+	var parts islandParts
+	parts.add(test, islandHill(), 0)
+	parts.add(test, islandBox(2, 8, 2), 1)
+	parts.add(test, islandBox(3, 0.5, 0.5), 2)
+	text, err := json.Marshal(islandDocument(&parts))
+	if err != nil {
+		test.Fatal(err)
 	}
-	add(islandHill(), 0)
-	add(islandBox(2, 8, 2), 1)
-	add(islandBox(3, 0.5, 0.5), 2)
-	document := map[string]any{
+	return glbContainer(text, parts.buffer.Bytes())
+}
+
+// islandParts are the island's meshes as a glTF file holds them: their bytes in one buffer, and the
+// views, accessors and meshes that point into it.
+type islandParts struct {
+	buffer                         bytes.Buffer
+	bufferViews, accessors, meshes []any
+}
+
+// add writes a mesh's positions and indices into the buffer, each in a view of its own with an
+// accessor, and the mesh in the given material.
+func (parts *islandParts) add(test *testing.T, mesh islandMesh, material int) {
+	minimum, maximum := positionBounds(mesh.positions)
+	parts.bufferViews = append(parts.bufferViews, map[string]any{"buffer": 0, "byteOffset": parts.buffer.Len(), "byteLength": len(mesh.positions) * 4})
+	if err := binary.Write(&parts.buffer, binary.LittleEndian, mesh.positions); err != nil {
+		test.Fatal(err)
+	}
+	parts.bufferViews = append(parts.bufferViews, map[string]any{"buffer": 0, "byteOffset": parts.buffer.Len(), "byteLength": len(mesh.indices) * 2})
+	if err := binary.Write(&parts.buffer, binary.LittleEndian, mesh.indices); err != nil {
+		test.Fatal(err)
+	}
+	for parts.buffer.Len()%4 != 0 {
+		parts.buffer.WriteByte(0)
+	}
+	parts.accessors = append(parts.accessors,
+		map[string]any{"bufferView": len(parts.bufferViews) - 2, "componentType": 5126, "count": len(mesh.positions) / 3, "type": "VEC3", "min": minimum, "max": maximum},
+		map[string]any{"bufferView": len(parts.bufferViews) - 1, "componentType": 5123, "count": len(mesh.indices), "type": "SCALAR"})
+	parts.meshes = append(parts.meshes, map[string]any{"primitives": []any{map[string]any{
+		"attributes": map[string]any{"POSITION": len(parts.accessors) - 2}, "indices": len(parts.accessors) - 1, "material": material}}})
+}
+
+// positionBounds are the smallest and largest x, y and z of xyz triples, which glTF asks of a
+// position accessor.
+func positionBounds(positions []float32) (minimum, maximum [3]float32) {
+	minimum, maximum = [3]float32{math.MaxFloat32, math.MaxFloat32, math.MaxFloat32}, [3]float32{-math.MaxFloat32, -math.MaxFloat32, -math.MaxFloat32}
+	for index, value := range positions {
+		minimum[index%3], maximum[index%3] = min(minimum[index%3], value), max(maximum[index%3], value)
+	}
+	return minimum, maximum
+}
+
+// islandDocument is the island's glTF document over its parts: the nodes with their label and
+// ground, the materials, and the sea and wind in the scene's extras.
+func islandDocument(parts *islandParts) map[string]any {
+	return map[string]any{
 		"asset": map[string]any{"version": "2.0", "generator": "go-renderer's loaders tests (tutorial_island_test.go)"},
 		"scene": 0,
 		"scenes": []any{map[string]any{"nodes": []int{0, 1}, "extras": map[string]any{"environment": map[string]any{
@@ -116,7 +142,7 @@ func islandFile(test *testing.T) []byte {
 				"extras": map[string]any{"label": "North Point", "icon": "lightbulb", "badge": "lit"}},
 			map[string]any{"name": "lamp", "mesh": 2, "translation": []float32{0, 8, 0}},
 		},
-		"meshes": meshes,
+		"meshes": parts.meshes,
 		"materials": []any{
 			map[string]any{"name": "grass", "pbrMetallicRoughness": map[string]any{"baseColorFactor": []float32{0.45, 0.6, 0.3, 1}},
 				"extras": map[string]any{"texture": "grass", "textureScale": 0.25}},
@@ -124,15 +150,10 @@ func islandFile(test *testing.T) []byte {
 			map[string]any{"name": "lamp", "pbrMetallicRoughness": map[string]any{"baseColorFactor": []float32{1, 0.85, 0.3, 1}},
 				"extras": map[string]any{"kind": "glow"}},
 		},
-		"accessors":   accessors,
-		"bufferViews": bufferViews,
-		"buffers":     []any{map[string]any{"byteLength": buffer.Len()}},
+		"accessors":   parts.accessors,
+		"bufferViews": parts.bufferViews,
+		"buffers":     []any{map[string]any{"byteLength": parts.buffer.Len()}},
 	}
-	text, err := json.Marshal(document)
-	if err != nil {
-		test.Fatal(err)
-	}
-	return glbContainer(text, buffer.Bytes())
 }
 
 // Lesson 6 opens docs/3-the-quest/island.glb, so the file there is the one this test writes:

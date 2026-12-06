@@ -62,7 +62,44 @@ func totalLength(parts ...[]byte) int {
 	return length
 }
 
+// A file with a ground node, an instanced node and the renderer's extras is read into a scene
+// with each: the mesh, its water material, the instances, the environment and the ground heights.
 func TestLoadSceneReadsTheGroundInstancesAndExtras(test *testing.T) {
+	loaded, err := LoadScene(groundAndTreesFile(test))
+	if err != nil {
+		test.Fatal(err)
+	}
+	if len(loaded.Nodes) != 2 || loaded.Nodes[0].Mesh == nil {
+		test.Fatalf("unexpected nodes: %+v", loaded.Nodes)
+	}
+	terrain := loaded.Nodes[0].Mesh
+	if len(terrain.Indices) != 3 || len(terrain.Colors) != 12 || math.Abs(float64(terrain.Colors[0]-1)) > 1e-6 {
+		test.Fatalf("mesh not read correctly: %+v", terrain)
+	}
+	if terrain.Material == nil || terrain.Material.Kind != scene.WaterKind || !terrain.Material.Transparent {
+		test.Fatalf("material not read: %+v", terrain.Material)
+	}
+	trees := loaded.Nodes[1].Instances
+	if trees == nil || len(trees.Transforms) != 2 || trees.Transforms[1][12] != 2 {
+		test.Fatalf("instances not read: %+v", trees)
+	}
+	if loaded.Environment.VerticalScale != 2 || loaded.Environment.Water == nil || loaded.Environment.Water.Level != 0.5 {
+		test.Fatalf("environment not read: %+v", loaded.Environment)
+	}
+	// ground height inside the triangle (the instanced node is not ground)
+	height, found := loaded.GroundHeight(1, 5)
+	if !found || math.Abs(float64(height-5)) > 1e-4 {
+		test.Fatalf("ground height = %v %v, want 5", height, found)
+	}
+	if _, found := loaded.GroundHeight(9, 9); found {
+		test.Fatal("point outside the triangle should have no ground")
+	}
+}
+
+// groundAndTreesFile writes a GLB of one coloured triangle drawn twice: as the ground ("terrain",
+// in a water material) and as two instances ("trees"), with a vertical scale and a water level in
+// the scene's extras. It returns the file's path.
+func groundAndTreesFile(test *testing.T) string {
 	// triangle on the XZ plane rising to y=10 at the far corner
 	positions := littleEndianFloats(0, 0, 0, 10, 0, 0, 0, 10, 10)
 	colors := []byte{255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255}
@@ -93,35 +130,7 @@ func TestLoadSceneReadsTheGroundInstancesAndExtras(test *testing.T) {
 		},
 		"buffers": []any{map[string]any{"byteLength": len(binaryData)}},
 	}
-	loaded, err := LoadScene(writeGLB(test, document, binaryData))
-	if err != nil {
-		test.Fatal(err)
-	}
-	if len(loaded.Nodes) != 2 || loaded.Nodes[0].Mesh == nil {
-		test.Fatalf("unexpected nodes: %+v", loaded.Nodes)
-	}
-	terrain := loaded.Nodes[0].Mesh
-	if len(terrain.Indices) != 3 || len(terrain.Colors) != 12 || math.Abs(float64(terrain.Colors[0]-1)) > 1e-6 {
-		test.Fatalf("mesh not read correctly: %+v", terrain)
-	}
-	if terrain.Material == nil || terrain.Material.Kind != scene.WaterKind || !terrain.Material.Transparent {
-		test.Fatalf("material not read: %+v", terrain.Material)
-	}
-	trees := loaded.Nodes[1].Instances
-	if trees == nil || len(trees.Transforms) != 2 || trees.Transforms[1][12] != 2 {
-		test.Fatalf("instances not read: %+v", trees)
-	}
-	if loaded.Environment.VerticalScale != 2 || loaded.Environment.Water == nil || loaded.Environment.Water.Level != 0.5 {
-		test.Fatalf("environment not read: %+v", loaded.Environment)
-	}
-	// ground height inside the triangle (the instanced node is not ground)
-	height, found := loaded.GroundHeight(1, 5)
-	if !found || math.Abs(float64(height-5)) > 1e-4 {
-		test.Fatalf("ground height = %v %v, want 5", height, found)
-	}
-	if _, found := loaded.GroundHeight(9, 9); found {
-		test.Fatal("point outside the triangle should have no ground")
-	}
+	return writeGLB(test, document, binaryData)
 }
 
 func TestASceneIsReadFromTheBytesOfAGLB(test *testing.T) {

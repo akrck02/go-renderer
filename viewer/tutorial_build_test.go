@@ -72,8 +72,25 @@ func indented(block string) string {
 	return strings.Join(lines, "")
 }
 
-// tutorialPrograms are the lessons' programs, by name, put together from their pages.
+// tutorialPrograms are the lessons' programs, by name, put together from their pages, with the
+// get-started program, the guides' programs and each lesson's bonus solved.
 func tutorialPrograms(test *testing.T) map[string]string {
+	test.Helper()
+	programs := lessonsOneToFour(test)
+	_, whole, _ := strings.Cut(readLesson(test, "5-editing-with-the-pointer.md"), "## The whole program")
+	six := lessonBlocks(test, "6-scenes-from-files.md")
+	programs["lesson-5"] = regexp.MustCompile("(?s)```go\n(.*?)```").FindStringSubmatch(whole)[1]
+	programs["lesson-6"] = lessonSix(test, six)
+	programs["lesson-6-embed"] = six[len(six)-1]
+	programs["get-started"] = getStartedProgram(test)
+	maps.Copy(programs, guidePrograms(test))
+	addSolvedBonuses(test, programs)
+	return programs
+}
+
+// lessonsOneToFour are the programs of lessons 1 to 4, each built on the one before: lesson 1's
+// file, then main growing with each lesson's snippets.
+func lessonsOneToFour(test *testing.T) map[string]string {
 	test.Helper()
 	one := lessonBlocks(test, "1-meshes-and-nodes.md")
 	if len(one) != 4 {
@@ -100,20 +117,19 @@ func tutorialPrograms(test *testing.T) map[string]string {
 		test.Fatal("lesson 4's last snippet is no longer the update function's drawWindCard")
 	}
 	turnOfFour := strings.Replace(turn, "RotateY(angle))\n", "RotateY(angle))\n"+redraw, 1)
-	_, whole, _ := strings.Cut(readLesson(test, "5-editing-with-the-pointer.md"), "## The whole program")
-	six := lessonBlocks(test, "6-scenes-from-files.md")
-	programs := map[string]string{
+	return map[string]string{
 		"lesson-1": header + hill + box + mainOfOne,
 		"lesson-2": program(headerOfTwo, functions, []string{lamp, forest}, turn),
 		"lesson-3": program(headerOfTwo, functions, append([]string{lamp, forest}, three...), turn),
 		"lesson-4": program(headerOfFour, append(functions, functionsOfFour...),
 			append(append([]string{lamp, forest}, three...), four[:len(four)-1]...), turnOfFour),
-		"lesson-5":       regexp.MustCompile("(?s)```go\n(.*?)```").FindStringSubmatch(whole)[1],
-		"lesson-6":       lessonSix(test, six),
-		"lesson-6-embed": six[len(six)-1],
 	}
-	programs["get-started"] = getStartedProgram(test)
-	maps.Copy(programs, guidePrograms(test))
+}
+
+// addSolvedBonuses adds each lesson's bonus or challenge: the program it starts from, with the
+// solution the page gives.
+func addSolvedBonuses(test *testing.T, programs map[string]string) {
+	test.Helper()
 	for _, lesson := range []struct{ page, program, name string }{
 		{"1-meshes-and-nodes.md", "lesson-1", "lesson-1-bonus"},
 		{"2-making-things-move.md", "lesson-2", "lesson-2-bonus"},
@@ -124,7 +140,6 @@ func tutorialPrograms(test *testing.T) map[string]string {
 	} {
 		programs[lesson.name] = withSolution(test, programs[lesson.program], solutionBlocks(test, lesson.page))
 	}
-	return programs
 }
 
 // getStartedProgram is the first scene of docs/2-get-started.md, the program every reader writes
