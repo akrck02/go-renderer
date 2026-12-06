@@ -15,7 +15,7 @@ import (
 // quantizedTriangle is one triangle whose positions are unsigned shorts (1000 for one metre, undone
 // by the node's scale of 0.001), its normals normalized bytes and its UVs normalized unsigned
 // shorts, each attribute padded to four bytes as the extension asks.
-func quantizedTriangle(test *testing.T) (map[string]any, []byte) {
+func quantizedTriangle(test testing.TB) (map[string]any, []byte) {
 	test.Helper()
 	var data bytes.Buffer
 	for _, position := range [][3]uint16{{0, 0, 0}, {1000, 0, 0}, {0, 0, 1000}} {

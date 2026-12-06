@@ -26,7 +26,6 @@ var deepParts = map[string]string{
 // seed is refused at its picture ("AAAA" is no PNG), so its sampler is never read, and no seed
 // has indices, normalized attributes, vertex colours, strides or extras.
 func TestTheGLBFuzzSeedsAreReadAndReachEveryPart(test *testing.T) {
-	test.Skip("hunter: the .glb fuzz seeds reach 44% of loaders against the tests' 86%: the textured seed is refused at its picture, so its sampler is never read, and none has indices, normalized attributes, colours, strides or extras (severity 1, new in f2eda9d)")
 	var named strings.Builder
 	for index, seed := range fuzzSeeds(&testing.F{}) {
 		if _, err := ReadScene(bytes.NewReader(glbContainer(seed[0], seed[1]))); err != nil {

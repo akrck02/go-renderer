@@ -15,7 +15,7 @@ import (
 )
 
 // twoPixelPNG is a PNG of two pixels, red then blue.
-func twoPixelPNG(test *testing.T) []byte {
+func twoPixelPNG(test testing.TB) []byte {
 	test.Helper()
 	picture := image.NewNRGBA(image.Rect(0, 0, 2, 1))
 	picture.SetNRGBA(0, 0, color.NRGBA{255, 0, 0, 255})
