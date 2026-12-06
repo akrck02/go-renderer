@@ -112,7 +112,6 @@ func texturedWorld(picture *draw2d.Image) *scene.Scene {
 // to another renderer's programs, buffers and atlases, which would stop drawing. Both kinds of
 // renderer are released twice here, each after another of its kind was made.
 func TestARendererReleasedTwiceDeletesNoOtherRenderersObjects(test *testing.T) {
-	test.Skip("hunter: a SceneRenderer or FlatRenderer released twice deletes its programs, buffers and atlas textures again; on a native context that recycles names they are by then another renderer's (severity 2, regression 4550e66)")
 	_, _, lens := newTexturedScene(test)
 	scenes := newSharedContext()
 	first := sharedSceneRenderer(test, scenes, "first")

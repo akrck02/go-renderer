@@ -6,8 +6,12 @@ package gles
 // none of this.
 
 // Release deletes everything the renderer made in its context: its programs, its meshes' buffers,
-// its textures, the overlay's atlases and buffers. The renderer must not draw again.
+// its textures, the overlay's atlases and buffers. The renderer must not draw again. Releasing it
+// again does nothing: the context may have given those names to another renderer's objects since.
 func (renderer *SceneRenderer) Release() {
+	if renderer.quads.deleted {
+		return
+	}
 	renderer.meshes.deleteReleased()
 	renderer.meshes.deleteAll()
 	renderer.textures.deleteAll()
@@ -16,14 +20,18 @@ func (renderer *SceneRenderer) Release() {
 }
 
 // Release deletes everything the renderer made in its context: its programs, the atlases and the
-// buffers. The renderer must not draw again.
+// buffers. The renderer must not draw again; releasing it again does nothing.
 func (renderer *FlatRenderer) Release() {
 	renderer.quads.deleteAll()
 }
 
 // deleteAll deletes the pass's programs, buffer and atlases, and the blur's and lights' when
-// they were made.
+// they were made; once only.
 func (pass *quadPass) deleteAll() {
+	if pass.deleted {
+		return
+	}
+	pass.deleted = true
 	functions := pass.functions
 	pass.program.deleteProgram()
 	pass.linearProgram.deleteProgram()

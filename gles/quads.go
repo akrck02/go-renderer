@@ -64,6 +64,8 @@ type quadPass struct {
 	// linearOutput: the target encodes sRGB itself (FlatRenderer.LinearOutput), so the colours,
 	// which are the screen's, are written linear
 	linearOutput bool
+	// deleted says Release deleted what the pass, and the renderer it belongs to, made
+	deleted bool
 }
 
 func newQuadPass(functions Functions, fonts overlay.Fonts) (*quadPass, error) {
