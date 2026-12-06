@@ -35,7 +35,6 @@ func progressiveGreyJPEG(side int) []byte {
 // colour, until its last scan has been read: DecodingBytes must count them, or a file of
 // progressive textures overruns the loader's memory allowance as a 16-bit PNG did.
 func TestDecodingBytesCoverAProgressiveJPEG(test *testing.T) {
-	test.Skip("hunter: DecodingBytes leaves out the coefficients a progressive JPEG keeps while decoding, about twice to four times its charge (severity 2, pre-existing)")
 	content := progressiveGreyJPEG(progressiveGreySide)
 	counted, err := DecodingBytes(content)
 	if err != nil {
