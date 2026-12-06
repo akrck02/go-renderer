@@ -34,9 +34,8 @@ func BenchmarkPaintingLabels(benchmark *testing.B) {
 	}
 }
 
-// An overlay is painted every frame, so painting one again (a header and labels, with texts cut
-// to fit) allocates nothing: a crowded map would otherwise make garbage for every label. Notices
-// are left out: scene.Overlay.VisibleNotices makes their list anew.
+// An overlay is painted every frame, so painting one again (a header, a notice and labels, with
+// texts cut to fit) allocates nothing: a crowded map would otherwise make garbage for every label.
 func TestPaintingTheSameOverlayAgainAllocatesNothing(test *testing.T) {
 	painter := newTestPainter(test)
 	overlay := &scene.Overlay{Header: []scene.HeaderLine{{Text: "Harbour"}, {Text: strings.Repeat("a long second line ", 20)}}}
@@ -44,6 +43,7 @@ func TestPaintingTheSameOverlayAgainAllocatesNothing(test *testing.T) {
 		overlay.AddLabel(&scene.Label{Text: fmt.Sprintf("Quay %d %s", index, strings.Repeat("w", 40)), Badge: "3",
 			Point: graphics.Vector{float32(index%5) - 2, 0, float32(index/5) - 2, 1}})
 	}
+	overlay.AddNotice("anchor", "A boat came in", graphics.Vector{})
 	frame := testFrame()
 	painter.Paint(overlay, nil, frame)
 	if allocations := testing.AllocsPerRun(10, func() { painter.Paint(overlay, nil, frame) }); allocations != 0 {

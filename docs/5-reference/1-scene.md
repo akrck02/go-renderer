@@ -374,6 +374,7 @@ type Overlay struct {
 | `func (overlay *Overlay) AddLabel(label *Label)` | AddLabel shows a label; the caller keeps the pointer to change or remove it later. |
 | `func (overlay *Overlay) AddNotice(icon, text string, tint graphics.Vector)` | AddNotice shows a message now; it fades after the notice duration. |
 | `func (overlay *Overlay) Advance(seconds float64)` | Advance moves the overlay's clock on and forgets the notices that have faded out. |
+| `func (overlay *Overlay) AppendVisibleNotices(visible []VisibleNotice) []VisibleNotice` | AppendVisibleNotices appends the notices to draw now to visible, as VisibleNotices gives them, and returns the longer slice. |
 | `func (overlay *Overlay) IsEmpty() bool` | IsEmpty tells whether there is nothing to draw on the overlay. |
 | `func (overlay *Overlay) RemoveLabel(label *Label)` | RemoveLabel stops showing a label. |
 | `func (overlay *Overlay) VisibleNotices() []VisibleNotice` | VisibleNotices returns the notices to draw now, newest first, at most MaximumNotices. |

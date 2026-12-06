@@ -98,6 +98,8 @@ type Painter struct {
 	headerRows   []measuredContent               // the header's lines, measured, reused
 	anchored     map[*scene.Node]bool            // the nodes PaintScene's labels follow, reused
 	anchors      map[*scene.Node]graphics.Matrix // their world transforms, reused
+
+	notices []scene.VisibleNotice // the notices shown this frame, reused
 }
 
 // NewPainter reads the fonts (Fonts{} for the default ones) and prepares an empty atlas.
@@ -150,7 +152,8 @@ func (painter *Painter) Paint(overlay *scene.Overlay, anchors map[*scene.Node]gr
 	scale := frame.scale()
 	painter.preparePictures(overlay, scale)
 	bottom := painter.paintHeader(overlay.Header, scale)
-	painter.paintNotices(overlay.VisibleNotices(), bottom, scale)
+	painter.notices = overlay.AppendVisibleNotices(painter.notices[:0])
+	painter.paintNotices(painter.notices, bottom, scale)
 	painter.paintLabels(overlay.Labels, anchors, frame)
 	painter.paintDrawing(overlay.Drawing, scale)
 	painter.reportFull()
