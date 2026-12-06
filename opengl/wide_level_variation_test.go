@@ -21,7 +21,6 @@ const risenMetres = 1
 // as every other picture the renderers upload is fitted to the device. Uploaded as it is, the
 // texture is refused and the water stays flat under things that float above it.
 func TestATideGridWiderThanTheDevicesTexturesStillLiftsTheWater(test *testing.T) {
-	test.Skip("hunter: a level variation wider than GL_MAX_TEXTURE_SIZE is uploaded as it is, refused, and the GPU's water stays flat while OffsetAt lifts it (severity 2, pre-existing)")
 	openTestContext(test, lightTestSide, lightTestSide)
 	var largestSide int32
 	gl.GetIntegerv(gl.MAX_TEXTURE_SIZE, &largestSide)

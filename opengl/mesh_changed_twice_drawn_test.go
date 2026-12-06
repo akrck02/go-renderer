@@ -44,8 +44,12 @@ func TestAMeshChangedWhileTwoWindowsDrawItIsDrawnChangedInBoth(test *testing.T) 
 // firstTexel is the first texel's first channel of a two-channel float texture in the current
 // context.
 func firstTexel(texture uint32) float32 {
-	texels := make([]float32, 2)
+	var width, height int32
 	gl.BindTexture(gl.TEXTURE_2D, texture)
+	gl.GetTexLevelParameteriv(gl.TEXTURE_2D, 0, gl.TEXTURE_WIDTH, &width)
+	gl.GetTexLevelParameteriv(gl.TEXTURE_2D, 0, gl.TEXTURE_HEIGHT, &height)
+	// GetTexImage writes the whole texture: room for all of it, two values a texel
+	texels := make([]float32, max(2*int(width)*int(height), 2))
 	gl.GetTexImage(gl.TEXTURE_2D, 0, gl.RG, gl.FLOAT, gl.Ptr(texels))
 	gl.BindTexture(gl.TEXTURE_2D, 0)
 	return texels[0]

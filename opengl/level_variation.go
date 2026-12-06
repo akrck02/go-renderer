@@ -1,6 +1,7 @@
 package opengl
 
 import (
+	"github.com/akrck02/go-renderer/internal/fitting"
 	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/scene"
@@ -9,6 +10,10 @@ import (
 
 // levelVariationUnit is the texture unit of the water level variation.
 const levelVariationUnit = 7
+
+// harmonicChannels is how many values a cell of the variation's texture holds: in phase and in
+// quadrature (sceneplan.InterleaveHarmonics).
+const harmonicChannels = 2
 
 // levelVariationTexture holds the harmonic grids of a varying water surface on the GPU, and a
 // placeholder for scenes without one (some drivers check every sampler on every draw).
@@ -52,7 +57,12 @@ func uploadVariation(owner contextOwner, variation *scene.LevelVariation) uint32
 		changed := texture // handed to cgo by address, so on the heap: only here, not in every frame
 		gl.DeleteTextures(1, &changed)
 	}
-	texture = uploadHarmonicTexture(variation.Columns, variation.Rows, sceneplan.InterleaveHarmonics(variation))
+	var largestSide int32
+	gl.GetIntegerv(gl.MAX_TEXTURE_SIZE, &largestSide)
+	// fitted to the device, as every picture uploaded is: a wider grid is refused, and the water
+	// would draw flat where OffsetAt lifts what floats on it
+	data, columns, rows := fitting.ShrinkGrid(sceneplan.InterleaveHarmonics(variation), harmonicChannels, variation.Columns, variation.Rows, int(largestSide))
+	texture = uploadHarmonicTexture(columns, rows, data)
 	contexts.Set(owner, texture, variation.Version())
 	return texture
 }

@@ -25,6 +25,7 @@ renderers, so they ask the new context.
 | A mesh with an index of 65,535 or more, on a device without 32-bit indices | drawn in pieces whose indices fit: more draws, the whole mesh | `gles.mesh-split` |
 | More text and overlay pictures than the largest texture holds | the atlas and the pictures sheet stop growing at that side and make room by letting go of what earlier frames drew; what a frame still finds no room for is not drawn | `overlay.atlas-full` |
 | A frame wider or taller than the largest texture, with a blurred backdrop | the backdrop's tint is drawn over the pixels as they are, without the blur | `gles.backdrop-unblurred` |
+| A water level variation (tides) with more columns or rows than the largest texture, drawn by OpenGL | its grid shrunk to fit, each side on its own: each new cell averages the cells it covers; `LevelVariation.OffsetAt` still reads the whole grid | nothing |
 | A frame more than twice as wide or tall as the largest texture, with 2D lights | the light, drawn at half the screen's resolution on every device, is drawn into a coarser picture still, which hardly shows | nothing |
 
 Some fits happen on every device:
