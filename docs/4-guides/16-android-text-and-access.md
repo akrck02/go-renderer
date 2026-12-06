@@ -53,6 +53,17 @@ do) is not tried yet.
 mouse, the control under the pointer is lit, and a touch screen would otherwise keep the last
 control touched lit.
 
+**A mouse is a mouse.** A Chromebook, Samsung DeX, or a Bluetooth mouse on a tablet sends events
+whose source is the mouse (`AINPUT_SOURCE_MOUSE`), and they go their own way (`android/mouse.go`):
+hovering moves the cursor, so the control under it is lit as on a desktop; each button is its own
+(the right one is `MouseRight`, not a finger), followed from the buttons Android says are held in
+every event, since a second button pressed while one is held arrives only as a move; and the wheel
+scrolls, `ScrollDelta` up and `ScrollDeltaX` to the left, as GLFW and the browser give them. A mouse
+leaves no finger in `Touches`, and its hover never goes to the screen reader, whose hover is a
+finger's. Tried on the Android 14 emulator with a mouse made through Linux's `uinput`: hovering,
+the wheel both ways and tilted, a click, a drag and a right click. A touchpad's own gestures (two
+fingers swiping) are not followed yet.
+
 **Notifications.** `Notify(channel, id, title, text)` puts a notification in the phone's shade, as
 other applications' are, on a `Channel` the application's settings list (`MessagesChannel` is one
 with an English label); the same id replaces the one shown before, and touching it opens the

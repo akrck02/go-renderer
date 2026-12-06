@@ -1,0 +1,59 @@
+package android
+
+import (
+	"testing"
+
+	"github.com/akrck02/go-renderer/input"
+)
+
+// A mouse event as Android gives it: where it is, in screen pixels, and the buttons held.
+const (
+	screenX, screenY = 200, 100
+	screenScale      = 2 // screen pixels per layout pixel
+)
+
+func TestAMouseHoveringMovesTheCursorWithoutAFinger(t *testing.T) {
+	state, mouse := input.NewState(), mouseReader{}
+	mouse.follow(state, screenX, screenY, screenScale, 0)
+	if state.CursorX != screenX/screenScale || state.CursorY != screenY/screenScale {
+		t.Fatalf("the cursor is at %v,%v, want it where the mouse hovers, in layout pixels", state.CursorX, state.CursorY)
+	}
+	if len(state.Touches()) != 0 || state.Button(input.MouseLeft) {
+		t.Fatal("a mouse that only hovers left a finger on the screen, or a button down")
+	}
+}
+
+func TestAMouseRightButtonIsTheRightButtonAndLeavesNoFinger(t *testing.T) {
+	state, mouse := input.NewState(), mouseReader{}
+	mouse.follow(state, screenX, screenY, screenScale, buttonSecondary)
+	if !state.ButtonPressed(input.MouseRight) || state.Button(input.MouseLeft) || len(state.Touches()) != 0 {
+		t.Fatal("a right click came as something else than the right button")
+	}
+	mouse.follow(state, screenX, screenY, screenScale, 0)
+	if !state.Clicked(input.MouseRight) {
+		t.Fatal("letting go of the right button where it was pressed is not a right click")
+	}
+}
+
+// Android tells a button pressed while another is held only in the buttons of a move.
+func TestAButtonPressedWhileAnotherIsHeldIsPressedToo(t *testing.T) {
+	state, mouse := input.NewState(), mouseReader{}
+	mouse.follow(state, screenX, screenY, screenScale, buttonPrimary)
+	mouse.follow(state, screenX+1, screenY, screenScale, buttonPrimary|buttonTertiary)
+	if !state.Button(input.MouseLeft) || !state.Button(input.MouseMiddle) {
+		t.Fatal("the middle button pressed while the left one was held is not down")
+	}
+	mouse.follow(state, screenX+1, screenY, screenScale, 0) // the system took the mouse away
+	if state.AnyHeld() {
+		t.Fatal("a button stays held after the mouse let every button go")
+	}
+}
+
+func TestTheWheelScrollsTheWayADesktopWheelDoes(t *testing.T) {
+	state, mouse := input.NewState(), mouseReader{}
+	mouse.scroll(state, 1, 1) // Android: away from the person, and to the right
+	if state.ScrollDelta != 1 || state.ScrollDeltaX != -1 {
+		t.Fatalf("the wheel scrolled %v,%v, want 1 up and 1 to the right (-1) as on a desktop",
+			state.ScrollDelta, state.ScrollDeltaX)
+	}
+}

@@ -11,11 +11,12 @@ import "C"
 
 import "github.com/akrck02/go-renderer/input"
 
-// queueReader turns the input queue's events into an input.State: fingers as the pointer, and a
-// hardware keyboard's keys and letters.
+// queueReader turns the input queue's events into an input.State: fingers as the pointer, a
+// mouse as a mouse, and a hardware keyboard's keys and letters.
 type queueReader struct {
 	state   *input.State
 	pointer input.TouchPointer
+	mouse   mouseReader
 	scale   float32   // screen pixels per layout pixel
 	env     *C.JNIEnv // the drawing thread's, to ask Android what a key types
 	touched bool      // a finger came down since the on-screen keyboard was last asked for
@@ -31,6 +32,7 @@ type queueReader struct {
 func (reader *queueReader) letGo() {
 	reader.state.Feed().ReleaseEverything()
 	reader.pointer.Cancel(reader.state)
+	reader.mouse = mouseReader{}
 }
 
 // readQueue takes every waiting event from the queue, and tells whether any reached the program.
@@ -70,8 +72,12 @@ func (reader *queueReader) handle(event *C.AInputEvent) bool {
 	return false
 }
 
-// motion follows fingers: the first one down is the pointer.
+// motion follows fingers: the first one down is the pointer. A mouse goes its own way.
 func (reader *queueReader) motion(event *C.AInputEvent) {
+	if C.AInputEvent_getSource(event)&C.AINPUT_SOURCE_MOUSE == C.AINPUT_SOURCE_MOUSE {
+		reader.mouseMotion(event)
+		return
+	}
 	action := C.AMotionEvent_getAction(event)
 	kind := action & C.AMOTION_EVENT_ACTION_MASK
 	index := C.size_t((action & C.AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> C.AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT)
@@ -95,6 +101,25 @@ func (reader *queueReader) motion(event *C.AInputEvent) {
 			reader.pointer.Move(reader.state, int64(C.AMotionEvent_getPointerId(event, each)),
 				float32(C.AMotionEvent_getX(event, each)), float32(C.AMotionEvent_getY(event, each)), reader.scale)
 		}
+	}
+}
+
+// mouseMotion follows a mouse, or a touchpad's pointer: where it hovers, its buttons and its wheel.
+func (reader *queueReader) mouseMotion(event *C.AInputEvent) {
+	x, y := float32(C.AMotionEvent_getX(event, 0)), float32(C.AMotionEvent_getY(event, 0))
+	switch C.AMotionEvent_getAction(event) & C.AMOTION_EVENT_ACTION_MASK {
+	case C.AMOTION_EVENT_ACTION_SCROLL:
+		reader.mouse.scroll(reader.state, float32(C.AMotionEvent_getAxisValue(event, C.AMOTION_EVENT_AXIS_VSCROLL, 0)),
+			float32(C.AMotionEvent_getAxisValue(event, C.AMOTION_EVENT_AXIS_HSCROLL, 0)))
+	case C.AMOTION_EVENT_ACTION_HOVER_EXIT:
+		reader.mouse.leave(reader.state)
+	case C.AMOTION_EVENT_ACTION_CANCEL:
+		reader.mouse.follow(reader.state, x, y, reader.scale, 0) // the system took the mouse away
+	case C.AMOTION_EVENT_ACTION_DOWN:
+		reader.touched = true // a click in a field asks for the on-screen keyboard again, as a finger does
+		fallthrough
+	default:
+		reader.mouse.follow(reader.state, x, y, reader.scale, int(C.AMotionEvent_getButtonState(event)))
 	}
 }
 
