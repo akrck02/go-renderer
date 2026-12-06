@@ -548,6 +548,7 @@ func faceForWeight(weight draw2d.Weight) faceName {
 // draw2d.Measurer.
 type Measurer struct {
 	fonts *fonts
+	runes []rune // the characters of the text measured last, kept to be filled again
 }
 
 // NewMeasurer reads the fonts (Fonts{} for the default ones). Give it the fonts the painter draws
@@ -572,7 +573,8 @@ func (measurer *Measurer) MeasureText(text string, size float32, weight draw2d.W
 	if pixelSize == 0 || measurer.fonts.face(face, pixelSize) == nil {
 		return draw2d.TextMetrics{}
 	}
-	width := measurer.fonts.lineWidth([]rune(text), face, pixelSize)
+	measurer.runes = appendRunes(measurer.runes[:0], text)
+	width := measurer.fonts.lineWidth(measurer.runes, face, pixelSize)
 	metrics := measurer.fonts.metrics(face, pixelSize)
 	stretch /= scale // measured at the size drawn, given in layout pixels at the size asked
 	return draw2d.TextMetrics{Width: width * stretch, Ascent: metrics.ascent * stretch, Descent: metrics.descent * stretch}
@@ -587,12 +589,17 @@ func (measurer *Measurer) HasIcon(name string) bool {
 
 // runesOf is a text's characters in a slice the painter keeps: valid until the next call.
 func (painter *Painter) runesOf(text string) []rune {
-	runes := painter.runes[:0]
+	painter.runes = appendRunes(painter.runes[:0], text)
+	return painter.runes
+}
+
+// appendRunes appends a text's characters to a slice, which, kept and filled again, makes a text
+// cost no allocation once a longer one has been seen.
+func appendRunes(into []rune, text string) []rune {
 	for _, character := range text {
-		runes = append(runes, character)
+		into = append(into, character)
 	}
-	painter.runes = runes
-	return runes
+	return into
 }
 
 // isASCII tells whether a text is plain ASCII, without looking at it character by character.
