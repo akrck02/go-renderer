@@ -166,8 +166,9 @@ user's font is harmless, as the old file stays until it is let go.
 **Emoji** are drawn in their own colours, from the system's colour emoji font: each is a PNG in
 the font's `CBDT` table, found through `CBLC` and `cmap`, which `colour.go` reads (`x/image` does
 not). An emoji becomes a picture in the picture atlas, scaled once to each size it is drawn at, and
-is drawn with the text, faded as the text is, in a label as in a draw list. An emoji by default (a face, a
-pictograph, transport) is drawn as a picture before any outline of it; another character is when
+is drawn with the text, faded as the text is, in a label as in a draw list. An emoji by default
+(Unicode's `Emoji_Presentation`: a face, a pictograph, ✅, ⭐, ⚽) is drawn as a picture before any
+outline of it, as a browser draws it; another character (☺, ✔) is when
 it is followed by `U+FE0F` (❤️) or when no font has an outline of it. The variation selectors,
 the zero width joiner, the soft hyphen (a line never breaks, so it never shows) and the tag
 characters are not drawn; sequences joined by them (a family, a skin tone, England's flag after the

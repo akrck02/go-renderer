@@ -11,7 +11,6 @@ import (
 // A browser draws them in colour even when the text's font has an outline of them, as it does the
 // faces and pictographs; a font with a plain check mark must not turn a green ✅ into a black one.
 func TestACharacterThatIsAnEmojiByDefaultIsDrawnInColour(test *testing.T) {
-	test.Skip("hunter: emojiFirst knows only U+1F300–1F6FF, U+1F900–1FAFF and the regional indicators, so ✅, ⭐, ⚡, ⚽ or ❌ drawn by the text's font lose their colour (severity 2, pre-existing)")
 	for _, character := range []rune{'✅', '⭐', '⚡', '⚽', '❌'} {
 		loaded, err := loadFonts(Fonts{Regular: goRegularDrawing(test, character), Folders: []string{}})
 		if err != nil {
