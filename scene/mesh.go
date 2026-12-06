@@ -15,8 +15,8 @@ const (
 
 // Material describes how a mesh is shaded. Not every renderer draws every field: the
 // architecture guide's table "What each renderer draws of a material" says which honours which
-// (the desktop's OpenGL honours all but DoubleSided; the simpler ones leave out wind sway, depth
-// bias and the foliage tint).
+// (the desktop's OpenGL honours them all; the others leave out some of DoubleSided, wind sway,
+// depth bias and the foliage tint).
 type Material struct {
 	Name        string
 	Kind        MaterialKind

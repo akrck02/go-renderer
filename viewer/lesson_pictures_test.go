@@ -9,8 +9,8 @@ import (
 	"testing"
 )
 
-// lessonPictures are the pictures the lessons show, each with the program and flags that draw it:
-// every lesson's own picture, not only the three -update-tutorial-pictures draws again.
+// lessonPictures are the pictures the lessons show, each with the program and flags that draw it;
+// -update-tutorial-pictures draws them all again, and the test below checks they still match.
 var lessonPictures = map[string][]string{
 	"tutorial-1.jpg":       {"lesson-1"},
 	"tutorial-2.jpg":       {"lesson-2"},
@@ -56,15 +56,10 @@ func decodedPicture(test *testing.T, path string) image.Image {
 	return picture
 }
 
-// A lesson's picture is the newcomer's checkpoint: "you should now see this". Lessons 3 and 4's
-// pictures are drawn from their programs (-update-tutorial-pictures), but lessons 1, 2 and 5's
-// are older, and nothing draws them again: lesson 1's grass is mottled far wider than the
-// program's texture, which repeats every four metres; lesson 2's shows the tower from much nearer,
-// the cones bent hard though no wind of lesson 2 bends them; lesson 5's map differs at the tower
-// and in the trees' shadows. Lessons 3 and 4's are within 2 of their programs. Each picture
-// should be what its program draws.
+// A lesson's picture is the newcomer's checkpoint: "you should now see this". A picture drawn
+// once and never again drifts from its program as the renderer changes (lessons 1, 2 and 5's
+// did, for weeks), so each picture must be what its program draws today.
 func TestEveryLessonsPictureIsWhatItsProgramDraws(test *testing.T) {
-	test.Skip("hunter: lessons 1 and 2's pictures are not what their programs draw (round 215)")
 	if os.Getenv("GO_RENDERER_TUTORIAL_TESTS") == "" || os.Getenv("GO_RENDERER_SCREEN_TESTS") == "" {
 		test.Skip("set GO_RENDERER_TUTORIAL_TESTS=1 and GO_RENDERER_SCREEN_TESTS=1 (under xvfb-run) to draw the lessons")
 	}

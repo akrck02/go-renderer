@@ -52,8 +52,9 @@ A `scene.Mesh` keeps its numbers in flat slices, the way the graphics card wants
 | `Ground` | Whether people can walk on it | `true` for the hill |
 
 Triangles are **counter-clockwise when seen from the side they face**: the order of the three
-indices decides which side is the front. Get it backwards and the light falls on the wrong side
-(or `Material.DoubleSided` shades both).
+indices decides which side is the front, and only the front is drawn. Get it backwards and the
+surface vanishes: you see the sky through your hill. `Material.DoubleSided` draws both sides, lit
+alike.
 
 ### The hill
 

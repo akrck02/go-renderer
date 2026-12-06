@@ -25,10 +25,10 @@ import (
 //
 //	GO_RENDERER_TUTORIAL_TESTS=1 go test ./viewer -run Tutorial
 //
-// With -update-tutorial-pictures (and a display, or xvfb-run), they also draw the pictures of
-// lessons 3 and 4 again from those programs.
+// With -update-tutorial-pictures (and a display, or xvfb-run), they also draw every lesson's
+// picture that a program draws (lessonPictures) again from those programs.
 
-var updateTutorialPictures = flag.Bool("update-tutorial-pictures", false, "draw the pictures of lessons 3 and 4 from their programs")
+var updateTutorialPictures = flag.Bool("update-tutorial-pictures", false, "draw every lesson's picture from its program")
 
 // tutorialPictureWidth and tutorialPictureHeight are the size of the lessons' pictures, in pixels.
 const (
@@ -361,12 +361,7 @@ func TestEveryTutorialLessonBuildsAsItsPageShowsIt(test *testing.T) {
 	if !*updateTutorialPictures {
 		return
 	}
-	pictures := map[string][]string{
-		"tutorial-3.jpg":       {"lesson-3"},
-		"tutorial-3-night.jpg": {"lesson-3", "-night"},
-		"tutorial-4.jpg":       {"lesson-4"},
-	}
-	for picture, run := range pictures {
+	for picture, run := range lessonPictures {
 		drawTutorialPicture(test, module, picture, run[0], run[1:]...)
 	}
 }

@@ -22,20 +22,18 @@ func litFloorWound(indices []uint32) *scene.Node {
 	return &scene.Node{Name: "floor", Mesh: floor}
 }
 
-// Lesson 1 tells a newcomer that triangles wound the wrong way still show, lit from the wrong
-// side: "Get it backwards and the light falls on the wrong side (or Material.DoubleSided shades
-// both)". Since opengl and gles honour DoubleSided, a single-sided surface's back is not drawn:
-// a hill wound backwards is not dark, it is gone, and the sky shows through it. The newcomer looks
-// for a lighting mistake that the page describes, and finds an empty sky. While the page says so,
-// a backwards floor must be drawn.
+// Lesson 1 tells a newcomer what triangles wound the wrong way do, so that a hill that vanishes
+// sends them to its index order: "Get it backwards and the surface vanishes: you see the sky
+// through your hill. Material.DoubleSided draws both sides, lit alike." (It once said such a
+// surface still showed, lit from the wrong side, which stopped being true when opengl and gles
+// began to honour DoubleSided.) The renderer must do what the page says.
 func TestLessonOnesBackwardsTrianglesShowAsThePageSays(test *testing.T) {
-	test.Skip("hunter: lesson 1 says a backwards surface is lit from the wrong side; it is not drawn at all (round 215)")
 	page, err := os.ReadFile(lessonOne)
 	if err != nil {
 		test.Fatal(err)
 	}
-	if !strings.Contains(string(page), "the light falls on the wrong side") {
-		return // the page no longer says a backwards surface shows
+	if !strings.Contains(string(page), "Get it backwards and the\nsurface vanishes") {
+		test.Fatal("lesson 1 no longer says a backwards surface vanishes; this test checks that claim")
 	}
 	openTestContext(test, lightTestSide, lightTestSide)
 	renderer, err := NewSceneRenderer(overlay.Fonts{})
@@ -45,12 +43,28 @@ func TestLessonOnesBackwardsTrianglesShowAsThePageSays(test *testing.T) {
 	renderer.Shadows.Enabled = false
 	world, lens := nightGround()
 	world.Environment = scene.DefaultEnvironment()
-	world.Nodes = nil
-	renderer.Draw(world, lens, lightTestSide, lightTestSide, 0)
-	sky := middlePixel()
-	world.Nodes = []*scene.Node{litFloorWound([]uint32{0, 2, 1, 0, 3, 2})}
-	renderer.Draw(world, lens, lightTestSide, lightTestSide, 0)
-	if shown := middlePixel(); shown == sky {
-		test.Errorf("a floor wound backwards shows the sky behind it, %v, as if it were not there", shown)
+	drawn := func(nodes ...*scene.Node) [4]byte {
+		world.Nodes = nodes
+		renderer.Draw(world, lens, lightTestSide, lightTestSide, 0)
+		return middlePixel()
 	}
+	sky, good := drawn(), drawn(litFloorWound([]uint32{0, 1, 2, 0, 2, 3}))
+	backwards := litFloorWound([]uint32{0, 2, 1, 0, 3, 2})
+	if shown := drawn(backwards); shown != sky {
+		test.Errorf("a single-sided floor wound backwards shows %v; the page says it vanishes, the sky is %v", shown, sky)
+	}
+	backwards.Mesh.Material.DoubleSided = true
+	if shown := drawn(backwards); !closeColours(shown, good) {
+		test.Errorf("a double-sided floor wound backwards shows %v; the page says it is lit like the good one, %v", shown, good)
+	}
+}
+
+// closeColours tells whether two pixels differ by at most a couple of steps in each channel.
+func closeColours(first, second [4]byte) bool {
+	for channel := range 3 {
+		if max(first[channel], second[channel])-min(first[channel], second[channel]) > 2 {
+			return false
+		}
+	}
+	return true
 }
