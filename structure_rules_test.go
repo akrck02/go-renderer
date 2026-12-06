@@ -51,7 +51,6 @@ func moduleGoFiles(test *testing.T) []string {
 // A package of more than about 25 files is several concepts in one folder: split into packages
 // each named for one, a reader finds a part by its name.
 func TestNoPackageHoldsMoreThanTwentyFiveFiles(test *testing.T) {
-	test.Skip("hunter: no guard counts a package's files, and nintendo3ds holds 28 (round 224)")
 	counted := map[string]int{}
 	for _, path := range moduleGoFiles(test) {
 		if !strings.HasSuffix(path, "_test.go") {
@@ -208,7 +207,6 @@ func definedNames(operator token.Token, expressions ...ast.Expr) []*ast.Ident {
 // private in all but its capital letter. (Types are left out: one names what a function hands
 // out, or what a backend implements, without being written elsewhere.)
 func TestEveryExportedFunctionOfAnInternalPackageIsUsedByAnother(test *testing.T) {
-	test.Skip("hunter: no guard checks it; sceneplan.MaterialNeeds and handles.Kept are named only inside their package or by tests (round 224)")
 	declared, used := internalExports(test), namesUsedFromOutside(test)
 	for name, position := range declared {
 		if !used[name] {
