@@ -78,21 +78,44 @@ func databaseLines(name string) ([]string, error) {
 	return lines, nil
 }
 
-// excludedCompositions are the characters NFC never composes to (CompositionExclusions.txt).
+// excludedCompositions are the characters NFC never composes to: those DerivedNormalizationProps.txt
+// marks Full_Composition_Exclusion. That is CompositionExclusions.txt's list, and also the
+// characters that decompose to one other (singletons) or to a sequence that starts with a combining
+// mark (non-starter decompositions, as U+0344, the dialytika with tonos).
 func excludedCompositions() (map[rune]bool, error) {
-	lines, err := databaseLines("CompositionExclusions.txt")
+	lines, err := databaseLines("DerivedNormalizationProps.txt")
 	if err != nil {
 		return nil, err
 	}
 	excluded := map[rune]bool{}
 	for _, line := range lines {
-		code, err := strconv.ParseUint(line, 16, 32)
-		if err != nil {
-			return nil, fmt.Errorf("CompositionExclusions.txt: %q", line)
+		codes, property, found := strings.Cut(line, ";")
+		if !found || strings.TrimSpace(property) != "Full_Composition_Exclusion" {
+			continue
 		}
-		excluded[rune(code)] = true
+		first, last, err := codeRange(strings.TrimSpace(codes))
+		if err != nil {
+			return nil, fmt.Errorf("DerivedNormalizationProps.txt: %q", line)
+		}
+		for code := first; code <= last; code++ {
+			excluded[code] = true
+		}
 	}
 	return excluded, nil
+}
+
+// codeRange reads a code point or a range of them ("0340" or "0340..0341").
+func codeRange(text string) (first, last rune, err error) {
+	firstText, lastText, isRange := strings.Cut(text, "..")
+	if !isRange {
+		lastText = firstText
+	}
+	start, errStart := strconv.ParseUint(firstText, 16, 32)
+	end, errEnd := strconv.ParseUint(lastText, 16, 32)
+	if errStart != nil || errEnd != nil {
+		return 0, 0, fmt.Errorf("not a code point or a range: %q", text)
+	}
+	return rune(start), rune(end), nil
 }
 
 // composition is a character Unicode composes from a base and a combining accent.
