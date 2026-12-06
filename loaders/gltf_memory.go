@@ -1,10 +1,6 @@
 package loaders
 
 import (
-	"log/slog"
-	"math"
-	"slices"
-	"strconv"
 	"unsafe"
 
 	"github.com/akrck02/go-renderer/failure"
@@ -59,54 +55,4 @@ type decodedAccessor struct {
 	values     []float32
 	components int
 	handedOut  bool
-}
-
-// readAccessor returns an accessor's values as floats and the number of components per element,
-// decoded the first time: every later reader gets the same values, which it must not change.
-func (content *gltfContent) readAccessor(accessorNumber int) ([]float32, int, error) {
-	if decoded, found := content.decoded[accessorNumber]; found {
-		return decoded.values, decoded.components, nil
-	}
-	values, components, err := content.decodeAccessor(accessorNumber)
-	if err != nil {
-		return nil, 0, err
-	}
-	if content.decoded == nil {
-		content.decoded = map[int]*decodedAccessor{}
-	}
-	content.decoded[accessorNumber] = &decodedAccessor{values: values, components: components}
-	return values, components, nil
-}
-
-// ownedAccessor returns an accessor's values for the scene to keep: the decoded ones the first
-// time, a copy after, so two meshes made from one accessor can each be changed on their own.
-func (content *gltfContent) ownedAccessor(accessorNumber int) ([]float32, int, error) {
-	values, components, err := content.readAccessor(accessorNumber)
-	if err != nil {
-		return nil, 0, err
-	}
-	decoded := content.decoded[accessorNumber]
-	if !decoded.handedOut {
-		decoded.handedOut = true
-		return values, components, nil
-	}
-	if err := content.memory.reserve(int64(len(values)), bytesPerFloat, "a copy of accessor "+strconv.Itoa(accessorNumber)); err != nil {
-		return nil, 0, err
-	}
-	return slices.Clone(values), components, nil
-}
-
-// reportNotFinite warns, once for the file, of a position that is not a number or is infinite (a
-// broken export). The file is still read: the scene's bounds leave such vertices out.
-func (file *gltfFile) reportNotFinite(positions []float32) {
-	if file.toldNotFinite {
-		return
-	}
-	for _, value := range positions {
-		if math.IsNaN(float64(value)) || math.IsInf(float64(value), 0) {
-			file.toldNotFinite = true
-			slog.Warn(VertexNotFinite.Error())
-			return
-		}
-	}
 }

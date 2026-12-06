@@ -5,24 +5,6 @@ import (
 	"github.com/akrck02/go-renderer/scene"
 )
 
-func extraVector(extras map[string]any, key string, fallback graphics.Vector) graphics.Vector {
-	values, _ := extras[key].([]any) // none: the loop below leaves the fallback
-	result := fallback
-	for component := 0; component < len(values) && component < 4; component++ {
-		if number, isNumber := values[component].(float64); isNumber {
-			result[component] = float32(number)
-		}
-	}
-	return result
-}
-
-func extraNumber(extras map[string]any, key string, fallback float32) float32 {
-	if number, isNumber := extras[key].(float64); isNumber {
-		return float32(number)
-	}
-	return fallback
-}
-
 // applyEnvironment overrides the environment with the values present in the scene extras.
 func applyEnvironment(environment *scene.Environment, extras map[string]any) {
 	environment.SunDirection = extraVector(extras, "sunDirection", environment.SunDirection).Normalize()
@@ -67,4 +49,18 @@ func waterFromExtras(water map[string]any) *scene.Water {
 		ColorDepth: extraNumber(water, "colorDepth", 0),
 		ShoreFade:  extraNumber(water, "shoreFade", 0),
 	}
+}
+
+// applyEnvironmentExtras applies the scene's "environment" extras, if it has any: light, fog and
+// water, the sky, and the level variation.
+func (file *gltfFile) applyEnvironmentExtras(environment *scene.Environment, sceneExtras map[string]any) error {
+	extras, found := sceneExtras["environment"].(map[string]any)
+	if !found {
+		return nil
+	}
+	applyEnvironment(environment, extras)
+	if err := file.applySky(environment, extras); err != nil {
+		return err
+	}
+	return file.applyLevelVariation(environment, extras)
 }

@@ -24,7 +24,6 @@ var fileParts = map[string]string{
 // parentlessNodes and applyEnvironmentExtras in gltf.go, beside gltf_buffers.go, gltf_nodes.go
 // and gltf_environment.go.
 func TestAFunctionNamedForAPartOfTheFileLivesInThatPartsFile(test *testing.T) {
-	test.Skip("hunter: accessor, buffer, node and environment functions live outside their files (round 207)")
 	paths, err := filepath.Glob("*.go")
 	if err != nil {
 		test.Fatal(err)

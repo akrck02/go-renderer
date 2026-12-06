@@ -1,6 +1,8 @@
 package loaders
 
 import (
+	"log/slog"
+	"math"
 	"strconv"
 
 	"github.com/akrck02/go-renderer/scene"
@@ -120,4 +122,19 @@ type buildLevel struct {
 	parent   *scene.Node
 	children []int
 	depth    int
+}
+
+// reportNotFinite warns, once for the file, of a position that is not a number or is infinite (a
+// broken export). The file is still read: the scene's bounds leave such vertices out.
+func (file *gltfFile) reportNotFinite(positions []float32) {
+	if file.toldNotFinite {
+		return
+	}
+	for _, value := range positions {
+		if math.IsNaN(float64(value)) || math.IsInf(float64(value), 0) {
+			file.toldNotFinite = true
+			slog.Warn(VertexNotFinite.Error())
+			return
+		}
+	}
 }

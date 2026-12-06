@@ -164,3 +164,33 @@ func vectorOrDefault(values []float32, fallback graphics.Vector) graphics.Vector
 	}
 	return result
 }
+
+// rootNodesAndExtras are the chosen scene's roots and extras. A file without one shows every
+// node, from its parentless nodes: holdsEveryNode says so, and that the tree must reach them all.
+func (file *gltfFile) rootNodesAndExtras() (roots []int, extras map[string]any, holdsEveryNode bool) {
+	document := file.content.document
+	if document.Scene >= 0 && document.Scene < len(document.Scenes) {
+		chosen := document.Scenes[document.Scene]
+		return chosen.Nodes, chosen.Extras, false
+	}
+	return parentlessNodes(document.Nodes), nil, true
+}
+
+// parentlessNodes are the nodes no other node lists as a child: the roots of a file without scenes.
+func parentlessNodes(nodes []gltfNodeDefinition) []int {
+	isChild := make([]bool, len(nodes))
+	for _, node := range nodes {
+		for _, child := range node.Children {
+			if child >= 0 && child < len(nodes) {
+				isChild[child] = true
+			}
+		}
+	}
+	var roots []int
+	for nodeNumber, child := range isChild {
+		if !child {
+			roots = append(roots, nodeNumber)
+		}
+	}
+	return roots
+}

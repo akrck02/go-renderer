@@ -8,7 +8,8 @@
 //   - gltf_nodes.go, gltf_meshes.go, gltf_materials.go and gltf_textures.go: the scene's tree,
 //     meshes, materials and pictures
 //   - gltf_environment.go, gltf_sky.go, gltf_level_variation.go and gltf_overlay.go: the
-//     renderer's extras (fog and water, the sky, the water's changing level, labels and header)
+//     renderer's extras (fog and water, the sky, the water's changing level, labels and header),
+//     with gltf_extras.go reading their numbers
 //   - model.go: LoadModel, for the immediate-mode contract
 //   - files.go and presized.go: reading a whole file safely, and lists made at their length
 //   - errors.go: the failure codes
@@ -20,7 +21,6 @@ import (
 	"io"
 	"path/filepath"
 	"slices"
-	"strconv"
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/failure"
@@ -266,26 +266,6 @@ func readDocument(content []byte, document *gltfDocument) error {
 	return nil
 }
 
-// loadBuffers reads the buffers a document names by URI: in a data URI, or in a file beside it.
-// A buffer without a URI is a .glb's own binary chunk, already read.
-func (content *gltfContent) loadBuffers() error {
-	for bufferNumber, buffer := range content.document.Buffers {
-		if buffer.URI == "" {
-			continue
-		}
-		data, err := content.uriContent(buffer.URI, "buffer "+strconv.Itoa(bufferNumber))
-		if err != nil {
-			return err
-		}
-		for len(content.buffers) <= bufferNumber {
-			content.buffers = append(content.buffers, nil)
-		}
-		content.buffers[bufferNumber] = data
-		content.memory.fileBytes += int64(len(data))
-	}
-	return nil
-}
-
 func (file *gltfFile) buildScene() (*scene.Scene, error) {
 	result := scene.New()
 	materials, err := file.buildMaterials()
@@ -330,50 +310,6 @@ func (file *gltfFile) buildTrees(rootNodes []int, holdsEveryNode bool, meshes []
 		return nil, failure.Wrap(InvalidGLTF, "nodes that are their own ancestors have no root", nil)
 	}
 	return trees, nil
-}
-
-// applyEnvironmentExtras applies the scene's "environment" extras, if it has any: light, fog and
-// water, the sky, and the level variation.
-func (file *gltfFile) applyEnvironmentExtras(environment *scene.Environment, sceneExtras map[string]any) error {
-	extras, found := sceneExtras["environment"].(map[string]any)
-	if !found {
-		return nil
-	}
-	applyEnvironment(environment, extras)
-	if err := file.applySky(environment, extras); err != nil {
-		return err
-	}
-	return file.applyLevelVariation(environment, extras)
-}
-
-// rootNodesAndExtras are the chosen scene's roots and extras. A file without one shows every
-// node, from its parentless nodes: holdsEveryNode says so, and that the tree must reach them all.
-func (file *gltfFile) rootNodesAndExtras() (roots []int, extras map[string]any, holdsEveryNode bool) {
-	document := file.content.document
-	if document.Scene >= 0 && document.Scene < len(document.Scenes) {
-		chosen := document.Scenes[document.Scene]
-		return chosen.Nodes, chosen.Extras, false
-	}
-	return parentlessNodes(document.Nodes), nil, true
-}
-
-// parentlessNodes are the nodes no other node lists as a child: the roots of a file without scenes.
-func parentlessNodes(nodes []gltfNodeDefinition) []int {
-	isChild := make([]bool, len(nodes))
-	for _, node := range nodes {
-		for _, child := range node.Children {
-			if child >= 0 && child < len(nodes) {
-				isChild[child] = true
-			}
-		}
-	}
-	var roots []int
-	for nodeNumber, child := range isChild {
-		if !child {
-			roots = append(roots, nodeNumber)
-		}
-	}
-	return roots
 }
 
 // defaultAlphaCutoff is the opacity a material of alphaMode MASK is cut under when it gives none,

@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 
 	"github.com/akrck02/go-renderer/failure"
@@ -254,4 +255,113 @@ func (content *gltfContent) bufferViewBytes(number int) ([]byte, error) {
 		return nil, failure.Wrap(InvalidGLTF, "buffer view "+strconv.Itoa(number)+" lies past its buffer", nil)
 	}
 	return content.buffers[view.Buffer][view.ByteOffset : view.ByteOffset+view.ByteLength], nil
+}
+
+// readAccessor returns an accessor's values as floats and the number of components per element,
+// decoded the first time: every later reader gets the same values, which it must not change.
+func (content *gltfContent) readAccessor(accessorNumber int) ([]float32, int, error) {
+	if decoded, found := content.decoded[accessorNumber]; found {
+		return decoded.values, decoded.components, nil
+	}
+	values, components, err := content.decodeAccessor(accessorNumber)
+	if err != nil {
+		return nil, 0, err
+	}
+	if content.decoded == nil {
+		content.decoded = map[int]*decodedAccessor{}
+	}
+	content.decoded[accessorNumber] = &decodedAccessor{values: values, components: components}
+	return values, components, nil
+}
+
+// ownedAccessor returns an accessor's values for the scene to keep: the decoded ones the first
+// time, a copy after, so two meshes made from one accessor can each be changed on their own.
+func (content *gltfContent) ownedAccessor(accessorNumber int) ([]float32, int, error) {
+	values, components, err := content.readAccessor(accessorNumber)
+	if err != nil {
+		return nil, 0, err
+	}
+	decoded := content.decoded[accessorNumber]
+	if !decoded.handedOut {
+		decoded.handedOut = true
+		return values, components, nil
+	}
+	if err := content.memory.reserve(int64(len(values)), bytesPerFloat, "a copy of accessor "+strconv.Itoa(accessorNumber)); err != nil {
+		return nil, 0, err
+	}
+	return slices.Clone(values), components, nil
+}
+
+// gltfSparseDefinition is an accessor's sparse substitutions: count of its elements, each named
+// by an index, take values of their own in place of their base ones.
+type gltfSparseDefinition struct {
+	Count   int `json:"count"`
+	Indices struct {
+		BufferView    int `json:"bufferView"`
+		ByteOffset    int `json:"byteOffset"`
+		ComponentType int `json:"componentType"`
+	} `json:"indices"`
+	Values struct {
+		BufferView int `json:"bufferView"`
+		ByteOffset int `json:"byteOffset"`
+	} `json:"values"`
+}
+
+// sparseSubstitutes are an accessor's sparse substitutions found and checked: which elements
+// change, and their new values, read as the accessor's own.
+type sparseSubstitutes struct {
+	count   int
+	indices accessorBytes // the element numbers, one unsigned number each
+	values  accessorBytes // the new values, packed one element after another
+}
+
+// element is the number of the element the substitute replaces.
+func (substitutes sparseSubstitutes) element(substitute int) int {
+	element, _ := readIndex(substitutes.indices.at(substitute, 0), substitutes.indices.ComponentType) // checked by findSparse
+	return int(element)
+}
+
+// findSparse checks an accessor's sparse substitutions: their views hold them all, and each names
+// an element of the accessor. An accessor with none gives none.
+func (content *gltfContent) findSparse(accessorNumber int, accessor accessorBytes) (sparseSubstitutes, error) {
+	sparse := accessor.Sparse
+	if sparse == nil {
+		return sparseSubstitutes{}, nil
+	}
+	name := "accessor " + strconv.Itoa(accessorNumber) + "'s sparse "
+	if sparse.Count < 0 || sparse.Count > accessor.Count {
+		return sparseSubstitutes{}, failure.Wrap(InvalidGLTF, name+"count is out of range", nil)
+	}
+	indices, err := content.packedValues(sparse.Indices.BufferView, sparse.Indices.ByteOffset, sparse.Count,
+		gltfAccessorDefinition{ComponentType: sparse.Indices.ComponentType}, 1, name+"indices")
+	if err != nil {
+		return sparseSubstitutes{}, err
+	}
+	values, err := content.packedValues(sparse.Values.BufferView, sparse.Values.ByteOffset, sparse.Count,
+		accessor.gltfAccessorDefinition, accessor.components, name+"values")
+	if err != nil {
+		return sparseSubstitutes{}, err
+	}
+	for substitute := range sparse.Count {
+		element, isIndex := readIndex(indices.at(substitute, 0), indices.ComponentType)
+		if !isIndex || element >= uint32(accessor.Count) {
+			return sparseSubstitutes{}, failure.Wrap(InvalidGLTF, name+"indices name an element the accessor does not have", nil)
+		}
+	}
+	return sparseSubstitutes{count: sparse.Count, indices: indices, values: values}, nil
+}
+
+// packedValues finds count elements packed one after another in a buffer view, from an offset.
+func (content *gltfContent) packedValues(view, offset, count int, definition gltfAccessorDefinition, components int, name string) (accessorBytes, error) {
+	data, err := content.bufferViewBytes(view)
+	if err != nil {
+		return accessorBytes{}, err
+	}
+	valueSize := bytesPerComponent[definition.ComponentType]
+	stride := valueSize * components
+	if valueSize == 0 || offset < 0 || offset > len(data) || count > (len(data)-offset)/max(stride, 1) {
+		return accessorBytes{}, failure.Wrap(InvalidGLTF, name+" do not fit in buffer view "+strconv.Itoa(view), nil)
+	}
+	return accessorBytes{gltfAccessorDefinition: definition, data: data, start: offset, stride: stride,
+		components: components, valueSize: valueSize}, nil
 }

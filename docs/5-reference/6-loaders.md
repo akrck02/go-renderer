@@ -16,7 +16,8 @@ Where each part of a file is read:
     the scene's tree, meshes, materials and pictures
   - gltf_environment.go, gltf_sky.go, gltf_level_variation.go and
     gltf_overlay.go: the renderer's extras (fog and water, the sky, the water's
-    changing level, labels and header)
+    changing level, labels and header), with gltf_extras.go reading their
+    numbers
   - model.go: LoadModel, for the immediate-mode contract
   - files.go and presized.go: reading a whole file safely, and lists made at
     their length
