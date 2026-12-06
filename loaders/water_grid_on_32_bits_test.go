@@ -16,7 +16,6 @@ const (
 // reads as flat: read as it is, the grid holds 131,073 heights for 4 billion cells, and OffsetAt
 // at the water's middle reads millions of heights past its end and panics.
 func TestAWaterGridWhoseCellsOverflow32BitsIsRefused(test *testing.T) {
-	test.Skip("hunter: columns times rows of a water variation overflow a 32-bit int, so a file of 65537×65537 cells and 131073 heights loads and OffsetAt panics; seen with GOARCH=386 (severity 3, pre-existing)")
 	document, _ := maskedTriangle()
 	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
 	document["accessors"] = []any{

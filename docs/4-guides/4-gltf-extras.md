@@ -52,7 +52,9 @@ breaks its rules instead of drawing something half broken:
   indices and values lie inside their buffer views.
 * **Indices** are unsigned bytes, shorts or integers, one per element, and each names a vertex of
   its primitive.
-* **A water variation** has at least one column and one row, and one value per cell in each grid.
+* **A water variation** has whole numbers of columns and rows, from 1 to 2,147,483,647 (what a
+  32-bit int holds, so a grid means the same on a console as on a desktop), and one value per
+  cell in each grid.
   Two negative sides could multiply to the right count, so each side is checked on its own.
 
 A file that lists in `extensionsRequired` an extension the loader does not read (Draco compression,
