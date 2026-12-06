@@ -102,7 +102,7 @@ func TestEveryCodeIsDefinedOnceInItsPackagesErrorsFile(test *testing.T) {
 // The author's rules: a test checks that each constructor returns its own code. A code no test
 // of its package names cannot be checked by any.
 func TestEveryCodeIsNamedByATestOfItsPackage(test *testing.T) {
-	test.Skip("hunter: no test names gles.picture-shrunk, openxr.panel-not-created or android.headset-context-not-made (severity 1, pre-existing)")
+	test.Skip("hunter: no test names openxr.panel-not-created or android.headset-context-not-made (severity 1, pre-existing)")
 	for _, code := range definedCodes(test) {
 		tests, err := filepath.Glob(filepath.Join(filepath.Dir(code.file), "*_test.go"))
 		if err != nil {

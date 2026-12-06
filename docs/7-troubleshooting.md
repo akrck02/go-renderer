@@ -92,8 +92,9 @@ Wayland and macOS.
 
 ### `windowloop.not-on-main-thread: the window loop must run on the main thread`
 
-Windows only receive their events on the program's first thread (macOS insists). Lock it in
-package `main`:
+Only macOS gives a window its events on the program's first thread alone, so only macOS checks
+it and only there does this code appear: Linux and Windows give a window its events on whichever
+thread opened it. Lock the first thread in package `main` anyway, so the program also runs on a Mac:
 
 ```go
 func init() { runtime.LockOSThread() }
