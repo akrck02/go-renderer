@@ -4,7 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/akrck02/go-renderer/frameloop"
 	"github.com/akrck02/go-renderer/window"
 )
 
@@ -45,18 +44,50 @@ func TestAFrameBeginsOnlyAnIntervalAfterTheLast(test *testing.T) {
 	}
 }
 
-// runFrames runs the drawing thread's frames for a while, as its loop does: a frame begins when
-// the cap lets it, and runs its update steps. It returns the updates, the frames and the time.
-func runFrames(test *testing.T, framesPerSecond int, onDemand bool, length time.Duration) (updates, frames int, elapsed time.Duration) {
+// fakeClock steps as frameloop.Clock does, on a time the test moves instead of the real one, so
+// a loaded machine cannot make a step late.
+type fakeClock struct {
+	now, previous time.Time
+	accumulated   time.Duration
+	steps         int
+}
+
+const fakeStep = time.Second / 60
+
+func (clock *fakeClock) Steps() int { return clock.steps }
+
+func (clock *fakeClock) StepOnce(app *window.Application) error {
+	clock.previous, clock.accumulated = clock.now, 0
+	clock.steps++
+	return app.Update(app, fakeStep.Seconds())
+}
+
+func (clock *fakeClock) Advance(app *window.Application) error {
+	clock.accumulated += clock.now.Sub(clock.previous)
+	clock.previous = clock.now
+	for clock.accumulated >= fakeStep {
+		clock.accumulated -= fakeStep
+		clock.steps++
+		if err := app.Update(app, fakeStep.Seconds()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// runFrames runs the drawing thread's frames for a while of the fake clock's time, as its loop
+// does: a frame begins when the cap lets it, and runs its update steps; between frames, the loop
+// sleeps until the cap lets the next one. It returns the updates and the frames.
+func runFrames(test *testing.T, framesPerSecond int, onDemand bool, length time.Duration) (updates, frames int) {
 	test.Helper()
 	app := &window.Application{Options: window.Options{DrawOnDemand: onDemand}}
 	app.Update = func(*window.Application, float64) error { updates++; return nil }
-	clock := frameloop.NewClock(0)
+	start := time.Unix(0, 0)
+	clock := &fakeClock{now: start, previous: start}
 	limit := frameCap{interval: time.Second / time.Duration(framesPerSecond)}
-	start := time.Now()
-	for time.Since(start) < length {
-		if !limit.begin(time.Now()) {
-			time.Sleep(limit.wait(time.Now()))
+	for clock.now.Sub(start) < length {
+		if !limit.begin(clock.now) {
+			clock.now = clock.now.Add(limit.wait(clock.now))
 			continue
 		}
 		frames++
@@ -64,26 +95,23 @@ func runFrames(test *testing.T, framesPerSecond int, onDemand bool, length time.
 			test.Fatal(err)
 		}
 	}
-	return updates, frames, time.Since(start)
+	return updates, frames
 }
 
 // A program that draws continuously runs as many update steps as the time requires, whatever the
-// cap: at 30, 60 or 120 frames a second, half a second is about 30 steps of 1/60 of a second, as
-// on the desktop and in the browser. One step a frame ran 120 frames' worth at a cap of 120.
+// cap: at 30, 60 or 120 frames a second, half a second is 30 steps of 1/60 of a second, as on the
+// desktop and in the browser. One step a frame ran 15 at a cap of 30, and 60 at a cap of 120.
 func TestAContinuousProgramsPaceFollowsTheClockAtEveryCap(test *testing.T) {
-	const stepSeconds = 1.0 / 60
 	for _, framesPerSecond := range []int{30, 60, 120} {
-		updates, _, elapsed := runFrames(test, framesPerSecond, false, 500*time.Millisecond)
-		due := int(elapsed.Seconds() / stepSeconds)
-		if updates < due-2 || updates > due+1 {
-			test.Errorf("at a cap of %d: %d update steps in %v, want about %d", framesPerSecond, updates, elapsed, due)
+		if updates, _ := runFrames(test, framesPerSecond, false, 500*time.Millisecond); updates < 29 || updates > 30 {
+			test.Errorf("at a cap of %d: %d update steps in half a second, want 30", framesPerSecond, updates)
 		}
 	}
 }
 
 // A program that draws on demand runs one update step a frame, on Android as everywhere.
 func TestAProgramThatDrawsOnDemandStepsOnceAFrame(test *testing.T) {
-	updates, frames, _ := runFrames(test, 120, true, 100*time.Millisecond)
+	updates, frames := runFrames(test, 120, true, 100*time.Millisecond)
 	if updates != frames {
 		test.Errorf("%d update steps in %d frames, want one a frame", updates, frames)
 	}

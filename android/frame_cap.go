@@ -31,12 +31,22 @@ func (limit *frameCap) wait(now time.Time) time.Duration {
 	return limit.lastFrame.Add(limit.interval).Sub(now)
 }
 
+// stepper is the clock the drawing thread steps the program with: a frameloop.Clock, or a test's
+// that keeps time without waiting for it.
+type stepper interface {
+	StepOnce(app *window.Application) error
+	Advance(app *window.Application) error
+	Steps() int
+}
+
+var _ stepper = (*frameloop.Clock)(nil)
+
 // stepFrame runs a frame's update steps and tells whether any ran. A program that draws on demand
 // runs one step a frame, as on every platform. One that draws continuously runs as many as the
 // time since the last frame requires, as the desktop and the browser do, so its pace follows the
 // clock: at one step a frame, a game ran twice as fast at 120 frames a second and slowed down on a
 // phone that could not keep 60.
-func stepFrame(clock *frameloop.Clock, app *window.Application) (bool, error) {
+func stepFrame(clock stepper, app *window.Application) (bool, error) {
 	if app.DrawOnDemand {
 		return true, clock.StepOnce(app)
 	}
