@@ -76,11 +76,33 @@ func (shown look) with(all attributes) look {
 
 // set changes one property of the look.
 func (shown *look) set(name, value string) {
+	if strings.HasPrefix(name, "stroke-") {
+		shown.setStroke(name, value)
+		return
+	}
 	switch name {
 	case "fill", "stroke":
 		if colour, reference, found := readPaint(value); found {
 			*shown.paintNamed(name) = paint{colour: colour, reference: reference}
 		}
+	case "fill-rule":
+		if value == "evenodd" || value == "nonzero" {
+			shown.evenOdd = value == "evenodd"
+		}
+	case "visibility":
+		if value == "hidden" || value == "collapse" || value == "visible" {
+			shown.invisible = value != "visible"
+		}
+	case "opacity":
+		shown.opacity *= alpha(value, 1) // a group's opacity fades what it holds
+	case "fill-opacity":
+		shown.fillOpacity = alpha(value, shown.fillOpacity)
+	}
+}
+
+// setStroke applies one of the stroke's own properties, those named stroke-something.
+func (shown *look) setStroke(name, value string) {
+	switch name {
 	case "stroke-width":
 		width, percent := lengthOrPercent(value, shown.strokeWidth, shown.percents.width)
 		if share, _ := decimal(strings.TrimSuffix(percent, "%")); width >= 0 && share >= 0 { // SVG refuses a negative width
@@ -103,18 +125,6 @@ func (shown *look) set(name, value string) {
 		}
 	case "stroke-dashoffset":
 		shown.dashOffset, shown.percents.offset = lengthOrPercent(value, shown.dashOffset, shown.percents.offset)
-	case "fill-rule":
-		if value == "evenodd" || value == "nonzero" {
-			shown.evenOdd = value == "evenodd"
-		}
-	case "visibility":
-		if value == "hidden" || value == "collapse" || value == "visible" {
-			shown.invisible = value != "visible"
-		}
-	case "opacity":
-		shown.opacity *= alpha(value, 1) // a group's opacity fades what it holds
-	case "fill-opacity":
-		shown.fillOpacity = alpha(value, shown.fillOpacity)
 	case "stroke-opacity":
 		shown.strokeOpacity = alpha(value, shown.strokeOpacity)
 	}

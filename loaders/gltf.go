@@ -288,32 +288,50 @@ func (file *gltfFile) buildScene() (*scene.Scene, error) {
 		return nil, err
 	}
 	rootNodes, sceneExtras, holdsEveryNode := file.rootNodesAndExtras()
+	if result.Nodes, err = file.buildTrees(rootNodes, holdsEveryNode, meshes); err != nil {
+		return nil, err
+	}
+	result.Tags = sceneExtras
+	readOverlay(result)
+	if err := file.applyEnvironmentExtras(&result.Environment, sceneExtras); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+// buildTrees builds the tree under each root node. holdsEveryNode tells that the roots were
+// found as the nodes no other names, so a node left unbuilt is one of a loop of ancestors.
+func (file *gltfFile) buildTrees(rootNodes []int, holdsEveryNode bool, meshes [][]*scene.Mesh) ([]*scene.Node, error) {
 	if err := file.content.memory.reserve(int64(len(file.content.document.Nodes)), bytesPerNode, "the nodes"); err != nil {
 		return nil, err
 	}
 	built := make([]bool, len(file.content.document.Nodes))
+	var trees []*scene.Node
 	for _, nodeNumber := range rootNodes {
 		node, err := file.buildTree(nodeNumber, built, meshes)
 		if err != nil {
 			return nil, err
 		}
-		result.Nodes = append(result.Nodes, node)
+		trees = append(trees, node)
 	}
 	if holdsEveryNode && slices.Contains(built, false) {
 		return nil, failure.Wrap(InvalidGLTF, "nodes that are their own ancestors have no root", nil)
 	}
-	result.Tags = sceneExtras
-	readOverlay(result)
-	if environment, found := sceneExtras["environment"].(map[string]any); found {
-		applyEnvironment(&result.Environment, environment)
-		if err := file.applySky(&result.Environment, environment); err != nil {
-			return nil, err
-		}
-		if err := file.applyLevelVariation(&result.Environment, environment); err != nil {
-			return nil, err
-		}
+	return trees, nil
+}
+
+// applyEnvironmentExtras applies the scene's "environment" extras, if it has any: light, fog and
+// water, the sky, and the level variation.
+func (file *gltfFile) applyEnvironmentExtras(environment *scene.Environment, sceneExtras map[string]any) error {
+	extras, found := sceneExtras["environment"].(map[string]any)
+	if !found {
+		return nil
 	}
-	return result, nil
+	applyEnvironment(environment, extras)
+	if err := file.applySky(environment, extras); err != nil {
+		return err
+	}
+	return file.applyLevelVariation(environment, extras)
 }
 
 // rootNodesAndExtras are the chosen scene's roots and extras. A file without one shows every

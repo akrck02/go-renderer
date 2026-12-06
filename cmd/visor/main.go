@@ -74,8 +74,14 @@ func run(arguments []string) int {
 		}
 		defer stop()
 	}
+	return show(flags, options, *sampleName)
+}
+
+// show opens the scene the flags name (a sample, or a file among the arguments) and shows it
+// until the window closes, and gives the visor's exit status.
+func show(flags *flag.FlagSet, options viewer.Options, sampleName string) int {
 	loadingStarted := time.Now()
-	world, name, err := openScene(*sampleName, flags.Args())
+	world, name, err := openScene(sampleName, flags.Args())
 	if errors.Is(err, NoScene) {
 		printUsage(flags)
 		return usageFailed

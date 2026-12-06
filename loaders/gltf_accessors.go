@@ -165,16 +165,8 @@ func (content *gltfContent) readIndices(accessorNumber, vertexCount int) ([]uint
 	if err != nil {
 		return nil, err
 	}
-	if accessor.components != 1 {
-		return nil, failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" holds indices that are not single numbers", nil)
-	}
-	if err := content.memory.reserve(int64(accessor.Count), bytesPerIndex, "accessor "+strconv.Itoa(accessorNumber)); err != nil {
+	if err := content.checkIndices(accessorNumber, accessor, vertexCount); err != nil {
 		return nil, err
-	}
-	if vertexCount == 0 && accessor.Count > 0 {
-		// no index names a vertex of none, the zeros of an accessor with no buffer view too,
-		// which are not read below
-		return nil, failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" holds indices of a primitive with no vertices", nil)
 	}
 	indices := make([]uint32, accessor.Count)
 	substitutes, err := content.findSparse(accessorNumber, accessor)
@@ -203,6 +195,23 @@ func (content *gltfContent) readIndices(accessorNumber, vertexCount int) ([]uint
 		}
 	}
 	return indices, nil
+}
+
+// checkIndices refuses an accessor that cannot hold a primitive's indices, before they are read,
+// and counts them against the file's allowance.
+func (content *gltfContent) checkIndices(accessorNumber int, accessor accessorBytes, vertexCount int) error {
+	if accessor.components != 1 {
+		return failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" holds indices that are not single numbers", nil)
+	}
+	if err := content.memory.reserve(int64(accessor.Count), bytesPerIndex, "accessor "+strconv.Itoa(accessorNumber)); err != nil {
+		return err
+	}
+	if vertexCount == 0 && accessor.Count > 0 {
+		// no index names a vertex of none, the zeros of an accessor with no buffer view too,
+		// which are not read below
+		return failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" holds indices of a primitive with no vertices", nil)
+	}
+	return nil
 }
 
 // readIndex decodes one index; glTF stores them only as unsigned bytes, shorts or integers.
