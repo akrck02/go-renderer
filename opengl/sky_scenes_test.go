@@ -109,7 +109,6 @@ func TestShortLivedScenesLeaveNoSkyTexturesBehind(test *testing.T) {
 // The images of scenes let go of can be collected too: a panorama 4096 texels wide weighs 32 MiB
 // in memory, and a renderer that lives on keeps nothing of a scene it no longer draws.
 func TestShortLivedScenesLeaveNoSkyImagesInMemory(test *testing.T) {
-	test.Skip("hunter: the sky renderer's reused list of unused images (skyRenderer.unused) keeps the images of scenes let go of in memory for as long as the renderer lives, all of those collected at once beyond the two a draw overwrites (severity 2, regression 2a81c0b)")
 	renderer := newTextureTestRenderer(test)
 	images, _, drawLasting := dropShortLivedScenes(renderer, shortLivedScenes)
 	for range 5 {

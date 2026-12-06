@@ -224,7 +224,6 @@ func uploadSkyImage(owner contextOwner, skyImage *scene.SkyImage) uint32 {
 func (renderer *skyRenderer) keepImagesShownBy(world *scene.Scene) {
 	sky := world.Environment.EffectiveSky()
 	shown := [2]*scene.SkyImage{sky.DayImage, sky.NightImage}
-	renderer.unused = renderer.unused[:0]
 	renderer.forgetCollectedScenes()
 	key := weak.Make(world)
 	index := slices.IndexFunc(renderer.uses, func(use skyUse) bool { return use.world == key })
@@ -239,6 +238,8 @@ func (renderer *skyRenderer) keepImagesShownBy(world *scene.Scene) {
 			forgetSkyImage(renderer.owner, image)
 		}
 	}
+	clear(renderer.unused) // the list is reused: its images must not stay reachable from it
+	renderer.unused = renderer.unused[:0]
 }
 
 // forgetCollectedScenes drops the uses of scenes the program let go of, adding their images to
