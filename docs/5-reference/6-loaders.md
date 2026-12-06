@@ -8,6 +8,13 @@ Package loaders reads glTF 2.0 files: LoadScene and ReadScene into a
 scene.Scene, with the extras the renderer understands, and LoadModel into meshes
 for the immediate-mode Renderer.
 
+Which files a scene may name follows who chose it. A scene opened with LoadScene
+is a file the program chose, so the buffers and pictures it names are read
+wherever the names lead, "../textures/…" included, as exporters write them.
+A scene read from bytes with ReadScene came from somewhere nobody chose on this
+disk (a network, a program's own data), so it names no file at all: only what it
+carries, in its binary chunk or data URIs (InvalidGLTF otherwise).
+
 Where each part of a file is read:
   - gltf.go: the document's JSON, LoadScene and ReadScene
   - gltf_buffers.go, gltf_accessors.go and gltf_memory.go: the binary data,

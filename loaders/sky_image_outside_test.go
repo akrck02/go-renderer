@@ -23,27 +23,25 @@ func skySceneNaming(test *testing.T, parent, image string) string {
 	return path
 }
 
-// The extras guide says a sky image, like a texture's picture, is in a file beside the document.
-// A name is joined to the document's folder as it is, so "../" climbs out of it, as a link inside
-// the folder to a file outside does: a scene someone was sent reads any picture the program can
-// open (os.Root keeps both inside a folder). A name that leaves the folder is refused, and a
-// picture inside it is read as before.
-func TestASkyImageOutsideTheScenesFolderIsRefused(test *testing.T) {
-	test.Skip("hunter: a sky image named ../ or linked from outside is read from beyond the scene's folder (round 211)")
+// A scene opened with LoadScene is a file the program chose, so it is trusted as far as its
+// files go: exporters write "../textures/grass.png" for a picture kept beside the scene's folder,
+// and that must be read, as a percent-encoded "%2E%2E/" and a link to it are. A scene read from
+// bytes (ReadScene) names no file at all (read_scene_files_test.go). The author decided so
+// (round 211): trust follows who chose the file.
+func TestASceneOpenedFromAFileReadsASkyImageOutsideItsFolder(test *testing.T) {
 	parent := test.TempDir()
 	writeTestPanorama(test, filepath.Join(parent, "outside.png"))
 	inside := skySceneNaming(test, parent, "inside.png")
 	writeTestPanorama(test, filepath.Join(filepath.Dir(inside), "inside.png"))
-	if _, err := LoadScene(inside); err != nil {
-		test.Fatalf("a sky image beside the scene: %v", err)
-	}
+	names := []string{"inside.png", "../outside.png", "%2E%2E/outside.png"}
 	link := filepath.Join(filepath.Dir(inside), "linked.png")
-	if err := os.Symlink(filepath.Join(parent, "outside.png"), link); err != nil {
-		test.Skip("no symbolic links here: ", err)
+	if err := os.Symlink(filepath.Join(parent, "outside.png"), link); err == nil {
+		names = append(names, "linked.png")
 	}
-	for _, name := range []string{"../outside.png", "%2E%2E/outside.png", "linked.png"} {
-		if world, err := LoadScene(skySceneNaming(test, parent, name)); err == nil && world.Environment.Sky.NightImage != nil {
-			test.Errorf("%q: the picture outside the scene's folder was read", name)
+	for _, name := range names {
+		world, err := LoadScene(skySceneNaming(test, parent, name))
+		if err != nil || world.Environment.Sky.NightImage == nil {
+			test.Errorf("%q: the sky image was not read (%v)", name, err)
 		}
 	}
 }

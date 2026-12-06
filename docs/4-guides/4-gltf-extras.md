@@ -20,7 +20,7 @@ can use them.
   * `moon {direction, size (degrees), color, phase (0 new, 0.5 full), light}` or `false`
   * `clouds {coverage, color, speed, scale}`
   * `constellations [{name, stars: [[x, y, z], ...] as seen at midnight, lines: [[first, second], ...], color}]`
-  * `dayImage`, `nightImage`: `"panorama.png"` or `{faces: [+X, -X, +Y, -Y, +Z, -Z]}`, paths relative to the glTF file (PNG or JPEG), read as a texture's are (which can reach outside its folder: see *Buffers and pictures* below): a scene read from bytes (`ReadScene`) has no folder, so it can name none; the night image turns with the stars
+  * `dayImage`, `nightImage`: `"panorama.png"` or `{faces: [+X, -X, +Y, -Y, +Z, -Z]}`, paths relative to the glTF file (PNG or JPEG), read as a texture's are (see *Buffers and pictures* below for which files a scene may name): a scene read from bytes (`ReadScene`) has no folder, so it can name none; the night image turns with the stars
 * `water.variation`: a surface that rises and falls with one harmonic that differs from place to place (tides): `{minimum: [x, z], maximum: [x, z], columns, rows, inPhase: accessor, inQuadrature: accessor, angle}`; the offset at a point is `inPhase·cos(angle) + inQuadrature·sin(angle)`. A simulation moves the angle (`Water.Variation.Angle`); walking uses `Water.LevelAt(x, z)`
 * scene `extras.environment` also: `snow {level, blend, color}` (lit surfaces facing up above `level` turn white, fading in over `blend`), `foliageTint [r, g, b, amount]` (the colour foliage materials take, a season's)
 * material `extras.kind`: `lit` | `unlit` | `water` | `waterfall` | `glow` (lit by day, shining with its own colour in the dark); `extras.foliage: true` takes the environment's `foliageTint`; `extras.depthBias`: share of its distance the surface is pulled towards the camera, so rivers and roads lying on the terrain stay visible over its simpler far versions; `extras.sway`: how much the wind bends it (plants modelled with height 1 and the base at the origin)
@@ -44,10 +44,12 @@ breaks its rules instead of drawing something half broken:
   exists. A material, mesh or detail mesh that names none is left out instead.
 * **Buffers and pictures** are in the .glb, in a base64 data URI, or in a file beside the document
   named by a percent-encoded URI (`my%20plan.bin` for `my plan.bin`). `ReadScene` has no folder, so
-  it reads only the first two. The name is joined to the document's folder, but nothing keeps it
-  there today: `../`, its percent-encoded `%2E%2E/` and a symbolic link in the folder all reach
-  files outside it, for buffers, textures and sky images alike. Whether they should is the
-  author's decision, still open; until then, open only glTF files you trust. Textures that name one image, even with different samplers,
+  it reads only the first two. Which files a scene may name follows who chose it. A file the
+  program opened with `LoadScene` was chosen, so its names are read wherever they lead: exporters
+  write `../textures/grass.png`, and `%2E%2E/` or a symbolic link reach the same. A scene read with
+  `ReadScene` came as bytes (over a network, inside a program) and nobody chose it on this disk, so
+  it may name no file at all, in any form: it is refused with `loaders.invalid-gltf`. The same
+  goes for buffers, textures and sky images. Textures that name one image, even with different samplers,
   share one picture: the image is decoded once.
 * **Buffer views** lie inside their buffer; **accessors** lie inside their buffer view, and their
   counts are not negative. An accessor without a buffer view reads as zeros, at most 2²⁴ elements.
