@@ -117,11 +117,33 @@ func forwardKey(state *input.State, held heldKeys, key glfw.Key, scancode int, a
 // ForwardInput sends GLFW keyboard, mouse, scroll and text events into an input.State, and
 // gives it the system clipboard.
 func ForwardInput(window *glfw.Window, state *input.State) {
+	forwardKeyboard(window, state)
+	forwardPointer(window, state)
+	followContentScale(window, state)
+	state.Clipboard = windowClipboard{}
+	watchSizes(window)
+	UpdateSizes(window, state)
+	readCursorIfInside(window, state)
+}
+
+// forwardKeyboard sends a window's keys and the text typed into the state. Losing the focus lets
+// go of every key, and of the window's own count of the keys held.
+func forwardKeyboard(window *glfw.Window, state *input.State) {
 	held := heldKeys{}
 	window.SetKeyCallback(func(_ *glfw.Window, key glfw.Key, scancode int, action glfw.Action, _ glfw.ModifierKey) {
 		forwardKey(state, held, key, scancode, action)
 	})
 	window.SetCharCallback(func(_ *glfw.Window, character rune) { state.Feed().AddCharacter(character) })
+	window.SetFocusCallback(func(focused *glfw.Window, hasFocus bool) {
+		if !hasFocus {
+			clear(held) // the state lets go of every key, and the window hears of no release
+		}
+		focusChanged(focused, state, hasFocus)
+	})
+}
+
+// forwardPointer sends a window's mouse buttons, pointer and scrolling into the state.
+func forwardPointer(window *glfw.Window, state *input.State) {
 	window.SetMouseButtonCallback(func(pressed *glfw.Window, button glfw.MouseButton, action glfw.Action, _ glfw.ModifierKey) {
 		if mapped, known := mouseButtonsFromGLFW[button]; known {
 			state.Feed().SetButton(mapped, action == glfw.Press)
@@ -136,16 +158,15 @@ func ForwardInput(window *glfw.Window, state *input.State) {
 		}
 	})
 	window.SetCursorPosCallback(func(moved *glfw.Window, x, y float64) { moveCursor(moved, state, x, y) })
-	window.SetFocusCallback(func(focused *glfw.Window, hasFocus bool) {
-		if !hasFocus {
-			clear(held) // the state lets go of every key, and the window hears of no release
-		}
-		focusChanged(focused, state, hasFocus)
-	})
 	window.SetScrollCallback(func(_ *glfw.Window, horizontalScroll, verticalScroll float64) {
 		state.Feed().AddScroll(verticalScroll)
 		state.Feed().AddHorizontalScroll(horizontalScroll)
 	})
+}
+
+// followContentScale gives the state the window's sizes again when the screen's scale changes
+// (the window moved to a screen of another density), after the callback set before it.
+func followContentScale(window *glfw.Window, state *input.State) {
 	var previousScale glfw.ContentScaleCallback
 	previousScale = window.SetContentScaleCallback(func(scaled *glfw.Window, x, y float32) {
 		if previousScale != nil { // watchSizes's, when the window's loop watched it first
@@ -153,10 +174,6 @@ func ForwardInput(window *glfw.Window, state *input.State) {
 		}
 		UpdateSizes(scaled, state)
 	})
-	state.Clipboard = windowClipboard{}
-	watchSizes(window)
-	UpdateSizes(window, state)
-	readCursorIfInside(window, state)
 }
 
 // moveCursor gives the state the cursor's place, in layout pixels.
