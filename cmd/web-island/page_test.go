@@ -24,6 +24,13 @@ const pageTimeout = 3 * time.Minute
 // before the page runs (to take the program away).
 func shownPage(test *testing.T, program func(folder string)) string {
 	test.Helper()
+	return shownPageWith(test, "none", program)
+}
+
+// shownPageWith is shownPage over a canvas whose context is of a kind: "none", no WebGL2, or
+// "lost", a WebGL2 context the browser took away.
+func shownPageWith(test *testing.T, contextKind string, program func(folder string)) string {
+	test.Helper()
 	if testing.Short() {
 		test.Skip("builds the island for the browser")
 	}
@@ -45,7 +52,7 @@ func shownPage(test *testing.T, program func(folder string)) string {
 		test.Fatal(err)
 	}
 	program(folder)
-	run := exec.Command(node, filepath.Join("testdata", "page.js"), ".", folder)
+	run := exec.Command(node, filepath.Join("testdata", "page.js"), ".", folder, contextKind)
 	output, err := run.CombinedOutput()
 	if err != nil {
 		test.Fatalf("running the page: %v\n%s", err, output)
@@ -78,5 +85,16 @@ func TestThePageSaysWhyTheIslandCouldNotStart(test *testing.T) {
 	shown := shownPage(test, func(string) {})
 	if !strings.Contains(shown, "Could not start") || !strings.Contains(shown, "WebGL2") {
 		test.Errorf("the page shows %s, want why it could not start", shown)
+	}
+}
+
+// A page opened while the browser has taken its WebGL context away (a GPU reset, too many
+// contexts on the page) cannot draw: the page says it could not start, as it does for an error,
+// even though making the renderer panics there rather than returning one (q102).
+func TestThePageSaysWhyWhenTheProgramPanics(test *testing.T) {
+	test.Skip("hunter: a program that stops by a panic (the renderer made over a lost WebGL context, q102) leaves the page blank: showOnPage writes only errors that run returns (severity 2, regression ddb1bfb)")
+	shown := shownPageWith(test, "lost", func(string) {})
+	if !strings.Contains(shown, "Could not start") {
+		test.Errorf("the page shows %s, want why the program stopped", shown)
 	}
 }
