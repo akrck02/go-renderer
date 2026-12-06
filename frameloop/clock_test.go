@@ -63,3 +63,24 @@ func TestUntilNextStepIsNeverNegative(test *testing.T) {
 		test.Fatalf("wait = %v, want 0 for an overdue step", wait)
 	}
 }
+
+// A frame of a program that draws on demand comes when input or the program asked for it, so it
+// runs a step at once, borrowed from the next step's time. Frames that come faster than steps,
+// as a fast screen's do for a program that asks for every next one, do not each get one: the next
+// runs none while the borrowed step is owed, and asks for the frame again when a step is due.
+func TestFramesOnDemandFasterThanStepsWaitForTheNextStep(test *testing.T) {
+	updates := 0
+	app := countingApplication(&updates)
+	app.DrawOnDemand = true
+	clock := NewClock(1) // one step a second: none is due during the test
+	if stepped, err := StepFrame(clock, app, false); err != nil || !stepped || updates != 1 {
+		test.Fatalf("the first frame ran %d steps (stepped %v, %v), want one borrowed", updates, stepped, err)
+	}
+	if stepped, err := StepFrame(clock, app, false); err != nil || stepped || updates != 1 {
+		test.Fatalf("a frame while the borrowed step is owed ran %d steps in all (stepped %v, %v), want still one", updates, stepped, err)
+	}
+	delay, wanted := app.Input.Feed().TakeFrameRequest()
+	if !wanted || delay < 900*time.Millisecond {
+		test.Errorf("the frame without a step asked for the next at %v (asked: %v), want when the next step is due, in about a second", delay, wanted)
+	}
+}

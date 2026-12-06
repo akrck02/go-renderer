@@ -34,12 +34,17 @@ func (clock *Clock) Step() float64 { return clock.step }
 // Steps is the number of update steps run so far.
 func (clock *Clock) Steps() int { return clock.steps }
 
-// Advance runs as many update steps as the elapsed time requires (at most a quarter of a second
+// mostSecondsCaughtUp is the most time one frame's steps make up for: after a stall, or a long
+// idle of a program that draws on demand, the program goes on from where it was instead of
+// running seconds of steps in a burst.
+const mostSecondsCaughtUp = 0.25
+
+// Advance runs as many update steps as the elapsed time requires (at most mostSecondsCaughtUp
 // worth, so a stall does not trigger a long catch-up).
 func (clock *Clock) Advance(app *window.Application) error {
 	elapsed := time.Since(clock.previous).Seconds()
 	clock.previous = time.Now()
-	clock.accumulated += math.Min(elapsed, 0.25)
+	clock.accumulated += math.Min(elapsed, mostSecondsCaughtUp)
 	for clock.accumulated >= clock.step {
 		if err := RunUpdateStep(app, clock.step); err != nil {
 			return err
@@ -50,13 +55,47 @@ func (clock *Clock) Advance(app *window.Application) error {
 	return nil
 }
 
-// StepOnce runs exactly one update step and restarts the clock from now: a loop that draws on
-// demand runs one step per frame, and after a long sleep the clock would otherwise catch up in a
-// burst.
+// StepOnce runs exactly one update step and restarts the clock from now, forgetting the time
+// that passed. The loops no longer use it: they step by StepFrame, whose pace follows the clock.
 func (clock *Clock) StepOnce(app *window.Application) error {
 	clock.previous, clock.accumulated = time.Now(), 0
 	clock.steps++
 	return RunUpdateStep(app, clock.step)
+}
+
+// Stepper is a clock a loop steps a program with: a Clock, or a test's that keeps time without
+// waiting for it.
+type Stepper interface {
+	Advance(app *window.Application) error
+	BorrowStep(app *window.Application) error
+	UntilNextStep() time.Duration
+	Steps() int
+}
+
+// StepFrame runs a frame's update steps and tells whether any ran: as many as the time since the
+// last frame requires, so a program's pace follows the clock and not the frame rate. When none is
+// due it borrows one from the next step's time, one at a time, for a frame that needs one now: a
+// frame of a new size (resized), so a layout made in Update is made for the size it is drawn at,
+// and any frame of a program that draws on demand, which comes only when input or the program
+// asked for it. A frame on demand that finds a step still owed runs none, and asks for the frame
+// again when the next step is due. So an animating program on demand, which asks for every next
+// frame, keeps the clock's pace too: one step a frame ran it at a third of its pace at 20 frames
+// a second, and 2.4 times too fast at 144.
+func StepFrame(clock Stepper, app *window.Application, resized bool) (bool, error) {
+	before := clock.Steps()
+	if err := clock.Advance(app); err != nil {
+		return false, err
+	}
+	if clock.Steps() == before && (resized || app.DrawOnDemand) {
+		if err := clock.BorrowStep(app); err != nil {
+			return false, err
+		}
+	}
+	stepped := clock.Steps() > before
+	if !stepped && app.DrawOnDemand && app.Input != nil {
+		app.Input.RequestFrame(clock.UntilNextStep())
+	}
+	return stepped, nil
 }
 
 // BorrowStep runs one update step now, taken from the time of the next one: for a frame that has

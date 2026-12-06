@@ -166,15 +166,9 @@ func (loop *frameLoop) endFrame() {
 	loop.mutex.Unlock()
 }
 
-// step runs one update step when drawing on demand, or the steps the elapsed time requires, and
-// tells whether any ran.
+// step runs the update steps the elapsed time requires, and tells whether any ran.
 func (loop *frameLoop) step() (bool, error) {
-	if loop.onDemand {
-		return true, loop.clock.StepOnce(loop.app)
-	}
-	before := loop.clock.Steps()
-	err := loop.clock.Advance(loop.app)
-	return loop.clock.Steps() > before, err
+	return frameloop.StepFrame(loop.clock, loop.app, false)
 }
 
 // scheduleNext decides when the next frame comes. Continuously, at the next animation frame. On

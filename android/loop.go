@@ -291,7 +291,7 @@ func (current *activityWindow) paintWhenDue() error {
 	current.updateSizes()
 	resized := state.FramebufferWidth != width || state.FramebufferHeight != height
 	hadInput := state.Feed().HasInput()
-	stepped, err := stepFrame(current.clock, current.app, resized)
+	stepped, err := frameloop.StepFrame(current.clock, current.app, resized)
 	if err != nil {
 		return err
 	}

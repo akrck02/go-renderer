@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/akrck02/go-renderer/frameloop"
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/window"
 )
@@ -57,10 +58,8 @@ const fakeStep = time.Second / 60
 
 func (clock *fakeClock) Steps() int { return clock.steps }
 
-func (clock *fakeClock) StepOnce(app *window.Application) error {
-	clock.previous, clock.accumulated = clock.now, 0
-	clock.steps++
-	return app.Update(app, fakeStep.Seconds())
+func (clock *fakeClock) UntilNextStep() time.Duration {
+	return max(fakeStep-clock.accumulated-clock.now.Sub(clock.previous), 0)
 }
 
 func (clock *fakeClock) Advance(app *window.Application) error {
@@ -102,7 +101,7 @@ func runFrames(test *testing.T, framesPerSecond int, onDemand bool, length time.
 			continue
 		}
 		frames++
-		if _, err := stepFrame(clock, app, false); err != nil {
+		if _, err := frameloop.StepFrame(clock, app, false); err != nil {
 			test.Fatal(err)
 		}
 	}
@@ -120,11 +119,14 @@ func TestAContinuousProgramsPaceFollowsTheClockAtEveryCap(test *testing.T) {
 	}
 }
 
-// A program that draws on demand runs one update step a frame, on Android as everywhere.
-func TestAProgramThatDrawsOnDemandStepsOnceAFrame(test *testing.T) {
-	updates, frames := runFrames(test, 120, true, 100*time.Millisecond)
-	if updates != frames {
-		test.Errorf("%d update steps in %d frames, want one a frame", updates, frames)
+// A program that draws on demand and animates asks for every next frame, and its pace follows
+// the clock too, as everywhere: half a second is 30 steps at 30 or 120 frames a second, and one
+// more when its first frame borrowed one from the next step's time. One step a frame ran 15 and 60.
+func TestAnAnimatingProgramOnDemandFollowsTheClockAtEveryCap(test *testing.T) {
+	for _, framesPerSecond := range []int{30, 120} {
+		if updates, _ := runFrames(test, framesPerSecond, true, 500*time.Millisecond); updates < 29 || updates > 31 {
+			test.Errorf("at a cap of %d: %d update steps in half a second, want 30", framesPerSecond, updates)
+		}
 	}
 }
 
@@ -157,7 +159,7 @@ func TestAFramePaintedAfterAResizeIsLaidOutForItsSize(test *testing.T) {
 			}
 			before := size{app.Input.FramebufferWidth, app.Input.FramebufferHeight}
 			app.Input.FramebufferWidth, app.Input.FramebufferHeight = surface.width, surface.height
-			stepped, err := stepFrame(clock, app, surface != before)
+			stepped, err := frameloop.StepFrame(clock, app, surface != before)
 			if err != nil {
 				test.Fatal(err)
 			}

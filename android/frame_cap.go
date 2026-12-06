@@ -3,7 +3,6 @@ package android
 import (
 	"time"
 
-	"github.com/akrck02/go-renderer/frameloop"
 	"github.com/akrck02/go-renderer/window"
 )
 
@@ -29,40 +28,6 @@ func (limit *frameCap) begin(now time.Time) bool {
 // wait is how long, from now, until the next frame may begin: zero or less when it may now.
 func (limit *frameCap) wait(now time.Time) time.Duration {
 	return limit.lastFrame.Add(limit.interval).Sub(now)
-}
-
-// stepper is the clock the drawing thread steps the program with: a frameloop.Clock, or a test's
-// that keeps time without waiting for it.
-type stepper interface {
-	StepOnce(app *window.Application) error
-	Advance(app *window.Application) error
-	BorrowStep(app *window.Application) error
-	Steps() int
-}
-
-var _ stepper = (*frameloop.Clock)(nil)
-
-// stepFrame runs a frame's update steps and tells whether any ran. A program that draws on demand
-// runs one step a frame, as on every platform. One that draws continuously runs as many as the
-// time since the last frame requires, as the desktop and the browser do, so its pace follows the
-// clock: at one step a frame, a game ran twice as fast at 120 frames a second and slowed down on a
-// phone that could not keep 60. When the frame's size changed (resized) and no step was due, it
-// borrows one from the next frame's time, as the desktop does, so a layout made in Update is made
-// for the size the frame is drawn at.
-func stepFrame(clock stepper, app *window.Application, resized bool) (bool, error) {
-	if app.DrawOnDemand {
-		return true, clock.StepOnce(app)
-	}
-	before := clock.Steps()
-	if err := clock.Advance(app); err != nil {
-		return false, err
-	}
-	if clock.Steps() == before && resized {
-		if err := clock.BorrowStep(app); err != nil {
-			return false, err
-		}
-	}
-	return clock.Steps() > before, nil
 }
 
 // paintWanted tells whether a frame is painted. A new surface (fresh: back from the background) is

@@ -156,8 +156,8 @@ func TestStopEndsTheLoopAndLeavesThePageAsItFoundIt(test *testing.T) {
 	if pending := js.Global().Get("pendingFrames").Length(); pending != 0 {
 		test.Errorf("Wake and Stop after the loop ended asked for %d frames", pending)
 	}
-	if frames != 2 {
-		test.Errorf("drew %d frames, want 2: the first and the one Stop asked for", frames)
+	if frames != 1 { // the one Stop asked for comes before the next step is due, and would repeat it
+		test.Errorf("drew %d frames, want 1: the first, its step borrowed", frames)
 	}
 }
 

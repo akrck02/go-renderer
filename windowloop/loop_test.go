@@ -25,7 +25,6 @@ func followerOf(app *window.Application, size *[2]int) *resizeFollower {
 		framebufferSize: func() (int, int) { return size[0], size[1] },
 		app:             app,
 		clock:           frameloop.NewClock(1), // one step a second: none is due in a test
-		onDemand:        app.DrawOnDemand && app.Input != nil,
 	}
 }
 
@@ -53,22 +52,6 @@ func TestAWindowThatChangedSizeIsUpdatedBeforeItsStepIsDue(test *testing.T) {
 	}
 	if updates != 1 {
 		test.Fatalf("a second size before the borrowed step was paid back ran %d steps, want it to wait", updates)
-	}
-}
-
-func TestAWindowDrawingOnDemandRunsOneStepPerFrame(test *testing.T) {
-	updates := 0
-	app := countingApplication(&updates)
-	app.DrawOnDemand, app.Input = true, input.NewState()
-	size := [2]int{800, 600}
-	follower := followerOf(app, &size)
-	for range 3 {
-		if _, err := follower.advance(); err != nil {
-			test.Fatal(err)
-		}
-	}
-	if updates != 3 {
-		test.Fatalf("three frames ran %d steps", updates)
 	}
 }
 

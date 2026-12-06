@@ -17,7 +17,7 @@ func TestAFrameThatFailsWhileResizingIsKeptAndStopsTheCallbacksDrawing(test *tes
 	glfwWindow := openScreenTestWindow(test, 400, 300)
 	updates, draws := 0, 0
 	failed := errors.New("the frame could not be drawn")
-	follower := followResizing(glfwWindow, countingApplication(&updates), frameloop.NewClock(1), false, func() error {
+	follower := followResizing(glfwWindow, countingApplication(&updates), frameloop.NewClock(1), func() error {
 		draws++
 		return failed
 	})

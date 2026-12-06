@@ -22,7 +22,6 @@ const slowFrame = 50 * time.Millisecond
 // and a notice stayed over 15 s in the lesson's program under Xvfb; on a 144 Hz screen it all
 // runs 2.4 times too fast.
 func TestAnAnimatingProgramOnDemandGetsTheTimeThatPassed(test *testing.T) {
-	test.Skip("hunter: drawing on demand, an animating program gets one 1/60 s step per frame whatever the frame took, so lesson 5's lamp and notices run at the frame rate's pace (severity 2, pre-existing)")
 	updates := 0
 	app := countingApplication(&updates)
 	app.DrawOnDemand, app.Input = true, input.NewState()

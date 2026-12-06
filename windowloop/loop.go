@@ -41,7 +41,7 @@ type loop struct {
 // the last (window.Callbacks.Unchanged). It must be called on the main thread.
 func Run(glfwWindow *glfw.Window, app *window.Application, clock *frameloop.Clock, drawFrame func() error) error {
 	running := newLoop(glfwWindow, app, clock, drawFrame)
-	running.resize = followResizing(glfwWindow, app, clock, running.onDemand, drawFrame)
+	running.resize = followResizing(glfwWindow, app, clock, drawFrame)
 	defer forgetWindow(glfwWindow)
 	for !glfwWindow.ShouldClose() && !app.Stop {
 		if err := running.frame(); err != nil {
@@ -84,9 +84,9 @@ func (running *loop) frame() error {
 		return err
 	}
 	if !stepped {
-		// a frame without a new step would repeat the last (drawing on demand, every frame has
-		// its step). The display may run faster than the updates, and vsync alone does not hold
-		// the loop back on every system
+		// a frame without a new step would repeat the last (drawing on demand, the frame is
+		// asked for again when the step is due). The display may run faster than the updates,
+		// and vsync alone does not hold the loop back on every system
 		running.clock.SleepUntilNextStep()
 		return nil
 	}
@@ -168,15 +168,14 @@ type resizeFollower struct {
 	updateSizes     func() // copies the window's sizes into the input state
 	app             *window.Application
 	clock           *frameloop.Clock
-	onDemand        bool  // the window draws on demand: one step a frame
 	width, height   int   // the framebuffer size the last update step saw
 	failure         error // an error of a frame drawn from a callback, for the main loop to return
 }
 
 // followResizing installs the refresh callback; an error drawing in it lands in the follower's
 // failure for the main loop to return.
-func followResizing(glfwWindow *glfw.Window, app *window.Application, clock *frameloop.Clock, onDemand bool, drawFrame func() error) *resizeFollower {
-	follower := &resizeFollower{framebufferSize: glfwWindow.GetFramebufferSize, app: app, clock: clock, onDemand: onDemand}
+func followResizing(glfwWindow *glfw.Window, app *window.Application, clock *frameloop.Clock, drawFrame func() error) *resizeFollower {
+	follower := &resizeFollower{framebufferSize: glfwWindow.GetFramebufferSize, app: app, clock: clock}
 	if app.Input != nil {
 		follower.updateSizes = func() { UpdateSizes(glfwWindow, app.Input) }
 	}
@@ -209,9 +208,9 @@ func afterSizeChange(previous glfw.FramebufferSizeCallback, resized *glfw.Window
 	draw()
 }
 
-// advance runs the update steps that are due, and tells whether one ran. When the window changed
-// size and no step is due, it runs one anyway, borrowed from the next frame's time, so what is
-// drawn is laid out for the new size.
+// advance runs the update steps that are due, and tells whether one ran, by frameloop.StepFrame's
+// rule: when the window changed size and no step is due, it runs one anyway, borrowed from the
+// next frame's time, so what is drawn is laid out for the new size.
 func (follower *resizeFollower) advance() (stepped bool, err error) {
 	width, height := follower.framebufferSize()
 	if follower.updateSizes != nil {
@@ -219,17 +218,7 @@ func (follower *resizeFollower) advance() (stepped bool, err error) {
 	}
 	resized := width != follower.width || height != follower.height
 	follower.width, follower.height = width, height
-	if follower.onDemand {
-		return true, follower.clock.StepOnce(follower.app)
-	}
-	before := follower.clock.Steps()
-	if err := follower.clock.Advance(follower.app); err != nil {
-		return false, err
-	}
-	if follower.clock.Steps() == before && resized {
-		err = follower.clock.BorrowStep(follower.app)
-	}
-	return follower.clock.Steps() > before, err
+	return frameloop.StepFrame(follower.clock, follower.app, resized)
 }
 
 // padLookInterval is how often a window that draws on demand looks at a connected game pad while
