@@ -352,7 +352,6 @@ func (loaded *fonts) advance(name faceName, size int, character rune) float32 {
 	return toPixels(advance)
 }
 
-// hasOwnGlyph tells whether a face itself draws character, rather than a fallback font.
 // drawsIcon tells whether the icon font has an icon's character, asking the font once for each.
 func (loaded *fonts) drawsIcon(character rune) bool {
 	if drawn, asked := loaded.iconsDrawn[character]; asked {
@@ -367,6 +366,7 @@ func (loaded *fonts) drawsIcon(character rune) bool {
 	return drawn
 }
 
+// hasOwnGlyph tells whether a face itself draws character, rather than a fallback font.
 func (loaded *fonts) hasOwnGlyph(face font.Face, character rune) bool {
 	_, found := face.GlyphAdvance(character)
 	return found

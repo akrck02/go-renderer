@@ -581,10 +581,11 @@ func (measurer *Measurer) MeasureText(text string, size float32, weight draw2d.W
 	return draw2d.TextMetrics{Width: width * stretch, Ascent: metrics.ascent * stretch, Descent: metrics.descent * stretch}
 }
 
-// HasIcon tells whether Lucide has an icon of this name.
+// HasIcon tells whether an icon of this name is drawn: a name of Lucide's that the icon font has
+// (the whole Lucide, the smallfonts tag's SmallIcons, or the part given in Fonts.Icons).
 func (measurer *Measurer) HasIcon(name string) bool {
-	_, found := lucide.Codepoint(name)
-	return found
+	character, found := lucide.Codepoint(name)
+	return found && measurer.fonts.drawsIcon(character)
 }
 
 // runesOf is a text's characters in a slice the painter keeps: valid until the next call.

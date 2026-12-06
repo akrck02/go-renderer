@@ -32,7 +32,6 @@ func mustDrawnIconQuads(test *testing.T) int {
 // for an icon that never shows. Its comment in package lucide's test says as much: an icon
 // HasIcon offers must draw something.
 func TestAMeasurerHasOnlyTheIconsItsIconFontDraws(test *testing.T) {
-	test.Skip("hunter: Measurer.HasIcon answers from lucide.Codepoint, which now says yes to every name of Lucide's table, so with lucide-small.ttf (or the smallfonts build) it says it has \"ship\", which the painter cannot draw; before 78dc2a2 the smallfonts build said no (severity 1, regression 78dc2a2; no caller found in Go UI, Go UI for Android or remarkdown)")
 	measurer, err := NewMeasurer(Fonts{Regular: readFontFile(test, "smallfonts/Go-Regular.ttf"), Icons: readFontFile(test, "lucide/lucide-small.ttf")})
 	if err != nil {
 		test.Fatal(err)

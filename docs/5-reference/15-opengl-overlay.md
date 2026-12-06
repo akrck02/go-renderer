@@ -164,7 +164,7 @@ type Measurer struct {
 | Function or method | |
 |---|---|
 | `func NewMeasurer(chosen Fonts) (*Measurer, error)` | NewMeasurer reads the fonts (Fonts{} for the default ones). |
-| `func (measurer *Measurer) HasIcon(name string) bool` | HasIcon tells whether Lucide has an icon of this name. |
+| `func (measurer *Measurer) HasIcon(name string) bool` | HasIcon tells whether an icon of this name is drawn: a name of Lucide's that the icon font has (the whole Lucide, the smallfonts tag's SmallIcons, or the part given in Fonts.Icons). |
 | `func (measurer *Measurer) MeasureText(text string, size float32, weight draw2d.Weight, scale float32) draw2d.TextMetrics` | MeasureText measures a line at a size in layout pixels on a screen of a density (see draw2d.Measurer). |
 
 ### Painter
