@@ -42,17 +42,9 @@ func (control *sunControl) steer(environment *scene.Environment, state *input.St
 		return
 	}
 	step := sunRadiansPerSecond * seconds
-	if state.Down(input.KeyJ) {
-		control.azimuth -= step
-	}
-	if state.Down(input.KeyL) {
-		control.azimuth += step
-	}
-	if state.Down(input.KeyI) {
-		control.elevation = math.Min(control.elevation+step, highestSunElevation)
-	}
-	if state.Down(input.KeyK) {
-		control.elevation = math.Max(control.elevation-step, lowestSunElevation)
+	control.azimuth += state.KeyAxis(input.KeyJ, input.KeyL) * step
+	if raise := state.KeyAxis(input.KeyK, input.KeyI); raise != 0 {
+		control.elevation = math.Max(lowestSunElevation, math.Min(highestSunElevation, control.elevation+raise*step))
 	}
 	control.shine(environment)
 }

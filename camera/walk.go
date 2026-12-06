@@ -61,7 +61,7 @@ func (walk *Walk) look(state *input.State) {
 }
 
 func (walk *Walk) turnWithArrows(state *input.State, seconds float64) {
-	walk.Yaw += keyAxis(state, input.KeyLeft, input.KeyRight) * arrowTurnRadiansPerSecond * seconds
+	walk.Yaw += state.KeyAxis(input.KeyLeft, input.KeyRight) * arrowTurnRadiansPerSecond * seconds
 }
 
 // movementIntent is the forward and sideways movement the held keys ask for, -1, 0 or 1 each.
@@ -72,7 +72,7 @@ func movementIntent(state *input.State) (forward, sideways float32) {
 	if state.Down(input.KeyS) || state.Down(input.KeyDown) {
 		forward--
 	}
-	return forward, float32(keyAxis(state, input.KeyA, input.KeyD))
+	return forward, float32(state.KeyAxis(input.KeyA, input.KeyD))
 }
 
 func (walk *Walk) move(state *input.State, seconds float64) {

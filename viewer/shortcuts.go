@@ -94,13 +94,13 @@ const (
 // adjustVerticalScale grows the exaggeration while X is held and shrinks it while Z is, by e
 // times a second, up to the keys' range; a scale already past an end is left where it is.
 func (session *viewer) adjustVerticalScale(state *input.State, seconds float64) {
-	growing, shrinking := state.Down(input.KeyX), state.Down(input.KeyZ)
-	if session.cameras.walking || growing == shrinking {
+	direction := state.KeyAxis(input.KeyZ, input.KeyX)
+	if session.cameras.walking || direction == 0 {
 		return
 	}
 	environment := &session.world.Environment
 	scale := float64(environment.EffectiveVerticalScale())
-	if growing {
+	if direction > 0 {
 		scale = math.Max(scale, math.Min(largestKeyedVerticalScale, scale*math.Exp(seconds)))
 	} else {
 		scale = math.Min(scale, math.Max(smallestKeyedVerticalScale, scale*math.Exp(-seconds)))

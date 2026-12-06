@@ -13,7 +13,6 @@ import (
 	"math"
 
 	"github.com/akrck02/go-renderer/graphics"
-	"github.com/akrck02/go-renderer/input"
 )
 
 // GroundFunc returns the ground height at (x, z) in world units, and false when there is no ground there.
@@ -45,19 +44,6 @@ func (ground GroundFunc) scaledHeight(x, z, verticalScale float32) (float32, boo
 
 // arrowTurnRadiansPerSecond is how fast the left and right arrows turn the orbit and the walker.
 const arrowTurnRadiansPerSecond = 1.6
-
-// keyAxis reads two opposite keys as one axis: -1 while the first is held, 1 while the second is,
-// 0 while neither or both are.
-func keyAxis(state *input.State, negative, positive input.Key) float64 {
-	axis := 0.0
-	if state.Down(negative) {
-		axis--
-	}
-	if state.Down(positive) {
-		axis++
-	}
-	return axis
-}
 
 func clamp(value, minimum, maximum float64) float64 {
 	return math.Max(minimum, math.Min(maximum, value))
