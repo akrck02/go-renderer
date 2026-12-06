@@ -16,7 +16,6 @@ var tablePackage = regexp.MustCompile("`([^`]+)`")
 // leaves out is one a newcomer meets with no word on what it is for, and a row for a package that is
 // gone sends them looking for it. Each list names the same packages.
 func TestThePackageTableNamesEveryPackageOfTheFloors(test *testing.T) {
-	test.Skip("hunter: the package table has no row for 17 packages the floors diagram lists, svg, openxr and nintendo3ds among them (round 198)")
 	floor, err := floorsInTheGuide()
 	if err != nil {
 		test.Fatal(err)

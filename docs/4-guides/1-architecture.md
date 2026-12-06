@@ -29,22 +29,34 @@ scene, and it shows the result.
 | `internal/shading` | What the backends' shaders agree on (a sharp picture's offset, ambient light, the backdrop blur's weights); each backend keeps its own shader sources (OpenGL's 3D scene in `opengl/*_shaders.go`; the overlay's, for OpenGL and OpenGL ES alike, in `gles/shaders.go`) |
 | `internal/sceneplan` | Decides what a frame of a scene draws, for any backend: the draw commands in order, culling and levels of detail, instance batches, where the shadow and seabed maps look |
 | `internal/handles` | What a backend made on the GPU for a scene's thing (a mesh's buffers, a sky image's texture), kept in its `GPU` field once for each renderer that draws it: two windows each have their own graphics context, and each draws with its own names. gles and opengl use it; Metal keeps one handle per thing, and the 3DS its own records |
-| `internal/colourfont` | Reads colour emoji fonts whose emoji are PNG pictures (CBDT and CBLC tables), which `x/image` does not: the overlay draws its emoji with it. `colourfonttest` under it makes small such fonts for tests |
+| `internal/colourfont`, `internal/colourfont/colourfonttest` | Reads colour emoji fonts whose emoji are PNG pictures (CBDT and CBLC tables), which `x/image` does not: the overlay draws its emoji with it. `colourfonttest` makes small such fonts for tests |
+| `internal/deadkeys` | What a keyboard's dead keys type: the accent goes on the next character, as Unicode composes them (´ then e is é), from a table generated from Unicode's data. Plain Go, so Android's keys and any other platform's are tested on any computer |
+| `internal/fitting` | Fits what a program hands a device to what it can take, when a backend uploads: a picture larger than the largest texture is shrunk, a mesh with more vertices than its indices can number is split |
+| `internal/grapheme` | What Unicode says of a character's place in a grapheme cluster, the stretch a reader sees as one character (an accent and its letter, a flag, a skin tone and its emoji), for whoever cuts a text to fit |
 | `internal/fontfiles` | Finds and reads the system's font files: the interface fonts `overlay.SystemFonts` hands out (named by the desktop through fontconfig, or found by name), the fallback fonts for the characters a program's fonts lack, mapped rather than copied, and read through a guard so a file another program writes over costs a glyph, not the program |
 | `scene/sample` | A made-up island that uses every feature the renderers draw, for tests and comparisons |
 | `gles` | Renderers written once for OpenGL ES (WebGL2 in browsers, Android): a flat `FlatRenderer` and a simple `SceneRenderer`, over a small interface each platform implements ([in a browser](5-web.md)). The desktop's OpenGL implements it too, and draws its overlay and `opengl.FlatRenderer` through it |
 | `browser` | Built only for WebAssembly: a canvas as the window, its events as input, WebGL2, and the loop over `requestAnimationFrame` |
+| `nintendo3ds` | Draws through the Nintendo 3DS's graphics chip with citro3d, built only for the `nintendo3ds` target (TinyGo); its matrix conversions are plain Go, tested on any computer ([on the 3DS](8-3ds.md)) |
 | `android` | Built only for Android: the program as a NativeActivity's shared library, its window, touches and drawing thread, direct OpenGL ES calls ([on Android](6-android.md)) |
-| `frameloop` | The fixed-step clock and update step that the desktop, browser and Android loops share |
+| `android/internal/keyreading`, `android/internal/pointerreading` | Android's keys and pointers read in plain Go, so their rules are tested on any computer: a key by what the keyboard's layout writes on it, shortcuts and dead keys; a touch screen's fingers and pen, a mouse, and a touchpad's swipe and pinch. The android package reads the events in cgo and hands each over |
+| `android/callmain` | Starts a program's `main` inside the shared library Android loads, which Go does not do there by itself; a package of its own because it holds Go assembly, which a package using cgo cannot |
+| `android/java` | The little Java an Android program carries, as source for the tool that packages it: what Android only offers to Java (a screen reader's view of the window, the view the on-screen keyboard types in, the phone's own emoji) |
+| `openxr` | Shows a scene in a headset through OpenXR, the standard headsets' runtimes speak (a Meta Quest's): a session over the OpenGL ES context `android.RunHeadset` holds, each eye's view every frame, and flat panels in the room ([headsets](14-headsets.md)) |
+| `frameloop` | What the desktop, browser and Android loops share: the fixed-step clock and update step, `Settle` for a capture at rest, and a loop's own pacing (`FrameCap`, `FrameSchedule`, and `PaintWanted`, which tells whether a frame is painted) |
 | `windowloop` | The window loop both OpenGL and Metal use: GLFW events and input, drawing on demand, the fixed-step clock, redrawing while resizing, the pointer's shape and lock |
-| `scene` | The retained, backend-independent scene, with its overlay (labels, header, notices) |
+| `scene` | The retained, backend-independent scene, with its overlay (labels, header, notices). A program tells the renderers what it changed through change marks (`Mesh.Version`, `Instances.Dirty` and `Changed`, taken with `TakeChanges`), which every renderer reads (`scene/changes.go` says who sets and who takes each) |
 | `loaders` | glTF 2.0 loading, including the renderer's extras |
 | `opengl/overlay` | Lays out the overlay as rectangles of one atlas of glyphs, icons and rounded corners (no graphics context needed) |
+| `opengl/overlay/lucide` | The Lucide icon font and its table from icon names ("anchor", "clock"…) to characters, embedded so the overlay draws icons by name |
+| `svg` | Reads SVG pictures, the format icon sets are drawn in, and draws them at any size: paths and shapes, groups, transforms, fills and strokes in plain colours; what icons do not use is left out without failing |
 | `draw2d` | A list of flat shapes (rounded rectangles, shadows, text, icons, pictures, clips, layers) to paint over the view, filled by a program or an interface library |
-| `input` | A backend-independent snapshot of keyboard and mouse state: held keys and buttons, presses and releases, double clicks, typed characters, clipboard, pointer shape, and what an interface claimed |
+| `input` | A backend-independent snapshot of what a person does: held keys and buttons, presses and releases, double clicks, typed characters, touches and pinches, game pads and what their buttons are printed with, the system's back, and what an interface claimed. Backends write it through `Feed`; what a program asks of its window (clipboard, pointer shape and lock, whole screen) is `Requests` |
 | `camera` | The camera's `Lens` and the controllers that move it: orbit, walk and map; for a headset, the room's place in the scene (`Rig`), walking it with a pad's sticks (`RigWalk`) and one lens that holds every eye's view (`CoveringLens`, [headsets](14-headsets.md)); the ray through a point of the window (`RayThrough`) and where it meets a plane or the ground |
 | `viewer` | The interactive explorer behind `cmd/visor` |
 | `cmd/visor` | The viewer as a program |
+| `cmd/web-island`, `cmd/web-emoji` | Programs for a web browser, through WebGL2: the sample island to turn around, and labels with emoji drawn in colour |
+| `cmd/triangle3ds`, `cmd/lights3ds`, `cmd/lamps3ds` | Programs for the Nintendo 3DS: a first triangle with frame times, 2D lights on panels, and point lights over a floor at night |
 
 ## 🧱 The packages, in floors
 
