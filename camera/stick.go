@@ -30,3 +30,8 @@ func isFinite(value float64) bool { return !math.IsNaN(value) && !math.IsInf(val
 // isFiniteOnGround tells whether a target's place on the ground is a number: a drag so long it
 // sends the target past float32's range (to infinity) is not taken.
 func isFiniteOnGround(x, z float32) bool { return isFinite(float64(x)) && isFinite(float64(z)) }
+
+// wrapAngle brings an angle in radians into -π…π. A yaw that grew huge (a cursor read at 1e300
+// for a frame) stays a number, but one so large that a turn of a few hundredths no longer changes
+// it: the camera would not turn again. Wrapped, it turns as before after that frame.
+func wrapAngle(radians float64) float64 { return math.Remainder(radians, 2*math.Pi) }

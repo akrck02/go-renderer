@@ -82,7 +82,10 @@ func (orbit *Orbit) Gesture(gesture input.Gesture, windowWidth, windowHeight int
 	// the target goes where that ground is under the fingers' middle now (exact across the screen,
 	// close enough up and down, where perspective stretches the ground)
 	afterX, afterZ := orbit.groundOffset(gesture.CenterX-halfWidth, gesture.CenterY-halfHeight, windowHeight)
-	orbit.Target[0], orbit.Target[2] = float32(anchorX-afterX), float32(anchorZ-afterZ)
+	x, z := float32(anchorX-afterX), float32(anchorZ-afterZ)
+	if isFiniteOnGround(x, z) { // fingers read at 1e300 would send the target past float32's range
+		orbit.Target[0], orbit.Target[2] = x, z
+	}
 }
 
 // isFiniteGesture tells whether every part of a gesture is a number.
@@ -149,6 +152,7 @@ func (orbit *Orbit) applyStick(state *input.State, seconds float64) {
 }
 
 func (orbit *Orbit) clampAngleAndDistance() {
+	orbit.Yaw = wrapAngle(orbit.Yaw)
 	orbit.Pitch = clamp(orbit.Pitch, 0.02, 1.55)
 	orbit.Distance = clamp(orbit.Distance, orbit.MinimumDistance, orbit.MaximumDistance)
 }

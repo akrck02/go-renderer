@@ -41,6 +41,7 @@ func (walk *Walk) Update(state *input.State, seconds float64, camera *Lens) {
 		stickX, stickY := finiteStick(state.Stick())
 		walk.Steer(float32(stickY), float32(stickX), seconds) // the stick walks, as on a phone's screen
 	}
+	walk.Yaw = wrapAngle(walk.Yaw)
 	eye := graphics.Vector{walk.X, walk.groundUnderFeet() + walk.EyeHeight, walk.Z, 1}
 	camera.Position = eye
 	camera.Target = eye.Add(walk.viewDirection())
