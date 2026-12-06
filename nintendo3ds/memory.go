@@ -14,6 +14,14 @@ static void* copyToLinearMemory(const void* data, u32 size) {
 	return linear;
 }
 
+static void* newLinearMemory(u32 size) {
+	return linearAlloc(size);
+}
+
+static void flush(void* data, u32 size) {
+	GSPGPU_FlushDataCache(data, size);
+}
+
 static void readMemory(u32* linearFree, u32* videoFree, s64* applicationFree, s64* applicationSize) {
 	*linearFree = linearSpaceFree();
 	*videoFree = vramSpaceFree();
@@ -52,4 +60,32 @@ func freeLinearMemory(data unsafe.Pointer) {
 	if data != nil {
 		C.linearFree(data)
 	}
+}
+
+// linearBuffer is linear memory the GPU reads vertices from, kept and grown from frame to frame.
+type linearBuffer struct {
+	data     unsafe.Pointer
+	capacity int // in bytes
+}
+
+// firstVertexBuffer is the room a list's corners start with, a few thousand rectangles.
+const firstVertexBuffer = 64 << 10
+
+// flushLinear makes what the processor wrote into linear memory visible to the GPU.
+func flushLinear(data unsafe.Pointer, size int) { C.flush(data, C.u32(size)) }
+
+// growLinear makes sure a buffer of linear memory holds size bytes, with room to grow; false when
+// there is no memory.
+func growLinear(buffer *linearBuffer, size int) bool {
+	if buffer.capacity >= size {
+		return true
+	}
+	freeLinearMemory(buffer.data)
+	buffer.capacity = max(2*size, firstVertexBuffer) // room to grow before the next allocation
+	buffer.data = C.newLinearMemory(C.u32(buffer.capacity))
+	if buffer.data == nil {
+		buffer.capacity = 0
+		return false
+	}
+	return true
 }
