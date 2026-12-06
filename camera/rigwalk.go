@@ -41,9 +41,9 @@ type RigWalk struct {
 // the head's pose in the headset's space, as the headset reports it.
 func (walk *RigWalk) Update(state *input.State, seconds float64, head graphics.Pose, rig *Rig) {
 	if state != nil {
-		stickX, stickY := state.Stick()
+		stickX, stickY := finiteStick(state.Stick())
 		walk.move(float32(stickX), float32(stickY), seconds, head, rig)
-		turnX, _ := state.RightStick()
+		turnX, _ := finiteStick(state.RightStick())
 		walk.turn(float32(turnX), head, rig)
 	}
 	walk.followGround(head, rig)

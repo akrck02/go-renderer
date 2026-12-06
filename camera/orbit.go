@@ -122,7 +122,7 @@ func (orbit *Orbit) applyKeyboard(state *input.State, seconds float64) {
 // applyStick moves the target over the ground the way the stick leans, as a game moves its
 // player: up goes away from the camera, right to its right, half a screen's height a second at most.
 func (orbit *Orbit) applyStick(state *input.State, seconds float64) {
-	stickX, stickY := state.Stick()
+	stickX, stickY := finiteStick(state.Stick())
 	if stickX == 0 && stickY == 0 {
 		return
 	}

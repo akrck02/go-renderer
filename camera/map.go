@@ -57,7 +57,7 @@ func (view *Map) Update(state *input.State, seconds float64, camera *Lens) {
 	if state != nil {
 		view.applyMouse(state)
 		view.applyKeyboard(state, seconds)
-		stickX, stickY := state.Stick()
+		stickX, stickY := finiteStick(state.Stick())
 		view.move(stickX*view.Span*mapStickSpanPerSecond*seconds, stickY*view.Span*mapStickSpanPerSecond*seconds) // the stick moves the map as the arrows do
 	}
 	view.Span = clamp(view.Span, view.MinimumSpan, view.MaximumSpan)

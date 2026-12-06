@@ -51,7 +51,6 @@ func TestAnEnormousScrollZoomsToTheOrbitsLimit(test *testing.T) {
 // keeps (math.Min and math.Max return NaN), so the camera is nowhere from then on and the scene is
 // gone for good.
 func TestAStickThatReadsNaNOrInfinityForAFrameDoesNotLoseTheCamera(test *testing.T) {
-	test.Skip("hunter: SetStick takes NaN or ±Inf as is and AnyHeld counts it as held; Orbit.applyStick moves the target by it, and from then on the camera's position is NaN in every frame (severity 1, pre-existing)")
 	for _, value := range []float64{math.NaN(), math.Inf(1)} {
 		if lens := orbitAfter(func(feed input.Feed) { feed.SetStick(value, 0) }); !isFinitePoint(lens.Position) {
 			test.Errorf("a stick that read %v for a frame left the camera at %v", value, lens.Position)
