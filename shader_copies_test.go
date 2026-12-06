@@ -45,9 +45,9 @@ func formulaIn(source, start string) (string, bool) {
 // The scene shaders of opengl, gles and metal are three copies of one shading, each in its own
 // language, and nothing but their readers keeps them alike. What each repeats from the others
 // must stay the same in all three, so that a scene looks the same wherever it is drawn: gles's
-// fog has already lost the line that makes translucent water opaque as the fog takes it.
+// fog once lost the line that makes translucent water opaque as the fog takes it (hunter q,
+// round 206).
 func TestTheSceneShadersRepeatTheirSharedFormulasAlike(test *testing.T) {
-	test.Skip("hunter: gles's copy of the fog lost the alpha line opengl's and metal's keep (round 206)")
 	for name, start := range copiedFormulas {
 		var first string
 		for index, path := range sceneShaderSources {

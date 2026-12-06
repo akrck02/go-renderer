@@ -249,6 +249,7 @@ void main() {
     if (fogRange.y > fogRange.x) {
         float fogAmount = smoothstep(fogRange.x, fogRange.y, distance(cameraPosition, worldPosition));
         color.rgb = mix(color.rgb, fogColor, fogAmount);
+        color.a = mix(color.a, 1.0, fogAmount * step(1.5, float(kind)));
     }
     gl_FragColor = vec4(pow(max(color.rgb, vec3(0.0)), vec3(outputExponent)), color.a);
 }
