@@ -2,7 +2,6 @@ package overlay
 
 import (
 	"image"
-	"image/draw"
 	"math"
 )
 
@@ -200,7 +199,7 @@ func (atlas *Atlas) place(key entryKey, mask *image.Alpha) image.Rectangle {
 		atlas.full = true
 		return image.Rectangle{}
 	}
-	draw.Draw(atlas.Image, bounds, mask, mask.Bounds().Min, draw.Src)
+	copyAlpha(atlas.Image, bounds, mask, mask.Bounds().Min)
 	atlas.changed = atlas.changed.Union(bounds)
 	atlas.Version++
 	return bounds
@@ -231,10 +230,24 @@ func (atlas *Atlas) restartIfFull(key entryKey, mask *image.Alpha) {
 	atlas.Version++
 }
 
+// copyAlpha copies the pixels of from starting at fromMin into the area of into, a row at a time:
+// image/draw has no fast path between two *image.Alpha and reads them a pixel at a time through the
+// colour model, most of what drawing a new text size cost.
+func copyAlpha(into *image.Alpha, area image.Rectangle, from *image.Alpha, fromMin image.Point) {
+	shift := fromMin.Sub(area.Min) // from a pixel of into to its pixel in from
+	area = area.Intersect(into.Rect).Intersect(from.Rect.Sub(shift))
+	width := area.Dx()
+	for y := area.Min.Y; y < area.Max.Y; y++ {
+		start := into.PixOffset(area.Min.X, y)
+		fromStart := from.PixOffset(area.Min.X+shift.X, y+shift.Y)
+		copy(into.Pix[start:start+width], from.Pix[fromStart:fromStart+width])
+	}
+}
+
 // resize makes the image side pixels wide, keeping every picture where it was.
 func (atlas *Atlas) resize(side int) {
 	larger := image.NewAlpha(image.Rect(0, 0, side, side))
-	draw.Draw(larger, atlas.Image.Bounds(), atlas.Image, image.Point{}, draw.Src)
+	copyAlpha(larger, atlas.Image.Bounds(), atlas.Image, image.Point{})
 	atlas.Image = larger
 	atlas.whole = true
 	atlas.Version++

@@ -458,6 +458,10 @@ func rasteriseGlyph(face font.Face, character rune) (*image.Alpha, Entry) {
 		return nil, entry
 	}
 	copied := image.NewAlpha(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
+	if alpha, isAlpha := mask.(*image.Alpha); isAlpha { // what the fonts give: copied a row at a time
+		copyAlpha(copied, copied.Bounds(), alpha, maskPoint)
+		return copied, entry
+	}
 	draw.Draw(copied, copied.Bounds(), mask, maskPoint, draw.Src)
 	return copied, entry
 }
