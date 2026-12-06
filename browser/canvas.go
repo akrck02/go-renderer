@@ -36,6 +36,9 @@ type Canvas struct {
 	// Shift, by a press without it or by the layout (readLayout), as the desktop reads them
 	// whether Shift is held or not.
 	readByCharacter map[string]input.Key
+	// writesOther are the places of placesKnownByCharacter known, by the layout or by a press
+	// without Shift, to write neither + nor -: no key at all, as on the desktop.
+	writesOther map[string]bool
 	// changed is called after every event, so the loop can schedule a frame.
 	changed func()
 }
@@ -272,16 +275,34 @@ func (canvas *Canvas) keyReleased(event js.Value) {
 // readKey is the input key a press stands for (keyOf), Shift held either by the event's word or
 // by a Shift key the canvas holds. A place read by its character without Shift is read so with
 // Shift too, as on the desktop: the Spanish + key stays KeyPlus when Shift makes it write "*".
+// A US = or - place seen writing something else without Shift is no key (placesKnownByCharacter).
 func (canvas *Canvas) readKey(code, key string, shiftKey bool) (input.Key, bool) {
-	shifted := shiftKey || canvas.holds(input.KeyShift)
-	if remembered, found := canvas.readByCharacter[code]; found && shifted {
-		return remembered, true
+	if shiftKey || canvas.holds(input.KeyShift) {
+		return canvas.readShiftedKey(code, key)
 	}
-	mapped, known := keyOf(code, key, shifted)
-	if _, byCharacter := keysByCharacter[key]; known && byCharacter && !shifted {
+	mapped, known := keyOf(code, key, false)
+	if _, byCharacter := keysByCharacter[key]; known && byCharacter {
 		canvas.rememberReading(code, mapped)
+		delete(canvas.writesOther, code)
+		return mapped, true
+	}
+	if placesKnownByCharacter[code] {
+		canvas.rememberWritingOther(code)
+		return input.KeyUnknown, false
 	}
 	return mapped, known
+}
+
+// readShiftedKey is the input key a press with Shift stands for: what its place was read as
+// without Shift, by a press or by the layout, or else what keyOf makes of it.
+func (canvas *Canvas) readShiftedKey(code, key string) (input.Key, bool) {
+	if canvas.writesOther[code] {
+		return input.KeyUnknown, false
+	}
+	if remembered, found := canvas.readByCharacter[code]; found {
+		return remembered, true
+	}
+	return keyOf(code, key, true)
 }
 
 // rememberReading remembers that a place writes, without Shift, the character of this key.
@@ -466,4 +487,12 @@ func (clipboard *pageClipboard) SetClipboardText(text string) {
 		return
 	}
 	system.Call("writeText", text) // a promise; failing (no permission) leaves the page's copy
+}
+
+// rememberWritingOther remembers that a place of placesKnownByCharacter writes neither + nor -.
+func (canvas *Canvas) rememberWritingOther(code string) {
+	if canvas.writesOther == nil {
+		canvas.writesOther = map[string]bool{}
+	}
+	canvas.writesOther[code] = true
 }

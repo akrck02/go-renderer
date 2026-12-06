@@ -47,8 +47,9 @@ func TestAModifierIsLetGoWhenBothItsKeysAre(test *testing.T) {
 }
 
 // A key that writes + or - without Shift on a known layout is read so the first time it is
-// pressed with Shift, from what it writes with Shift at its place; a US key that writes some other
-// character keeps its place.
+// pressed with Shift, from what it writes with Shift at its place; a key that writes some other
+// character keeps its place, as does one whose shifted character other layouts share (the Belgian
+// $ writes "*" with Shift, as the Spanish + does).
 func TestAShiftedKeyIsReadByWhatItWritesWithoutShift(test *testing.T) {
 	cases := []struct {
 		name      string
@@ -58,6 +59,7 @@ func TestAShiftedKeyIsReadByWhatItWritesWithoutShift(test *testing.T) {
 		{"the Spanish - key", "Slash", "_", input.KeyMinus},
 		{"the Portuguese + key", "BracketLeft", "*", input.KeyPlus},
 		{"the US ] key", "BracketRight", "}", input.KeyRightBracket},
+		{"the Belgian $ key", "BracketRight", "*", input.KeyRightBracket},
 	}
 	for _, each := range cases {
 		canvas, state := keyboardCanvas(test)

@@ -152,7 +152,11 @@ once.
   `input.State`. A finger is also the pointer, as on Android (`input.TouchPointer`), and every
   finger on the screen is listed in `State.Touches`, for gestures. Keys follow their place on the keyboard (`KeyboardEvent.code`), as GLFW's do,
   except + and -, which follow the character they write, as on the desktop, so they zoom on any
-  layout. Typed characters come from `KeyboardEvent.key`. Control or Command makes a shortcut that
+  layout; the places where the US layout has = and - are + and - only where they write them. A
+  page learns what a key writes without Shift from the layout, where the browser tells it
+  (`navigator.keyboard`, in Chromium), or from a press without Shift. Elsewhere a key first pressed
+  with Shift is read by its place, which can differ from the desktop: the Spanish + key reads as
+  ] and its ' key as -, until each is pressed once without Shift. Typed characters come from `KeyboardEvent.key`. Control or Command makes a shortcut that
   types nothing, but Control with Alt is AltGr, as browsers on Windows report it, and types its
   "@" or "€". The canvas takes the focus when pressed, and lets go of held keys when it loses it.
   On a Mac a key let go while Command is held sends no keyup, so letting go of Command also lets go

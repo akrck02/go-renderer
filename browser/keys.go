@@ -46,17 +46,25 @@ func init() {
 // the US layout has ], and - sits where it has /.
 var keysByCharacter = map[string]input.Key{"+": input.KeyPlus, "=": input.KeyPlus, "-": input.KeyMinus}
 
+// placesKnownByCharacter are the places where the US layout writes = and -, which the desktop
+// knows only by the character they write (windowloop): the Spanish ¡ and ', the Swiss ' or the
+// German ß there are neither KeyPlus nor KeyMinus. The page reads them so too once it knows
+// what they write without Shift, from the layout (readLayout) or a press without Shift; a first
+// press with Shift, where the browser cannot tell the layout, still reads them by place
+// (keysFromCodes), as the desktop once did.
+var placesKnownByCharacter = map[string]bool{"Equal": true, "Minus": true}
+
 // shiftedPartners are the characters + and - written without Shift on the keys that, with Shift,
 // write the character named, at a place (KeyboardEvent.code, a space, KeyboardEvent.key): what
 // the desktop reads such a key as, which a page cannot ask the browser for everywhere
 // (navigator.keyboard is Chromium's only). Each pair writes that character with Shift on one
 // family of layouts and on no other: Shift with the US ] key writes "}", with the US 6 "^".
 var shiftedPartners = map[string]string{
-	"BracketRight *": "+", // Spanish, German, Italian: + with * above it, where the US layout has ]
-	"BracketLeft *":  "+", // Portuguese: + with * above it, where the US layout has [
-	"Slash _":        "-", // Spanish, German, Italian, Portuguese, the Nordic layouts: - with _ above it
+	"BracketLeft *": "+", // Portuguese: + with * above it, where the US layout has [
+	"Slash _":       "-", // Spanish, German, Italian, Portuguese, the Nordic layouts: - with _ above it
 	// Left out, because another layout writes the same with Shift at that place and something
-	// else without it: Minus "?" is the Nordic +, but the Swiss ' and the Turkish Q *; Shift+6
+	// else without it (X11's xkb symbols): BracketRight "*" is the Spanish, German and Italian +,
+	// but the Belgian $; Minus "?" is the Nordic +, but the Swiss ' and the Turkish Q *; Shift+6
 	// writes "6" on French (- without Shift) and on Czech (ž). readLayout and an earlier press
 	// tell those apart.
 }
