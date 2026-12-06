@@ -59,11 +59,26 @@ func TestStrokePercentsOnTheRootAndAUseInsideAnInnerSVG(test *testing.T) {
 // number or a percentage): a square of opacity 50% is half seen, as one of 0.5 is. Opacities are
 // read as numbers alone, so 50% is taken as no opacity and the square is drawn whole.
 func TestAnOpacityInPercentIsAShare(test *testing.T) {
-	test.Skip("hunter: opacity, fill-opacity and stroke-opacity in percent (50%) are refused and the shape is drawn whole (severity 2, pre-existing)")
 	for _, name := range []string{"opacity", "fill-opacity", "stroke-opacity"} {
 		drawn := mustRead(test, hundredUnits(`<rect width="10" height="10" stroke="#000" `+name+`="50%"/>`)).shapes[0]
 		if read := map[string]float64{"opacity": drawn.opacity, "fill-opacity": drawn.fillOpacity, "stroke-opacity": drawn.strokeOpacity}[name]; read != 0.5 {
 			test.Errorf("%s 50%% reads as %v, want 0.5", name, read)
 		}
+	}
+}
+
+// A stroke's width may not be negative: SVG refuses -.5e+1 and -10%, and the stroke keeps the
+// width before it, the initial 1; a stop's opacity, a CSS alpha value too, may be a percentage.
+func TestANegativeStrokeWidthIsRefusedAndAStopOpacityMayBeAPercentage(test *testing.T) {
+	for _, written := range []string{"-.5e+1", "-10%"} {
+		drawn := mustRead(test, hundredUnits(`<path d="M0 0 H10" stroke="#000" stroke-width="`+written+`"/>`)).shapes[0]
+		if drawn.strokeWidth != 1 {
+			test.Errorf("stroke-width %q reads as %v, want the initial 1", written, drawn.strokeWidth)
+		}
+	}
+	faded := mustRead(test, hundredUnits(`<linearGradient id="fade"><stop stop-color="#000" stop-opacity="50%"/></linearGradient>`+
+		`<rect width="10" height="10" fill="url(#fade)"/>`)).shapes[0]
+	if faded.fill.colour[3] != 0.5 {
+		test.Errorf("a stop of opacity 50%% paints an alpha of %v, want 0.5", faded.fill.colour[3])
 	}
 }

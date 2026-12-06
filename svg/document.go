@@ -141,7 +141,7 @@ func (reader *documentReader) readGradient(name string, all attributes) {
 		if !found {
 			colour = draw2d.Color{0, 0, 0, 1}
 		}
-		colour[3] *= float32(length(all["stop-opacity"], 1))
+		colour[3] *= float32(alpha(strings.TrimSpace(all["stop-opacity"]), 1))
 		reader.gradient.stops = append(reader.gradient.stops, colour)
 	}
 }

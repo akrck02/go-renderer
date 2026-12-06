@@ -81,7 +81,10 @@ func (shown *look) set(name, value string) {
 			*shown.paintNamed(name) = paint{colour: colour, reference: reference}
 		}
 	case "stroke-width":
-		shown.strokeWidth, shown.percents.width = lengthOrPercent(value, shown.strokeWidth, shown.percents.width)
+		width, percent := lengthOrPercent(value, shown.strokeWidth, shown.percents.width)
+		if share, _ := decimal(strings.TrimSuffix(percent, "%")); width >= 0 && share >= 0 { // SVG refuses a negative width
+			shown.strokeWidth, shown.percents.width = width, percent
+		}
 	case "stroke-miterlimit":
 		shown.miterLimit = length(value, shown.miterLimit)
 	case "stroke-linecap":
@@ -108,11 +111,11 @@ func (shown *look) set(name, value string) {
 			shown.invisible = value != "visible"
 		}
 	case "opacity":
-		shown.opacity *= length(value, 1) // a group's opacity fades what it holds
+		shown.opacity *= alpha(value, 1) // a group's opacity fades what it holds
 	case "fill-opacity":
-		shown.fillOpacity = length(value, shown.fillOpacity)
+		shown.fillOpacity = alpha(value, shown.fillOpacity)
 	case "stroke-opacity":
-		shown.strokeOpacity = length(value, shown.strokeOpacity)
+		shown.strokeOpacity = alpha(value, shown.strokeOpacity)
 	}
 }
 
@@ -182,6 +185,19 @@ func lengthOrPercent(value string, number float64, percent string) (float64, str
 		return read, ""
 	}
 	return number, percent
+}
+
+// alpha reads an opacity: a number, or a percentage of a whole one (50% is 0.5), as CSS writes
+// an alpha value; what is neither keeps the value before.
+func alpha(value string, otherwise float64) float64 {
+	share, isPercent := strings.CutSuffix(value, "%")
+	if !isPercent {
+		return length(value, otherwise)
+	}
+	if number, found := decimal(share); found {
+		return number / 100
+	}
+	return otherwise
 }
 
 // length reads a number, with "px" after it or not; what is not one keeps the value before.
