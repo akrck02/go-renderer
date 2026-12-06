@@ -14,6 +14,7 @@ package handles
 
 import (
 	"slices"
+	"unsafe"
 	"weak"
 )
 
@@ -27,14 +28,26 @@ type Entry[Owner, Handle any] struct {
 	Version uint64
 }
 
-// In is the list kept in slot (a scene's GPU field), made there the first time.
+// slotList is a thing's list with the slot it was made in. A thing copied by value (variant :=
+// *mesh, night := *day) carries the same list in a slot of its own: its handles hold the
+// original's shape or picture, and freeing them would free the original's. The list is the first
+// field, so the *List a slot holds points at the start of its slotList.
+type slotList[Owner, Handle any] struct {
+	list List[Owner, Handle]
+	slot *any
+}
+
+// In is the list kept in slot (a scene's GPU field), made there the first time, and made again
+// in a copy's slot, which carries the list of the thing it was copied from. A slot holds a *List
+// that In made, and only In puts one there, so the list it finds is the start of a slotList.
 func In[Owner, Handle any](slot *any) *List[Owner, Handle] {
 	list, _ := (*slot).(*List[Owner, Handle])
-	if list == nil {
-		list = &List[Owner, Handle]{}
-		*slot = list
+	if list != nil && (*slotList[Owner, Handle])(unsafe.Pointer(list)).slot == slot {
+		return list
 	}
-	return list
+	kept := &slotList[Owner, Handle]{slot: slot}
+	*slot = &kept.list
+	return &kept.list
 }
 
 // Of is the owner's handle, the version of the thing it holds, and whether it has one. It

@@ -28,7 +28,6 @@ func handlesTestOwner(test *testing.T) contextOwner {
 // copied from one already drawn (variant := *variation, with grids of its own) is drawn with the
 // original's texture, which holds the original's grids.
 func TestAVariationCopiedFromADrawnOneGetsATextureOfItsOwn(test *testing.T) {
-	test.Skip("hunter: LevelVariation.ClearDirty keeps a copy's handles, as Mesh's no longer does (round 206)")
 	owner := handlesTestOwner(test)
 	original := &scene.LevelVariation{MaximumX: 1, MaximumZ: 1, Columns: 2, Rows: 2,
 		InPhase: []float32{0, 0, 0, 0}, InQuadrature: []float32{0, 0, 0, 0}}
@@ -44,7 +43,6 @@ func TestAVariationCopiedFromADrawnOneGetsATextureOfItsOwn(test *testing.T) {
 // a day sky already drawn (night := *day, with a picture of its own) carries the day's handles, so
 // the night is drawn with the day's picture: nothing tells a copy from the image it came from.
 func TestASkyImageCopiedFromADrawnOneGetsATextureOfItsOwn(test *testing.T) {
-	test.Skip("hunter: a sky image copied by value draws with the original's texture (round 206)")
 	owner := handlesTestOwner(test)
 	day := &scene.SkyImage{Equirectangular: filled(color.RGBA{R: 200, G: 220, B: 255, A: 255})}
 	drawn := uploadSkyImage(owner, day)

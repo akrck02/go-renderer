@@ -123,3 +123,21 @@ func TestAThingLetGoOfReleasesItsHandleWhileItsOwnerLives(test *testing.T) {
 	}
 	_ = thing
 }
+
+// A program copies a thing already drawn (variant := *mesh, night := *day) and gives the copy a
+// shape or picture of its own. The copy's GPU field carries the original's list, whose handles
+// hold the original's; the copy is given a list of its own, and the original keeps its handle.
+func TestACopiedThingIsGivenAListOfItsOwn(test *testing.T) {
+	type thing struct{ GPU any }
+	owner := new(int)
+	original := &thing{}
+	In[int, string](&original.GPU).Set(weak.Make(owner), "original's", 1)
+	copied := *original
+	if _, _, found := In[int, string](&copied.GPU).Of(weak.Make(owner)); found {
+		test.Error("the copy found the original's handle")
+	}
+	if handle, _, found := In[int, string](&original.GPU).Of(weak.Make(owner)); !found || handle != "original's" {
+		test.Errorf("the original's handle is %q, %v after the copy was given its own", handle, found)
+	}
+	runtime.KeepAlive(owner)
+}

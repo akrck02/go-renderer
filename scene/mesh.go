@@ -56,9 +56,8 @@ type Mesh struct {
 	Details   []DetailLevel // simpler versions for when the mesh looks small, from finer to coarser
 	Ground    bool          // walkable wherever it is shown (GroundHeight); a node alone can be too (Node.Ground)
 	Dirty     bool          // geometry changed: backends upload it again (ClearDirty)
-	GPU       any           // backend handles, for this mesh alone: a copy starts without them (ClearDirty)
+	GPU       any           // backend handles; a copy made by value is given its own
 	version   uint64        // the Dirty marks cleared so far (Version)
-	owner     *Mesh         // the mesh GPU's handles were made for: a copy by value carries another's
 }
 
 // VertexCount returns the number of vertices.
