@@ -175,10 +175,11 @@ func (state *State) applyHeldMove() {
 // moveCursorNow puts the cursor at a new position.
 func (state *State) moveCursorNow(x, y float64) {
 	if state.hasCursorPosition {
-		state.CursorDeltaX += x - state.CursorX
-		state.CursorDeltaY += y - state.CursorY
+		state.CursorDeltaX += x - state.pointerX
+		state.CursorDeltaY += y - state.pointerY
 	}
 	state.CursorX, state.CursorY, state.hasCursorPosition = x, y, true
+	state.pointerX, state.pointerY = x, y
 	state.noteWandering()
 }
 

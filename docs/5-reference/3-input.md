@@ -324,8 +324,12 @@ type State struct {
 	// input, as both travel to the program together, but a job of their own.
 	Requests
 
-	CursorX, CursorY float64 // cursor position in window coordinates
-	CursorDeltaX     float64 // cursor movement since the previous frame
+	// CursorX and CursorY are the cursor's position in window coordinates, where the pointer last
+	// was. A program may write them, but that moves no pointer: CursorDeltaX and CursorDeltaY are
+	// what the pointer did since the previous frame, whatever a program wrote (LockCursor is the way
+	// to turn a camera by the mouse without the cursor leaving the window).
+	CursorX, CursorY float64
+	CursorDeltaX     float64
 	CursorDeltaY     float64
 	ScrollDelta      float64 // vertical scroll since the previous frame
 	ScrollDeltaX     float64 // horizontal scroll since the previous frame (trackpads, tilting wheels)

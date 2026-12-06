@@ -8,7 +8,6 @@ import "testing"
 // cursor's movement spins by the distance the program moved it. The movement of a step is what the
 // pointer did, whatever a program wrote.
 func TestTheCursorsMovementIsWhatThePointerDidWhateverAProgramWrote(test *testing.T) {
-	test.Skip("hunter: a program that writes CursorX makes the next move's CursorDeltaX the whole jump (round 200)")
 	state := NewState()
 	state.Feed().MoveCursor(400, 300)
 	state.Feed().EndFrame()

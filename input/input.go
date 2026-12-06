@@ -29,14 +29,18 @@ type State struct {
 	// there and still click (ClickDistancePixels, or TapDistancePixels for a finger), and wandered
 	// whether it has gone farther, which makes the release no click; heldFromKnown is false for a
 	// press before any position was known, measured from the first one reported instead
-	heldFrom         [mouseButtonCount][2]float64
-	heldFromKnown    [mouseButtonCount]bool
-	reach            [mouseButtonCount]float64
-	wandered         [mouseButtonCount]bool
-	characters       []rune
-	oneAtATime       int     // how many of characters came one at a time (AddCharacter, Enter)
-	CursorX, CursorY float64 // cursor position in window coordinates
-	CursorDeltaX     float64 // cursor movement since the previous frame
+	heldFrom      [mouseButtonCount][2]float64
+	heldFromKnown [mouseButtonCount]bool
+	reach         [mouseButtonCount]float64
+	wandered      [mouseButtonCount]bool
+	characters    []rune
+	oneAtATime    int // how many of characters came one at a time (AddCharacter, Enter)
+	// CursorX and CursorY are the cursor's position in window coordinates, where the pointer last
+	// was. A program may write them, but that moves no pointer: CursorDeltaX and CursorDeltaY are
+	// what the pointer did since the previous frame, whatever a program wrote (LockCursor is the way
+	// to turn a camera by the mouse without the cursor leaving the window).
+	CursorX, CursorY float64
+	CursorDeltaX     float64
 	CursorDeltaY     float64
 	ScrollDelta      float64 // vertical scroll since the previous frame
 	ScrollDeltaX     float64 // horizontal scroll since the previous frame (trackpads, tilting wheels)
@@ -45,7 +49,10 @@ type State struct {
 	stickX, stickY           float64
 	rightStickX, rightStickY float64
 	hasCursorPosition        bool
-	leaving                  bool // the pointer goes off the window when this frame ends (PointerLeaves)
+	// pointerX and pointerY are where the pointer last reported it was, which the movement counts
+	// from: CursorX and CursorY may have been written by the program since
+	pointerX, pointerY float64
+	leaving            bool // the pointer goes off the window when this frame ends (PointerLeaves)
 	// movedAfterRelease holds a move made after a button was let go in this step, for the next step
 	// to read: the release is read where it happened (MoveCursor).
 	movedAfterRelease  bool
