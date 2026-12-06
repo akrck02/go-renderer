@@ -47,3 +47,16 @@ func TestAMirroredMergedCopyKeepsItsFrontToItsNormal(test *testing.T) {
 		}
 	}
 }
+
+// The shaders turn a normal round on a face seen from behind for its model's handedness, and
+// NormalMatrix keeps the normals' side by the same reading: the two must agree for a mirror
+// flattened to nothing along an axis, whose determinant is 0, as they do for a plain mirror.
+func TestHandednessReadsAFlattenedMirrorAsNormalMatrixDoes(test *testing.T) {
+	for name, want := range map[graphics.Vector]float32{
+		{1, 1, 1, 1}: 1, {-1, 1, 1, 1}: -1, {1, 0, 1, 1}: 1, {-1, 0, 1, 1}: -1,
+	} {
+		if got := Handedness(graphics.Scale(name)); got != want {
+			test.Errorf("a scale of %v has handedness %v, want %v", name, got, want)
+		}
+	}
+}

@@ -16,7 +16,6 @@ import (
 // mistakes cancel: the shader's cofactors turn its normal down, and the zero determinant turns it
 // up again.)
 func TestAFlattenedMirroredFloorIsLitAsItWas(test *testing.T) {
-	test.Skip("hunter: a node scaled (-1, 0, 1) is lit from below; the shaders take a zero determinant as not mirrored while NormalMatrix reads its handedness from the cofactors, a case 67ab8f9 leaves out (severity 2, pre-existing)")
 	openTestContext(test, lightTestSide, lightTestSide)
 	renderer, err := NewSceneRenderer(overlay.Fonts{})
 	if err != nil {

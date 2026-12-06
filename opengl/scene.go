@@ -155,14 +155,15 @@ func (program *shaderProgram) setMatrix(name string, value graphics.Matrix) {
 	gl.UniformMatrix4fv(program.location(name), 1, false, &program.staging[0])
 }
 
-// setModel places a draw: its model matrix, and the matrix that turns its normals, worked out
-// here rather than in every vertex (a model with no inverse, flattened along an axis, turns
-// normals by the identity, as on gles).
+// setModel places a draw: its model matrix, the matrix that turns its normals and its handedness,
+// worked out here rather than in every vertex (a model with no inverse, flattened along an axis,
+// has no determinant to read them from).
 func (program *shaderProgram) setModel(model graphics.Matrix) {
 	program.setMatrix("model", model)
 	normals := sceneplan.NormalMatrix(model)
 	copy(program.staging[:], normals[:])
 	gl.UniformMatrix3fv(program.location("normalMatrix"), 1, false, &program.staging[0])
+	program.setFloat("modelHandedness", sceneplan.Handedness(model))
 }
 
 func (program *shaderProgram) setFloat(name string, value float32) {

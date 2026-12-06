@@ -270,10 +270,11 @@ func (renderer *SceneRenderer) drawInstances(command sceneplan.Command, view sce
 	}
 }
 
-// setModel sets the model matrix and the normal matrix that goes with it.
+// setModel sets the model matrix, and the normal matrix and handedness that go with it.
 func (renderer *SceneRenderer) setModel(model graphics.Matrix) {
 	renderer.program.setMatrix("model", model)
 	renderer.program.setMatrix3("normalMatrix", sceneplan.NormalMatrix(model))
+	renderer.program.setFloat("modelHandedness", sceneplan.Handedness(model))
 }
 
 // switchUVs turns the UV attribute on for textured draws and off for the others, only when it

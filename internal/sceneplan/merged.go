@@ -208,13 +208,21 @@ func NormalMatrix(model graphics.Matrix) [9]float32 {
 	return turn
 }
 
-// isMirrored tells whether a model turns its triangles round, as handedness reads its sign: a
-// negative scale along one axis (or three), which normals and windings must follow.
-func isMirrored(model graphics.Matrix) bool {
+// Handedness is -1 for a model that turns its triangles round (a negative scale along one axis,
+// or three), whose front faces are then wound clockwise, and 1 for one that does not. It reads
+// the sign as NormalMatrix does, so it holds for a model flattened along an axis too, whose
+// determinant is 0: a shader told it turns normals and faces the same way.
+func Handedness(model graphics.Matrix) float32 {
 	columns := turnColumns(model)
 	cofactors := cofactorsOf(columns)
-	return handedness(cofactors, dot(columns[0], cofactors[0])) < 0
+	if handedness(cofactors, dot(columns[0], cofactors[0])) < 0 {
+		return -1
+	}
+	return 1
 }
+
+// isMirrored tells whether a model turns its triangles round (Handedness).
+func isMirrored(model graphics.Matrix) bool { return Handedness(model) < 0 }
 
 // turnColumns are the columns of a model's turn and scale (its upper 3 × 3), in float64.
 func turnColumns(model graphics.Matrix) [3][3]float64 {

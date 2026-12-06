@@ -119,12 +119,13 @@ attribute vec2 vertexUV;
 uniform mat4 viewProjection;
 uniform mat4 model;
 uniform mat3 normalMatrix;
+uniform float modelHandedness; // -1 for a mirrored model: sceneplan.Handedness
 uniform vec4 tint;
 uniform float verticalScale;
 uniform vec4 texturePlacement; // scale along u and v, then offset along u and v
 varying vec3 worldPosition;
 varying vec3 worldNormal;
-varying float handedness; // -1 for a mirrored model (a negative determinant), whose front faces are wound clockwise
+varying float handedness; // -1 for a mirrored model (sceneplan.Handedness), whose front faces are wound clockwise
 varying vec4 surfaceColor;
 varying vec2 surfaceUV;
 
@@ -135,8 +136,7 @@ void main() {
     vec3 normal = normalMatrix * vertexNormal;
     normal.y /= verticalScale;
     worldNormal = normal;
-    // the determinant of the model's turn and scale: GLSL ES 1.00 has no determinant(), nor mat3(mat4)
-    handedness = dot(model[0].xyz, cross(model[1].xyz, model[2].xyz)) < 0.0 ? -1.0 : 1.0;
+    handedness = modelHandedness;
     surfaceColor = vertexColor * tint;
     surfaceUV = vertexUV * texturePlacement.xy + texturePlacement.zw;
     gl_Position = viewProjection * world;

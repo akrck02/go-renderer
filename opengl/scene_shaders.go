@@ -19,6 +19,7 @@ uniform mat4 projection;
 uniform mat4 view;
 uniform mat4 model;
 uniform mat3 normalMatrix;    // turns the model's normals: sceneplan.NormalMatrix, worked out on the processor
+uniform float modelHandedness; // -1 for a mirrored model: sceneplan.Handedness
 uniform int instanced;
 uniform float verticalScale;
 uniform float time;
@@ -35,7 +36,7 @@ uniform vec3 cameraPosition;
 uniform vec4 texturePlacement;       // scale along u and v, then offset along u and v
 out vec3 worldPosition;
 out vec3 worldNormal;
-out float handedness;         // -1 for a mirrored model (a negative determinant), whose front faces are wound clockwise
+out float handedness;         // -1 for a mirrored model and instance (sceneplan.Handedness), whose front faces are wound clockwise
 out vec4 surfaceColor;
 out vec2 surfaceUV;
 // windBend moves a vertex along the wind, growing with the square of its height in the model, with
@@ -57,12 +58,28 @@ float levelOffset(vec2 position) {
     return harmonic.r * cos(levelVariationAngle) + harmonic.g * sin(levelVariationAngle);
 }
 
+// handednessOf is -1 for a matrix that mirrors, 1 for one that does not, read as
+// sceneplan.Handedness reads it: by its determinant's sign, or, flattened along an axis (a
+// determinant of 0), by how the two other axes turn about the flattened one, that axis's own
+// cofactor.
+float handednessOf(mat3 matrix, mat3 turned) {
+    float determinant = dot(matrix[0], turned[0]);
+    if (determinant != 0.0) return determinant < 0.0 ? -1.0 : 1.0;
+    int flattened = 0;
+    for (int column = 1; column < 3; column++) {
+        if (dot(turned[column], turned[column]) > dot(turned[flattened], turned[flattened])) flattened = column;
+    }
+    return turned[flattened][flattened] < 0.0 ? -1.0 : 1.0;
+}
+
 // cofactors turns normals as the inverse transpose does, up to a positive scale that the fragment
 // shader's normalize takes away, without dividing: an instance flattened along one axis (a scale of
-// 0) still has normals, where the inverse would give NaN.
-mat3 cofactors(mat3 matrix) {
+// 0) still has normals, where the inverse would give NaN. A mirrored instance keeps its normals'
+// side, as its handedness says, which it also gives (mirror).
+mat3 cofactors(mat3 matrix, out float mirror) {
     mat3 turned = mat3(cross(matrix[1], matrix[2]), cross(matrix[2], matrix[0]), cross(matrix[0], matrix[1]));
-    return dot(matrix[0], turned[0]) < 0.0 ? -turned : turned; // a mirrored instance keeps its normals' side
+    mirror = handednessOf(matrix, turned);
+    return turned * mirror;
 }
 
 void main() {
@@ -70,10 +87,11 @@ void main() {
     vec4 color = vertexColor;
     // the inverse transpose keeps normals perpendicular under scales that differ per axis
     vec3 normal = normalMatrix * vertexNormal;
+    float instanceHandedness = 1.0;
     if (instanced == 1) {
         mat4 instance = mat4(instanceColumnOne, instanceColumnTwo, instanceColumnThree, instanceColumnFour);
         modelMatrix = model * instance;
-        normal = normalMatrix * (cofactors(mat3(instance)) * vertexNormal);
+        normal = normalMatrix * (cofactors(mat3(instance), instanceHandedness) * vertexNormal);
         color *= instanceColor;
     }
     vec4 world = modelMatrix * vec4(vertexPosition, 1.0);
@@ -83,7 +101,7 @@ void main() {
     normal.y /= verticalScale;
     worldPosition = world.xyz;
     worldNormal = normal;
-    handedness = determinant(mat3(modelMatrix)) < 0.0 ? -1.0 : 1.0;
+    handedness = modelHandedness * instanceHandedness;
     surfaceColor = color;
     surfaceUV = vertexUV * texturePlacement.xy + texturePlacement.zw;
     // thin surfaces on the terrain (rivers) are drawn a little closer, so its simpler far versions do not hide them
