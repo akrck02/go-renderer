@@ -5,17 +5,19 @@ import (
 	"flag"
 	"image/jpeg"
 	"image/png"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 )
 
-// The tutorial's pages, and Get started's first scene, are code a newcomer copies, so the code must
-// build as the pages show it.
+// The tutorial's pages, Get started's first scene and the guides' whole programs are code a
+// newcomer copies, so the code must build as the pages show it.
 // These tests take each lesson's code blocks exactly as they appear, put them together the way
 // the page says (a block that starts with func, const or a comment goes beside the others, the
 // rest in main), and build each lesson in a module of its own. Building the viewer's cgo takes a
@@ -111,6 +113,7 @@ func tutorialPrograms(test *testing.T) map[string]string {
 		"lesson-6-embed": six[len(six)-1],
 	}
 	programs["get-started"] = getStartedProgram(test)
+	maps.Copy(programs, guidePrograms(test))
 	for _, lesson := range []struct{ page, program, name string }{
 		{"1-meshes-and-nodes.md", "lesson-1", "lesson-1-bonus"},
 		{"2-making-things-move.md", "lesson-2", "lesson-2-bonus"},
@@ -138,6 +141,37 @@ func getStartedProgram(test *testing.T) string {
 	}
 	return string(program[1])
 }
+
+// guidePrograms are the whole programs of the guides (docs/4-guides), by page and order: each Go
+// block that starts with "package main", which a reader copies into a file and runs as it is.
+// Snippets that show only a part of a program are left out: they have no file of their own.
+func guidePrograms(test *testing.T) map[string]string {
+	test.Helper()
+	pages, err := filepath.Glob("../docs/4-guides/*.md")
+	if err != nil {
+		test.Fatal(err)
+	}
+	programs := map[string]string{}
+	for _, page := range pages {
+		content, err := os.ReadFile(page)
+		if err != nil {
+			test.Fatal(err)
+		}
+		blocks := regexp.MustCompile("(?s)```go\n(package main\n.*?)```").FindAllSubmatch(content, -1)
+		for index, block := range blocks {
+			name := "guide-" + strings.TrimSuffix(filepath.Base(page), ".md") + "-" + strconv.Itoa(index+1)
+			programs[name] = string(block[1])
+		}
+	}
+	if len(programs) < leastGuidePrograms {
+		test.Fatalf("the guides have %d whole programs, want at least %d: has the scan stopped finding them?", len(programs), leastGuidePrograms)
+	}
+	return programs
+}
+
+// leastGuidePrograms is how many whole programs the guides held when guidePrograms was written
+// (drawing in 2D, scenes in areas): fewer means the scan broke, not that the guides changed.
+const leastGuidePrograms = 2
 
 // solutionBlocks gives the Go code blocks of a lesson's bonus, or of its final challenge: the
 // solutions a newcomer opens and adds to the lesson's program.

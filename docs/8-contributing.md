@@ -48,8 +48,9 @@ The examples in `*_test.go` (`ExampleFlatRenderer`, `ExampleState_Pressed`…) a
 if a guide's code changes, change its example.
 
 The tutorial's code is checked the same way. A test puts each lesson's program together from its
-page, bonus and final challenge included, and builds it in a module of its own. It builds the
-viewer's cgo, so it runs only when asked:
+page, bonus and final challenge included, and builds it in a module of its own. The guides'
+whole programs, every Go block that starts with `package main`, are built beside them. It builds
+the viewer's cgo, so it runs only when asked:
 
 ```sh
 GO_RENDERER_TUTORIAL_TESTS=1 go test ./viewer -run Tutorial
@@ -77,7 +78,7 @@ python3 docs/5-reference/generate.py
 | Job | Checks |
 |---|---|
 | `test` | `gofmt`, `go vet ./...` and `go test ./...` on Ubuntu, with the OpenGL, X11 and Wayland headers, under Xvfb with Mesa's software driver and `GO_RENDERER_SCREEN_TESTS=1`, so the tests that draw and those that take the screen run |
-| `tutorial` | the tutorial's build test (`GO_RENDERER_TUTORIAL_TESTS=1`): every lesson, bonus and Get started's first scene, built from the pages |
+| `tutorial` | the tutorial's build test (`GO_RENDERER_TUTORIAL_TESTS=1`): every lesson, bonus, Get started's first scene and the guides' whole programs, built from the pages |
 | `browser` | `go vet` with `GOOS=js GOARCH=wasm` of every package a web page uses, then their tests under Node, twice (`-count=2`), so a test that leaves the page changed fails; `loaders` is left out, as one of its tests starts a child process |
 | `android` | `go vet` of `android` and `openxr` for arm64, with the runner's NDK (`$ANDROID_NDK_LATEST_HOME`) |
 | `nintendo3ds` | the five 3DS programs built with the author's TinyGo (`0.42.0-3ds.1`, downloaded and checked against its checksum) in devkitPro's image |

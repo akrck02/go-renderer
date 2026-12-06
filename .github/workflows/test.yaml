@@ -31,8 +31,8 @@ jobs:
       - name: Test the overlay built with its small fonts
         run: go vet -tags smallfonts ./opengl/overlay/... && go test -tags smallfonts -count=1 -run Small ./opengl/overlay/...
   tutorial:
-    # The tutorial's lessons, Get started's first scene and every bonus, put together from the
-    # pages and built as a newcomer builds them.
+    # The tutorial's lessons, Get started's first scene, every bonus and the guides' whole
+    # programs, put together from the pages and built as a newcomer builds them.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
