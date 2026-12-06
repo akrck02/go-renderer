@@ -30,6 +30,15 @@ func TestASideOrFrameCountOfZeroOrLessIsNotPositive(test *testing.T) {
 	}
 }
 
+func TestASideAboveTheLargestIsTooLarge(test *testing.T) {
+	var number int
+	for _, text := range []string{"16385", "1e9", "99999999999999999999"} {
+		if err := (positiveFlag{&number, largestWindowSide}).Set(text); !errors.Is(err, TooLarge) {
+			test.Errorf("%s: %v, not %s", text, err, TooLarge.Name())
+		}
+	}
+}
+
 // A number flag that is not a number, or is infinite, is NotFinite: a sun at an infinite
 // elevation or a walker's pitch that is not a number would keep the view moving forever.
 func TestANumberFlagThatIsNotFiniteIsNotFinite(test *testing.T) {

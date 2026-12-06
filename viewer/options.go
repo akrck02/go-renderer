@@ -1,6 +1,7 @@
 package viewer
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -206,10 +207,11 @@ type positiveFlag struct {
 	largest int
 }
 
-// largestWindowSide is the widest window side, in pixels, GLFW can be asked for: it reads a side
-// as a C int, so a larger one would arrive negative (an abort on GLFW's assertion) or wrapped (a
-// window of another size, with no word said).
-const largestWindowSide = math.MaxInt32
+// largestWindowSide is the widest window side, in pixels, the visor asks for. OpenGL 4.1, which
+// the visor needs, promises framebuffers at least this wide, and it is well under what X11 carries
+// (16-bit sides) and GLFW reads (a C int). A wider side passed the flags once and X11 ended the
+// visor with BadValue and no code.
+const largestWindowSide = 16384
 
 func (number positiveFlag) String() string {
 	if number.value == nil {
@@ -220,11 +222,25 @@ func (number positiveFlag) String() string {
 
 func (number positiveFlag) Set(text string) error {
 	value, err := strconv.Atoi(text)
-	if err != nil || value <= 0 || value > number.largest {
-		return failure.Wrap(NotPositive, strconv.Quote(text), nil)
+	if err == nil && value > 0 && value <= number.largest {
+		*number.value = value
+		return nil
 	}
-	*number.value = value
-	return nil
+	if isAboveLargest(text, number.largest) {
+		return failure.Wrap(TooLarge, strconv.Quote(text)+" (at most "+strconv.Itoa(number.largest)+")", nil)
+	}
+	return failure.Wrap(NotPositive, strconv.Quote(text), nil)
+}
+
+// isAboveLargest tells whether text is a number above largest, even one too long for an int
+// (99999999999999999999) or written with an exponent (1e9): those are positive, and calling them
+// not positive would name the wrong mistake.
+func isAboveLargest(text string, largest int) bool {
+	value, err := strconv.ParseFloat(text, 64)
+	if err != nil && !errors.Is(err, strconv.ErrRange) {
+		return false
+	}
+	return value > float64(largest)
 }
 
 // Backend is the graphics interface a session draws through.

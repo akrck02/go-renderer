@@ -6,9 +6,11 @@ import "github.com/akrck02/go-renderer/failure"
 var (
 	// InvalidPoint is a point flag (-look-at) not written as two numbers, "x,z".
 	InvalidPoint = failure.Define("viewer.invalid-point", "a point is written as two numbers, x,z")
-	// NotPositive is a -width, -height or -benchmark that is not a whole number above 0, or a
-	// side larger than GLFW takes.
-	NotPositive = failure.Define("viewer.not-positive", "a window side or a count of frames is a whole number above 0, and a side at most 2147483647")
+	// NotPositive is a -width, -height or -benchmark that is not a whole number above 0.
+	NotPositive = failure.Define("viewer.not-positive", "a window side or a count of frames is a whole number above 0")
+	// TooLarge is a -width or -height wider than the visor asks a window system for (16384
+	// pixels), or a -benchmark too large to count.
+	TooLarge = failure.Define("viewer.too-large", "a window side is at most 16384 pixels, and a count of frames fits an int")
 	// NotFinite is a number flag (-sun-elevation, -pitch, -zoom, -time…) that is not a number, or
 	// is infinite.
 	NotFinite = failure.Define("viewer.not-finite", "a number flag is a finite number")

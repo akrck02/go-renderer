@@ -21,14 +21,18 @@ func parsedOptions(arguments ...string) (Options, error) {
 	return options, flags.Parse(arguments)
 }
 
-// A window side GLFW cannot take is refused with the code, like 0: GLFW reads a side as a C int,
-// so 2147483648 arrives negative and aborts the visor on GLFW's assertion (width >= 0), and
-// 4294967936 arrives as 640, a window of another size than asked, with no word said.
-func TestAWindowSideTooLargeForGLFWIsRefusedWithItsCode(test *testing.T) {
-	for _, side := range []string{"2147483648", "4294967936"} {
-		if _, err := parsedOptions("-width", side); err == nil || !strings.Contains(err.Error(), "viewer.not-positive") {
-			test.Errorf("-width %s parsed with %v, want viewer.not-positive", side, err)
+// A window side wider than the visor asks for is refused as too large, not as not positive: GLFW
+// reads a side as a C int, so 2147483648 would arrive negative and abort the visor on GLFW's
+// assertion, 4294967936 would arrive as 640 with no word said, and X11 ends the visor on 50000.
+// The largest side itself is still taken.
+func TestAWindowSideTooLargeIsRefusedAsTooLarge(test *testing.T) {
+	for _, side := range []string{"16385", "50000", "2147483648", "4294967936", "99999999999999999999", "1e9"} {
+		if _, err := parsedOptions("-width", side); err == nil || !strings.Contains(err.Error(), "viewer.too-large") {
+			test.Errorf("-width %s parsed with %v, want viewer.too-large", side, err)
 		}
+	}
+	if options, err := parsedOptions("-width", "16384"); err != nil || options.Width != 16384 {
+		test.Errorf("-width 16384 gave %d, %v; want 16384", options.Width, err)
 	}
 }
 
@@ -60,7 +64,7 @@ func TestTheSizeFlagsReadWhatTheyReadBefore(test *testing.T) {
 	if err != nil || options.Width != 800 || options.Height != 600 || options.Measure.BenchmarkFrames != 100 {
 		test.Errorf("gave %d×%d, benchmark %d, %v; want 800×600, benchmark 100", options.Width, options.Height, options.Measure.BenchmarkFrames, err)
 	}
-	for _, refused := range []string{"-0", "0", "1.5", "", "99999999999999999999"} {
+	for _, refused := range []string{"-0", "0", "1.5", "", "-99999999999999999999"} {
 		if _, err := parsedOptions("-height", refused); err == nil || !strings.Contains(err.Error(), "viewer.not-positive") {
 			test.Errorf("-height %q parsed with %v, want viewer.not-positive", refused, err)
 		}
