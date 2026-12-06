@@ -11,9 +11,12 @@ import (
 // 255 = covered) that the backend tints when it draws it, so a single texture and a single draw
 // call paint the whole overlay.
 //
-// Pictures are added when first needed and never move; when the image is full it doubles in size
-// (keeping what it had in the same place). Version changes whenever pixels change, so the backend
-// knows to upload the image again.
+// Pictures are added when first needed and never move. When the image is full during a frame
+// (Painter.Paint), it first starts again, empty, and the frame is painted again: what earlier
+// frames needed (text at the sizes of a zoom passed through) is dropped, and only what this frame
+// needs is drawn again. Only when that does not fit either does it double in size, keeping what it
+// had in the same place. Version changes whenever pixels change, so the backend knows to upload the
+// image again.
 type Atlas struct {
 	Image   *image.Alpha
 	Version int
@@ -22,6 +25,9 @@ type Atlas struct {
 	entries  map[entryKey]Entry
 	prebuilt map[faceKey]bool // the text faces whose common characters are drawn (prebuild)
 	full     bool             // a picture found no room at the largest side: it is not drawn
+	// restartable says the atlas may start again, empty, rather than grow, for a picture that
+	// finds no room (the painter's first pass over a frame); restarted says it did
+	restartable, restarted bool
 }
 
 // Entry is a picture in the atlas: where its pixels are, and where to draw them relative to a
@@ -167,6 +173,7 @@ func (atlas *Atlas) store(key entryKey, mask *image.Alpha, entry Entry) Entry {
 // place copies a mask into free space and returns where it went: an empty rectangle when the
 // atlas is full at its largest.
 func (atlas *Atlas) place(mask *image.Alpha) image.Rectangle {
+	atlas.restartIfFull(mask)
 	bounds, placed := atlas.shelves.place(mask.Bounds().Dx(), mask.Bounds().Dy(), atlas.resize)
 	if !placed {
 		atlas.full = true
@@ -175,6 +182,21 @@ func (atlas *Atlas) place(mask *image.Alpha) image.Rectangle {
 	draw.Draw(atlas.Image, bounds, mask, mask.Bounds().Min, draw.Src)
 	atlas.Version++
 	return bounds
+}
+
+// restartIfFull empties the atlas, keeping its side, when a mask finds no room in it and it may
+// start again: the painter paints the frame again on the empty atlas, and the atlas grows only if
+// one frame's pictures do not fit.
+func (atlas *Atlas) restartIfFull(mask *image.Alpha) {
+	outerWidth, outerHeight := mask.Bounds().Dx()+2*atlas.shelves.margin, mask.Bounds().Dy()+2*atlas.shelves.margin
+	if !atlas.restartable || atlas.restarted || atlas.shelves.usedArea() == 0 || atlas.shelves.fits(outerWidth, outerHeight) {
+		return
+	}
+	atlas.shelves.empty()
+	clear(atlas.entries)
+	clear(atlas.prebuilt)
+	atlas.restarted = true
+	atlas.Version++
 }
 
 // resize makes the image side pixels wide, keeping every picture where it was.

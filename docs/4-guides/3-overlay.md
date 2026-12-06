@@ -87,8 +87,11 @@ The overlay is the last pass of the OpenGL scene renderer, after the scene, the 
    size it is shown at, so text stays crisp; ASCII, Latin-1 and a few signs (`→ … € •`) are drawn
    as soon as a size is first used. Text larger than 256 pixels is drawn at 256 and stretched, a
    little softer at its edges, as a large corner is: a glyph a million pixels tall would fill
-   gigabytes. Text of size 0, below it or not a number draws and measures nothing. Colours
-   (pictures and emoji) live in a second atlas.
+   gigabytes. Text of size 0, below it or not a number draws and measures nothing. When a frame
+   finds the atlas full, it first empties it and paints that frame again, so it holds what the
+   frame shows; it doubles only when one frame's pictures do not fit. A zoom from 1× to 3× passes
+   through some two hundred text sizes: kept, they would grow the atlas to 8192 pixels a side;
+   emptied, it stays at 1024. Colours (pictures and emoji) live in a second atlas.
 3. **Drawing**: the atlases are uploaded when they changed, and every rectangle becomes two
    triangles, in screen pixels, with alpha blending and no depth test. It is one draw call, cut in
    two at each frosted backdrop and each 2D light (below). Pills of any width are built from the

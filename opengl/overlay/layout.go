@@ -142,12 +142,25 @@ func (painter *Painter) Pictures() *Pictures { return painter.pictures }
 // labels are anchored to (scene.WorldTransforms); labels whose node is missing are not drawn.
 // The returned slice is reused by the next call.
 func (painter *Painter) Paint(overlay *scene.Overlay, anchors map[*scene.Node]graphics.Matrix, frame Frame) []Quad {
+	painter.atlas.restartable = true
+	painter.paintFrame(overlay, anchors, frame)
+	if painter.atlas.restarted { // what the frame placed before the atlas started again is gone
+		painter.atlas.restartable, painter.atlas.restarted = false, false
+		painter.paintFrame(overlay, anchors, frame)
+	}
+	painter.atlas.restartable = false
+	painter.reportFull()
+	return painter.quads
+}
+
+// paintFrame lays out the whole overlay for a frame into the painter's quads.
+func (painter *Painter) paintFrame(overlay *scene.Overlay, anchors map[*scene.Node]graphics.Matrix, frame Frame) {
 	painter.quads, painter.occupied, painter.fittedTexts = painter.quads[:0], painter.occupied[:0], painter.fittedTexts[:0]
 	painter.snapshots.reset()
 	painter.lights.reset(frame.Width, frame.Height)
 	painter.frame = rectangle{right: frame.Width, bottom: frame.Height}
 	if overlay == nil || frame.Width <= 0 || frame.Height <= 0 {
-		return painter.quads
+		return
 	}
 	scale := frame.scale()
 	painter.preparePictures(overlay, scale)
@@ -156,8 +169,6 @@ func (painter *Painter) Paint(overlay *scene.Overlay, anchors map[*scene.Node]gr
 	painter.paintNotices(painter.notices, bottom, scale)
 	painter.paintLabels(overlay.Labels, anchors, frame)
 	painter.paintDrawing(overlay.Drawing, scale)
-	painter.reportFull()
-	return painter.quads
 }
 
 // PaintScene lays out a scene's overlay for a frame of width × height pixels seen through
