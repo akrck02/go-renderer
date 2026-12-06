@@ -1,6 +1,7 @@
 package sceneplan
 
 import (
+	"cmp"
 	"slices"
 
 	"github.com/akrck02/go-renderer/camera"
@@ -137,11 +138,16 @@ func (planner *Planner) collectNode(node *scene.Node, transform graphics.Matrix)
 
 // sortOpaqueBeforeTransparent draws opaque commands first, grouped by texture so each texture is
 // bound once (untextured ones first, each group in the order it came), and transparent ones
-// last, farthest first, so blending composes correctly.
+// last, farthest first, so blending composes correctly. A transparent command whose distance is
+// not a number (a node moved by a NaN) is drawn after all the others, rather than compared equal
+// to each, which would let the sort leave a near pane before a far one.
 func sortOpaqueBeforeTransparent(commands []Command) {
 	slices.SortStableFunc(commands, compareForDrawing) // no reflection, no closure: no garbage
 }
 
+// compareForDrawing orders two commands as sortOpaqueBeforeTransparent draws them. It is a strict
+// weak order, as a sort needs: cmp.Compare places a NaN distance below every number, so farthest
+// first puts it last.
 func compareForDrawing(first, second Command) int {
 	switch {
 	case first.Transparent != second.Transparent:
@@ -151,12 +157,8 @@ func compareForDrawing(first, second Command) int {
 		return -1
 	case !first.Transparent:
 		return compareTextures(first.textureOrder, second.textureOrder)
-	case first.SquaredCameraDistance > second.SquaredCameraDistance:
-		return -1
-	case first.SquaredCameraDistance < second.SquaredCameraDistance:
-		return 1
 	}
-	return 0
+	return cmp.Compare(second.SquaredCameraDistance, first.SquaredCameraDistance) // farthest first
 }
 
 func compareTextures(first, second uint64) int {

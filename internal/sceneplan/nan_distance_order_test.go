@@ -13,7 +13,6 @@ import (
 // leave a near pane before a far one that it stands between, and the far one is drawn over it.
 // The order of the commands that do have a distance must not depend on it.
 func TestATransparentCommandWithoutADistanceLeavesTheOthersFarthestFirst(test *testing.T) {
-	test.Skip("hunter: a transparent command whose distance is NaN compares equal to all, so the stable sort keeps a near pane before a far one that it stands between (severity 2, pre-existing)")
 	near := Command{Transparent: true, SquaredCameraDistance: 1}
 	lost := Command{Transparent: true, SquaredCameraDistance: float32(math.NaN())}
 	far := Command{Transparent: true, SquaredCameraDistance: 100}
