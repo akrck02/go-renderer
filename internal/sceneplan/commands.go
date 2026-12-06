@@ -155,10 +155,21 @@ func (planner *Planner) materialToDraw(node *scene.Node, transform graphics.Matr
 	if len(mesh.Details) == 0 || node.Instances != nil {
 		return materialOrDefault(mesh.Material)
 	}
-	if level, visible := planner.levelToDraw(mesh, transform, planner.walkView); visible && level.Material != nil {
-		return level.Material
+	if level, visible := planner.levelToDraw(mesh, transform, planner.walkView); visible {
+		return LevelMaterial(level, materialOrDefault(mesh.Material))
 	}
 	return materialOrDefault(mesh.Material)
+}
+
+// LevelMaterial is the material a version of a mesh is drawn in: its own, or finer, its finer
+// version's, when it has none. A renderer drawing an instanced node's batches, each cell at its
+// own level, asks it for each batch; whether the node blends stays finer's, as its command was
+// sorted before the cells chose.
+func LevelMaterial(level *scene.Mesh, finer *scene.Material) *scene.Material {
+	if level.Material != nil {
+		return level.Material
+	}
+	return finer
 }
 
 // sortOpaqueBeforeTransparent draws opaque commands first, grouped by texture so each texture is

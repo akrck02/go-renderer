@@ -40,13 +40,18 @@ func passBias(material *scene.Material, which sceneplan.Pass) float32 {
 
 // drawVisibleInstances draws the visible cells of an instanced node, one call per level of detail.
 func (renderer *SceneRenderer) drawVisibleInstances(program *shaderProgram, command sceneplan.Command, view sceneplan.Viewpoint, which sceneplan.Pass) {
+	drawn := command.Material // the material set for the command
 	for _, batch := range renderer.planner.InstanceBatches(command, view, which) {
 		buffers, _ := batch.Handle.(*instanceBatch)
 		if buffers == nil || batch.Count == 0 {
 			continue
 		}
-		if which == sceneplan.MainPass {
-			buffers.ensureUVs(batch.Mesh, command.Material)
+		if which == sceneplan.MainPass { // each batch's level in its own material
+			if material := sceneplan.LevelMaterial(batch.Mesh, command.Material); material != drawn {
+				renderer.setMaterial(material)
+				drawn = material
+			}
+			buffers.ensureUVs(batch.Mesh, drawn)
 		}
 		drawInstanced(program, buffers, batch.Count)
 		renderer.planner.Count(which, batch.Mesh, batch.Count)

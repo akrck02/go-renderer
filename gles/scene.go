@@ -241,12 +241,7 @@ func (renderer *SceneRenderer) blendFor(blending sceneplan.Blending) {
 
 func (renderer *SceneRenderer) drawCommand(command sceneplan.Command, view sceneplan.Viewpoint) {
 	program := renderer.program
-	program.setVector4("baseColor", sceneplan.BaseColorOf(command.Material))
-	program.setFloat("alphaCutoff", command.Material.AlphaCutoff)
-	program.setInteger("singleSided", boolToInteger(!command.Material.DoubleSided))
-	program.setFloat("depthBias", command.Material.DepthBias)
-	program.setInteger("kind", int32(command.Material.Kind))
-	renderer.textures.setTexture(program, command.Material)
+	renderer.setMaterial(command.Material)
 	renderer.setDrawLights(command.Lights)
 	if command.Node.Instances != nil {
 		renderer.drawInstances(command, view)
@@ -262,18 +257,34 @@ func (renderer *SceneRenderer) drawCommand(command sceneplan.Command, view scene
 	renderer.planner.Count(sceneplan.MainPass, mesh, 0)
 }
 
+// setMaterial sets what the scene shader draws a material with.
+func (renderer *SceneRenderer) setMaterial(material *scene.Material) {
+	program := renderer.program
+	program.setVector4("baseColor", sceneplan.BaseColorOf(material))
+	program.setFloat("alphaCutoff", material.AlphaCutoff)
+	program.setInteger("singleSided", boolToInteger(!material.DoubleSided))
+	program.setFloat("depthBias", material.DepthBias)
+	program.setInteger("kind", int32(material.Kind))
+	renderer.textures.setTexture(program, material)
+}
+
 // drawInstances draws the visible instances of a node at the level of detail the planner chose
-// for their cell: each batch as meshes holding its copies, one call each.
+// for their cell: each batch as meshes holding its copies, one call each, in its level's material.
 func (renderer *SceneRenderer) drawInstances(command sceneplan.Command, view sceneplan.Viewpoint) {
+	drawn := command.Material // the material set for the command
 	for _, batch := range renderer.planner.InstanceBatches(command, view, sceneplan.MainPass) {
 		instances, _ := batch.Handle.(*sceneplan.MergedBatch)
 		if instances == nil || batch.Count == 0 {
 			continue
 		}
+		if material := sceneplan.LevelMaterial(batch.Mesh, command.Material); material != drawn {
+			renderer.setMaterial(material)
+			drawn = material
+		}
 		renderer.setModel(command.World)
 		renderer.program.setVector4("tint", graphics.Vector{1, 1, 1, 1})
 		for _, merged := range instances.MergedFor(batch.Mesh, batch.Count) {
-			renderer.drawMesh(merged, command.Material)
+			renderer.drawMesh(merged, drawn)
 		}
 		renderer.planner.Count(sceneplan.MainPass, batch.Mesh, batch.Count)
 	}

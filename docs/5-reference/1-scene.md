@@ -102,7 +102,7 @@ type Daylight struct {
 
 ### DetailLevel
 
-DetailLevel is a simpler version of a mesh. It replaces the finer versions when the model looks smaller on screen than ScreenSize, a fraction of the screen height (0.05 = a twentieth of it). A single node draws it in its Mesh's own material, or in the finer version's when it has none; an instanced node draws every version in the finer version's material.
+DetailLevel is a simpler version of a mesh. It replaces the finer versions when the model looks smaller on screen than ScreenSize, a fraction of the screen height (0.05 = a twentieth of it). It is drawn in its Mesh's own material, or in the finer version's when it has none. An instanced node's cells each choose their version; whether the node is blended over what is behind it is the finer version's material's, and opengl and gles shade each version in its own (metal and the 3DS shade them all in the finer version's).
 
 ```go
 type DetailLevel struct {

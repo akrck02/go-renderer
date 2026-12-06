@@ -406,17 +406,22 @@ func disableBlending() {
 
 func (renderer *SceneRenderer) drawNode(command sceneplan.Command, view sceneplan.Viewpoint) {
 	program := renderer.sceneProgram
-	material := command.Material
+	renderer.setMaterial(command.Material)
+	program.setInteger("levelVariationEnabled", boolToInteger(command.SeaSurface && renderer.levelVariation.active))
+	program.setInteger("seaSurface", boolToInteger(command.SeaSurface))
+	renderer.setDrawLights(command.Lights)
+	renderer.drawGeometry(program, command, view, sceneplan.MainPass)
+}
+
+// setMaterial sets what the scene shader draws a material with.
+func (renderer *SceneRenderer) setMaterial(material *scene.Material) {
+	program := renderer.sceneProgram
 	program.setVector4("baseColor", sceneplan.BaseColorOf(material))
 	program.setFloat("alphaCutoff", material.AlphaCutoff)
 	program.setInteger("singleSided", boolToInteger(!material.DoubleSided))
 	program.setInteger("kind", int32(material.Kind))
 	program.setInteger("foliage", boolToInteger(material.Foliage))
-	program.setInteger("levelVariationEnabled", boolToInteger(command.SeaSurface && renderer.levelVariation.active))
-	program.setInteger("seaSurface", boolToInteger(command.SeaSurface))
 	renderer.textures.setTexture(program, material)
-	renderer.setDrawLights(command.Lights)
-	renderer.drawGeometry(program, command, view, sceneplan.MainPass)
 }
 
 func drawSingle(program *shaderProgram, buffers *meshBuffers) {

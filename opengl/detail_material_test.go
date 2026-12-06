@@ -53,3 +53,39 @@ func TestADetailLevelIsDrawnWithItsOwnMaterial(test *testing.T) {
 		}
 	}
 }
+
+// An instanced node's cells each choose their level, so its command carries the finer version's
+// material, and each batch of one level is drawn in that level's own: a red square's instance,
+// whose simpler version, always chosen here, is blue, shows blue as a single square does.
+func TestAnInstancedDetailLevelIsDrawnWithItsOwnMaterial(test *testing.T) {
+	openTestContext(test, lightTestSide, lightTestSide)
+	desktop, err := NewSceneRenderer(overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	desktop.Shadows.Enabled = false
+	portable, err := gles.NewSceneRenderer(newDesktopFunctions(), overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	draws := map[string]func(*scene.Scene, viewpoint.Lens){
+		"opengl": func(world *scene.Scene, lens viewpoint.Lens) {
+			desktop.Draw(world, lens, lightTestSide, lightTestSide, 0)
+		},
+		"gles": func(world *scene.Scene, lens viewpoint.Lens) {
+			portable.Draw(world, lens, lightTestSide, lightTestSide)
+		},
+	}
+	for renderer, draw := range draws {
+		fine := unlitSquare("fine", graphics.Vector{1, 0, 0, 1})
+		const alwaysSimpler = 100 // screen heights: the square always looks smaller than this
+		fine.Details = []scene.DetailLevel{{Mesh: unlitSquare("simple", graphics.Vector{0, 0, 1, 1}), ScreenSize: alwaysSimpler}}
+		world, lens := nightGround()
+		world.Nodes = append(world.Nodes, &scene.Node{Name: "squares", Transform: graphics.Identity(), Mesh: fine,
+			Instances: &scene.Instances{Transforms: []graphics.Matrix{graphics.Identity()}}})
+		draw(world, lens)
+		if shown := middlePixel(); shown[2] == 0 || shown[0] != 0 {
+			test.Errorf("%s: the instance's simpler version shows %v, not its own blue", renderer, shown)
+		}
+	}
+}
