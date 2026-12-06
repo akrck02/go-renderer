@@ -276,15 +276,28 @@ func (state *State) typeLineBreak(key Key) {
 	}
 }
 
-// mostCharactersPerStep is how many characters a step keeps: far more than any person types or an
-// input method commits in a frame, and few enough that a flood of events (a stuck key, a hostile
-// page) cannot grow the step's text without limit.
+// mostCharactersPerStep is how many characters typed one at a time a step keeps: far more than
+// any person types or an input method commits in a frame, and few enough that a flood of events (a
+// stuck key, a hostile page) cannot grow the step's text without limit. A whole text given at once
+// (TypeText) is not counted against it.
 const mostCharactersPerStep = 4096
 
 // AddCharacter records a character typed, after the keyboard layout and dead keys (called by the
-// backend): "ñ" is one character, whatever keys made it. A step keeps mostCharactersPerStep.
+// backend for each character event): "ñ" is one character, whatever keys made it. A step keeps
+// mostCharactersPerStep of them.
 func (feed Feed) AddCharacter(character rune) {
 	feed.state.addCharacter(character)
+}
+
+// TypeText records a whole text typed in one step, as a paste is: a program, a script or a test
+// that types for a person, where AddCharacter is for a backend's events one at a time. It is kept
+// whole, however long, as its length is the caller's choice and not a flood's. A '\n' in it is a
+// line break, as an Enter is (TypedTextWithLineBreaks).
+func (feed Feed) TypeText(text string) {
+	state := feed.state
+	for _, character := range text {
+		state.characters = append(state.characters, character)
+	}
 }
 
 // addCharacter keeps a character typed this step, unless the step already holds

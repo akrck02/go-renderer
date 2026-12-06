@@ -2,6 +2,7 @@ package input
 
 import (
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -43,5 +44,25 @@ func TestAFloodOfCharactersInOneStepKeepsABoundedText(test *testing.T) {
 	feed.AddCharacter('b')
 	if typed := state.TypedText(); typed != "b" {
 		test.Errorf("the step after a flood typed %q, want \"b\"", typed)
+	}
+}
+
+// A whole text typed in one step (a paste a program makes, a test's hand) reaches the step whole,
+// however long, before or after a flood of events has filled the step's bound.
+func TestATextTypedAtOnceIsKeptWholePastTheEventsBound(test *testing.T) {
+	const length = 3 * mostCharactersPerStep
+	state := NewState()
+	feed := state.Feed()
+	feed.TypeText(strings.Repeat("a", length))
+	if typed := len(state.TypedText()); typed != length {
+		test.Fatalf("a text of %d characters typed at once reached the step as %d", length, typed)
+	}
+	feed.EndFrame()
+	for range 2 * mostCharactersPerStep {
+		feed.AddCharacter('b')
+	}
+	feed.TypeText("harbour")
+	if typed := state.TypedText(); !strings.HasSuffix(typed, "harbour") || len(typed) != mostCharactersPerStep+len("harbour") {
+		test.Errorf("after a flood a text typed at once reached the step as %q…, %d characters", typed[len(typed)-10:], len(typed))
 	}
 }

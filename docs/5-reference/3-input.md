@@ -83,7 +83,7 @@ type Feed struct {
 
 | Function or method | |
 |---|---|
-| `func (feed Feed) AddCharacter(character rune)` | AddCharacter records a character typed, after the keyboard layout and dead keys (called by the backend): "ñ" is one character, whatever keys made it. |
+| `func (feed Feed) AddCharacter(character rune)` | AddCharacter records a character typed, after the keyboard layout and dead keys (called by the backend for each character event): "ñ" is one character, whatever keys made it. |
 | `func (feed Feed) AddHorizontalScroll(delta float64)` | AddHorizontalScroll records sideways scroll movement (called by the backend). |
 | `func (feed Feed) AddScroll(delta float64)` | AddScroll records scroll movement (called by the backend). |
 | `func (feed Feed) BackUnanswered() bool` | BackUnanswered tells whether the last step had a back that nobody took, once, for the backend to leave the program. |
@@ -104,6 +104,7 @@ type Feed struct {
 | `func (feed Feed) SetStick(x, y float64)` | SetStick sets a game pad's main stick (a console's circle pad, a pad's left stick), from -1 to 1 each way, right and up positive, and exactly 0 inside the backend's dead zone: AnyHeld counts any other value as the stick held. |
 | `func (feed Feed) SetTouch(finger int64, x, y float64)` | SetTouch puts a finger down, or moves it (called by the backend). |
 | `func (feed Feed) TakeFrameRequest() (time.Duration, bool)` | TakeFrameRequest returns how long until the frame asked for with RequestFrame (0 when it is due) and forgets the request; false when none was made (called by the backend). |
+| `func (feed Feed) TypeText(text string)` | TypeText records a whole text typed in one step, as a paste is: a program, a script or a test that types for a person, where AddCharacter is for a backend's events one at a time. |
 
 ### Gesture
 
