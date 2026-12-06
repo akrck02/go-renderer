@@ -26,8 +26,7 @@ type documentReader struct {
 	// use whose data is the same: shapes only read their steps, and a path used thousands of
 	// times would otherwise be read and kept thousands of times
 	usedOutlines map[string]outline
-	stepCount    int   // the steps of every shape kept so far
-	tooManySteps error // set once stepCount passes largestStepCount: the reading stops
+	stepCount    int // the steps of every shape kept so far
 }
 
 // outline is a shape's data and the steps read from it.
@@ -111,50 +110,51 @@ func (reader *documentReader) start(element xml.StartElement) error {
 	reader.frames = append(reader.frames, inside)
 	reader.readGradient(name, all)
 	if name == "use" && !around.hidden {
-		reader.addUse(all, frame{look: around.look.with(all), placement: around.placement.then(readTransform(all["transform"])),
+		return reader.addUse(all, frame{look: around.look.with(all), placement: around.placement.then(readTransform(all["transform"])),
 			viewBox: around.viewBox})
 	}
-	if !inside.hidden && !inside.look.invisible {
-		reader.addShape(name, all, inside)
+	if inside.hidden || inside.look.invisible {
+		return nil
 	}
-	return nil
+	return reader.addShape(name, all, inside)
 }
 
 // addShape keeps a shape, its outline placed where its groups put it.
-func (reader *documentReader) addShape(name string, all attributes, inside frame) {
+func (reader *documentReader) addShape(name string, all attributes, inside frame) error {
 	data := shapeData(name, all)
 	if data == "" {
-		return
+		return nil
 	}
 	steps, err := readPathData(data)
-	reader.addOutline(data, steps, err, inside)
+	return reader.addOutline(data, steps, err, inside)
 }
 
-// addOutline keeps a shape's steps, read from its data, and counts them against largestStepCount.
-func (reader *documentReader) addOutline(data string, steps []step, err error, inside frame) {
+// addOutline keeps a shape's steps, read from its data, and refuses the document, as every limit
+// of the reader does, once the shapes hold more than largestStepCount steps. A path that could
+// not be read is remembered instead: the drawing is still given, as a browser draws it.
+func (reader *documentReader) addOutline(data string, steps []step, err error, inside frame) error {
 	if err != nil && reader.pathError == nil {
 		reader.pathError = failure.Wrap(BadPath, shortened(data), nil)
 	}
-	if len(steps) == 0 {
-		return
-	}
 	reader.stepCount += len(steps)
 	if reader.stepCount > largestStepCount {
-		reader.tooManySteps = failure.Wrap(TooManySteps, "more than "+strconv.Itoa(largestStepCount), nil)
-		return
+		return failure.Wrap(TooManySteps, "more than "+strconv.Itoa(largestStepCount), nil)
 	}
-	reader.drawing.shapes = append(reader.drawing.shapes,
-		shape{steps: steps, placement: inside.placement, look: inside.look.resolvedIn(inside.viewBox)})
+	if len(steps) > 0 {
+		reader.drawing.shapes = append(reader.drawing.shapes,
+			shape{steps: steps, placement: inside.placement, look: inside.look.resolvedIn(inside.viewBox)})
+	}
+	return nil
 }
 
 // addUse paints again the shape a use refers to, placed by the use (its transform, then its x and
 // y), its look the use's with its own over it, its lengths in percent shares of the use's
 // viewport. A use of what is not a shape, or of what is not defined yet, paints nothing.
-func (reader *documentReader) addUse(all attributes, placed frame) {
+func (reader *documentReader) addUse(all attributes, placed frame) error {
 	reference := strings.TrimPrefix(all["href"], "#")
 	defined, found := reader.definitions[reference]
 	if !found {
-		return
+		return nil
 	}
 	used := maps.Clone(defined.all)
 	used.resolvePercents(placed.viewBox)
@@ -163,7 +163,7 @@ func (reader *documentReader) addUse(all attributes, placed frame) {
 	placed.look = placed.look.with(used)
 	data := shapeData(defined.name, used)
 	if data == "" {
-		return
+		return nil
 	}
 	read, found := reader.usedOutlines[reference]
 	if !found || read.data != data {
@@ -171,7 +171,7 @@ func (reader *documentReader) addUse(all attributes, placed frame) {
 		read.steps, read.err = readPathData(data)
 		reader.usedOutlines[reference] = read
 	}
-	reader.addOutline(data, read.steps, read.err, placed)
+	return reader.addOutline(data, read.steps, read.err, placed)
 }
 
 // readGradient keeps a gradient's stops, wherever it is: in definitions or not.

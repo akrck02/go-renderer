@@ -73,9 +73,6 @@ func Read(source []byte) (*Drawing, error) {
 		if err := reader.take(token); err != nil {
 			return nil, err
 		}
-		if reader.tooManySteps != nil {
-			return nil, reader.tooManySteps
-		}
 	}
 	if !reader.rootSeen {
 		return nil, NotAnSVG
