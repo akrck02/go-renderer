@@ -8,6 +8,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/window"
 )
 
@@ -21,6 +22,9 @@ type Clock struct {
 	// forgiven is how far ahead of its clock the program runs by the debts forgiven after drags,
 	// less what stalls have since left it behind; borrowing for a drag counts it as owed
 	forgiven float64
+	// waitedForInput tells that the last frame was of a program on demand that asked for no other:
+	// the time until this frame was spent waiting for input, with nothing moving, and is not owed
+	waitedForInput bool
 }
 
 // NewClock makes a clock of step seconds (1/60 when 0).
@@ -43,11 +47,17 @@ func (clock *Clock) Steps() int { return clock.steps }
 const mostSecondsCaughtUp = 0.25
 
 // Advance runs as many update steps as the elapsed time requires (at most mostSecondsCaughtUp
-// worth, so a stall does not trigger a long catch-up).
+// worth, so a stall does not trigger a long catch-up). After a wait for input
+// (NextFrameAnswersInput), the time only pays back what is owed: a program idle on demand had
+// nothing moving, and a press after 400 ms of it ran 14 steps where one answers it.
 func (clock *Clock) Advance(app *window.Application) error {
 	elapsed := time.Since(clock.previous).Seconds()
 	clock.previous = time.Now()
-	clock.accumulated += math.Min(elapsed, mostSecondsCaughtUp)
+	credit := math.Min(elapsed, mostSecondsCaughtUp)
+	if clock.waitedForInput {
+		credit = math.Min(credit, max(-clock.accumulated, 0))
+	}
+	clock.accumulated += credit
 	clock.forgiven = max(clock.forgiven-max(elapsed-mostSecondsCaughtUp, 0), 0) // a stall's dropped time takes back the lead
 	for clock.accumulated >= clock.step {
 		if err := RunUpdateStep(app, clock.step); err != nil {
@@ -76,6 +86,7 @@ type Stepper interface {
 	Advance(app *window.Application) error
 	BorrowStepOwingAtMost(app *window.Application, mostOwedSeconds float64) error
 	ForgiveDebtLongerThanAStep()
+	NextFrameAnswersInput(answersInput bool)
 	UntilNextStep() time.Duration
 	Steps() int
 }
@@ -95,7 +106,8 @@ type Stepper interface {
 //     asked for it, one step at a time. One that finds a step still owed runs none, and asks for
 //     the frame again when the next step is due: an animating program on demand, which asks for
 //     every next frame, keeps the clock's pace too, where one step a frame ran it at a third of
-//     its pace at 20 frames a second and 2.4 times too fast at 144.
+//     its pace at 20 frames a second and 2.4 times too fast at 144. A frame after a wait for
+//     input, when the program asked for no frame, is owed no time: it runs the one step borrowed.
 func StepFrame(clock Stepper, app *window.Application, resized bool) (bool, error) {
 	if !resized {
 		clock.ForgiveDebtLongerThanAStep()
@@ -114,11 +126,27 @@ func StepFrame(clock Stepper, app *window.Application, resized bool) (bool, erro
 		}
 	}
 	stepped := clock.Steps() > before
-	if !stepped && app.DrawOnDemand && app.Input != nil {
+	onDemand := app.DrawOnDemand && app.Input != nil
+	clock.NextFrameAnswersInput(onDemand && !asksForAFrame(app.Input))
+	if !stepped && onDemand {
 		app.Input.RequestFrame(clock.UntilNextStep())
 	}
 	return stepped, nil
 }
+
+// asksForAFrame tells whether the program asked for a frame (RequestFrame), leaving the request
+// for the loop to take.
+func asksForAFrame(state *input.State) bool {
+	delay, asked := state.Feed().TakeFrameRequest()
+	if asked {
+		state.RequestFrame(delay)
+	}
+	return asked
+}
+
+// NextFrameAnswersInput tells the clock whether the next frame comes only for input: the program
+// draws on demand and asked for none. Advance then counts the time until it as waited, not owed.
+func (clock *Clock) NextFrameAnswersInput(answersInput bool) { clock.waitedForInput = answersInput }
 
 // BorrowStep runs one update step now, taken from the time of the next one: for a frame that has
 // to be laid out again (the window changed size) before a step is due. It borrows one step at a

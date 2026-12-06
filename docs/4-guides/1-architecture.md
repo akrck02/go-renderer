@@ -84,7 +84,9 @@ made for the size it is drawn at; a window dragged larger frame after frame borr
 of a second is owed, and pays it back after. A frame of a program drawing on demand does too, since
 input or the program asked for it; one that finds that step still owed runs none, and asks for a
 frame when the next step is due. So an animation drawn on demand, which asks for every next frame,
-keeps the clock's pace at 20 frames a second as at 144. While a
+keeps the clock's pace at 20 frames a second as at 144. One that asked for no frame was idle,
+with nothing moving, so the time it waited for input is not owed: the press that wakes it runs
+one step, not a quarter of a second's. While a
 window is being resized, it is redrawn from GLFW's refresh callback, since macOS holds the loop
 until the mouse is let go.
 

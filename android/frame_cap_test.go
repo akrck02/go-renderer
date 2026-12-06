@@ -94,6 +94,9 @@ func (clock *fakeClock) ForgiveDebtLongerThanAStep() {
 	}
 }
 
+// NextFrameAnswersInput is a no-op: no program here has input, so none waits for it.
+func (clock *fakeClock) NextFrameAnswersInput(bool) {}
+
 // runFrames runs the drawing thread's frames for a while of the fake clock's time, as its loop
 // does: a frame begins when the cap lets it, and runs its update steps; between frames, the loop
 // sleeps until the cap lets the next one. It returns the updates and the frames.
