@@ -552,19 +552,26 @@ const (
 	lastSkinTone  = 0x1F3FF
 )
 
-// startsCluster tells whether a text may be cut before text[index]: not inside a grapheme cluster,
-// as far as accents, vowel signs, joiners, skin tones, variation selectors and flags go. regionalRun is how many
-// regional indicators come right before it: a flag is two, so an odd run is half a flag.
+// startsCluster tells whether a text may be cut before text[index]: not inside a grapheme
+// cluster, as far as accents, vowel signs, joiners, skin tones, variation selectors and flags go.
+// regionalRun is how many regional indicators come right before it: a flag is two, so an odd run
+// is half a flag.
 func startsCluster(text []rune, index, regionalRun int) bool {
 	if index == 0 {
 		return true
 	}
 	character := asSpace(text[index]) // a tab or a line break is drawn as a space, and cut before as one
-	if text[index-1] == zeroWidthJoiner || isMark(character) || isSpacingMark(character) || invisible(character) ||
-		character >= firstSkinTone && character <= lastSkinTone {
+	if text[index-1] == zeroWidthJoiner || joinsPrevious(character) {
 		return false
 	}
 	return !isRegionalIndicator(character) || regionalRun%2 == 0
+}
+
+// joinsPrevious tells a character that belongs to the cluster of the one before it, whatever that
+// is: a mark over it or beside it, an invisible selector or joiner, or a skin tone for an emoji.
+func joinsPrevious(character rune) bool {
+	return isMark(character) || isSpacingMark(character) || invisible(character) ||
+		character >= firstSkinTone && character <= lastSkinTone
 }
 
 // regionalRunAfter is how many regional indicators in a row end with character.
