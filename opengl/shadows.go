@@ -25,9 +25,19 @@ func newShadowMap(resolution int32) (*shadowMap, error) {
 	shadow.depthTexture = newDepthTexture(resolution)
 	enableDepthComparison(shadow.depthTexture)
 	if shadow.framebuffer, err = newDepthFramebuffer(shadow.depthTexture); err != nil {
+		shadow.delete()
 		return nil, err
 	}
 	return shadow, nil
+}
+
+// delete deletes the shadow map's depth texture, framebuffer and programs from the GPU.
+func (shadow *shadowMap) delete() {
+	gl.DeleteTextures(1, &shadow.depthTexture)
+	if shadow.framebuffer != 0 { // 0, the window's own framebuffer, when making one failed
+		gl.DeleteFramebuffers(1, &shadow.framebuffer)
+	}
+	shadow.programs.delete()
 }
 
 // newDepthTexture creates a square depth texture; lookups outside it read the farthest depth.
@@ -66,6 +76,7 @@ func newDepthFramebuffer(depthTexture uint32) (uint32, error) {
 	status := gl.CheckFramebufferStatus(gl.FRAMEBUFFER)
 	gl.BindFramebuffer(gl.FRAMEBUFFER, 0)
 	if status != gl.FRAMEBUFFER_COMPLETE {
+		gl.DeleteFramebuffers(1, &framebuffer)
 		return 0, failure.Wrap(FramebufferIncomplete, "shadow map, status 0x"+strconv.FormatUint(uint64(status), 16), nil)
 	}
 	return framebuffer, nil

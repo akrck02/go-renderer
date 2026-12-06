@@ -55,7 +55,6 @@ func liveTextures(handles []uint32) int {
 // replaces: its depth texture, its framebuffer and its two programs. At the default 4096 texels
 // a side, each depth texture left behind holds 64 MiB of video memory.
 func TestAShadowMapMadeAgainDeletesTheOneItReplaces(test *testing.T) {
-	test.Skip("hunter: matchShadowResolution drops the old shadow map without deleting its depth texture, framebuffer or programs: every resolution change leaves them on the GPU (severity 2, pre-existing)")
 	renderer := newTextureTestRenderer(test)
 	renderer.Shadows.Enabled = true
 	world, lens := twoTintedQuads()

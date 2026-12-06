@@ -293,6 +293,9 @@ func (renderer *SceneRenderer) matchShadowResolution() error {
 	if err != nil {
 		return err
 	}
+	if renderer.shadow != nil {
+		renderer.shadow.delete() // at 4096 texels a side, its depth texture alone is 64 MiB
+	}
 	renderer.shadow = shadow
 	return nil
 }

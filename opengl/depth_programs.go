@@ -21,11 +21,18 @@ func newDepthPrograms() (*depthPrograms, error) {
 	}
 	masked, err := newShaderProgram(sceneVertexShader, maskedDepthFragmentShader)
 	if err != nil {
+		gl.DeleteProgram(plain.handle)
 		return nil, err
 	}
 	gl.UseProgram(masked.handle)
 	masked.setInteger("surfaceTexture", surfaceTextureUnit) // a sampler reads unit 0 until told
 	return &depthPrograms{plain: plain, masked: masked}, nil
+}
+
+// delete deletes both programs from the GPU.
+func (programs *depthPrograms) delete() {
+	gl.DeleteProgram(programs.plain.handle)
+	gl.DeleteProgram(programs.masked.handle)
 }
 
 // start sets a pass's uniforms on both programs and leaves the plain one in use.
