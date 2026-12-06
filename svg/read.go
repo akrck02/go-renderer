@@ -3,6 +3,17 @@
 // transforms, uses of a shape, fills, and strokes with their caps, joins and dashes, in plain
 // colours. What it does not draw (text, masks, clip paths, filters) is left out without
 // failing, and a gradient is drawn in one colour.
+//
+// Where each part is read or drawn:
+//   - read.go: Read and the Drawing it returns
+//   - document.go: the XML elements, their groups, uses and definitions
+//   - shapes.go, pathdata.go, arc.go and transform.go: basic shapes, path data, elliptic
+//     arcs and transforms, read into outlines
+//   - look.go: fills, strokes and their colours, as an element inherits them
+//   - stroke.go and dashes.go: a stroke's outline, with its caps, joins and dashes
+//   - geometry.go: the points and runs the outlines are made of
+//   - picture.go and rasterise.go: a Drawing laid on a canvas, and its outlines filled
+//   - errors.go: the failure codes
 package svg
 
 import (
