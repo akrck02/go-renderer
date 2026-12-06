@@ -2,7 +2,7 @@ package scene
 
 import "math"
 
-// The brightness of each built-in texture at a point (u and v from 0 to 1). Each is built on
+// The brightness of each built-in texture at a point (textureU and textureV, each from 0 to 1). Each is built on
 // lattices of whole cells across the square, wrapped at its edges, so it repeats without a seam.
 
 func cobbles(textureU, textureV float64) float64 {

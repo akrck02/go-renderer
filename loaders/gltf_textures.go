@@ -15,9 +15,9 @@ import (
 // the texture a picture (an image) and how to read it (a sampler).
 
 type gltfTextureUsage struct {
-	Index              int `json:"index"`
-	TextureCoordinates int `json:"texCoord"` // which UV set, TEXCOORD_<n>, lays the texture
-	Extensions         struct {
+	Index      int `json:"index"`
+	UVSet      int `json:"texCoord"` // which UV set, TEXCOORD_<n>, lays the texture
+	Extensions struct {
 		Transform *gltfTextureTransform `json:"KHR_texture_transform"`
 	} `json:"extensions"`
 }
@@ -26,10 +26,10 @@ type gltfTextureUsage struct {
 // turned by rotation (radians), then moved by offset. gltfpack writes one to undo UVs it
 // quantized over the range they span.
 type gltfTextureTransform struct {
-	Offset             [2]float32  `json:"offset"`
-	Rotation           float32     `json:"rotation"`
-	Scale              *[2]float32 `json:"scale"`    // none is [1, 1]
-	TextureCoordinates *int        `json:"texCoord"` // a UV set to use instead of the texture's own
+	Offset   [2]float32  `json:"offset"`
+	Rotation float32     `json:"rotation"`
+	Scale    *[2]float32 `json:"scale"`    // none is [1, 1]
+	UVSet    *int        `json:"texCoord"` // a UV set to use instead of the texture's own
 }
 
 // primitiveUVs are the UVs a primitive's base colour texture is laid with: the UV set it names
@@ -62,10 +62,10 @@ func (file *gltfFile) primitiveUVs(primitive gltfPrimitiveDefinition) ([]float32
 // uvSet is the UV set a texture is laid with: its transform's texCoord, which KHR_texture_transform
 // lets override the texture's own, or else the texture's.
 func (usage gltfTextureUsage) uvSet() int {
-	if transform := usage.Extensions.Transform; transform != nil && transform.TextureCoordinates != nil {
-		return *transform.TextureCoordinates
+	if transform := usage.Extensions.Transform; transform != nil && transform.UVSet != nil {
+		return *transform.UVSet
 	}
-	return usage.TextureCoordinates
+	return usage.UVSet
 }
 
 // baseColorUsage is how a primitive's material lays its base colour texture; with no material or

@@ -68,7 +68,7 @@ func averageBlocks(picture, shrunk *image.NRGBA, factor int) {
 }
 
 // addBlock adds a run of whole pixels into one sum, each colour weighted by its opacity
-// (colourWeight). Whole numbers until the end: exact, and cheaper than floats.
+// (colourWeightsPerOpacity). Whole numbers until the end: exact, and cheaper than floats.
 func addBlock(sum []float32, pixels []byte) {
 	var red, green, blue, opacity uint64
 	for start := 0; start+channels <= len(pixels); start += channels {

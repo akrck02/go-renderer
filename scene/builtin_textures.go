@@ -10,7 +10,7 @@ import (
 )
 
 // builtInTexture is how one built-in texture is made: its side in pixels and its brightness at
-// each point (u and v from 0 to 1), which repeats past 1 without a seam.
+// each point (textureU and textureV, each from 0 to 1), which repeats past 1 without a seam.
 type builtInTexture struct {
 	name       string
 	side       int

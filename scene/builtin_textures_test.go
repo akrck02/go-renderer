@@ -44,12 +44,12 @@ func TestEveryBuiltInTextureTilesWithoutASeam(test *testing.T) {
 	const samples, tolerance = 97, 1e-9
 	for _, recipe := range builtInTextures {
 		for step := range samples * samples {
-			u, v := float64(step%samples)/samples, float64(step/samples)/samples
-			here := recipe.brightness(u, v)
-			right, below := recipe.brightness(u+1, v), recipe.brightness(u, v+1)
+			textureU, textureV := float64(step%samples)/samples, float64(step/samples)/samples
+			here := recipe.brightness(textureU, textureV)
+			right, below := recipe.brightness(textureU+1, textureV), recipe.brightness(textureU, textureV+1)
 			if math.Abs(right-here) > tolerance || math.Abs(below-here) > tolerance {
 				test.Errorf("%s at (%.3f, %.3f): %.3f, but %.3f a repeat to the right and %.3f a repeat down",
-					recipe.name, u, v, here, right, below)
+					recipe.name, textureU, textureV, here, right, below)
 				break
 			}
 		}
