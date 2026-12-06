@@ -107,9 +107,9 @@ type Stepper interface {
 //     the frame again when the next step is due: an animating program on demand, which asks for
 //     every next frame, keeps the clock's pace too, where one step a frame ran it at a third of
 //     its pace at 20 frames a second and 2.4 times too fast at 144. A frame after a wait for
-//     input, when the program asked for no frame, is owed no time: it runs the one step borrowed.
-//     The request is looked for when the steps end, before the frame is drawn: one made only in
-//     Draw is not seen, so such a program runs one step a frame.
+//     input, when the program asked for no frame or for one a wait ahead (shortestWait or more: a
+//     caret's blink), is owed no time: it runs the one step borrowed. The loops look again once
+//     the frame is drawn (NoteFrameRequest), so a request made in Draw counts too.
 func StepFrame(clock Stepper, app *window.Application, resized bool) (bool, error) {
 	if !resized {
 		clock.ForgiveDebtLongerThanAStep()
@@ -128,22 +128,37 @@ func StepFrame(clock Stepper, app *window.Application, resized bool) (bool, erro
 		}
 	}
 	stepped := clock.Steps() > before
-	onDemand := app.DrawOnDemand && app.Input != nil
-	clock.NextFrameAnswersInput(onDemand && !asksForAFrame(app.Input))
-	if !stepped && onDemand {
+	NoteFrameRequest(clock, app)
+	if !stepped && app.DrawOnDemand && app.Input != nil {
 		app.Input.RequestFrame(clock.UntilNextStep())
 	}
 	return stepped, nil
 }
 
-// asksForAFrame tells whether the program asked for a frame (RequestFrame), leaving the request
-// for the loop to take.
-func asksForAFrame(state *input.State) bool {
+// shortestWait is the nearest a frame asked for can be and still be a wait, not the next frame
+// of an animation: an animation asks for its next frame within a few frames' time (16 ms for an
+// easing, 33 ms at 30 frames a second), a caret's blink or a tooltip half a second ahead.
+const shortestWait = 100 * time.Millisecond
+
+// NoteFrameRequest looks at the program's request for another frame (input.State.RequestFrame),
+// leaving it for the loop to take, and tells the clock whether the next frame continues an
+// animation, owed the time until it, or only answers input or a wait, owed none. StepFrame calls
+// it after the steps; a loop calls it again once the frame is drawn, before it takes the request,
+// so a frame asked for from Draw counts as one asked for from Update.
+func NoteFrameRequest(clock Stepper, app *window.Application) {
+	onDemand := app.DrawOnDemand && app.Input != nil
+	clock.NextFrameAnswersInput(onDemand && !animating(app.Input))
+}
+
+// animating tells whether the program asked for a frame sooner than shortestWait, leaving the
+// request for the loop to take.
+func animating(state *input.State) bool {
 	delay, asked := state.Feed().TakeFrameRequest()
-	if asked {
-		state.RequestFrame(delay)
+	if !asked {
+		return false
 	}
-	return asked
+	state.RequestFrame(delay)
+	return delay < shortestWait
 }
 
 // NextFrameAnswersInput tells the clock whether the next frame comes only for input: the program

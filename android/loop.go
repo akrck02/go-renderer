@@ -301,6 +301,7 @@ func (current *activityWindow) paintWhenDue() error {
 	behind := C.surface_behind(&current.surface) != 0
 	if paintWanted(current.app, current.fresh, behind, stepped) {
 		current.paint()
+		frameloop.NoteFrameRequest(current.clock, current.app) // a frame asked for from Draw
 	}
 	current.asked = !current.app.DrawOnDemand || hadInput // a frame with input is followed by one more
 	if behind {

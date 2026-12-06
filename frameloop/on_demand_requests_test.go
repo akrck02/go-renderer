@@ -14,8 +14,8 @@ import (
 const framesTwentyASecond = 50 * time.Millisecond
 
 // onDemandFrame runs one frame of a program on demand the way the backends do (windowloop,
-// browser, android): the steps (StepFrame), then the drawing, then the loop takes the program's
-// frame request. waited is the time since the last frame, without sleeping through it. It returns
+// browser, android): the steps (StepFrame), then the drawing, a look at what it asked for
+// (NoteFrameRequest), then the loop takes the program's frame request. waited is the time since the last frame, without sleeping through it. It returns
 // whether the program asked for another frame.
 func onDemandFrame(test *testing.T, clock *Clock, app *window.Application, waited time.Duration) bool {
 	test.Helper()
@@ -27,6 +27,7 @@ func onDemandFrame(test *testing.T, clock *Clock, app *window.Application, waite
 		if err := app.Draw(app); err != nil {
 			test.Fatal(err)
 		}
+		NoteFrameRequest(clock, app)
 	}
 	_, asked := app.Input.Feed().TakeFrameRequest()
 	return asked
@@ -43,7 +44,6 @@ func onDemandApplication(updates *int) *window.Application {
 // both have the application's input) keeps the clock's pace, as one asking from Update does: at
 // 20 frames a second, three steps a frame.
 func TestAnAnimationAskingForFramesFromDrawKeepsTheClocksPace(test *testing.T) {
-	test.Skip("hunter: an animation on demand that asks for its next frame from Draw runs one step a frame, a third of its pace at 20 frames a second: StepFrame looks for the request before Draw makes it (severity 2, regression 3d76ba0)")
 	const frames = 20
 	updates := 0
 	app := onDemandApplication(&updates)
@@ -151,7 +151,6 @@ const caretBlink = 500 * time.Millisecond
 // blink, a tooltip due: RequestFrame's own examples), is not owed the wait: the frame that blinks
 // runs one step, as the press after an idle does, not a quarter of a second's.
 func TestAFrameAskedForLaterIsNotOwedTheWait(test *testing.T) {
-	test.Skip("hunter: a frame asked for later (a caret's blink, RequestFrame(500 ms)) is owed the wait, so each blink runs a quarter of a second's steps, 15, and an interface built in each step is built 15 times a blink (severity 2, pre-existing)")
 	updates := 0
 	app := onDemandApplication(&updates)
 	app.Update = func(app *window.Application, _ float64) error {

@@ -148,6 +148,7 @@ func (loop *frameLoop) frame() {
 			loop.finish(err)
 			return
 		}
+		frameloop.NoteFrameRequest(loop.clock, loop.app) // a frame asked for from Draw
 	}
 	loop.canvas.applyCursor()
 	loop.canvas.applyFullscreen(false)

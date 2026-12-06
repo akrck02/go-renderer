@@ -93,6 +93,7 @@ func (running *loop) frame() error {
 	if err := running.drawFrame(); err != nil {
 		return err
 	}
+	frameloop.NoteFrameRequest(running.clock, running.app) // a frame asked for from Draw
 	running.applyRequests()
 	running.updateTitle()
 	return nil
