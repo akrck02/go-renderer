@@ -158,10 +158,11 @@ func coneMesh(name string, sides int, material *scene.Material) *scene.Mesh {
 	for side := 0; side < sides; side++ {
 		first := 2 * math.Pi * float64(side) / float64(sides)
 		second := 2 * math.Pi * float64(side+1) / float64(sides)
+		// counter-clockwise seen from outside, so ComputeNormals points the sides out of the cone
 		mesh.Positions = append(mesh.Positions,
 			0, 1, 0,
-			float32(0.35*math.Cos(first)), 0, float32(0.35*math.Sin(first)),
-			float32(0.35*math.Cos(second)), 0, float32(0.35*math.Sin(second)))
+			float32(0.35*math.Cos(second)), 0, float32(0.35*math.Sin(second)),
+			float32(0.35*math.Cos(first)), 0, float32(0.35*math.Sin(first)))
 	}
 	mesh.ComputeNormals()
 	return mesh

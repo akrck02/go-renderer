@@ -8,7 +8,6 @@ import "testing"
 // light into each vertex from its normal alone (nintendo3ds/bake.go), so there the side of a tree
 // facing the sun is dark and the side away from it lit. island3ds draws this island.
 func TestATreesNormalsPointOutOfIt(test *testing.T) {
-	test.Skip("hunter: coneMesh winds its sides clockwise, so the trees' normals point inwards and the 3DS, which bakes light from normals, lights them inside out (severity 2, pre-existing)")
 	fine := treeMesh()
 	for _, mesh := range []struct {
 		name      string
