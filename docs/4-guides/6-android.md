@@ -101,7 +101,8 @@ that fails to draw does not end it: the window stays, and `Graphics` says why it
 panics takes the application off the screen, with no message, and the screen behind comes back.
 The Go runtime writes a crash's report (with the failing goroutine's stack) to the application's
 folder. `LastCrash` gives it to the next run, from `main`'s first line on, so a program can say
-what went wrong as it opens. `Graphics` names the phone's OpenGL ES and GPU. What the
+what went wrong as it opens; it is handed out once, so the run after that gets it only if the
+next one crashed too. `Graphics` names the phone's OpenGL ES and GPU. What the
 program writes to its standard output and error (a `log.Fatal`, a panic) goes to Android's log a
 line at a time, under the tag `Go` (`adb logcat -s Go`), with a line when the runtime starts, one
 when it starts `main` and one when the first frame reaches the screen. Their timestamps say how long

@@ -1,7 +1,6 @@
 // Package crashreport keeps what an Android program's last crash left, in plain Go so its rules
 // are tested on any computer: the Go runtime writes a crash's report to a file in the
-// application's folder, and the next run reads it (android.LastCrash) before emptying it for its
-// own.
+// application's folder, and the next run takes it from there (android.LastCrash).
 package crashreport
 
 import (
@@ -33,7 +32,8 @@ type Reports struct {
 // known only once the activity has said it.
 func New(folder func() string) *Reports { return &Reports{folder: folder} }
 
-// LastReport is what the last run's crash left, or "" when it ended well.
+// LastReport is what the last run's crash left, or "" when it ended well. Reading it takes it from
+// its file, so the report is handed out once: the next run gets it only if this one crashes too.
 func (reports *Reports) LastReport() string {
 	reports.mutex.Lock()
 	defer reports.mutex.Unlock()
@@ -42,11 +42,15 @@ func (reports *Reports) LastReport() string {
 		return reports.last
 	}
 	reports.readFrom, reports.last = folder, ""
-	previous, err := os.ReadFile(filepath.Join(folder, crashFileName))
+	path := filepath.Join(folder, crashFileName)
+	previous, err := os.ReadFile(path)
 	if err != nil {
 		return "" // no file: no run has crashed, or none has run
 	}
 	reports.last = strings.TrimSpace(string(previous))
+	// taken from its file, the report is handed to this run only, even one that ends before Run;
+	// a file that cannot be removed leaves the report to the next run too, no worse than before
+	_ = os.Remove(path)
 	return reports.last
 }
 

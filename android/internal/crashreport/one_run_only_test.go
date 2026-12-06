@@ -11,7 +11,6 @@ import (
 // returns) reads the report and leaves the file as it was, for only Run empties it: the run
 // after it is handed the same report again, as if the run between had crashed the same way.
 func TestARunThatEndsBeforeRunDoesNotHandItsReportOnAgain(test *testing.T) {
-	test.Skip("hunter: a run that never reaches Run leaves the last crash for the next run too (round 207)")
 	folder := test.TempDir()
 	report := "panic: the drawing fell over"
 	if err := os.WriteFile(filepath.Join(folder, crashFileName), []byte(report), 0o600); err != nil {
