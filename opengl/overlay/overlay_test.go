@@ -83,7 +83,7 @@ func TestIconsAreFoundByName(test *testing.T) {
 		}
 	}
 	painter := newTestPainter(test)
-	character := painter.iconCharacter("anchor")
+	character, _ := painter.findIcon("anchor")
 	if entry := painter.atlas.glyph(painter.fonts, iconFace, 16, character); entry.Bounds.Empty() {
 		test.Fatalf("the anchor icon should draw something")
 	}

@@ -11,7 +11,7 @@ import (
 
 // painterLayers are the painter's parts, from the one under all the others to the one over
 // them: each embeds the one before it.
-var painterLayers = []string{"frameQuads", "atlasPainter", "listPainter", "Painter"}
+var painterLayers = []string{"frameQuads", "atlasPainter", "listPainter", "labelPainter", "Painter"}
 
 // layerOf is the place of a painter part in painterLayers, or -1 for another type.
 func layerOf(typeName string) int {

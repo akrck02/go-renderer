@@ -24,15 +24,6 @@ type listPainter struct {
 	lights    frameLights
 	order     []int  // the drawing's commands sorted by layer, reused every frame
 	runes     []rune // a text's characters, reused: converting every text every frame is garbage
-	// missingIcons are the icons of the frame's list that could not be drawn, for the Painter to
-	// report, reused.
-	missingIcons []missingIcon
-}
-
-// missingIcon is an icon a list asked for that could not be drawn, and why.
-type missingIcon struct {
-	name    string
-	problem iconProblem
 }
 
 // paintDrawing lays out a draw list (see draw2d) as quads over everything painted so far, layer by
@@ -491,11 +482,8 @@ func (painter *atlasPainter) paintEmoji(emoji *emojiGlyph, pen, baseline int, co
 	painter.pictureQuads(first, area, [4]float32{float32(bounds.Min.X), float32(bounds.Min.Y), float32(bounds.Max.X), float32(bounds.Max.Y)})
 }
 
-func (painter *listPainter) paintIcon(command *draw2d.Command, scale float32) {
-	character, problem := painter.findIcon(command.Text)
-	if problem != iconFound {
-		painter.missingIcons = append(painter.missingIcons, missingIcon{command.Text, problem})
-	}
+func (painter *atlasPainter) paintIcon(command *draw2d.Command, scale float32) {
+	character := painter.iconFor(command.Text)
 	if character == 0 {
 		return
 	}

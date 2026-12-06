@@ -81,20 +81,27 @@ type Frame struct {
 // Painter lays out overlays frame after frame, keeping the atlas and the fonts between frames.
 // It is used from one goroutine, the one that draws.
 type Painter struct {
-	listPainter
+	labelPainter
 	warned map[string]bool
 	// Warn hears of a problem once (an unknown icon name, lights a GPU cannot draw); nil = the
 	// default slog logger, which the program sets with slog.SetDefault (on the Nintendo 3DS, a line
 	// on the console).
 	Warn func(message string)
 
-	occupied     []rectangle
-	placedLabels []placedLabel // the labels on screen this frame, reused
-	shown        []*draw2d.Image
-	fittedTexts  []rune                          // the frame's pill and header texts, fitted, one after another, reused
-	headerRows   []measuredContent               // the header's lines, measured, reused
-	anchored     map[*scene.Node]bool            // the nodes PaintScene's labels follow, reused
-	anchors      map[*scene.Node]graphics.Matrix // their world transforms, reused
+	shown    []*draw2d.Image                 // the pictures the frame shows, reused
+	anchored map[*scene.Node]bool            // the nodes PaintScene's labels follow, reused
+	anchors  map[*scene.Node]graphics.Matrix // their world transforms, reused
+}
+
+// labelPainter lays out a scene's overlay through the listPainter beneath it: the labels that
+// follow their nodes, each where it does not cover another, the header's cards and the notices
+// under them. Its slices are kept between frames.
+type labelPainter struct {
+	listPainter
+	occupied     []rectangle       // the areas the frame's labels, header and notices took
+	placedLabels []placedLabel     // the labels on screen this frame, reused
+	fittedTexts  []rune            // the frame's pill and header texts, fitted, one after another, reused
+	headerRows   []measuredContent // the header's lines, measured, reused
 
 	notices []scene.VisibleNotice // the notices shown this frame, reused
 }
@@ -106,9 +113,10 @@ func NewPainter(chosen Fonts) (*Painter, error) {
 		return nil, err
 	}
 	painter := &Painter{
-		listPainter: listPainter{atlasPainter: atlasPainter{atlas: NewAtlas(), pictures: NewPictures(), fonts: loaded}},
-		warned:      map[string]bool{},
-		anchored:    map[*scene.Node]bool{}, anchors: map[*scene.Node]graphics.Matrix{},
+		labelPainter: labelPainter{listPainter: listPainter{
+			atlasPainter: atlasPainter{atlas: NewAtlas(), pictures: NewPictures(), fonts: loaded}}},
+		warned:   map[string]bool{},
+		anchored: map[*scene.Node]bool{}, anchors: map[*scene.Node]graphics.Matrix{},
 	}
 	return painter, nil
 }
@@ -305,7 +313,7 @@ type placedLabel struct {
 
 // paintLabels draws the labels nearest first, skipping any that would cover one already drawn
 // (or the header and the notices), so a crowded view stays readable.
-func (painter *Painter) paintLabels(labels []*scene.Label, anchors map[*scene.Node]graphics.Matrix, frame Frame) {
+func (painter *labelPainter) paintLabels(labels []*scene.Label, anchors map[*scene.Node]graphics.Matrix, frame Frame) {
 	placed := painter.placedLabels[:0]
 	for _, label := range labels {
 		if label == nil || label.Hidden || label.IsEmpty() {
@@ -350,7 +358,7 @@ func labelStyleFor(label *scene.Label) pillStyle {
 }
 
 // paintLabel draws a label centred over its anchor: the label pill, and the badge under it.
-func (painter *Painter) paintLabel(placed placedLabel, scale float32) {
+func (painter *labelPainter) paintLabel(placed placedLabel, scale float32) {
 	label := placed.label
 	main := painter.measurePill(pillContent{icon: label.Icon, text: label.Text, tint: label.Tint}, labelStyleFor(label), scale)
 	badge := painter.measurePill(pillContent{text: label.Badge, tint: label.Tint}, badgeStyle, scale)
@@ -378,7 +386,7 @@ func (painter *Painter) paintLabel(placed placedLabel, scale float32) {
 }
 
 // claim reserves an area of the screen, and refuses when another label or the header is there.
-func (painter *Painter) claim(area rectangle, margin int) bool {
+func (painter *labelPainter) claim(area rectangle, margin int) bool {
 	padded := area.grown(margin)
 	for _, taken := range painter.occupied {
 		if padded.overlaps(taken) {
@@ -397,7 +405,7 @@ const noticeGap = 6
 
 // paintHeader draws the header lines in a card at the top-left corner and returns the bottom of
 // what it drew (the top margin when there is no header).
-func (painter *Painter) paintHeader(lines []scene.HeaderLine, scale float32) int {
+func (painter *labelPainter) paintHeader(lines []scene.HeaderLine, scale float32) int {
 	margin := pixels(screenMargin, scale)
 	if len(lines) == 0 {
 		return margin - pixels(noticeGap, scale)
@@ -428,7 +436,7 @@ func headerStyleOf(index int) pillStyle {
 }
 
 // paintNotices draws the notices under the header, newest first, each fading as it ends.
-func (painter *Painter) paintNotices(notices []scene.VisibleNotice, top int, scale float32) {
+func (painter *labelPainter) paintNotices(notices []scene.VisibleNotice, top int, scale float32) {
 	left, gap := pixels(screenMargin, scale), pixels(noticeGap, scale)
 	for _, notice := range notices {
 		pill := painter.measurePill(pillContent{icon: notice.Icon, text: notice.Text, tint: notice.Tint}, noticeStyle, scale)
@@ -472,10 +480,10 @@ type measuredPill struct {
 
 // measureContent measures an icon and a text side by side, cutting the text with an ellipsis
 // when it is too long.
-func (painter *Painter) measureContent(content pillContent, style pillStyle, scale float32) measuredContent {
+func (painter *labelPainter) measureContent(content pillContent, style pillStyle, scale float32) measuredContent {
 	measured := measuredContent{style: style, scale: scale, tint: content.tint, textFace: style.face,
 		textSize: pixels(style.textSize, scale), iconSize: pixels(style.iconSize, scale)}
-	measured.icon = painter.iconCharacter(content.icon)
+	measured.icon = painter.iconFor(content.icon)
 	start := len(painter.fittedTexts)
 	var width float32
 	painter.fittedTexts, width = painter.fonts.fitText(painter.fittedTexts, content.text, style.face, measured.textSize, pixels(style.maximumTextWidth, scale))
@@ -493,7 +501,7 @@ func (painter *Painter) measureContent(content pillContent, style pillStyle, sca
 }
 
 // measurePill measures a pill; an empty one (no known icon, no text) has no size.
-func (painter *Painter) measurePill(content pillContent, style pillStyle, scale float32) measuredPill {
+func (painter *labelPainter) measurePill(content pillContent, style pillStyle, scale float32) measuredPill {
 	measured := painter.measureContent(content, style, scale)
 	if measured.width == 0 {
 		return measuredPill{}
@@ -540,11 +548,19 @@ func (painter *atlasPainter) findIcon(name string) (rune, iconProblem) {
 	return character, iconFound
 }
 
-// iconCharacter returns the character of an icon in the icon font, or 0 (and a warning, once)
-// for an unknown name.
-func (painter *Painter) iconCharacter(name string) rune {
+// missingIcon is an icon the frame asked for that could not be drawn, and why.
+type missingIcon struct {
+	name    string
+	problem iconProblem
+}
+
+// iconFor is the character of an icon in the icon font, or 0; an icon that cannot be drawn is
+// noted in missingIcons, for the Painter to report.
+func (painter *atlasPainter) iconFor(name string) rune {
 	character, problem := painter.findIcon(name)
-	painter.reportIcon(name, problem)
+	if problem != iconFound {
+		painter.missingIcons = append(painter.missingIcons, missingIcon{name, problem})
+	}
 	return character
 }
 
@@ -698,6 +714,9 @@ type atlasPainter struct {
 	atlas    *Atlas
 	pictures *Pictures
 	fonts    *fonts
+	// missingIcons are the icons the frame asked for that could not be drawn, for the Painter to
+	// report once the frame is laid out, reused.
+	missingIcons []missingIcon
 }
 
 // frameQuads are the quads a frame is painted with, and the frame they fall on, in pixels:
