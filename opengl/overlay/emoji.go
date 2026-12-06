@@ -22,11 +22,24 @@ type emojiFont struct {
 }
 
 // emojiSource makes an emoji's picture at a size in pixels: from the system's colour font files,
-// or drawn by a browser. It returns false when it has no picture of the character. It is only
+// or drawn by a browser. Its answer tells whether it has a picture of the character. It is only
 // called with the emojiFont's mutex held, so it needs no lock of its own.
 type emojiSource interface {
-	emoji(character rune, size int) (*emojiGlyph, bool)
+	emoji(character rune, size int) (*emojiGlyph, emojiAnswer)
 }
+
+// emojiAnswer is what an emojiSource says of a character at a size.
+type emojiAnswer uint8
+
+const (
+	// emojiMissing is no picture of the character: kept, and not asked for again.
+	emojiMissing emojiAnswer = iota
+	// emojiFound is a picture, given with it.
+	emojiFound
+	// emojiUnread is no picture for now: its font file was being written over while it was read
+	// (see readMapped), so the answer is not kept, and the character is asked for again.
+	emojiUnread
+)
 
 type emojiKey struct {
 	character rune
@@ -58,12 +71,15 @@ func (emoji *emojiFont) glyph(character rune, size int) (*emojiGlyph, bool) {
 	if glyph, made := emoji.glyphs[key]; made {
 		return glyph, glyph != nil
 	}
-	glyph, found := emoji.source.emoji(character, size)
-	if !found {
+	glyph, answer := emoji.source.emoji(character, size)
+	if answer == emojiUnread {
+		return nil, false
+	}
+	if answer != emojiFound {
 		glyph = nil
 	}
 	emoji.glyphs[key] = glyph
-	return glyph, found
+	return glyph, answer == emojiFound
 }
 
 // SystemEmojiDrawer draws a character as a colour emoji at a size in pixels, with the platform's
@@ -89,30 +105,36 @@ func UseSystemEmoji(drawer SystemEmojiDrawer) {
 // systemEmoji is the emoji the platform draws, through the drawer set with UseSystemEmoji.
 type systemEmoji struct{}
 
-func (systemEmoji) emoji(character rune, size int) (*emojiGlyph, bool) {
+func (systemEmoji) emoji(character rune, size int) (*emojiGlyph, emojiAnswer) {
 	drawer := systemDrawer.Load()
 	if drawer == nil {
-		return nil, false
+		return nil, emojiMissing
 	}
 	picture, left, top, advance, found := (*drawer)(character, size)
 	if !found || picture == nil || picture.Bounds().Empty() {
-		return nil, false
+		return nil, emojiMissing
 	}
 	bounds := picture.Bounds()
 	return &emojiGlyph{picture: draw2d.NewImage(picture), left: left, top: top, advance: advance,
-		pixelWidth: bounds.Dx(), pixelHeight: bounds.Dy()}, true
+		pixelWidth: bounds.Dx(), pixelHeight: bounds.Dy()}, emojiFound
 }
 
-// emojiSources asks each source in turn, and takes the first picture.
+// emojiSources asks each source in turn, and takes the first picture. Without one, a source that
+// could not read its font makes the answer emojiUnread: the next ask may find the picture there.
 type emojiSources []emojiSource
 
-func (sources emojiSources) emoji(character rune, size int) (*emojiGlyph, bool) {
+func (sources emojiSources) emoji(character rune, size int) (*emojiGlyph, emojiAnswer) {
+	answer := emojiMissing
 	for _, source := range sources {
-		if glyph, found := source.emoji(character, size); found {
-			return glyph, true
+		glyph, given := source.emoji(character, size)
+		if given == emojiFound {
+			return glyph, emojiFound
+		}
+		if given == emojiUnread {
+			answer = emojiUnread
 		}
 	}
-	return nil, false
+	return nil, answer
 }
 
 // emojiFirst tells whether a character is shown as a colour emoji before any font's outline of

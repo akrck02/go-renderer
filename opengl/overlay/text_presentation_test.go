@@ -33,8 +33,8 @@ func TestACharacterAskedForAsTextKeepsItsOutline(test *testing.T) {
 // picture is told from an outline by its width.
 type wideEmoji struct{}
 
-func (wideEmoji) emoji(character rune, size int) (*emojiGlyph, bool) {
-	glyph, found := (&countingEmoji{}).emoji(0x1f600, size)
+func (wideEmoji) emoji(character rune, size int) (*emojiGlyph, emojiAnswer) {
+	glyph, answer := (&countingEmoji{}).emoji(0x1f600, size)
 	glyph.advance = float32(3 * size)
-	return glyph, found
+	return glyph, answer
 }

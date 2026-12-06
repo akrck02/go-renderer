@@ -12,13 +12,13 @@ type countingEmoji struct {
 	made int
 }
 
-func (source *countingEmoji) emoji(character rune, size int) (*emojiGlyph, bool) {
+func (source *countingEmoji) emoji(character rune, size int) (*emojiGlyph, emojiAnswer) {
 	if !emojiFirst(character) {
-		return nil, false
+		return nil, emojiMissing
 	}
 	source.made++
 	picture := draw2d.NewImage(image.NewNRGBA(image.Rect(0, 0, size, size)))
-	return &emojiGlyph{picture: picture, top: float32(size), advance: float32(size), pixelWidth: size, pixelHeight: size}, true
+	return &emojiGlyph{picture: picture, top: float32(size), advance: float32(size), pixelWidth: size, pixelHeight: size}, emojiFound
 }
 
 // Making an emoji means drawing or decoding a picture: each must be made once per size, not in

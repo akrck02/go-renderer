@@ -29,7 +29,7 @@ func TestACharacterThatIsAnEmojiByDefaultIsDrawnInColour(test *testing.T) {
 // everyEmoji is a source with a picture of every character, so only colourFor decides.
 type everyEmoji struct{}
 
-func (everyEmoji) emoji(character rune, size int) (*emojiGlyph, bool) {
+func (everyEmoji) emoji(character rune, size int) (*emojiGlyph, emojiAnswer) {
 	return (&countingEmoji{}).emoji(0x1f600, size)
 }
 

@@ -1,0 +1,41 @@
+package overlay
+
+import (
+	"os"
+	"path/filepath"
+	"runtime"
+	"testing"
+)
+
+// emptiedLater writes a colour emoji font in a folder of its own and gives the emoji fonts of
+// that folder, and a function that empties the file as cp does before writing it again.
+func emptiedLater(test *testing.T) (*fontFileEmoji, func()) {
+	test.Helper()
+	if runtime.GOOS == "windows" || runtime.GOOS == "js" {
+		test.Skip("this system reads fonts whole")
+	}
+	folder := test.TempDir()
+	path := filepath.Join(folder, "NotoColorEmoji.ttf")
+	if err := os.WriteFile(path, colourTestFont(test), 0o644); err != nil {
+		test.Fatal(err)
+	}
+	empty := func() {
+		if err := os.Truncate(path, 0); err != nil {
+			test.Fatal(err)
+		}
+	}
+	return newFontFileEmoji([]string{folder}), empty
+}
+
+// The colour emoji font stays mapped as long as the program draws (q161): an emoji at a new size
+// reads it again, and a file emptied since must cost that emoji, not the program.
+func TestAnEmojiOfAFontFileEmptiedSinceIsNotDrawn(test *testing.T) {
+	files, empty := emptiedLater(test)
+	if _, answer := files.emoji(wave, 16); answer != emojiFound {
+		test.Fatal("the wave is in the font")
+	}
+	empty()
+	if _, answer := files.emoji(wave, 40); answer != emojiUnread {
+		test.Fatalf("an emoji of a file emptied on disk was answered %v, not emojiUnread: asked again", answer)
+	}
+}

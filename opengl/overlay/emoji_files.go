@@ -26,10 +26,9 @@ type fontFileEmoji struct {
 }
 
 // emoji decodes an emoji's picture from the first colour font that has it, at a size in pixels.
-func (files *fontFileEmoji) emoji(character rune, size int) (*emojiGlyph, bool) {
+func (files *fontFileEmoji) emoji(character rune, size int) (*emojiGlyph, emojiAnswer) {
 	files.find()
-	glyph := files.make(character, size)
-	return glyph, glyph != nil
+	return files.make(character, size)
 }
 
 // find reads the system's colour emoji fonts, the first time.
@@ -81,40 +80,42 @@ func emojiFilePenalty(name string) int {
 }
 
 // make decodes an emoji's PNG, once, from the first font that has it, and scales it to a size.
-// The fonts are mapped: what is read of them is read through readMapped, and an emoji whose file
-// was cut shorter on disk is not drawn.
-func (files *fontFileEmoji) make(character rune, size int) *emojiGlyph {
+// The fonts are mapped: they are read through readMapped, and an emoji whose file was cut shorter
+// on disk is not drawn, for now (emojiUnread).
+func (files *fontFileEmoji) make(character rune, size int) (*emojiGlyph, emojiAnswer) {
 	var picture colourPicture
-	found := false
-	decoded, known := files.decoded[character]
-	if !readMapped(func() { picture, found, decoded = files.decode(character, decoded, known) }) || !found || decoded == nil {
-		return nil
+	var decoded image.Image
+	if !readMapped(func() { picture, decoded = files.pictureOf(character) }) {
+		return nil, emojiUnread
 	}
-	files.decoded[character] = decoded
+	if decoded == nil {
+		return nil, emojiMissing
+	}
 	pixels := float32(size)
 	width, height := max(int(picture.width*pixels+0.5), 1), max(int(picture.height*pixels+0.5), 1)
 	scaled := image.NewNRGBA(image.Rect(0, 0, width, height))
 	scaling.CatmullRom.Scale(scaled, scaled.Bounds(), decoded, decoded.Bounds(), scaling.Src, nil)
 	return &emojiGlyph{picture: draw2d.NewImage(scaled), left: picture.left * pixels, top: picture.top * pixels,
-		advance: picture.advance * pixels, pixelWidth: width, pixelHeight: height}
+		advance: picture.advance * pixels, pixelWidth: width, pixelHeight: height}, emojiFound
 }
 
-// decode finds an emoji's picture in the first font that has it and, unless it was decoded before
-// (known), decodes its PNG; decoded is nil when it cannot be.
-func (files *fontFileEmoji) decode(character rune, decoded image.Image, known bool) (colourPicture, bool, image.Image) {
+// pictureOf is an emoji's picture in the first font that has it, and its PNG, decoded the first
+// time it is asked for; no PNG when no font has the emoji or its PNG cannot be decoded.
+func (files *fontFileEmoji) pictureOf(character rune) (colourPicture, image.Image) {
 	for _, font := range files.fonts {
 		picture, found := font.picture(character)
 		if !found {
 			continue
 		}
-		if known {
-			return picture, true, decoded
+		if decoded, known := files.decoded[character]; known {
+			return picture, decoded
 		}
 		decoded, err := picture.decode()
 		if err != nil {
-			return picture, true, nil
+			return picture, nil
 		}
-		return picture, true, decoded
+		files.decoded[character] = decoded
+		return picture, decoded
 	}
-	return colourPicture{}, false, nil
+	return colourPicture{}, nil
 }

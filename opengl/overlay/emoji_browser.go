@@ -65,7 +65,7 @@ func newBrowserEmoji() (*browserEmoji, bool) {
 
 // emoji draws a character as an emoji at a size in pixels. A character the browser draws in the
 // fill's colour is a letter, not a colour emoji: it is left to the text's fonts.
-func (browser *browserEmoji) emoji(character rune, size int) (*emojiGlyph, bool) {
+func (browser *browserEmoji) emoji(character rune, size int) (*emojiGlyph, emojiAnswer) {
 	text := string(character) + emojiPresentationText
 	browser.setFont(size)
 	measure := browser.context.Call("measureText", text)
@@ -75,15 +75,15 @@ func (browser *browserEmoji) emoji(character rune, size int) (*emojiGlyph, bool)
 	width := int(math.Ceil(left + measure.Get("actualBoundingBoxRight").Float()))
 	height := int(math.Ceil(top + measure.Get("actualBoundingBoxDescent").Float()))
 	if advance <= 0 || width <= 0 || height <= 0 {
-		return nil, false
+		return nil, emojiMissing
 	}
 	first := browser.draw(text, size, width, height, left, top, firstFill)
 	second := browser.draw(text, size, width, height, left, top, secondFill)
 	if empty(first) || !samePixels(first, second) {
-		return nil, false
+		return nil, emojiMissing
 	}
 	return &emojiGlyph{picture: draw2d.NewImage(first), left: float32(-left), top: float32(top),
-		advance: advance, pixelWidth: width, pixelHeight: height}, true
+		advance: advance, pixelWidth: width, pixelHeight: height}, emojiFound
 }
 
 // setFont sets the emoji fonts at a size in pixels; resizing the canvas forgets it.
