@@ -72,11 +72,10 @@ func TestAClickAllowsUpToItsDistanceInFractionsOfAPixel(test *testing.T) {
 }
 
 // A press that comes before the window knows where the pointer is (a window opened under a still
-// pointer, clicked to give it the focus; windowloop never asks GLFW where the pointer is) is still a
-// click when the first position, reported while the button is held, is where it was pressed.
-// Clicked measures from the cursor's zero place instead, so that report reads as a drag.
+// pointer, clicked to give it the focus) is still a click when the first position, reported while
+// the button is held, is where it was pressed: Clicked measures from that first position, not from
+// the cursor's zero place, which would read the report as a drag.
 func TestAPressBeforeAnyPositionIsMeasuredFromTheFirstOne(test *testing.T) {
-	test.Skip("hunter: SetButton records heldFrom from CursorX, CursorY even before any position is known (0, 0), so the first MoveCursor while held marks the button wandered and a still click is no click (severity 2, pre-existing in ef01f59; device path unproven)")
 	state := NewState()
 	feed := state.Feed()
 	feed.SetButton(MouseLeft, true)

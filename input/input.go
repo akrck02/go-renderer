@@ -165,8 +165,10 @@ type State struct {
 	lastPress    pressRecord
 	// heldFrom is where each mouse button went down, reach how far the pointer may wander from
 	// there and still click (ClickDistancePixels, or TapDistancePixels for a finger), and wandered
-	// whether it has gone farther, which makes the release no click
+	// whether it has gone farther, which makes the release no click; heldFromKnown is false for a
+	// press before any position was known, measured from the first one reported instead
 	heldFrom         [mouseButtonCount][2]float64
+	heldFromKnown    [mouseButtonCount]bool
 	reach            [mouseButtonCount]float64
 	wandered         [mouseButtonCount]bool
 	padLayout        PadLayout // which names the pad prints (padlayout.go)
@@ -309,6 +311,7 @@ func (feed Feed) setButton(button MouseButton, isDown bool, reach pointerReach) 
 		state.buttonsNow[button] |= pressed
 		state.clicks[button] = state.countClicks(button, reach.multiClick)
 		state.heldFrom[button], state.wandered[button] = [2]float64{state.CursorX, state.CursorY}, false
+		state.heldFromKnown[button] = state.hasCursorPosition
 		state.reach[button] = reach.click
 	}
 	if !isDown && state.buttonsHeld[button] {
@@ -330,6 +333,10 @@ func (feed Feed) cancelButton(button MouseButton) {
 // noteWandering marks the held buttons the pointer has gone too far from to be clicked.
 func (state *State) noteWandering() {
 	for button, held := range state.buttonsHeld {
+		if held && !state.heldFromKnown[button] { // pressed before the pointer was anywhere known
+			state.heldFrom[button], state.heldFromKnown[button] = [2]float64{state.CursorX, state.CursorY}, true
+			continue
+		}
 		from := state.heldFrom[button]
 		if held && (abs(state.CursorX-from[0]) > state.reach[button] || abs(state.CursorY-from[1]) > state.reach[button]) {
 			state.wandered[button] = true
