@@ -99,7 +99,12 @@ the left button, and a touch with its side button held the right one, as Android
 context menu for it. The button is chosen when the pen touches and kept until it lifts. A pen leaves
 no finger in `Touches`, so it never starts a pinch, and its hover does not go to the screen reader.
 Tried on the emulator with a pen made through `uinput`: hovering, a tap, and a tap with the side
-button; and two fingers pinching on a screen made to take a pen too.
+button; and two fingers pinching on a screen made to take a pen too. A pen and a hand can touch that
+screen together, as pointers of the same events: what a touch begins with, pen or finger, is kept
+until every pointer lifts. When the pen begins, it alone is the pointer, and lifting it lets its
+button go though a finger stays; when a finger begins, the pen is one more finger. Switching halfway
+would leave a button held, or a touch down for good. Tried there with a pen then a finger, and a
+finger then a pen.
 
 **Notifications.** `Notify(channel, id, title, text)` puts a notification in the phone's shade, as
 other applications' are, on a `Channel` the application's settings list (`MessagesChannel` is one

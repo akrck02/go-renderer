@@ -30,7 +30,6 @@ func functionBody(test *testing.T, signature string) string {
 // button go then, or the left button stays held, a drag with nothing touching, until the pen
 // comes back.
 func TestAPenLiftedWhileAFingerStaysLetsItsButtonGo(test *testing.T) {
-	test.Skip("hunter: penMotion ignores ACTION_POINTER_UP, so a pen lifted while a finger stays keeps the left button held; unproven on a device (severity 2, regression 49c6124)")
 	pen := functionBody(test, "func (reader *queueReader) penMotion(")
 	if !strings.Contains(pen, "AMOTION_EVENT_ACTION_POINTER_UP") {
 		test.Fatal("penMotion does not handle ACTION_POINTER_UP: a pen lifted while a finger stays keeps its button held")

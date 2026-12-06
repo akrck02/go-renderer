@@ -18,10 +18,14 @@ type queueReader struct {
 	pointer input.TouchPointer
 	mouse   mouseReader
 	pen     penReader
-	scale   float32   // screen pixels per layout pixel
-	env     *C.JNIEnv // the drawing thread's, to ask Android what a key types
-	touched bool      // a finger came down since the on-screen keyboard was last asked for
-	accents accentComposer
+	// penStream is whether the touch stream under way began with a pen: its route is kept until
+	// it ends, so a finger left behind when the pen lifts, or a pen left behind when the finger
+	// lifts, does not switch path halfway and leave a button held or a touch down
+	penStream bool
+	scale     float32   // screen pixels per layout pixel
+	env       *C.JNIEnv // the drawing thread's, to ask Android what a key types
+	touched   bool      // a finger came down since the on-screen keyboard was last asked for
+	accents   accentComposer
 	// swallowed is a key whose press took a waiting accent back (Backspace), so its release is not
 	// passed on either; input.KeyUnknown when none
 	swallowed input.Key
@@ -80,13 +84,16 @@ func (reader *queueReader) motion(event *C.AInputEvent) {
 		return
 	}
 	// a screen that takes a pen marks its fingers' events with SOURCE_STYLUS too: the pointer's tool
-	// tells a pen
-	if tool := C.AMotionEvent_getToolType(event, 0); tool == C.AMOTION_EVENT_TOOL_TYPE_STYLUS || tool == C.AMOTION_EVENT_TOOL_TYPE_ERASER {
-		reader.penMotion(event)
-		return
-	}
+	// tells a pen, when a stream begins; a hover belongs to no stream
 	action := C.AMotionEvent_getAction(event)
 	kind := action & C.AMOTION_EVENT_ACTION_MASK
+	if kind == C.AMOTION_EVENT_ACTION_DOWN {
+		reader.penStream = isPenTool(C.AMotionEvent_getToolType(event, 0))
+	}
+	if inTouchStream(kind) && reader.penStream || !inTouchStream(kind) && isPenTool(C.AMotionEvent_getToolType(event, 0)) {
+		reader.penMotion(event, kind)
+		return
+	}
 	index := C.size_t((action & C.AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> C.AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT)
 	finger := int64(C.AMotionEvent_getPointerId(event, index))
 	x, y := float32(C.AMotionEvent_getX(event, index)), float32(C.AMotionEvent_getY(event, index))
@@ -175,22 +182,52 @@ func (reader *queueReader) touchpadGesture(event *C.AInputEvent, kind C.int32_t)
 	}
 }
 
-// penMotion follows a stylus: where it hovers or touches, and which button its touch presses.
-func (reader *queueReader) penMotion(event *C.AInputEvent) {
-	x, y := float32(C.AMotionEvent_getX(event, 0)), float32(C.AMotionEvent_getY(event, 0))
-	buttons := int(C.AMotionEvent_getButtonState(event))
-	switch C.AMotionEvent_getAction(event) & C.AMOTION_EVENT_ACTION_MASK {
-	case C.AMOTION_EVENT_ACTION_HOVER_EXIT:
+// isPenTool tells whether a pointer's tool is a pen's: its tip or its eraser.
+func isPenTool(tool C.int32_t) bool {
+	return tool == C.AMOTION_EVENT_TOOL_TYPE_STYLUS || tool == C.AMOTION_EVENT_TOOL_TYPE_ERASER
+}
+
+// penPointer is the index of the pen among an event's pointers, and false when only fingers are
+// left (a hand resting on the screen after the pen lifted).
+func penPointer(event *C.AInputEvent) (C.size_t, bool) {
+	for each := C.size_t(0); each < C.AMotionEvent_getPointerCount(event); each++ {
+		if isPenTool(C.AMotionEvent_getToolType(event, each)) {
+			return each, true
+		}
+	}
+	return 0, false
+}
+
+// penMotion follows a stylus: where it hovers or touches, and which button its touch presses. A
+// finger on the screen with it is left out: the pen alone is the pointer.
+func (reader *queueReader) penMotion(event *C.AInputEvent, kind C.int32_t) {
+	index, found := penPointer(event)
+	if kind == C.AMOTION_EVENT_ACTION_CANCEL {
+		reader.pen.cancel(reader.state)
+		return
+	}
+	if kind == C.AMOTION_EVENT_ACTION_HOVER_EXIT {
 		reader.pen.leave(reader.state)
+		return
+	}
+	if !found {
+		return // only fingers are left on the screen: the pen lifted already
+	}
+	x, y := float32(C.AMotionEvent_getX(event, index)), float32(C.AMotionEvent_getY(event, index))
+	buttons := int(C.AMotionEvent_getButtonState(event))
+	lifted := C.size_t((C.AMotionEvent_getAction(event) & C.AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> C.AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT)
+	switch kind {
 	case C.AMOTION_EVENT_ACTION_DOWN:
 		reader.touched = true // a pen in a field asks for the on-screen keyboard again, as a finger does
 		reader.pen.follow(reader.state, x, y, reader.scale, true, buttons)
 	case C.AMOTION_EVENT_ACTION_MOVE:
 		reader.pen.follow(reader.state, x, y, reader.scale, true, buttons)
+	case C.AMOTION_EVENT_ACTION_POINTER_UP:
+		if lifted == index { // the pen lifts while a finger stays
+			reader.pen.follow(reader.state, x, y, reader.scale, false, buttons)
+		}
 	case C.AMOTION_EVENT_ACTION_HOVER_ENTER, C.AMOTION_EVENT_ACTION_HOVER_MOVE, C.AMOTION_EVENT_ACTION_UP:
 		reader.pen.follow(reader.state, x, y, reader.scale, false, buttons)
-	case C.AMOTION_EVENT_ACTION_CANCEL:
-		reader.pen.cancel(reader.state)
 	}
 }
 
