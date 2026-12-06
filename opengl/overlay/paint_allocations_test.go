@@ -50,3 +50,26 @@ func TestPaintingTheSameOverlayAgainAllocatesNothing(test *testing.T) {
 		test.Fatalf("painting the overlay again allocated %v times a frame", allocations)
 	}
 }
+
+// A scene's labels follow their nodes every frame, so painting the scene again allocates nothing,
+// and a node taken out of the scene since the last frame takes its label with it: the transforms
+// kept from frame to frame are those of this frame only.
+func TestPaintingASceneAgainAllocatesNothingAndForgetsRemovedNodes(test *testing.T) {
+	painter := newTestPainter(test)
+	boat := &scene.Node{Name: "boat"}
+	world := scene.New()
+	world.Nodes = []*scene.Node{boat}
+	world.Overlay.AddLabel(&scene.Label{Node: boat, Text: "Boat"})
+	frame := testFrame()
+	paint := func() []Quad {
+		return painter.PaintScene(world, frame.ViewProjection, frame.Width, frame.Height, frame.Scale)
+	}
+	paint()
+	if allocations := testing.AllocsPerRun(10, func() { paint() }); allocations != 0 {
+		test.Errorf("painting the scene again allocated %v times a frame", allocations)
+	}
+	world.Nodes = nil
+	if quads := paint(); len(quads) != 0 {
+		test.Errorf("the label of a node no longer in the scene drew %d quads, want none", len(quads))
+	}
+}

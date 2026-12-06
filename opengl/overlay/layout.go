@@ -93,10 +93,11 @@ type Painter struct {
 	order        []int         // the drawing's commands sorted by layer, reused every frame
 	placedLabels []placedLabel // the labels on screen this frame, reused
 	shown        []*draw2d.Image
-	runes        []rune               // a text's characters, reused: converting every text every frame is garbage
-	fittedTexts  []rune               // the frame's pill and header texts, fitted, one after another, reused
-	headerRows   []measuredContent    // the header's lines, measured, reused
-	anchored     map[*scene.Node]bool // the nodes PaintScene's labels follow, reused
+	runes        []rune                          // a text's characters, reused: converting every text every frame is garbage
+	fittedTexts  []rune                          // the frame's pill and header texts, fitted, one after another, reused
+	headerRows   []measuredContent               // the header's lines, measured, reused
+	anchored     map[*scene.Node]bool            // the nodes PaintScene's labels follow, reused
+	anchors      map[*scene.Node]graphics.Matrix // their world transforms, reused
 }
 
 // NewPainter reads the fonts (Fonts{} for the default ones) and prepares an empty atlas.
@@ -106,7 +107,7 @@ func NewPainter(chosen Fonts) (*Painter, error) {
 		return nil, err
 	}
 	return &Painter{atlas: NewAtlas(), pictures: NewPictures(), fonts: loaded, warned: map[string]bool{},
-		anchored: map[*scene.Node]bool{}}, nil
+		anchored: map[*scene.Node]bool{}, anchors: map[*scene.Node]graphics.Matrix{}}, nil
 }
 
 // SetLargestTextureSide keeps the atlas and the pictures image within side pixels a side: the
@@ -168,7 +169,23 @@ func (painter *Painter) PaintScene(world *scene.Scene, viewProjection graphics.M
 	}
 	frame := Frame{ViewProjection: viewProjection, Width: width, Height: height, Scale: scale,
 		VerticalScale: world.Environment.EffectiveVerticalScale()}
-	return painter.Paint(&world.Overlay, world.WorldTransforms(painter.anchored), frame)
+	return painter.Paint(&world.Overlay, painter.anchorsIn(world), frame)
+}
+
+// anchorsIn is the world transform of every node a label follows, in a map reused every frame,
+// as scene.WorldTransforms gives them but without making a new map: nodes hidden, or under a
+// hidden node, or no longer in the scene are missing.
+func (painter *Painter) anchorsIn(world *scene.Scene) map[*scene.Node]graphics.Matrix {
+	clear(painter.anchors)
+	if len(painter.anchored) == 0 {
+		return painter.anchors
+	}
+	world.Walk(func(node *scene.Node, transform graphics.Matrix) {
+		if painter.anchored[node] {
+			painter.anchors[node] = transform
+		}
+	})
+	return painter.anchors
 }
 
 // Snapshots lists where, in the quads Paint just gave, the backend takes and blurs a picture of the
