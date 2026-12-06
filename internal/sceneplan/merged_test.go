@@ -76,7 +76,7 @@ func TestTheWaterGridCanBeCoarser(test *testing.T) {
 	}
 }
 
-// A merged batch is cut into meshes of whole copies of LargestMergedVertices vertices at most, so
+// A merged batch is cut into meshes of whole copies of largestMergedVertices vertices at most, so
 // its indices fit in 16 bits on any device, and every copy is in one of them.
 func TestAMergedBatchIsCutIntoMeshesSixteenBitIndicesNumber(test *testing.T) {
 	const copies, verticesPerCopy = 1000, 100
@@ -89,7 +89,7 @@ func TestAMergedBatchIsCutIntoMeshesSixteenBitIndicesNumber(test *testing.T) {
 	batch := MergingStore{}.FillBatch(nil, mesh, packed).(*MergedBatch)
 	vertices, triangles := 0, 0
 	for _, merged := range batch.MergedFor(mesh, copies) {
-		if merged.VertexCount() > LargestMergedVertices || slices.Max(merged.Indices) >= LargestMergedVertices {
+		if merged.VertexCount() > largestMergedVertices || slices.Max(merged.Indices) >= largestMergedVertices {
 			test.Errorf("a merged mesh has %d vertices and index %d", merged.VertexCount(), slices.Max(merged.Indices))
 		}
 		vertices, triangles = vertices+merged.VertexCount(), triangles+len(merged.Indices)/3

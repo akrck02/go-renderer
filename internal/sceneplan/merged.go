@@ -12,26 +12,26 @@ import (
 // is thousands of calls). The meshes are made again only when the batch changes.
 type MergedBatch struct {
 	packed []float32
-	merged []*scene.Mesh // the copies, LargestMergedVertices at most in each; stale when the batch changed
+	merged []*scene.Mesh // the copies, largestMergedVertices at most in each; stale when the batch changed
 	stale  bool
 	// mesh and count are what merged was made from
 	mesh  *scene.Mesh
 	count int
 }
 
-// LargestMergedVertices is the most vertices a merged mesh holds: as many as 16-bit indices can
+// largestMergedVertices is the most vertices a merged mesh holds: as many as 16-bit indices can
 // number below 65,535, which every OpenGL ES 2 GPU reads, so a merged batch never needs splitting.
 // A single copy larger than that is still one mesh, which the backend fits as it fits any other.
-const LargestMergedVertices = math.MaxUint16
+const largestMergedVertices = math.MaxUint16
 
 // MergedFor returns the batch's first count instances of mesh as meshes of whole copies, each of
-// LargestMergedVertices vertices at most, making them when needed, and then takes the mesh's
+// largestMergedVertices vertices at most, making them when needed, and then takes the mesh's
 // Dirty mark.
 func (batch *MergedBatch) MergedFor(mesh *scene.Mesh, count int) []*scene.Mesh {
 	if len(batch.merged) > 0 && !batch.stale && batch.mesh == mesh && batch.count == count {
 		return batch.merged
 	}
-	copiesPerMesh := max(LargestMergedVertices/max(mesh.VertexCount(), 1), 1)
+	copiesPerMesh := max(largestMergedVertices/max(mesh.VertexCount(), 1), 1)
 	batch.keepMeshes((count+copiesPerMesh-1)/copiesPerMesh, mesh.Name+" (instances)")
 	for index, merged := range batch.merged {
 		first := index * copiesPerMesh
