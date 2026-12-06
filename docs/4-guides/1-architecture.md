@@ -44,6 +44,47 @@ scene, and it shows the result.
 | `viewer` | The interactive explorer behind `cmd/visor` |
 | `cmd/visor` | The viewer as a program |
 
+## 🧱 The packages, in floors
+
+Think of the packages as a building: each floor rests on the ones below and never on those above.
+A package sits one floor higher than every package of Go Renderer it imports. On the ground floor
+(0) are the packages that import none of the others: `graphics`, `input`, `failure`. You can read
+the code from the bottom up and never meet a name you have not seen yet.
+
+The floors are not chosen by taste: the imports decide them. `docs/4-guides/floors.py` reads them
+with `go list`, for every build a package has (the desktop, the browser, Android, macOS and the
+3DS), and writes the diagram below. `.` is the small program at the module's root (`main.go`).
+
+<!-- floors: written by docs/4-guides/floors.py -->
+
+```
+7  cmd/visor
+6  . · cmd/web-emoji · cmd/web-island · openxr · viewer
+5  android · browser · cmd/lamps3ds · cmd/lights3ds · cmd/triangle3ds · metal · opengl
+4  gles · nintendo3ds · windowloop
+3  frameloop · internal/sceneplan · loaders · opengl/overlay · scene/sample · software · vulkan ·
+   webgpu
+2  scene · svg · window
+1  camera · draw2d · immediate
+0  android/callmain · android/java · failure · graphics · input · internal/fitting ·
+   internal/grapheme · internal/handles · internal/shading · opengl/overlay/lucide
+```
+
+<!-- end of floors -->
+
+When a change makes a package climb, it has started to lean on something above it, and that is
+worth a second look. `architecture_test.go`, at the root, checks that this diagram still holds.
+It also checks the rules that matter most:
+
+- No backend or platform imports another. `opengl`, `metal`, `software`, `vulkan`, `webgpu`,
+  `android`, `browser` and `nintendo3ds` share what they have in common through the packages below
+  them (`gles`, `internal/sceneplan`, `opengl/overlay`), never through each other.
+- The scene and what a program fills it with (`graphics`, `scene`, `loaders`, `svg`, `draw2d`,
+  `input`, `camera`, `failure`) import no backend, platform or window: they work in a test, on
+  any device.
+- What sits in `internal/` serves the packages above it and imports none of them: only the
+  packages of the rule before and other `internal/` ones.
+
 ## The immediate-mode contract
 
 An application implements an update and a draw, and calls the renderer every frame:

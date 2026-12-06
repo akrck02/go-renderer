@@ -72,6 +72,13 @@ After changing a public name or its comment, regenerate the reference:
 python3 docs/5-reference/generate.py
 ```
 
+After adding a package, or an import between two of them, write the floors of the architecture
+guide again. `architecture_test.go`, at the root, fails until they hold:
+
+```sh
+python3 docs/4-guides/floors.py
+```
+
 ### What the CI checks
 
 `.github/workflows/test.yaml` runs on every push and pull request:
