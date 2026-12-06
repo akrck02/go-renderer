@@ -7,17 +7,14 @@ import (
 
 // Hunter q, round 129: LevelVariation.Cells (b77, fc285f3), which multiplies the sides in 64 bits.
 
-// A side of 2^32: the product of two wraps an int64 to 0 cells.
-const sideThatWraps64 = 1 << 32
+// sideThatWraps64 is 2^32 where int has 64 bits, and 2^16 where it has 32: the product of two
+// wraps an int to 0 cells. A variable, as the constant 2^32 does not compile for 32 bits.
+var sideThatWraps64 = 1 << (strconv.IntSize / 2)
 
 // Two sides of 2^32 make 2^64 cells, which an int64 holds as 0: Cells must not call such a grid
 // readable, or OffsetAt reads cells its grids of one height do not have and panics, and the GPU is
 // handed an empty texture for one of 2^64 texels.
 func TestAGridWhoseCellsWrap64BitsIsNotReadable(test *testing.T) {
-	test.Skip("hunter: Cells multiplies the sides in int64, which two sides of 2^32 wrap to 0 cells, so the grid reads as readable and OffsetAt panics (severity 1, pre-existing)")
-	if strconv.IntSize != 64 {
-		test.Skip("a side of 2^32 needs a 64-bit int")
-	}
 	variation := &LevelVariation{MaximumX: 10, MaximumZ: 10, Columns: sideThatWraps64, Rows: sideThatWraps64,
 		InPhase: []float32{1}, InQuadrature: []float32{1}}
 	if cells, readable := variation.Cells(); readable {

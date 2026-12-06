@@ -30,15 +30,13 @@ func (variation *LevelVariation) OffsetAt(x, z float32) float32 {
 // a side is not positive, or either grid holds fewer heights than that. A variation that cannot be
 // read leaves the water flat, here and on the GPU.
 func (variation *LevelVariation) Cells() (int, bool) {
-	if variation.Columns <= 0 || variation.Rows <= 0 {
+	heights := min(len(variation.InPhase), len(variation.InQuadrature))
+	// each side against the heights before their product, by division: a product of two large
+	// sides wraps any int, 32-bit or 64-bit, to a few cells the grids seem to hold
+	if variation.Columns <= 0 || variation.Rows <= 0 || variation.Columns > heights || variation.Rows > heights/variation.Columns {
 		return 0, false
 	}
-	// in 64 bits: two sides past 65,536 wrap a 32-bit int to a few cells the grids hold
-	cells := int64(variation.Columns) * int64(variation.Rows)
-	if cells > int64(len(variation.InPhase)) || cells > int64(len(variation.InQuadrature)) {
-		return 0, false
-	}
-	return int(cells), true
+	return variation.Columns * variation.Rows, true
 }
 
 // sample interpolates a grid bilinearly at a point, clamped to the area.
