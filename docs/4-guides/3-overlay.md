@@ -171,7 +171,10 @@ pictograph, transport) is drawn as a picture before any outline of it; another c
 it is followed by `U+FE0F` (❤️) or when no font has an outline of it. The variation selectors,
 the zero width joiner, the soft hyphen (a line never breaks, so it never shows) and the tag
 characters are not drawn; sequences joined by them (a family, a skin tone, England's flag after the
-black flag) show as their parts, as the font's ligatures are not read. Only files named as fonts (`.ttf`, `.otf`, `.ttc`,
+black flag) show as their parts, as the font's ligatures are not read. Neither are control
+characters, a byte order mark, or the marks that steer breaking and direction (`U+200B`, `U+200E`,
+`U+202E`…), left in a text from a file or a terminal; a tab or a line break inside a line is drawn
+as a space, as a canvas draws it, since a line of the overlay never breaks. Only files named as fonts (`.ttf`, `.otf`, `.ttc`,
 `.otc`) are read, and they are tried in turn, the one for flags alone last.
 
 Some systems draw their emoji from vector outlines (COLRv1), which are not read here. Android 13 and

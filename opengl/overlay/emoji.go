@@ -137,18 +137,48 @@ func askedAsEmoji(text []rune, index int) bool {
 }
 
 // invisible characters steer how emoji and scripts join (a variation selector asking for the
-// emoji picture, a zero width joiner, the tags that name a region after a black flag) or where a
-// line may break (a soft hyphen), and are not drawn themselves.
+// emoji picture, a zero width joiner, the tags that name a region after a black flag), where a
+// line may break (a soft hyphen, a zero width space) or which way text runs (the marks and
+// embeddings of right-to-left text), or are control characters and a byte order mark left in a
+// text: none is drawn, as in a browser. The line breaks and tabs among the controls are drawn as
+// a space instead (asSpace).
 func invisible(character rune) bool {
 	if character < firstVariationSelector {
-		return character == softHyphen // a line of the overlay never breaks, so it never shows
+		// a line of the overlay never breaks, so a soft hyphen never shows
+		return character == softHyphen || isControl(character)
 	}
-	return character == zeroWidthJoiner || isTag(character) || unicode.Is(unicode.Variation_Selector, character)
+	return character == zeroWidthJoiner || isTag(character) || unicode.Is(unicode.Variation_Selector, character) ||
+		isLayoutFormat(character)
+}
+
+// isControl tells whether a character is one of Unicode's control characters (C0, DEL and C1),
+// which a font draws as a box or not at all.
+func isControl(character rune) bool {
+	return character < ' ' || '\x7f' <= character && character < '\u00a0'
+}
+
+// isLayoutFormat tells whether a character is one of the invisible marks that steer breaking and
+// direction: the zero width space, non-joiner and joiner, the left-to-right and right-to-left marks
+// and embeddings, the word joiner and isolates, and the byte order mark.
+func isLayoutFormat(character rune) bool {
+	return '\u200b' <= character && character <= '\u200f' || '\u202a' <= character && character <= '\u202e' ||
+		'\u2060' <= character && character <= '\u206f' || character == '\ufeff'
+}
+
+// asSpace is a character drawn as a space: a tab, a line break or a page break, which a line of
+// the overlay does not act on, is a space between the words on either side, as a canvas's
+// fillText draws it.
+func asSpace(character rune) rune {
+	switch character {
+	case '\t', '\n', '\v', '\f', '\r', '\u0085', '\u2028', '\u2029':
+		return ' '
+	}
+	return character
 }
 
 // firstVariationSelector is the lowest code point of a variation selector (U+180B, Mongolian's
-// first); the zero width joiner comes after it. Every character before it but the soft hyphen is
-// visible, and is told without searching Unicode's tables.
+// first); the zero width joiner comes after it. Every character before it but the soft hyphen and
+// the control characters is visible, and is told without searching Unicode's tables.
 const firstVariationSelector = 0x180B
 
 // softHyphen marks where a word may be broken with a hyphen; it shows only at such a break.

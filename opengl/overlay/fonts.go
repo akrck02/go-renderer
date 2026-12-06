@@ -263,7 +263,7 @@ type lineCharacter struct {
 // characterAt is what text[index] draws after the letter previous (noLetter for none). Measuring
 // and drawing both walk a line with it, so a line is as wide as it is drawn.
 func (loaded *fonts) characterAt(text []rune, index int, name faceName, size int, previous rune) lineCharacter {
-	character := text[index]
+	character := asSpace(text[index])
 	if invisible(character) {
 		return lineCharacter{}
 	}
