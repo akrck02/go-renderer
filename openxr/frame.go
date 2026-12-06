@@ -73,3 +73,30 @@ func poseFrom(orientation [4]float32, position [3]float32) graphics.Pose {
 func fieldFrom(left, right, up, down float32) graphics.FieldOfView {
 	return graphics.FieldOfView{LeftRadians: left, RightRadians: right, UpRadians: up, DownRadians: down}
 }
+
+// frameStage is how far the session's frame has gone: one value, so a frame cannot be drawn
+// without having begun.
+type frameStage uint8
+
+const (
+	noFrame    frameStage = iota // between an EndFrame and the next BeginFrame that begins one
+	frameBegun                   // begun; nothing may be drawn yet, or at all (ShouldRender false)
+	frameDrawn                   // begun, with its eyes' images taken: the panels' can be taken too
+)
+
+// begin marks a frame begun, its eyes not yet taken.
+func (stage *frameStage) begin() { *stage = frameBegun }
+
+// draw marks the frame's eyes taken: it is drawn, and its panels may be drawn too.
+func (stage *frameStage) draw() { *stage = frameDrawn }
+
+// end ends the frame, and tells whether one was begun: a frame BeginFrame did not begin is no frame
+// to give back.
+func (stage *frameStage) end() bool {
+	begun := *stage != noFrame
+	*stage = noFrame
+	return begun
+}
+
+// panelsDrawable tells whether a panel's image may be taken now: only in a frame whose eyes were.
+func (stage frameStage) panelsDrawable() bool { return stage == frameDrawn }

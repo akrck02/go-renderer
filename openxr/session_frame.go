@@ -36,7 +36,7 @@ func (session *Session) BeginFrame() (Frame, error) {
 	if err := session.frameCheck("xrBeginFrame", C.xr_begin_frame(session.program)); err != nil {
 		return emptyFrame(0), err
 	}
-	session.stage = frameBegun
+	session.stage.begin()
 	frame := emptyFrame(int64(displayTime))
 	if err := session.prepare(&frame, shouldRender != 0); err != nil {
 		session.EndFrame(emptyFrame(frame.DisplayTime)) // a begun frame must end, here with nothing
@@ -86,7 +86,7 @@ func (session *Session) prepareEyes(frame *Frame) error {
 		frame.Eyes[index] = session.eye(index, framebuffers[index])
 	}
 	frame.ShouldRender = true
-	session.stage = frameDrawn
+	session.stage.draw()
 	return nil
 }
 
@@ -107,10 +107,9 @@ func (session *Session) eye(index int, framebuffer C.GLuint) Eye {
 // EndFrame gives the eyes' images back and ends the frame, showing them as a projection layer when
 // the frame was to be drawn. A frame BeginFrame did not begin is ignored.
 func (session *Session) EndFrame(frame Frame) error {
-	if session.stage == noFrame {
+	if !session.stage.end() {
 		return nil
 	}
-	session.stage = noFrame
 	render := C.int(0)
 	if frame.ShouldRender {
 		render = 1

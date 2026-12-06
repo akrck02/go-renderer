@@ -39,7 +39,7 @@ func (session *Session) NewPanel(width, height int) (*Panel, error) {
 
 // acquirePanel takes the frame's image of a panel, while the frame is drawn.
 func (session *Session) acquirePanel(index C.int) (gles.Framebuffer, error) {
-	if session.stage != frameDrawn {
+	if !session.stage.panelsDrawable() {
 		return 0, PanelNotDrawable
 	}
 	var framebuffer C.GLuint
@@ -53,14 +53,11 @@ func (session *Session) acquirePanel(index C.int) (gles.Framebuffer, error) {
 // order they were made, the last made over the others.
 func (session *Session) fillQuads() int {
 	count := 0
-	for index, panel := range session.panels {
-		if !panel.shows() {
-			continue
-		}
+	eachShown(session.panels, func(index int, panel *Panel) {
 		session.quads[count] = C.xr_quad{panel: C.int(index), pose: cPose(panel.Pose),
 			width: C.float(panel.WidthMetres), height: C.float(panel.HeightMetres)}
 		count++
-	}
+	})
 	return count
 }
 

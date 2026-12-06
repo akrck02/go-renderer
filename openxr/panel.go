@@ -64,3 +64,13 @@ func (panel *Panel) Target() (gles.Framebuffer, error) {
 func (panel *Panel) shows() bool {
 	return panel.Shown && panel.WidthMetres > 0 && panel.HeightMetres > 0
 }
+
+// eachShown calls show with each panel that goes in the frame given back, and its index among
+// panels, in the order they were made: the last made goes over the others.
+func eachShown(panels []*Panel, show func(index int, panel *Panel)) {
+	for index, panel := range panels {
+		if panel.shows() {
+			show(index, panel)
+		}
+	}
+}
