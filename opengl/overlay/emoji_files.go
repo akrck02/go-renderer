@@ -22,9 +22,17 @@ func newFontFileEmoji(folders []string) *fontFileEmoji {
 // is drawn.
 type fontFileEmoji struct {
 	folders  []string
-	files    []emojiFile // every colour font file found, the plainest first
-	decoded  map[rune]image.Image
+	files    []emojiFile                // every colour font file found, the plainest first
+	decoded  map[decodedKey]image.Image // each font's pictures decoded, by the font and character
 	searched bool
+}
+
+// decodedKey names an emoji's picture decoded from one font: the first font with the emoji can
+// change (a file read once cp has written it whole comes before the one for flags), and a picture
+// is only drawn with its own font's metrics.
+type decodedKey struct {
+	font      *colourfont.Font
+	character rune
 }
 
 // emojiFile is a colour emoji font file, and its font once it could be read. One that could not
@@ -47,7 +55,7 @@ func (files *fontFileEmoji) emoji(character rune, size int) (*emojiGlyph, emojiA
 // here; they keep the pictures too, in NotoColorEmojiLegacy, for programs like this one.
 func (files *fontFileEmoji) find() {
 	if !files.searched {
-		files.searched, files.decoded = true, map[rune]image.Image{}
+		files.searched, files.decoded = true, map[decodedKey]image.Image{}
 		for _, path := range colourEmojiFiles(files.folders) {
 			files.files = append(files.files, emojiFile{path: path})
 		}
@@ -144,14 +152,15 @@ func (files *fontFileEmoji) pictureOf(character rune) (colourfont.Picture, image
 		if !found {
 			continue
 		}
-		if decoded, known := files.decoded[character]; known {
+		key := decodedKey{file.font, character}
+		if decoded, known := files.decoded[key]; known {
 			return picture, decoded
 		}
 		decoded, err := picture.Decode()
 		if err != nil {
 			return picture, nil
 		}
-		files.decoded[character] = decoded
+		files.decoded[key] = decoded
 		return picture, decoded
 	}
 	return colourfont.Picture{}, nil

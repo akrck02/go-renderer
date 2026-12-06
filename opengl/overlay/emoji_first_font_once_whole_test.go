@@ -36,7 +36,6 @@ func solidPNG(test *testing.T, colour color.NRGBA) []byte {
 // font; once the whole set is read, a flag asked for at a new size comes from it, picture and
 // metrics together, not the whole set's metrics around the flags font's picture decoded before.
 func TestAnEmojiAtANewSizeComesWhollyFromTheFirstFontOnceItIsRead(test *testing.T) {
-	test.Skip("hunter: fontFileEmoji keeps decoded PNGs by character alone, so once the whole emoji font is read after being half written, a flag at a new size takes its metrics from the whole font and its picture from the flags font decoded before (severity 2, regression c3b2028)")
 	red, darkRed := color.NRGBA{255, 0, 0, 255}, color.NRGBA{128, 0, 0, 255}
 	whole := colourfonttest.Font(flagLetter) // its picture is red
 	flags := bytes.Replace(whole, solidPNG(test, red), solidPNG(test, darkRed), 1)
