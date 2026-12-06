@@ -187,6 +187,10 @@ The visor prints these after `cannot load scene:`, and exits with code 2.
 
 - **`loaders.file-not-read`:** the scene, or a buffer or picture it names beside it, could not be
   opened: a wrong path, or a `.gltf` moved without its `.bin`. Check the path the message gives.
+- **`loaders.not-a-file`:** the path names a folder, a device (`/dev/zero`), a pipe or a socket,
+  not a file. A device or a pipe could be read forever, so the loader does not open it.
+- **`loaders.file-too-large`:** a file is over 2 GiB, more than the loader reads whole. No real
+  scene is that big; check that the path names the file you meant.
 - **`loaders.invalid-gltf`:** the file is not glTF 2.0, or breaks one of its rules (a chunk cut
   short, an index past the vertices, a node in a loop); the message says which. Export it again,
   as a binary `.glb`. The rules are listed in [glTF extras](4-guides/4-gltf-extras.md).

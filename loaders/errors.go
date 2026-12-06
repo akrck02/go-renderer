@@ -7,6 +7,12 @@ import "github.com/akrck02/go-renderer/failure"
 var (
 	// FileNotRead is a scene, buffer or image file that could not be opened or read.
 	FileNotRead = failure.Define("loaders.file-not-read", "a file of the scene could not be read")
+	// NotAFile is a scene, buffer or image path that names no regular file: a device such as
+	// /dev/zero, which never ends, a pipe or a folder.
+	NotAFile = failure.Define("loaders.not-a-file", "a path of the scene names a device, a pipe or a folder, not a file")
+	// FileTooLarge is a scene, buffer or image file larger than the loader reads: 2 GiB less a byte,
+	// the longest a 32-bit program holds.
+	FileTooLarge = failure.Define("loaders.file-too-large", "a file of the scene is larger than the loader reads")
 	// InvalidGLTF is a file that is not glTF 2.0, or breaks its rules (a chunk cut short, an
 	// accessor past its buffer view, a node with two parents or in a loop, an index past the
 	// vertices, a sky cube without six faces). docs/4-guides/4-gltf-extras.md lists them.

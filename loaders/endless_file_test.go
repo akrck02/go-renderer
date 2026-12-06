@@ -54,7 +54,6 @@ func loadInChild(test *testing.T, path string) (string, error) {
 // names one, is refused with a code. os.ReadFile reads it until memory runs out: the visor given
 // /dev/zero dies with "fatal error: out of memory", or takes the machine's memory first.
 func TestAFileThatNeverEndsIsRefusedWithoutEatingMemory(test *testing.T) {
-	test.Skip("hunter: readGLTFFile and uriContent read with os.ReadFile and no limit, so /dev/zero as the scene, or as a .gltf's buffer, reads until the process dies of out of memory (visor: fatal error, exit 2, no code) (severity 3, pre-existing)")
 	if _, err := os.Stat("/dev/zero"); err != nil {
 		test.Skip("no /dev/zero here")
 	}

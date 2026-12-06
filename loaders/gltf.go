@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -196,9 +195,9 @@ func ReadScene(reader io.Reader) (*scene.Scene, error) {
 }
 
 func readGLTFFile(path string) (*gltfFile, error) {
-	content, err := os.ReadFile(path)
+	content, err := readWholeFile(path, path)
 	if err != nil {
-		return nil, failure.Wrap(FileNotRead, path, err)
+		return nil, err
 	}
 	file := &gltfFile{directory: filepath.Dir(path), memory: memoryAllowance{fileBytes: int64(len(content))}} // "." for a bare file name, never ""
 	if isGLBContainer(content) {

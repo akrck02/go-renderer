@@ -1,9 +1,9 @@
 package loaders
 
 import (
+	"bytes"
 	"image"
 	"math"
-	"os"
 	"path/filepath"
 	"strconv"
 
@@ -169,12 +169,11 @@ func (file *gltfFile) readImage(name string) (image.Image, error) {
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(file.directory, name)
 	}
-	reader, err := os.Open(path)
+	content, err := readWholeFile(path, "sky image "+path)
 	if err != nil {
-		return nil, failure.Wrap(FileNotRead, "sky image "+path, err)
+		return nil, err
 	}
-	defer reader.Close()
-	decoded, err := draw2d.DecodePicture(reader)
+	decoded, err := draw2d.DecodePicture(bytes.NewReader(content))
 	if err != nil {
 		return nil, failure.Wrap(ImageNotDecoded, "sky image "+name, err)
 	}

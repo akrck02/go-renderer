@@ -3,7 +3,6 @@ package loaders
 import (
 	"encoding/base64"
 	"net/url"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -38,11 +37,7 @@ func (file *gltfFile) uriContent(uri, what string) ([]byte, error) {
 	if err != nil {
 		return nil, failure.Wrap(InvalidGLTF, what+": a URI that is not percent-encoded ("+uri+")", err)
 	}
-	content, err := os.ReadFile(filepath.Join(file.directory, filepath.FromSlash(name)))
-	if err != nil {
-		return nil, failure.Wrap(FileNotRead, what+" ("+uri+")", err)
-	}
-	return content, nil
+	return readWholeFile(filepath.Join(file.directory, filepath.FromSlash(name)), what+" ("+uri+")")
 }
 
 // gltfSparseDefinition is an accessor's sparse substitutions: count of its elements, each named
