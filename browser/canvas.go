@@ -338,10 +338,21 @@ func (canvas *Canvas) watchDensity() {
 	})
 }
 
+// screenDensity is the page's devicePixelRatio: device pixels per CSS pixel. One that is not a
+// finite positive number (a browser or a test that sets it so) counts as 1: multiplied as it is,
+// 0 or NaN made the buffer 0 wide, and Inf made it 9.2e18 wide.
+func screenDensity() float64 {
+	density := js.Global().Get("devicePixelRatio").Float()
+	if !(density > 0) || math.IsInf(density, 1) {
+		return 1
+	}
+	return density
+}
+
 // updateSize sets the canvas's buffer to its size on screen in device pixels and tells the input:
 // the cursor is in CSS pixels (the window size), the frame in device pixels (the framebuffer).
 func (canvas *Canvas) updateSize() {
-	density := js.Global().Get("devicePixelRatio").Float()
+	density := screenDensity()
 	width := canvas.element.Get("clientWidth").Int()
 	height := canvas.element.Get("clientHeight").Int()
 	framebufferWidth := int(math.Round(float64(width) * density))

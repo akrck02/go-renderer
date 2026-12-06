@@ -17,7 +17,6 @@ import (
 // NaN makes a buffer of no pixels, so nothing is ever drawn, and infinity asks for one of the
 // largest int64 pixels wide.
 func TestADensityThatIsNoNumberLeavesTheBufferARealSize(test *testing.T) {
-	test.Skip("hunter: updateSize multiplies the CSS size by devicePixelRatio as is: at 0 or NaN the buffer and FramebufferWidth are 0, and at Inf both are 9223372036854775807 (severity 1, pre-existing)")
 	for _, density := range []float64{0, math.NaN(), math.Inf(1)} {
 		element := fakePage(test)
 		canvas, state := &Canvas{element: element, changed: func() {}}, input.NewState()
