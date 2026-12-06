@@ -12,7 +12,6 @@ import (
 // left is still down; letting go of one leaves the other held, so KeyShift must stay down, or a
 // game that runs with Shift stops running while its player still holds it.
 func TestLettingGoOfOneShiftKeepsTheOtherHeld(test *testing.T) {
-	test.Skip("hunter: letting go of one Shift (or Control, or Alt) lets go of KeyShift while the other is still held (severity 2, pre-existing)")
 	canvas, state := keyboardCanvas(test)
 	canvas.keyPressed(keyEvent("ShiftLeft", "Shift", false, false, false))
 	canvas.keyPressed(keyEvent("ShiftRight", "Shift", false, false, false))

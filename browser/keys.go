@@ -47,9 +47,12 @@ func init() {
 var keysByCharacter = map[string]input.Key{"+": input.KeyPlus, "=": input.KeyPlus, "-": input.KeyMinus}
 
 // keyOf is the input key a key event stands for: by the character it writes (KeyboardEvent.key)
-// when that is one of keysByCharacter, or else by its place (KeyboardEvent.code).
-func keyOf(code, key string) (input.Key, bool) {
-	if mapped, found := keysByCharacter[key]; found {
+// when that is one of keysByCharacter, or else by its place (KeyboardEvent.code). With Shift held
+// the character is the shifted one ("=" for Shift+0 on a Spanish or German layout), and the
+// desktop reads a key by its unshifted one (glfw.GetKeyName), so a shifted key is read by place:
+// the canvas remembers what a place wrote without Shift (Canvas.readKey).
+func keyOf(code, key string, shifted bool) (input.Key, bool) {
+	if mapped, found := keysByCharacter[key]; found && !shifted {
 		return mapped, true
 	}
 	mapped, known := keysFromCodes[code]

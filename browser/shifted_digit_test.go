@@ -13,7 +13,6 @@ import (
 // Shift (glfw.GetKeyName), so there Shift+0 is Key0; the page must agree, or a camera zooms in on
 // the page each time someone types "=" or picks slot 0 with Shift held.
 func TestShiftAndZeroOnASpanishKeyboardHoldZeroNotPlus(test *testing.T) {
-	test.Skip("hunter: on a Spanish or German keyboard Shift+0 (\"=\") holds KeyPlus, not Key0 as on the desktop (severity 2, regression 7e38517)")
 	canvas, state := keyboardCanvas(test)
 	canvas.keyPressed(keyEvent("ShiftLeft", "Shift", false, false, false))
 	canvas.keyPressed(keyEvent("Digit0", "=", false, false, false))

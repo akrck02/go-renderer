@@ -32,6 +32,9 @@ type Canvas struct {
 	// heldKeys are the keys held, by KeyboardEvent.code: what each was read as when pressed, so
 	// its release lets go of the same key whatever it prints by then.
 	heldKeys map[string]heldKey
+	// readByCharacter are the places last read by the character they write without Shift
+	// (keysByCharacter), as the desktop reads them whether Shift is held or not.
+	readByCharacter map[string]input.Key
 	// changed is called after every event, so the loop can schedule a frame.
 	changed func()
 }
@@ -219,7 +222,7 @@ func (canvas *Canvas) keyPressed(event js.Value) {
 	canvas.applyCursorLock(true)
 	shortcut := isShortcut(event.Get("ctrlKey").Bool(), event.Get("altKey").Bool(), event.Get("metaKey").Bool())
 	code := event.Get("code").String()
-	if key, known := keyOf(code, event.Get("key").String()); known {
+	if key, known := canvas.readKey(code, event.Get("key").String(), event.Get("shiftKey").Truthy()); known {
 		if event.Get("repeat").Bool() {
 			canvas.state.Feed().RepeatKey(key)
 		} else {
@@ -263,6 +266,34 @@ func (canvas *Canvas) keyReleased(event js.Value) {
 	}
 }
 
+// readKey is the input key a press stands for (keyOf), Shift held either by the event's word or
+// by a Shift key the canvas holds. A place read by its character without Shift is read so with
+// Shift too, as on the desktop: the Spanish + key stays KeyPlus when Shift makes it write "*".
+func (canvas *Canvas) readKey(code, key string, shiftKey bool) (input.Key, bool) {
+	shifted := shiftKey || canvas.holds(input.KeyShift)
+	if remembered, found := canvas.readByCharacter[code]; found && shifted {
+		return remembered, true
+	}
+	mapped, known := keyOf(code, key, shifted)
+	if _, byCharacter := keysByCharacter[key]; known && byCharacter && !shifted {
+		if canvas.readByCharacter == nil {
+			canvas.readByCharacter = map[string]input.Key{}
+		}
+		canvas.readByCharacter[code] = mapped
+	}
+	return mapped, known
+}
+
+// holds tells whether some key the canvas holds was read as this input key.
+func (canvas *Canvas) holds(key input.Key) bool {
+	for _, held := range canvas.heldKeys {
+		if held.key == key {
+			return true
+		}
+	}
+	return false
+}
+
 // heldKey is a key held: the input key it was read as, and whether Command was held as it was pressed.
 type heldKey struct {
 	key           input.Key
@@ -284,6 +315,9 @@ func (canvas *Canvas) releaseKey(code string) {
 		return
 	}
 	delete(canvas.heldKeys, code)
+	if canvas.holds(held.key) {
+		return // another place stands for the same key (the other Shift) and is still down
+	}
 	canvas.state.Feed().SetKey(held.key, false)
 }
 
