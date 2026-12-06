@@ -13,6 +13,23 @@ geometry or instances later and mark them, so that every renderer takes the new
 state: changes.go states that contract (which marks there are, who sets and who
 takes them), and Scene.UntakenMarks lists what a frame left.
 
+Where each part is declared:
+  - scene.go: the Scene, its tree of Nodes with their Instances, point lights
+    and bounds
+  - walk.go: walking the tree in order, without allocating
+  - mesh.go and detail.go: a Mesh, its Material and normals, and its simpler
+    versions
+  - texture.go: pictures a material lays over its surfaces
+  - builtin_textures.go, builtin_patterns.go and builtin_lattices.go: the
+    textures the package draws itself, the patterns they show and the lattices
+    those are made of
+  - environment.go, sky.go, daylight.go and level_variation.go: the water,
+    fog, snow and wind, the sky over a day, the light at the sun's height,
+    and the water's changing level
+  - ground.go and ground_placed.go: the walkable ground's height at a point
+  - overlay.go: the labels, header and notices drawn over the view
+  - changes.go: the change marks' contract
+
 ### Functions
 
 | Function | |
