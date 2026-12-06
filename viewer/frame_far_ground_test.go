@@ -32,10 +32,10 @@ func TestFramingFarFiniteGroundKeepsTheCamerasFinite(test *testing.T) {
 	app.Input.WindowWidth, app.Input.WindowHeight = 800, 400
 	step(test, session, app)
 	step(test, session, app)
-	for _, coordinate := range append(session.orbit.Target[:], app.Camera.Position[:]...) {
+	for _, coordinate := range append(session.cameras.orbit.Target[:], app.Camera.Position[:]...) {
 		if math.IsNaN(float64(coordinate)) || math.IsInf(float64(coordinate), 0) {
 			test.Fatalf("after framing a far spot the orbit aims at %v and the camera is at %v",
-				session.orbit.Target, app.Camera.Position)
+				session.cameras.orbit.Target, app.Camera.Position)
 		}
 	}
 }

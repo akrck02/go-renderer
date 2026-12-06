@@ -34,17 +34,11 @@ type viewer struct {
 	renderer       sceneDrawer
 	makeRenderer   func() (sceneDrawer, error) // set by the backend the session runs on
 	fonts          overlay.Fonts               // what the overlay's text is drawn with
-	orbit          *camera.Orbit
-	walk           *camera.Walk
-	walking        bool
-	mapView        *camera.Map
-	onMap          bool // showing the map (top or isometric view) instead of the orbit
+	cameras        cameraModes
 	fog            fogControl
 	sceneSize      float32
-	walkLimits     [2]float32 // slowest and fastest walking speed [ and ] reach
 	sun            sunControl
 	started        time.Time
-	savedScale     float32 // vertical exaggeration to restore when leaving walk mode
 	shadowsEnabled bool
 	benchmark      *benchmark
 	update         UpdateFunc
@@ -119,18 +113,18 @@ func (session *viewer) configure(options Options) {
 // start places the view where options say it starts.
 func (session *viewer) start(options Start) {
 	if options.LookAt != nil {
-		session.orbit.Target[0], session.orbit.Target[2] = options.LookAt[0], options.LookAt[1]
+		session.cameras.orbit.Target[0], session.cameras.orbit.Target[2] = options.LookAt[0], options.LookAt[1]
 	}
-	session.mapView.Target = session.orbit.Target
+	session.cameras.mapView.Target = session.cameras.orbit.Target
 	if options.Walking {
-		session.toggleWalking()
-		session.placeWalker(options)
+		session.cameras.toggleWalking(&session.world.Environment)
+		session.cameras.placeWalker(options)
 	}
 	if options.Map || options.Isometric {
 		session.enterMap(options.Isometric)
-		session.mapView.Span *= zoomOrOne(options.Zoom)
+		session.cameras.mapView.Span *= zoomOrOne(options.Zoom)
 	}
-	session.orbit.Distance *= zoomOrOne(options.Zoom)
+	session.cameras.orbit.Distance *= zoomOrOne(options.Zoom)
 	session.sun.place(&session.world.Environment, options.SunAzimuthDegrees, options.SunElevationDegrees)
 	if options.Night {
 		session.sun.toggleNight(&session.world.Environment)
@@ -197,40 +191,8 @@ func newViewer(world *scene.Scene) *viewer {
 	}
 	session := &viewer{world: world, sceneSize: size, started: time.Now(), fixedTime: math.NaN(),
 		fog: newFogControl(&world.Environment), sun: newSunControl(&world.Environment)}
-	session.orbit = newOrbitFor(world, center, size)
-	session.walk = newWalkFor(world, center, size)
-	session.walkLimits = walkingSpeedLimits(size, session.walk.Speed)
-	session.mapView = newMapFor(world, center, size)
+	session.cameras = newCameraModes(world, center, size)
 	return session
-}
-
-func newOrbitFor(world *scene.Scene, center graphics.Vector, size float32) *camera.Orbit {
-	orbit := camera.NewOrbit(center, size*1.1)
-	orbit.MaximumDistance = float64(size) * 3
-	orbit.Ground = world.GroundHeight
-	return orbit
-}
-
-func newMapFor(world *scene.Scene, center graphics.Vector, size float32) *camera.Map {
-	view := camera.NewMap(center, size*1.05)
-	view.Ground = world.GroundHeight
-	return view
-}
-
-func newWalkFor(world *scene.Scene, center graphics.Vector, size float32) *camera.Walk {
-	walk := camera.NewWalk(center[0], center[2], size*0.00004, size*0.00075)
-	walk.Ground = world.GroundHeight
-	walk.Blocked = func(x, z float32) bool { return isUnderWater(world, x, z) }
-	return walk
-}
-
-// isUnderWater reports whether a point has no ground or lies below the water level.
-func isUnderWater(world *scene.Scene, x, z float32) bool {
-	height, found := world.GroundHeight(x, z)
-	if !found {
-		return true
-	}
-	return world.Environment.Water != nil && height <= world.Environment.Water.LevelAt(x, z)
 }
 
 func (session *viewer) configureFrustum(view *camera.Lens) {
@@ -256,8 +218,8 @@ func (session *viewer) advance(app *window.Application, seconds float64) error {
 	state := &unclaimed
 	session.world.Overlay.Advance(seconds)
 	session.handleShortcuts(state, seconds)
-	session.syncVerticalScale()
-	session.moveCamera(app, state, seconds)
+	session.cameras.followVerticalScale(session.world.Environment.EffectiveVerticalScale())
+	session.cameras.move(&app.Camera, state, seconds)
 	if session.stillChanging(app, before) {
 		app.Input.RequestFrame(0)
 	}
@@ -302,28 +264,11 @@ func (session *viewer) unchanged(app *window.Application) bool {
 	return false
 }
 
-// moveCamera lets the camera of the current mode follow the input.
-func (session *viewer) moveCamera(app *window.Application, state *input.State, seconds float64) {
-	if session.onMap {
-		session.mapView.Update(state, seconds, &app.Camera)
-		return
-	}
-	app.Camera.OrthographicHeight = 0
-	app.Camera.Far = session.sceneSize * 12
-	if session.walking {
-		session.walk.Update(state, seconds, &app.Camera)
-		app.Camera.Near = session.walk.EyeHeight * 0.1
-	} else {
-		session.orbit.Update(state, seconds, &app.Camera)
-		app.Camera.Near = float32(math.Max(float64(session.sceneSize)*0.00002, session.orbit.Distance*0.002))
-	}
-}
-
 func (session *viewer) handleShortcuts(state *input.State, seconds float64) {
 	environment := &session.world.Environment
 	if state.Pressed(input.KeyTab) {
 		session.leaveMap()
-		session.toggleWalking()
+		session.cameras.toggleWalking(&session.world.Environment)
 	}
 	if state.Pressed(input.KeyM) {
 		session.switchMapView()
@@ -342,35 +287,17 @@ func (session *viewer) handleShortcuts(state *input.State, seconds float64) {
 	session.adjustVerticalScale(state, seconds)
 }
 
-// toggleWalking switches between the orbit camera and walking; walking uses true heights.
-func (session *viewer) toggleWalking() {
-	environment := &session.world.Environment
-	session.walking = !session.walking
-	if !session.walking {
-		// the orbit looks where the walker stands, the way it faced; its target's height is the
-		// orbit's own to find on the ground, never below zero
-		environment.VerticalScale = session.savedScale
-		session.orbit.Target[0], session.orbit.Target[2] = session.walk.X, session.walk.Z
-		session.orbit.Yaw = math.Pi - session.walk.Yaw
-		return
-	}
-	session.savedScale = environment.EffectiveVerticalScale()
-	environment.VerticalScale = 1
-	session.walk.X, session.walk.Z = session.orbit.Target[0], session.orbit.Target[2]
-	session.walk.Yaw = math.Pi - session.orbit.Yaw
-}
-
 // switchMapView goes from the orbit (or walking) to the map seen from straight above, then to the
 // isometric view, then back to the orbit.
 func (session *viewer) switchMapView() {
 	switch {
-	case !session.onMap:
-		if session.walking {
-			session.toggleWalking()
+	case !session.cameras.onMap:
+		if session.cameras.walking {
+			session.cameras.toggleWalking(&session.world.Environment)
 		}
 		session.enterMap(false)
-	case !session.mapView.Isometric:
-		session.mapView.Isometric = true
+	case !session.cameras.mapView.Isometric:
+		session.cameras.mapView.Isometric = true
 	default:
 		session.leaveMap()
 	}
@@ -379,44 +306,16 @@ func (session *viewer) switchMapView() {
 // enterMap shows the map centred where the orbit looks. Fog is lifted: seen from high above
 // without perspective, it would hide the whole map.
 func (session *viewer) enterMap(isometric bool) {
-	if session.onMap {
-		session.mapView.Isometric = isometric
-		return
+	if session.cameras.enterMap(isometric) {
+		session.fog.liftForMap(&session.world.Environment)
 	}
-	session.onMap, session.mapView.Isometric = true, isometric
-	session.mapView.Target = session.orbit.Target
-	session.fog.liftForMap(&session.world.Environment)
 }
 
 // leaveMap goes back to the orbit, centred where the map was, with the fog it had.
 func (session *viewer) leaveMap() {
-	if !session.onMap {
-		return
+	if session.cameras.leaveMap() {
+		session.fog.restoreAfterMap(&session.world.Environment)
 	}
-	session.onMap = false
-	session.orbit.Target[0], session.orbit.Target[2] = session.mapView.Target[0], session.mapView.Target[2]
-	session.fog.restoreAfterMap(&session.world.Environment)
-}
-
-// placeWalker applies the walking options: where the walker faces, looks and how tall it is.
-func (session *viewer) placeWalker(options Start) {
-	if !math.IsNaN(options.HeadingDegrees) {
-		session.walk.Yaw = options.HeadingDegrees * math.Pi / 180
-	}
-	session.walk.Pitch = options.PitchDegrees * math.Pi / 180
-	if options.EyeHeight > 0 {
-		session.walk.EyeHeight = float32(options.EyeHeight)
-	}
-	if options.WalkSpeed > 0 {
-		session.walk.Speed = float32(options.WalkSpeed)
-	}
-	session.walkLimits = walkingSpeedLimits(session.sceneSize, session.walk.Speed)
-}
-
-// walkingSpeedLimits keeps [ and ] within a range around both the scene's size and the speed walking starts at, so
-// a scene measured in large units (a few hundred metres in kilometres) can still be walked at a person's pace.
-func walkingSpeedLimits(sceneSize, start float32) [2]float32 {
-	return [2]float32{min(sceneSize*0.00002, start/20), max(sceneSize*0.02, start*20)}
 }
 
 // adjustWalkingSpeed makes walking faster with ] and slower with [, by a factor of 1.5 per press.
@@ -431,8 +330,9 @@ func (session *viewer) adjustWalkingSpeed(state *input.State) {
 	if factor == 1 {
 		return
 	}
-	session.walk.Speed = min(max(session.walk.Speed*factor, session.walkLimits[0]), session.walkLimits[1])
-	notice := fmt.Sprintf("Walking at %.4g units a second (shift: ×%.0f)", session.walk.Speed, session.walk.RunFactor)
+	walk := session.cameras.walk
+	walk.Speed = min(max(walk.Speed*factor, session.cameras.walkLimits[0]), session.cameras.walkLimits[1])
+	notice := fmt.Sprintf("Walking at %.4g units a second (shift: ×%.0f)", walk.Speed, walk.RunFactor)
 	session.world.Overlay.AddNotice(walkingIcon, notice, graphics.Vector{})
 }
 
@@ -453,7 +353,7 @@ const (
 // times a second, up to the keys' range; a scale already past an end is left where it is.
 func (session *viewer) adjustVerticalScale(state *input.State, seconds float64) {
 	growing, shrinking := state.Down(input.KeyX), state.Down(input.KeyZ)
-	if session.walking || growing == shrinking {
+	if session.cameras.walking || growing == shrinking {
 		return
 	}
 	environment := &session.world.Environment
@@ -464,12 +364,6 @@ func (session *viewer) adjustVerticalScale(state *input.State, seconds float64) 
 		scale = math.Min(scale, math.Max(smallestKeyedVerticalScale, scale*math.Exp(-seconds)))
 	}
 	environment.VerticalScale = float32(scale)
-}
-
-// syncVerticalScale tells the controllers the current exaggeration so they follow the drawn ground.
-func (session *viewer) syncVerticalScale() {
-	scale := session.world.Environment.EffectiveVerticalScale()
-	session.orbit.VerticalScale, session.walk.VerticalScale, session.mapView.VerticalScale = scale, scale, scale
 }
 
 func (session *viewer) draw(app *window.Application) error {

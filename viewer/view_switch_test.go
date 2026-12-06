@@ -12,21 +12,21 @@ import (
 // looked, and the map is centred there, and the orbit looks where the map was left.
 func TestTheMapStartsWhereTheOrbitLooksAndGivesItBack(test *testing.T) {
 	session, app := openViewer(test, sample.Island())
-	session.orbit.Target[0], session.orbit.Target[2] = 12, -7
+	session.cameras.orbit.Target[0], session.cameras.orbit.Target[2] = 12, -7
 	press(test, session, app, input.KeyTab)
-	if session.walk.X != 12 || session.walk.Z != -7 {
-		test.Fatalf("the walker starts at (%v, %v); want where the orbit looked, (12, -7)", session.walk.X, session.walk.Z)
+	if session.cameras.walk.X != 12 || session.cameras.walk.Z != -7 {
+		test.Fatalf("the walker starts at (%v, %v); want where the orbit looked, (12, -7)", session.cameras.walk.X, session.cameras.walk.Z)
 	}
 	press(test, session, app, input.KeyTab)
 	press(test, session, app, input.KeyM)
-	if session.mapView.Target[0] != 12 || session.mapView.Target[2] != -7 {
-		test.Fatalf("the map is centred on %v; want (12, -7)", session.mapView.Target)
+	if session.cameras.mapView.Target[0] != 12 || session.cameras.mapView.Target[2] != -7 {
+		test.Fatalf("the map is centred on %v; want (12, -7)", session.cameras.mapView.Target)
 	}
-	session.mapView.Target[0], session.mapView.Target[2] = 30, 40
+	session.cameras.mapView.Target[0], session.cameras.mapView.Target[2] = 30, 40
 	press(test, session, app, input.KeyM) // isometric
 	press(test, session, app, input.KeyM) // back to the orbit
-	if session.orbit.Target[0] != 30 || session.orbit.Target[2] != 40 {
-		test.Fatalf("the orbit looks at %v after the map; want (30, 40)", session.orbit.Target)
+	if session.cameras.orbit.Target[0] != 30 || session.cameras.orbit.Target[2] != 40 {
+		test.Fatalf("the orbit looks at %v after the map; want (30, 40)", session.cameras.orbit.Target)
 	}
 }
 
@@ -35,10 +35,10 @@ func TestTheMapStartsWhereTheOrbitLooksAndGivesItBack(test *testing.T) {
 func TestLeavingTheWalkLooksWhereTheWalkerIs(test *testing.T) {
 	session, app := openViewer(test, sample.Island())
 	press(test, session, app, input.KeyTab)
-	session.walk.X, session.walk.Z = 25, 15 // where the walk led
+	session.cameras.walk.X, session.cameras.walk.Z = 25, 15 // where the walk led
 	press(test, session, app, input.KeyM)
-	if session.mapView.Target[0] != 25 || session.mapView.Target[2] != 15 {
-		test.Fatalf("the map from walking is centred on %v; want the walker's (25, 15)", session.mapView.Target)
+	if session.cameras.mapView.Target[0] != 25 || session.cameras.mapView.Target[2] != 15 {
+		test.Fatalf("the map from walking is centred on %v; want the walker's (25, 15)", session.cameras.mapView.Target)
 	}
 }
 
@@ -69,16 +69,16 @@ func TestTheSunStopsAtItsHighestAndLowest(test *testing.T) {
 // leaves the orbit as it was.
 func TestTabBackLooksAtTheWalkerTheWayItFaced(test *testing.T) {
 	session, app := openViewer(test, sample.Island())
-	before := session.orbit.Yaw
+	before := session.cameras.orbit.Yaw
 	press(test, session, app, input.KeyTab)
 	press(test, session, app, input.KeyTab)
-	if math.Abs(session.orbit.Yaw-before) > 1e-9 {
-		test.Fatalf("in and out of the walk turned the orbit from %v to %v", before, session.orbit.Yaw)
+	if math.Abs(session.cameras.orbit.Yaw-before) > 1e-9 {
+		test.Fatalf("in and out of the walk turned the orbit from %v to %v", before, session.cameras.orbit.Yaw)
 	}
 	press(test, session, app, input.KeyTab)
-	session.walk.X, session.walk.Z, session.walk.Yaw = 25, 15, 0.5
+	session.cameras.walk.X, session.cameras.walk.Z, session.cameras.walk.Yaw = 25, 15, 0.5
 	press(test, session, app, input.KeyTab)
-	if session.orbit.Target[0] != 25 || session.orbit.Target[2] != 15 || session.orbit.Yaw != math.Pi-0.5 {
-		test.Fatalf("the orbit looks at %v with yaw %v; want (25, 15) and %v", session.orbit.Target, session.orbit.Yaw, math.Pi-0.5)
+	if session.cameras.orbit.Target[0] != 25 || session.cameras.orbit.Target[2] != 15 || session.cameras.orbit.Yaw != math.Pi-0.5 {
+		test.Fatalf("the orbit looks at %v with yaw %v; want (25, 15) and %v", session.cameras.orbit.Target, session.cameras.orbit.Yaw, math.Pi-0.5)
 	}
 }

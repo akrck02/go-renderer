@@ -138,11 +138,11 @@ func TestAProgramFramesARectangleOfGround(test *testing.T) {
 	if !step(test, session, app) {
 		test.Error("framing asks for a frame")
 	}
-	if session.mapView.Target[0] != 200 || session.mapView.Target[2] != 40 || session.orbit.Target[0] != 200 {
-		test.Errorf("aimed at %v / %v", session.mapView.Target, session.orbit.Target)
+	if session.cameras.mapView.Target[0] != 200 || session.cameras.mapView.Target[2] != 40 || session.cameras.orbit.Target[0] != 200 {
+		test.Errorf("aimed at %v / %v", session.cameras.mapView.Target, session.cameras.orbit.Target)
 	}
-	if session.mapView.Span != 100 { // 200 wide in a window twice as wide as high
-		test.Errorf("span %v", session.mapView.Span)
+	if session.cameras.mapView.Span != 100 { // 200 wide in a window twice as wide as high
+		test.Errorf("span %v", session.cameras.mapView.Span)
 	}
 }
 
@@ -160,10 +160,10 @@ func TestAProgramZoomsTheCameras(test *testing.T) {
 	}
 	app := newApplication(session, DefaultOptions(), "test")
 	app.Input.WindowWidth, app.Input.WindowHeight = 800, 400
-	before := session.mapView.Span
+	before := session.cameras.mapView.Span
 	step(test, session, app)
-	if session.mapView.Span != before/2 {
-		test.Errorf("span %v after zooming by 2 from %v", session.mapView.Span, before)
+	if session.cameras.mapView.Span != before/2 {
+		test.Errorf("span %v after zooming by 2 from %v", session.cameras.mapView.Span, before)
 	}
 	step(test, session, app)
 	if shown != before/2 {

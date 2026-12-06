@@ -28,7 +28,7 @@ func (session *viewer) view(app *window.Application) View {
 		width, height = app.Width, app.Height
 	}
 	return View{Camera: app.Camera, Width: width, Height: height, world: session.world,
-		framing: &session.framing, zooming: &session.zooming, span: session.mapView.Span}
+		framing: &session.framing, zooming: &session.zooming, span: session.cameras.mapView.Span}
 }
 
 // Ray returns the ray from the camera through a point of the window, in drawn heights.
@@ -87,8 +87,8 @@ func (session *viewer) applyFraming(app *window.Application) {
 	}
 	width, depth := float64(framing[2])-float64(framing[0]), float64(framing[3])-float64(framing[1])
 	middle, _ := scene.Footprint(graphics.Vector{framing[0], 0, framing[1], 1}, graphics.Vector{framing[2], 0, framing[3], 1})
-	session.orbit.Target[0], session.orbit.Target[2] = middle[0], middle[2]
-	session.mapView.Target[0], session.mapView.Target[2] = middle[0], middle[2]
+	session.cameras.orbit.Target[0], session.cameras.orbit.Target[2] = middle[0], middle[2]
+	session.cameras.mapView.Target[0], session.cameras.mapView.Target[2] = middle[0], middle[2]
 	window := session.view(app)
 	pixelsWide, pixelsHigh := window.Width, window.Height
 	span := depth
@@ -96,7 +96,7 @@ func (session *viewer) applyFraming(app *window.Application) {
 		span = max(depth, width*float64(pixelsHigh)/float64(pixelsWide))
 	}
 	if span > 0 {
-		session.mapView.Span = min(max(span, session.mapView.MinimumSpan), session.mapView.MaximumSpan)
+		session.cameras.mapView.Span = min(max(span, session.cameras.mapView.MinimumSpan), session.cameras.mapView.MaximumSpan)
 	}
 	app.Input.RequestFrame(0)
 }
@@ -136,7 +136,7 @@ func (session *viewer) applyZoom(app *window.Application) {
 		return
 	}
 	session.zooming = 0
-	session.mapView.Span = min(max(session.mapView.Span/factor, session.mapView.MinimumSpan), session.mapView.MaximumSpan)
-	session.orbit.Distance /= factor
+	session.cameras.mapView.Span = min(max(session.cameras.mapView.Span/factor, session.cameras.mapView.MinimumSpan), session.cameras.mapView.MaximumSpan)
+	session.cameras.orbit.Distance /= factor
 	app.Input.RequestFrame(0)
 }

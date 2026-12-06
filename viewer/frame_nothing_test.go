@@ -27,13 +27,13 @@ func TestFramingTheBoundsOfNothingLeavesTheCamerasWhereTheyWere(test *testing.T)
 	}
 	app := newApplication(session, DefaultOptions(), "test")
 	app.Input.WindowWidth, app.Input.WindowHeight = 800, 400
-	before := session.orbit.Target
+	before := session.cameras.orbit.Target
 	step(test, session, app)
 	step(test, session, app)
 	for _, coordinate := range app.Camera.Position {
 		if math.IsNaN(float64(coordinate)) || math.IsInf(float64(coordinate), 0) {
 			test.Fatalf("after framing nothing the camera is at %v (the orbit aims at %v, it aimed at %v)",
-				app.Camera.Position, session.orbit.Target, before)
+				app.Camera.Position, session.cameras.orbit.Target, before)
 		}
 	}
 }

@@ -22,7 +22,7 @@ func TestASceneWithOneVertexThatIsNotANumberIsFramedByTheOthers(test *testing.T)
 		{Transform: graphics.Identity(), Mesh: &scene.Mesh{Positions: []float32{0, 0, 0, notANumber, 0, 0, 0, 0, 10}}},
 	}
 	session := newViewer(world)
-	if math.IsNaN(float64(session.sceneSize)) || math.IsNaN(float64(session.orbit.Target[0])) || math.IsNaN(session.orbit.Distance) {
-		test.Errorf("the scene is framed with size %v, around %v at %v", session.sceneSize, session.orbit.Target, session.orbit.Distance)
+	if math.IsNaN(float64(session.sceneSize)) || math.IsNaN(float64(session.cameras.orbit.Target[0])) || math.IsNaN(session.cameras.orbit.Distance) {
+		test.Errorf("the scene is framed with size %v, around %v at %v", session.sceneSize, session.cameras.orbit.Target, session.cameras.orbit.Distance)
 	}
 }
