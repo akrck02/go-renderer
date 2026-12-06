@@ -15,12 +15,7 @@ import (
 // Go's own (unix, cgo, ignore).
 func buildTagsInFiles(test *testing.T) []string {
 	test.Helper()
-	known := map[string]bool{"unix": true, "cgo": true, "ignore": true, "gc": true, "gccgo": true}
-	for _, name := range strings.Fields("aix android darwin dragonfly freebsd hurd illumos ios js linux netbsd openbsd plan9 solaris wasip1 windows " +
-		"386 amd64 arm arm64 loong64 mips mipsle mips64 mips64le ppc64 ppc64le riscv64 s390x wasm") {
-		known[name] = true
-	}
-	found := map[string]bool{}
+	known, found := goOwnTags(), map[string]bool{}
 	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -31,26 +26,7 @@ func buildTagsInFiles(test *testing.T) []string {
 		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
-		content, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		for _, line := range strings.Split(string(content), "\n") {
-			if !constraint.IsGoBuild(line) {
-				continue
-			}
-			expression, err := constraint.Parse(line)
-			if err != nil {
-				return err
-			}
-			expression.Eval(func(tag string) bool {
-				if !known[tag] {
-					found[tag] = true
-				}
-				return true
-			})
-		}
-		return nil
+		return addBuildTags(path, known, found)
 	})
 	if err != nil {
 		test.Fatal(err)
@@ -61,6 +37,41 @@ func buildTagsInFiles(test *testing.T) []string {
 	}
 	slices.Sort(tags)
 	return tags
+}
+
+// goOwnTags are the names a //go:build line may use that Go itself sets: systems, processors and
+// its own (unix, cgo, ignore, the compilers).
+func goOwnTags() map[string]bool {
+	known := map[string]bool{"unix": true, "cgo": true, "ignore": true, "gc": true, "gccgo": true}
+	for _, name := range strings.Fields("aix android darwin dragonfly freebsd hurd illumos ios js linux netbsd openbsd plan9 solaris wasip1 windows " +
+		"386 amd64 arm arm64 loong64 mips mipsle mips64 mips64le ppc64 ppc64le riscv64 s390x wasm") {
+		known[name] = true
+	}
+	return known
+}
+
+// addBuildTags adds to found the tags of a file's //go:build lines that known does not hold.
+func addBuildTags(path string, known, found map[string]bool) error {
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	for _, line := range strings.Split(string(content), "\n") {
+		if !constraint.IsGoBuild(line) {
+			continue
+		}
+		expression, err := constraint.Parse(line)
+		if err != nil {
+			return err
+		}
+		expression.Eval(func(tag string) bool {
+			if !known[tag] {
+				found[tag] = true
+			}
+			return true
+		})
+	}
+	return nil
 }
 
 // The floors are read from the imports of each build in builds. A file written for a build tag

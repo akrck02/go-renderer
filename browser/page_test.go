@@ -19,15 +19,25 @@ import (
 // a test that needs no page, or runs again with -count, finds none.
 func fakePage(test *testing.T) js.Value {
 	test.Helper()
-	saved := js.Global().Call("eval", `
+	saved := js.Global().Call("eval", savePageGlobals)
+	test.Cleanup(func() { restoreGlobals(saved) })
+	js.Global().Call("eval", pageScript)
+	return js.Global().Get("pageCanvas")
+}
+
+// savePageGlobals is the script that gives the globals pageScript sets, as pairs of a name and
+// its property descriptor, for restoreGlobals to put back.
+const savePageGlobals = `
 		["pageListeners", "listening", "document", "addEventListener",
 			"removeEventListener", "devicePixelRatio", "pageObservers", "ResizeObserver", "mediaQueries",
 			"matchMedia", "pendingFrames", "lastFrameNumber", "requestAnimationFrame",
 			"cancelAnimationFrame", "deliverFrames", "changeDensity", "pageCanvas", "location"
 		].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
-	`)
-	test.Cleanup(func() { restoreGlobals(saved) })
-	js.Global().Call("eval", `
+	`
+
+// pageScript is the page fakePage installs: its document, window listeners, density, location,
+// ResizeObserver, matchMedia, the kept animation frames and the canvas element.
+const pageScript = `
 		globalThis.pageListeners = [];
 		globalThis.listening = (name) => ({
 			addEventListener(type, handle) { pageListeners.push({name, type, handle}); },
@@ -71,9 +81,7 @@ func fakePage(test *testing.T) js.Value {
 		globalThis.pageCanvas = Object.assign(listening("canvas"),
 			{clientWidth: 400, clientHeight: 300, width: 0, height: 0, style: {}, setPointerCapture() {},
 				focus() {}, lockRequests: 0, requestPointerLock() { this.lockRequests++; }});
-	`)
-	return js.Global().Get("pageCanvas")
-}
+	`
 
 // restoreGlobals puts back the globals fakePage saved, as pairs of a name and its property
 // descriptor, and deletes those that did not exist before.

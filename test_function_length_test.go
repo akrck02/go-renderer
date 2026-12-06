@@ -15,7 +15,6 @@ import (
 // inline, a window driven through a dozen events) does several jobs a reader must tell apart. The
 // helpers and tests of the module's test files are short too.
 func TestEveryFunctionOfATestFileIsShort(test *testing.T) {
-	test.Skip("hunter: 13 functions of test files are longer than 40 lines, which TestEveryFunctionIsShort never reads (round 202)")
 	files := token.NewFileSet()
 	for _, path := range moduleTestSources(test) {
 		if isAuthors(path) {
