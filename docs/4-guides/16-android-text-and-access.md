@@ -116,9 +116,9 @@ pen is one more finger. Switching halfway
 would leave a button held, or a touch down for good. Tried there with a pen then a finger, and a
 finger then a pen.
 
-**Notifications.** `Notify(channel, id, title, text)` puts a notification in the phone's shade, as
+**Notifications.** `Notify(channel, number, title, text)` puts a notification in the phone's shade, as
 other applications' are, on a `Channel` the application's settings list (`MessagesChannel` is one
-with an English label); the same id replaces the one shown before, and touching it opens the
+with an English label); the same number replaces the one shown before, and touching it opens the
 program. Android 13 and later show them only once the person allows it: `NotificationsAllowed`
 tells, and `AskForNotifications` shows Android's question (the package names
 `android.permission.POST_NOTIFICATIONS`). Tried on a OnePlus 7 Pro (Android 10).

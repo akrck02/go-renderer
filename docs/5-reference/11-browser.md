@@ -57,7 +57,7 @@ type Canvas struct {
 
 | Function or method | |
 |---|---|
-| `func OpenCanvas(id string) (*Canvas, error)` | OpenCanvas takes the page's canvas with this id (the first canvas when id is empty). |
+| `func OpenCanvas(identifier string) (*Canvas, error)` | OpenCanvas takes the page's canvas whose id attribute is identifier (the first canvas when it is empty). |
 | `func (canvas *Canvas) Detach()` | Detach takes off what Run attached: a program that stops, while the page goes on, leaves no listener behind (the document's would call into a program that has exited). |
 | `func (canvas *Canvas) WebGL(antialias bool) (*WebGL, error)` | WebGL returns the canvas's WebGL2 context as gles.Functions. |
 

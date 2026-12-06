@@ -6,7 +6,7 @@ import "syscall/js"
 
 func (canvas *Canvas) pasted(event js.Value) {
 	text := event.Get("clipboardData").Call("getData", "text")
-	if clipboard, ok := canvas.state.Clipboard.(*pageClipboard); ok {
+	if clipboard, isPageClipboard := canvas.state.Clipboard.(*pageClipboard); isPageClipboard {
 		clipboard.text = text.String()
 	}
 }

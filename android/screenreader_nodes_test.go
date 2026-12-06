@@ -16,8 +16,8 @@ func TestNodesArePackedForJavaInScreenPixels(test *testing.T) {
 		{ID: 9, Parent: 7, Class: "android.widget.SeekBar", Label: "Beam 🔦", Scrollable: true, Maximum: 10, Current: 4},
 	}
 	packed := packNodes(nodes, 2)
-	if !slices.Equal(packed.ids, []int32{7, 9}) || !slices.Equal(packed.parents, []int32{0, 7}) {
-		test.Fatalf("ids and parents side by side: %v %v", packed.ids, packed.parents)
+	if !slices.Equal(packed.identities, []int32{7, 9}) || !slices.Equal(packed.parents, []int32{0, 7}) {
+		test.Fatalf("identities and parents side by side: %v %v", packed.identities, packed.parents)
 	}
 	if !slices.Equal(packed.bounds[:4], []float32{20, 40, 220, 120}) {
 		test.Fatalf("left, top, right, bottom at twice the layout pixels: %v", packed.bounds[:4])

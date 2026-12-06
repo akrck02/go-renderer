@@ -18,14 +18,14 @@ import (
 // queueReader turns the input queue's events into an input.State: fingers and a pen as the
 // touch router follows them, a mouse as a mouse, and a hardware keyboard's keys and letters.
 type queueReader struct {
-	state   *input.State
-	touches pointerreading.Router
-	points  []pointerreading.Point // a motion event's pointers, read again into the same room each time
-	mouse   pointerreading.MouseReader
-	scale   float32   // screen pixels per layout pixel
-	env     *C.JNIEnv // the drawing thread's, to ask Android what a key types
-	touched bool      // a finger came down since the on-screen keyboard was last asked for
-	keys    keyreading.Reader
+	state           *input.State
+	touches         pointerreading.Router
+	points          []pointerreading.Point // a motion event's pointers, read again into the same room each time
+	mouse           pointerreading.MouseReader
+	scale           float32   // screen pixels per layout pixel
+	javaEnvironment *C.JNIEnv // the drawing thread's, to ask Android what a key types
+	touched         bool      // a finger came down since the on-screen keyboard was last asked for
+	keys            keyreading.Reader
 }
 
 // letGo lets go of every key, button and finger held when the activity pauses: their releases
@@ -242,10 +242,10 @@ func (reader *queueReader) key(event *C.AInputEvent) bool {
 // What the key code tells is kept when Android cannot be asked or says the key types nothing.
 // device is the keyboard's, whose layout Android answers with.
 func (reader *queueReader) characterOf(action, code, meta, device C.int32_t, known rune) int32 {
-	if reader.env == nil {
+	if reader.javaEnvironment == nil {
 		return int32(known)
 	}
-	unicode := int32(C.key_character(reader.env, C.int(action), C.int(code), C.int(meta), C.int(device)))
+	unicode := int32(C.key_character(reader.javaEnvironment, C.int(action), C.int(code), C.int(meta), C.int(device)))
 	if unicode == 0 {
 		return int32(known)
 	}
@@ -256,10 +256,10 @@ func (reader *queueReader) characterOf(action, code, meta, device C.int32_t, kno
 // and 0 when Android cannot be asked: what the desktop names a key by (glfw.GetKeyName). A dead
 // key's accent comes with keyreading's combining-accent bit.
 func (reader *queueReader) unshiftedCharacter(code, device C.int32_t) rune {
-	if reader.env == nil {
+	if reader.javaEnvironment == nil {
 		return 0
 	}
-	return rune(C.key_character(reader.env, C.AKEY_EVENT_ACTION_DOWN, C.int(code), 0, C.int(device)))
+	return rune(C.key_character(reader.javaEnvironment, C.AKEY_EVENT_ACTION_DOWN, C.int(code), 0, C.int(device)))
 }
 
 // keysFromCodes maps the Android key codes that type nothing of their own to input keys, as

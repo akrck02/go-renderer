@@ -157,8 +157,8 @@ func fileNamedLikeAFlag(flags *flag.FlagSet, arguments []string) (string, bool) 
 
 // isBoolFlag reports whether a flag takes no value after it, as Go's flag package tells.
 func isBoolFlag(defined *flag.Flag) bool {
-	boolean, ok := defined.Value.(interface{ IsBoolFlag() bool })
-	return ok && boolean.IsBoolFlag()
+	boolean, tells := defined.Value.(interface{ IsBoolFlag() bool })
+	return tells && boolean.IsBoolFlag()
 }
 
 // openScene builds the named sample, or loads the file given as the one argument. Anything more

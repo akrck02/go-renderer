@@ -22,17 +22,17 @@ func MessagesChannel() Channel { return Channel{ID: "messages", Label: "Messages
 
 // Notify shows a notification on a channel in the system's shade, as other applications' are,
 // even while the program is in the background: a title and a line, and touching it opens the
-// program. The same id replaces the notification shown with it before. It returns false when it
+// program. The same number replaces the notification shown with it before. It returns false when it
 // could not, most often because the person has not allowed notifications (NotificationsAllowed).
 // Safe from any goroutine.
-func Notify(channel Channel, id int, title, text string) bool {
-	return NotifyAbout(channel, id, title, text, "")
+func Notify(channel Channel, number int, title, text string) bool {
+	return NotifyAbout(channel, number, title, text, "")
 }
 
 // NotifyAbout is Notify with a target: what the notification is about, in the program's own words
 // (a screen, a thing's id). Touching it opens the program, and OpenedNotification then returns the
 // target, so the program can show that thing.
-func NotifyAbout(channel Channel, id int, title, text, target string) bool {
+func NotifyAbout(channel Channel, number int, title, text, target string) bool {
 	if !NotificationsAllowed() {
 		return false
 	}
@@ -42,7 +42,7 @@ func NotifyAbout(channel Channel, id int, title, text, target string) bool {
 			C.free(unsafe.Pointer(text))
 		}
 	}()
-	return C.post_notification(C.int(id), strings[0], strings[1], strings[2], strings[3], strings[4]) != 0
+	return C.post_notification(C.int(number), strings[0], strings[1], strings[2], strings[3], strings[4]) != 0
 }
 
 // OpenedNotification is the target of the notification touched to open the program (NotifyAbout),

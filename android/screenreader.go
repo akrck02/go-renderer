@@ -57,7 +57,7 @@ func ShowAccessibleNodes(nodes []AccessibleNode) {
 	}
 	shownNodes = append(shownNodes[:0], nodes...)
 	packed := packNodes(nodes, drawing.reader.scale)
-	C.screen_reader_update(C.int(len(nodes)), (*C.int)(first(packed.ids)), (*C.int)(first(packed.parents)),
+	C.screen_reader_update(C.int(len(nodes)), (*C.int)(first(packed.identities)), (*C.int)(first(packed.parents)),
 		(*C.int)(first(packed.flags)), (*C.float)(first(packed.bounds)), (*C.float)(first(packed.ranges)),
 		(*C.jchar)(first(packed.characters)), (*C.int)(first(packed.offsets)))
 }

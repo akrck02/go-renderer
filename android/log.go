@@ -35,7 +35,7 @@ func sendStandardErrorToLog() {
 		lines := bufio.NewScanner(reader)
 		lines.Buffer(make([]byte, 4096), 1<<20)
 		for lines.Scan() {
-			logInfo(lines.Text())
+			logInformation(lines.Text())
 		}
 	}()
 }
@@ -45,7 +45,7 @@ func sendStandardErrorToLog() {
 // goroutine, which the program's exit may not let run.
 func LogError(text string) { logError(text) }
 
-func logInfo(text string) { logText(C.ANDROID_LOG_INFO, text) }
+func logInformation(text string) { logText(C.ANDROID_LOG_INFO, text) }
 
 func logError(text string) { logText(C.ANDROID_LOG_ERROR, text) }
 

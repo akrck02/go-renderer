@@ -30,17 +30,18 @@ type Canvas struct {
 	changed func()
 }
 
-// OpenCanvas takes the page's canvas with this id (the first canvas when id is empty).
-func OpenCanvas(id string) (*Canvas, error) {
+// OpenCanvas takes the page's canvas whose id attribute is identifier (the first canvas when it
+// is empty).
+func OpenCanvas(identifier string) (*Canvas, error) {
 	document := js.Global().Get("document")
 	var element js.Value
-	if id == "" {
+	if identifier == "" {
 		element = document.Call("querySelector", "canvas")
 	} else {
-		element = document.Call("getElementById", id)
+		element = document.Call("getElementById", identifier)
 	}
 	if element.IsNull() || element.IsUndefined() {
-		return nil, failure.Wrap(CanvasNotFound, id, nil)
+		return nil, failure.Wrap(CanvasNotFound, identifier, nil)
 	}
 	// the canvas takes keyboard focus, and touches on it are the program's, not the page's scroll
 	element.Set("tabIndex", 0)

@@ -92,10 +92,10 @@ func takeNews(act func(news event)) {
 // activityThread is what every drawing thread does with the activity's news: it follows the input
 // queue on its looper, calls the program when it leaves the screen and comes back, and ends.
 type activityThread struct {
-	env    *C.JNIEnv // the thread's attachment to Java
-	queue  *C.AInputQueue
-	hidden func() // the program's, when it leaves the screen (Options.Hidden)
-	shown  func() // and when it comes back, the first time included (Options.Shown)
+	javaEnvironment *C.JNIEnv // the thread's attachment to Java
+	queue           *C.AInputQueue
+	hidden          func() // the program's, when it leaves the screen (Options.Hidden)
+	shown           func() // and when it comes back, the first time included (Options.Shown)
 }
 
 // end lets go of the input queue and of Java, finishes the activity, and keeps answering its news:
@@ -106,7 +106,7 @@ func (thread *activityThread) end() {
 		C.AInputQueue_detachLooper(thread.queue)
 		thread.queue = nil
 	}
-	if thread.env != nil {
+	if thread.javaEnvironment != nil {
 		C.detach_thread() // a thread that ends attached to Java stops the whole program
 	}
 	waking.Lock()
@@ -114,7 +114,7 @@ func (thread *activityThread) end() {
 	waking.Unlock()
 	C.finish_activity()
 	go answerNewsForever()
-	logInfo("the drawing thread ended")
+	logInformation("the drawing thread ended")
 }
 
 // answerNewsForever lets the activity's callbacks return once nothing draws any more.
@@ -155,7 +155,7 @@ func goStartMain(code C.uintptr_t, folder *C.char) {
 	sendStandardErrorToLog()
 	// before main, so no text is measured before the phone's emoji can be asked
 	useSystemEmoji()
-	logInfo("the Go runtime runs; starting main")
+	logInformation("the Go runtime runs; starting main")
 	go callmain.Call(uintptr(code))
 }
 

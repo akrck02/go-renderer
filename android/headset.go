@@ -57,17 +57,17 @@ func (current *headsetThread) run() error {
 	runtime.LockOSThread() // the graphics context, the looper and the runtime's session belong to it
 	prepareLooper()
 	defer current.end()
-	current.env = C.attach_thread()
+	current.javaEnvironment = C.attach_thread()
 	if C.headset_context_open(&current.context) == 0 {
 		return failure.Wrap(HeadsetContextNotMade, "EGL refused a context", nil)
 	}
-	C.headset_handles_fill(current.env, &current.context, &current.handles)
+	C.headset_handles_fill(current.javaEnvironment, &current.context, &current.handles)
 	handles := current.handles
 	current.headset = Headset{
 		JavaVM: uintptr(handles.java_vm), Activity: uintptr(handles.activity),
 		Display: uintptr(handles.display), Config: uintptr(handles.config), Context: uintptr(handles.context),
 	}
-	logInfo("the headset's drawing thread holds an OpenGL ES 3 context")
+	logInformation("the headset's drawing thread holds an OpenGL ES 3 context")
 	for {
 		// never sleeps here: frame waits on the runtime, and the news must not hold it up
 		C.ALooper_pollOnce(0, nil, nil, nil)
@@ -84,6 +84,6 @@ func (current *headsetThread) run() error {
 // end lets go of the graphics context and the runtime's handles, then ends as any drawing thread.
 func (current *headsetThread) end() {
 	C.headset_context_close(&current.context)
-	C.headset_handles_release(current.env, &current.handles)
+	C.headset_handles_release(current.javaEnvironment, &current.handles)
 	current.activityThread.end()
 }

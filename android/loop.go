@@ -142,8 +142,8 @@ func (current *activityWindow) run() error {
 	runtime.LockOSThread() // the graphics context and the looper belong to this thread
 	prepareLooper()
 	defer current.end()
-	current.env = C.attach_thread()
-	current.reader.env = current.env
+	current.javaEnvironment = C.attach_thread()
+	current.reader.javaEnvironment = current.javaEnvironment
 	current.readSystem()
 	for !current.app.Stop {
 		C.ALooper_pollOnce(current.timeout(), nil, nil, nil)
@@ -253,11 +253,11 @@ func (current *activityWindow) readSystem() {
 	if density > 0 {
 		current.reader.scale = density / baselineDensity
 	}
-	if current.env != nil {
-		systemDark.Store(C.night_mode(current.env) != 0)
-		textScale.Store(float32(C.font_scale(current.env)))
-		readPalettes(current.env)
-		displayQuarterTurns.Store(int32(C.display_quarter_turns(current.env)))
+	if current.javaEnvironment != nil {
+		systemDark.Store(C.night_mode(current.javaEnvironment) != 0)
+		textScale.Store(float32(C.font_scale(current.javaEnvironment)))
+		readPalettes(current.javaEnvironment)
+		displayQuarterTurns.Store(int32(C.display_quarter_turns(current.javaEnvironment)))
 	}
 	current.insetsOK = false
 }
@@ -270,23 +270,23 @@ const baselineDensity = 160
 // window is shown Android only knows the bars' standard heights.
 func (current *activityWindow) readInsets() {
 	// while typing, the on-screen keyboard comes and goes over the bottom of the window
-	if (current.insetsOK && !keyboardShown) || current.env == nil {
+	if (current.insetsOK && !keyboardShown) || current.javaEnvironment == nil {
 		return
 	}
 	var top, bottom, left, right C.int
 	scale := current.reader.scale
-	if C.window_insets(current.env, &top, &bottom, &left, &right) != 0 {
+	if C.window_insets(current.javaEnvironment, &top, &bottom, &left, &right) != 0 {
 		current.insetsOK = true
 	} else {
-		top, bottom = C.int(barHeight(current.env, "status_bar_height")), C.int(barHeight(current.env, "navigation_bar_height"))
+		top, bottom = C.int(barHeight(current.javaEnvironment, "status_bar_height")), C.int(barHeight(current.javaEnvironment, "navigation_bar_height"))
 	}
 	insets.Store(&Insets{Top: float32(top) / scale, Bottom: float32(bottom) / scale, Left: float32(left) / scale, Right: float32(right) / scale})
 }
 
-func barHeight(env *C.JNIEnv, name string) int {
+func barHeight(javaEnvironment *C.JNIEnv, name string) int {
 	text := C.CString(name)
 	defer C.free(unsafe.Pointer(text))
-	return int(C.bar_height(env, text))
+	return int(C.bar_height(javaEnvironment, text))
 }
 
 // paintWhenDue runs the frame's update steps and draws, when a frame is wanted and the cap allows
@@ -357,7 +357,7 @@ var firstFrame sync.Once
 func (current *activityWindow) present() {
 	result := C.surface_present(&current.surface)
 	if result == frameShown {
-		firstFrame.Do(func() { logInfo("the first frame is shown") })
+		firstFrame.Do(func() { logInformation("the first frame is shown") })
 		return
 	}
 	if result != contextLost {

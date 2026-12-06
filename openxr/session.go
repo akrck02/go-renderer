@@ -94,8 +94,8 @@ func (session *Session) checkGraphics() error {
 
 // createSession makes the session, its spaces and the eyes' swapchains.
 func (session *Session) createSession(headset android.Headset) error {
-	display, config, context := C.uintptr_t(headset.Display), C.uintptr_t(headset.Config), C.uintptr_t(headset.Context)
-	result := C.xr_create_session(session.program, display, config, context)
+	display, configuration, context := C.uintptr_t(headset.Display), C.uintptr_t(headset.Config), C.uintptr_t(headset.Context)
+	result := C.xr_create_session(session.program, display, configuration, context)
 	if err := session.check(SessionNotCreated, "xrCreateSession", result); err != nil {
 		return err
 	}

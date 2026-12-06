@@ -73,21 +73,21 @@ const (
 // (left, top, right, bottom), ranges (minimum, maximum, current), and every node's class, label
 // and value in UTF-16, one after the other, each starting at its offset.
 type packedNodes struct {
-	ids, parents, flags []int32
-	bounds, ranges      []float32
-	characters          []uint16
-	offsets             []int32 // 3 per node and one more: where each text starts, and the end
+	identities, parents, flags []int32
+	bounds, ranges             []float32
+	characters                 []uint16
+	offsets                    []int32 // 3 per node and one more: where each text starts, and the end
 }
 
 // packNodes packs nodes for Java, at a screen's pixels per layout pixel.
 func packNodes(nodes []AccessibleNode, scale float32) packedNodes {
 	packed := packedNodes{
-		ids: make([]int32, len(nodes)), parents: make([]int32, len(nodes)), flags: make([]int32, len(nodes)),
+		identities: make([]int32, len(nodes)), parents: make([]int32, len(nodes)), flags: make([]int32, len(nodes)),
 		bounds: make([]float32, 0, 4*len(nodes)), ranges: make([]float32, 0, 3*len(nodes)),
 		offsets: make([]int32, 0, 3*len(nodes)+1),
 	}
 	for index, node := range nodes {
-		packed.ids[index], packed.parents[index], packed.flags[index] = node.ID, node.Parent, flagsOf(node)
+		packed.identities[index], packed.parents[index], packed.flags[index] = node.ID, node.Parent, flagsOf(node)
 		packed.bounds = append(packed.bounds, node.X*scale, node.Y*scale, (node.X+node.Width)*scale, (node.Y+node.Height)*scale)
 		packed.ranges = append(packed.ranges, node.Minimum, node.Maximum, node.Current)
 		for _, text := range [3]string{node.Class, node.Label, node.Value} {

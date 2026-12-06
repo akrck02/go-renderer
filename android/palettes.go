@@ -41,7 +41,7 @@ func SystemPalettes() (Palettes, bool) {
 }
 
 // readPalettes asks Android for its palettes through JNI.
-func readPalettes(env *C.JNIEnv) {
+func readPalettes(javaEnvironment *C.JNIEnv) {
 	names := []string{"accent1", "accent2", "accent3", "neutral1", "neutral2"}
 	cNames := make([]*C.char, len(names))
 	for index, name := range names {
@@ -56,7 +56,7 @@ func readPalettes(env *C.JNIEnv) {
 	defer C.free(unsafe.Pointer(pinnedNames))
 	copy(unsafe.Slice(pinnedNames, len(names)), cNames)
 	var colours [5 * len(paletteTones)]C.uint
-	if C.system_colours(env, pinnedNames, C.int(len(names)), &tones[0], C.int(len(paletteTones)), &colours[0]) == 0 {
+	if C.system_colours(javaEnvironment, pinnedNames, C.int(len(names)), &tones[0], C.int(len(paletteTones)), &colours[0]) == 0 {
 		systemPalettes.Store(nil)
 		return
 	}
