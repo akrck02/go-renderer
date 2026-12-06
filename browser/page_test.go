@@ -124,12 +124,16 @@ func TestStopEndsTheLoopWhileThePageIsHidden(test *testing.T) {
 	}
 }
 
+// stepThatNeverComesDue is a fixed step, in seconds, longer than any test: a frame after the
+// first finds its borrowed step still owed, however slowly a loaded machine delivers it.
+const stepThatNeverComesDue = 3600
+
 // With frames delivered, Stop ends Run after one more frame and takes every listener off the
 // page; Wake and Stop after that do nothing.
 func TestStopEndsTheLoopAndLeavesThePageAsItFoundIt(test *testing.T) {
 	element := fakePage(test)
 	canvas := &Canvas{element: element, changed: func() {}}
-	app := &window.Application{Options: window.Options{DrawOnDemand: true}}
+	app := &window.Application{Options: window.Options{DrawOnDemand: true, FixedStepSeconds: stepThatNeverComesDue}}
 	frames := 0
 	returned := make(chan error, 1)
 	go func() { returned <- Run(canvas, app, func() error { frames++; return nil }) }()
@@ -156,7 +160,7 @@ func TestStopEndsTheLoopAndLeavesThePageAsItFoundIt(test *testing.T) {
 	if pending := js.Global().Get("pendingFrames").Length(); pending != 0 {
 		test.Errorf("Wake and Stop after the loop ended asked for %d frames", pending)
 	}
-	if frames != 1 { // the one Stop asked for comes before the next step is due, and would repeat it
+	if frames != 1 { // the one Stop asked for comes before the next step is due (an hour), and would repeat it
 		test.Errorf("drew %d frames, want 1: the first, its step borrowed", frames)
 	}
 }
