@@ -17,7 +17,6 @@ const apartMetres = 100
 // stray index must not name the next instance's vertex: the triangle would stretch from one copy
 // to the other, a sliver across the scene, and the last copy's would name no vertex at all.
 func TestAStrayIndexDoesNotJoinTwoMergedInstances(test *testing.T) {
-	test.Skip("hunter: MergeInstances offsets a stray index into the next instance's vertices, drawing a triangle from one copy to the other (and past the last) (severity 2, pre-existing)")
 	mesh := &scene.Mesh{
 		Positions: []float32{0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1},
 		Normals:   []float32{0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0},
