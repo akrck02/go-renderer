@@ -39,3 +39,20 @@ func TestAnEmojiOfAFontFileEmptiedSinceIsNotDrawn(test *testing.T) {
 		test.Fatalf("an emoji of a file emptied on disk was answered %v, not emojiUnread: asked again", answer)
 	}
 }
+
+// While a colour font file found cannot be read yet, an emoji the others lack is not missing for
+// good (emojiUnread): at the size it was first asked for, it is drawn once the file is whole.
+func TestAnEmojiAskedForBeforeItsFontIsWholeIsDrawnAtThatSizeOnceItIs(test *testing.T) {
+	font := colourTestFont(test)
+	fonts := withFontFolder(test, map[string][]byte{"NotoColorEmoji.ttf": font[:len(font)/2]}) // cp is halfway
+	_, systemEmoji := systemFontsIn(fonts.Folders)
+	if _, found := systemEmoji.glyph(wave, 16); found {
+		test.Fatal("the wave was drawn from half a file")
+	}
+	if err := os.WriteFile(filepath.Join(fonts.Folders[0], "NotoColorEmoji.ttf"), font, 0o644); err != nil {
+		test.Fatal(err)
+	}
+	if _, found := systemEmoji.glyph(wave, 16); !found {
+		test.Error("the wave is not drawn at 16 pixels once its font file is whole")
+	}
+}

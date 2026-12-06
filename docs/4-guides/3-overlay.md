@@ -164,7 +164,9 @@ One risk comes with it: a font file cut shorter, in place, while a program has i
 empties a file before writing it again) loses pages, and touching one faults (`SIGBUS`), which
 would end the program. Every read of a mapped font goes through `readMapped`, which turns that
 fault into an error: the glyph is not drawn, and the program goes on. An emoji not drawn so is
-asked for again, so it is drawn once the file is whole again. The fonts `SystemFonts`
+asked for again, so it is drawn once the file is whole again. A colour font file that cannot be
+read when the first emoji is asked for (`cp` still writing it) is tried again once its size or
+time changes. The fonts `SystemFonts`
 hands out are read whole instead, as whoever takes them reads them unguarded; they cost about
 2 MB of memory here (the regular, bold and monospace files), and macOS's interface font is 7.5 MB.
 

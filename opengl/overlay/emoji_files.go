@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/akrck02/go-renderer/draw2d"
 	scaling "golang.org/x/image/draw"
@@ -20,9 +21,18 @@ func newFontFileEmoji(folders []string) *fontFileEmoji {
 // is drawn.
 type fontFileEmoji struct {
 	folders  []string
-	fonts    []*colourFont // every colour font read, the plainest first
+	files    []emojiFile // every colour font file found, the plainest first
 	decoded  map[rune]image.Image
 	searched bool
+}
+
+// emojiFile is a colour emoji font file, and its font once it could be read. One that could not
+// (cp was still writing it, or it is no font) is tried again once its size or time changes.
+type emojiFile struct {
+	path     string
+	font     *colourFont // nil until it could be read
+	size     int64       // the file's size and time when it was last tried
+	modified time.Time
 }
 
 // emoji decodes an emoji's picture from the first colour font that has it, at a size in pixels.
@@ -31,25 +41,45 @@ func (files *fontFileEmoji) emoji(character rune, size int) (*emojiGlyph, emojiA
 	return files.make(character, size)
 }
 
-// find reads the system's colour emoji fonts, the first time.
+// find looks for the system's colour emoji fonts the first time, and reads those not read yet.
 // Android 13 and later draw their own emoji from vector outlines (COLRv1), which are not read
 // here; they keep the pictures too, in NotoColorEmojiLegacy, for programs like this one.
 func (files *fontFileEmoji) find() {
-	if files.searched {
+	if !files.searched {
+		files.searched, files.decoded = true, map[rune]image.Image{}
+		for _, path := range colourEmojiFiles(files.folders) {
+			files.files = append(files.files, emojiFile{path: path})
+		}
+	}
+	for index := range files.files {
+		if files.files[index].font == nil {
+			files.files[index].read()
+		}
+	}
+}
+
+// read reads the file's font, unless the file is as it was when it last could not be: a file
+// that stays unreadable costs a look at its size and time, not a read.
+func (file *emojiFile) read() {
+	information, err := os.Stat(file.path)
+	if err != nil || (information.Size() == file.size && information.ModTime().Equal(file.modified)) {
+		return // gone, or unchanged since it last failed: tried again once it changes
+	}
+	file.size, file.modified = information.Size(), information.ModTime()
+	data, release, err := mapFile(file.path) // kept for as long as the program draws once read
+	if err != nil {
 		return
 	}
-	files.searched = true
-	files.fonts, files.decoded = nil, map[rune]image.Image{}
-	for _, path := range colourEmojiFiles(files.folders) {
-		data, _, err := mapFile(path) // kept for as long as the program draws: never released
-		if err != nil {
-			continue
-		}
-		var font *colourFont
-		if readMapped(func() { font, err = parseColourFont(data) }) && err == nil {
-			files.fonts = append(files.fonts, font)
-		}
+	if !readMapped(func() { file.font, err = parseColourFont(data) }) || err != nil {
+		file.font = nil
+		release()
 	}
+}
+
+// unread tells whether a colour font file found could not be read yet: an emoji none of the others
+// has may be in it.
+func (files *fontFileEmoji) unread() bool {
+	return slices.ContainsFunc(files.files, func(file emojiFile) bool { return file.font == nil })
 }
 
 // colourEmojiFiles are the font files named as colour emoji, the whole set first, the one for
@@ -88,6 +118,9 @@ func (files *fontFileEmoji) make(character rune, size int) (*emojiGlyph, emojiAn
 	if !readMapped(func() { picture, decoded = files.pictureOf(character) }) {
 		return nil, emojiUnread
 	}
+	if decoded == nil && files.unread() {
+		return nil, emojiUnread
+	}
 	if decoded == nil {
 		return nil, emojiMissing
 	}
@@ -102,8 +135,11 @@ func (files *fontFileEmoji) make(character rune, size int) (*emojiGlyph, emojiAn
 // pictureOf is an emoji's picture in the first font that has it, and its PNG, decoded the first
 // time it is asked for; no PNG when no font has the emoji or its PNG cannot be decoded.
 func (files *fontFileEmoji) pictureOf(character rune) (colourPicture, image.Image) {
-	for _, font := range files.fonts {
-		picture, found := font.picture(character)
+	for _, file := range files.files {
+		if file.font == nil {
+			continue
+		}
+		picture, found := file.font.picture(character)
 		if !found {
 			continue
 		}

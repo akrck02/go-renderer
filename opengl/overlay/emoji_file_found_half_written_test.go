@@ -11,7 +11,6 @@ import (
 // moment finds a font cut short; once cp has written it whole, the emoji must be drawn, as an
 // emoji asked for at a new size while the file was emptied is (an unread font is asked again).
 func TestAnEmojiFontFoundHalfWrittenIsReadOnceItIsWhole(test *testing.T) {
-	test.Skip("hunter: fontFileEmoji.find reads the colour fonts once; one found cut short while cp writes it is dropped for good, and every emoji is then missing and kept so, even after the file is whole (severity 2, pre-existing)")
 	font := colourTestFont(test)
 	fonts := withFontFolder(test, map[string][]byte{"NotoColorEmoji.ttf": font[:len(font)/2]}) // cp is halfway
 	path := filepath.Join(fonts.Folders[0], "NotoColorEmoji.ttf")
