@@ -50,9 +50,6 @@ type State struct {
 	// to read: the release is read where it happened (MoveCursor).
 	movedAfterRelease  bool
 	movedToX, movedToY float64
-	backPressed        bool // the system's back, this step (PressBack)
-	backTaken          bool // a part of the program answered it (TakeBack)
-	backUnanswered     bool // the last step had a back nobody answered (BackUnanswered)
 	mouseClaimed       bool
 	keyboardClaimed    bool
 	FramebufferWidth   int // updated by the backend
@@ -61,14 +58,34 @@ type State struct {
 	WindowHeight       int
 	// Now tells the time, for double clicks; nil = time.Now. Tests set it to a fake clock.
 	Now func() time.Time
-	// frameWanted is the earliest time a frame was asked for (RequestFrame); zero = none.
-	frameWanted      time.Time
+	// asked is a frame asked for and the system's back (programAsks), shared with every Unclaimed
+	// copy; made at its first use
+	asked            *programAsks
 	touches          []Touch // the fingers on the screen now (touch.go)
 	unclaimedTouches []Touch // the touches Unclaimed last gave its copy, kept to be filled again
 	// fingersDown counts every finger put down: Android and the browsers give a new finger the
 	// lowest number free, so a finger lifted and put down again keeps its number, and only the
 	// count tells it from the one before (touch.go)
 	fingersDown uint64
+}
+
+// programAsks is what a program asks through a State besides its window's Requests: a frame
+// within a delay (RequestFrame), and the answer to the system's back (TakeBack). A State and every
+// Unclaimed copy of it share one, so whichever part of the program asks, the backend hears it.
+type programAsks struct {
+	frameWanted    time.Time // the earliest time a frame was asked for; zero = none
+	backPressed    bool      // the system's back, this step (PressBack)
+	backTaken      bool      // a part of the program answered it (TakeBack)
+	backUnanswered bool      // the last step had a back nobody answered (BackUnanswered)
+}
+
+// asks is the state's programAsks, made at its first use (a State's zero value works) and kept for
+// the state's life, so asking allocates nothing after that.
+func (state *State) asks() *programAsks {
+	if state.asked == nil {
+		state.asked = &programAsks{}
+	}
+	return state.asked
 }
 
 // stepEvents is what happened to a key or a button during one step, one bit each. Held state
@@ -106,21 +123,21 @@ func (state *State) Time() time.Time { return state.now() }
 // next step of an animation, a caret's blink, a tooltip due. Backends that draw only on demand
 // sleep until input arrives or the earliest of these comes; the others draw every frame anyway.
 func (state *State) RequestFrame(delay time.Duration) {
-	at := state.now().Add(max(delay, 0))
-	if state.frameWanted.IsZero() || at.Before(state.frameWanted) {
-		state.frameWanted = at
+	at, asks := state.now().Add(max(delay, 0)), state.asks()
+	if asks.frameWanted.IsZero() || at.Before(asks.frameWanted) {
+		asks.frameWanted = at
 	}
 }
 
 // TakeFrameRequest returns how long until the frame asked for with RequestFrame (0 when it is
 // due) and forgets the request; false when none was made (called by the backend).
 func (feed Feed) TakeFrameRequest() (time.Duration, bool) {
-	state := feed.state
-	if state.frameWanted.IsZero() {
+	asks := feed.state.asks()
+	if asks.frameWanted.IsZero() {
 		return 0, false
 	}
-	delay := max(state.frameWanted.Sub(state.now()), 0)
-	state.frameWanted = time.Time{}
+	delay := max(asks.frameWanted.Sub(feed.state.now()), 0)
+	asks.frameWanted = time.Time{}
 	return delay, true
 }
 
@@ -180,8 +197,9 @@ func (feed Feed) EndFrame() {
 	}
 	state.characters, state.oneAtATime = state.characters[:0], 0
 	state.mouseClaimed, state.keyboardClaimed = false, false
-	state.backUnanswered = state.backUnanswered || (state.backPressed && !state.backTaken)
-	state.backPressed, state.backTaken = false, false
+	asks := state.asks()
+	asks.backUnanswered = asks.backUnanswered || (asks.backPressed && !asks.backTaken)
+	asks.backPressed, asks.backTaken = false, false
 	if state.leaving {
 		// far outside the window, with no movement from there to the next touch
 		state.CursorX, state.CursorY, state.hasCursorPosition, state.leaving = -1e6, -1e6, false, false

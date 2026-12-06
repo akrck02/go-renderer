@@ -10,7 +10,6 @@ import "testing"
 // there never opens. Reading what happened is one job, asking the window another: what a program
 // asks through any State it is given reaches its window.
 func TestWhatAProgramAsksThroughTheUnclaimedCopyReachesTheWindow(test *testing.T) {
-	test.Skip("hunter: Unclaimed copies the program's requests with the input, so a back taken, a frame or a full screen asked through the copy is lost (round 199)")
 	for _, each := range []struct {
 		name    string
 		ask     func(copied *State)

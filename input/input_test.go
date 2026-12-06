@@ -327,7 +327,9 @@ func TestAnyHeldFollowsKeysAndButtons(test *testing.T) {
 	}
 }
 
-func TestAFullscreenRequestStaysUntilChangedAndTravelsWithACopy(test *testing.T) {
+// A copy (Unclaimed) shares its state's requests: the window has one whole screen, whichever part
+// of the program asks for it.
+func TestAFullscreenRequestStaysUntilChangedAndIsSharedWithACopy(test *testing.T) {
 	state := NewState()
 	if state.Fullscreen() {
 		test.Fatal("a new state asks for fullscreen")
@@ -339,8 +341,26 @@ func TestAFullscreenRequestStaysUntilChangedAndTravelsWithACopy(test *testing.T)
 		test.Fatal("the request does not last the frame, or does not travel with a copy")
 	}
 	copied.SetFullscreen(false)
-	if !state.Fullscreen() {
-		test.Fatal("a copy changed the state it was made from")
+	if state.Fullscreen() {
+		test.Fatal("a request through the copy did not reach the state it was made from")
+	}
+}
+
+// A program asks through the unclaimed copy every frame (a camera asks for the next frame, a
+// screen takes the back): the parts they share are made once, so a frame allocates nothing.
+func TestAskingThroughTheUnclaimedCopyAllocatesNothing(test *testing.T) {
+	state := NewState()
+	allocations := testing.AllocsPerRun(100, func() {
+		state.Feed().PressBack()
+		copied := state.Unclaimed()
+		copied.RequestFrame(0)
+		copied.TakeBack()
+		copied.SetCursorShape(CursorHand)
+		state.Feed().TakeFrameRequest()
+		state.Feed().EndFrame()
+	})
+	if allocations != 0 {
+		test.Fatalf("asking through the copy allocated %v times a frame", allocations)
 	}
 }
 

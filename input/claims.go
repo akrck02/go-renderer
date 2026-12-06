@@ -17,8 +17,12 @@ func (state *State) KeyboardClaimed() bool { return state.keyboardClaimed }
 // Unclaimed returns a copy of the state without what an interface claimed: no buttons, pointer
 // movement, scroll or fingers when it has the mouse (a pinch over a panel does not also zoom the
 // camera), no keys or characters when it has the keyboard. The viewer gives this copy to its
-// cameras and shortcuts. Its touches are its own, valid until the next Unclaimed.
+// cameras and shortcuts. Its touches are its own, valid until the next Unclaimed. What a part
+// asks through it (TakeBack, RequestFrame, the window's Requests) reaches the state it came from.
 func (state *State) Unclaimed() State {
+	// made before the copy, so the copy shares them: what a part asks through it reaches the window
+	state.asks()
+	state.Requests.asked()
 	copied := *state
 	copied.characters = nil
 	// the copy may be changed apart; its slice is kept, so a step with fingers down allocates nothing

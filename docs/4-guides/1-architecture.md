@@ -258,7 +258,8 @@ what happened since the last update step (keys and buttons that went down or up,
 the system, characters typed, which click of a double click a press was). An interface drawn over
 the view can **claim** the mouse or the keyboard for a step (`ClaimMouse`, `ClaimKeyboard`); the
 viewer gives its cameras and shortcuts `State.Unclaimed()`, a copy without what was claimed, so a
-slider being dragged does not turn the camera. `State.Clicked(button)` tells a click from the end
+slider being dragged does not turn the camera. The copy only hides input: what a camera asks
+through it (`RequestFrame`, `TakeBack`, the whole screen) reaches the window. `State.Clicked(button)` tells a click from the end
 of a drag: the button was let go within `ClickDistancePixels` of where it went down
 (`TapDistancePixels` for a finger), however it paused on the way, so a drag that turned the camera
 plants nothing. When the mouse leaves the window with no button held, or a finger is lifted, the
