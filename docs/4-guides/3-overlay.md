@@ -169,7 +169,8 @@ not). An emoji becomes a picture in the picture atlas, scaled once to each size 
 is drawn with the text, faded as the text is, in a label as in a draw list. An emoji by default
 (Unicode's `Emoji_Presentation`: a face, a pictograph, ✅, ⭐, ⚽) is drawn as a picture before any
 outline of it, as a browser draws it; another character (☺, ✔) is when
-it is followed by `U+FE0F` (❤️) or when no font has an outline of it. The variation selectors,
+it is followed by `U+FE0F` (❤️) or when no font has an outline of it, and an emoji followed by
+`U+FE0E` (⚡︎) keeps a font's outline when one has it, as text. The variation selectors,
 the zero width joiner, the soft hyphen (a line never breaks, so it never shows) and the tag
 characters are not drawn; sequences joined by them (a family, a skin tone, England's flag after the
 black flag) show as their parts, as the font's ligatures are not read. Neither are control

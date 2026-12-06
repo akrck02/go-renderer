@@ -177,13 +177,34 @@ var emojiByDefault = &unicode.RangeTable{
 	},
 }
 
-// emojiPresentation is the variation selector asking for the character before it as an emoji.
-const emojiPresentation = 0xfe0f
+// The variation selectors asking for the character before them as text (U+FE0E) or as an emoji
+// (U+FE0F).
+const (
+	textPresentation  = 0xfe0e
+	emojiPresentation = 0xfe0f
+)
 
-// askedAsEmoji tells whether the character at an index is followed by the selector asking for it
-// as an emoji (❤️).
-func askedAsEmoji(text []rune, index int) bool {
-	return index+1 < len(text) && text[index+1] == emojiPresentation
+// presentation is how a character is asked to be drawn by the variation selector after it.
+type presentation int
+
+const (
+	presentedByDefault presentation = iota // no selector: as emojiFirst says
+	presentedAsEmoji                       // ❤️: the colour picture
+	presentedAsText                        // ⚡︎: a font's outline, when a font has one
+)
+
+// presentationAt tells how the character at an index is asked to be drawn.
+func presentationAt(text []rune, index int) presentation {
+	if index+1 >= len(text) {
+		return presentedByDefault
+	}
+	switch text[index+1] {
+	case emojiPresentation:
+		return presentedAsEmoji
+	case textPresentation:
+		return presentedAsText
+	}
+	return presentedByDefault
 }
 
 // invisible characters steer how emoji and scripts join (a variation selector asking for the

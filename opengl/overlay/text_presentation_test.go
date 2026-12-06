@@ -11,7 +11,6 @@ import (
 // writes it (a symbol in a table, beside text of one colour) must get the outline its font has.
 // Measured, it is as wide as that outline, not as the emoji's picture.
 func TestACharacterAskedForAsTextKeepsItsOutline(test *testing.T) {
-	test.Skip("hunter: U+FE0E is not read, so an emoji by default asked for as text (⚡︎) is still drawn as the colour emoji though the font has its outline (severity 2, pre-existing)")
 	const bolt = '⚡'
 	width := func(source emojiSource, text string) float32 {
 		loaded, err := loadFonts(Fonts{Regular: goRegularDrawing(test, bolt), Folders: []string{}})

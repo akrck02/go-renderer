@@ -264,12 +264,13 @@ func (loaded *fonts) faceFor(name faceName, size int, character rune) font.Face 
 
 // colourFor returns the system's colour picture of an emoji, when it is drawn as one: an emoji by
 // default (a face, a pictograph), or one asked for as an emoji (followed by U+FE0F), before any
-// outline of it; another character only when no font has an outline of it. Icons never are.
-func (loaded *fonts) colourFor(name faceName, size int, character rune, asked bool) (*emojiGlyph, bool) {
-	if name == iconFace || (character < 0x2000 && !asked) {
+// outline of it; another character, or one asked for as text (followed by U+FE0E), only when no
+// font has an outline of it. Icons never are.
+func (loaded *fonts) colourFor(name faceName, size int, character rune, asked presentation) (*emojiGlyph, bool) {
+	if name == iconFace || (character < 0x2000 && asked != presentedAsEmoji) {
 		return nil, false // the common case, at no cost
 	}
-	if !asked && !emojiFirst(character) {
+	if asked == presentedAsText || asked == presentedByDefault && !emojiFirst(character) {
 		face := loaded.faceFor(name, size, character)
 		if face == nil {
 			return nil, false
@@ -359,7 +360,7 @@ func (loaded *fonts) characterAt(text []rune, index int, line *lineFace, previou
 		}
 		return lineCharacter{character: character, visible: true, mark: true}
 	}
-	if emoji, coloured := loaded.colourFor(name, size, character, askedAsEmoji(text, index)); coloured {
+	if emoji, coloured := loaded.colourFor(name, size, character, presentationAt(text, index)); coloured {
 		return lineCharacter{emoji: emoji, visible: true}
 	}
 	advance, own := line.ownAdvance(character)

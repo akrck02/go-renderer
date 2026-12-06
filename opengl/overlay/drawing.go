@@ -223,7 +223,7 @@ func (painter *Painter) emojiPictures(text string, style pillStyle, scale float3
 	}
 	characters := painter.runesOf(text)
 	for index, character := range characters {
-		if emoji, coloured := painter.fonts.colourFor(style.face, size, character, askedAsEmoji(characters, index)); coloured {
+		if emoji, coloured := painter.fonts.colourFor(style.face, size, character, presentationAt(characters, index)); coloured {
 			shown = append(shown, emoji.picture)
 		}
 	}

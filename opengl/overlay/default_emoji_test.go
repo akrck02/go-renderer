@@ -20,7 +20,7 @@ func TestACharacterThatIsAnEmojiByDefaultIsDrawnInColour(test *testing.T) {
 			test.Fatalf("the text's font was not given an outline of %c", character)
 		}
 		loaded.emoji = newEmojiFont(everyEmoji{})
-		if _, coloured := loaded.colourFor(regularFace, 16, character, false); !coloured {
+		if _, coloured := loaded.colourFor(regularFace, 16, character, presentedByDefault); !coloured {
 			test.Errorf("%c (U+%04X) is drawn from the text's outline, not as a colour emoji", character, character)
 		}
 	}
