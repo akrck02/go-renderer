@@ -17,7 +17,6 @@ import (
 // that uses no name of its own package, but calls another package of the module (not one inside
 // its own folder), is that package's test.
 func TestEveryTestOfAPackagesBehaviourLivesInThatPackage(test *testing.T) {
-	test.Skip("hunter: opengl/overlay's TestABackdropWithoutBlurIsLeftOut tests only draw2d.List.Backdrop, which draw2d's own tests never call, TestAnApplicationFrameSaysWhetherItIsInLayerOrder only logs a draw2d list's order, and android's TestTheRealClockRunsAsManyStepsAsALateFrameHolds tests only frameloop's clock (severity 1, pre-existing)")
 	folders := map[string]bool{}
 	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
 		if err == nil && !entry.IsDir() && strings.HasSuffix(path, "_test.go") {
