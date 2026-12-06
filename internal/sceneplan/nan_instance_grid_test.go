@@ -29,7 +29,6 @@ func isFiniteBox(bounds box) bool {
 // forest is drawn at full detail, culled never, for one broken tree, a frame a small GPU cannot
 // afford.
 func TestOneInstanceAtNaNLeavesTheOthersCellsMeasured(test *testing.T) {
-	test.Skip("hunter: one instance at NaN makes the instance grid's area NaN, puts every instance in one cell with a NaN box, so the whole forest is never culled and always drawn at its finest level (severity 2, pre-existing)")
 	instances := forest(5000)
 	notANumber := float32(math.NaN())
 	instances.Transforms[0] = graphics.Translate(graphics.Vector{notANumber, 0, notANumber, 0})
@@ -39,5 +38,18 @@ func TestOneInstanceAtNaNLeavesTheOthersCellsMeasured(test *testing.T) {
 			test.Fatalf("instance %d, a good one, is in a cell measured %v to %v (of %d cells)",
 				instance, cell.bounds.minimum, cell.bounds.maximum, len(grid.cells))
 		}
+	}
+}
+
+// One instance at NaN does not change how the others are grouped: they are spread over the cells
+// they would be in without it, so each can still be culled and given its own level of detail.
+func TestOneInstanceAtNaNLeavesTheOthersInTheirCells(test *testing.T) {
+	instances := forest(5000)
+	whole := buildInstanceGrid(instances, unitBox)
+	notANumber := float32(math.NaN())
+	instances.Transforms[0] = graphics.Translate(graphics.Vector{notANumber, 0, notANumber, 0})
+	broken := buildInstanceGrid(instances, unitBox)
+	if len(broken.cells) < len(whole.cells)-1 {
+		test.Fatalf("with one instance at NaN the forest is in %d cells, without it %d", len(broken.cells), len(whole.cells))
 	}
 }
