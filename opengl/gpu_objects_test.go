@@ -1,13 +1,12 @@
 package opengl
 
 import (
-	"runtime"
 	"testing"
-	"time"
 
 	"github.com/go-gl/gl/v4.1-core/gl"
 
 	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/internal/collectortest"
 	"github.com/akrck02/go-renderer/scene"
 )
 
@@ -19,6 +18,7 @@ import (
 // stayed, by its picture's ID, for as long as the renderer lived.
 func TestAMaterialGivenNewPicturesDeletesTheTexturesItLetGoOf(test *testing.T) {
 	const pictures, spare = 50, 2
+	collectortest.Settle()
 	renderer := newTextureTestRenderer(test)
 	world, lens := twoTintedQuads()
 	material := world.Nodes[0].Mesh.Material
@@ -28,14 +28,10 @@ func TestAMaterialGivenNewPicturesDeletesTheTexturesItLetGoOf(test *testing.T) {
 		renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
 		handles = append(handles, renderer.textures.bySampling[keyOf(material.Texture)].handle)
 	}
-	live := liveTextures(handles)
-	for attempt := 0; attempt < collections && live > spare; attempt++ {
-		runtime.GC() // a picture's texture goes once the collector frees the picture
-		time.Sleep(time.Millisecond)
-		renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
-		live = liveTextures(handles)
-	}
-	if live > spare {
+	// a picture's texture goes once the collector frees the picture
+	collectortest.WaitFor(func() bool { return liveTextures(handles) <= spare },
+		func() { renderer.Draw(world, lens, texturedWidth, texturedHeight, 0) })
+	if live := liveTextures(handles); live > spare {
 		test.Errorf("%d of the %d pictures' textures are still on the GPU", live, pictures)
 	}
 }

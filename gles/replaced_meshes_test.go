@@ -1,10 +1,9 @@
 package gles
 
 import (
-	"runtime"
 	"testing"
-	"time"
 
+	"github.com/akrck02/go-renderer/internal/collectortest"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -34,7 +33,7 @@ func (counter *objectCounter) liveObjects() int {
 
 // plannerLetsGoAfterFrames is past two of the planner's sweeps (sceneplan's framesBetweenSweeps,
 // 60), after which it holds no mesh the frames no longer draw; collectionAttempts is how many
-// collections a test waits through for the collector's cleanups to run.
+// collections a goroutine runs while frames draw (the waits themselves use collectortest).
 const plannerLetsGoAfterFrames, collectionAttempts = 2*60 + 2, 50
 
 // A program that replaces a mesh again and again, as one that builds its terrain anew or loads
@@ -45,6 +44,7 @@ const plannerLetsGoAfterFrames, collectionAttempts = 2*60 + 2, 50
 // object table kept each one from JavaScript's collector too.
 func TestAMeshLetGoOfLeavesNothingOnTheGPU(test *testing.T) {
 	const replacements, spare = 50, 8
+	collectortest.Settle() // cleanups left by earlier tests do not eat into this one's wait
 	counter := &objectCounter{vertexArrayModel: &vertexArrayModel{vertexModel: newVertexModel()}}
 	renderer, err := NewSceneRenderer(counter, overlay.Fonts{})
 	if err != nil {
@@ -64,14 +64,9 @@ func TestAMeshLetGoOfLeavesNothingOnTheGPU(test *testing.T) {
 	for range plannerLetsGoAfterFrames {
 		renderer.Draw(world, lens, 640, 480)
 	}
-	grown := counter.liveObjects() - before
-	for attempt := 0; attempt < collectionAttempts && grown > spare; attempt++ {
-		runtime.GC()
-		time.Sleep(time.Millisecond)
-		renderer.Draw(world, lens, 640, 480) // a frame after the collection, where the GPU's objects can be let go
-		grown = counter.liveObjects() - before
-	}
-	if grown > spare {
+	collectortest.WaitFor(func() bool { return counter.liveObjects()-before <= spare },
+		func() { renderer.Draw(world, lens, 640, 480) }) // a frame after the collection lets the GPU's objects go
+	if grown := counter.liveObjects() - before; grown > spare {
 		test.Errorf("after %d meshes were replaced the context holds %d more objects than with the first, want at most %d", replacements, grown, spare)
 	}
 }

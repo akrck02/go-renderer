@@ -5,9 +5,9 @@ import (
 	"maps"
 	"runtime"
 	"testing"
-	"time"
 
 	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/internal/collectortest"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -147,6 +147,7 @@ func TestARendererReleasedTwiceDeletesNoOtherRenderersObjects(test *testing.T) {
 // on one canvas) each delete only their own buffers and textures, once: when the mesh and picture
 // are collected, when one renderer is released, and when the other lets go of the next ones.
 func TestRenderersSharingAContextDeleteOnlyTheirOwnMeshesAndPictures(test *testing.T) {
+	collectortest.Settle()
 	context := newSharedContext()
 	_, _, lens := newTexturedScene(test)
 	first := sharedSceneRenderer(test, context, "first")
@@ -179,24 +180,20 @@ func TestRenderersSharingAContextDeleteOnlyTheirOwnMeshesAndPictures(test *testi
 }
 
 // waitForDeletes draws the renderers past the planner's sweeps, then through collections until
-// each has deleted something more, or the attempts run out.
+// each has deleted something more, or collectortest.Deadline passes.
 func waitForDeletes(context *sharedContext, renderers map[string]*SceneRenderer, draw func(map[string]*SceneRenderer)) {
 	before := maps.Clone(context.deletes)
 	for range plannerLetsGoAfterFrames {
 		draw(renderers)
 	}
-	for range collectionAttempts {
-		runtime.GC()
-		time.Sleep(time.Millisecond)
-		draw(renderers)
-		waiting := false
+	collectortest.WaitFor(func() bool {
 		for name := range renderers {
-			waiting = waiting || context.deletes[name] == before[name]
+			if context.deletes[name] == before[name] {
+				return false
+			}
 		}
-		if !waiting {
-			return
-		}
-	}
+		return true
+	}, func() { draw(renderers) })
 }
 
 // liveTextures is how many textures the context holds.
@@ -214,6 +211,7 @@ func (context *sharedContext) liveTextures() int {
 // own, whenever the collector gets to it) is deleted at the start of a later frame, by the
 // renderer that made its texture, once.
 func TestAPictureCollectedWhileFramesDrawIsDeletedOnce(test *testing.T) {
+	collectortest.Settle()
 	context := newSharedContext()
 	_, _, lens := newTexturedScene(test)
 	renderer := sharedSceneRenderer(test, context, "only")
@@ -240,11 +238,8 @@ func TestAPictureCollectedWhileFramesDrawIsDeletedOnce(test *testing.T) {
 		default:
 		}
 	}
-	for attempt := 0; attempt < collectionAttempts && context.liveTextures() > textures; attempt++ {
-		runtime.GC()
-		time.Sleep(time.Millisecond)
-		renderer.Draw(world, lens, 640, 480)
-	}
+	collectortest.WaitFor(func() bool { return context.liveTextures() <= textures },
+		func() { renderer.Draw(world, lens, 640, 480) })
 	if len(context.wrong) > 0 {
 		test.Errorf("%d wrong deletes, the first: %s", len(context.wrong), context.wrong[0])
 	}

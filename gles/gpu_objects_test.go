@@ -3,9 +3,9 @@ package gles
 import (
 	"runtime"
 	"testing"
-	"time"
 
 	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/internal/collectortest"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -63,25 +63,11 @@ func liveObjects(counter *gpuCounter) int {
 	return counter.live("program") + counter.live("texture") + counter.live("buffer")
 }
 
-// cleanupWait is the longest collect waits for the collector's cleanups to run.
-const cleanupWait = 5 * time.Second
-
 // collect runs the collector until what nothing refers to is gone, as a long-running program's
-// would have, and waits for the cleanups it queued (which run on a goroutine of their own): a
-// marker let go of with the rest tells when they have run.
+// would have, and waits for the cleanups it queued (which run on a goroutine of their own).
 func collect() {
-	ran := make(chan struct{})
-	marker := new([16]byte)
-	runtime.AddCleanup(marker, func(ran chan struct{}) { close(ran) }, ran)
-	marker = nil
-	runtime.GC()
-	runtime.GC()
-	select {
-	case <-ran:
-	case <-time.After(cleanupWait):
-	}
+	collectortest.Settle()
 	runtime.Gosched() // cleanups queued alongside the marker's may run on another goroutine
-	_ = marker
 }
 
 // A program that gives a material a new picture again and again (a video, a minimap drawn each

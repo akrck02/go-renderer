@@ -3,12 +3,12 @@ package opengl
 import (
 	"runtime"
 	"testing"
-	"time"
 	"weak"
 
 	"github.com/go-gl/gl/v4.1-core/gl"
 
 	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/internal/collectortest"
 	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -18,19 +18,6 @@ import (
 
 // halfAreas are the top and bottom halves of the test window, for two scenes in one frame.
 var halfAreas = [2]Area{{0, 0, texturedWidth, texturedHeight / 2}, {0, texturedHeight / 2, texturedWidth, texturedHeight / 2}}
-
-// collectAndDraw runs the collector and then draws, until done says so or the attempts run out.
-func collectAndDraw(draw func(), done func() bool) bool {
-	for attempt := 0; attempt < collections; attempt++ {
-		runtime.GC()
-		time.Sleep(time.Millisecond)
-		draw()
-		if done() {
-			return true
-		}
-	}
-	return false
-}
 
 // An image two scenes show (one panorama for a game's view and its preview) keeps its texture
 // while either still shows it: when one scene moves to another image, and until the other is let
@@ -58,7 +45,7 @@ func TestASkyImageSharedByTwoScenesStaysWhileEitherShowsIt(test *testing.T) {
 		test.Fatalf("the shared image lost its texture when one scene moved on, while the other still shows it")
 	}
 	second = nil // the preview is closed
-	if !collectAndDraw(drawBoth, func() bool { _, found := skyTexture(renderer, shared); return !found }) {
+	if !collectortest.WaitFor(func() bool { _, found := skyTexture(renderer, shared); return !found }, drawBoth) {
 		test.Error("the shared image keeps its texture after the last scene showing it was let go of")
 	}
 }
@@ -79,7 +66,7 @@ func dropShortLivedScenes(renderer *SceneRenderer, scenes int) ([]weak.Pointer[s
 		images = append(images, weak.Make(image))
 	}
 	drawLasting := func() { renderer.DrawIn(lasting, lens, halfAreas[1], 0) }
-	collectAndDraw(drawLasting, func() bool { return len(renderer.sky.uses) == 1 })
+	collectortest.WaitFor(func() bool { return len(renderer.sky.uses) == 1 }, drawLasting)
 	return images, textures, drawLasting
 }
 
@@ -154,9 +141,9 @@ func TestTwoScenesInOneFrameDeleteTheMeshesAndPicturesTheyLetGoOf(test *testing.
 	for range framesUntilPlannerLetsGo {
 		drawBoth()
 	}
-	gone := collectAndDraw(drawBoth, func() bool {
+	gone := collectortest.WaitFor(func() bool {
 		return !gl.IsVertexArray(old.vertexArray) && !gl.IsBuffer(old.vertexBuffer) && !gl.IsTexture(oldTexture)
-	})
+	}, drawBoth)
 	if !gone {
 		test.Errorf("the replaced mesh (vertex array %v) or picture (texture %v) is still on the GPU",
 			gl.IsVertexArray(old.vertexArray), gl.IsTexture(oldTexture))
