@@ -513,18 +513,110 @@ const (
 )
 
 // startsCluster tells whether a text may be cut before text[index]: not inside a grapheme
-// cluster, as far as accents, vowel signs, joiners, skin tones, variation selectors and flags go.
-// regionalRun is how many regional indicators come right before it: a flag is two, so an odd run
+// cluster, as far as accents, vowel signs, conjuncts, joiners, skin tones, variation selectors,
+// flags, Hangul's loose letters and prepended marks go. regionalRun is how many regional indicators come right before it: a flag is two, so an odd run
 // is half a flag.
 func startsCluster(text []rune, index, regionalRun int) bool {
 	if index == 0 {
 		return true
 	}
 	character := asSpace(text[index]) // a tab or a line break is drawn as a space, and cut before as one
-	if text[index-1] == zeroWidthJoiner || joinsPrevious(character) || endsConjunct(text, index) {
+	previous := text[index-1]
+	if previous == zeroWidthJoiner || joinsPrevious(character) || endsConjunct(text, index) ||
+		joinsNext(previous, text[index]) || hangulJoins(previous, character) {
 		return false
 	}
 	return !isRegionalIndicator(character) || regionalRun%2 == 0
+}
+
+// joinsNext tells whether previous belongs to the cluster of the character after it: a prepended
+// mark, as the Arabic number sign ؀ (U+0600) written under the digits after it, joins whatever
+// follows but a line break or a control (UAX #29, GB9b).
+func joinsNext(previous, character rune) bool {
+	return previous >= firstPrependedMark && unicode.Is(prependedMarks, previous) &&
+		!isControl(character) && asSpace(character) == character
+}
+
+// firstPrependedMark is the lowest prepended mark (U+0600): every character before it, which is
+// most of what an interface writes, is told without searching the table.
+const firstPrependedMark = 0x0600
+
+// prependedMarks are Unicode's Grapheme_Cluster_Break=Prepend (GraphemeBreakProperty.txt 15.1):
+// signs written before or around the letters or digits they mark, in Arabic, Syriac, Malayalam
+// and a few historic scripts.
+var prependedMarks = &unicode.RangeTable{
+	R16: []unicode.Range16{
+		{Lo: 0x0600, Hi: 0x0605, Stride: 1}, {Lo: 0x06DD, Hi: 0x06DD, Stride: 1},
+		{Lo: 0x070F, Hi: 0x070F, Stride: 1}, {Lo: 0x0890, Hi: 0x0891, Stride: 1},
+		{Lo: 0x08E2, Hi: 0x08E2, Stride: 1}, {Lo: 0x0D4E, Hi: 0x0D4E, Stride: 1},
+	},
+	R32: []unicode.Range32{
+		{Lo: 0x110BD, Hi: 0x110BD, Stride: 1}, {Lo: 0x110CD, Hi: 0x110CD, Stride: 1},
+		{Lo: 0x111C2, Hi: 0x111C3, Stride: 1}, {Lo: 0x1193F, Hi: 0x1193F, Stride: 1},
+		{Lo: 0x11941, Hi: 0x11941, Stride: 1}, {Lo: 0x11A3A, Hi: 0x11A3A, Stride: 1},
+		{Lo: 0x11A84, Hi: 0x11A89, Stride: 1}, {Lo: 0x11D46, Hi: 0x11D46, Stride: 1},
+		{Lo: 0x11F02, Hi: 0x11F02, Stride: 1},
+	},
+}
+
+// hangulPart is what a Hangul character is to a syllable: a loose leading consonant, vowel or
+// trailing consonant (jamo, as an old text or an input method writes them apart), or a whole
+// syllable, open (ending in its vowel, as 가) or closed (ending in a consonant, as 각).
+type hangulPart int
+
+const (
+	notHangul hangulPart = iota
+	hangulLeading
+	hangulVowel
+	hangulTrailing
+	hangulOpenSyllable
+	hangulClosedSyllable
+)
+
+// The Hangul syllables (가 to 힣) come in blocks of 28 that share a leading consonant and a vowel:
+// the first of each is open, and the other 27 add a trailing consonant.
+const (
+	firstHangulSyllable  = 0xAC00
+	lastHangulSyllable   = 0xD7A3
+	hangulSyllablesBlock = 28
+)
+
+// hangulPartOf tells what a character is to a Hangul syllable (GraphemeBreakProperty.txt 15.1's L,
+// V, T, LV and LVT).
+func hangulPartOf(character rune) hangulPart {
+	switch {
+	case character < 0x1100:
+		return notHangul
+	case character <= 0x115F, 0xA960 <= character && character <= 0xA97C:
+		return hangulLeading
+	case character <= 0x11A7, 0xD7B0 <= character && character <= 0xD7C6:
+		return hangulVowel
+	case character <= 0x11FF, 0xD7CB <= character && character <= 0xD7FB:
+		return hangulTrailing
+	case firstHangulSyllable <= character && character <= lastHangulSyllable:
+		if (character-firstHangulSyllable)%hangulSyllablesBlock == 0 {
+			return hangulOpenSyllable
+		}
+		return hangulClosedSyllable
+	}
+	return notHangul
+}
+
+// hangulJoins tells whether two Hangul characters are one syllable (UAX #29, GB6 to GB8): a
+// leading consonant joins a leading consonant, a vowel or a syllable after it, a vowel or an open
+// syllable joins a vowel or a trailing consonant, and a trailing consonant or a closed syllable
+// joins another trailing consonant.
+func hangulJoins(previous, character rune) bool {
+	after := hangulPartOf(character)
+	switch hangulPartOf(previous) {
+	case hangulLeading:
+		return after != notHangul && after != hangulTrailing
+	case hangulVowel, hangulOpenSyllable:
+		return after == hangulVowel || after == hangulTrailing
+	case hangulTrailing, hangulClosedSyllable:
+		return after == hangulTrailing
+	}
+	return false
 }
 
 // joinsPrevious tells a character that belongs to the cluster of the one before it, whatever that
