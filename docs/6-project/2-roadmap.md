@@ -31,7 +31,7 @@ the author. Its aim is trust, not new features: a 1.0 that promises every packag
   and its phases A to D, which await the author's review.
 - **Open:**
   - frames of the sample island drawn under Mesa in CI and compared with reference pictures (the
-    tests that draw skip in CI today, which has no display);
+    tests that draw already run in CI, under Xvfb with Mesa's software driver);
   - Metal on a real Mac before each release. Its renderers already use shared storage; only
     reading a frame back on an Intel Mac still uses the deprecated managed storage;
   - the page that says what 1.0 promises, and the README's status;
@@ -53,9 +53,11 @@ yet*, gathered in the [overview](../1-overview.md#-not-done-yet).
 - **Vulkan, WebGPU and the software painter.** They are stubs that return
   `<backend>.not-implemented`, and the author decided they stay, to be built later. When, and in
   which order, is not decided. An earlier version of this page put them in a 2.0.
-- **Android and the 3DS in CI.** Building them needs the NDK and a TinyGo fork; the 1.0 proposal
-  leaves them to go-engine's [proposal 14](https://github.com/akrck02/go-engine/blob/main/docs/proposals/14-stable-releases.md).
-  Whether Go Renderer gets its own job is open.
+- **Android and the 3DS in CI.** Go Renderer's workflow has an `android` job (vet with the
+  runner's NDK) and a `nintendo3ds` job (the 3DS programs built with the author's TinyGo). Running
+  their tests on a device or an emulator is still open; go-engine's
+  [proposal 14](https://github.com/akrck02/go-engine/blob/main/docs/proposals/14-stable-releases.md)
+  covers its own.
 - **Which version comes before 1.0.** Whether the work since v0.4.0 is released as a 0.5 first is
   not decided.
 

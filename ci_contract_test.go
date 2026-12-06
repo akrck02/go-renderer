@@ -70,7 +70,6 @@ func testedPackagesOf(test *testing.T, environment []string, arguments ...string
 // rays among them, run only on the desktop. Every tested package of the module that a page's
 // programs import is in the job's list.
 func TestTheBrowserJobTestsEveryPackageAWebPageImports(test *testing.T) {
-	test.Skip("hunter: viewpoint, which every web page imports, is not in the CI's WebAssembly test list (round 219)")
 	listed := listedPackages(test, "go_js_wasm_exec")
 	for _, folder := range testedPackagesOf(test, []string{"GOOS=js", "GOARCH=wasm"}, "./browser", "./cmd/web-island", "./cmd/web-emoji") {
 		if !coveredBy(folder, listed) {
@@ -85,7 +84,6 @@ func TestTheBrowserJobTestsEveryPackageAWebPageImports(test *testing.T) {
 // phone's keys, pointers and crash reports: both pass with GOARCH=386, and no job would see them
 // stop. The 32-bit job tests the plain-Go parts of the platforms it is there for.
 func TestTheThirtyTwoBitJobTestsThePlatformsItIsFor(test *testing.T) {
-	test.Skip("hunter: the 32-bit job leaves out nintendo3ds and android's internal packages (round 219)")
 	listed := listedPackages(test, "./gles ./internal/...")
 	for _, folder := range testedPackagesOf(test, []string{"GOARCH=386", "CGO_ENABLED=0"}, "./nintendo3ds", "./android/internal/...") {
 		if strings.HasPrefix(folder, "./nintendo3ds") || strings.HasPrefix(folder, "./android/") {
@@ -105,7 +103,6 @@ const roadmap = "docs/6-project/2-roadmap.md"
 // job is open", while the workflow has an android job and a nintendo3ds job. A reader deciding
 // what to work on, or what CI proves, reads the opposite of what is true.
 func TestTheRoadmapSaysNothingOfTheCIThatTheWorkflowContradicts(test *testing.T) {
-	test.Skip("hunter: the roadmap says CI has no display and no Android or 3DS job; it has all three (round 219)")
 	page, err := os.ReadFile(roadmap)
 	if err != nil {
 		test.Fatal(err)
