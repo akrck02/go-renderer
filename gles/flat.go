@@ -1,8 +1,6 @@
 package gles
 
 import (
-	"math"
-
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/opengl/overlay"
@@ -65,16 +63,4 @@ func (renderer *FlatRenderer) DrawOverlay(world *scene.Scene, viewProjection gra
 	renderer.quads.linearOutput = renderer.LinearOutput
 	renderer.functions.SetViewport(0, 0, width, height)
 	renderer.quads.paintScene(world, viewProjection, width, height, scale)
-}
-
-// screenToLinear turns a colour in the screen's gamma (an interface's) into linear colour.
-func screenToLinear(color draw2d.Color) draw2d.Color {
-	return draw2d.Color{linearOf(color[0]), linearOf(color[1]), linearOf(color[2]), color[3]}
-}
-
-func linearOf(channel float32) float32 {
-	if channel <= 0 {
-		return 0
-	}
-	return float32(math.Pow(float64(channel), screenGamma))
 }

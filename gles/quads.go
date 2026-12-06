@@ -317,7 +317,7 @@ func (pass *quadPass) drawVertices(first, last, width, height int) {
 	if pass.linearOutput {
 		shaders.setFloat("colorExponent", screenGamma)
 	}
-	shaders.setFloat("blurShown", shownAsNumber(pass.blurShown))
+	shaders.setFloat("blurShown", float32(boolToInteger(pass.blurShown)))
 	functions.Disable(DepthTest)
 	functions.SetDepthWrite(false)
 	functions.Enable(Blend)
@@ -329,12 +329,4 @@ func (pass *quadPass) drawVertices(first, last, width, height int) {
 	functions.DisableVertexAttribute(backdropAttribute)
 	functions.Disable(Blend)
 	functions.SetDepthWrite(true)
-}
-
-// shownAsNumber is a shader's switch: 1 for on, 0 for off.
-func shownAsNumber(shown bool) float32 {
-	if shown {
-		return 1
-	}
-	return 0
 }

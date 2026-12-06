@@ -312,27 +312,3 @@ func describeSceneVertexLayout(functions Functions) {
 	functions.DescribeVertexAttribute(1, 3, Float, false, stride, 3*4)
 	functions.DescribeVertexAttribute(2, 4, Float, false, stride, 6*4)
 }
-
-// screenGamma is the gamma of a screen that does not encode sRGB itself.
-const screenGamma = 2.2
-
-// linearToScreen turns a linear colour into the screen's gamma, as the scene shader does.
-func linearToScreen(color graphics.Vector) graphics.Vector {
-	return graphics.Vector{gammaOf(color[0]), gammaOf(color[1]), gammaOf(color[2]), color[3]}
-}
-
-func gammaOf(channel float32) float32 {
-	if channel <= 0 {
-		return 0
-	}
-	return float32(math.Pow(float64(channel), 1/screenGamma))
-}
-
-// boolToInteger is 1 for true and 0 for false, for a shader's int uniform: GLSL ES 1.00 has no
-// bool uniforms that every GPU reads.
-func boolToInteger(value bool) int32 {
-	if value {
-		return 1
-	}
-	return 0
-}

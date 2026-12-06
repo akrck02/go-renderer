@@ -174,6 +174,14 @@ func (program *shaderProgram) setInteger(name string, value int32) {
 	gl.Uniform1i(program.location(name), value)
 }
 
+// boolToInteger is 1 for true and 0 for false: a shader's switch, for an int uniform.
+func boolToInteger(value bool) int32 {
+	if value {
+		return 1
+	}
+	return 0
+}
+
 // Draw renders the scene from the camera into the current framebuffer of the given size, then its
 // overlay on top. seconds is the elapsed time, which animates water and waterfalls.
 func (renderer *SceneRenderer) Draw(world *scene.Scene, camera viewpoint.Lens, width, height int, seconds float64) {

@@ -54,13 +54,11 @@ func namesMatching(declaration ast.Decl, functions, values *regexp.Regexp) []str
 	return names
 }
 
-// A package is divided into files by part, so a reader finds an idea in one place. gles grew two
-// ideas in two files each: the screen's gamma is turned into linear light in flat.go
-// (screenToLinear, linearOf) and out of it in scene.go (linearToScreen, gammaOf, screenGamma), and
-// a shader's switch is boolToInteger in scene.go and shownAsNumber in quads.go, two helpers for
-// one job, neither beside the uniform setters in program.go.
+// A package is divided into files by part, so a reader finds an idea in one place. gles had grown
+// two ideas in two files each (hunter q, round 210): the screen's gamma, turned into linear light
+// in flat.go and out of it in scene.go, now all in gamma.go; and a shader's switch, two helpers
+// for one job, now boolToInteger beside the uniform setters in program.go.
 func TestEachGlesConceptLivesInOneFile(test *testing.T) {
-	test.Skip("hunter: gles keeps the screen's gamma and a shader's switch in two files each (round 210)")
 	paths, err := filepath.Glob("*.go")
 	if err != nil {
 		test.Fatal(err)

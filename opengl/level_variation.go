@@ -78,13 +78,6 @@ func uploadHarmonicTexture(columns, rows int, data []float32) uint32 {
 	return texture
 }
 
-func boolToInteger(value bool) int32 {
-	if value {
-		return 1
-	}
-	return 0
-}
-
 // isReadable tells whether a variation's grids can be read and uploaded (LevelVariation.Cells).
 func isReadable(variation *scene.LevelVariation) bool {
 	_, readable := variation.Cells()

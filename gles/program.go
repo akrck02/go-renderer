@@ -120,3 +120,12 @@ func (program *program) setMatrix(name string, matrix graphics.Matrix) {
 		program.functions.SetUniformMatrix4By4(location, matrix)
 	}
 }
+
+// boolToInteger is 1 for true and 0 for false: a shader's switch, for an int uniform (GLSL ES
+// 1.00 has no bool uniforms that every GPU reads) or, as a float, for a float one.
+func boolToInteger(value bool) int32 {
+	if value {
+		return 1
+	}
+	return 0
+}
