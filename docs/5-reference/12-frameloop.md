@@ -34,7 +34,7 @@ type Clock struct {
 | `func (clock *Clock) Advance(app *window.Application) error` | Advance runs as many update steps as the elapsed time requires (at most mostSecondsCaughtUp worth, so a stall does not trigger a long catch-up). |
 | `func (clock *Clock) BorrowStep(app *window.Application) error` | BorrowStep runs one update step now, taken from the time of the next one: for a frame that has to be laid out again (the window changed size) before a step is due. |
 | `func (clock *Clock) BorrowStepOwingAtMost(app *window.Application, mostOwedSeconds float64) error` | BorrowStepOwingAtMost runs one update step now, taken from the time of the next ones, unless more than mostOwedSeconds of borrowed steps is owed already: then it does nothing. |
-| `func (clock *Clock) ForgiveDebtLongerThanAStep()` | ForgiveDebtLongerThanAStep forgets the borrowed steps owed when they are more than one, as a drag leaves them; one step owed, as a frame on demand leaves it, is still paid back. |
+| `func (clock *Clock) ForgiveDebtLongerThanAStep()` | ForgiveDebtLongerThanAStep stops paying back the borrowed steps owed when they are more than one, as a drag leaves them: the program goes on at its pace, that far ahead of its clock, and the next drag may borrow only what is left of the cap. |
 | `func (clock *Clock) SleepUntilNextStep()` | SleepUntilNextStep waits until the next update step is due. |
 | `func (clock *Clock) Step() float64` | Step is the clock's time step in seconds. |
 | `func (clock *Clock) StepOnce(app *window.Application) error` | StepOnce runs exactly one update step and restarts the clock from now, forgetting the time that passed. |

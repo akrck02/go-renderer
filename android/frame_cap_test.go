@@ -87,7 +87,7 @@ func (clock *fakeClock) BorrowStepOwingAtMost(app *window.Application, mostOwedS
 }
 
 // ForgiveDebtLongerThanAStep forgets the steps owed when they are more than one, as
-// frameloop.Clock's does.
+// frameloop.Clock's does; that one also counts them against later drags, which no test here has.
 func (clock *fakeClock) ForgiveDebtLongerThanAStep() {
 	if -clock.accumulated > fakeStep {
 		clock.accumulated = 0

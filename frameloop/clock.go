@@ -18,6 +18,9 @@ type Clock struct {
 	previous    time.Time
 	accumulated float64
 	steps       int // update steps run so far
+	// forgiven is how far ahead of its clock the program runs by the debts forgiven after drags,
+	// less what stalls have since left it behind; borrowing for a drag counts it as owed
+	forgiven float64
 }
 
 // NewClock makes a clock of step seconds (1/60 when 0).
@@ -45,6 +48,7 @@ func (clock *Clock) Advance(app *window.Application) error {
 	elapsed := time.Since(clock.previous).Seconds()
 	clock.previous = time.Now()
 	clock.accumulated += math.Min(elapsed, mostSecondsCaughtUp)
+	clock.forgiven = max(clock.forgiven-max(elapsed-mostSecondsCaughtUp, 0), 0) // a stall's dropped time takes back the lead
 	for clock.accumulated >= clock.step {
 		if err := RunUpdateStep(app, clock.step); err != nil {
 			return err
@@ -125,11 +129,17 @@ func (clock *Clock) BorrowStep(app *window.Application) error {
 }
 
 // BorrowStepOwingAtMost runs one update step now, taken from the time of the next ones, unless more
-// than mostOwedSeconds of borrowed steps is owed already: then it does nothing. Advance runs no
-// step until what is owed is paid back, so the program is never further ahead of its clock than
-// that and one step.
+// than mostOwedSeconds of borrowed steps is owed already: then it does nothing. A debt forgiven
+// after a drag (ForgiveDebtLongerThanAStep) still counts as owed here, unless mostOwedSeconds is
+// 0, a frame on demand's one step. Advance runs no step until what is owed is paid back, so the
+// program is never further ahead of its clock than mostOwedSeconds and one step, however many
+// drags come and go.
 func (clock *Clock) BorrowStepOwingAtMost(app *window.Application, mostOwedSeconds float64) error {
-	if -clock.accumulated > mostOwedSeconds {
+	owed := -clock.accumulated
+	if mostOwedSeconds > 0 {
+		owed += clock.forgiven
+	}
+	if owed > mostOwedSeconds {
 		return nil
 	}
 	if err := RunUpdateStep(app, clock.step); err != nil {
@@ -140,10 +150,13 @@ func (clock *Clock) BorrowStepOwingAtMost(app *window.Application, mostOwedSecon
 	return nil
 }
 
-// ForgiveDebtLongerThanAStep forgets the borrowed steps owed when they are more than one, as a
-// drag leaves them; one step owed, as a frame on demand leaves it, is still paid back.
+// ForgiveDebtLongerThanAStep stops paying back the borrowed steps owed when they are more than
+// one, as a drag leaves them: the program goes on at its pace, that far ahead of its clock, and
+// the next drag may borrow only what is left of the cap. One step owed, as a frame on demand
+// leaves it, is still paid back.
 func (clock *Clock) ForgiveDebtLongerThanAStep() {
-	if -clock.accumulated > clock.step {
+	if owed := -clock.accumulated; owed > clock.step {
+		clock.forgiven += owed
 		clock.accumulated = 0
 	}
 }

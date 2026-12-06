@@ -33,7 +33,6 @@ func aheadAfterFrames(test *testing.T, frames int, resized func(frame int) bool)
 // the program at one and a half times its pace for as long as it lasts, and each drag adds its
 // quarter.
 func TestAProgramStaysWithinAQuarterOfASecondOfItsClockThroughPausingDrags(test *testing.T) {
-	test.Skip("hunter: ForgiveDebtLongerThanAStep on any unchanged frame resets the borrowing cap: a 4-second drag that pauses every fourth frame runs the program 2 s ahead of its clock (half again its pace), and four half-second drags 1.07 s, growing with each drag without bound, so a game's time and animations race while a window is dragged (severity 2, regression 099b774)")
 	const testRunningSeconds = 0.02
 	most := mostSecondsCaughtUp + 1.0/60 + testRunningSeconds
 	examples := map[string]func(frame int) bool{
