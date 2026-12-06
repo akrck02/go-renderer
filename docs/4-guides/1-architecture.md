@@ -52,8 +52,8 @@ A package sits one floor higher than every package of Go Renderer it imports. On
 the code from the bottom up and never meet a name you have not seen yet.
 
 The floors are not chosen by taste: the imports decide them. `docs/4-guides/floors.py` reads them
-with `go list`, for every build a package has (the desktop, the browser, Android, macOS and the
-3DS), and writes the diagram below. `.` is the small program at the module's root (`main.go`).
+with `go list`, for every build a package has (the desktop, the browser, Android, macOS, the 3DS,
+and the tags that change the overlay's fonts and icons), and writes the diagram below. `.` is the small program at the module's root (`main.go`).
 
 <!-- floors: written by docs/4-guides/floors.py -->
 
@@ -76,9 +76,10 @@ When a change makes a package climb, it has started to lean on something above i
 worth a second look. `architecture_test.go`, at the root, checks that this diagram still holds.
 It also checks the rules that matter most:
 
-- No backend or platform imports another. `opengl`, `metal`, `software`, `vulkan`, `webgpu`,
-  `android`, `browser` and `nintendo3ds` share what they have in common through the packages below
-  them (`gles`, `internal/sceneplan`, `opengl/overlay`), never through each other.
+- No backend or platform imports another, nor a package inside another. `opengl`, `metal`,
+  `software`, `vulkan`, `webgpu`, `android`, `browser` and `nintendo3ds` share what they have in
+  common through the packages below them (`gles`, `internal/sceneplan`), never through each other.
+  `opengl/overlay` is let through for now: it holds no OpenGL, and waits for a home of its own.
 - The scene and what a program fills it with (`graphics`, `scene`, `loaders`, `svg`, `draw2d`,
   `input`, `camera`, `failure`) import no backend, platform or window: they work in a test, on
   any device.

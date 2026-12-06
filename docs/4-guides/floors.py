@@ -7,7 +7,7 @@ Run from the repository's root after a package is added, removed, or imports ano
 
 A package sits one floor above the highest package of this module it imports, so the ground floor
 (0) imports nothing of the module. The imports are read with `go list` for every build a package
-has (the desktop, the browser, Android, macOS and the 3DS), so a package built only for one of them
+has (the desktop, the browser, Android, macOS, the 3DS, and the font tags), so a package built only for one of them
 is placed by its own imports. The architecture test (architecture_test.go) checks that the diagram
 still holds.
 """
@@ -28,6 +28,8 @@ BUILDS = [
     ({"GOOS": "android", "GOARCH": "arm64", "CGO_ENABLED": "1"}, ""),
     ({"GOOS": "darwin", "CGO_ENABLED": "1"}, ""),
     ({"GOOS": "linux", "GOARCH": "arm"}, "nintendo3ds"),
+    ({"GOOS": "linux"}, "ownfonts,ownicons"),  # the fonts and icons a program gives
+    ({"GOOS": "linux"}, "smallfonts"),  # the small built-in fonts
 ]
 
 

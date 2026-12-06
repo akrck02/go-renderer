@@ -25,9 +25,12 @@ var builds = []struct {
 	{[]string{"GOOS=android", "GOARCH=arm64", "CGO_ENABLED=1"}, ""},
 	{[]string{"GOOS=darwin", "CGO_ENABLED=1"}, ""},
 	{[]string{"GOOS=linux", "GOARCH=arm"}, "nintendo3ds"},
+	{[]string{"GOOS=linux"}, "ownfonts,ownicons"}, // the fonts and icons a program gives
+	{[]string{"GOOS=linux"}, "smallfonts"},        // the small built-in fonts
 }
 
-// The backends and platforms: what draws, on which device. None of them imports another.
+// The backends and platforms: what draws, on which device. None of them imports another, nor a
+// package inside another.
 var backendsAndPlatforms = []string{"opengl", "metal", "software", "vulkan", "webgpu", "android", "browser", "nintendo3ds"}
 
 // The scene and what a program fills it with: they work in a test, on any device, so they import
@@ -116,11 +119,23 @@ func TestNoBackendOrPlatformImportsAnother(test *testing.T) {
 	all := modulePackages(test)
 	for _, name := range backendsAndPlatforms {
 		for _, other := range backendsAndPlatforms {
-			if other != name && all[name].dependencies[other] {
-				test.Errorf("%s imports %s, directly or not: backends and platforms share through the packages below them", name, other)
+			for dependency := range all[name].dependencies {
+				if other != name && isInside(dependency, other) && !sharedForNow[dependency] {
+					test.Errorf("%s imports %s, directly or not: backends and platforms share through the packages below them", name, dependency)
+				}
 			}
 		}
 	}
+}
+
+// sharedForNow are packages inside a backend that the others may import until they have a home of
+// their own: opengl/overlay lays out the overlay with no OpenGL, for gles, metal, the 3DS and
+// Android alike. Where it goes is the author's call (plans/structure-c.md, move 7).
+var sharedForNow = map[string]bool{"opengl/overlay": true, "opengl/overlay/lucide": true}
+
+// isInside tells whether a package is the given one or one inside its folder.
+func isInside(name, folder string) bool {
+	return name == folder || strings.HasPrefix(name, folder+"/")
 }
 
 func TestTheSceneAndWhatFillsItImportNothingThatDraws(test *testing.T) {

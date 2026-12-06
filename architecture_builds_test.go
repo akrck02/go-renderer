@@ -68,7 +68,6 @@ func buildTagsInFiles(test *testing.T) []string {
 // is never listed, so an import it adds, even one that turns the floors upside down, passes every
 // rule: each tag the module's files use is set by one of the builds.
 func TestEveryBuildTagOfTheModuleIsReadByTheFloors(test *testing.T) {
-	test.Skip("hunter: the floors read five builds, none with smallfonts, ownfonts or ownicons, so an import added only in a file for those tags passes every architecture rule (overlay importing windowloop under ownfonts did, tried and reverted) (severity 1, regression 125f43d)")
 	var read []string
 	for _, build := range builds {
 		read = append(read, strings.Split(build.tags, ",")...)
