@@ -69,9 +69,20 @@ hovering moves the cursor, so the control under it is lit as on a desktop; each 
 every event, since a second button pressed while one is held arrives only as a move; and the wheel
 scrolls, `ScrollDelta` up and `ScrollDeltaX` to the left, as GLFW and the browser give them. A mouse
 leaves no finger in `Touches`, and its hover never goes to the screen reader, whose hover is a
-finger's. Tried on the Android 14 emulator with a mouse made through Linux's `uinput`: hovering,
-the wheel both ways and tilted, a click, a drag and a right click. A touchpad's own gestures (two
-fingers swiping) are not followed yet.
+finger's. Android lets one device press at a time: a finger touching while the mouse holds a
+button cancels the mouse's press, and the finger's own events never reach the program, so the
+press ends without a click (`Feed.CancelButton`). Tried on the Android 14 emulator with a mouse made
+through Linux's `uinput`: hovering, the wheel both ways and tilted, a click, a drag, a right click,
+and a finger's tap during a drag. A touchpad's own gestures (two fingers swiping) are not followed
+yet.
+
+**A pen is a precise mouse.** A stylus (`AINPUT_SOURCE_STYLUS`: a Samsung S Pen, a Chromebook's
+pen) hovering above the screen moves the cursor, as a mouse does; its touch presses the left
+button, and a touch with its side button held the right one, as Android's views open a context
+menu for it. The button is chosen when the pen touches and kept until it lifts. A pen leaves no
+finger in `Touches`, so it never starts a pinch, and its hover does not go to the screen reader.
+Tried on the emulator with a pen made through `uinput`: hovering, a tap, and a tap with the side
+button.
 
 **Notifications.** `Notify(channel, id, title, text)` puts a notification in the phone's shade, as
 other applications' are, on a `Channel` the application's settings list (`MessagesChannel` is one

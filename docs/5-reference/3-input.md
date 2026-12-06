@@ -87,6 +87,7 @@ type Feed struct {
 | `func (feed Feed) AddHorizontalScroll(delta float64)` | AddHorizontalScroll records sideways scroll movement (called by the backend). |
 | `func (feed Feed) AddScroll(delta float64)` | AddScroll records scroll movement (called by the backend). |
 | `func (feed Feed) BackUnanswered() bool` | BackUnanswered tells whether the last step had a back that nobody took, once, for the backend to leave the program. |
+| `func (feed Feed) CancelButton(button MouseButton)` | cancelButton lets go of a held mouse button without a click: the system took the pointer away (the window lost the focus, a second finger made a gesture), the person did not let go. |
 | `func (feed Feed) ClearTouches()` | ClearTouches takes every finger off, when the system takes a gesture over (called by the backend). |
 | `func (feed Feed) EndFrame()` | EndFrame clears per-frame movement, presses, typed characters and claims; the backend calls it after each update step. |
 | `func (feed Feed) HasInput() bool` | HasInput tells whether anything arrived during this step: keys, characters, mouse or pad buttons, pointer movement or scrolling. |

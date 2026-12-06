@@ -57,3 +57,57 @@ func TestTheWheelScrollsTheWayADesktopWheelDoes(t *testing.T) {
 			state.ScrollDelta, state.ScrollDeltaX)
 	}
 }
+
+// Hunter q, round 120, asked whether a finger and a mouse used together fight over the left
+// button. Android 14 lets one device press at a time: a touch from another device cancels the
+// mouse's press, and its own events never reach the program. Cancelled, the press is not a click.
+func TestAMousePressAndroidCancelsIsNotAClick(t *testing.T) {
+	state, mouse := input.NewState(), mouseReader{}
+	mouse.follow(state, screenX, screenY, screenScale, buttonPrimary)
+	mouse.cancel(state)
+	if state.Button(input.MouseLeft) || state.Clicked(input.MouseLeft) {
+		t.Fatal("a mouse press Android cancelled is still held, or counts as a click")
+	}
+	mouse.follow(state, screenX, screenY, screenScale, 0) // the hover after it
+	if state.ButtonReleased(input.MouseLeft) && state.Clicked(input.MouseLeft) {
+		t.Fatal("the hover after the cancel made a click")
+	}
+}
+
+// Hunter q, round 120: a pen went the fingers' way, so its hover moved nothing and its side
+// button was not seen.
+func TestAPenHoveringMovesTheCursorAndItsTouchIsALeftClick(t *testing.T) {
+	state, pen := input.NewState(), penReader{}
+	pen.follow(state, screenX, screenY, screenScale, false, 0)
+	if state.CursorX != screenX/screenScale || state.AnyHeld() {
+		t.Fatal("a pen hovering did not move the cursor, or pressed something")
+	}
+	pen.follow(state, screenX, screenY, screenScale, true, 0)
+	pen.follow(state, screenX, screenY, screenScale, false, 0)
+	if !state.Clicked(input.MouseLeft) || len(state.Touches()) != 0 {
+		t.Fatal("a pen's tap is not a left click, or left a finger behind")
+	}
+}
+
+func TestAPenTouchAndroidCancelsIsNotAClick(t *testing.T) {
+	state, pen := input.NewState(), penReader{}
+	pen.follow(state, screenX, screenY, screenScale, true, 0)
+	pen.cancel(state)
+	pen.follow(state, screenX, screenY, screenScale, false, 0)
+	if state.AnyHeld() || state.Clicked(input.MouseLeft) {
+		t.Fatal("a pen touch Android cancelled is still held, or counts as a click")
+	}
+}
+
+func TestAPenTouchWithItsSideButtonIsARightClickUntilItLifts(t *testing.T) {
+	state, pen := input.NewState(), penReader{}
+	pen.follow(state, screenX, screenY, screenScale, true, buttonStylusPrimary)
+	pen.follow(state, screenX, screenY, screenScale, true, 0) // the side button let go mid-touch
+	if !state.Button(input.MouseRight) || state.Button(input.MouseLeft) {
+		t.Fatal("a pen touching with its side button held does not hold the right button alone")
+	}
+	pen.follow(state, screenX, screenY, screenScale, false, 0)
+	if !state.Clicked(input.MouseRight) {
+		t.Fatal("lifting the pen is not a right click")
+	}
+}

@@ -364,7 +364,7 @@ func (feed Feed) setButton(button MouseButton, isDown bool, reach pointerReach) 
 
 // cancelButton lets go of a held mouse button without a click: the system took the pointer away
 // (the window lost the focus, a second finger made a gesture), the person did not let go.
-func (feed Feed) cancelButton(button MouseButton) {
+func (feed Feed) CancelButton(button MouseButton) {
 	feed.state.wandered[button] = true
 	feed.SetButton(button, false)
 }
@@ -673,7 +673,7 @@ func (feed Feed) ReleaseEverything() {
 	}
 	for button := range mouseButtonCount {
 		if state.buttonsHeld[button] {
-			feed.cancelButton(button) // the person never let go: no click
+			feed.CancelButton(button) // the person never let go: no click
 		}
 	}
 	for button := range padButtonCount {
