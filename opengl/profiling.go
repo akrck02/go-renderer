@@ -11,6 +11,10 @@ import (
 type passProfiler struct {
 	queries map[string]uint32
 	started []string
+	// made and nanoseconds receive what GL writes: fields, as GL's pointer would make a local
+	// escape and allocate at every pass
+	made        uint32
+	nanoseconds uint64
 }
 
 func newPassProfiler() *passProfiler {
@@ -20,7 +24,8 @@ func newPassProfiler() *passProfiler {
 func (profiler *passProfiler) begin(pass string) {
 	query, created := profiler.queries[pass]
 	if !created {
-		gl.GenQueries(1, &query)
+		gl.GenQueries(1, &profiler.made)
+		query = profiler.made
 		profiler.queries[pass] = query
 	}
 	gl.BeginQuery(gl.TIME_ELAPSED, query)
@@ -35,9 +40,8 @@ func (profiler *passProfiler) end() {
 func (profiler *passProfiler) collect() PassTimes {
 	var times PassTimes
 	for _, pass := range profiler.started {
-		var nanoseconds uint64
-		gl.GetQueryObjectui64v(profiler.queries[pass], gl.QUERY_RESULT, &nanoseconds)
-		*passField(&times, pass) += time.Duration(nanoseconds)
+		gl.GetQueryObjectui64v(profiler.queries[pass], gl.QUERY_RESULT, &profiler.nanoseconds)
+		*passField(&times, pass) += time.Duration(profiler.nanoseconds)
 	}
 	profiler.started = profiler.started[:0]
 	return times
