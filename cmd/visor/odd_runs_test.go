@@ -65,12 +65,12 @@ func TestScenesWithNothingToDrawAreCaptured(test *testing.T) {
 	}
 }
 
-// A folder named as the scene is a file that cannot be read: the usage code, with the loader's.
-func TestAFolderAsTheSceneEndsWithTheUsageCodeAndFileNotRead(test *testing.T) {
+// A folder named as the scene is not a file: the usage code, with the loader's.
+func TestAFolderAsTheSceneEndsWithTheUsageCodeAndNotAFile(test *testing.T) {
 	binary := builtVisor(test)
 	for _, arguments := range [][]string{{test.TempDir()}, {"-benchmark", "5", test.TempDir()}} {
 		code, printed := runVisor(test, binary, arguments...)
-		if code != usageFailed || !strings.Contains(printed, "loaders.file-not-read") {
+		if code != usageFailed || !strings.Contains(printed, "loaders.not-a-file") {
 			test.Errorf("visor %v ended with %d and printed:\n%s", arguments, code, printed)
 		}
 	}
