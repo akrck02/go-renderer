@@ -45,6 +45,14 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	functions.OnRestored(func() { // the browser gave back a context it took: its objects are gone
+		remade, err := gles.NewSceneRenderer(functions, overlay.Fonts{})
+		if err != nil {
+			log.Print(err)
+			return
+		}
+		renderer = remade
+	})
 	world := sample.Island()
 	orbit, size := orbitAround(world)
 	app := &window.Application{Input: input.NewState(), Options: window.Options{DrawOnDemand: true},

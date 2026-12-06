@@ -34,6 +34,8 @@ type WebGL struct {
 	matrixBytes   js.Value // the same memory, as bytes
 	matrix3       js.Value // a Float32Array of 9
 	matrix3Bytes  js.Value
+
+	remake func() // what OnRestored was given, or nil
 }
 
 // WebGL returns the canvas's WebGL2 context as gles.Functions. antialias smooths the edges of 3D
@@ -46,9 +48,33 @@ func (canvas *Canvas) WebGL(antialias bool) (*WebGL, error) {
 	}
 	matrix := js.Global().Get("Float32Array").New(16)
 	matrix3 := js.Global().Get("Float32Array").New(9)
-	return &WebGL{context: context, objects: map[uint32]js.Value{}, matrix: matrix,
+	webgl := &WebGL{context: context, objects: map[uint32]js.Value{}, matrix: matrix,
 		matrixBytes: js.Global().Get("Uint8Array").New(matrix.Get("buffer")), matrix3: matrix3,
-		matrix3Bytes: js.Global().Get("Uint8Array").New(matrix3.Get("buffer"))}, nil
+		matrix3Bytes: js.Global().Get("Uint8Array").New(matrix3.Get("buffer"))}
+	// A browser takes a context away (a GPU reset, a phone that put the tab aside, too many
+	// contexts on a page) and gives it back only to a page that cancels the event.
+	canvas.listen(canvas.element, "webglcontextlost", func(event js.Value) { event.Call("preventDefault") })
+	canvas.listen(canvas.element, "webglcontextrestored", func(js.Value) { webgl.restored() })
+	return webgl, nil
+}
+
+// OnRestored sets what makes the program's renderers again when the browser gives back a WebGL
+// context it had taken away: every shader, buffer and texture made before is gone by then, so
+// the renderers made over this WebGL draw nothing and must be replaced. It runs before the next
+// frame. A program that sets nothing has its page reloaded instead, which draws again but starts
+// over.
+func (webgl *WebGL) OnRestored(remake func()) { webgl.remake = remake }
+
+// restored forgets the objects of the context that was lost, then remakes the renderers, or
+// reloads the page when nothing was set to.
+func (webgl *WebGL) restored() {
+	webgl.objects = map[uint32]js.Value{}
+	webgl.uniforms = nil
+	if webgl.remake == nil {
+		js.Global().Get("location").Call("reload")
+		return
+	}
+	webgl.remake()
 }
 
 // call calls one of the context's methods. Calling by name makes the browser decode the name

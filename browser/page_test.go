@@ -23,7 +23,7 @@ func fakePage(test *testing.T) js.Value {
 		["pageListeners", "listening", "document", "addEventListener",
 			"removeEventListener", "devicePixelRatio", "pageObservers", "ResizeObserver", "mediaQueries",
 			"matchMedia", "pendingFrames", "lastFrameNumber", "requestAnimationFrame",
-			"cancelAnimationFrame", "deliverFrames", "changeDensity", "pageCanvas"
+			"cancelAnimationFrame", "deliverFrames", "changeDensity", "pageCanvas", "location"
 		].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
 	`)
 	test.Cleanup(func() { restoreGlobals(saved) })
@@ -41,6 +41,7 @@ func fakePage(test *testing.T) js.Value {
 		globalThis.addEventListener = listening("window").addEventListener;
 		globalThis.removeEventListener = listening("window").removeEventListener;
 		globalThis.devicePixelRatio = 1;
+		globalThis.location = {reloads: 0, reload() { this.reloads++; }};
 		globalThis.pageObservers = [];
 		globalThis.ResizeObserver = class {
 			constructor(callback) { this.callback = callback; this.options = {}; }

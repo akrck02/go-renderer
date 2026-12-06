@@ -62,6 +62,14 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	functions.OnRestored(func() { // the browser gave back a context it took: its objects are gone
+		remade, err := gles.NewFlatRenderer(functions, overlay.Fonts{})
+		if err != nil {
+			log.Print(err)
+			return
+		}
+		renderer = remade
+	})
 	app := &window.Application{Input: input.NewState(), Options: window.Options{DrawOnDemand: true}}
 	app.Update = func(*window.Application, float64) error { return nil }
 	var list draw2d.List

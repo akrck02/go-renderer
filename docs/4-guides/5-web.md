@@ -175,6 +175,12 @@ once.
   listener the canvas added (the document's paste among them) and its size observer come off the
   page, so nothing calls into a program that has exited. Opening the screen again starts the
   program again.
+- **A context the browser takes away.** A browser may take the WebGL context back (a GPU reset, a
+  phone that put the tab aside, too many contexts on one page), and gives it back only to a page
+  that asks. The canvas asks. Every shader, buffer and texture made before is gone by then, so
+  `WebGL.OnRestored` sets what makes the program's renderers again; the island and the emoji page
+  remake theirs. A program that sets nothing has its page reloaded instead: it draws again, but
+  starts over.
 
 ## Why this route
 
