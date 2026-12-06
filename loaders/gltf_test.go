@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -20,6 +21,17 @@ func writeGLB(test *testing.T, document map[string]any, binaryData []byte) strin
 	if err != nil {
 		test.Fatal(err)
 	}
+	path := filepath.Join(test.TempDir(), "test.glb")
+	if err := os.WriteFile(path, glbContainer(jsonData, binaryData), 0o644); err != nil {
+		test.Fatal(err)
+	}
+	return path
+}
+
+// glbContainer wraps a JSON document and a binary chunk in a .glb's container, each padded to
+// four bytes as the format asks.
+func glbContainer(jsonData, binaryData []byte) []byte {
+	jsonData, binaryData = slices.Clone(jsonData), slices.Clone(binaryData)
 	for len(jsonData)%4 != 0 {
 		jsonData = append(jsonData, ' ')
 	}
@@ -33,11 +45,7 @@ func writeGLB(test *testing.T, document map[string]any, binaryData []byte) strin
 	container.Write(jsonData)
 	binary.Write(&container, binary.LittleEndian, []uint32{uint32(len(binaryData)), glbBinaryChunk})
 	container.Write(binaryData)
-	path := filepath.Join(test.TempDir(), "test.glb")
-	if err := os.WriteFile(path, container.Bytes(), 0o644); err != nil {
-		test.Fatal(err)
-	}
-	return path
+	return container.Bytes()
 }
 
 func littleEndianFloats(values ...float32) []byte {
