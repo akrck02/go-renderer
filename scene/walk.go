@@ -42,3 +42,22 @@ func descend(levels []walkLevel, node *Node, world graphics.Matrix) []walkLevel 
 	}
 	return append(levels, walkLevel{nodes: node.Children, parentWorld: world})
 }
+
+// placedUnder is the node's world matrix, its own transform under its parent's world matrix. Most
+// nodes need no product: a root's parent is the identity, and many children are not moved within
+// their parent (a lantern in its lamp); comparing is a quarter of what multiplying costs.
+func placedUnder(parentWorld *graphics.Matrix, node *Node) graphics.Matrix {
+	if isUnmoved(node.Transform) {
+		return *parentWorld
+	}
+	if *parentWorld == graphics.Identity() {
+		return node.Transform
+	}
+	return parentWorld.Multiply(node.Transform)
+}
+
+// isUnmoved tells whether a node's transform leaves it where its parent is: the identity, or the
+// zero matrix a node made without one has, which stands for the identity.
+func isUnmoved(transform graphics.Matrix) bool {
+	return transform == graphics.Identity() || transform == graphics.Matrix{}
+}

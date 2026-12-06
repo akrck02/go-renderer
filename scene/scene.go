@@ -283,17 +283,10 @@ func (scene *Scene) Walk(visit func(node *Node, world graphics.Matrix)) {
 		if node == nil {
 			return
 		}
-		world := parentWorld.Multiply(localTransform(node))
+		world := placedUnder(parentWorld, node)
 		visit(node, world)
 		levels = descend(rest, node, world)
 	}
-}
-
-func localTransform(node *Node) graphics.Matrix {
-	if node.Transform == (graphics.Matrix{}) {
-		return graphics.Identity()
-	}
-	return node.Transform
 }
 
 // Bounds returns the world-space bounding box of all meshes (instances counted by their origin).

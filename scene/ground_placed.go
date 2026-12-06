@@ -94,7 +94,7 @@ func (index *groundIndex) follow(scene *Scene) bool {
 		if !source && len(node.Children) == 0 {
 			continue // most nodes: nothing walkable here, and no matrix to work out
 		}
-		world := parentWorld.Multiply(localTransform(node))
+		world := placedUnder(parentWorld, node)
 		if source {
 			if !index.followNode(matched, node, world) {
 				return false

@@ -56,3 +56,34 @@ func TestWalkingASceneAllocatesNothing(test *testing.T) {
 		test.Errorf("a walk allocated %v times", allocations)
 	}
 }
+
+// Walk skips the product of a node's transform and its parent's when either is the identity, and
+// gives the matrix the product gives: for roots and children, moved or not, made with a transform
+// or without one.
+func TestWalkGivesEachNodeItsParentsTransformTimesItsOwn(test *testing.T) {
+	ownTransform := func(node *Node) graphics.Matrix {
+		if node.Transform == (graphics.Matrix{}) {
+			return graphics.Identity() // a node made without a transform stays where its parent is
+		}
+		return node.Transform
+	}
+	moved := graphics.Translate(graphics.Vector{1, 2, 3, 0}).Multiply(graphics.RotateY(0.5))
+	transforms := []graphics.Matrix{{}, graphics.Identity(), moved}
+	world := New()
+	want := map[*Node]graphics.Matrix{}
+	for _, rootTransform := range transforms {
+		root := &Node{Transform: rootTransform}
+		world.Nodes = append(world.Nodes, root)
+		want[root] = graphics.Identity().Multiply(ownTransform(root))
+		for _, childTransform := range transforms {
+			child := &Node{Transform: childTransform}
+			root.Children = append(root.Children, child)
+			want[child] = want[root].Multiply(ownTransform(child))
+		}
+	}
+	world.Walk(func(node *Node, placed graphics.Matrix) {
+		if placed != want[node] {
+			test.Errorf("a node is placed at %v, want %v", placed, want[node])
+		}
+	})
+}
