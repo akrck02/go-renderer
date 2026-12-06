@@ -415,7 +415,7 @@ func startsCluster(text []rune, index, regionalRun int) bool {
 	if index == 0 {
 		return true
 	}
-	character := text[index]
+	character := asSpace(text[index]) // a tab or a line break is drawn as a space, and cut before as one
 	if text[index-1] == zeroWidthJoiner || isMark(character) || invisible(character) ||
 		character >= firstSkinTone && character <= lastSkinTone {
 		return false
