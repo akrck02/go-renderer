@@ -15,7 +15,6 @@ var referencePage = regexp.MustCompile(`\("([^"]+)", "[^"]+\.md"`)
 // for what a package offers, so every package another module can import (none under internal/,
 // none a command) has its page, on whichever build it is made for.
 func TestEveryPublicPackageHasAPageInTheReference(test *testing.T) {
-	test.Skip("hunter: the reference says it holds every public package, but generate.py writes no page for nintendo3ds, openxr, opengl/overlay/lucide, android/java and android/callmain (severity 1, pre-existing)")
 	script, err := os.ReadFile("docs/5-reference/generate.py")
 	if err != nil {
 		test.Fatal(err)

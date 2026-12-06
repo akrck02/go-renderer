@@ -40,7 +40,15 @@ PACKAGES = [
     ("software", "19-software.md", "", ""),
     ("vulkan", "20-vulkan.md", "", ""),
     ("webgpu", "21-webgpu.md", "", ""),
+    ("nintendo3ds", "24-nintendo3ds.md", "linux", "arm"),
+    ("openxr", "25-openxr.md", "android", "arm64"),
+    ("opengl/overlay/lucide", "26-opengl-overlay-lucide.md", "", ""),
+    ("android/java", "27-android-java.md", "android", "arm64"),
+    ("android/callmain", "28-android-callmain.md", "android", "arm64"),
 ]
+
+# The build tags a package is made only with, for go doc to read its files.
+BUILD_TAGS = {"nintendo3ds": "nintendo3ds"}
 
 def first_sentence(text):
     text = " ".join(text.split())
@@ -140,11 +148,16 @@ def write_page(folder, page, goos, goarch):
     if goos:
         environment["GOOS"], environment["GOARCH"] = goos, goarch
         environment["CGO_ENABLED"] = "1"  # without it, go doc leaves out the files that use cgo
+    tags = BUILD_TAGS.get(folder, "")
+    if tags:
+        environment["GOFLAGS"] = "-tags=" + tags  # go doc has no -tags of its own
     output = subprocess.run(["go", "doc", "-all", "./" + folder], capture_output=True, text=True,
                             check=True, env=environment).stdout
     body = render_output(output)
     import_path = MODULE + "/" + folder
     built = f"\n> Built only with `GOOS={goos}`.\n" if goos else ""
+    if tags:
+        built = f"\n> Built only with the `{tags}` build tag.\n"
     text = (f"# {folder}\n\n```go\nimport \"{import_path}\"\n```\n{built}\n"
             f"{body}\n---\n\n[← Reference](0-packages.md) · generated from the doc comments by `generate.py`\n")
     with open(os.path.join("docs", "5-reference", page), "w") as file:
