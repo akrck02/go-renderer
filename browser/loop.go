@@ -29,6 +29,7 @@ func Run(canvas *Canvas, app *window.Application, drawFrame func() error) error 
 	}
 	loop := &frameLoop{canvas: canvas, app: app, drawFrame: drawFrame, clock: frameloop.NewClock(app.FixedStepSeconds),
 		onDemand: app.DrawOnDemand, done: make(chan error, 1)}
+	drewAFrame.Store(false)
 	canvas.Attach(app.Input)
 	canvas.changed = loop.request
 	loop.frameCallback = js.FuncOf(func(js.Value, []js.Value) any {
@@ -169,14 +170,32 @@ func (loop *frameLoop) frame() {
 // end the program inside the browser's callback: Run would never return, and the program could
 // not tell the page why it stopped.
 func (loop *frameLoop) finishOnPanic() {
+	if value := recover(); value != nil {
+		loop.finishWithPanic(FramePanicked, value)
+	}
+}
+
+// finishRunOnPanic is finishOnPanic for the program's code that the page's events run outside a
+// frame (OnRestored's remake): the running Run ends with RemakePanicked. With no Run running, the
+// panic goes on.
+func finishRunOnPanic() {
 	value := recover()
 	if value == nil {
 		return
 	}
+	loop := currentLoop()
+	if loop == nil {
+		panic(value)
+	}
+	loop.finishWithPanic(RemakePanicked, value)
+}
+
+// finishWithPanic writes a panic's stack to the console and ends Run with code and its value.
+func (loop *frameLoop) finishWithPanic(code *failure.Code, value any) {
 	// println writes at once; writing to os.Stderr here would wait on a JavaScript callback, which
 	// cannot run while this one does.
 	println("panic: " + fmt.Sprint(value) + "\n\n" + string(debug.Stack()))
-	loop.finish(failure.Wrap(FramePanicked, fmt.Sprint(value), nil))
+	loop.finish(failure.Wrap(code, fmt.Sprint(value), nil))
 }
 
 // endFrame marks that no frame is running any more.
@@ -230,7 +249,14 @@ func (loop *frameLoop) requestAfter(delay time.Duration) {
 func (loop *frameLoop) finish(err error) {
 	loop.mutex.Lock()
 	loop.stopped = true
+	if loop.scheduled { // finishing outside a frame (a remake that panicked): its next one is off
+		js.Global().Call("cancelAnimationFrame", loop.frameRequest)
+		loop.scheduled = false
+	}
 	loop.mutex.Unlock()
+	if err == nil {
+		drewAFrame.Store(false) // a run that ended well is over: what fails next has not started
+	}
 	if loop.timerPending {
 		js.Global().Call("clearTimeout", loop.timer)
 		loop.timerPending = false

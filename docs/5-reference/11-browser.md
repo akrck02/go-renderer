@@ -37,6 +37,9 @@ var (
 	// than let the program die inside the browser's callback, so the program can tell the page;
 	// the panic's stack goes to the console.
 	FramePanicked = failure.Define("browser.frame-panicked", "a frame panicked")
+	// RemakePanicked is the function given to WebGL.OnRestored panicking as it made the renderers
+	// again. Run ends with it, as with FramePanicked.
+	RemakePanicked = failure.Define("browser.remake-panicked", "making the renderers again panicked")
 )
 ```
 

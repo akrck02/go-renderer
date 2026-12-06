@@ -64,7 +64,6 @@ func TestAnUpdateThatPanicsEndsRunWithFramePanicked(test *testing.T) {
 // frame's does, so the page can say why; escaping, it ends the program inside the browser's
 // callback, Run never returns and the page stays blank.
 func TestARemakeThatPanicsEndsRunWithAnError(test *testing.T) {
-	test.Skip("hunter: OnRestored's remake runs in the webglcontextrestored listener, outside the frame Run recovers, so its panic escapes: Run never returns and the page cannot say why (severity 2, pre-existing; c46 724eff7 covers frames only)")
 	webgl, returned := runWithWebGL(test, func() {}, func() {})
 	webgl.OnRestored(func() { panic("the new renderer fell over") })
 	panicked := caught(func() { sendToPage("webglcontextrestored", js.Global().Get("Object").New()) })
@@ -72,8 +71,8 @@ func TestARemakeThatPanicsEndsRunWithAnError(test *testing.T) {
 		test.Errorf("the remake's panic escaped the page's event: %v", panicked)
 	}
 	js.Global().Call("deliverFrames")
-	if err, ended := runReturned(returned); !ended || err == nil {
-		test.Errorf("after the remake panicked Run returned %v (ended: %v), want an error", err, ended)
+	if err, ended := runReturned(returned); !ended || !errors.Is(err, RemakePanicked) {
+		test.Errorf("after the remake panicked Run returned %v (ended: %v), want browser.remake-panicked", err, ended)
 	}
 }
 
@@ -81,7 +80,6 @@ func TestARemakeThatPanicsEndsRunWithAnError(test *testing.T) {
 // program again once the first run stopped (Stop, the page's screen shown again) and fails to set
 // it up this time has not started it: the first run's frames must not make it read "Stopped".
 func TestASecondRunThatCannotStartSaysItCouldNotStart(test *testing.T) {
-	test.Skip("hunter: drewAFrame is package-wide and never reset, so after one run has drawn, a later run that fails before its first frame is shown as \"Stopped:\" (severity 1, regression 724eff7)")
 	drew := drewAFrame.Load()
 	test.Cleanup(func() { drewAFrame.Store(drew) })
 	_, returned := runWithWebGL(test, func() { Stop() }, func() {})

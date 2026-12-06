@@ -24,7 +24,8 @@ If the program cannot start, the page says why in place of the island: "Could no
 browser.webgl2-missing: this browser has no WebGL2" in a browser without WebGL2. If it stops
 later, the page says "Stopped:" and why. The pages call `browser.ShowWhyItStopped` with the error
 or the panic's value. A frame that panics ends `browser.Run` with `browser.frame-panicked`, and
-the panic's stack goes to the console.
+a remake in `OnRestored` that panics ends it with `browser.remake-panicked`; the panic's stack
+goes to the console.
 The `smallfonts` tag builds in fonts cut to Latin-1 and about sixty icons, which is all the island
 writes; without it, the program is 7.7 MB (2.4 MB compressed) and draws any character the Go fonts
 have and every Lucide icon (see *Smaller fonts* in the [overlay guide](3-overlay.md)).

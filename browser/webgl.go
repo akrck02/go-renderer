@@ -78,6 +78,7 @@ func (webgl *WebGL) restored() {
 		js.Global().Get("location").Call("reload")
 		return
 	}
+	defer finishRunOnPanic()
 	webgl.remake()
 }
 

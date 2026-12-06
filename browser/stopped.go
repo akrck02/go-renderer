@@ -8,8 +8,10 @@ import (
 	"syscall/js"
 )
 
-// drewAFrame is set once Run has drawn a frame, so ShowWhyItStopped can tell a program that could
-// not start from one that stopped later.
+// drewAFrame is whether the current run has drawn a frame, so ShowWhyItStopped can tell a program
+// that could not start from one that stopped later. Each Run starts it false, and a Run that ends
+// without an error sets it false again: a page that runs its program a second time and fails
+// before Run has not started it.
 var drewAFrame atomic.Bool
 
 // ShowWhyItStopped replaces the page's content with why the program stopped: an error Run or the
