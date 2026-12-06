@@ -124,9 +124,13 @@ once.
   cursor is in layout pixels (`WindowWidth`) and drawing in device pixels (`FramebufferWidth`).
 - **Input.** Pointer events (mouse, pen and touch alike), the wheel and the keyboard fill an
   `input.State`. A finger is also the pointer, as on Android (`input.TouchPointer`), and every
-  finger on the screen is listed in `State.Touches`, for gestures. Keys follow their place on the keyboard (`KeyboardEvent.code`), as GLFW's do;
-  typed characters come from `KeyboardEvent.key`. The canvas takes the focus when pressed, and lets
-  go of held keys when it loses it. A mouse button pressed or let go while another is held arrives
+  finger on the screen is listed in `State.Touches`, for gestures. Keys follow their place on the keyboard (`KeyboardEvent.code`), as GLFW's do,
+  except + and -, which follow the character they write, as on the desktop, so they zoom on any
+  layout. Typed characters come from `KeyboardEvent.key`. Control or Command makes a shortcut that
+  types nothing, but Control with Alt is AltGr, as browsers on Windows report it, and types its
+  "@" or "€". The canvas takes the focus when pressed, and lets go of held keys when it loses it.
+  On a Mac a key let go while Command is held sends no keyup, so letting go of Command also lets go
+  of the keys pressed while it was held. A mouse button pressed or let go while another is held arrives
   only in the event's `buttons`, which the canvas follows, so a right click inside a left drag
   works as on the desktop; a drag that began outside the canvas presses nothing.
 - **Locking the pointer.** `State.LockCursor(true)` locks the pointer to the canvas through the

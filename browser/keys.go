@@ -41,6 +41,28 @@ func init() {
 	}
 }
 
+// keysByCharacter are keys known by the character they write on the keyboard's own layout, not by
+// where they sit, as the desktop knows them: on a Spanish keyboard + has a key of its own, where
+// the US layout has ], and - sits where it has /.
+var keysByCharacter = map[string]input.Key{"+": input.KeyPlus, "=": input.KeyPlus, "-": input.KeyMinus}
+
+// keyOf is the input key a key event stands for: by the character it writes (KeyboardEvent.key)
+// when that is one of keysByCharacter, or else by its place (KeyboardEvent.code).
+func keyOf(code, key string) (input.Key, bool) {
+	if mapped, found := keysByCharacter[key]; found {
+		return mapped, true
+	}
+	mapped, known := keysFromCodes[code]
+	return mapped, known
+}
+
+// isShortcut tells whether a key press with these modifiers is a shortcut rather than typing.
+// Control and Alt together are AltGr, as browsers on Windows report it, which types "@", "€" and
+// the brackets on many European layouts.
+func isShortcut(control, alt, meta bool) bool {
+	return meta || control && !alt
+}
+
 // typedCharacter returns the character a key press types: KeyboardEvent.key is the character
 // itself for printable keys ("a", "Ñ", "€") and a name for the others ("Enter", "ArrowUp"). A press
 // with Control or Command held is a shortcut, not typing.

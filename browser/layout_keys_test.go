@@ -29,7 +29,6 @@ func keyboardCanvas(test *testing.T) (*Canvas, *input.State) {
 // French keyboard "@", "€", "#" and the brackets come with ctrlKey set. They are typing, not a
 // shortcut: a name field that cannot take "@" cannot take an email address.
 func TestAltGrTypesItsCharacter(test *testing.T) {
-	test.Skip("hunter: AltGr characters (Control and Alt on Windows) are dropped as a shortcut (severity 2, pre-existing)")
 	canvas, state := keyboardCanvas(test)
 	canvas.keyPressed(keyEvent("Digit2", "@", true, true, false))
 	if text := state.TypedText(); text != "@" {
@@ -51,7 +50,6 @@ func TestADeadKeyAndItsLetterTypeOneComposedCharacter(test *testing.T) {
 // only Command's keyup. Without it, A stays held after the shortcut until the page loses the
 // focus, and a game reading A as "walk left" keeps walking.
 func TestAKeyLetGoWhileCommandIsHeldIsReleased(test *testing.T) {
-	test.Skip("hunter: a key let go while Command is held on a Mac stays held, its keyup never comes (severity 2, pre-existing)")
 	canvas, state := keyboardCanvas(test)
 	canvas.keyPressed(keyEvent("MetaLeft", "Meta", false, false, true))
 	canvas.keyPressed(keyEvent("KeyA", "a", false, false, true))
@@ -66,7 +64,6 @@ func TestAKeyLetGoWhileCommandIsHeldIsReleased(test *testing.T) {
 // so on a Spanish keyboard (+ where the US layout has ], - where it has /) they still zoom; the page
 // must agree, or the same program zooms on one and not on the other.
 func TestPlusAndMinusFollowTheLayoutAsOnTheDesktop(test *testing.T) {
-	test.Skip("hunter: on a Spanish layout the page reads + as ] and - as nothing; the desktop reads them as KeyPlus and KeyMinus (severity 2, pre-existing)")
 	canvas, state := keyboardCanvas(test)
 	canvas.keyPressed(keyEvent("BracketRight", "+", false, false, false))
 	canvas.keyPressed(keyEvent("Slash", "-", false, false, false))
