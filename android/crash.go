@@ -15,12 +15,14 @@ const crashFileName = "last-crash.txt"
 // crashReports keeps the report of the last run's crash. Reading it before Run empties the file for
 // this run lets LastCrash answer from main's first line as well as from a frame. The answer is
 // kept with the folder it was read from: one asked before goStartMain names the application's
-// folder (from a package's init) came from another, and is read again from the right one.
+// folder (from a package's init) came from another, and is read again from the right one. Once
+// Run has read the application's folder, the answer is kept whatever the folder says later.
 type crashReports struct {
 	folder   func() string // the application's own folder, known only once the activity has said it
 	mutex    sync.Mutex
 	readFrom string // the folder last read from, "" before any read
 	last     string
+	kept     bool // Run has read the application's folder: the answer stands, wherever TMPDIR goes
 }
 
 // crashes are the program's, in os.TempDir, which goStartMain sets to the application's folder.
@@ -31,7 +33,7 @@ func (reports *crashReports) lastReport() string {
 	reports.mutex.Lock()
 	defer reports.mutex.Unlock()
 	folder := reports.folder()
-	if folder == reports.readFrom {
+	if reports.kept || folder == reports.readFrom {
 		return reports.last
 	}
 	reports.readFrom, reports.last = folder, ""
@@ -48,7 +50,10 @@ func (reports *crashReports) lastReport() string {
 // traceback). A phone shows a person nothing when an application closes.
 func (reports *crashReports) keep() {
 	reports.lastReport()
-	folder := reports.folder()
+	reports.mutex.Lock()
+	reports.kept = true // the program may point TMPDIR elsewhere later: the report is this one
+	folder := reports.readFrom
+	reports.mutex.Unlock()
 	_ = os.MkdirAll(folder, 0o700) // if it cannot be made, Create says so below
 	// empty: a run that ends well leaves nothing
 	file, err := os.Create(filepath.Join(folder, crashFileName))

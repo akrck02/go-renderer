@@ -26,7 +26,6 @@ func applicationWithReport(test *testing.T) (folder, report string) {
 // After Run, a program that points TMPDIR at a folder of its own still gets the last crash: it is
 // the last run's, not the temporary folder's.
 func TestTheLastCrashStaysAfterTheProgramMovesItsTemporaryFolder(test *testing.T) {
-	test.Skip("hunter: LastCrash reads again whenever os.TempDir changes, so a program that sets TMPDIR after Run gets \"\" (the new folder has no report), and back in the application's folder Run has emptied the file: the report is lost (severity 2, regression 168dcf2)")
 	application, report := applicationWithReport(test)
 	folder := test.TempDir() // os.TempDir before goStartMain
 	reports := &crashReports{folder: func() string { return folder }}
