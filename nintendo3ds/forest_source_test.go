@@ -22,3 +22,28 @@ func TestAForestIsMergedAgainWhenItsMeshIsEdited(test *testing.T) {
 		test.Error("an edited tree mesh leaves the forest as it was merged")
 	}
 }
+
+// A node and its second primitive's child share one Instances, each with its own mesh: each keeps
+// its forest, and only a forest the frame has not drawn is handed to a node given a new mesh.
+func TestOnlyAForestNotDrawnThisFrameIsHandedToANewMesh(test *testing.T) {
+	const frame = 10
+	instances := &scene.Instances{Transforms: []graphics.Matrix{graphics.Identity()}}
+	trunk, crown, newCrown := &scene.Mesh{}, &scene.Mesh{}, &scene.Mesh{}
+	trunkForest := &mergedForest{lastDrawn: frame}
+	crownForest := &mergedForest{lastDrawn: frame - 1}
+	forests := map[forestKey]*mergedForest{
+		{instances: instances, mesh: trunk}: trunkForest,
+		{instances: instances, mesh: crown}: crownForest,
+	}
+	if taken := takeReplacedForest(forests, instances, frame); taken != crownForest {
+		test.Fatalf("took %p, want the crown's forest %p, the one not drawn this frame", taken, crownForest)
+	}
+	forests[forestKey{instances: instances, mesh: newCrown}] = crownForest
+	crownForest.lastDrawn = frame
+	if taken := takeReplacedForest(forests, instances, frame); taken != nil {
+		test.Errorf("took %p from a frame that drew every forest of these instances", taken)
+	}
+	if forests[forestKey{instances: instances, mesh: trunk}] != trunkForest {
+		test.Error("the trunk lost its forest")
+	}
+}

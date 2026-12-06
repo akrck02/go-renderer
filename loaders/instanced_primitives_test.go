@@ -49,7 +49,6 @@ func instancedTreesFile(test *testing.T, primitives int) string {
 // changes nothing allocates nothing. The node a glTF mesh of two primitives makes (one child for
 // the second) must be so too, not sorted again at every frame for each primitive.
 func TestAStillForestOfTwoPrimitivesIsPlannedWithoutAllocating(test *testing.T) {
-	test.Skip("hunter: attachPrimitives gives the node and its second primitive's child one *scene.Instances, and the planner keeps one grid per Instances for one mesh, so each frame sorts the forest again for each primitive and gles merges every copy again (severity 2, pre-existing)")
 	world, err := LoadScene(instancedTreesFile(test, 2))
 	if err != nil {
 		test.Fatal(err)

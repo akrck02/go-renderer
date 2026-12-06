@@ -20,7 +20,7 @@ type Planner struct {
 
 	batches          BatchStore
 	meshBoxes        meshBoxes
-	instancedDetails map[*scene.Instances]*instancedDetail
+	instancedDetails map[instancedKey]*instancedDetail
 	waterPlane       *scene.Node // the water surface's node, made with its mesh on first use
 	waterFloor       *scene.Node // the dark floor under the water, likewise
 	waterPlaneSize   float32     // the Water.Size waterPlane was made for
@@ -31,7 +31,8 @@ type Planner struct {
 	sceneSize        float32 // horizontal size of the measured scene
 	sceneHeight      float32 // vertical span of the measured scene (before vertical scaling)
 	seabed           seabedPlanner
-	framesToSweep    int // frames left before the meshes and instances not met are forgotten
+	framesToSweep    int    // frames left before the meshes and instances not met are forgotten
+	frameNumber      uint64 // counts the frames planned, to tell what a frame has asked for
 	// spareSelections are the selections of swept groups, by pass, with their batches' handles:
 	// the store has no way to free a handle, so the next new group takes them over instead
 	spareSelections [passCount][]*instanceSelection
@@ -48,7 +49,7 @@ type Planner struct {
 // NewPlanner makes a planner whose instance batches live in batches.
 func NewPlanner(batches BatchStore) *Planner {
 	return &Planner{batches: batches,
-		meshBoxes: meshBoxes{boxes: map[*scene.Mesh]seenBox{}}, instancedDetails: map[*scene.Instances]*instancedDetail{}}
+		meshBoxes: meshBoxes{boxes: map[*scene.Mesh]seenBox{}}, instancedDetails: map[instancedKey]*instancedDetail{}}
 }
 
 // Frame is the plan of one frame.
@@ -75,6 +76,7 @@ type ShadowPlan struct {
 // the counts that Count adds to.
 func (planner *Planner) Plan(world *scene.Scene, camera camera.Lens, width, height int, shadows ShadowSettings) Frame {
 	planner.forgetWhatFramesNoLongerMeet()
+	planner.frameNumber++
 	planner.verticalScale = world.Environment.EffectiveVerticalScale()
 	planner.counters = [passCount]counter{}
 	frame := Frame{Matrices: ComputeCameraMatrices(camera, width, height), Light: world.Environment.Daylight()}
@@ -106,10 +108,10 @@ func (planner *Planner) forgetWhatFramesNoLongerMeet() {
 		return
 	}
 	planner.framesToSweep = framesBetweenSweeps
-	for instances, detail := range planner.instancedDetails {
+	for key, detail := range planner.instancedDetails {
 		if detail.seen != planner.meshBoxes.generation {
 			planner.keepSpareSelections(detail)
-			delete(planner.instancedDetails, instances)
+			delete(planner.instancedDetails, key)
 		}
 	}
 	planner.meshBoxes.forgetUnseen()

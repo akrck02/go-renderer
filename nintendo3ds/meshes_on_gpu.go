@@ -13,7 +13,7 @@ import (
 type meshesOnGPU struct {
 	baked   map[*scene.Mesh]*bakedMesh
 	shaded  map[*scene.Mesh]*shadedMesh
-	forests map[*scene.Instances]*mergedForest
+	forests map[forestKey]*mergedForest
 	frames  int // frames drawn, to let go of meshes no longer drawn (forgetAfter)
 	bakes   int // meshes baked since the renderer was made (SceneRenderer.Bakes)
 	// vertexScratch and indexScratch are reused by every bake and upload: their contents only
@@ -25,7 +25,7 @@ type meshesOnGPU struct {
 
 func newMeshesOnGPU() meshesOnGPU {
 	return meshesOnGPU{baked: map[*scene.Mesh]*bakedMesh{}, shaded: map[*scene.Mesh]*shadedMesh{},
-		forests: map[*scene.Instances]*mergedForest{}}
+		forests: map[forestKey]*mergedForest{}}
 }
 
 // wholeForest is all of a node's instances merged into one mesh, made again only when the
@@ -34,30 +34,25 @@ func newMeshesOnGPU() meshesOnGPU {
 // a quarter of a second on a New 3DS XL. The whole node at its finest level is a few thousand
 // triangles more for the GPU, which has room for them.
 func (meshes *meshesOnGPU) wholeForest(node *scene.Node) *scene.Mesh {
-	instances := node.Instances
-	forest := meshes.forests[instances]
-	if forest != nil {
-		forest.lastDrawn = meshes.frames
+	key := forestKey{instances: node.Instances, mesh: node.Mesh}
+	forest := meshes.forests[key]
+	if forest == nil {
+		forest = takeReplacedForest(meshes.forests, node.Instances, meshes.frames)
 	}
 	source := forestSourceOf(node)
 	if forest != nil && forest.source == source {
+		forest.lastDrawn = meshes.frames
 		return forest.merged
 	}
 	if forest == nil {
-		forest = &mergedForest{merged: &scene.Mesh{Name: node.Mesh.Name + " (all instances)"}, lastDrawn: meshes.frames}
-		meshes.forests[instances] = forest
+		forest = &mergedForest{merged: &scene.Mesh{}}
 	}
-	forest.source = source
-	sceneplan.MergeInstances(forest.merged, node.Mesh, sceneplan.PackInstances(instances), len(instances.Transforms))
+	forest.merged.Name = node.Mesh.Name + " (all instances)"
+	forest.source, forest.lastDrawn = source, meshes.frames
+	meshes.forests[key] = forest
+	sceneplan.MergeInstances(forest.merged, node.Mesh, sceneplan.PackInstances(node.Instances), len(node.Instances.Transforms))
 	forest.merged.Dirty = true // bake and upload it again
 	return forest.merged
-}
-
-// mergedForest is a node's instances as one mesh.
-type mergedForest struct {
-	source    forestSource // what it was merged from
-	merged    *scene.Mesh
-	lastDrawn int
 }
 
 // forgetAfter is how many frames a mesh, or a texture (textureStore), stays on the GPU without
@@ -87,9 +82,9 @@ func (meshes *meshesOnGPU) nextFrame() {
 			delete(meshes.shaded, mesh)
 		}
 	}
-	for instances, forest := range meshes.forests {
+	for key, forest := range meshes.forests {
 		if forest.lastDrawn < stale {
-			delete(meshes.forests, instances) // its merged mesh goes with bakedMeshes
+			delete(meshes.forests, key) // its merged mesh goes with bakedMeshes
 		}
 	}
 }

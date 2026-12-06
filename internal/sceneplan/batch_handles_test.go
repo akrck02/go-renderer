@@ -39,3 +39,25 @@ func TestRebuildingAnInstanceGridHandsItsBatchesBackToTheStore(test *testing.T) 
 		test.Fatalf("ten frames of one batch made %d handles, wanted 1 reused", store.made)
 	}
 }
+
+// A program may give an instanced node a new mesh every frame (a field grown again as it is
+// edited). The batches drawn with the old mesh go on with the new one, so the backend reuses
+// its buffers instead of making a set every frame.
+func TestANodeGivenANewMeshEveryFrameKeepsItsBatches(test *testing.T) {
+	const frames = 100
+	instances := &scene.Instances{Transforms: []graphics.Matrix{graphics.Translate(graphics.Vector{0, 0, -10, 0})}}
+	node := &scene.Node{Mesh: cube(2), Instances: instances}
+	world := scene.New()
+	world.Nodes = []*scene.Node{node}
+	store := &handleStore{}
+	planner := NewPlanner(store)
+	for range frames {
+		node.Mesh = cube(2)
+		if drawn := instancesDrawn(planner, world, node); drawn != 1 {
+			test.Fatalf("%d instances drawn, wanted 1", drawn)
+		}
+	}
+	if store.made != 1 {
+		test.Fatalf("%d frames, each with a new mesh, made %d handles, wanted 1 reused", frames, store.made)
+	}
+}

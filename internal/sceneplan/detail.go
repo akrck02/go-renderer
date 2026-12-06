@@ -58,6 +58,14 @@ func (planner *Planner) Count(which Pass, mesh *scene.Mesh, instances int) {
 	counter.instances += instances
 }
 
+// instancedKey names an instanced node's detail by its instances and its mesh: a glTF mesh of
+// several primitives makes a node and a child per primitive that share one Instances, and with
+// one grid per Instances the trunk's and the crown's would replace each other at every frame.
+type instancedKey struct {
+	instances *scene.Instances
+	mesh      *scene.Mesh
+}
+
 // instancedDetail is what the planner keeps for an instanced node: its grid and, per pass, the
 // cells it chose and their batches.
 type instancedDetail struct {
@@ -66,6 +74,7 @@ type instancedDetail struct {
 	meshBounds box         // the mesh's box the grid was built for
 	levels     []levelEdit // the mesh's simpler versions and the edits the batches were filled with
 	seen       uint32      // the mesh boxes' generation that last asked for it; see forgetWhatFramesNoLongerMeet
+	askedIn    uint64      // the planner's frame that last asked for it
 	version    uint64      // the instances' version applied (scene.Instances.TakeChanges)
 	selections [passCount]*instanceSelection
 	// the cells' boxes in world units, for the world matrix and vertical scale they were made for:
@@ -132,13 +141,17 @@ func (planner *Planner) InstanceBatches(command Command, view Viewpoint, which P
 // mesh edited in place (it or a simpler version marked Dirty) has its batches filled again too,
 // though its box is the same: a recoloured field's merged copies take its new colours.
 func (planner *Planner) instancedDetailFor(node *scene.Node) *instancedDetail {
-	detail, found := planner.instancedDetails[node.Instances]
+	key := instancedKey{instances: node.Instances, mesh: node.Mesh}
+	detail, found := planner.instancedDetails[key]
+	if !found {
+		detail, found = planner.takeReplacedDetail(node.Instances)
+	}
 	meshBounds := planner.meshBoxes.of(node.Mesh)
 	version := node.Instances.TakeChanges()
 	if found && detail.mesh == node.Mesh && detail.meshBounds == meshBounds && sameLevels(detail.levels, node.Mesh) {
 		changed, whole := node.Instances.ChangedSince(detail.version)
 		if !whole {
-			detail.seen, detail.version = planner.meshBoxes.generation, version
+			detail.seen, detail.version, detail.askedIn = planner.meshBoxes.generation, version, planner.frameNumber
 			detail.applyChanges(planner.batches, node.Instances, changed, meshBounds)
 			return detail
 		}
@@ -146,7 +159,7 @@ func (planner *Planner) instancedDetailFor(node *scene.Node) *instancedDetail {
 	previous := detail
 	grid := buildInstanceGrid(node.Instances, meshBounds)
 	detail = &instancedDetail{grid: grid, mesh: node.Mesh, meshBounds: meshBounds, levels: levelEditsOf(node.Mesh),
-		seen: planner.meshBoxes.generation, version: version}
+		seen: planner.meshBoxes.generation, version: version, askedIn: planner.frameNumber}
 	for which := range detail.selections {
 		// the batches go on with their handles, so the store reuses its buffers instead of
 		// making new ones for every rebuild, or for every group that comes back after a sweep
@@ -159,8 +172,22 @@ func (planner *Planner) instancedDetailFor(node *scene.Node) *instancedDetail {
 		selection.forgetCells()
 		detail.selections[which] = selection
 	}
-	planner.instancedDetails[node.Instances] = detail
+	planner.instancedDetails[key] = detail
 	return detail
+}
+
+// takeReplacedDetail finds a detail of the same instances that no command asked for this frame,
+// and takes it out of the planner: its node was given another mesh. Its batches go on with the
+// new mesh's grid, as they did when the grids were kept by instances alone, so a program that
+// gives a node a new mesh every frame does not make new GPU buffers every frame until a sweep.
+func (planner *Planner) takeReplacedDetail(instances *scene.Instances) (*instancedDetail, bool) {
+	for key, detail := range planner.instancedDetails {
+		if key.instances == instances && detail.askedIn != planner.frameNumber {
+			delete(planner.instancedDetails, key)
+			return detail, true
+		}
+	}
+	return nil, false
 }
 
 // levelEdit is one level of a mesh (the mesh itself, or a simpler version: a mesh of its own that
