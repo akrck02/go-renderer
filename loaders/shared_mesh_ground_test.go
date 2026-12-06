@@ -39,3 +39,24 @@ func TestANodesGroundMarkDoesNotReachAnotherNodeOfItsMesh(test *testing.T) {
 		test.Errorf("the unmarked node showing the same mesh is ground, at height %v", height)
 	}
 }
+
+// Two nodes marked as ground that show one mesh show one walkable copy of it, and the unmarked
+// node the mesh itself: a scene of a path placed a thousand times keeps two meshes, not a
+// thousand and one.
+func TestNodesMarkedAsGroundShareOneWalkableCopy(test *testing.T) {
+	document, data := sharedMeshTwice()
+	nodes := document["nodes"].([]any)
+	document["nodes"] = append(nodes, map[string]any{"name": "path again", "mesh": 0, "translation": []float32{0, 0, 100}, "extras": map[string]any{"ground": true}})
+	document["scenes"] = []any{map[string]any{"nodes": []int{0, 1, 2}}}
+	world, err := LoadScene(writeGLB(test, document, data))
+	if err != nil {
+		test.Fatal(err)
+	}
+	path, roof, pathAgain := world.Nodes[0].Mesh, world.Nodes[1].Mesh, world.Nodes[2].Mesh
+	if path != pathAgain || !path.Ground {
+		test.Error("the two walkable nodes do not share one walkable mesh")
+	}
+	if roof == path || roof.Ground {
+		test.Error("the unmarked node shows the walkable copy")
+	}
+}
