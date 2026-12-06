@@ -63,10 +63,10 @@ func (planner *Planner) Count(which Pass, mesh *scene.Mesh, instances int) {
 type instancedDetail struct {
 	grid       *instanceGrid
 	mesh       *scene.Mesh
-	meshBounds box    // the mesh's box the grid was built for
-	meshEdit   uint64 // the edits of the mesh and its simpler versions the batches were filled with (levelEdits)
-	seen       uint32 // the mesh boxes' generation that last asked for it; see forgetWhatFramesNoLongerMeet
-	version    uint64 // the instances' version applied (scene.Instances.TakeChanges)
+	meshBounds box         // the mesh's box the grid was built for
+	levels     []levelEdit // the mesh's simpler versions and the edits the batches were filled with
+	seen       uint32      // the mesh boxes' generation that last asked for it; see forgetWhatFramesNoLongerMeet
+	version    uint64      // the instances' version applied (scene.Instances.TakeChanges)
 	selections [passCount]*instanceSelection
 	// the cells' boxes in world units, for the world matrix and vertical scale they were made for:
 	// the same every frame unless the node moves or the relief's exaggeration changes
@@ -134,8 +134,8 @@ func (planner *Planner) InstanceBatches(command Command, view Viewpoint, which P
 func (planner *Planner) instancedDetailFor(node *scene.Node) *instancedDetail {
 	detail, found := planner.instancedDetails[node.Instances]
 	meshBounds := planner.meshBoxes.of(node.Mesh)
-	version, edit := node.Instances.TakeChanges(), levelEdits(node.Mesh)
-	if found && detail.mesh == node.Mesh && detail.meshBounds == meshBounds && detail.meshEdit == edit {
+	version := node.Instances.TakeChanges()
+	if found && detail.mesh == node.Mesh && detail.meshBounds == meshBounds && sameLevels(detail.levels, node.Mesh) {
 		changed, whole := node.Instances.ChangedSince(detail.version)
 		if !whole {
 			detail.seen, detail.version = planner.meshBoxes.generation, version
@@ -145,7 +145,7 @@ func (planner *Planner) instancedDetailFor(node *scene.Node) *instancedDetail {
 	}
 	previous := detail
 	grid := buildInstanceGrid(node.Instances, meshBounds)
-	detail = &instancedDetail{grid: grid, mesh: node.Mesh, meshBounds: meshBounds, meshEdit: edit,
+	detail = &instancedDetail{grid: grid, mesh: node.Mesh, meshBounds: meshBounds, levels: levelEditsOf(node.Mesh),
 		seen: planner.meshBoxes.generation, version: version}
 	for which := range detail.selections {
 		// the batches go on with their handles, so the store reuses its buffers instead of
@@ -163,22 +163,44 @@ func (planner *Planner) instancedDetailFor(node *scene.Node) *instancedDetail {
 	return detail
 }
 
-// levelEdits counts the edits of a mesh and of its simpler versions (Details), each a mesh of its
-// own that a program recolours and marks Dirty with it: every edit, of any level, makes it larger,
-// as versions only grow.
-func levelEdits(mesh *scene.Mesh) uint64 {
-	edits := editOf(mesh)
-	for _, detail := range mesh.Details {
-		if detail.Mesh != nil {
-			edits += editOf(detail.Mesh)
+// levelEdit is one level of a mesh (the mesh itself, or a simpler version: a mesh of its own that
+// a program recolours and marks Dirty with it) and which edit of it was drawn.
+type levelEdit struct {
+	mesh *scene.Mesh
+	edit uint64
+}
+
+// levelEditsOf is every level of a mesh, at the edit it is at now.
+func levelEditsOf(mesh *scene.Mesh) []levelEdit {
+	levels := make([]levelEdit, mesh.LevelCount())
+	for index := range levels {
+		level := mesh.Level(index)
+		levels[index] = levelEdit{mesh: level, edit: editOf(level)}
+	}
+	return levels
+}
+
+// sameLevels tells whether a mesh's levels are still the ones kept, each at the same edit: a
+// simpler version swapped for another mesh, or edited, is not.
+func sameLevels(kept []levelEdit, mesh *scene.Mesh) bool {
+	if len(kept) != mesh.LevelCount() {
+		return false
+	}
+	for index, each := range kept {
+		level := mesh.Level(index)
+		if each.mesh != level || each.edit != editOf(level) {
+			return false
 		}
 	}
-	return edits
+	return true
 }
 
 // editOf is which edit of a mesh it is: its version, counting a Dirty mark not yet cleared as the
 // version clearing it gives, as the seabed counts it (fittedFor).
 func editOf(mesh *scene.Mesh) uint64 {
+	if mesh == nil {
+		return 0 // a simpler version left empty, drawn as nothing
+	}
 	if mesh.Dirty {
 		return mesh.Version() + 1
 	}
