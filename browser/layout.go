@@ -46,16 +46,7 @@ func (canvas *Canvas) readLayout(finished func()) {
 // something else are no key (placesKnownByCharacter).
 func (canvas *Canvas) rememberLayout(layout js.Value) {
 	each := js.FuncOf(func(_ js.Value, arguments []js.Value) any {
-		character, code := arguments[0].String(), arguments[1].String()
-		if key, found := keysByCharacter[character]; found {
-			canvas.rememberReading(code, key)
-			delete(canvas.writesOther, code)
-			return nil
-		}
-		delete(canvas.readByCharacter, code)
-		if placesKnownByCharacter[code] {
-			canvas.rememberWritingOther(code)
-		}
+		canvas.keys.learnPlace(arguments[1].String(), arguments[0].String())
 		return nil
 	})
 	defer each.Release()

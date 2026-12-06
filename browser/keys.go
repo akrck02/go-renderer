@@ -81,7 +81,7 @@ func unshiftedCharacter(code, shiftedKey string) (string, bool) {
 // the character is the shifted one ("=" for Shift+0 on a Spanish or German layout), and the
 // desktop reads a key by its unshifted one (glfw.GetKeyName), so a shifted key is read by the
 // unshifted character shiftedPartners know for it, or else by place; the canvas also remembers
-// what a place wrote without Shift, and asks the layout where it can (Canvas.readKey).
+// what a place wrote without Shift, and asks the layout where it can (keyboard.read).
 func keyOf(code, key string, shifted bool) (input.Key, bool) {
 	if mapped, found := keysByCharacter[key]; found && !shifted {
 		return mapped, true

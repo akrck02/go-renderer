@@ -29,16 +29,7 @@ type Canvas struct {
 	lockRefusalTold bool               // a refused lock was reported (CursorLockRefused), once
 	lockAsked       bool               // a lock was asked of the browser, which has not answered yet
 	fingers         input.TouchPointer // a phone's or a tablet's fingers, as the pointer and as touches
-	// heldKeys are the keys held, by KeyboardEvent.code: what each was read as when pressed, so
-	// its release lets go of the same key whatever it prints by then.
-	heldKeys map[string]heldKey
-	// readByCharacter are the places known to write a character of keysByCharacter without
-	// Shift, by a press without it or by the layout (readLayout), as the desktop reads them
-	// whether Shift is held or not.
-	readByCharacter map[string]input.Key
-	// writesOther are the places of placesKnownByCharacter known, by the layout or by a press
-	// without Shift, to write neither + nor -: no key at all, as on the desktop.
-	writesOther map[string]bool
+	keys            keyboard           // the keys held, and what each place writes (keyboard.go)
 	// changed is called after every event, so the loop can schedule a frame.
 	changed func()
 }
@@ -229,12 +220,12 @@ func (canvas *Canvas) keyPressed(event js.Value) {
 	shortcut := input.IsShortcut(event.Get("ctrlKey").Bool(), event.Get("altKey").Bool(), event.Get("metaKey").Bool())
 	code := event.Get("code").String()
 	modified := event.Get("altKey").Truthy() || event.Get("ctrlKey").Truthy() || event.Get("metaKey").Truthy()
-	if key, known := canvas.readKey(code, event.Get("key").String(), event.Get("shiftKey").Truthy(), modified); known {
+	if key, known := canvas.keys.read(code, event.Get("key").String(), event.Get("shiftKey").Truthy(), modified); known {
 		if event.Get("repeat").Bool() {
 			canvas.state.Feed().RepeatKey(key)
 		} else {
 			canvas.state.Feed().SetKey(key, true)
-			canvas.holdKey(code, heldKey{key: key, duringCommand: event.Get("metaKey").Bool()})
+			canvas.keys.hold(code, heldKey{key: key, duringCommand: event.Get("metaKey").Bool()})
 		}
 	}
 	if character, typed := typedCharacter(event.Get("key").String(), shortcut); typed {
@@ -262,109 +253,24 @@ func keepsDefault(event js.Value, shortcut bool) bool {
 // it also lets go of the keys pressed while it was held: on a Mac, browsers send no keyup for
 // a key let go while Command is down, so those keys would stay held until the page lost the focus.
 func (canvas *Canvas) keyReleased(event js.Value) {
-	canvas.releaseKey(event.Get("code").String())
+	if key, released := canvas.keys.release(event.Get("code").String()); released {
+		canvas.letGo(key)
+	}
 	if event.Get("metaKey").Bool() {
 		return // a Command is still held: the keys pressed with it may still be down
 	}
-	for code, held := range canvas.heldKeys {
-		if held.duringCommand {
-			canvas.releaseKey(code)
-		}
-	}
+	canvas.keys.releaseHeldDuringCommand(canvas.letGo)
 }
 
-// readKey is the input key a press stands for (keyOf), Shift held either by the event's word or
-// by a Shift key the canvas holds. A place read by its character without Shift is read so with
-// Shift too, as on the desktop: the Spanish + key stays KeyPlus when Shift makes it write "*".
-// A US = or - place seen writing something else with no modifier is no key
-// (placesKnownByCharacter). Only a press with no modifier at all (modified: Alt or Option,
-// Control or Command held) teaches what a place writes: on a Mac, Option with = writes "≠".
-func (canvas *Canvas) readKey(code, key string, shiftKey, modified bool) (input.Key, bool) {
-	if shiftKey || canvas.holds(input.KeyShift) {
-		return canvas.readPlace(code, key)
-	}
-	mapped, known := keyOf(code, key, false)
-	if _, byCharacter := keysByCharacter[key]; known && byCharacter {
-		if !modified {
-			canvas.rememberReading(code, mapped)
-			delete(canvas.writesOther, code)
-		}
-		return mapped, true
-	}
-	if modified {
-		return canvas.readPlace(code, key)
-	}
-	if placesKnownByCharacter[code] {
-		canvas.rememberWritingOther(code)
-		return input.KeyUnknown, false
-	}
-	return mapped, known
-}
-
-// readPlace is the input key a press stands for when what it writes is not what its place writes
-// alone (Shift or another modifier is held): what the place was read as with no modifier, by a
-// press or by the layout, or else what keyOf makes of it.
-func (canvas *Canvas) readPlace(code, key string) (input.Key, bool) {
-	if canvas.writesOther[code] {
-		return input.KeyUnknown, false
-	}
-	if remembered, found := canvas.readByCharacter[code]; found {
-		return remembered, true
-	}
-	return keyOf(code, key, true)
-}
-
-// rememberReading remembers that a place writes, without Shift, the character of this key.
-func (canvas *Canvas) rememberReading(code string, key input.Key) {
-	if canvas.readByCharacter == nil {
-		canvas.readByCharacter = map[string]input.Key{}
-	}
-	canvas.readByCharacter[code] = key
-}
-
-// holds tells whether some key the canvas holds was read as this input key.
-func (canvas *Canvas) holds(key input.Key) bool {
-	for _, held := range canvas.heldKeys {
-		if held.key == key {
-			return true
-		}
-	}
-	return false
-}
-
-// heldKey is a key held: the input key it was read as, and whether Command was held as it was pressed.
-type heldKey struct {
-	key           input.Key
-	duringCommand bool
-}
-
-// holdKey remembers a key pressed at a place, for its release.
-func (canvas *Canvas) holdKey(code string, held heldKey) {
-	if canvas.heldKeys == nil {
-		canvas.heldKeys = map[string]heldKey{}
-	}
-	canvas.heldKeys[code] = held
-}
-
-// releaseKey lets go of the key held at a place, as it was read when pressed.
-func (canvas *Canvas) releaseKey(code string) {
-	held, found := canvas.heldKeys[code]
-	if !found {
-		return
-	}
-	delete(canvas.heldKeys, code)
-	if canvas.holds(held.key) {
-		return // another place stands for the same key (the other Shift) and is still down
-	}
-	canvas.state.Feed().SetKey(held.key, false)
-}
+// letGo tells the input a key went up.
+func (canvas *Canvas) letGo(key input.Key) { canvas.state.Feed().SetKey(key, false) }
 
 // lostFocus lets go of everything held when the canvas loses the focus: the releases and the
 // fingers' lifts would never arrive, so a camera would keep turning, and the next touch would
 // count as a second finger and never become the pointer.
 func (canvas *Canvas) lostFocus() {
 	canvas.state.Feed().ReleaseEverything()
-	clear(canvas.heldKeys)
+	canvas.keys.forgetHeld()
 	canvas.buttons = 0 // released above
 	canvas.fingers.Cancel(canvas.state)
 }
@@ -496,12 +402,4 @@ func (clipboard *pageClipboard) SetClipboardText(text string) {
 		return
 	}
 	system.Call("writeText", text) // a promise; failing (no permission) leaves the page's copy
-}
-
-// rememberWritingOther remembers that a place of placesKnownByCharacter writes neither + nor -.
-func (canvas *Canvas) rememberWritingOther(code string) {
-	if canvas.writesOther == nil {
-		canvas.writesOther = map[string]bool{}
-	}
-	canvas.writesOther[code] = true
 }
