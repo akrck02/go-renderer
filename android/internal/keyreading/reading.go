@@ -6,7 +6,7 @@ package keyreading
 
 import "github.com/akrck02/go-renderer/input"
 
-// Press is a key event as the drawing thread reads it (the android package's input.go).
+// Press is a key event as the drawing thread reads it (the android package's key_events.go).
 type Press struct {
 	Key      input.Key // the input key its code and the keyboard's layout name; KeyUnknown for none
 	Back     bool      // the system's Back key or gesture

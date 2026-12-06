@@ -76,7 +76,7 @@ static void beginLights(C3D_RenderTarget* target, u32 ambient, u16* canvas, C3D_
 	C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, GPU_ONE, GPU_ONE, GPU_ONE);
 }
 
-// describeLights tells where the lights' corners are, laid out as the overlay's (flat.go).
+// describeLights tells where the lights' corners are, laid out as the overlay's (flat_layout.go).
 static void describeLights(void* vertices) {
 	C3D_AttrInfo* attributeInfo = C3D_GetAttrInfo();
 	AttrInfo_Init(attributeInfo);

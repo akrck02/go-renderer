@@ -86,7 +86,7 @@ func (meshes *meshesOnGPU) nextFrame() {
 	}
 	for key, forest := range meshes.forests {
 		if forest.lastDrawn < stale {
-			delete(meshes.forests, key) // its merged mesh goes with bakedMeshes
+			delete(meshes.forests, key) // its merged mesh's bakes, in meshes.baked, go when stale as above
 		}
 	}
 }
