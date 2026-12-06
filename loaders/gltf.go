@@ -152,9 +152,6 @@ type gltfFile struct {
 	decoded   map[int]*decodedAccessor
 	// toldNotFinite is true once the file was reported for a vertex that is not finite
 	toldNotFinite bool
-	// walkable holds the walkable copy of each primitive a node marked as ground shows, which
-	// every such node shares (walkableCopy)
-	walkable map[*scene.Mesh]*scene.Mesh
 }
 
 // LoadScene reads a glTF 2.0 file (.glb, or .gltf with its buffers beside it or in data URIs)
@@ -764,7 +761,7 @@ func (file *gltfFile) buildNode(nodeNumber, depth int, built []bool, meshes [][]
 		return nil, err
 	}
 	if definition.Mesh != nil && *definition.Mesh >= 0 && *definition.Mesh < len(meshes) {
-		file.attachPrimitives(node, meshes[*definition.Mesh], instances, isGround(definition.Extras))
+		attachPrimitives(node, meshes[*definition.Mesh], instances, isGround(definition.Extras))
 	}
 	for _, childNumber := range definition.Children {
 		child, err := file.buildNode(childNumber, depth+1, built, meshes)
@@ -790,40 +787,17 @@ func nodeTransform(definition gltfNodeDefinition) graphics.Matrix {
 }
 
 // attachPrimitives puts the first primitive on the node and the others on child nodes. A node
-// marked as ground shows walkable copies of them (walkableCopy).
-func (file *gltfFile) attachPrimitives(node *scene.Node, primitives []*scene.Mesh, instances *scene.Instances, ground bool) {
+// marked as ground is walkable itself (scene.Node.Ground), with the children it makes for its
+// other primitives: the mark is not written on the meshes, which other nodes may show too.
+func attachPrimitives(node *scene.Node, primitives []*scene.Mesh, instances *scene.Instances, ground bool) {
+	node.Ground = ground
 	for primitiveNumber, mesh := range primitives {
-		if ground {
-			mesh = file.walkableCopy(mesh)
-		}
 		if primitiveNumber == 0 {
 			node.Mesh, node.Instances = mesh, instances
 			continue
 		}
-		node.Children = append(node.Children, &scene.Node{Name: node.Name, Transform: graphics.Identity(), Mesh: mesh, Instances: instances})
+		node.Children = append(node.Children, &scene.Node{Name: node.Name, Transform: graphics.Identity(), Mesh: mesh, Instances: instances, Ground: ground})
 	}
-}
-
-// walkableCopy is a primitive as a node marked as ground shows it. Walkable is a mesh's mark in a
-// scene, and meshes are shared: marking the primitive itself made every other node that shows it
-// walkable too (a roof of the same mesh as a path). The copy shares the primitive's vertices, and
-// every node marked as ground that shows the primitive shares the one copy, so the file's memory
-// grows by at most a mesh's description for each of its primitives.
-func (file *gltfFile) walkableCopy(mesh *scene.Mesh) *scene.Mesh {
-	if mesh.Ground {
-		return mesh
-	}
-	if walkable, made := file.walkable[mesh]; made {
-		return walkable
-	}
-	if file.walkable == nil {
-		file.walkable = map[*scene.Mesh]*scene.Mesh{}
-	}
-	walkable := *mesh
-	walkable.Ground = true
-	walkable.Details = slices.Clip(walkable.Details) // a level added to one is not written into the other's
-	file.walkable[mesh] = &walkable
-	return &walkable
 }
 
 // readInstances builds the instance transforms and colors of EXT_mesh_gpu_instancing.

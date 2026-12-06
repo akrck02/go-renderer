@@ -40,10 +40,26 @@ func TestANodesGroundMarkDoesNotReachAnotherNodeOfItsMesh(test *testing.T) {
 	}
 }
 
-// Two nodes marked as ground that show one mesh show one walkable copy of it, and the unmarked
-// node the mesh itself: a scene of a path placed a thousand times keeps two meshes, not a
-// thousand and one.
-func TestNodesMarkedAsGroundShareOneWalkableCopy(test *testing.T) {
+// The node marked walkable and the one that is not show the very same mesh: the mark is the
+// node's (scene.Node.Ground), so the mesh is uploaded once, as a mesh shared by nodes is.
+func TestANodeMarkedAsGroundSharesItsMesh(test *testing.T) {
+	document, data := sharedMeshTwice()
+	world, err := LoadScene(writeGLB(test, document, data))
+	if err != nil {
+		test.Fatal(err)
+	}
+	path, roof := world.Nodes[0], world.Nodes[1]
+	if path.Mesh != roof.Mesh {
+		test.Error("the node marked as ground shows a mesh of its own, which a backend uploads again")
+	}
+	if !path.Ground || roof.Ground || path.Mesh.Ground {
+		test.Errorf("ground marks: path %v, roof %v, mesh %v; want only the path's", path.Ground, roof.Ground, path.Mesh.Ground)
+	}
+}
+
+// Two nodes marked as ground and one not, all showing one mesh, keep that one mesh: a scene of a
+// path placed a thousand times keeps one mesh, not a thousand and one.
+func TestNodesMarkedAsGroundShareOneMesh(test *testing.T) {
 	document, data := sharedMeshTwice()
 	nodes := document["nodes"].([]any)
 	document["nodes"] = append(nodes, map[string]any{"name": "path again", "mesh": 0, "translation": []float32{0, 0, 100}, "extras": map[string]any{"ground": true}})
@@ -52,11 +68,11 @@ func TestNodesMarkedAsGroundShareOneWalkableCopy(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	path, roof, pathAgain := world.Nodes[0].Mesh, world.Nodes[1].Mesh, world.Nodes[2].Mesh
-	if path != pathAgain || !path.Ground {
-		test.Error("the two walkable nodes do not share one walkable mesh")
+	path, roof, pathAgain := world.Nodes[0], world.Nodes[1], world.Nodes[2]
+	if path.Mesh != pathAgain.Mesh || path.Mesh != roof.Mesh {
+		test.Error("the three nodes do not share one mesh")
 	}
-	if roof == path || roof.Ground {
-		test.Error("the unmarked node shows the walkable copy")
+	if !path.Ground || !pathAgain.Ground || roof.Ground {
+		test.Errorf("ground marks: path %v, path again %v, roof %v; want the two paths'", path.Ground, pathAgain.Ground, roof.Ground)
 	}
 }

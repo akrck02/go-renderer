@@ -38,7 +38,7 @@ func (scene *Scene) GroundHeight(x, z float32) (float32, bool) {
 func collectGroundTriangles(scene *Scene) []groundTriangle {
 	triangles := make([]groundTriangle, 0, groundTriangleCount(scene))
 	scene.Walk(func(node *Node, world graphics.Matrix) {
-		if node.Mesh == nil || !node.Mesh.Ground || node.Instances != nil {
+		if !node.Walkable() || node.Instances != nil {
 			return
 		}
 		mesh := node.Mesh
@@ -65,7 +65,7 @@ func cornersAreFinite(triangle groundTriangle) bool {
 func groundTriangleCount(scene *Scene) int {
 	count := 0
 	scene.Walk(func(node *Node, _ graphics.Matrix) {
-		if node.Mesh == nil || !node.Mesh.Ground || node.Instances != nil {
+		if !node.Walkable() || node.Instances != nil {
 			return
 		}
 		if len(node.Mesh.Indices) > 0 {

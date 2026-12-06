@@ -76,7 +76,7 @@ func (seabed *seabedPlanner) casters(commands []Command) []Command {
 			continue
 		}
 		opaque = append(opaque, command)
-		if command.Node.Mesh.Ground {
+		if command.Node.Walkable() {
 			ground = append(ground, command)
 		}
 	}

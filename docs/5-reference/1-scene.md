@@ -277,7 +277,7 @@ type Mesh struct {
 	Indices   []uint32
 	Material  *Material
 	Details   []DetailLevel // simpler versions for when the mesh looks small, from finer to coarser
-	Ground    bool          // walkable surface (used by GroundHeight)
+	Ground    bool          // walkable wherever it is shown (GroundHeight); a node alone can be too (Node.Ground)
 	Dirty     bool          // geometry changed: backends upload it again (ClearDirty)
 	GPU       any           // backend handle
 	// Has unexported fields.
@@ -326,6 +326,9 @@ type Node struct {
 	Instances *Instances
 	Children  []*Node
 	Hidden    bool
+	// Ground makes the node's mesh walkable here, whatever the mesh says (Mesh.Ground): for a mesh
+	// shared by nodes of which only some are ground, a path and a roof made from one mesh.
+	Ground bool
 	// Moving says the node's transform changes often, turning as well as moving: a ship, a
 	// vehicle. Backends that work a mesh's light out once for each way it is turned (nintendo3ds, on the
 	// 3DS) light a moving node on the GPU every frame instead.
@@ -333,6 +336,10 @@ type Node struct {
 	Tags   map[string]any // free data from the file (glTF extras) for the application
 }
 ```
+
+| Function or method | |
+|---|---|
+| `func (node *Node) Walkable() bool` | Walkable tells whether the node's mesh is walkable ground where the node shows it: the mesh is marked so (Mesh.Ground), or the node is (Node.Ground). |
 
 ### Notice
 

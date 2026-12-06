@@ -3,6 +3,8 @@ package scene
 import (
 	"math/rand/v2"
 	"testing"
+
+	"github.com/akrck02/go-renderer/graphics"
 )
 
 // bumpyGround is a walkable grid of side × side squares with heights from a fixed seed, and some
@@ -82,5 +84,21 @@ func TestGroundAlongALineMakesAFewCells(test *testing.T) {
 	world.GroundHeight(1, 0)
 	if cells := world.ground.columns * world.ground.rows; cells > mostCellsATriangle*len(world.ground.triangles) {
 		test.Errorf("ground along a line has %d cells for %d triangles", cells, len(world.ground.triangles))
+	}
+}
+
+// A node marked as ground is walkable where it shows its mesh, and another node showing the same
+// mesh is not: the mark is the node's, the mesh stays as it is.
+func TestANodeMarkedAsGroundIsWalkableAndItsMeshStaysAsItIs(test *testing.T) {
+	mesh := slopedSquare()
+	mesh.Ground = false
+	world := New()
+	moved := graphics.Translate(graphics.Vector{100, 0, 0, 1})
+	world.Nodes = []*Node{{Mesh: mesh, Ground: true, Transform: graphics.Identity()}, {Mesh: mesh, Transform: moved}}
+	if _, found := world.GroundHeight(5, 5); !found {
+		test.Error("the node marked as ground is not walkable")
+	}
+	if height, found := world.GroundHeight(105, 5); found {
+		test.Errorf("the unmarked node showing the same mesh is walkable, at %v", height)
 	}
 }
