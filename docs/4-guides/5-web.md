@@ -182,7 +182,9 @@ once.
   that asks. The canvas asks. Every shader, buffer and texture made before is gone by then, so
   `WebGL.OnRestored` sets what makes the program's renderers again; the island and the emoji page
   remake theirs. A program that sets nothing has its page reloaded instead: it draws again, but
-  starts over.
+  starts over. A renderer made while the context is lost (lost again during the remake, or
+  already lost when the page opened) fails with `gles.shader-not-compiled`, saying the context
+  is lost; the next time the context comes back, `OnRestored` runs again.
 
 ## Why this route
 

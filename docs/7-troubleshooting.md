@@ -244,6 +244,10 @@ The driver refused one of the renderer's own shaders or targets (`opengl.`, `gle
 or try Mesa's software one, and open an issue with the whole message: it carries the driver's
 log.
 
+In a browser, `gles.shader-not-compiled: the WebGL context is lost` is not a bug: the browser had
+taken the context away when the renderer was made. Make it again in `WebGL.OnRestored`, which runs
+when the browser gives the context back (see the [web guide](4-guides/5-web.md)).
+
 ### `metal.unavailable`
 
 Metal would not start: a Mac without a Metal device (an old one, or a virtual machine). Use

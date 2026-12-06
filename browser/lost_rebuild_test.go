@@ -3,6 +3,7 @@
 package browser
 
 import (
+	"errors"
 	"fmt"
 	"syscall/js"
 	"testing"
@@ -51,7 +52,6 @@ func rendererOverLostContext(make func(gles.Functions) error) (err error, panick
 // NewSceneRenderer and NewFlatRenderer return an error the program can log and wait past, as
 // web-island's and web-emoji's OnRestored do, not panic out of the page's event handler.
 func TestARendererMadeOverALostContextFailsWithAnError(test *testing.T) {
-	test.Skip("hunter: over a lost WebGL context, createShader gives null, and gles passes it on to shaderSource, which throws a TypeError, so NewSceneRenderer and NewFlatRenderer panic where OnRestored's remake expects an error (severity 3, pre-existing)")
 	for name, make := range map[string]func(gles.Functions) error{
 		"scene": func(functions gles.Functions) error {
 			_, err := gles.NewSceneRenderer(functions, overlay.Fonts{})
@@ -67,8 +67,8 @@ func TestARendererMadeOverALostContextFailsWithAnError(test *testing.T) {
 			test.Errorf("the %s renderer panicked over a lost context: %v", name, fmt.Sprint(panicked))
 			continue
 		}
-		if err == nil {
-			test.Errorf("the %s renderer was made over a lost context without an error", name)
+		if !errors.Is(err, gles.ShaderNotCompiled) {
+			test.Errorf("the %s renderer made over a lost context gave %v, want gles.shader-not-compiled", name, err)
 		}
 	}
 }

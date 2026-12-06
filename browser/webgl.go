@@ -16,6 +16,9 @@ const (
 	maximumTextureSize = 0x0D33
 )
 
+// contextLostLog is what ShaderCompiled says for a shader made over a lost context.
+const contextLostLog = "the WebGL context is lost"
+
 // WebGL implements gles.Functions over a canvas's WebGL2 context. JavaScript objects (shaders,
 // buffers, textures, uniform locations) are kept in tables and handed to the renderers as
 // numbers, which is what the gles handles are.
@@ -128,18 +131,30 @@ func (webgl *WebGL) CreateShader(stage gles.Enum) gles.Shader {
 	return gles.Shader(webgl.keep(webgl.call("createShader", uint32(stage))))
 }
 
-// SetShaderSource implements gles.Functions.
+// SetShaderSource implements gles.Functions. A lost context makes no shader (handle 0), and
+// WebGL throws for a null one, so there is nothing to give a source to.
 func (webgl *WebGL) SetShaderSource(shader gles.Shader, source string) {
+	if shader == 0 {
+		return
+	}
 	webgl.call("shaderSource", webgl.object(uint32(shader)), source)
 }
 
 // CompileShader implements gles.Functions.
 func (webgl *WebGL) CompileShader(shader gles.Shader) {
+	if shader == 0 {
+		return
+	}
 	webgl.call("compileShader", webgl.object(uint32(shader)))
 }
 
-// ShaderCompiled implements gles.Functions.
+// ShaderCompiled implements gles.Functions. Over a lost context no shader compiles (some browsers
+// make none, others one that never compiles and has no log), so the renderer being made fails
+// with gles.shader-not-compiled, saying the context is lost.
 func (webgl *WebGL) ShaderCompiled(shader gles.Shader) (bool, string) {
+	if shader == 0 || webgl.call("isContextLost").Truthy() {
+		return false, contextLostLog
+	}
 	object := webgl.object(uint32(shader))
 	if webgl.call("getShaderParameter", object, compileStatus).Truthy() {
 		return true, ""
