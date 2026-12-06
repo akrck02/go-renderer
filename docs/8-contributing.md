@@ -13,6 +13,7 @@ Each folder is one idea, and dependencies point one way: the scene knows nothing
 | `scene`, `scene/sample`, `loaders` | The retained scene, glTF files, the sample island | plain Go |
 | `internal/shading` | What every backend's shaders agree on; the sources live in each backend | plain Go |
 | `internal/sceneplan` | What a frame draws, decided once for every backend; internal, as only the module's backends use it | plain Go |
+| `internal/grapheme` | What Unicode says of where a text may be cut (accents, conjuncts, Hangul, flags), for the overlay | plain Go |
 | `input`, `camera`, `draw2d`, `svg`, `frameloop` | Input (what programs read, and the `Feed` backends write), the camera and its controllers, 2D draw lists, SVG pictures, the clock | plain Go |
 | `opengl`, `opengl/overlay` (with its icon font in `opengl/overlay/lucide`), `windowloop` | The desktop backend: GLFW, OpenGL 4.1, the overlay | cgo |
 | `metal` | The Metal backend on macOS (Objective-C) | cgo, macOS |
@@ -146,8 +147,8 @@ direction. In the author's words:
   - on 2026-10-22, with the audit, the error codes (`failure`) and what the shaders agree on
     (`internal/shading`); from October 2026, the other 3DS programs (`cmd/*3ds`);
   - in November 2026, the SVG reader and drawer (`svg`) and headsets through OpenXR (`openxr`);
-  - in December 2026, fitting uploads to small devices (`internal/fitting`) and each renderer's
-    own GPU handles (`internal/handles`).
+  - in December 2026, fitting uploads to small devices (`internal/fitting`), each renderer's
+    own GPU handles (`internal/handles`) and Unicode's grapheme cluster rules (`internal/grapheme`).
 - **Hand-written parts, refactored by the AI at the author's request (2026-10-22):** the
   `Renderer` contract and `models` (split into `immediate`, `window` and `camera.Lens`), the
   `graphics` maths (`Vec4`/`Mat4` became `Vector`/`Matrix`), the first OpenGL work

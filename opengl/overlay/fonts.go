@@ -7,9 +7,9 @@ import (
 	"image/draw"
 	"math"
 	"strconv"
-	"unicode"
 
 	"github.com/akrck02/go-renderer/failure"
+	"github.com/akrck02/go-renderer/internal/grapheme"
 	"github.com/akrck02/go-renderer/opengl/overlay/lucide"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/opentype"
@@ -353,7 +353,7 @@ func (loaded *fonts) characterAt(text []rune, index int, line *lineFace, previou
 	if invisible(character) {
 		return lineCharacter{}
 	}
-	if isMark(character) {
+	if grapheme.IsMark(character) {
 		if !loaded.hasGlyph(name, size, character) {
 			return lineCharacter{} // a question mark over a letter would hide it
 		}
@@ -491,7 +491,7 @@ func (loaded *fonts) cutToFit(into []rune, start int, name faceName, size, maxim
 		if startsCluster(characters, index, regionalRun) && fits(width+loaded.ellipsisWidth(name, size, previous), maximumWidth) {
 			cut = index
 		}
-		regionalRun = regionalRunAfter(characters[index], regionalRun)
+		regionalRun = grapheme.RegionalRunAfter(characters[index], regionalRun)
 		drawn := loaded.characterAt(characters, index, line, previous)
 		width += loaded.widthOf(drawn, name, size)
 		previous = drawn.letterAfter(previous)
@@ -504,17 +504,12 @@ func (loaded *fonts) cutToFit(into []rune, start int, name faceName, size, maxim
 }
 
 // zeroWidthJoiner joins the emoji on either side of it into one (a family, a profession).
-const zeroWidthJoiner = 0x200d
-
-// The skin tones, which change the emoji before them.
-const (
-	firstSkinTone = 0x1F3FB
-	lastSkinTone  = 0x1F3FF
-)
+const zeroWidthJoiner = grapheme.ZeroWidthJoiner
 
 // startsCluster tells whether a text may be cut before text[index]: not inside a grapheme
-// cluster, as far as accents, vowel signs, conjuncts, joiners, skin tones, variation selectors,
-// flags, Hangul's loose letters and prepended marks go. regionalRun is how many regional indicators come right before it: a flag is two, so an odd run
+// cluster, as package grapheme tells them, with the overlay's own choices: a tab or a line break
+// is cut before as a space, and what is not drawn (invisible) joins the character before it.
+// regionalRun is how many regional indicators come right before it: a flag is two, so an odd run
 // is half a flag.
 func startsCluster(text []rune, index, regionalRun int) bool {
 	if index == 0 {
@@ -522,216 +517,18 @@ func startsCluster(text []rune, index, regionalRun int) bool {
 	}
 	character := asSpace(text[index]) // a tab or a line break is drawn as a space, and cut before as one
 	previous := text[index-1]
-	if previous == zeroWidthJoiner || joinsPrevious(character) || endsConjunct(text, index) ||
-		joinsNext(previous, text[index]) || hangulJoins(previous, character) {
+	if previous == zeroWidthJoiner || joinsPrevious(character) || grapheme.EndsConjunct(text, index) ||
+		grapheme.PrependsTo(previous, text[index]) || grapheme.HangulJoins(previous, character) {
 		return false
 	}
-	return !isRegionalIndicator(character) || regionalRun%2 == 0
-}
-
-// joinsNext tells whether previous belongs to the cluster of the character after it: a prepended
-// mark, as the Arabic number sign ؀ (U+0600) written under the digits after it, joins whatever
-// follows but a line break or a control (UAX #29, GB9b).
-func joinsNext(previous, character rune) bool {
-	return previous >= firstPrependedMark && unicode.Is(prependedMarks, previous) &&
-		!isControl(character) && asSpace(character) == character
-}
-
-// firstPrependedMark is the lowest prepended mark (U+0600): every character before it, which is
-// most of what an interface writes, is told without searching the table.
-const firstPrependedMark = 0x0600
-
-// prependedMarks are Unicode's Grapheme_Cluster_Break=Prepend (GraphemeBreakProperty.txt 15.1):
-// signs written before or around the letters or digits they mark, in Arabic, Syriac, Malayalam
-// and a few historic scripts.
-var prependedMarks = &unicode.RangeTable{
-	R16: []unicode.Range16{
-		{Lo: 0x0600, Hi: 0x0605, Stride: 1}, {Lo: 0x06DD, Hi: 0x06DD, Stride: 1},
-		{Lo: 0x070F, Hi: 0x070F, Stride: 1}, {Lo: 0x0890, Hi: 0x0891, Stride: 1},
-		{Lo: 0x08E2, Hi: 0x08E2, Stride: 1}, {Lo: 0x0D4E, Hi: 0x0D4E, Stride: 1},
-	},
-	R32: []unicode.Range32{
-		{Lo: 0x110BD, Hi: 0x110BD, Stride: 1}, {Lo: 0x110CD, Hi: 0x110CD, Stride: 1},
-		{Lo: 0x111C2, Hi: 0x111C3, Stride: 1}, {Lo: 0x1193F, Hi: 0x1193F, Stride: 1},
-		{Lo: 0x11941, Hi: 0x11941, Stride: 1}, {Lo: 0x11A3A, Hi: 0x11A3A, Stride: 1},
-		{Lo: 0x11A84, Hi: 0x11A89, Stride: 1}, {Lo: 0x11D46, Hi: 0x11D46, Stride: 1},
-		{Lo: 0x11F02, Hi: 0x11F02, Stride: 1},
-	},
-}
-
-// hangulPart is what a Hangul character is to a syllable: a loose leading consonant, vowel or
-// trailing consonant (jamo, as an old text or an input method writes them apart), or a whole
-// syllable, open (ending in its vowel, as 가) or closed (ending in a consonant, as 각).
-type hangulPart int
-
-const (
-	notHangul hangulPart = iota
-	hangulLeading
-	hangulVowel
-	hangulTrailing
-	hangulOpenSyllable
-	hangulClosedSyllable
-)
-
-// The Hangul syllables (가 to 힣) come in blocks of 28 that share a leading consonant and a vowel:
-// the first of each is open, and the other 27 add a trailing consonant.
-const (
-	firstHangulSyllable  = 0xAC00
-	lastHangulSyllable   = 0xD7A3
-	hangulSyllablesBlock = 28
-)
-
-// hangulPartOf tells what a character is to a Hangul syllable (GraphemeBreakProperty.txt 15.1's L,
-// V, T, LV and LVT).
-func hangulPartOf(character rune) hangulPart {
-	switch {
-	case character < 0x1100:
-		return notHangul
-	case character <= 0x115F, 0xA960 <= character && character <= 0xA97C:
-		return hangulLeading
-	case character <= 0x11A7, 0xD7B0 <= character && character <= 0xD7C6:
-		return hangulVowel
-	case character <= 0x11FF, 0xD7CB <= character && character <= 0xD7FB:
-		return hangulTrailing
-	case firstHangulSyllable <= character && character <= lastHangulSyllable:
-		if (character-firstHangulSyllable)%hangulSyllablesBlock == 0 {
-			return hangulOpenSyllable
-		}
-		return hangulClosedSyllable
-	}
-	return notHangul
-}
-
-// hangulJoins tells whether two Hangul characters are one syllable (UAX #29, GB6 to GB8): a
-// leading consonant joins a leading consonant, a vowel or a syllable after it, a vowel or an open
-// syllable joins a vowel or a trailing consonant, and a trailing consonant or a closed syllable
-// joins another trailing consonant.
-func hangulJoins(previous, character rune) bool {
-	after := hangulPartOf(character)
-	switch hangulPartOf(previous) {
-	case hangulLeading:
-		return after != notHangul && after != hangulTrailing
-	case hangulVowel, hangulOpenSyllable:
-		return after == hangulVowel || after == hangulTrailing
-	case hangulTrailing, hangulClosedSyllable:
-		return after == hangulTrailing
-	}
-	return false
+	return !grapheme.IsRegionalIndicator(character) || regionalRun%2 == 0
 }
 
 // joinsPrevious tells a character that belongs to the cluster of the one before it, whatever that
 // is: a mark over it or beside it, an invisible selector or joiner, or a skin tone for an emoji.
 func joinsPrevious(character rune) bool {
-	return isMark(character) || isSpacingMark(character) || invisible(character) ||
-		character >= firstSkinTone && character <= lastSkinTone
-}
-
-// endsConjunct tells whether text[index] is a consonant joined to the one before it by a virama,
-// as ra in «प्र»: Unicode 15.1 keeps such a conjunct in one cluster (UAX #29, rule GB9c). Between
-// the two consonants come one or more viramas (conjunctLinkers) and any marks or joiners, which
-// stand here for Unicode's InCB=Extend: the few marks they differ by are not written in a
-// conjunct.
-func endsConjunct(text []rune, index int) bool {
-	if !unicode.Is(conjunctConsonants, text[index]) {
-		return false
-	}
-	linked := false
-	for before := index - 1; before >= 0; before-- {
-		switch character := text[before]; {
-		case isConjunctLinker(character):
-			linked = true
-		case isMark(character) || character == zeroWidthJoiner:
-		default:
-			return linked && unicode.Is(conjunctConsonants, character)
-		}
-	}
-	return false
-}
-
-// isConjunctLinker tells a virama that joins two consonants into a conjunct (Unicode's
-// InCB=Linker): Devanagari's, Bengali's, Gujarati's, Oriya's, Telugu's and Malayalam's.
-func isConjunctLinker(character rune) bool {
-	switch character {
-	case 0x094D, 0x09CD, 0x0ACD, 0x0B4D, 0x0C4D, 0x0D4D:
-		return true
-	}
-	return false
-}
-
-// conjunctConsonants are the consonants a virama joins (Unicode's InCB=Consonant, from
-// DerivedCoreProperties.txt 15.1), in the scripts of isConjunctLinker.
-var conjunctConsonants = &unicode.RangeTable{
-	R16: []unicode.Range16{
-		{Lo: 0x0915, Hi: 0x0939, Stride: 1}, {Lo: 0x0958, Hi: 0x095F, Stride: 1},
-		{Lo: 0x0978, Hi: 0x097F, Stride: 1}, {Lo: 0x0995, Hi: 0x09A8, Stride: 1},
-		{Lo: 0x09AA, Hi: 0x09B0, Stride: 1}, {Lo: 0x09B2, Hi: 0x09B2, Stride: 1},
-		{Lo: 0x09B6, Hi: 0x09B9, Stride: 1}, {Lo: 0x09DC, Hi: 0x09DD, Stride: 1},
-		{Lo: 0x09DF, Hi: 0x09DF, Stride: 1}, {Lo: 0x09F0, Hi: 0x09F1, Stride: 1},
-		{Lo: 0x0A95, Hi: 0x0AA8, Stride: 1}, {Lo: 0x0AAA, Hi: 0x0AB0, Stride: 1},
-		{Lo: 0x0AB2, Hi: 0x0AB3, Stride: 1}, {Lo: 0x0AB5, Hi: 0x0AB9, Stride: 1},
-		{Lo: 0x0AF9, Hi: 0x0AF9, Stride: 1}, {Lo: 0x0B15, Hi: 0x0B28, Stride: 1},
-		{Lo: 0x0B2A, Hi: 0x0B30, Stride: 1}, {Lo: 0x0B32, Hi: 0x0B33, Stride: 1},
-		{Lo: 0x0B35, Hi: 0x0B39, Stride: 1}, {Lo: 0x0B5C, Hi: 0x0B5D, Stride: 1},
-		{Lo: 0x0B5F, Hi: 0x0B5F, Stride: 1}, {Lo: 0x0B71, Hi: 0x0B71, Stride: 1},
-		{Lo: 0x0C15, Hi: 0x0C28, Stride: 1}, {Lo: 0x0C2A, Hi: 0x0C39, Stride: 1},
-		{Lo: 0x0C58, Hi: 0x0C5A, Stride: 1}, {Lo: 0x0D15, Hi: 0x0D3A, Stride: 1},
-	},
-}
-
-// regionalRunAfter is how many regional indicators in a row end with character.
-func regionalRunAfter(character rune, regionalRun int) int {
-	if isRegionalIndicator(character) {
-		return regionalRun + 1
-	}
-	return 0
-}
-
-// isRegionalIndicator tells a letter of a flag: two of them name a country.
-func isRegionalIndicator(character rune) bool { return character >= 0x1F1E6 && character <= 0x1F1FF }
-
-// firstCombiningMark is the lowest code point of a combining mark (U+0300, the combining grave
-// accent): every character before it, which is most of what an interface writes, is told without
-// searching Unicode's tables.
-const firstCombiningMark = 0x0300
-
-// isMark tells a combining mark, which joins the letter before it (an accent written apart).
-func isMark(character rune) bool {
-	return character >= firstCombiningMark && unicode.In(character, unicode.Mn, unicode.Me)
-}
-
-// isSpacingMark tells a mark that takes room of its own beside its letter, as Devanagari's vowel
-// sign ा after क in «का»: it is drawn as a letter, but cutting before it changes the word. It is
-// Unicode's Grapheme_Cluster_Break=SpacingMark (UAX #29): the spacing marks (Mc) but
-// cuttableSpacingMarks, and Thai's and Lao's am, which are letters (Lo).
-func isSpacingMark(character rune) bool {
-	if character < firstCombiningMark {
-		return false
-	}
-	if character == thaiAm || character == laoAm {
-		return true
-	}
-	return unicode.Is(unicode.Mc, character) && !unicode.Is(cuttableSpacingMarks, character)
-}
-
-// Thai's sara am (ำ) and Lao's am (ຳ), vowels written after their consonant.
-const (
-	thaiAm = 0x0E33
-	laoAm  = 0x0EB3
-)
-
-// cuttableSpacingMarks are the spacing marks Unicode lets a text be cut before (UAX #29, checked
-// against GraphemeBreakProperty.txt 15.0): Myanmar's and a few other scripts' vowels and tone
-// marks that it does not count in the letter's cluster.
-var cuttableSpacingMarks = &unicode.RangeTable{
-	R16: []unicode.Range16{
-		{Lo: 0x102B, Hi: 0x102C, Stride: 1}, {Lo: 0x1038, Hi: 0x1038, Stride: 1},
-		{Lo: 0x1062, Hi: 0x1064, Stride: 1}, {Lo: 0x1067, Hi: 0x106D, Stride: 1},
-		{Lo: 0x1083, Hi: 0x1083, Stride: 1}, {Lo: 0x1087, Hi: 0x108C, Stride: 1},
-		{Lo: 0x108F, Hi: 0x108F, Stride: 1}, {Lo: 0x109A, Hi: 0x109C, Stride: 1},
-		{Lo: 0x1A61, Hi: 0x1A61, Stride: 1}, {Lo: 0x1A63, Hi: 0x1A64, Stride: 1},
-		{Lo: 0xAA7B, Hi: 0xAA7B, Stride: 1}, {Lo: 0xAA7D, Hi: 0xAA7D, Stride: 1},
-	},
-	R32: []unicode.Range32{{Lo: 0x11720, Hi: 0x11721, Stride: 1}},
+	return grapheme.IsMark(character) || grapheme.IsSpacingMark(character) || invisible(character) ||
+		grapheme.IsSkinTone(character)
 }
 
 // fits tells whether a width, rounded up to whole pixels as a pill is sized, fits a maximum.

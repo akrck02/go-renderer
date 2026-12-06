@@ -4,7 +4,7 @@ import "testing"
 
 // Thai's sara am (ำ, U+0E33) and Lao's am (ຳ, U+0EB3) are vowels written after their consonant,
 // with room of their own. Unicode keeps them in the consonant's grapheme cluster as it keeps a
-// spacing mark, but they are letters (Lo), not marks (Mc), so isSpacingMark misses them: cutting
+// spacing mark, but they are letters (Lo), not marks (Mc), so grapheme.IsSpacingMark missed them: cutting
 // before one changes the word. With a Thai font among the system's fonts, "ทำทำ" ("do, do")
 // fitted into 22 pixels at size 13 comes out "ท…".
 func TestATextIsNeverCutBeforeAVowelThatUnicodeCountsAsASpacingMark(test *testing.T) {
