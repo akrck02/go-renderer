@@ -2,6 +2,7 @@ package scene
 
 import (
 	"math/rand/v2"
+	"runtime"
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -63,6 +64,9 @@ const mostGroundAllocations = 10
 func TestBuildingTheGroundIndexTakesAFewAllocations(test *testing.T) {
 	world := New()
 	world.Nodes = []*Node{{Mesh: bumpyGround(60)}}
+	// the process's first collection starts the collector's own workers, which allocate: run one
+	// before measuring, so the count is the index's alone, whatever ran before this test
+	runtime.GC()
 	allocations := testing.AllocsPerRun(5, func() {
 		world.InvalidateGround()
 		world.GroundHeight(1, 1)

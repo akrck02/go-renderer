@@ -14,7 +14,6 @@ import (
 // rest of the package has warmed the runtime, it passes. Its outcome depends on which tests ran
 // before it, so `go test -run TestBuildingTheGroundIndex ./scene` fails on a clean checkout.
 func TestTheGroundAllocationTestPassesOnItsOwn(test *testing.T) {
-	test.Skip("hunter: the ground index's allocation test fails when it runs alone, and passes only after other tests (round 222)")
 	program, err := os.Executable()
 	if err != nil {
 		test.Fatal(err)
