@@ -188,7 +188,7 @@ small](4-guides/15-when-the-device-is-small.md).
 
 ### `loaders.file-not-read`, `loaders.invalid-gltf` or `loaders.unsupported-accessor`
 
-The visor prints these after `cannot load scene:`, and exits with code 2.
+The visor prints these after `visor.scene-not-loaded: <path>:`, and exits with code 2.
 
 - **`loaders.file-not-read`:** the scene, or a buffer or picture it names beside it, could not be
   opened: a wrong path, or a `.gltf` moved without its `.bin`. Check the path the message gives.

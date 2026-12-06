@@ -76,7 +76,7 @@ func run(arguments []string) int {
 	}
 	loadingStarted := time.Now()
 	world, name, err := openScene(*sampleName, flags.Args())
-	if errors.Is(err, errUsage) {
+	if errors.Is(err, NoScene) {
 		printUsage(flags)
 		return usageFailed
 	}
@@ -100,9 +100,6 @@ func printUsage(flags *flag.FlagSet) {
 	flags.SetOutput(io.Discard)
 }
 
-// errUsage is a command line without a scene to open.
-var errUsage = errors.New("no scene to open")
-
 // openScene builds the named sample, or loads the file given as the one argument.
 func openScene(sampleName string, arguments []string) (*scene.Scene, string, error) {
 	switch {
@@ -113,12 +110,12 @@ func openScene(sampleName string, arguments []string) (*scene.Scene, string, err
 	case sampleName != "":
 		return nil, "", failure.Wrap(UnknownSample, strconv.Quote(sampleName), nil)
 	case len(arguments) != 1:
-		return nil, "", errUsage
+		return nil, "", NoScene
 	}
 	path := arguments[0]
 	world, err := loaders.LoadScene(path)
 	if err != nil {
-		return nil, "", fmt.Errorf("cannot load scene: %w", err)
+		return nil, "", failure.Wrap(SceneNotLoaded, path, err)
 	}
 	return world, path, nil
 }
