@@ -1,6 +1,10 @@
 package windowloop
 
-import "github.com/go-gl/glfw/v3.4/glfw"
+import (
+	"weak"
+
+	"github.com/go-gl/glfw/v3.4/glfw"
+)
 
 // windowSizes are a window's sizes as GLFW last gave them. GLFW's getters return their numbers
 // through C, which costs the Go heap an allocation for each, and the loop asks for the sizes at
@@ -14,18 +18,42 @@ type windowSizes struct {
 
 // watchedSizes are the sizes of the windows watchSizes watches. Only the main thread uses them,
 // where GLFW's callbacks run.
-var watchedSizes = map[*glfw.Window]*windowSizes{}
+var watchedSizes = map[windowKey]*windowSizes{}
+
+// windowKey names a window in the windows' maps (watchedSizes, windowScales) without keeping it
+// alive. Run forgets its window when its loop ends; a window whose input a program forwards
+// itself, then destroys and lets go of, is collected, with the callbacks set on it and the input
+// state they hold, and its entries are forgotten when the next window is watched.
+type windowKey = weak.Pointer[glfw.Window]
+
+// keyFor is a window's key in the windows' maps.
+func keyFor(window *glfw.Window) windowKey { return weak.Make(window) }
+
+// forgetCollectedWindows lets go of the sizes and scales of the windows collected since.
+func forgetCollectedWindows() {
+	for key := range watchedSizes {
+		if key.Value() == nil {
+			delete(watchedSizes, key)
+		}
+	}
+	for key := range windowScales {
+		if key.Value() == nil {
+			delete(windowScales, key)
+		}
+	}
+}
 
 // watchSizes keeps a window's sizes, read again only after its size, framebuffer size or content
 // scale callback: each runs the callback set before it, so a backend's (OpenGL's viewport) goes
 // on working. A callback set after must call the one it replaces, as followResizing does. A
 // window watched already is left as it is.
 func watchSizes(window *glfw.Window) {
-	if _, found := watchedSizes[window]; found {
+	if _, found := watchedSizes[keyFor(window)]; found {
 		return
 	}
+	forgetCollectedWindows()
 	sizes := &windowSizes{stale: true}
-	watchedSizes[window] = sizes
+	watchedSizes[keyFor(window)] = sizes
 	var previousSize glfw.SizeCallback
 	var previousFramebuffer glfw.FramebufferSizeCallback
 	var previousScale glfw.ContentScaleCallback
@@ -52,7 +80,7 @@ func watchSizes(window *glfw.Window) {
 // sizesOf returns a window's sizes: the kept ones of a watched window, read again when stale,
 // and a window not watched read from GLFW each time.
 func sizesOf(window *glfw.Window) windowSizes {
-	sizes, watched := watchedSizes[window]
+	sizes, watched := watchedSizes[keyFor(window)]
 	if watched && !sizes.stale {
 		return *sizes
 	}

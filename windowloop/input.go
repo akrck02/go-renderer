@@ -162,7 +162,7 @@ func ForwardInput(window *glfw.Window, state *input.State) {
 // moveCursor gives the state the cursor's place, in layout pixels.
 func moveCursor(window *glfw.Window, state *input.State, x, y float64) {
 	shrink := missingScaleOf(window) * zoom
-	if scale := windowScales[window]; scale != nil {
+	if scale := windowScales[keyFor(window)]; scale != nil {
 		scale.cursorShrink = shrink
 	}
 	state.Feed().MoveCursor(x/shrink, y/shrink)
@@ -256,11 +256,11 @@ type windowScale struct {
 
 // windowScales are the scales of the windows with forwarded input. Only the main thread uses
 // them, where GLFW's callbacks run.
-var windowScales = map[*glfw.Window]*windowScale{}
+var windowScales = map[windowKey]*windowScale{}
 
 // missingScaleOf is the scale a window's framebuffer does not carry, as UpdateSizes last found it.
 func missingScaleOf(window *glfw.Window) float64 {
-	if scale, found := windowScales[window]; found {
+	if scale, found := windowScales[keyFor(window)]; found {
 		return scale.missing
 	}
 	return 1
@@ -268,14 +268,14 @@ func missingScaleOf(window *glfw.Window) float64 {
 
 // zoomChanged tells whether SetZoom changed the zoom since a window's sizes were last given.
 func zoomChanged(window *glfw.Window) bool {
-	scale, found := windowScales[window]
+	scale, found := windowScales[keyFor(window)]
 	return found && scale.zoom != zoom
 }
 
 // forgetWindow lets go of a window's scale and sizes, once its loop has ended.
 func forgetWindow(window *glfw.Window) {
-	delete(windowScales, window)
-	delete(watchedSizes, window)
+	delete(windowScales, keyFor(window))
+	delete(watchedSizes, keyFor(window))
 }
 
 // missingScale is how much of the screen's content scale a window's framebuffer does not carry:
@@ -299,9 +299,9 @@ func UpdateSizes(window *glfw.Window, state *input.State) {
 	shrink := missing * zoom
 	state.WindowWidth = int(math.Round(float64(width) / shrink))
 	state.WindowHeight = int(math.Round(float64(height) / shrink))
-	scale, measured := windowScales[window]
+	scale, measured := windowScales[keyFor(window)]
 	if !measured {
-		windowScales[window] = &windowScale{missing: missing, zoom: zoom, cursorShrink: shrink}
+		windowScales[keyFor(window)] = &windowScale{missing: missing, zoom: zoom, cursorShrink: shrink}
 		return
 	}
 	cursorShrink := scale.cursorShrink
