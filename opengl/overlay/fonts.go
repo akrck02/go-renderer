@@ -231,11 +231,14 @@ const noLetter rune = -1
 // kerning is how much closer, or further, character sits to the letter before it in a face, as
 // the font asks and browsers do («AV», «To»). Letters from different fonts are not kerned.
 func (loaded *fonts) kerning(name faceName, size int, previous, character rune) float32 {
-	if previous == noLetter || name == iconFace {
-		return 0
-	}
 	face := loaded.face(name, size)
-	if face == nil || !loaded.hasOwnGlyph(face, previous) || !loaded.hasOwnGlyph(face, character) {
+	return loaded.kerningIn(face, name, previous, character, face != nil && loaded.hasOwnGlyph(face, character))
+}
+
+// kerningIn is kerning with the face already looked up and whether it draws character itself
+// (own) already known, as a line drawing each character has them.
+func (loaded *fonts) kerningIn(face font.Face, name faceName, previous, character rune, own bool) float32 {
+	if previous == noLetter || name == iconFace || !own || !loaded.hasOwnGlyph(face, previous) {
 		return 0
 	}
 	return toPixels(face.Kern(previous, character))
@@ -267,10 +270,13 @@ func (loaded *fonts) characterAt(text []rune, index int, name faceName, size int
 	if emoji, coloured := loaded.colourFor(name, size, character, askedAsEmoji(text, index)); coloured {
 		return lineCharacter{emoji: emoji, visible: true}
 	}
-	if !loaded.hasGlyph(name, size, character) {
+	face := loaded.face(name, size) // looked up once, for the glyph and its kerning
+	own := face != nil && loaded.hasOwnGlyph(face, character)
+	if !own && !loaded.hasGlyph(name, size, character) {
 		character = '?'
+		own = face != nil && loaded.hasOwnGlyph(face, character)
 	}
-	return lineCharacter{character: character, kerning: loaded.kerning(name, size, previous, character), visible: true}
+	return lineCharacter{character: character, kerning: loaded.kerningIn(face, name, previous, character, own), visible: true}
 }
 
 // letter is what the next character kerns against: nothing after an emoji.
