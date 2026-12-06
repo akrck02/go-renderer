@@ -1,6 +1,7 @@
 package svg
 
 import (
+	"math"
 	"strconv"
 	"strings"
 
@@ -46,9 +47,16 @@ type look struct {
 	// a whole stroke. dashOffset is how far into them the stroke starts.
 	dashes     []float64
 	dashOffset float64
+	// percents are the stroke's lengths written in percent, kept as written until a shape is drawn
+	percents strokePercents
 	// invisible is visibility hidden: unlike display none, what it holds may show itself again
 	invisible bool
 }
+
+// strokePercents are a stroke's width, dashes and dash offset as written in percent, or empty when
+// not. They are shares of the viewport the shape is drawn in, which may be an inner svg's and not
+// that of the group that wrote them, as CSS inherits them as percentages.
+type strokePercents struct{ width, dashes, offset string }
 
 // startingLook is how SVG paints a shape that says nothing: filled black, not stroked.
 var startingLook = look{
@@ -73,7 +81,7 @@ func (shown *look) set(name, value string) {
 			*shown.paintNamed(name) = paint{colour: colour, reference: reference}
 		}
 	case "stroke-width":
-		shown.strokeWidth = length(value, shown.strokeWidth)
+		shown.strokeWidth, shown.percents.width = lengthOrPercent(value, shown.strokeWidth, shown.percents.width)
 	case "stroke-miterlimit":
 		shown.miterLimit = length(value, shown.miterLimit)
 	case "stroke-linecap":
@@ -85,9 +93,12 @@ func (shown *look) set(name, value string) {
 			shown.join = join
 		}
 	case "stroke-dasharray":
-		shown.dashes = dashes(value)
+		shown.dashes, shown.percents.dashes = dashes(value), ""
+		if strings.Contains(value, "%") {
+			shown.percents.dashes = value
+		}
 	case "stroke-dashoffset":
-		shown.dashOffset = length(value, shown.dashOffset)
+		shown.dashOffset, shown.percents.offset = lengthOrPercent(value, shown.dashOffset, shown.percents.offset)
 	case "fill-rule":
 		if value == "evenodd" || value == "nonzero" {
 			shown.evenOdd = value == "evenodd"
@@ -141,13 +152,54 @@ func readPaint(value string) (draw2d.Color, string, bool) {
 	return colour, "", err == nil
 }
 
+// resolvedIn is the look with its stroke's lengths in percent written as numbers, shares of the
+// diagonal over √2 of the view box the shape is drawn in, as SVG says.
+func (shown look) resolvedIn(box rectangle) look {
+	side, written := math.Hypot(box.width, box.height)/math.Sqrt2, shown.percents
+	shown.percents = strokePercents{}
+	if written.width != "" {
+		shown.strokeWidth = length(resolvedPercent(written.width, side), shown.strokeWidth)
+	}
+	if written.dashes != "" {
+		shown.dashes = dashes(resolvedList(written.dashes, side))
+	}
+	if written.offset != "" {
+		shown.dashOffset = length(resolvedPercent(written.offset, side), shown.dashOffset)
+	}
+	return shown
+}
+
+// lengthOrPercent reads a length that may be written in percent: a number, or the percent kept
+// as written. What is neither keeps the number and the percent before.
+func lengthOrPercent(value string, number float64, percent string) (float64, string) {
+	if share, isPercent := strings.CutSuffix(value, "%"); isPercent {
+		if _, found := decimal(share); found {
+			return number, value
+		}
+		return number, percent
+	}
+	if read, found := decimal(strings.TrimSuffix(value, "px")); found {
+		return read, ""
+	}
+	return number, percent
+}
+
 // length reads a number, with "px" after it or not; what is not one keeps the value before.
 func length(value string, otherwise float64) float64 {
-	number, err := strconv.ParseFloat(strings.TrimSuffix(value, "px"), 64)
-	if err != nil || !isFinite(number) { // ParseFloat takes "NaN" and "Inf", which no length is
-		return otherwise
+	if number, found := decimal(strings.TrimSuffix(value, "px")); found {
+		return number
 	}
-	return number
+	return otherwise
+}
+
+// decimal reads a number as SVG writes one: decimal digits, a sign, a point and an exponent.
+// strconv.ParseFloat takes more, which no length is: "0x1p4", "NaN", "Inf", and 1e999 as infinity.
+func decimal(text string) (float64, bool) {
+	if text == "" || strings.Trim(text, "0123456789+-.eE") != "" {
+		return 0, false
+	}
+	number, err := strconv.ParseFloat(text, 64)
+	return number, err == nil && isFinite(number)
 }
 
 // dashes reads a stroke's dashes: none, or lengths that are not all zero. An odd count is

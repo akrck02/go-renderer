@@ -2,6 +2,7 @@ package svg
 
 import (
 	"encoding/xml"
+	"maps"
 	"math"
 	"strconv"
 	"strings"
@@ -23,7 +24,7 @@ type documentReader struct {
 	definitions map[string]definition
 }
 
-// definition is a shape with an id: its element's name and attributes.
+// definition is a shape with an id: its element's name and attributes, as written.
 type definition struct {
 	name string
 	all  attributes
@@ -69,6 +70,9 @@ func (reader *documentReader) start(element xml.StartElement) error {
 	if len(reader.frames) > 0 {
 		around = reader.frames[len(reader.frames)-1]
 	}
+	if shapeElements[name] && all["id"] != "" { // kept as written, for a use to read in its own viewport
+		reader.definitions[all["id"]] = definition{name, maps.Clone(all)}
+	}
 	if !isRoot {
 		all.resolvePercents(around.viewBox)
 	}
@@ -80,11 +84,9 @@ func (reader *documentReader) start(element xml.StartElement) error {
 	inside.hidden = inside.hidden || hiddenElements[name] || all["display"] == "none"
 	reader.frames = append(reader.frames, inside)
 	reader.readGradient(name, all)
-	if shapeElements[name] && all["id"] != "" {
-		reader.definitions[all["id"]] = definition{name, all}
-	}
 	if name == "use" && !around.hidden {
-		reader.addUse(all, frame{look: around.look.with(all), placement: around.placement.then(readTransform(all["transform"]))})
+		reader.addUse(all, frame{look: around.look.with(all), placement: around.placement.then(readTransform(all["transform"])),
+			viewBox: around.viewBox})
 	}
 	if !inside.hidden && !inside.look.invisible {
 		reader.addShape(name, all, inside)
@@ -105,21 +107,24 @@ func (reader *documentReader) addShape(name string, all attributes, inside frame
 	if len(steps) == 0 {
 		return
 	}
-	reader.drawing.shapes = append(reader.drawing.shapes, shape{steps: steps, placement: inside.placement, look: inside.look})
+	reader.drawing.shapes = append(reader.drawing.shapes,
+		shape{steps: steps, placement: inside.placement, look: inside.look.resolvedIn(inside.viewBox)})
 }
 
 // addUse paints again the shape a use refers to, placed by the use (its transform, then its x and
-// y), its look the use's with its own over it. A use of what is not a shape, or of what is not
-// defined yet, paints nothing.
+// y), its look the use's with its own over it, its lengths in percent shares of the use's
+// viewport. A use of what is not a shape, or of what is not defined yet, paints nothing.
 func (reader *documentReader) addUse(all attributes, placed frame) {
 	defined, found := reader.definitions[strings.TrimPrefix(all["href"], "#")]
 	if !found {
 		return
 	}
+	used := maps.Clone(defined.all)
+	used.resolvePercents(placed.viewBox)
 	shift := transform{1, 0, 0, 1, all.number("x"), all.number("y")}
-	placed.placement = placed.placement.then(shift).then(readTransform(defined.all["transform"]))
-	placed.look = placed.look.with(defined.all)
-	reader.addShape(defined.name, defined.all, placed)
+	placed.placement = placed.placement.then(shift).then(readTransform(used["transform"]))
+	placed.look = placed.look.with(used)
+	reader.addShape(defined.name, used, placed)
 }
 
 // readGradient keeps a gradient's stops, wherever it is: in definitions or not.
@@ -227,20 +232,18 @@ func viewBoxOf(all attributes) rectangle {
 }
 
 // percentAxes are the lengths that may be written in percent, and what they are a share of: the
-// view box's width (0), its height (1), or its diagonal over √2 (2), as SVG says.
+// view box's width (0), its height (1), or its diagonal over √2 (2), as SVG says. The stroke's
+// lengths are left to the look, which reads them where the shape is drawn.
 var percentAxes = map[string]int{
 	"x": 0, "cx": 0, "x1": 0, "x2": 0, "width": 0, "rx": 0,
 	"y": 1, "cy": 1, "y1": 1, "y2": 1, "height": 1, "ry": 1,
-	"r": 2, "stroke-width": 2, "stroke-dashoffset": 2,
+	"r": 2,
 }
 
 // resolvePercents writes the lengths in percent as numbers, shares of the view box. The root's
 // own width and height are shares of a window the drawing does not know, and are not read.
 func (all attributes) resolvePercents(box rectangle) {
 	sides := [3]float64{box.width, box.height, math.Hypot(box.width, box.height) / math.Sqrt2}
-	if dashes, found := all["stroke-dasharray"]; found && strings.Contains(dashes, "%") {
-		all["stroke-dasharray"] = resolvedList(dashes, sides[2])
-	}
 	for name, value := range all {
 		if axis, isLength := percentAxes[name]; isLength {
 			all[name] = resolvedPercent(value, sides[axis])
@@ -261,8 +264,8 @@ func resolvedList(lengths string, side float64) string {
 // length, or one that cannot be read, is kept as it was, for the reader to take or refuse.
 func resolvedPercent(length string, side float64) string {
 	share, isPercent := strings.CutSuffix(strings.TrimSpace(length), "%")
-	number, err := strconv.ParseFloat(share, 64)
-	if !isPercent || err != nil || !isFinite(number) {
+	number, found := decimal(share)
+	if !isPercent || !found {
 		return length
 	}
 	return strconv.FormatFloat(number/100*side, 'g', -1, 64)

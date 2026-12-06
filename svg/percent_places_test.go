@@ -65,7 +65,6 @@ func TestEveryLengthInPercentIsAShareOfTheSideSVGNames(test *testing.T) {
 // whose view box is 10 units wide, 10% is 1 of its units, drawn 10 of the root's. The reader turns
 // it into 10 units of the root's view box first, and the inner svg draws it 100 wide.
 func TestAStrokeWidthInPercentIsAShareOfTheViewportItIsDrawnIn(test *testing.T) {
-	test.Skip("hunter: a stroke-width in percent inherited into an inner svg is a share of the outer view box, ten times too wide here (severity 2, pre-existing)")
 	inner := `<svg width="100" height="100" viewBox="0 0 10 10"%s><path d="M0 5 H10"/></svg>`
 	for name, source := range map[string]string{
 		"on a group":       `<g stroke="#000" stroke-width="10%">` + strings.Replace(inner, "%s", "", 1) + `</g>`,
@@ -82,7 +81,6 @@ func TestAStrokeWidthInPercentIsAShareOfTheViewportItIsDrawnIn(test *testing.T) 
 // of that viewport, wherever the shape was defined. A circle of r 10% defined inside an inner svg
 // whose view box is 10 wide, used in a root 100 wide, has a radius of 10, not of 1.
 func TestAUsedShapesPercentsAreSharesOfTheUsesViewport(test *testing.T) {
-	test.Skip("hunter: a used shape's lengths in percent stay shares of the viewport it was defined in, not the use's (severity 1, pre-existing)")
 	drawing := mustRead(test, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">`+
 		`<svg width="100" height="100" viewBox="0 0 10 10"><defs><circle id="dot" r="10%"/></defs></svg>`+
 		`<use href="#dot" x="50" y="50"/></svg>`)
@@ -95,7 +93,6 @@ func TestAUsedShapesPercentsAreSharesOfTheUsesViewport(test *testing.T) {
 // so is refused and the stroke keeps its width of 1. strconv.ParseFloat, which the reader's
 // lengths and percents go through, takes it as 16.
 func TestAHexadecimalNumberIsNotALength(test *testing.T) {
-	test.Skip("hunter: lengths written as hexadecimal floats (0x1p4, 0x1p4%) are read as numbers; SVG refuses them (severity 1, pre-existing)")
 	for _, width := range []string{"0x1p4", "0x1p4%"} {
 		drawn := mustRead(test, wideBox(`<path d="M0 0 H10" stroke="#000" stroke-width="`+width+`"/>`)).shapes[0]
 		if drawn.strokeWidth != 1 {
