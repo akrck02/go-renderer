@@ -217,11 +217,13 @@ type State struct {
 type stepEvents uint8
 
 const (
-	pressed      stepEvents = 1 << iota // went down
-	released                            // went up (read for mouse buttons; for keys and pad buttons, only HasInput counts it)
-	pressedTwice                        // went down a second time in a row, soon after the first (keys)
-	typed                               // went down or was repeated by the system (keys)
-	clicked                             // went up where it went down, not after a drag (mouse buttons)
+	pressed        stepEvents = 1 << iota // went down
+	released                              // went up (read for mouse buttons; for keys and pad buttons, only HasInput counts it)
+	pressedTwice                          // went down a second time in a row, soon after the first (keys)
+	typed                                 // went down or was repeated by the system (keys)
+	clicked                               // went up where it went down, not after a drag (mouse buttons)
+	modified                              // held while another key went down: a shortcut's modifier (keys)
+	letGoAtStepEnd                        // a shortcut's modifier let go in its step, up once the step ends (keys)
 )
 
 // has tells whether the event happened during this step.
@@ -254,11 +256,34 @@ func (feed Feed) SetKey(key Key, isDown bool) {
 			state.keysNow[key] |= pressedTwice
 		}
 		state.typeLineBreak(key)
+		state.markModifiersHeld(key)
+	}
+	if isDown {
+		state.keysNow[key] &^= letGoAtStepEnd // pressed again before its step ended
+	}
+	if !isDown && state.keysHeld[key] && state.keysNow[key].has(modified) {
+		// Control+C sent all at once (Control down, C down and up, Control up) between two frames,
+		// as an automated test, a remote keyboard or a fast hand sends it, is read at the step's
+		// end: Control stays held until then, or the step would read a plain C
+		state.keysNow[key] |= letGoAtStepEnd
+		return
 	}
 	if !isDown && state.keysHeld[key] {
 		state.keysNow[key] |= released // not read by the key queries, but HasInput counts it
 	}
 	state.keysHeld[key] = isDown
+}
+
+// modifierKeys are the keys a shortcut holds while another goes down.
+var modifierKeys = [...]Key{KeyShift, KeyControl, KeyAlt, KeySuper}
+
+// markModifiersHeld marks the modifiers held as a key goes down as that step's: they modify it.
+func (state *State) markModifiersHeld(key Key) {
+	for _, modifier := range modifierKeys {
+		if modifier != key && state.keysHeld[modifier] {
+			state.keysNow[modifier] |= modified
+		}
+	}
 }
 
 // RepeatKey records that the system repeated a held key (called by the backend).
@@ -485,7 +510,9 @@ func (feed Feed) AddScroll(delta float64) { feed.state.ScrollDelta += delta }
 // AddHorizontalScroll records sideways scroll movement (called by the backend).
 func (feed Feed) AddHorizontalScroll(delta float64) { feed.state.ScrollDeltaX += delta }
 
-// Down reports whether a key is held.
+// Down reports whether a key is held. A modifier (Shift, Control, Alt, Super) held while another
+// key went down still reads as held until its step ends, even when it was let go in that step, so a
+// shortcut sent all at once between two frames is still a shortcut.
 func (state *State) Down(key Key) bool { return isValidKey(key) && state.keysHeld[key] }
 
 // Pressed reports whether a key went down during this frame.
@@ -674,7 +701,8 @@ func (feed Feed) ReleaseEverything() {
 	feed.ClearTouches()
 	for key := range keyCount {
 		if state.keysHeld[key] {
-			feed.SetKey(key, false)
+			state.keysNow[key] = state.keysNow[key]&^(modified|letGoAtStepEnd) | released // up now: the focus went
+			state.keysHeld[key] = false
 		}
 	}
 	for button := range mouseButtonCount {
@@ -692,7 +720,14 @@ func (feed Feed) ReleaseEverything() {
 func (feed Feed) EndFrame() {
 	state := feed.state
 	state.CursorDeltaX, state.CursorDeltaY, state.ScrollDelta, state.ScrollDeltaX = 0, 0, 0, 0
+	letGoNow := state.keysNow
 	state.keysNow, state.buttonsNow, state.padNow = [keyCount]stepEvents{}, [mouseButtonCount]stepEvents{}, [padButtonCount]stepEvents{}
+	for _, modifier := range modifierKeys {
+		if letGoNow[modifier].has(letGoAtStepEnd) {
+			state.keysHeld[modifier] = false
+			state.keysNow[modifier] = released // its release is the next step's input
+		}
+	}
 	state.characters, state.oneAtATime = state.characters[:0], 0
 	state.mouseClaimed, state.keyboardClaimed = false, false
 	state.backUnanswered = state.backUnanswered || (state.backPressed && !state.backTaken)

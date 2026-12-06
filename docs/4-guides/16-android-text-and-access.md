@@ -21,7 +21,9 @@ insets are read again.
 `KeyEvent.getUnicodeChar` says it types: any layout's letters, accented ones, digits and symbols. A
 key pressed with Control (without Alt) or Meta held types nothing, as on a desktop: it is a
 shortcut, so Go UI's fields copy, paste and undo with a hardware keyboard's Ctrl+C, Ctrl+V and
-Ctrl+Z, where Android would give the letter. Control, Alt and Meta are keys of their own
+Ctrl+Z, where Android would give the letter. A whole shortcut that arrives between two frames (as
+`adb shell input keycombination` sends it) still reads as one: its modifier stays held until that
+step ends. Control, Alt and Meta are keys of their own
 (`KeyControl`, `KeyAlt`, `KeySuper`), and so are Page Up and Down, F1 to F12, the brackets, comma,
 period, plus and minus, as GLFW and the browser give them. Android's key codes name a US
 keyboard's places, so plus and minus are read by what the key writes on the keyboard's layout
