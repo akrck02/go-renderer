@@ -15,11 +15,16 @@ Each folder is one idea, and dependencies point one way: the scene knows nothing
 | `internal/sceneplan` | What a frame draws, decided once for every backend; internal, as only the module's backends use it | plain Go |
 | `internal/grapheme` | What Unicode says of where a text may be cut (accents, conjuncts, Hangul, flags), for the overlay | plain Go |
 | `internal/deadkeys` | What a keyboard's dead keys type: the accent kept for the next letter, and Unicode's compositions (´ then e is é), for Android's keys | plain Go |
-| `android/internal/keyreading` | Android's key events read as input: a key by what the layout writes on it, Back, shortcuts, dead keys' accents; the `android` package reads the events in cgo and hands each over | plain Go |
+| `android/internal/keyreading`, `android/internal/pointerreading` | Android's key and pointer events read as input: a key by what the layout writes on it, Back, shortcuts, dead keys' accents, touches, pinches and the mouse; the `android` package reads the events in cgo and hands each over | plain Go |
+| `internal/handles`, `internal/fitting` | The handles the backends give a program's meshes and textures, and the fitting of a picture into a box, for the module's backends | plain Go |
+| `internal/fontfiles`, `internal/colourfont`, `internal/colourfont/colourfonttest` | Reading font files, colour (emoji) fonts, and the small colour font their tests draw with | plain Go |
 | `input`, `camera`, `draw2d`, `svg`, `frameloop` | Input (what programs read, and the `Feed` backends write), the camera and its controllers, 2D draw lists, SVG pictures, the clock | plain Go |
-| `opengl`, `opengl/overlay` (with its icon font in `opengl/overlay/lucide`), `windowloop` | The desktop backend: GLFW, OpenGL 4.1, the overlay | cgo |
+| `opengl`, `windowloop` | The desktop backend: GLFW and OpenGL 4.1 | cgo |
+| `opengl/overlay` (with its icon font in `opengl/overlay/lucide`) | The overlay every backend draws its 2D lists with: text, icons, pictures | plain Go |
 | `metal` | The Metal backend on macOS (Objective-C) | cgo, macOS |
-| `gles`, `browser`, `android`, `openxr` | OpenGL ES renderers, the web page, the Android activity, headsets through OpenXR | WebAssembly or the NDK |
+| `gles` | The OpenGL ES renderers, shared by the web page, Android and headsets | plain Go |
+| `android/java` | The Java an Android program carries as source, for what Android only offers to Java | the Android SDK |
+| `browser`, `android` (with `android/callmain`), `openxr` | The web page, the Android activity, headsets through OpenXR | WebAssembly or the NDK |
 | `nintendo3ds` | The Nintendo 3DS, through citro3d | TinyGo |
 | `software`, `vulkan`, `webgpu` | Backends of the immediate-mode contract, to be built later: every function returns `<backend>.not-implemented` | — |
 | `failure` | Error codes shared by every package | — |

@@ -17,7 +17,6 @@ const layoutTable = "docs/8-contributing.md"
 // reading on Android, the GPU handles, the font files, fitting uploads) have no row, so the changer
 // learns of them only from the floors. Each package of the floors is in a row of the layout.
 func TestTheLayoutTableNamesEveryPackageOfTheFloors(test *testing.T) {
-	test.Skip("hunter: the contributing chapter's layout table leaves out packages the floors list (round 203)")
 	floor, err := floorsInTheGuide()
 	if err != nil {
 		test.Fatal(err)
@@ -36,7 +35,6 @@ func TestTheLayoutTableNamesEveryPackageOfTheFloors(test *testing.T) {
 // through what it imports (opengl/overlay, which lays out rectangles with no graphics context, and
 // its icon font), sends a changer to install what the package does not use.
 func TestWhatTheLayoutTableSaysAPackageNeedsItUses(test *testing.T) {
-	test.Skip("hunter: the layout table says gles needs WebAssembly or the NDK and opengl/overlay cgo; both are plain Go (round 203)")
 	for name, needs := range layoutNeeds(test) {
 		if strings.HasSuffix(name, "…") || name == "docs" {
 			continue

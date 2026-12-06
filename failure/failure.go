@@ -1,9 +1,9 @@
 // Package failure gives every error Go Renderer returns a code: a stable name, as
-// "loaders.model-not-found", that a program can check and a person can search for.
+// "loaders.file-not-read", that a program can check and a person can search for.
 //
 // A code is declared once, as a package-level variable, and is itself an error:
 //
-//	var ModelNotFound = failure.Define("loaders.model-not-found", "the model file does not exist")
+//	var FileNotRead = failure.Define("loaders.file-not-read", "a file of the scene could not be read")
 //
 // Returning the code alone allocates nothing and comparing it is comparing two pointers, as
 // cheap as Go's own sentinel errors. When the error needs its details (which file, what went
@@ -12,7 +12,7 @@
 //
 // Callers check an error by its code, wrapped or not:
 //
-//	if failure.Is(err, loaders.ModelNotFound) { … }
+//	if failure.Is(err, loaders.FileNotRead) { … }
 //
 // errors.Is works the same way, since an error made by Wrap answers to its code.
 package failure
@@ -31,7 +31,7 @@ func Define(name, meaning string) *Code {
 	return &Code{name: name, meaning: meaning}
 }
 
-// Name is the code's stable name, as "loaders.model-not-found".
+// Name is the code's stable name, as "loaders.file-not-read".
 func (code *Code) Name() string { return code.name }
 
 // Error is the code's name and meaning: a code is an error on its own.

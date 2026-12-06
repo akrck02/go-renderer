@@ -18,7 +18,6 @@ var commentName = regexp.MustCompile(`\b([a-z][a-z0-9]*)\.([A-Z]\w*)`)
 // NotAFile), so the example a reader copies does not build. Every name of the module's packages a
 // comment writes as package.Name is one the package declares.
 func TestEveryNameACommentGivesAPackageIsDeclaredThere(test *testing.T) {
-	test.Skip("hunter: failure's package comment teaches loaders.ModelNotFound, which loaders does not declare (round 203)")
 	declared := namesByPackage(test)
 	for _, path := range moduleSources(test) {
 		if isAuthors(path) {
