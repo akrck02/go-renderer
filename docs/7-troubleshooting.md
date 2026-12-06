@@ -237,8 +237,8 @@ A font given in `overlay.Fonts` is not a TrueType or OpenType file, or one x/ima
 few CJK fonts put a table off the four-byte boundary it asks for); or `SystemFonts` found none of
 the interface fonts it knows on this computer. The Go fonts still draw in the second case; in the
 first, give a `.ttf`, `.otf` or collection (`.ttc`, of which the first font is drawn with).
-On Linux, `SystemFonts` hands out only the fonts fontconfig names that a painter reads, and of a
-collection the font fontconfig means.
+`SystemFonts` hands out only fonts a painter reads, passing over a file it cannot for the next
+one, and of a collection fontconfig names, the font it means.
 
 ### `overlay.font-missing`
 

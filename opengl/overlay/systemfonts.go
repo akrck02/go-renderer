@@ -79,7 +79,24 @@ func interfaceFontsIn(folders []string, faces []systemFace) (Fonts, error) {
 	return Fonts{}, SystemFontNotFound
 }
 
-// findFontFile reads the first file called name under any of folders; nil when there is none.
+// readableFontFile maps a font file and gives its bytes when a painter can read the font at index
+// in it (see parseFont): what SystemFonts hands out, NewPainter takes. A file it cannot read, or
+// one x/image refuses (some CJK fonts have a table off the four-byte boundary it asks for), gives
+// nil and is let go. What it gives is kept for as long as the program draws text: never released.
+func readableFontFile(path string, index int) []byte {
+	data, release, err := mapFile(path)
+	if err != nil {
+		return nil
+	}
+	if _, err := parseFont(fontSource{data, index}); err != nil {
+		release()
+		return nil
+	}
+	return data
+}
+
+// findFontFile reads the first file called name under any of folders that a painter can read;
+// nil when there is none.
 func findFontFile(folders []string, name string) []byte {
 	for _, folder := range folders {
 		var found []byte
@@ -88,9 +105,8 @@ func findFontFile(folders []string, name string) []byte {
 			if err != nil || entry.IsDir() || entry.Name() != name {
 				return nil
 			}
-			// kept for as long as the program draws text: never released
-			found, _, err = mapFile(path)
-			if err != nil {
+			found = readableFontFile(path, 0) // a collection's first font, as no index is known
+			if found == nil {
 				return nil // unreadable: keep looking
 			}
 			return filepath.SkipAll
