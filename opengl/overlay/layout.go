@@ -110,7 +110,6 @@ func NewPainter(chosen Fonts) (*Painter, error) {
 		warned:      map[string]bool{},
 		anchored:    map[*scene.Node]bool{}, anchors: map[*scene.Node]graphics.Matrix{},
 	}
-	painter.iconOf = painter.iconCharacter
 	return painter, nil
 }
 
@@ -171,6 +170,16 @@ func (painter *Painter) paintFrame(overlay *scene.Overlay, anchors map[*scene.No
 	painter.paintNotices(painter.notices, bottom, scale)
 	painter.paintLabels(overlay.Labels, anchors, frame)
 	painter.paintDrawing(overlay.Drawing, scale)
+	painter.reportMissingIcons()
+}
+
+// reportMissingIcons tells the program of the icons the frame's list could not draw, once each,
+// and forgets them for the next frame.
+func (painter *Painter) reportMissingIcons() {
+	for _, missing := range painter.missingIcons {
+		painter.reportIcon(missing.name, missing.problem)
+	}
+	painter.missingIcons = painter.missingIcons[:0]
 }
 
 // PaintScene lays out a scene's overlay for a frame of width × height pixels seen through
@@ -502,26 +511,61 @@ func evenPixels(length, scale float32) int {
 	return 2 * int(math.Round(float64(length*scale/2)))
 }
 
-// iconCharacter returns the character of an icon in the icon font, or 0 (and a warning, once)
-// for an unknown name.
-func (painter *Painter) iconCharacter(name string) rune {
+// iconProblem is why an icon could not be drawn, or iconFound.
+type iconProblem int
+
+const (
+	iconFound      iconProblem = iota
+	iconUnknown                // Lucide has no icon of that name
+	iconFontAbsent             // there is no icon font (the ownicons tag, without Fonts.Icons)
+	iconNotInFont              // the icon font has a part of Lucide without it (the smallfonts tag)
+)
+
+// findIcon is the character of an icon in the icon font, or 0 and why it has none. It reports
+// nothing, so a frame can look an icon up as often as it draws it.
+func (painter *atlasPainter) findIcon(name string) (rune, iconProblem) {
 	if name == "" {
-		return 0
+		return 0, iconFound // no icon asked for
 	}
 	character, found := lucide.Codepoint(name)
 	if !found {
-		painter.reportOnce(name, "overlay: no icon named "+quote(name)+" (see https://lucide.dev/icons)")
-		return 0
+		return 0, iconUnknown
 	}
 	if painter.fonts.parsed[iconFace] == nil {
-		painter.reportOnce(noIconFont, "overlay: no icon font: built with the ownicons tag, icons come only from Fonts.Icons")
-		return 0
+		return 0, iconFontAbsent
 	}
 	if !painter.fonts.drawsIcon(character) {
-		painter.reportOnce(name, "overlay: the icon font has no "+quote(name)+": it holds a part of Lucide (the smallfonts tag keeps lucide.SmallIcons)")
-		return 0
+		return 0, iconNotInFont
 	}
+	return character, iconFound
+}
+
+// iconCharacter returns the character of an icon in the icon font, or 0 (and a warning, once)
+// for an unknown name.
+func (painter *Painter) iconCharacter(name string) rune {
+	character, problem := painter.findIcon(name)
+	painter.reportIcon(name, problem)
 	return character
+}
+
+// reportIcon tells the program, once for each name, why an icon is not drawn; nothing for an icon
+// found.
+func (painter *Painter) reportIcon(name string, problem iconProblem) {
+	key := name
+	if problem == iconFontAbsent {
+		key = noIconFont
+	}
+	if problem == iconFound || painter.warned[key] {
+		return // told already: the message is not made again every frame
+	}
+	switch problem {
+	case iconUnknown:
+		painter.reportOnce(name, "overlay: no icon named "+quote(name)+" (see https://lucide.dev/icons)")
+	case iconFontAbsent:
+		painter.reportOnce(noIconFont, "overlay: no icon font: built with the ownicons tag, icons come only from Fonts.Icons")
+	case iconNotInFont:
+		painter.reportOnce(name, "overlay: the icon font has no "+quote(name)+": it holds a part of Lucide (the smallfonts tag keeps lucide.SmallIcons)")
+	}
 }
 
 // noIconFont is the warned key of the missing icon font: one warning for every icon, since the
@@ -552,7 +596,7 @@ func (painter *Painter) Report(message string) {
 func quote(text string) string { return "\"" + text + "\"" }
 
 // paintPill draws a pill with its shadow, fill, border and content, at its top-left corner.
-func (painter *Painter) paintPill(pill measuredPill, left, top int, opacity float32) {
+func (painter *atlasPainter) paintPill(pill measuredPill, left, top int, opacity float32) {
 	area := rectangle{left, top, left + pill.width, top + pill.height}
 	style, scale := pill.content.style, pill.content.scale
 	radius := pill.height / 2
@@ -563,7 +607,7 @@ func (painter *Painter) paintPill(pill measuredPill, left, top int, opacity floa
 }
 
 // paintRoundedBox draws a soft shadow, the fill and the border of a rounded rectangle.
-func (painter *Painter) paintRoundedBox(area rectangle, radius int, fill, border [4]float32, opacity, scale float32) {
+func (painter *atlasPainter) paintRoundedBox(area rectangle, radius int, fill, border [4]float32, opacity, scale float32) {
 	blur, drop := max(pixels(shadowBlur, scale), 1), pixels(shadowDrop, scale)
 	shadowArea := area.grown(blur).moved(0, drop)
 	painter.ninePatch(painter.atlas.shadow(radius, blur), shadowArea, radius+blur, faded(shadowColour, opacity), true)
@@ -572,7 +616,7 @@ func (painter *Painter) paintRoundedBox(area rectangle, radius int, fill, border
 }
 
 // paintContent draws an icon and a text side by side, centred vertically in a row.
-func (painter *Painter) paintContent(content measuredContent, left, top, rowHeight int, opacity float32) {
+func (painter *atlasPainter) paintContent(content measuredContent, left, top, rowHeight int, opacity float32) {
 	pen := left
 	if content.icon != 0 {
 		iconTop := top + (rowHeight-content.iconSize)/2
@@ -646,8 +690,9 @@ func (quads *frameQuads) ninePatch(entry Entry, area rectangle, corner int, colo
 type span struct{ screenStart, screenEnd, atlasStart, atlasEnd float32 }
 
 // atlasPainter draws what is kept in the atlas and the pictures, in pixels on the frame: glyphs
-// and lines of text, colour emoji, and filled or bordered rounded rectangles. Each part of the
-// painter draws through it.
+// and lines of text, colour emoji, icons looked up by name (findIcon), filled, bordered or shadowed
+// rounded rectangles, images, backdrops and pills. Each part of the painter draws through it, and
+// it reports nothing: what it could not draw, its callers tell the program of.
 type atlasPainter struct {
 	frameQuads
 	atlas    *Atlas

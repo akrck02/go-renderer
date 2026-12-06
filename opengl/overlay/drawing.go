@@ -24,9 +24,15 @@ type listPainter struct {
 	lights    frameLights
 	order     []int  // the drawing's commands sorted by layer, reused every frame
 	runes     []rune // a text's characters, reused: converting every text every frame is garbage
-	// iconOf is an icon's character, or 0: the Painter's iconCharacter, which reports an unknown
-	// icon name once through Painter.Warn.
-	iconOf func(name string) rune
+	// missingIcons are the icons of the frame's list that could not be drawn, for the Painter to
+	// report, reused.
+	missingIcons []missingIcon
+}
+
+// missingIcon is an icon a list asked for that could not be drawn, and why.
+type missingIcon struct {
+	name    string
+	problem iconProblem
 }
 
 // paintDrawing lays out a draw list (see draw2d) as quads over everything painted so far, layer by
@@ -185,7 +191,7 @@ func (snapshots *snapshotList) ask(layer int, blur float32, at int) {
 
 // paintBackdrop lays out a backdrop like a filled rounded rectangle, whose quads read the blurred
 // snapshot instead of a colour.
-func (painter *listPainter) paintBackdrop(command *draw2d.Command, scale float32) {
+func (painter *atlasPainter) paintBackdrop(command *draw2d.Command, scale float32) {
 	area := screenArea(command.Area, scale)
 	if area.width() <= 0 || area.height() <= 0 {
 		return
@@ -258,7 +264,7 @@ func (painter *listPainter) emojiPictures(text string, style pillStyle, scale fl
 
 // paintImage fills a rounded rectangle with a picture: the corners' coverage from the grey atlas
 // as for any fill, the colours from the picture atlas, cropped to cover the rectangle.
-func (painter *listPainter) paintImage(command *draw2d.Command, scale float32) {
+func (painter *atlasPainter) paintImage(command *draw2d.Command, scale float32) {
 	area := screenArea(command.Area, scale)
 	if area.width() <= 0 || area.height() <= 0 {
 		return
@@ -323,7 +329,7 @@ func cornerPixels(radius float32, area rectangle, scale float32) int {
 	return max(0, min(pixels(radius, scale), area.width()/2, area.height()/2))
 }
 
-func (painter *listPainter) paintRectangle(command *draw2d.Command, scale float32) {
+func (painter *atlasPainter) paintRectangle(command *draw2d.Command, scale float32) {
 	area := screenArea(command.Area, scale)
 	if area.width() <= 0 || area.height() <= 0 {
 		return
@@ -362,7 +368,7 @@ func (painter *atlasPainter) paintBorder(area rectangle, radius, width int, colo
 	}
 }
 
-func (painter *listPainter) paintShadow(command *draw2d.Command, scale float32) {
+func (painter *atlasPainter) paintShadow(command *draw2d.Command, scale float32) {
 	area := screenArea(command.Area, scale)
 	blur := max(pixels(command.Blur, scale), 1)
 	radius := max(pixels(command.Radius, scale), 1)
@@ -486,7 +492,10 @@ func (painter *atlasPainter) paintEmoji(emoji *emojiGlyph, pen, baseline int, co
 }
 
 func (painter *listPainter) paintIcon(command *draw2d.Command, scale float32) {
-	character := painter.iconOf(command.Text)
+	character, problem := painter.findIcon(command.Text)
+	if problem != iconFound {
+		painter.missingIcons = append(painter.missingIcons, missingIcon{command.Text, problem})
+	}
 	if character == 0 {
 		return
 	}

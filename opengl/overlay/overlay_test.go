@@ -321,3 +321,23 @@ func TestOnlyTheNodesOfShownLabelsAreFollowed(test *testing.T) {
 		test.Fatalf("followed %v after the labels went, want none", painter.anchored)
 	}
 }
+
+// A draw list's unknown icon is reported as a label's is, once however many frames draw it, and
+// the frames after the first allocate nothing for it: the list painter only notes it, and the
+// Painter, which holds Warn, tells the program.
+func TestAnUnknownIconInADrawListWarnsOnce(test *testing.T) {
+	painter := newTestPainter(test)
+	var warnings []string
+	painter.Warn = func(message string) { warnings = append(warnings, message) }
+	var list draw2d.List
+	list.Icon("sea-serpent", 10, 10, 16, draw2d.Color{1, 1, 1, 1})
+	overlay := &scene.Overlay{Drawing: &list}
+	frame := testFrame()
+	painter.Paint(overlay, nil, frame)
+	if allocations := testing.AllocsPerRun(3, func() { painter.Paint(overlay, nil, frame) }); allocations != 0 {
+		test.Errorf("painting the unknown icon again allocates %v times", allocations)
+	}
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "sea-serpent") {
+		test.Errorf("expected one warning, got %v", warnings)
+	}
+}

@@ -108,7 +108,6 @@ func highestLayerUsed(method *ast.FuncDecl, fieldLayers, methodLayers map[string
 // methods of a part under its own belongs on that part, so the next reader finds it there and
 // the part above holds only what needs it.
 func TestEachPainterMethodSitsOnTheLowestPartItNeeds(test *testing.T) {
-	test.Skip("hunter: painter methods that need only a lower part are declared on a higher one (round 208)")
 	fieldLayers, methods, methodLayers := painterParts(test)
 	for method, layer := range methods {
 		if method.Name.IsExported() {
