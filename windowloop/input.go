@@ -22,7 +22,7 @@ var keysFromGLFW = map[glfw.Key]input.Key{
 	glfw.KeyLeftShift: input.KeyShift, glfw.KeyRightShift: input.KeyShift,
 	glfw.KeyLeftControl: input.KeyControl, glfw.KeyRightControl: input.KeyControl,
 	glfw.KeyLeftAlt: input.KeyAlt, glfw.KeyRightAlt: input.KeyAlt,
-	glfw.KeyEqual: input.KeyPlus, glfw.KeyKPAdd: input.KeyPlus, glfw.KeyMinus: input.KeyMinus, glfw.KeyKPSubtract: input.KeyMinus,
+	glfw.KeyKPAdd: input.KeyPlus, glfw.KeyKPSubtract: input.KeyMinus,
 	glfw.KeyPageUp: input.KeyPageUp, glfw.KeyPageDown: input.KeyPageDown,
 	glfw.KeyLeftBracket: input.KeyLeftBracket, glfw.KeyRightBracket: input.KeyRightBracket,
 	glfw.KeyComma: input.KeyComma, glfw.KeyPeriod: input.KeyPeriod,
@@ -36,7 +36,9 @@ var keysFromGLFW = map[glfw.Key]input.Key{
 
 // keysByCharacter are keys known by the character they write on the keyboard's own layout, not by
 // where they sit: GLFW names keys after the US layout, where + is on the = key, but on a Spanish
-// keyboard + has a key of its own, where the US layout has ], and - sits where it has /.
+// keyboard + has a key of its own, where the US layout has ], and - sits where it has /. The US
+// = and - places are known only so (keysFromGLFW leaves them out): the Spanish ¡, the Swiss ',
+// the German ß or a dead accent there is neither KeyPlus nor KeyMinus, as on Android.
 var keysByCharacter = map[string]input.Key{"+": input.KeyPlus, "=": input.KeyPlus, "-": input.KeyMinus}
 
 // keyOf is the input key a GLFW key stands for: by the character it writes on the keyboard's layout
