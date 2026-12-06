@@ -1,5 +1,5 @@
 // The C side of the Android window: what Android's NativeActivity calls, EGL, and the system's
-// insets and theme through JNI. Go does the rest (activity.go, loop.go).
+// insets and theme through JNI. Go does the rest (activity.go, loop.go, painting.go).
 
 #ifndef GO_RENDERER_ANDROID_ACTIVITY_H
 #define GO_RENDERER_ANDROID_ACTIVITY_H

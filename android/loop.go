@@ -12,10 +12,8 @@ import (
 	"math"
 	"os"
 	"runtime"
-	"sync"
 	"sync/atomic"
 	"time"
-	"unsafe"
 
 	"github.com/akrck02/go-renderer/android/internal/crashreport"
 	"github.com/akrck02/go-renderer/android/internal/framepacing"
@@ -40,26 +38,12 @@ type Options struct {
 	Shown func()
 }
 
-// Insets are what the system's bars cover of each edge, in layout pixels.
-type Insets struct{ Top, Bottom, Left, Right float32 }
-
 var (
 	insets     atomic.Pointer[Insets]
 	systemDark atomic.Bool
 	graphics   atomic.Pointer[string]
 	wanted     atomic.Bool // a frame was asked for from another goroutine (Wake)
 )
-
-// CurrentInsets returns what the system's bars cover, as last read.
-func CurrentInsets() Insets {
-	if read := insets.Load(); read != nil {
-		return *read
-	}
-	return Insets{}
-}
-
-// SystemPrefersDark tells whether the phone is in its dark theme, as last read.
-func SystemPrefersDark() bool { return systemDark.Load() }
 
 // Graphics names the phone's OpenGL ES and GPU once the window has drawn, or what stopped it.
 func Graphics() string {
@@ -244,137 +228,4 @@ func (current *activityWindow) closeSurface() {
 	}
 	C.surface_close(&current.surface)
 	current.open = false
-}
-
-// readSystem reads the screen's density, the phone's theme and the colours of its wallpaper.
-func (current *activityWindow) readSystem() {
-	density := float32(C.screen_density())
-	current.reader.scale = 1
-	if density > 0 {
-		current.reader.scale = density / baselineDensity
-	}
-	if current.javaEnvironment != nil {
-		systemDark.Store(C.night_mode(current.javaEnvironment) != 0)
-		textScale.Store(float32(C.font_scale(current.javaEnvironment)))
-		readPalettes(current.javaEnvironment)
-		displayQuarterTurns.Store(int32(C.display_quarter_turns(current.javaEnvironment)))
-	}
-	current.insetsOK = false
-}
-
-// baselineDensity is the screen density, in dots per inch, at which a layout pixel is a screen
-// pixel: layout pixels are Android's dp, 1/160 inch (DisplayMetrics.DENSITY_DEFAULT).
-const baselineDensity = 160
-
-// readInsets reads what the system's bars cover until the window's own insets are known; before the
-// window is shown Android only knows the bars' standard heights.
-func (current *activityWindow) readInsets() {
-	// while typing, the on-screen keyboard comes and goes over the bottom of the window
-	if (current.insetsOK && !keyboardShown) || current.javaEnvironment == nil {
-		return
-	}
-	var top, bottom, left, right C.int
-	scale := current.reader.scale
-	if C.window_insets(current.javaEnvironment, &top, &bottom, &left, &right) != 0 {
-		current.insetsOK = true
-	} else {
-		top, bottom = C.int(barHeight(current.javaEnvironment, "status_bar_height")), C.int(barHeight(current.javaEnvironment, "navigation_bar_height"))
-	}
-	insets.Store(&Insets{Top: float32(top) / scale, Bottom: float32(bottom) / scale, Left: float32(left) / scale, Right: float32(right) / scale})
-}
-
-func barHeight(javaEnvironment *C.JNIEnv, name string) int {
-	text := C.CString(name)
-	defer C.free(unsafe.Pointer(text))
-	return int(C.bar_height(javaEnvironment, text))
-}
-
-// paintWhenDue runs the frame's update steps and draws, when a frame is wanted and the cap allows
-// one.
-func (current *activityWindow) paintWhenDue() error {
-	if !current.open || !current.next.Asked || !current.limit.Begin(time.Now()) {
-		return nil
-	}
-	current.next.Asked = false
-	current.readInsets()
-	state := current.app.Input
-	width, height := state.FramebufferWidth, state.FramebufferHeight
-	current.updateSizes()
-	resized := state.FramebufferWidth != width || state.FramebufferHeight != height
-	hadInput := state.Feed().HasInput()
-	stepped, err := frameloop.StepFrame(current.clock, current.app, resized)
-	if err != nil {
-		return err
-	}
-	if state.Feed().BackUnanswered() {
-		C.leave_program() // nothing in the program went back: it leaves, as phones' own do
-	}
-	behind := C.surface_behind(&current.surface) != 0
-	if frameloop.PaintWanted(current.app, current.fresh, behind, stepped) {
-		current.paint()
-		frameloop.NoteFrameRequest(current.clock, current.app) // a frame asked for from Draw
-	}
-	// one drawn at the size before a rotation is drawn again, now the surface has the new one
-	current.next.Asked = frameloop.FollowedAtOnce(current.app.DrawOnDemand, hadInput) || behind
-	if delay, requested := state.Feed().TakeFrameRequest(); requested {
-		current.next.RequestAt(time.Now().Add(delay))
-	}
-	return nil
-}
-
-// paint draws a frame and shows it. A draw that fails leaves the window empty, and Graphics says
-// why.
-func (current *activityWindow) paint() {
-	if current.fresh && Graphics() == "" {
-		text := description() + " · ES " + string(rune('0'+current.surface.version))
-		graphics.Store(&text)
-	}
-	if err := current.draw(GL{}, current.fresh); err != nil {
-		failure := "could not draw: " + err.Error()
-		graphics.Store(&failure)
-		return
-	}
-	current.fresh = false
-	current.present()
-}
-
-// contextLost is what surface_present answers when the GPU lost the graphics context, and
-// frameShown when the frame reached the screen.
-const (
-	contextLost = -1
-	frameShown  = 1
-)
-
-// firstFrame logs once, to Android's log, when the program's first frame reaches the screen: with
-// the lines written when the library loads and main starts, logcat's timestamps tell how long a
-// start takes, which Android's own "Displayed" line does not (it counts the window's first,
-// empty frame).
-var firstFrame sync.Once
-
-// present shows the frame drawn. A context the GPU lost leaves the window black for as long as the
-// window stays, so the surface is made again: the next frame is fresh, and the renderers are made
-// again, as after a return from the background.
-func (current *activityWindow) present() {
-	result := C.surface_present(&current.surface)
-	if result == frameShown {
-		firstFrame.Do(func() { logInformation("the first frame is shown") })
-		return
-	}
-	if result != contextLost {
-		return // a swap that failed otherwise has no remedy here: the next frame swaps again
-	}
-	logError("the graphics context was lost: making it again")
-	window := current.surface.window // surface_close forgets it
-	current.closeSurface()
-	current.openSurface(window)
-}
-
-// updateSizes tells the input state the framebuffer's size in pixels and the window's in layout
-// pixels.
-func (current *activityWindow) updateSizes() {
-	var width, height C.int
-	C.surface_size(&current.surface, &width, &height)
-	state, scale := current.app.Input, current.reader.scale
-	state.FramebufferWidth, state.FramebufferHeight = int(width), int(height)
-	state.WindowWidth, state.WindowHeight = int(float32(width)/scale), int(float32(height)/scale)
 }

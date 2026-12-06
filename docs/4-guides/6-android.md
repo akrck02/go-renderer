@@ -25,11 +25,11 @@ was tested.
 |---|---|
 | The library's entry point and the activity's callbacks, EGL, the screen's density | `android/activity.c` |
 | The activity's news, handed to the drawing thread; starting main | `android/activity.go`, `android/callmain` |
-| The window's drawing thread: waiting, the frame cap, steps and frames | `android/loop.go`, with the cap and the schedule in `android/internal/framepacing` |
-| Touches, a mouse, a pen and a hardware keyboard | `android/input.go`; fingers as the pointer in `input.TouchPointer`, a mouse and a pen in `android/internal/pointerreading` |
-| OpenGL ES, called directly | `android/gl.go` |
+| The window's drawing thread: waiting, the frame cap, steps and frames | `android/loop.go` and `android/painting.go`, with the cap and the schedule in `android/internal/framepacing` |
+| Touches, a mouse, a pen and a hardware keyboard | `android/input.go` and `android/key_events.go`; fingers as the pointer in `input.TouchPointer`, a mouse and a pen in `android/internal/pointerreading` |
+| OpenGL ES, called directly | `android/gl.go`, `gl_programs.go` and `gl_textures.go` |
 | Running without a window, for a headset (OpenXR) | `android/headset.go`, `android/headset.c` |
-| The system's bars and theme, and the wallpaper's palettes, through JNI | `android/system.c`, `android/palettes.go` |
+| The system's bars and theme, and the wallpaper's palettes, through JNI | `android/system.c`, `android/system_reading.go` |
 | The clipboard, links, sharing and the text size | `android/services.go`, `services.c` |
 | Notifications | `android/notify.go`, `notify.c`, `android/java/Activity.java` |
 | Buzzes | `android/feeling.go`, `android/feedback.go` |

@@ -15,6 +15,65 @@ import (
 	"github.com/akrck02/go-renderer/draw2d"
 )
 
+// Insets are what the system's bars cover of each edge, in layout pixels.
+type Insets struct{ Top, Bottom, Left, Right float32 }
+
+// CurrentInsets returns what the system's bars cover, as last read.
+func CurrentInsets() Insets {
+	if read := insets.Load(); read != nil {
+		return *read
+	}
+	return Insets{}
+}
+
+// SystemPrefersDark tells whether the phone is in its dark theme, as last read.
+func SystemPrefersDark() bool { return systemDark.Load() }
+
+// readSystem reads the screen's density, the phone's theme and the colours of its wallpaper.
+func (current *activityWindow) readSystem() {
+	density := float32(C.screen_density())
+	current.reader.scale = 1
+	if density > 0 {
+		current.reader.scale = density / baselineDensity
+	}
+	if current.javaEnvironment != nil {
+		systemDark.Store(C.night_mode(current.javaEnvironment) != 0)
+		textScale.Store(float32(C.font_scale(current.javaEnvironment)))
+		readPalettes(current.javaEnvironment)
+		displayQuarterTurns.Store(int32(C.display_quarter_turns(current.javaEnvironment)))
+	}
+	current.insetsOK = false
+}
+
+// baselineDensity is the screen density, in dots per inch, at which a layout pixel is a screen
+// pixel: layout pixels are Android's dp, 1/160 inch (DisplayMetrics.DENSITY_DEFAULT).
+const baselineDensity = 160
+
+// readInsets reads what the system's bars cover until the window's own insets are known; before the
+// window is shown Android only knows the bars' standard heights.
+func (current *activityWindow) readInsets() {
+	// while typing, the on-screen keyboard comes and goes over the bottom of the window
+	if (current.insetsOK && !keyboardShown) || current.javaEnvironment == nil {
+		return
+	}
+	var top, bottom, left, right C.int
+	scale := current.reader.scale
+	if C.window_insets(current.javaEnvironment, &top, &bottom, &left, &right) != 0 {
+		current.insetsOK = true
+	} else {
+		top, bottom = C.int(barHeight(current.javaEnvironment, "status_bar_height")), C.int(barHeight(current.javaEnvironment, "navigation_bar_height"))
+	}
+	insets.Store(&Insets{Top: float32(top) / scale, Bottom: float32(bottom) / scale, Left: float32(left) / scale, Right: float32(right) / scale})
+}
+
+// barHeight is one of the system's bars' standard height, in screen pixels, by its resource
+// name.
+func barHeight(javaEnvironment *C.JNIEnv, name string) int {
+	text := C.CString(name)
+	defer C.free(unsafe.Pointer(text))
+	return int(C.bar_height(javaEnvironment, text))
+}
+
 // paletteTones are the shades of each of Android's system palettes, by the numbers in their names:
 // 0 is white, 1000 black, 500 the palette's middle.
 var paletteTones = [13]int{0, 10, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000}
