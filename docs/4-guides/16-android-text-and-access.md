@@ -89,7 +89,9 @@ and a finger's tap during a drag.
 
 **A touchpad's gestures.** A touchpad is a mouse to Android, and since Android 13 its two-finger
 swipe and pinch come as fingers of the mouse's events that move with the gesture, pressing nothing
-(`isTouchpadGesture` tells them by a finger tool with no button held). A swipe scrolls what is
+(`MouseReader.InGesture` tells them by a finger tool with no button held). It decides when the
+stream begins and keeps to it: a clickpad pressed partway under a pinch holds a button midway, but
+the gesture's end still lifts its fingers. A swipe scrolls what is
 under the cursor, which stays where it was: Android gives the distance to scroll
 (`AXIS_GESTURE_SCROLL_X_DISTANCE`, `_Y_DISTANCE`, summed over the events batched in one), counted
 as the browser counts a touchpad, 100 layout pixels to a line, the content following the fingers.

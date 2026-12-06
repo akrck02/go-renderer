@@ -28,6 +28,7 @@ var mouseButtonBits = []struct {
 type MouseReader struct {
 	buttons        int    // the button bits held at the last event
 	gestureFingers uint64 // the fingers of a touchpad's pinch down as touches, one bit each by id
+	inGesture      bool   // the touch stream under way began as a touchpad's gesture (InGesture)
 	// where the mouse last was, in layout pixels, for a touchpad's gesture to stay at
 	cursorX, cursorY float64
 	placed           bool // the mouse has been somewhere
@@ -110,14 +111,35 @@ const pixelsPerScrollLine = 100
 // numbers from 0 too.
 const touchpadFingerBase = 1 << 32
 
-// IsTouchpadGesture tells whether a mouse-source event is a touchpad's gesture: a two-finger
+// isTouchpadGesture tells whether a mouse-source event is a touchpad's gesture: a two-finger
 // swipe or a pinch, which Android 13 and later send as fingers (fingerTool) that move with the
 // gesture while the cursor stays, pressing nothing. A touchpad's own pointer moves as hovers,
 // and its clicks and drags hold a button, so a finger stream with no button held, in the event
 // or by the mouse, is a gesture. inTouchStream is whether the action is a touch's (down, move,
 // up, cancel, a pointer down or up), not a hover, a wheel or a button's.
-func IsTouchpadGesture(fingerTool, inTouchStream bool, buttons, mouseButtons int) bool {
+func isTouchpadGesture(fingerTool, inTouchStream bool, buttons, mouseButtons int) bool {
 	return fingerTool && inTouchStream && buttons == 0 && mouseButtons == 0
+}
+
+// InGesture tells whether a mouse-source event belongs to a touchpad's gesture (isTouchpadGesture).
+// As Router does for a pen, it decides when a touch stream begins and keeps the answer until the
+// stream ends: a clickpad pressed partway under a pinch holds a button in the middle of the
+// gesture, and its UP comes with the button just let go, but the stream stays a gesture, so its
+// UP or CANCEL lifts the pinch's fingers. A stream's end also takes any finger still down.
+// fingerTool is whether the event's first pointer is a finger.
+func (mouse *MouseReader) InGesture(fingerTool bool, action Action, buttons int) bool {
+	if action == ActionDown {
+		mouse.inGesture = isTouchpadGesture(fingerTool, true, buttons, mouse.buttons)
+	}
+	if !action.InTouchStream() {
+		return false
+	}
+	if action != ActionUp && action != ActionCancel {
+		return mouse.inGesture
+	}
+	ended := mouse.inGesture || mouse.gestureFingers != 0
+	mouse.inGesture = false
+	return ended
 }
 
 // GestureBegins keeps the cursor where the mouse was when a touchpad's gesture begins: Android

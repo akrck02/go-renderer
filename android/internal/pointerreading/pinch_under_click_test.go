@@ -14,10 +14,10 @@ type touchpadEvent struct {
 	fingers []Point
 }
 
-// followTouchpad does with an event what mouseMotion does: IsTouchpadGesture decides, a gesture's
+// followTouchpad does with an event what mouseMotion does: InGesture decides, a gesture's
 // fingers are touches until its UP or CANCEL lifts them, and anything else follows the mouse.
 func followTouchpad(state *input.State, mouse *MouseReader, event touchpadEvent) {
-	if !IsTouchpadGesture(true, event.action.InTouchStream(), event.buttons, mouse.Buttons()) {
+	if !mouse.InGesture(true, event.action, event.buttons) {
 		mouse.Follow(state, screenX, screenY, screenScale, event.buttons)
 		return
 	}
@@ -30,13 +30,11 @@ func followTouchpad(state *input.State, mouse *MouseReader, event touchpadEvent)
 	}
 }
 
-// IsTouchpadGesture decides event by event, where Router decides once a stream begins. A pinch
-// whose pad is pressed partway (a clickpad pressed under two fingers) turns into a mouse's press:
-// its UP then comes with the button just let go, which IsTouchpadGesture reads as a click's end,
-// so the pinch's two fingers are never lifted and every later frame sees a pinch held. A stream
-// that began as a gesture ends as one.
+// A pinch whose pad is pressed partway (a clickpad pressed under two fingers) holds a button in
+// the middle of the gesture, and its UP comes with the button just let go. Read event by event,
+// that UP looked like a click's end, so the pinch's two fingers were never lifted and every later
+// frame saw a pinch held. A stream that began as a gesture ends as one.
 func TestAPinchWhosePadIsPressedPartwayLiftsItsFingersWhenItEnds(test *testing.T) {
-	test.Skip("hunter: IsTouchpadGesture has no memory of the stream, so a pinch pressed partway leaves its two touches down (round 197)")
 	state, mouse := input.NewState(), MouseReader{}
 	pinch := []Point{{Finger: 0, X: 100, Y: 100}, {Finger: 1, X: 300, Y: 100}}
 	for _, event := range []touchpadEvent{

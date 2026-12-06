@@ -22,7 +22,7 @@ func TestOnlyAFingerStreamWithNoButtonIsATouchpadGesture(t *testing.T) {
 		{"the touch's end after its button was let go", true, true, 0, buttonPrimary, false},
 		{"a mouse's drag", false, true, buttonPrimary, buttonPrimary, false},
 	} {
-		if got := IsTouchpadGesture(each.fingerTool, each.inTouchStream, each.buttons, each.mouseButtons); got != each.want {
+		if got := isTouchpadGesture(each.fingerTool, each.inTouchStream, each.buttons, each.mouseButtons); got != each.want {
 			t.Errorf("%s: a gesture %v, want %v", each.name, got, each.want)
 		}
 	}
@@ -70,5 +70,24 @@ func TestATouchpadPinchIsTwoTouchesThatPressNothing(t *testing.T) {
 	mouse.LiftGestureFingers(state)
 	if len(state.Touches()) != 0 {
 		t.Fatalf("%d touches stay after the pinch ended", len(state.Touches()))
+	}
+}
+
+// A touchpad's click and drag begins with its button held: the stream is the mouse's to its end,
+// even when the button is let go before the finger lifts, so no event of it becomes a gesture.
+func TestAStreamIsAGestureOrNotFromItsFirstEvent(t *testing.T) {
+	mouse := MouseReader{}
+	for _, event := range []struct {
+		action  Action
+		buttons int
+	}{
+		{ActionDown, buttonPrimary},
+		{ActionMove, buttonPrimary},
+		{ActionMove, 0},
+		{ActionUp, 0},
+	} {
+		if mouse.InGesture(true, event.action, event.buttons) {
+			t.Fatalf("a click's %v with buttons %d was read as a gesture", event.action, event.buttons)
+		}
 	}
 }

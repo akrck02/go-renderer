@@ -138,8 +138,7 @@ func actionOf(kind C.int32_t) pointerreading.Action {
 func (reader *queueReader) mouseMotion(event *C.AInputEvent) {
 	kind := C.AMotionEvent_getAction(event) & C.AMOTION_EVENT_ACTION_MASK
 	fingerTool := C.AMotionEvent_getToolType(event, 0) == C.AMOTION_EVENT_TOOL_TYPE_FINGER
-	if pointerreading.IsTouchpadGesture(fingerTool, actionOf(kind).InTouchStream(), int(C.AMotionEvent_getButtonState(event)),
-		reader.mouse.Buttons()) {
+	if reader.mouse.InGesture(fingerTool, actionOf(kind), int(C.AMotionEvent_getButtonState(event))) {
 		reader.touchpadGesture(event, kind)
 		return
 	}
