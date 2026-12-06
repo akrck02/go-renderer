@@ -64,7 +64,7 @@ type instancedDetail struct {
 	grid       *instanceGrid
 	mesh       *scene.Mesh
 	meshBounds box    // the mesh's box the grid was built for
-	meshEdit   uint64 // the mesh's edit the batches were filled with (editOf)
+	meshEdit   uint64 // the edits of the mesh and its simpler versions the batches were filled with (levelEdits)
 	seen       uint32 // the mesh boxes' generation that last asked for it; see forgetWhatFramesNoLongerMeet
 	version    uint64 // the instances' version applied (scene.Instances.TakeChanges)
 	selections [passCount]*instanceSelection
@@ -129,12 +129,12 @@ func (planner *Planner) InstanceBatches(command Command, view Viewpoint, which P
 
 // instancedDetailFor returns the grid of a node's instances, building it when they, their mesh or
 // the mesh's box changed: the cells' boxes are the instances' places grown by the mesh's box. A
-// mesh edited in place (marked Dirty) has its batches filled again too, though its box is the
-// same: a recoloured field's merged copies take its new colours.
+// mesh edited in place (it or a simpler version marked Dirty) has its batches filled again too,
+// though its box is the same: a recoloured field's merged copies take its new colours.
 func (planner *Planner) instancedDetailFor(node *scene.Node) *instancedDetail {
 	detail, found := planner.instancedDetails[node.Instances]
 	meshBounds := planner.meshBoxes.of(node.Mesh)
-	version, edit := node.Instances.TakeChanges(), editOf(node.Mesh)
+	version, edit := node.Instances.TakeChanges(), levelEdits(node.Mesh)
 	if found && detail.mesh == node.Mesh && detail.meshBounds == meshBounds && detail.meshEdit == edit {
 		changed, whole := node.Instances.ChangedSince(detail.version)
 		if !whole {
@@ -161,6 +161,19 @@ func (planner *Planner) instancedDetailFor(node *scene.Node) *instancedDetail {
 	}
 	planner.instancedDetails[node.Instances] = detail
 	return detail
+}
+
+// levelEdits counts the edits of a mesh and of its simpler versions (Details), each a mesh of its
+// own that a program recolours and marks Dirty with it: every edit, of any level, makes it larger,
+// as versions only grow.
+func levelEdits(mesh *scene.Mesh) uint64 {
+	edits := editOf(mesh)
+	for _, detail := range mesh.Details {
+		if detail.Mesh != nil {
+			edits += editOf(detail.Mesh)
+		}
+	}
+	return edits
 }
 
 // editOf is which edit of a mesh it is: its version, counting a Dirty mark not yet cleared as the

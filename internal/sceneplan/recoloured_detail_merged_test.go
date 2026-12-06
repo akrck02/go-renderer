@@ -11,7 +11,6 @@ import (
 // the simpler version, which nothing else uploads, so those copies must take its new colours as
 // the finest mesh's copies do (TestMergedCopiesFollowAMeshRecolouredInPlace).
 func TestMergedCopiesFollowASimplerVersionRecolouredInPlace(test *testing.T) {
-	test.Skip("hunter: instancedDetailFor watches only the finest mesh's edit (editOf(node.Mesh)), never its Details' meshes, so a simpler version recoloured and marked Dirty keeps its merged copies' old colours in gles, even once its version moved (severity 2, pre-existing)")
 	simpler := cube(2)
 	paintMesh(simpler, 0, 1, 0) // green
 	mesh := cube(2)

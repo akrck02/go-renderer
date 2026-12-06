@@ -18,7 +18,6 @@ func paintMesh(mesh *scene.Mesh, red, green, blue float32) {
 // and nothing takes its Dirty mark (ClearDirty). A field recoloured twice (green, then gold, then
 // red), marked Dirty after each edit as the docs ask, must show every edit, not only the first.
 func TestMergedCopiesFollowAMeshRecolouredTwiceWithNoRendererTakingItsMark(test *testing.T) {
-	test.Skip("hunter: gles draws an instanced mesh only through merged copies, so nothing calls ClearDirty on it; editOf then counts every later Dirty mark as the same edit and the copies keep the first recolouring's colours (severity 2, pre-existing: 237e389 fixes only the first edit)")
 	mesh := cube(2)
 	paintMesh(mesh, 0, 1, 0) // green
 	node := &scene.Node{Mesh: mesh, Instances: &scene.Instances{Transforms: inFront(2)}}
