@@ -1,7 +1,6 @@
 package overlay
 
 import (
-	"errors"
 	"io"
 	"os"
 )
@@ -9,9 +8,6 @@ import (
 // Font files are mapped where the system shares them (mapFile), and read through readMapped, which
 // turns a fault on a page gone from a file cut shorter into an error. This file holds what every
 // system shares; mapped_files_unix.go maps, mapped_files_other.go reads whole.
-
-// fileChanged is what reading a mapped font file gives once its file was cut shorter on disk.
-var fileChanged = errors.New("overlay: the font file changed on disk while it was read")
 
 // mappedReader reads a mapped font file's bytes for x/image (opentype.ParseCollectionReaderAt),
 // copying each piece through readMapped: a font of the system's, which any program may write over,
