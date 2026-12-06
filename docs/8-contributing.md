@@ -18,7 +18,7 @@ Each folder is one idea, and dependencies point one way: the scene knows nothing
 | `android/internal/keyreading`, `android/internal/pointerreading`, `android/internal/framepacing` | Android's key and pointer events read as input (a key by what the layout writes on it, Back, shortcuts, dead keys' accents, touches, pinches and the mouse), and when its loop paints and how long it waits; the `android` package reads the events in cgo and hands each over | plain Go |
 | `internal/handles`, `internal/fitting` | The handles the backends give a program's meshes and textures, and the fitting of a picture into a box, for the module's backends | plain Go |
 | `internal/fontfiles`, `internal/colourfont`, `internal/colourfont/colourfonttest` | Reading font files, colour (emoji) fonts, and the small colour font their tests draw with | plain Go |
-| `input`, `camera`, `draw2d`, `svg`, `frameloop` | Input (what programs read, and the `Feed` backends write), the camera and its controllers, 2D draw lists, SVG pictures, the clock | plain Go |
+| `input`, `viewpoint`, `camera`, `draw2d`, `svg`, `frameloop` | Input (what programs read, and the `Feed` backends write), where a scene is seen from (the `Lens`), the camera controllers that move it, 2D draw lists, SVG pictures, the clock | plain Go |
 | `opengl`, `windowloop` | The desktop backend: GLFW and OpenGL 4.1 | cgo |
 | `opengl/overlay` (with its icon font in `opengl/overlay/lucide`) | The overlay every backend draws its 2D lists with: text, icons, pictures | plain Go |
 | `metal` | The Metal backend on macOS (Objective-C) | cgo, macOS |
