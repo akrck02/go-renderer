@@ -10,3 +10,12 @@ import "github.com/akrck02/go-renderer/window"
 func PaintWanted(app *window.Application, fresh, behind, stepped bool) bool {
 	return fresh || behind || stepped && (app.Unchanged == nil || !app.Unchanged(app))
 }
+
+// FollowedAtOnce tells whether a frame is followed by another at once, whatever the program asked
+// for: every frame of a program that draws continuously, and a frame that had input in one that
+// draws on demand, so what depends on where things were just laid out (the look of the control
+// under the pointer) catches up. Any other frame of a program on demand is followed when the
+// program asks for one (input.State.RequestFrame) or when something happens.
+func FollowedAtOnce(drawsOnDemand, hadInput bool) bool {
+	return !drawsOnDemand || hadInput
+}

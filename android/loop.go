@@ -314,9 +314,8 @@ func (current *activityWindow) paintWhenDue() error {
 		current.paint()
 		frameloop.NoteFrameRequest(current.clock, current.app) // a frame asked for from Draw
 	}
-	// a frame with input is followed by one more, and one drawn at the size before a rotation is
-	// drawn again, now the surface has the new one
-	current.next.Asked = !current.app.DrawOnDemand || hadInput || behind
+	// one drawn at the size before a rotation is drawn again, now the surface has the new one
+	current.next.Asked = frameloop.FollowedAtOnce(current.app.DrawOnDemand, hadInput) || behind
 	if delay, requested := state.Feed().TakeFrameRequest(); requested {
 		current.next.RequestAt(time.Now().Add(delay))
 	}

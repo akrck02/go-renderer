@@ -175,12 +175,11 @@ func (loop *frameLoop) step() (bool, error) {
 	return frameloop.StepFrame(loop.clock, loop.app, false)
 }
 
-// scheduleNext decides when the next frame comes. Continuously, at the next animation frame. On
-// demand: right away after a frame with input (what depends on the new layout, like the look of
-// the control under the pointer, catches up), at the time a frame was asked for, or when the next
+// scheduleNext decides when the next frame comes: at the next animation frame when
+// frameloop.FollowedAtOnce says so, otherwise at the time a frame was asked for, or when the next
 // event arrives.
 func (loop *frameLoop) scheduleNext(hadInput bool) {
-	if !loop.onDemand || hadInput {
+	if frameloop.FollowedAtOnce(loop.onDemand, hadInput) {
 		loop.request()
 		return
 	}

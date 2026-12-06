@@ -44,7 +44,7 @@ scene, and it shows the result.
 | `android/callmain` | Starts a program's `main` inside the shared library Android loads, which Go does not do there by itself; a package of its own because it holds Go assembly, which a package using cgo cannot |
 | `android/java` | The little Java an Android program carries, as source for the tool that packages it: what Android only offers to Java (a screen reader's view of the window, the view the on-screen keyboard types in, the phone's own emoji) |
 | `openxr` | Shows a scene in a headset through OpenXR, the standard headsets' runtimes speak (a Meta Quest's): a session over the OpenGL ES context `android.RunHeadset` holds, each eye's view every frame, and flat panels in the room ([headsets](14-headsets.md)) |
-| `frameloop` | What the desktop, browser and Android loops share: the fixed-step clock and update step, `Settle` for a capture at rest, and `PaintWanted`, which tells whether a frame is painted |
+| `frameloop` | What the desktop, browser and Android loops share: the fixed-step clock and update step, `Settle` for a capture at rest, `PaintWanted`, which tells whether a frame is painted, and `FollowedAtOnce`, whether the next one comes at once |
 | `windowloop` | The window loop both OpenGL and Metal use: GLFW events and input, drawing on demand, the fixed-step clock, redrawing while resizing, the pointer's shape and lock |
 | `scene` | The retained, backend-independent scene, with its overlay (labels, header, notices). A program tells the renderers what it changed through change marks (`Mesh.Version`, `Instances.Dirty` and `Changed`, taken with `TakeChanges`), which every renderer reads (`scene/changes.go` says who sets and who takes each) |
 | `loaders` | glTF 2.0 loading, including the renderer's extras |
