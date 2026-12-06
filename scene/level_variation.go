@@ -26,10 +26,25 @@ func (variation *LevelVariation) OffsetAt(x, z float32) float32 {
 	return inPhase*float32(math.Cos(angle)) + inQuadrature*float32(math.Sin(angle))
 }
 
+// Cells is how many cells the grids have, Columns × Rows, and whether they can be read: false when
+// a side is not positive, or either grid holds fewer heights than that. A variation that cannot be
+// read leaves the water flat, here and on the GPU.
+func (variation *LevelVariation) Cells() (int, bool) {
+	if variation.Columns <= 0 || variation.Rows <= 0 {
+		return 0, false
+	}
+	// in 64 bits: two sides past 65,536 wrap a 32-bit int to a few cells the grids hold
+	cells := int64(variation.Columns) * int64(variation.Rows)
+	if cells > int64(len(variation.InPhase)) || cells > int64(len(variation.InQuadrature)) {
+		return 0, false
+	}
+	return int(cells), true
+}
+
 // sample interpolates a grid bilinearly at a point, clamped to the area.
 func (variation *LevelVariation) sample(grid []float32, x, z float32) float32 {
-	if variation.Columns <= 0 || variation.Rows <= 0 || int64(len(grid)) < int64(variation.Columns)*int64(variation.Rows) {
-		return 0 // no grid to read, or too short: in 64 bits, as two sides past 65,536 wrap a 32-bit int
+	if _, readable := variation.Cells(); !readable {
+		return 0
 	}
 	column := gridCoordinate(x, variation.MinimumX, variation.MaximumX, variation.Columns)
 	row := gridCoordinate(z, variation.MinimumZ, variation.MaximumZ, variation.Rows)

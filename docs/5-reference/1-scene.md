@@ -206,6 +206,7 @@ type LevelVariation struct {
 
 | Function or method | |
 |---|---|
+| `func (variation *LevelVariation) Cells() (int, bool)` | Cells is how many cells the grids have, Columns × Rows, and whether they can be read: false when a side is not positive, or either grid holds fewer heights than that. |
 | `func (variation *LevelVariation) ClearDirty()` | ClearDirty takes the variation's Dirty mark and counts it in Version, as Mesh.ClearDirty does: a backend that draws in several windows uploads the grids again in each, by the version. |
 | `func (variation *LevelVariation) OffsetAt(x, z float32) float32` | OffsetAt returns the height of the surface above the water level at a point. |
 | `func (variation *LevelVariation) Version() uint64` | Version counts the Dirty marks cleared with ClearDirty. |

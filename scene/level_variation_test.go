@@ -54,3 +54,26 @@ func TestTheWaterOfAGridWiderThanAnIntCountsIsFlat(test *testing.T) {
 		test.Errorf("the offset is %v, want a flat 0", offset)
 	}
 }
+
+// Cells counts a variation's cells only when both grids hold that many heights: the CPU's
+// OffsetAt and the GPU's texture read the same grids, or leave the water flat alike.
+func TestAVariationsCellsAreCountedOnlyWhenItsGridsHoldThem(test *testing.T) {
+	four := []float32{1, 2, 3, 4}
+	cases := []struct {
+		name      string
+		variation LevelVariation
+		cells     int
+		readable  bool
+	}{
+		{"two by two", LevelVariation{Columns: 2, Rows: 2, InPhase: four, InQuadrature: four}, 4, true},
+		{"no columns", LevelVariation{Rows: 2, InPhase: four, InQuadrature: four}, 0, false},
+		{"sides below zero", LevelVariation{Columns: -2, Rows: -2, InPhase: four, InQuadrature: four}, 0, false},
+		{"a short grid", LevelVariation{Columns: 2, Rows: 2, InPhase: four, InQuadrature: four[:3]}, 0, false},
+		{"sides past an int", LevelVariation{Columns: 1<<16 + 1, Rows: 1<<16 + 1, InPhase: four, InQuadrature: four}, 0, false},
+	}
+	for _, each := range cases {
+		if cells, readable := each.variation.Cells(); cells != each.cells || readable != each.readable {
+			test.Errorf("%s: %d cells (%v), want %d (%v)", each.name, cells, readable, each.cells, each.readable)
+		}
+	}
+}

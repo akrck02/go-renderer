@@ -17,7 +17,6 @@ const sideThatWraps = 1<<16 + 1
 // channels, which the GPU reads whole: fewer floats than that and the driver reads past them. On
 // 32 bits the cells wrap, and a 65,537-wide grid gets 262,146 floats for its 8.6 billion.
 func TestHarmonicsAreNeverFewerThanTheTextureTheyFill(test *testing.T) {
-	test.Skip("hunter: InterleaveHarmonics multiplies the sides in int, so on 32 bits a 65537×65537 grid a program builds gets 262146 floats for a texture of 4.3 billion texels, and the upload reads past them (severity 1, pre-existing)")
 	if strconv.IntSize != 32 {
 		test.Skip("the cells wrap only where int has 32 bits (GOARCH=386)")
 	}
@@ -32,7 +31,6 @@ func TestHarmonicsAreNeverFewerThanTheTextureTheyFill(test *testing.T) {
 // A grid with a negative side, which OffsetAt reads as no grid (flat water), does not stop the
 // frame either: packing it for the GPU must not panic.
 func TestHarmonicsOfAGridWithANegativeSideDoNotPanic(test *testing.T) {
-	test.Skip("hunter: InterleaveHarmonics makes a slice of 2·Columns·Rows floats, so a grid with a negative side, which OffsetAt reads as flat water, panics in makeslice (severity 1, pre-existing)")
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			test.Fatalf("InterleaveHarmonics panicked: %v", recovered)

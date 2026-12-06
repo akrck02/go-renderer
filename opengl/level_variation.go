@@ -27,7 +27,7 @@ func (textures *levelVariationTexture) bind(program *shaderProgram, water *scene
 	program.setInteger("levelVariation", levelVariationUnit)
 	gl.ActiveTexture(gl.TEXTURE0 + levelVariationUnit)
 	defer gl.ActiveTexture(gl.TEXTURE0)
-	textures.active = water != nil && water.Variation != nil
+	textures.active = water != nil && water.Variation != nil && isReadable(water.Variation)
 	program.setInteger("levelVariationEnabled", 0)
 	if !textures.active {
 		gl.BindTexture(gl.TEXTURE_2D, textures.placeholder)
@@ -73,4 +73,10 @@ func boolToInteger(value bool) int32 {
 		return 1
 	}
 	return 0
+}
+
+// isReadable tells whether a variation's grids can be read and uploaded (LevelVariation.Cells).
+func isReadable(variation *scene.LevelVariation) bool {
+	_, readable := variation.Cells()
+	return readable
 }
