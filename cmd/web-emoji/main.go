@@ -10,7 +10,6 @@ package main
 
 import (
 	"log"
-	"syscall/js"
 
 	"github.com/akrck02/go-renderer/browser"
 	"github.com/akrck02/go-renderer/draw2d"
@@ -45,16 +44,20 @@ var lines = []struct {
 }
 
 func main() {
+	defer showPanicOnPage()
 	if err := run(); err != nil {
-		showOnPage(err)
+		browser.ShowWhyItStopped(err)
 		log.Fatal(err)
 	}
 }
 
-// showOnPage puts why the program stopped in the page, in place of the canvas: log.Fatal's line
-// reaches only the browser's console, and a visitor would see a blank colour.
-func showOnPage(err error) {
-	js.Global().Get("document").Get("body").Set("textContent", "Could not start: "+err.Error())
+// showPanicOnPage tells the page's visitor about a panic too, then lets it go on to the console
+// with its stack.
+func showPanicOnPage() {
+	if value := recover(); value != nil {
+		browser.ShowWhyItStopped(value)
+		panic(value)
+	}
 }
 
 func run() error {
@@ -62,6 +65,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	// a program that ends takes its listeners off the page: an event after it ended (the context
+	// lost) would call into it and fill the console with "Go program has already exited"
+	defer canvas.Detach()
 	functions, err := canvas.WebGL(true)
 	if err != nil {
 		return err

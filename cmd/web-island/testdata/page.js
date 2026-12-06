@@ -1,9 +1,9 @@
 // Runs a page's own script (index.html) under Node with a tiny page around it: a canvas without
-// WebGL2, as a browser or a device without it has, or with a WebGL2 context that is lost, and a
-// fetch that reads the program from a folder. Once the program has ended, or after a while, it
-// prints what the page shows.
+// WebGL2, as a browser or a device without it has, or with a WebGL2 context that is lost or that
+// throws, and a fetch that reads the program from a folder. Once the program has ended, or after
+// a while, it prints what the page shows.
 //
-//   node page.js <the page's folder> <the folder of the program and wasm_exec.js> [none|lost]
+//   node page.js <the page's folder> <the folder of the program and wasm_exec.js> [none|lost|throwing]
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
@@ -28,7 +28,11 @@ const lostContext = () => {
     };
   } });
 };
-const canvas = { style: {}, addEventListener() {}, getContext() { return contextKind === "lost" ? lostContext() : null; } };
+// throwingContext is a WebGL2 context whose every call throws, as a browser's can when its GPU
+// process has gone: the Go program panics on the first one.
+const throwingContext = () => new Proxy({}, { get() { return () => { throw new Error("the GPU process has gone"); }; } });
+const contexts = { none: () => null, lost: lostContext, throwing: throwingContext };
+const canvas = { style: {}, addEventListener() {}, removeEventListener() {}, getContext() { return contexts[contextKind](); } };
 const body = {
   text: "",
   get textContent() { return this.text; },

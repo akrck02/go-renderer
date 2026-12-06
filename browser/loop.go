@@ -3,10 +3,13 @@
 package browser
 
 import (
+	"fmt"
+	"runtime/debug"
 	"sync"
 	"syscall/js"
 	"time"
 
+	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/frameloop"
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/window"
@@ -137,6 +140,7 @@ func (loop *frameLoop) frame() {
 	loop.scheduled, loop.framing = false, true
 	loop.mutex.Unlock()
 	defer loop.endFrame()
+	defer loop.finishOnPanic()
 	hadInput := loop.app.Input.Feed().HasInput()
 	stepped, err := loop.step()
 	if err != nil {
@@ -148,6 +152,7 @@ func (loop *frameLoop) frame() {
 			loop.finish(err)
 			return
 		}
+		drewAFrame.Store(true)
 		frameloop.NoteFrameRequest(loop.clock, loop.app) // a frame asked for from Draw
 	}
 	loop.canvas.applyCursor()
@@ -158,6 +163,20 @@ func (loop *frameLoop) frame() {
 		return
 	}
 	loop.scheduleNext(hadInput)
+}
+
+// finishOnPanic ends Run with FramePanicked when the frame panicked. Left alone, the panic would
+// end the program inside the browser's callback: Run would never return, and the program could
+// not tell the page why it stopped.
+func (loop *frameLoop) finishOnPanic() {
+	value := recover()
+	if value == nil {
+		return
+	}
+	// println writes at once; writing to os.Stderr here would wait on a JavaScript callback, which
+	// cannot run while this one does.
+	println("panic: " + fmt.Sprint(value) + "\n\n" + string(debug.Stack()))
+	loop.finish(failure.Wrap(FramePanicked, fmt.Sprint(value), nil))
 }
 
 // endFrame marks that no frame is running any more.

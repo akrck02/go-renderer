@@ -3,6 +3,8 @@
 package browser
 
 import (
+	"errors"
+	"strings"
 	"syscall/js"
 	"testing"
 	"time"
@@ -100,5 +102,23 @@ func TestStopTwiceDrawsOneLastFrame(test *testing.T) {
 	}
 	if pending := js.Global().Get("pendingFrames").Length(); pending != 0 {
 		test.Errorf("the frame asked for before Stop is still pending (%d)", pending)
+	}
+}
+
+// A frame that panics ends Run with an error the program can show its visitor, instead of ending
+// the program inside the browser's callback, where Run never returns and the page stays blank.
+func TestAFrameThatPanicsEndsRunWithFramePanicked(test *testing.T) {
+	returned := runOnFakePage(test, func() error { panic("the drawing fell over") })
+	js.Global().Call("deliverFrames")
+	select {
+	case err := <-returned:
+		if !errors.Is(err, FramePanicked) || !strings.Contains(err.Error(), "the drawing fell over") {
+			test.Errorf("Run returned %v, want browser.frame-panicked with the panic's value", err)
+		}
+	case <-time.After(time.Second):
+		test.Fatal("Run had not returned a second after a frame panicked")
+	}
+	if listeners := js.Global().Get("pageListeners").Length(); listeners != 0 {
+		test.Errorf("%d listeners left on the page after Run ended", listeners)
 	}
 }

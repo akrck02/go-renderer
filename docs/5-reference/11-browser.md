@@ -17,6 +17,7 @@ happens.
 | Function | |
 |---|---|
 | `func Run(canvas *Canvas, app *window.Application, drawFrame func() error) error` | Run drives an application in the canvas until it sets Stop: update steps at the fixed step and drawFrame to draw one, called from requestAnimationFrame. |
+| `func ShowWhyItStopped(reason any)` | ShowWhyItStopped replaces the page's content with why the program stopped: an error Run or the program's setup returned, or a value it panicked with. |
 | `func Stop()` | Stop ends the running program's loop after one more frame, so that Run returns: for a page that takes the canvas away (an application of the page's own leaving the screen). |
 | `func Wake()` | Wake makes a canvas that draws on demand draw a frame now: for a program whose data changes on another goroutine (a fetch finishing). |
 
@@ -32,6 +33,10 @@ var (
 	// Lock API, a sandboxed frame, or asked again too soon after Escape). It is not returned but
 	// reported once on log/slog's default logger: the program goes on with a free pointer.
 	CursorLockRefused = failure.Define("browser.cursor-lock-refused", "the browser would not lock the pointer to the canvas")
+	// FramePanicked is a frame (an update step or drawing) that panicked. Run ends with it rather
+	// than let the program die inside the browser's callback, so the program can tell the page;
+	// the panic's stack goes to the console.
+	FramePanicked = failure.Define("browser.frame-panicked", "a frame panicked")
 )
 ```
 

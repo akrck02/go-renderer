@@ -248,6 +248,13 @@ In a browser, `gles.shader-not-compiled: the WebGL context is lost` is not a bug
 taken the context away when the renderer was made. Make it again in `WebGL.OnRestored`, which runs
 when the browser gives the context back (see the [web guide](4-guides/5-web.md)).
 
+### `browser.frame-panicked`
+
+An update step or drawing panicked in a browser, and `browser.Run` ended with the panic's value.
+The browser's console has the panic's stack, which names the line. If the value says
+"JavaScript error", a WebGL call threw: the browser's GPU process may have gone, and reloading
+the page brings it back.
+
 ### `metal.unavailable`
 
 Metal would not start: a Mac without a Metal device (an old one, or a virtual machine). Use

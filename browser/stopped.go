@@ -1,0 +1,25 @@
+//go:build js && wasm
+
+package browser
+
+import (
+	"fmt"
+	"sync/atomic"
+	"syscall/js"
+)
+
+// drewAFrame is set once Run has drawn a frame, so ShowWhyItStopped can tell a program that could
+// not start from one that stopped later.
+var drewAFrame atomic.Bool
+
+// ShowWhyItStopped replaces the page's content with why the program stopped: an error Run or the
+// program's setup returned, or a value it panicked with. It reads "Could not start: …" until Run
+// has drawn a frame, and "Stopped: …" after. A program that ends on its own prints the reason
+// only to the browser's console, and the visitor would see a blank canvas.
+func ShowWhyItStopped(reason any) {
+	prefix := "Could not start: "
+	if drewAFrame.Load() {
+		prefix = "Stopped: "
+	}
+	js.Global().Get("document").Get("body").Set("textContent", prefix+fmt.Sprint(reason))
+}

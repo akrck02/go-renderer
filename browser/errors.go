@@ -14,4 +14,8 @@ var (
 	// Lock API, a sandboxed frame, or asked again too soon after Escape). It is not returned but
 	// reported once on log/slog's default logger: the program goes on with a free pointer.
 	CursorLockRefused = failure.Define("browser.cursor-lock-refused", "the browser would not lock the pointer to the canvas")
+	// FramePanicked is a frame (an update step or drawing) that panicked. Run ends with it rather
+	// than let the program die inside the browser's callback, so the program can tell the page;
+	// the panic's stack goes to the console.
+	FramePanicked = failure.Define("browser.frame-panicked", "a frame panicked")
 )
