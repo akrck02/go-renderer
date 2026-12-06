@@ -33,13 +33,64 @@ var nextImage atomic.Uint64
 // NewImage makes an Image of a decoded picture (image.Decode's PNG, JPEG or GIF), turning its
 // colours into straight RGBA.
 func NewImage(picture image.Image) *Image {
-	pixels, isStraight := picture.(*image.NRGBA)
-	if !isStraight || pixels.Rect.Min != (image.Point{}) {
-		bounds := picture.Bounds()
-		pixels = image.NewNRGBA(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
-		draw.Draw(pixels, pixels.Rect, picture, bounds.Min, draw.Src)
+	return &Image{Pixels: straightPixels(picture), id: nextImage.Add(1)}
+}
+
+// straightPixels are a picture's pixels as straight RGBA from the origin. image/draw converts
+// any picture, but into NRGBA only one pixel at a time through its colour model, which took a
+// third of decoding an opaque PNG (decoded as premultiplied RGBA) or a JPEG (YCbCr): those two,
+// the pictures a scene's textures mostly are, are converted here a whole row of bytes at once.
+func straightPixels(picture image.Image) *image.NRGBA {
+	bounds := picture.Bounds()
+	if bounds.Min != (image.Point{}) {
+		return drawnStraight(picture)
 	}
-	return &Image{Pixels: pixels, id: nextImage.Add(1)}
+	switch pixels := picture.(type) {
+	case *image.NRGBA:
+		return pixels
+	case *image.RGBA:
+		if pixels.Stride != 4*bounds.Dx() { // a part of a larger picture: its rows are not one after another
+			return drawnStraight(picture)
+		}
+		return unpremultiplied(pixels)
+	case *image.YCbCr:
+		// a JPEG is opaque, and an opaque premultiplied pixel is its straight one: image/draw
+		// converts YCbCr into RGBA on a fast path, whose bytes are kept as they are
+		opaque := image.NewRGBA(bounds)
+		draw.Draw(opaque, bounds, pixels, bounds.Min, draw.Src)
+		return &image.NRGBA{Pix: opaque.Pix, Stride: opaque.Stride, Rect: opaque.Rect}
+	}
+	return drawnStraight(picture)
+}
+
+// drawnStraight converts any picture into straight RGBA from the origin, pixel by pixel.
+func drawnStraight(picture image.Image) *image.NRGBA {
+	bounds := picture.Bounds()
+	pixels := image.NewNRGBA(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
+	draw.Draw(pixels, pixels.Rect, picture, bounds.Min, draw.Src)
+	return pixels
+}
+
+// unpremultiplied are premultiplied RGBA pixels from the origin as straight ones, each colour
+// divided by its opacity as image/color's NRGBAModel does, to the same byte.
+func unpremultiplied(premultiplied *image.RGBA) *image.NRGBA {
+	pixels := image.NewNRGBA(premultiplied.Rect)
+	copy(pixels.Pix, premultiplied.Pix)
+	for start := 0; start+3 < len(pixels.Pix); start += 4 {
+		opacity := uint32(pixels.Pix[start+3])
+		if opacity == 0xff { // opaque: the premultiplied colour is the straight one
+			continue
+		}
+		if opacity == 0 { // transparent: no colour, as the colour model gives it
+			clear(pixels.Pix[start : start+3])
+			continue
+		}
+		for channel := start; channel < start+3; channel++ {
+			// in 16 bits, as the colour model divides, so each byte comes out the same as its own
+			pixels.Pix[channel] = uint8(uint32(pixels.Pix[channel]) * 0xffff / opacity >> 8)
+		}
+	}
+	return pixels
 }
 
 // largestDecodedPixels is how many pixels a picture DecodePicture reads may declare: 16,384 on a

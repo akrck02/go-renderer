@@ -5,6 +5,7 @@ import (
 	"hash/maphash"
 	"image"
 	"image/color"
+	"image/draw"
 	"image/png"
 	"strings"
 	"testing"
@@ -65,5 +66,39 @@ func TestAPictureIsDecodedFromItsBytes(test *testing.T) {
 	}
 	if _, err := DecodeImage(strings.NewReader("not a picture")); err == nil {
 		test.Fatal("bytes that are no picture decoded")
+	}
+}
+
+// Opaque PNGs and JPEGs, most of a scene's textures, are converted to straight RGBA in bulk, not
+// pixel by pixel: each must come out the byte image/draw's colour model gives, opacity and all,
+// and a part of a larger picture (rows apart) must too.
+func TestEveryKindOfPictureBecomesTheStraightPixelsDrawWouldGive(test *testing.T) {
+	bounds := image.Rect(0, 0, 7, 5)
+	premultiplied := image.NewRGBA(bounds)
+	for index := range premultiplied.Pix {
+		premultiplied.Pix[index] = uint8(index * 37)
+	}
+	for start := 0; start < len(premultiplied.Pix); start += 4 { // a valid premultiplied colour is no more than its opacity
+		for channel := start; channel < start+3; channel++ {
+			premultiplied.Pix[channel] = min(premultiplied.Pix[channel], premultiplied.Pix[start+3])
+		}
+	}
+	photo := image.NewYCbCr(bounds, image.YCbCrSubsampleRatio420)
+	for index := range photo.Y {
+		photo.Y[index] = uint8(index * 11)
+	}
+	for index := range photo.Cb {
+		photo.Cb[index], photo.Cr[index] = uint8(index*53), uint8(200-index*7)
+	}
+	larger := image.NewRGBA(image.Rect(0, 0, 12, 9))
+	copy(larger.Pix, premultiplied.Pix)
+	for name, picture := range map[string]image.Image{
+		"premultiplied": premultiplied, "photo": photo, "part of a larger one": larger.SubImage(bounds),
+	} {
+		want := image.NewNRGBA(bounds)
+		draw.Draw(want, bounds, picture, bounds.Min, draw.Src)
+		if got := NewImage(picture).Pixels; !bytes.Equal(got.Pix, want.Pix) || got.Rect != want.Rect {
+			test.Errorf("%s: %v\nwant %v", name, got.Pix, want.Pix)
+		}
 	}
 }
