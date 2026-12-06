@@ -2,18 +2,36 @@
 // the table from icon names ("anchor", "sailboat", "clock"…) to its characters, so the overlay
 // can draw icons by name. The font and the table are copied from the lucide-static npm package;
 // generate.go explains how to update them.
+//
+// The whole font is about 900 KB (416 KB compressed). A program that must download little (a web
+// page) can be built with the smallfonts tag, which embeds only SmallIcons, cut from it by
+// ../smallfonts/cut.go: every other name is then unknown.
 package lucide
 
-import _ "embed"
-
-//go:embed lucide.ttf
-var font []byte
-
-// Font returns the TrueType data of the icon font.
+// Font returns the TrueType data of the icon font: the whole of it, or SmallIcons with the
+// smallfonts tag.
 func Font() []byte { return font }
 
-// Codepoint returns the character of an icon in the font, and false for an unknown name.
+// Codepoint returns the character of an icon in the font, and false for an unknown name, or one
+// the font was built without (the smallfonts tag keeps SmallIcons).
 func Codepoint(name string) (rune, bool) {
 	character, found := codepoints[name]
-	return character, found
+	if !found || !built(name) {
+		return 0, false
+	}
+	return character, true
+}
+
+// SmallIcons are the icons a build with the smallfonts tag keeps: the ones interfaces and maps
+// ask for most (moving about, files, playing, the weather, the land and the sea).
+var SmallIcons = []string{
+	"anchor", "sailboat", "lightbulb", "map", "house", "clock", "settings", "circle",
+	"x", "check", "plus", "minus", "menu", "search", "info", "circle-alert", "triangle-alert",
+	"chevron-left", "chevron-right", "chevron-up", "chevron-down",
+	"arrow-left", "arrow-right", "arrow-up", "arrow-down",
+	"trash-2", "pencil", "save", "folder", "file", "download", "upload", "share-2", "copy",
+	"play", "pause", "square", "volume-2", "volume-x", "eye", "eye-off", "lock", "lock-open",
+	"user", "heart", "star", "bell", "calendar", "refresh-cw", "maximize", "minimize",
+	"zoom-in", "zoom-out", "rotate-ccw", "layers", "compass",
+	"sun", "moon", "mountain", "trees", "waves",
 }

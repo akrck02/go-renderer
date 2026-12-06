@@ -9,7 +9,7 @@ unchanged. What is still missing is listed at the end.
 </p>
 
 ```bash
-GOOS=js GOARCH=wasm go build -o cmd/web-island/island.wasm ./cmd/web-island
+GOOS=js GOARCH=wasm go build -tags smallfonts -o cmd/web-island/island.wasm ./cmd/web-island
 cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" cmd/web-island/
 python3 -m http.server -d cmd/web-island 8080      # then open http://localhost:8080
 ```
@@ -17,9 +17,12 @@ python3 -m http.server -d cmd/web-island 8080      # then open http://localhost:
 Drag to turn around the island, drag with the right button to move, turn the wheel to come
 closer.
 
-The program is 7.7 MB, and the page says "Loading the island…" until it arrives. Python's
+The program is 6.3 MB, and the page says "Loading the island…" until it arrives. Python's
 little server sends it as it is; a real host (GitHub Pages, nginx with gzip) compresses it to
-about 2.4 MB, which on a 10 Mbit/s line is the difference between six seconds and two.
+about 1.7 MB, which on a 10 Mbit/s line is the difference between five seconds and under two.
+The `smallfonts` tag builds in fonts cut to Latin-1 and about sixty icons, which is all the island
+writes; without it, the program is 7.7 MB (2.4 MB compressed) and draws any character the Go fonts
+have and every Lucide icon (see *Smaller fonts* in the [overlay guide](3-overlay.md)).
 
 ### Emoji
 

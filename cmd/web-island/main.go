@@ -3,9 +3,12 @@
 // Command web-island shows the made-up sample island in a web browser, drawn through WebGL2: drag
 // to turn around it, right-drag to move, the wheel to come closer. Build and serve it with:
 //
-//	GOOS=js GOARCH=wasm go build -o cmd/web-island/island.wasm ./cmd/web-island
+//	GOOS=js GOARCH=wasm go build -tags smallfonts -o cmd/web-island/island.wasm ./cmd/web-island
 //	cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" cmd/web-island/
 //	python3 -m http.server -d cmd/web-island 8080
+//
+// The smallfonts tag builds in fonts cut to what the island writes (Latin-1 and common icons):
+// 1.7 MB to download, compressed, instead of 2.4.
 package main
 
 import (

@@ -117,6 +117,18 @@ is made: a font file for each weight, and the folders of the system's fonts. Its
 in the same value, so two windows can draw in two fonts, and nothing is read when the package is
 imported. Give the measurer the fonts the renderer draws with, so what is measured is what is drawn.
 
+**Smaller fonts.** The whole Go fonts and Lucide are built into every program: about 650 KB of a
+web page's compressed download, the icon font alone 416 KB. A program that must download little
+can be built with the `smallfonts` tag (`go build -tags smallfonts`). The Go fonts are then cut
+to Latin-1 and the signs the overlay draws on its own, about 18 KB each. Lucide is cut to
+`lucide.SmallIcons`, about sixty common icons in 20 KB. What a cut font keeps is drawn pixel for
+pixel as before, and a test checks that it is. What it leaves out goes to the system's fonts, as
+any missing character does; in a browser, which has none to read, it is drawn as a question mark.
+An icon outside `SmallIcons` is unknown. A brand's own fonts, given in `Fonts`, are kept whole
+either way. `opengl/overlay/smallfonts/cut.go` cuts them again (with fontTools' `pyftsubset`)
+after the fonts or `SmallIcons` change. The sample island in a page goes from 2.37 MB compressed
+to 1.72 MB.
+
 **Other scripts.** The Go fonts (or a program's own) have Latin, Greek and Cyrillic.
 A character they lack (Chinese, Arabic, Devanagari, a symbol) is drawn with one of the system's
 fonts, as a system's own text is: `Fonts.Folders`, by default `DefaultFontFolders()`, are
@@ -173,7 +185,8 @@ shadow, dark text (`#18212e`), and colour only where it means something (the ico
 The icons come from [Lucide](https://lucide.dev) (ISC licence), copied from the `lucide-static`
 npm package into `opengl/overlay/lucide`: the font `lucide.ttf`, its licence and a generated table
 from names to characters. `opengl/overlay/lucide/generate.go` explains how to update them. An
-unknown icon name draws nothing and is reported once in the log.
+unknown icon name draws nothing and is reported once in the log; so does one outside
+`lucide.SmallIcons` in a program built with the `smallfonts` tag (see *Smaller fonts* above).
 
 ## Free drawing: `Overlay.Drawing`
 

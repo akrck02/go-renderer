@@ -12,10 +12,6 @@ import (
 	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/opengl/overlay/lucide"
 	"golang.org/x/image/font"
-	"golang.org/x/image/font/gofont/gobold"
-	"golang.org/x/image/font/gofont/gomedium"
-	"golang.org/x/image/font/gofont/gomonobold"
-	"golang.org/x/image/font/gofont/goregular"
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/fixed"
 )
@@ -55,6 +51,10 @@ func (chosen Fonts) folders() []string {
 	}
 	return chosen.Folders
 }
+
+// fontFiles are the files of the fonts a Fonts left empty draws with (defaultFonts): the whole Go
+// fonts, or, built with the smallfonts tag, their Latin-1 part (see smallfonts/cut.go).
+type fontFiles struct{ regular, medium, bold, mono []byte }
 
 func orDefault(chosen, fallback []byte) []byte {
 	if len(chosen) > 0 {
@@ -107,9 +107,9 @@ type faceKey struct {
 }
 
 func loadFonts(chosen Fonts) (*fonts, error) {
-	sources := map[faceName][]byte{textFace: orDefault(chosen.Medium, gomedium.TTF), strongFace: orDefault(chosen.Bold, gobold.TTF),
-		iconFace: lucide.Font(), regularFace: orDefault(chosen.Regular, goregular.TTF), monoFace: orDefault(chosen.Mono, gomonobold.TTF),
-		displayFace: orDefault(chosen.Display, orDefault(chosen.Medium, gomedium.TTF))}
+	sources := map[faceName][]byte{textFace: orDefault(chosen.Medium, defaultFonts.medium), strongFace: orDefault(chosen.Bold, defaultFonts.bold),
+		iconFace: lucide.Font(), regularFace: orDefault(chosen.Regular, defaultFonts.regular), monoFace: orDefault(chosen.Mono, defaultFonts.mono),
+		displayFace: orDefault(chosen.Display, orDefault(chosen.Medium, defaultFonts.medium))}
 	system, emoji := systemFontsIn(chosen.folders())
 	loaded := &fonts{parsed: map[faceName]*opentype.Font{}, faces: map[faceKey]font.Face{}, measures: map[faceKey]faceMetrics{}, fallbackFaces: map[fallbackKey]font.Face{},
 		system: system, emoji: emoji, boldMadeUp: len(chosen.Bold) > 0 && bytes.Equal(chosen.Bold, chosen.Regular)}
