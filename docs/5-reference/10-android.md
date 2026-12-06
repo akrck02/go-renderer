@@ -171,7 +171,9 @@ type GL struct{}
 | `func (GL) CreateProgram() gles.Program` | CreateProgram implements gles.Functions. |
 | `func (GL) CreateShader(stage gles.Enum) gles.Shader` | CreateShader implements gles.Functions. |
 | `func (GL) CreateTexture() gles.Texture` | CreateTexture implements gles.Functions. |
+| `func (GL) DeleteBuffer(buffer gles.Buffer)` | DeleteBuffer implements gles.Functions. |
 | `func (GL) DeleteFramebuffer(framebuffer gles.Framebuffer)` | DeleteFramebuffer implements gles.Functions. |
+| `func (GL) DeleteProgram(program gles.Program)` | DeleteProgram implements gles.Functions. |
 | `func (GL) DeleteShader(shader gles.Shader)` | DeleteShader implements gles.Functions. |
 | `func (GL) DeleteTexture(texture gles.Texture)` | DeleteTexture implements gles.Functions. |
 | `func (GL) DescribeVertexAttribute(index uint32, size int, kind gles.Enum, normalized bool, stride, offset int)` | DescribeVertexAttribute implements gles.Functions. |

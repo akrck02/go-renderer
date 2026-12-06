@@ -66,6 +66,7 @@ func (fake *recorder) ShaderCompiled(Shader) (bool, string) {
 }
 func (fake *recorder) DeleteShader(Shader)          {}
 func (fake *recorder) CreateProgram() Program       { return Program(fake.handle()) }
+func (fake *recorder) DeleteProgram(Program)        {}
 func (fake *recorder) AttachShader(Program, Shader) {}
 func (fake *recorder) LinkProgram(Program)          {}
 func (fake *recorder) ProgramLinked(Program) (bool, string) {
@@ -99,6 +100,7 @@ func (fake *recorder) SetUniformFourFloats(Uniform, float32, float32, float32, f
 func (fake *recorder) SetUniformMatrix3By3(Uniform, [9]float32)    {}
 func (fake *recorder) SetUniformMatrix4By4(Uniform, [16]float32)   { fake.matrixUploads++ }
 func (fake *recorder) CreateBuffer() Buffer                        { return Buffer(fake.handle()) }
+func (fake *recorder) DeleteBuffer(Buffer)                         {}
 func (fake *recorder) BindBuffer(Enum, Buffer)                     {}
 func (fake *recorder) SetBufferData(target Enum, _ []byte, _ Enum) { fake.bufferUploads[target]++ }
 func (fake *recorder) EnableVertexAttribute(index uint32) {

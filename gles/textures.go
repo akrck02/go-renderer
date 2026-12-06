@@ -2,9 +2,11 @@ package gles
 
 import (
 	"image"
+	"weak"
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/internal/fitting"
+	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -30,6 +32,11 @@ type textureStore struct {
 	bound      textureKey // the texture bound now; the zero key, none since the frame began
 	uploads    int        // pictures uploaded so far, which tests count
 	packed     []byte     // a picture's rows packed together, for pictures whose rows are not
+	// watched are the pictures with textures here, whose collection released tells; letGo is
+	// the slice their IDs are taken into, reused
+	watched  map[uint64]bool
+	released *handles.Released[uint64]
+	letGo    []uint64
 }
 
 // textureKey names a texture on the GPU: a picture, and how it is sampled.
@@ -59,11 +66,14 @@ type shrunkPicture struct {
 
 func newTextureStore(functions Functions, limits Limits, told *notices) *textureStore {
 	return &textureStore{functions: functions, limits: limits, notices: told,
-		bySampling: map[textureKey]*uploadedTexture{}, shrunk: map[uint64]shrunkPicture{}}
+		bySampling: map[textureKey]*uploadedTexture{}, shrunk: map[uint64]shrunkPicture{},
+		watched: map[uint64]bool{}, released: &handles.Released[uint64]{}}
 }
 
-// beginFrame forgets what was bound: other passes may have used the unit since the last frame.
+// beginFrame deletes the textures of pictures the program let go of, and forgets what was bound:
+// other passes may have used the unit since the last frame.
 func (store *textureStore) beginFrame(program *program) {
+	store.deleteReleased()
 	program.setInteger("surfaceTexture", surfaceTextureUnit)
 	store.bound = textureKey{}
 }
@@ -106,6 +116,7 @@ func (store *textureStore) upload(texture *scene.Texture, uploaded *uploadedText
 	if uploaded == nil {
 		uploaded = &uploadedTexture{handle: functions.CreateTexture()}
 		store.bySampling[keyOf(texture)] = uploaded
+		store.watch(picture)
 	}
 	functions.BindTexture(Texture2D, uploaded.handle)
 	pixels := store.fit(picture)
@@ -116,6 +127,42 @@ func (store *textureStore) upload(texture *scene.Texture, uploaded *uploadedText
 	setSampling(functions, texture, uploaded.width, uploaded.height)
 	uploaded.version = picture.Version()
 	return uploaded
+}
+
+// watch arranges for a picture's textures, and its shrunk copy, to be let go of once the program
+// lets go of the picture: a material given a new picture every second (a video, a minimap) would
+// otherwise fill the GPU with the old ones.
+func (store *textureStore) watch(picture *draw2d.Image) {
+	if store.watched[picture.ID()] {
+		return
+	}
+	store.watched[picture.ID()] = true
+	handles.ReleaseWhenCollected(picture, weak.Make(store.released), picture.ID())
+}
+
+// deleteReleased deletes the textures and shrunk copies of the pictures collected since the last
+// frame.
+func (store *textureStore) deleteReleased() {
+	store.letGo = store.released.Take(store.letGo)
+	for _, picture := range store.letGo {
+		for key, uploaded := range store.bySampling {
+			if key.picture == picture {
+				store.functions.DeleteTexture(uploaded.handle)
+				delete(store.bySampling, key)
+			}
+		}
+		delete(store.shrunk, picture)
+		delete(store.watched, picture)
+	}
+}
+
+// deleteAll deletes every texture the store made, for Release.
+func (store *textureStore) deleteAll() {
+	for _, uploaded := range store.bySampling {
+		store.functions.DeleteTexture(uploaded.handle)
+	}
+	clear(store.bySampling)
+	clear(store.shrunk)
 }
 
 // fit is a picture's pixels shrunk to the device's largest texture, when they are larger, which

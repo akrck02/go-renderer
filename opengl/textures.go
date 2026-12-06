@@ -1,9 +1,12 @@
 package opengl
 
 import (
+	"weak"
+
 	"github.com/go-gl/gl/v4.1-core/gl"
 
 	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -21,6 +24,11 @@ type textureStore struct {
 	bound       textureKey // the texture bound now; the zero key, the placeholder
 	uploads     int        // pictures uploaded so far, which tests count
 	samplings   int        // samplings set so far, which tests count
+	// watched are the pictures with textures here, whose collection released tells; letGo is
+	// the slice their IDs are taken into, reused
+	watched  map[uint64]bool
+	released *handles.Released[uint64]
+	letGo    []uint64
 }
 
 // textureKey names a texture on the GPU: a picture, and how it is sampled.
@@ -42,7 +50,8 @@ type uploadedTexture struct {
 }
 
 func newTextureStore() *textureStore {
-	store := &textureStore{bySampling: map[textureKey]*uploadedTexture{}}
+	store := &textureStore{bySampling: map[textureKey]*uploadedTexture{}, watched: map[uint64]bool{},
+		released: &handles.Released[uint64]{}}
 	gl.GenTextures(1, &store.placeholder)
 	white := [4]uint8{255, 255, 255, 255}
 	gl.BindTexture(gl.TEXTURE_2D, store.placeholder)
@@ -52,8 +61,10 @@ func newTextureStore() *textureStore {
 	return store
 }
 
-// beginFrame binds the placeholder: other passes may have used the unit since the last frame.
+// beginFrame deletes the textures of pictures the program let go of, and binds the placeholder:
+// other passes may have used the unit since the last frame.
 func (store *textureStore) beginFrame(program *shaderProgram) {
+	store.deleteReleased()
 	program.setInteger("surfaceTexture", surfaceTextureUnit)
 	gl.ActiveTexture(gl.TEXTURE0 + surfaceTextureUnit)
 	gl.BindTexture(gl.TEXTURE_2D, store.placeholder)
@@ -88,6 +99,7 @@ func (store *textureStore) upload(texture *scene.Texture, uploaded *uploadedText
 		uploaded = &uploadedTexture{}
 		gl.GenTextures(1, &uploaded.handle)
 		store.bySampling[keyOf(texture)] = uploaded
+		store.watch(picture)
 	}
 	gl.BindTexture(gl.TEXTURE_2D, uploaded.handle)
 	uploadPixels(picture)
@@ -96,6 +108,31 @@ func (store *textureStore) upload(texture *scene.Texture, uploaded *uploadedText
 	store.samplings++
 	uploaded.version = picture.Version()
 	return uploaded
+}
+
+// watch arranges for a picture's textures to be deleted once the program lets go of the picture: a
+// material given a new picture every second (a video, a minimap) would otherwise fill the GPU
+// with the old ones.
+func (store *textureStore) watch(picture *draw2d.Image) {
+	if store.watched[picture.ID()] {
+		return
+	}
+	store.watched[picture.ID()] = true
+	handles.ReleaseWhenCollected(picture, weak.Make(store.released), picture.ID())
+}
+
+// deleteReleased deletes the textures of the pictures collected since the last frame.
+func (store *textureStore) deleteReleased() {
+	store.letGo = store.released.Take(store.letGo)
+	for _, picture := range store.letGo {
+		for key, uploaded := range store.bySampling {
+			if key.picture == picture {
+				gl.DeleteTextures(1, &uploaded.handle)
+				delete(store.bySampling, key)
+			}
+		}
+		delete(store.watched, picture)
+	}
 }
 
 // uploadPixels fills the bound texture with a picture, and its smaller copies for smooth sampling

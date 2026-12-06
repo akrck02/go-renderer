@@ -3,6 +3,7 @@ package gles
 import (
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/opengl/overlay"
@@ -17,8 +18,6 @@ import (
 const spareObjects = 4
 
 // gpuCounter is a fake context that counts the objects made and deleted, of each kind.
-// DeleteProgram and DeleteBuffer are not in Functions yet: they are the methods a context would
-// gain, as GLES names them, to let those go.
 type gpuCounter struct {
 	*recorder
 	made, deleted map[string]int
@@ -64,18 +63,31 @@ func liveObjects(counter *gpuCounter) int {
 	return counter.live("program") + counter.live("texture") + counter.live("buffer")
 }
 
+// cleanupWait is the longest collect waits for the collector's cleanups to run.
+const cleanupWait = 5 * time.Second
+
 // collect runs the collector until what nothing refers to is gone, as a long-running program's
-// would have.
+// would have, and waits for the cleanups it queued (which run on a goroutine of their own): a
+// marker let go of with the rest tells when they have run.
 func collect() {
+	ran := make(chan struct{})
+	marker := new([16]byte)
+	runtime.AddCleanup(marker, func(ran chan struct{}) { close(ran) }, ran)
+	marker = nil
 	runtime.GC()
 	runtime.GC()
+	select {
+	case <-ran:
+	case <-time.After(cleanupWait):
+	}
+	runtime.Gosched() // cleanups queued alongside the marker's may run on another goroutine
+	_ = marker
 }
 
 // A program that gives a material a new picture again and again (a video, a minimap drawn each
 // second, a texture the user picks) keeps one texture on the GPU, not one for each picture it
 // let go of.
 func TestAMaterialGivenNewPicturesKeepsOneTextureOnTheGPU(test *testing.T) {
-	test.Skip("hunter: the texture store keeps a texture for every picture it was ever given, by picture ID, and never deletes one: 50 pictures leave 50 textures (and on a small device 50 shrunk copies in Go's memory) (severity 2, pre-existing)")
 	const pictures = 50
 	counter := newGPUCounter()
 	renderer, err := NewSceneRenderer(counter, overlay.Fonts{})
@@ -129,10 +141,9 @@ func TestAWindowResizedManyTimesKeepsOneSetOfBlurTargets(test *testing.T) {
 
 // A renderer made and let go of on a context that lives on (a page that swaps its scene for a
 // flat view, a program that makes its renderer again with other fonts) leaves nothing on the
-// context once collected: its programs, atlas textures, buffers and blur targets are deleted.
-// Neither renderer has a way to let them go, nor does it let them go when collected.
+// context once released (Release): its programs, atlas textures, buffers and blur targets are
+// deleted. Before, neither renderer had a way to let them go.
 func TestARendererLetGoOfLeavesNothingOnTheContext(test *testing.T) {
-	test.Skip("hunter: a scene renderer let go of on a live context leaves its programs, textures and buffers there: ten renderers leave ten sets (severity 1, pre-existing)")
 	const renderers = 10
 	counter := newGPUCounter()
 	world := scene.New()
@@ -144,6 +155,7 @@ func TestARendererLetGoOfLeavesNothingOnTheContext(test *testing.T) {
 			test.Fatal(err)
 		}
 		renderer.Draw(world, lens, 640, 480)
+		renderer.Release()
 	}
 	drawOnce()
 	collect()

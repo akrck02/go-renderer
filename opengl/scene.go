@@ -43,6 +43,10 @@ type SceneRenderer struct {
 	frameLights         []sceneplan.FrameLight                     // the frame's point lights, which each draw takes a few of
 	lightValues         [2][4 * sceneplan.MaxLightsPerDraw]float32 // the draw's lights as uniforms: positions, colours
 	matrices            sceneplan.CameraMatrices                   // the last DrawIn's camera, which the overlay places labels with
+	// releasedMeshes holds the buffers of meshes the program let go of, deleted at the next frame;
+	// letGo is the slice they are taken into, reused.
+	releasedMeshes *handles.Released[*meshBuffers]
+	letGo          []*meshBuffers
 }
 
 // ShadowSettings controls the sun shadows (see sceneplan.ShadowSettings).
@@ -101,7 +105,8 @@ func NewSceneRenderer(fonts overlay.Fonts) (*SceneRenderer, error) {
 	if err != nil {
 		return nil, err
 	}
-	renderer := &SceneRenderer{sceneProgram: sceneProgram, sky: sky, Shadows: DefaultShadowSettings(), profiler: newPassProfiler()}
+	renderer := &SceneRenderer{sceneProgram: sceneProgram, sky: sky, Shadows: DefaultShadowSettings(), profiler: newPassProfiler(),
+		releasedMeshes: &handles.Released[*meshBuffers]{}}
 	renderer.self = weak.Make(renderer)
 	renderer.planner = sceneplan.NewPlanner(instanceBatches{owner: renderer.self})
 	sky.owner = renderer.self
@@ -197,6 +202,7 @@ func (renderer *SceneRenderer) DrawOver(world *scene.Scene, camera camera.Lens, 
 // or over what is there.
 func (renderer *SceneRenderer) drawArea(world *scene.Scene, camera camera.Lens, area Area, seconds float64, over bool) {
 	started := time.Now()
+	renderer.deleteReleasedMeshes()
 	frame := renderer.planner.Plan(world, camera, area.Width, area.Height, renderer.Shadows)
 	renderer.rememberFramebuffers()
 	renderer.measurePass("seabed", func() { renderer.seabed.update(frame.Seabed, renderer.textures) })
@@ -431,6 +437,9 @@ func uploadMesh(owner contextOwner, mesh *scene.Mesh) *meshBuffers {
 	}
 	if !found {
 		buffers = newMeshBuffers()
+		if renderer := owner.Value(); renderer != nil { // it draws, so it lives
+			handles.ReleaseWhenCollected(mesh, weak.Make(renderer.releasedMeshes), buffers)
+		}
 	}
 	contexts.Set(owner, buffers, mesh.Version())
 	gl.BindVertexArray(buffers.vertexArray)
@@ -479,6 +488,22 @@ func ensureUVs(buffers *meshBuffers, mesh *scene.Mesh, material *scene.Material)
 	fillUVs(buffers, sceneplan.UVsToDraw(mesh, material))
 	attachUVs(buffers.vertexArray, buffers.uvBuffer)
 	gl.BindVertexArray(0)
+}
+
+// deleteReleasedMeshes deletes the buffers and vertex arrays of the meshes the program let go of
+// since the last frame (and the collector freed): a program that replaces its meshes again and
+// again would otherwise fill the GPU's memory with ones it no longer draws.
+func (renderer *SceneRenderer) deleteReleasedMeshes() {
+	renderer.letGo = renderer.releasedMeshes.Take(renderer.letGo)
+	for _, buffers := range renderer.letGo {
+		gl.DeleteVertexArrays(1, &buffers.vertexArray)
+		gl.DeleteBuffers(1, &buffers.vertexBuffer)
+		gl.DeleteBuffers(1, &buffers.indexBuffer)
+		if buffers.uvBuffer != 0 {
+			gl.DeleteBuffers(1, &buffers.uvBuffer)
+		}
+	}
+	clear(renderer.letGo)
 }
 
 func newMeshBuffers() *meshBuffers {

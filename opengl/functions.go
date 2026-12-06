@@ -125,6 +125,10 @@ func (functions *desktopFunctions) CreateProgram() gles.Program {
 	return gles.Program(gl.CreateProgram())
 }
 
+func (functions *desktopFunctions) DeleteProgram(program gles.Program) {
+	gl.DeleteProgram(uint32(program))
+}
+
 func (functions *desktopFunctions) AttachShader(program gles.Program, shader gles.Shader) {
 	gl.AttachShader(uint32(program), uint32(shader))
 }
@@ -254,6 +258,11 @@ func (functions *desktopFunctions) ReplaceTexturePart(target gles.Enum, level, x
 
 func (functions *desktopFunctions) CopyFramebufferToTexture(target gles.Enum, level, xOffset, yOffset, x, y, width, height int) {
 	gl.CopyTexSubImage2D(uint32(target), int32(level), int32(xOffset), int32(yOffset), int32(x), int32(y), int32(width), int32(height))
+}
+
+func (functions *desktopFunctions) DeleteBuffer(buffer gles.Buffer) {
+	handle := uint32(buffer)
+	gl.DeleteBuffers(1, &handle)
 }
 
 func (functions *desktopFunctions) DeleteTexture(texture gles.Texture) {

@@ -143,6 +143,7 @@ func (renderer *SceneRenderer) plan(world *scene.Scene, camera camera.Lens, widt
 // drawFrame draws the planned surfaces, opaque first, with the frame's uniforms already set. It
 // leaves the UV attribute off, as the overlay's quads need it.
 func (renderer *SceneRenderer) drawFrame(frame sceneplan.Frame) {
+	renderer.meshes.deleteReleased()
 	renderer.textures.beginFrame(renderer.program)
 	renderer.drawCommands(frame.Opaque, frame.View)
 	renderer.drawCommands(frame.Transparent, frame.View)

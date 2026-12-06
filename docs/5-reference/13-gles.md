@@ -150,6 +150,7 @@ type FlatRenderer struct {
 | `func NewFlatRenderer(functions Functions, fonts overlay.Fonts) (*FlatRenderer, error)` | NewFlatRenderer compiles the shaders and prepares the atlas; text is drawn in fonts (overlay.Fonts{} for the default ones). |
 | `func (renderer *FlatRenderer) Draw(list *draw2d.List, background draw2d.Color, width, height int, scale float32)` | Draw clears the target framebuffer (width × height pixels) to the background colour, its alpha premultiplied (0 leaves it see-through where nothing is painted), and paints the list. |
 | `func (renderer *FlatRenderer) DrawOverlay(world *scene.Scene, viewProjection graphics.Matrix, width, height int, scale float32)` | DrawOverlay paints a scene's overlay (its labels, which follow their nodes through viewProjection, its header, notices and drawing) over what the target framebuffer (width × height pixels) holds, without clearing it. |
+| `func (renderer *FlatRenderer) Release()` | Release deletes everything the renderer made in its context: its programs, the atlases and the buffers. |
 
 ### Framebuffer
 
@@ -179,6 +180,8 @@ type Functions interface {
 
 	// CreateProgram is glCreateProgram.
 	CreateProgram() Program
+	// DeleteProgram is glDeleteProgram.
+	DeleteProgram(program Program)
 	// AttachShader is glAttachShader.
 	AttachShader(program Program, shader Shader)
 	// LinkProgram is glLinkProgram.
@@ -213,6 +216,8 @@ type Functions interface {
 	CreateBuffer() Buffer
 	// BindBuffer is glBindBuffer.
 	BindBuffer(target Enum, buffer Buffer)
+	// DeleteBuffer is glDeleteBuffers, for one buffer.
+	DeleteBuffer(buffer Buffer)
 	// SetBufferData replaces a buffer's contents with these bytes.
 	// (OpenGL ES: glBufferData.)
 	SetBufferData(target Enum, data []byte, usage Enum)
@@ -344,6 +349,7 @@ type SceneRenderer struct {
 | `func NewSceneRenderer(functions Functions, fonts overlay.Fonts) (*SceneRenderer, error)` | NewSceneRenderer compiles the shaders and prepares the overlay's atlas; the overlay's text is drawn in fonts (overlay.Fonts{} for the default ones). |
 | `func (renderer *SceneRenderer) Draw(world *scene.Scene, camera camera.Lens, width, height int)` | Draw draws a frame of the scene seen by the camera, in the target framebuffer of width × height pixels. |
 | `func (renderer *SceneRenderer) DrawViews(world *scene.Scene, covering camera.Lens, aspect float32, views []View)` | DrawViews plans the frame once, from covering (see camera.CoveringLens) and its aspect (width over height), and draws it in every view with the view's own matrices and eye. |
+| `func (renderer *SceneRenderer) Release()` | Release deletes everything the renderer made in its context: its programs, its meshes' buffers, its textures, the overlay's atlases and buffers. |
 
 ### Shader
 
@@ -387,6 +393,8 @@ type VertexArrays interface {
 	CreateVertexArray() VertexArray
 	// BindVertexArray is glBindVertexArray; 0 binds the context's own.
 	BindVertexArray(array VertexArray)
+	// DeleteVertexArray is glDeleteVertexArrays, for one.
+	DeleteVertexArray(array VertexArray)
 }
 ```
 

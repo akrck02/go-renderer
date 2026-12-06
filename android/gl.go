@@ -19,6 +19,7 @@ static GLuint one_buffer(void) { GLuint name = 0; glGenBuffers(1, &name); return
 static GLuint one_texture(void) { GLuint name = 0; glGenTextures(1, &name); return name; }
 static GLuint one_framebuffer(void) { GLuint name = 0; glGenFramebuffers(1, &name); return name; }
 static void delete_texture(GLuint name) { glDeleteTextures(1, &name); }
+static void delete_buffer(GLuint name) { glDeleteBuffers(1, &name); }
 static void delete_framebuffer(GLuint name) { glDeleteFramebuffers(1, &name); }
 static GLint shader_status(GLuint shader, GLenum which) { GLint value = 0; glGetShaderiv(shader, which, &value); return value; }
 static GLint program_status(GLuint program, GLenum which) { GLint value = 0; glGetProgramiv(program, which, &value); return value; }
@@ -73,6 +74,9 @@ func (GL) DeleteShader(shader gles.Shader) { C.glDeleteShader(C.GLuint(shader)) 
 
 // CreateProgram implements gles.Functions.
 func (GL) CreateProgram() gles.Program { return gles.Program(C.glCreateProgram()) }
+
+// DeleteProgram implements gles.Functions.
+func (GL) DeleteProgram(program gles.Program) { C.glDeleteProgram(C.GLuint(program)) }
 
 // AttachShader implements gles.Functions.
 func (GL) AttachShader(program gles.Program, shader gles.Shader) {
@@ -227,6 +231,9 @@ func (GL) CopyFramebufferToTexture(target gles.Enum, level, xOffset, yOffset, x,
 	C.glCopyTexSubImage2D(C.GLenum(target), C.GLint(level), C.GLint(xOffset), C.GLint(yOffset), C.GLint(x), C.GLint(y),
 		C.GLsizei(width), C.GLsizei(height))
 }
+
+// DeleteBuffer implements gles.Functions.
+func (GL) DeleteBuffer(buffer gles.Buffer) { C.delete_buffer(C.GLuint(buffer)) }
 
 // DeleteTexture implements gles.Functions.
 func (GL) DeleteTexture(texture gles.Texture) { C.delete_texture(C.GLuint(texture)) }

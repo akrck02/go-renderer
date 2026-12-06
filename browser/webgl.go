@@ -127,6 +127,12 @@ func (webgl *WebGL) DeleteShader(shader gles.Shader) {
 	delete(webgl.objects, uint32(shader))
 }
 
+// DeleteProgram implements gles.Functions.
+func (webgl *WebGL) DeleteProgram(program gles.Program) {
+	webgl.call("deleteProgram", webgl.object(uint32(program)))
+	delete(webgl.objects, uint32(program))
+}
+
 // CreateProgram implements gles.Functions.
 func (webgl *WebGL) CreateProgram() gles.Program {
 	return gles.Program(webgl.keep(webgl.call("createProgram")))
@@ -226,6 +232,12 @@ func (webgl *WebGL) BindBuffer(target gles.Enum, buffer gles.Buffer) {
 	webgl.call("bindBuffer", uint32(target), webgl.object(uint32(buffer)))
 }
 
+// DeleteBuffer implements gles.Functions.
+func (webgl *WebGL) DeleteBuffer(buffer gles.Buffer) {
+	webgl.call("deleteBuffer", webgl.object(uint32(buffer)))
+	delete(webgl.objects, uint32(buffer))
+}
+
 // SetBufferData implements gles.Functions.
 func (webgl *WebGL) SetBufferData(target gles.Enum, data []byte, usage gles.Enum) {
 	webgl.call("bufferData", uint32(target), webgl.bytes(data), uint32(usage))
@@ -242,6 +254,12 @@ func (webgl *WebGL) CreateVertexArray() gles.VertexArray {
 // BindVertexArray implements gles.VertexArrays.
 func (webgl *WebGL) BindVertexArray(array gles.VertexArray) {
 	webgl.call("bindVertexArray", webgl.object(uint32(array)))
+}
+
+// DeleteVertexArray implements gles.VertexArrays.
+func (webgl *WebGL) DeleteVertexArray(array gles.VertexArray) {
+	webgl.call("deleteVertexArray", webgl.object(uint32(array)))
+	delete(webgl.objects, uint32(array))
 }
 
 // EnableVertexAttribute implements gles.Functions.

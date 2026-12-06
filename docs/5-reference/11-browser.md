@@ -82,9 +82,12 @@ type WebGL struct {
 | `func (webgl *WebGL) CreateShader(stage gles.Enum) gles.Shader` | CreateShader implements gles.Functions. |
 | `func (webgl *WebGL) CreateTexture() gles.Texture` | CreateTexture implements gles.Functions. |
 | `func (webgl *WebGL) CreateVertexArray() gles.VertexArray` | CreateVertexArray implements gles.VertexArrays. |
+| `func (webgl *WebGL) DeleteBuffer(buffer gles.Buffer)` | DeleteBuffer implements gles.Functions. |
 | `func (webgl *WebGL) DeleteFramebuffer(framebuffer gles.Framebuffer)` | DeleteFramebuffer implements gles.Functions. |
+| `func (webgl *WebGL) DeleteProgram(program gles.Program)` | DeleteProgram implements gles.Functions. |
 | `func (webgl *WebGL) DeleteShader(shader gles.Shader)` | DeleteShader implements gles.Functions. |
 | `func (webgl *WebGL) DeleteTexture(texture gles.Texture)` | DeleteTexture implements gles.Functions. |
+| `func (webgl *WebGL) DeleteVertexArray(array gles.VertexArray)` | DeleteVertexArray implements gles.VertexArrays. |
 | `func (webgl *WebGL) DescribeVertexAttribute(index uint32, size int, kind gles.Enum, normalized bool, stride, offset int)` | DescribeVertexAttribute implements gles.Functions. |
 | `func (webgl *WebGL) Disable(capability gles.Enum)` | Disable implements gles.Functions. |
 | `func (webgl *WebGL) DisableVertexAttribute(index uint32)` | DisableVertexAttribute implements gles.Functions. |

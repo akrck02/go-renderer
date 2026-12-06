@@ -85,6 +85,14 @@ with vertex colours, instances, the light of the time of day (`Environment.Dayli
 translucent water and, over everything, the overlay. What a frame draws is still decided by
 `internal/sceneplan`, so culling and levels of detail work as on the desktop.
 
+**What the GPU holds is let go of.** A mesh or a picture the program no longer refers to is
+deleted from the GPU, buffers, vertex array object and textures, at the first frame after the
+collector frees it (the planner holds a mesh it stopped meeting for one to two seconds more), so
+a program that builds its terrain anew or shows a new picture every second keeps only what it
+draws. The desktop renderer does the same for its meshes and textures. A renderer made again on a
+context that lives on (a page that swaps its scene for a flat view) calls `Release` on the old
+one, which deletes its programs, atlases and buffers too; a lost context takes them with it.
+
 They use **only what OpenGL ES 2.0 has**, so the same code runs on any phone and in WebGL2. So
 the shaders are GLSL ES 1.00 and the atlas is a `LUMINANCE` texture. Where they are
 offered, vertex array objects are used too (`gles.VertexArrays`, which WebGL2 has): each mesh's

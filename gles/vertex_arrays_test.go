@@ -104,6 +104,8 @@ func (model *vertexArrayModel) CreateVertexArray() VertexArray {
 	return model.made
 }
 
+func (model *vertexArrayModel) DeleteVertexArray(VertexArray) {}
+
 func (model *vertexArrayModel) BindVertexArray(array VertexArray) {
 	model.calls++
 	model.current = array

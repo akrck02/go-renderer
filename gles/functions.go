@@ -106,6 +106,8 @@ type Functions interface {
 
 	// CreateProgram is glCreateProgram.
 	CreateProgram() Program
+	// DeleteProgram is glDeleteProgram.
+	DeleteProgram(program Program)
 	// AttachShader is glAttachShader.
 	AttachShader(program Program, shader Shader)
 	// LinkProgram is glLinkProgram.
@@ -140,6 +142,8 @@ type Functions interface {
 	CreateBuffer() Buffer
 	// BindBuffer is glBindBuffer.
 	BindBuffer(target Enum, buffer Buffer)
+	// DeleteBuffer is glDeleteBuffers, for one buffer.
+	DeleteBuffer(buffer Buffer)
 	// SetBufferData replaces a buffer's contents with these bytes.
 	// (OpenGL ES: glBufferData.)
 	SetBufferData(target Enum, data []byte, usage Enum)
@@ -231,6 +235,8 @@ type VertexArrays interface {
 	CreateVertexArray() VertexArray
 	// BindVertexArray is glBindVertexArray; 0 binds the context's own.
 	BindVertexArray(array VertexArray)
+	// DeleteVertexArray is glDeleteVertexArrays, for one.
+	DeleteVertexArray(array VertexArray)
 }
 
 // floatBytes views float32 values as the bytes the GPU reads, without copying. Every platform this
