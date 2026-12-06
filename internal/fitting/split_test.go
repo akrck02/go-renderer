@@ -155,3 +155,32 @@ func TestGatherCopiesAPiecesVerticesInItsOrder(test *testing.T) {
 		test.Fatalf("gathered %v, want %v", got, want)
 	}
 }
+
+// A mesh numbering many more vertices than it uses (a coarse detail level sharing a large mesh's
+// vertices, or a stray index) splits as a dense one does, every triangle once, each piece fitting,
+// and the pieces name the mesh's own vertices: its lookup is made for the vertices it uses, not
+// one entry for every number up to the largest.
+func TestAMeshThatUsesFewOfItsVerticesSplitsAsADenseOneDoes(t *testing.T) {
+	dense := grid(60)
+	spread := make([]uint32, len(dense))
+	for position, index := range dense {
+		spread[position] = index * 1000 // far apart: 3.6 million numbered for 3,600 used
+	}
+	for _, keepOrder := range []bool{true, false} {
+		pieces := Split(spread, 100, keepOrder)
+		checkPieces(t, spread, pieces, 100)
+		if want := Split(dense, 100, keepOrder); len(pieces) != len(want) {
+			t.Errorf("keepOrder %v: %d pieces, where the dense mesh makes %d", keepOrder, len(pieces), len(want))
+		}
+	}
+}
+
+// A vertex past the values (a stray index in the mesh) is gathered as zeros, a corner at the
+// origin, where reading it panicked.
+func TestGatherGivesZerosForAVertexPastTheValues(test *testing.T) {
+	values := []float32{1, 1, 1, 2, 2, 2}
+	got := Gather(values, 3, []uint32{1, 1 << 31, 0})
+	if want := []float32{2, 2, 2, 0, 0, 0, 1, 1, 1}; !slices.Equal(got, want) {
+		test.Fatalf("gathered %v, want %v", got, want)
+	}
+}

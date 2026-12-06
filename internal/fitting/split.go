@@ -40,7 +40,11 @@ func Split(indices []uint32, largestPieceVertices int, keepOrder bool) []Piece {
 	largestPieceVertices = min(max(largestPieceVertices, verticesPerTriangle), mostShortIndexVertices)
 	vertexCount := 0
 	if len(indices) > 0 {
-		vertexCount = int(slices.Max(indices)) + 1
+		numbered := int64(slices.Max(indices)) + 1 // in 64 bits: an index of 2^31 is below zero in a 32-bit int
+		if numbered > int64(len(indices)) {
+			return splitSparse(indices, largestPieceVertices, keepOrder)
+		}
+		vertexCount = int(numbered)
 	}
 	lookup := slices.Repeat([]int32{unseen}, vertexCount)
 	mostPieces := unlimited
@@ -52,6 +56,27 @@ func Split(indices []uint32, largestPieceVertices int, keepOrder bool) []Piece {
 		return pieces
 	}
 	pieces, _ = splitInOrder(indices, orderByLowestIndex(indices, vertexCount), lookup, largestPieceVertices, unlimited)
+	return pieces
+}
+
+// splitSparse splits a mesh that numbers more vertices than it has indices (a stray index far
+// past the others, or a coarse detail level of a large mesh), whose lookup, one entry a vertex up
+// to the largest, would be mostly empty: 8 GiB for an index of 2^31, and on 32 bits a size below
+// zero, which panicked. It numbers the vertices the indices use from 0, in their order, splits
+// those, and gives the pieces their own numbers back.
+func splitSparse(indices []uint32, largestPieceVertices int, keepOrder bool) []Piece {
+	used := slices.Compact(slices.Sorted(slices.Values(indices)))
+	renumbered := make([]uint32, len(indices))
+	for position, index := range indices {
+		number, _ := slices.BinarySearch(used, index)
+		renumbered[position] = uint32(number)
+	}
+	pieces := Split(renumbered, largestPieceVertices, keepOrder) // dense now: as many vertices as indices at most
+	for _, piece := range pieces {
+		for position, vertex := range piece.Vertices {
+			piece.Vertices[position] = used[vertex]
+		}
+	}
 	return pieces
 }
 
@@ -157,12 +182,17 @@ func lowestCorner(indices []uint32, triangle int) uint32 {
 }
 
 // Gather copies the values of a piece's vertices (Piece.Vertices), perVertex values each, in the
-// order given: the vertex data a backend uploads with the piece's indices.
+// order given: the vertex data a backend uploads with the piece's indices. A vertex past the
+// values (a stray index in the mesh) gets zeros, a corner at the origin, where reading it panicked.
 func Gather(values []float32, perVertex int, vertices []uint32) []float32 {
-	gathered := make([]float32, 0, len(vertices)*perVertex)
-	for _, vertex := range vertices {
+	gathered := make([]float32, len(vertices)*perVertex)
+	vertexCount := uint64(len(values) / max(perVertex, 1))
+	for position, vertex := range vertices {
+		if uint64(vertex) >= vertexCount {
+			continue // left as zeros
+		}
 		start := int(vertex) * perVertex
-		gathered = append(gathered, values[start:start+perVertex]...)
+		copy(gathered[position*perVertex:], values[start:start+perVertex])
 	}
 	return gathered
 }
