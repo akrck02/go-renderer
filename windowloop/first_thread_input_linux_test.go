@@ -13,16 +13,39 @@ import (
 // Hunter q, round 80: a window opened off the first thread hears the person's input on Linux, as
 // the troubleshooting page says since 0edd653, not only its own size.
 
-// inputWait is how long a window is given to hear an input after the X server is sent it.
-const inputWait = 500 * time.Millisecond
+// inputDeadline is how long a window is given to hear an input, sent again until it does. A
+// loaded machine delays the X server's events, and other tests' windows on the same server may
+// take the keyboard's focus, so one input and a fixed pause are not enough.
+const inputDeadline = 10 * time.Second
 
-// sendInput has the X server make an input, as a person would, through xdotool's XTest.
-func sendInput(test *testing.T, window *glfw.Window, arguments ...string) {
-	test.Helper()
-	if output, err := exec.Command("xdotool", arguments...).CombinedOutput(); err != nil {
-		test.Errorf("xdotool %v: %v %s", arguments, err, output)
+// inputRetry is how long the window waits for an input before it is sent again.
+const inputRetry = 300 * time.Millisecond
+
+// untilHeard sends an input through send, as a person would, until heard says the window heard
+// it or the deadline passes, and tells whether it did.
+func untilHeard(window *glfw.Window, send func() error, heard func() bool) (bool, error) {
+	const eventWaitSeconds = 0.01
+	for deadline := time.Now().Add(inputDeadline); time.Now().Before(deadline); {
+		if err := send(); err != nil {
+			return false, err
+		}
+		for retry := time.Now().Add(inputRetry); time.Now().Before(retry) && !heard(); {
+			glfw.WaitEventsTimeout(eventWaitSeconds)
+			window.SwapBuffers()
+		}
+		if heard() {
+			return true, nil
+		}
 	}
-	showFor(window, inputWait)
+	return false, nil
+}
+
+// xdotool has the X server make an input through XTest.
+func xdotool(arguments ...string) error {
+	if output, err := exec.Command("xdotool", arguments...).CombinedOutput(); err != nil {
+		return fmt.Errorf("xdotool %v: %w %s", arguments, err, output)
+	}
+	return nil
 }
 
 // A window opened off the first thread on X11 hears the pointer move, a button and a key that the
@@ -62,11 +85,28 @@ func TestALinuxWindowHearsInputOffTheFirstThread(test *testing.T) {
 		})
 		showFor(window, settleWait)
 		x, y := window.GetPos()
-		sendInput(test, window, "mousemove", fmt.Sprint(x+200), fmt.Sprint(y+150))
-		sendInput(test, window, "click", "1")
-		window.Focus()
-		showFor(window, inputWait)
-		sendInput(test, window, "key", "a")
+		// Another test's window on the same X server may lie over this one or hold the keyboard:
+		// each input is sent again after raising and focusing this window (GLFW raises a window it
+		// focuses), and the pointer moves by a pixel each time, so a move is always news.
+		raised := func(send func() error) func() error {
+			return func() error { window.Focus(); showFor(window, inputRetry); return send() }
+		}
+		nudge := 0
+		move := func() error {
+			nudge = 1 - nudge
+			return xdotool("mousemove", fmt.Sprint(x+200+nudge), fmt.Sprint(y+150))
+		}
+		moved, err = untilHeard(window, raised(move), func() bool { return moved })
+		if err == nil {
+			clicked, err = untilHeard(window, raised(func() error { return xdotool("click", "1") }), func() bool { return clicked })
+		}
+		if err == nil {
+			typed, err = untilHeard(window, raised(func() error { return xdotool("key", "a") }), func() bool { return typed })
+		}
+		if err != nil {
+			test.Error(err)
+			return
+		}
 		if !moved || !clicked || !typed {
 			test.Errorf("off the first thread the window heard: moved %v, clicked %v, typed %v", moved, clicked, typed)
 		}
