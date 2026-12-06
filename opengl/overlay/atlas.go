@@ -31,6 +31,9 @@ type Atlas struct {
 	// running grow the atlas instead, so pictures it keeps coming back to settle in it
 	dropped          map[entryKey]Entry
 	cameBackLastTime bool
+	// emptied counts the times the entries were all let go: a copy of some kept elsewhere
+	// (lineGlyphs) is stale once it changes
+	emptied int
 	// whole says the whole image is to be uploaded (new, grown, emptied); else changed is the
 	// area pictures were copied into since the last upload (Pending)
 	whole   bool
@@ -162,6 +165,7 @@ func (atlas *Atlas) limitSide(largest int) {
 	atlas.shelves.side = side
 	atlas.shelves.empty()
 	clear(atlas.entries)
+	atlas.emptied++
 	atlas.whole = true
 	atlas.Version++
 }
@@ -222,6 +226,7 @@ func (atlas *Atlas) restartIfFull(key entryKey, mask *image.Alpha) {
 	atlas.shelves.empty()
 	atlas.dropped, atlas.entries = atlas.entries, atlas.dropped // kept to tell what comes back
 	clear(atlas.entries)
+	atlas.emptied++
 	clear(atlas.Image.Pix) // a picture's empty margin must not show what was there before
 	atlas.restarted, atlas.whole = true, true
 	atlas.Version++

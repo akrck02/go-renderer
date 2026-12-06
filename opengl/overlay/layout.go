@@ -100,6 +100,8 @@ type Painter struct {
 	anchors      map[*scene.Node]graphics.Matrix // their world transforms, reused
 
 	notices []scene.VisibleNotice // the notices shown this frame, reused
+
+	lineGlyphs lineGlyphCache // the ASCII glyphs of the faces and sizes lines were last written in
 }
 
 // NewPainter reads the fonts (Fonts{} for the default ones) and prepares an empty atlas.
@@ -585,7 +587,11 @@ func (painter *Painter) paintContent(content measuredContent, left, top, rowHeig
 
 // paintGlyph draws one character with its dot at (x, y) and returns its entry.
 func (painter *Painter) paintGlyph(face faceName, size int, character rune, x, y int, colour [4]float32) Entry {
-	entry := painter.atlas.glyph(painter.fonts, face, size, character)
+	return painter.placeGlyph(painter.atlas.glyph(painter.fonts, face, size, character), x, y, colour)
+}
+
+// placeGlyph adds the quad of a glyph's atlas entry with its dot at x, y, and returns the entry.
+func (painter *Painter) placeGlyph(entry Entry, x, y int, colour [4]float32) Entry {
 	if entry.Bounds.Empty() {
 		return entry
 	}
