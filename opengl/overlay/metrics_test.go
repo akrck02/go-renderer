@@ -97,7 +97,7 @@ func TestALinesFaceKeepsEachSizesOwnAdvances(t *testing.T) {
 			}
 		}
 	}
-	if len(loaded.ownAdvances) != 2 {
-		t.Fatalf("two sizes keep %d sets of advances", len(loaded.ownAdvances))
+	if len(loaded.lines) != 2 {
+		t.Fatalf("two sizes keep %d sets of advances", len(loaded.lines))
 	}
 }

@@ -100,8 +100,6 @@ type Painter struct {
 	anchors      map[*scene.Node]graphics.Matrix // their world transforms, reused
 
 	notices []scene.VisibleNotice // the notices shown this frame, reused
-
-	lineGlyphs lineGlyphCache // the ASCII glyphs of the faces and sizes lines were last written in
 }
 
 // NewPainter reads the fonts (Fonts{} for the default ones) and prepares an empty atlas.

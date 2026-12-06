@@ -32,7 +32,7 @@ type Atlas struct {
 	dropped          map[entryKey]Entry
 	cameBackLastTime bool
 	// emptied counts the times the entries were all let go: a copy of some kept elsewhere
-	// (lineGlyphs) is stale once it changes
+	// (lineFace) is stale once it changes
 	emptied int
 	// whole says the whole image is to be uploaded (new, grown, emptied); else changed is the
 	// area pictures were copied into since the last upload (Pending)

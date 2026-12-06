@@ -28,20 +28,3 @@ func TestALineIsDrawnFromWhereTheAtlasNowKeepsItsLetters(test *testing.T) {
 		}
 	}
 }
-
-// A zoom writes in one size after another; the cache keeps only the last few, reusing their room.
-func TestWritingInManySizesKeepsOnlyAFewOfThem(test *testing.T) {
-	var cache lineGlyphCache
-	first := cache.glyphsFor(textFace, 10)
-	for size := 11; size < 11+3*keptLineFaces; size++ {
-		cache.glyphsFor(textFace, size)
-	}
-	if allocations := testing.AllocsPerRun(10, func() { cache.glyphsFor(textFace, 100) }); allocations != 0 {
-		test.Fatalf("taking a slot for a new size allocated %v times", allocations)
-	}
-	for _, glyphs := range cache.slots {
-		if glyphs == first && glyphs.face.size == 10 {
-			test.Fatal("the first size is still kept after many others")
-		}
-	}
-}
