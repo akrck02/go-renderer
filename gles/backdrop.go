@@ -50,6 +50,7 @@ func (blur *backdropBlur) snapshot(target Framebuffer, width, height int, deviat
 	halvings := shading.BackdropHalvings(deviation)
 	blur.prepare(width, height, halvings)
 
+	functions.BindFramebuffer(FramebufferTarget, target) // making the textures bound others
 	functions.SelectTextureUnit(TextureUnit0)
 	functions.BindTexture(Texture2D, blur.copy.texture)
 	functions.CopyFramebufferToTexture(Texture2D, 0, 0, 0, 0, 0, width, height)
@@ -111,17 +112,17 @@ func (blur *backdropBlur) prepare(width, height, halvings int) {
 		smallest = blur.levels[halvings-1]
 	}
 	if blur.spare.width != smallest.width || blur.spare.height != smallest.height {
-		blur.deleteTarget(blur.spare)
+		deleteTarget(blur.functions, blur.spare)
 		blur.spare = newTarget(blur.functions, smallest.width, smallest.height, RGBA)
 	}
 }
 
 func (blur *backdropBlur) release() {
-	blur.deleteTarget(blur.copy)
+	deleteTarget(blur.functions, blur.copy)
 	for _, level := range blur.levels {
-		blur.deleteTarget(level)
+		deleteTarget(blur.functions, level)
 	}
-	blur.deleteTarget(blur.spare)
+	deleteTarget(blur.functions, blur.spare)
 	blur.copy, blur.levels, blur.spare = target{}, nil, target{}
 }
 
@@ -132,20 +133,18 @@ func newTarget(functions Functions, width, height int, format Enum) target {
 	functions.SelectTextureUnit(TextureUnit0)
 	functions.BindTexture(Texture2D, made.texture)
 	functions.SetTextureImage(Texture2D, 0, format, width, height, format, UnsignedByte, nil)
-	functions.SetTextureParameter(Texture2D, TextureMinFilter, int32(Linear))
-	functions.SetTextureParameter(Texture2D, TextureMagFilter, int32(Linear))
-	functions.SetTextureParameter(Texture2D, TextureWrapS, int32(ClampToEdge))
-	functions.SetTextureParameter(Texture2D, TextureWrapT, int32(ClampToEdge))
+	setSmoothSampling(functions)
 	functions.BindFramebuffer(FramebufferTarget, made.framebuffer)
 	functions.AttachTextureToFramebuffer(FramebufferTarget, ColorAttachment0, Texture2D, made.texture, 0)
 	functions.BindFramebuffer(FramebufferTarget, 0)
 	return made
 }
 
-func (blur *backdropBlur) deleteTarget(made target) {
+// deleteTarget lets go of a target's framebuffer and texture; one never made holds none.
+func deleteTarget(functions Functions, made target) {
 	if made.texture == 0 {
 		return
 	}
-	blur.functions.DeleteFramebuffer(made.framebuffer)
-	blur.functions.DeleteTexture(made.texture)
+	functions.DeleteFramebuffer(made.framebuffer)
+	functions.DeleteTexture(made.texture)
 }

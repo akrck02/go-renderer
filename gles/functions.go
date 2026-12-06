@@ -1,15 +1,16 @@
 // Package gles draws go-renderer's flat interfaces and a simple 3D scene through OpenGL ES, the
 // graphics interface both browsers (as WebGL2) and Android phones offer. It makes no graphics
 // calls of its own: it talks to a small interface, Functions, that each platform implements (the
-// browser package through syscall/js, an Android window through golang.org/x/mobile/gl). So the
+// browser package through syscall/js, the android package through OpenGL ES's C functions). So the
 // renderers are written once, in plain Go with no cgo, and tested on any computer with a fake.
 //
 // It uses only what OpenGL ES 2.0 has, plus 32-bit indices (an extension every current phone
-// has): golang.org/x/mobile/gl knows nothing newer on Android, and WebGL2 accepts it all. So the
-// shaders are GLSL ES 1.00, there are no vertex array objects (each draw describes its vertices)
-// and the atlas is a LUMINANCE texture.
+// has): every Android phone has it, and WebGL2 accepts it all. So the
+// shaders are GLSL ES 1.00 and the atlas is a LUMINANCE texture. Vertex array objects are used
+// where the context has them (VertexArrays); without them, each draw describes its vertices.
 //
-// Desktop programs keep using the opengl and metal packages; nothing here replaces them.
+// On the desktop, the opengl package draws its overlay and its FlatRenderer through this package,
+// with an OpenGL 4.1 implementation of Functions; its 3D scene renderer is its own, as is metal's.
 package gles
 
 import "unsafe"
@@ -43,6 +44,7 @@ const (
 
 	Float          Enum = 0x1406
 	UnsignedByte   Enum = 0x1401
+	UnsignedShort  Enum = 0x1403
 	UnsignedInt    Enum = 0x1405
 	VertexShader   Enum = 0x8B31
 	FragmentShader Enum = 0x8B30
@@ -104,6 +106,8 @@ type Functions interface {
 
 	// CreateProgram is glCreateProgram.
 	CreateProgram() Program
+	// DeleteProgram is glDeleteProgram.
+	DeleteProgram(program Program)
 	// AttachShader is glAttachShader.
 	AttachShader(program Program, shader Shader)
 	// LinkProgram is glLinkProgram.
@@ -138,6 +142,8 @@ type Functions interface {
 	CreateBuffer() Buffer
 	// BindBuffer is glBindBuffer.
 	BindBuffer(target Enum, buffer Buffer)
+	// DeleteBuffer is glDeleteBuffers, for one buffer.
+	DeleteBuffer(buffer Buffer)
 	// SetBufferData replaces a buffer's contents with these bytes.
 	// (OpenGL ES: glBufferData.)
 	SetBufferData(target Enum, data []byte, usage Enum)
@@ -208,6 +214,29 @@ type Functions interface {
 	DrawArrays(mode Enum, first, count int)
 	// DrawElements is glDrawElements.
 	DrawElements(mode Enum, count int, kind Enum, offset int)
+
+	// Limits is what the device can take (OpenGL ES: glGetIntegerv(GL_MAX_TEXTURE_SIZE), the
+	// version and the extensions). It is required, so a fork that forgets it does not compile
+	// rather than fitting nothing on a small GPU or everything on a large one.
+	Limits() Limits
+}
+
+// VertexArray names a vertex array object: a mesh's vertex layout, its buffers and its index
+// buffer, kept by the driver and bound in one call. 0 is the context's own, which the overlay's
+// passes describe before each draw.
+type VertexArray uint32
+
+// VertexArrays is what a context with vertex array objects (WebGL2, OpenGL ES 3) adds to
+// Functions. A Functions that also has these methods lets the scene renderer describe each mesh's
+// vertices once and bind them in one call a draw, instead of four to six; one without them (an
+// OpenGL ES 2 phone) describes them before every draw.
+type VertexArrays interface {
+	// CreateVertexArray is glGenVertexArrays.
+	CreateVertexArray() VertexArray
+	// BindVertexArray is glBindVertexArray; 0 binds the context's own.
+	BindVertexArray(array VertexArray)
+	// DeleteVertexArray is glDeleteVertexArrays, for one.
+	DeleteVertexArray(array VertexArray)
 }
 
 // floatBytes views float32 values as the bytes the GPU reads, without copying. Every platform this
@@ -217,6 +246,14 @@ func floatBytes(values []float32) []byte {
 		return nil
 	}
 	return unsafe.Slice((*byte)(unsafe.Pointer(&values[0])), len(values)*4)
+}
+
+// shortIndexBytes views uint16 indices as bytes, without copying.
+func shortIndexBytes(values []uint16) []byte {
+	if len(values) == 0 {
+		return nil
+	}
+	return unsafe.Slice((*byte)(unsafe.Pointer(&values[0])), len(values)*2)
 }
 
 // indexBytes views uint32 indices as bytes, without copying.

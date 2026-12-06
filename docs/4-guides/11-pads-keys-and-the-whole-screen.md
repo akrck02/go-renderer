@@ -72,6 +72,8 @@ sideways := stickX * metresPerSecond * seconds
 fmt.Println(forward, sideways, state.PadPressed(input.PadA)) // 2 1 true
 ```
 
+This is `ExampleState_PadPressed`.
+
 `PadDown(button)` and `PadPressed(button)` work like `Down` and `Pressed`. The sticks are read with
 `Stick()` and `RightStick()`, each giving x and y from -1 to 1, **right and up positive**, and 0 at rest. A small dead zone round the middle reads
 as 0, since a stick let go never sits exactly there.
@@ -96,11 +98,12 @@ bottomButton := map[input.PadLayout]string{
 }
 state := input.NewState()
 // a browser's name for a pad; a window's backend reads the GUID instead (PadLayoutFromGUID)
-state.SetPadLayout(input.PadLayoutFromName("Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)"))
+state.Feed().SetPadLayout(input.PadLayoutFromName("Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)"))
 fmt.Println("Press", bottomButton[state.PadLayout()], "to jump") // Press ✕ to jump
 ```
 
-The backend sets the layout when a pad connects; a program only reads `state.PadLayout()`. It is
+This is `ExamplePadLayoutFromName`. The backend sets the layout when a pad connects; a program
+only reads `state.PadLayout()`. It is
 worked out from the pad's **USB vendor**, which every system gives, while pad names vary by
 driver: 054c is Sony, 057e Nintendo, anything else reads as Xbox. Only the names change: the
 Nintendo layout's "B" is still `PadA`, the bottom button.
@@ -131,7 +134,10 @@ Leaving needs no such moment, anywhere.
 | Nintendo 3DS (`nintendo3ds`) | its buttons, as keys | — | circle pad, C-stick | — | always |
 
 On the desktop, GLFW gives every known pad Xbox's order, so one program reads them all the same
-way.
+way. GLFW raises no event for a pad, so a window that draws on demand looks at a connected pad
+about 60 times a second instead of sleeping until an event. It draws only when the pad moves
+something: a button goes down or up, or a stick is off its centre. While a pad is connected, an
+idle window does not give its unused memory back to the system.
 
 ## Not yet
 

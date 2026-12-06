@@ -11,7 +11,7 @@ import (
 
 func newOnDemandSession(test *testing.T) (*viewer, *window.Application) {
 	test.Helper()
-	session := newViewer(sample.Island(), false)
+	session := newViewer(sample.Island())
 	app := newApplication(session, DefaultOptions(), "test")
 	if !app.DrawOnDemand || app.Unchanged == nil {
 		test.Fatal("a viewer with no update function draws on demand")
@@ -62,25 +62,25 @@ func TestHoldingAKeyKeepsDrawing(test *testing.T) {
 }
 
 func TestASimulationOrABenchmarkDrawsEveryFrame(test *testing.T) {
-	session := newViewer(sample.Island(), false)
+	session := newViewer(sample.Island())
 	session.update = func(*scene.Scene, *input.State, float64) {}
 	if newApplication(session, DefaultOptions(), "test").DrawOnDemand {
 		test.Error("a simulation keeps drawing")
 	}
 	options := DefaultOptions()
 	options.Measure.BenchmarkFrames = 10
-	if newApplication(newViewer(sample.Island(), false), options, "test").DrawOnDemand {
+	if newApplication(newViewer(sample.Island()), options, "test").DrawOnDemand {
 		test.Error("a benchmark keeps drawing")
 	}
 	options = DefaultOptions()
 	options.Rendering.Continuous = true
-	if newApplication(newViewer(sample.Island(), false), options, "test").DrawOnDemand {
+	if newApplication(newViewer(sample.Island()), options, "test").DrawOnDemand {
 		test.Error("-continuous keeps drawing")
 	}
 }
 
 func TestAnEditorStillDrawsOnDemand(test *testing.T) {
-	session := newViewer(sample.Island(), false)
+	session := newViewer(sample.Island())
 	session.edit = func(*scene.Scene, *input.State, float64, View) {}
 	app := newApplication(session, DefaultOptions(), "test")
 	if !app.DrawOnDemand {
@@ -94,7 +94,7 @@ func TestAnEditorStillDrawsOnDemand(test *testing.T) {
 // The editor sees the camera that drew the frame, and the middle of the window lies where that
 // camera looks.
 func TestAnEditorFindsThePointUnderThePointer(test *testing.T) {
-	session := newViewer(sample.Island(), false)
+	session := newViewer(sample.Island())
 	session.enterMap(false)
 	var seen View
 	session.edit = func(_ *scene.Scene, _ *input.State, _ float64, view View) { seen = view }
@@ -125,7 +125,7 @@ func abs32(value float32) float32 {
 // An editing program can ask for a rectangle of ground to be shown: the cameras aim at its middle,
 // the map fits it, and a frame follows.
 func TestAProgramFramesARectangleOfGround(test *testing.T) {
-	session := newViewer(sample.Island(), false)
+	session := newViewer(sample.Island())
 	asked := false
 	session.edit = func(_ *scene.Scene, _ *input.State, _ float64, view View) {
 		if !asked {
@@ -148,7 +148,7 @@ func TestAProgramFramesARectangleOfGround(test *testing.T) {
 
 // A program can zoom the cameras, as a zoom button does, and read how much the map shows.
 func TestAProgramZoomsTheCameras(test *testing.T) {
-	session := newViewer(sample.Island(), false)
+	session := newViewer(sample.Island())
 	var shown float64
 	steps := 0
 	session.edit = func(_ *scene.Scene, _ *input.State, _ float64, view View) {

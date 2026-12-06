@@ -5,6 +5,7 @@ import (
 	"image/draw"
 
 	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/internal/fitting"
 	scaling "golang.org/x/image/draw"
 )
 
@@ -21,11 +22,12 @@ import (
 type Pictures struct {
 	Image *image.NRGBA
 
-	entries                     map[uint64]*pictureEntry
-	cursorX, cursorY, rowHeight int
-	frame                       int
-	whole                       bool              // the whole image is to be uploaded
-	changed                     []image.Rectangle // areas to upload, when not the whole image
+	entries map[uint64]*pictureEntry
+	shelves shelves
+	frame   int
+	whole   bool              // the whole image is to be uploaded
+	changed []image.Rectangle // areas to upload, when not the whole image
+	full    bool              // a picture found no room even in an emptied image: it is not drawn
 }
 
 // pictureEntry is where a picture is, and which of its versions is there.
@@ -48,7 +50,9 @@ const (
 
 // NewPictures returns an empty picture atlas, with no image yet.
 func NewPictures() *Pictures {
-	return &Pictures{entries: map[uint64]*pictureEntry{}}
+	pictures := &Pictures{entries: map[uint64]*pictureEntry{}, shelves: shelves{margin: pictureBorder}}
+	pictures.shelves.limit(initialPicturesSize, maximumPicturesSize, maximumPicturesSize)
+	return pictures
 }
 
 // Size returns the side of the square image, in pixels: 0 before the first picture.
@@ -92,8 +96,8 @@ func (pictures *Pictures) keep(picture *draw2d.Image) bool {
 		}
 		return true
 	}
-	width, height := keptSize(picture)
-	bounds, placed := pictures.place(width, height)
+	width, height := keptSize(picture, pictures.longestPicture())
+	bounds, placed := pictures.shelves.place(width, height, pictures.resize)
 	if !placed {
 		return false
 	}
@@ -105,65 +109,48 @@ func (pictures *Pictures) keep(picture *draw2d.Image) bool {
 // emptyFor starts the image again with only the pictures of this frame.
 func (pictures *Pictures) emptyFor(frame []*draw2d.Image) {
 	clear(pictures.entries)
-	pictures.cursorX, pictures.cursorY, pictures.rowHeight = 0, 0, 0
+	pictures.shelves.empty()
 	pictures.whole, pictures.changed = true, pictures.changed[:0]
 	for _, picture := range frame {
 		if _, found := pictures.entries[picture.ID()]; !found {
-			pictures.keep(picture) // what does not fit even now is not drawn
+			pictures.full = pictures.full || !pictures.keep(picture) // what does not fit even now is not drawn
 		}
 	}
 }
 
-// keptSize is the size a picture has in the atlas: its own, or scaled down to the longest side.
-func keptSize(picture *draw2d.Image) (width, height int) {
+// keptSize is the size a picture has in the atlas: its own, or scaled down to longestSide.
+func keptSize(picture *draw2d.Image, longestSide int) (width, height int) {
 	width, height = picture.Size()
-	if longest := max(width, height); longest > maximumPictureSide {
-		width, height = max(width*maximumPictureSide/longest, 1), max(height*maximumPictureSide/longest, 1)
-	}
-	return width, height
+	return fitting.FittedSize(width, height, longestSide)
 }
 
-// place finds room for a picture and its border (rows of pictures, left to right), growing the
-// image when needed.
-func (pictures *Pictures) place(width, height int) (image.Rectangle, bool) {
-	outerWidth, outerHeight := width+2*pictureBorder, height+2*pictureBorder
-	for !pictures.fits(outerWidth, outerHeight) {
-		if !pictures.grow() {
-			return image.Rectangle{}, false
-		}
-	}
-	if pictures.cursorX+outerWidth > pictures.Size() {
-		pictures.cursorX, pictures.cursorY, pictures.rowHeight = 0, pictures.cursorY+pictures.rowHeight, 0
-	}
-	origin := image.Pt(pictures.cursorX+pictureBorder, pictures.cursorY+pictureBorder)
-	pictures.cursorX += outerWidth
-	pictures.rowHeight = max(pictures.rowHeight, outerHeight)
-	return image.Rectangle{Min: origin, Max: origin.Add(image.Pt(width, height))}, true
+// longestPicture is the longest side a picture keeps: maximumPictureSide, or less when the image
+// itself may not be that large, so that a picture with its border always fits alone.
+func (pictures *Pictures) longestPicture() int {
+	return max(min(maximumPictureSide, pictures.shelves.largestSide-2*pictureBorder), 1)
 }
 
-func (pictures *Pictures) fits(width, height int) bool {
-	size := pictures.Size()
-	if width > size {
-		return false
+// limitSide keeps the image within largest pixels a side, for a device whose textures are no
+// larger. An image already larger is forgotten: the next frame makes it again, at most that side.
+func (pictures *Pictures) limitSide(largest int) {
+	pictures.shelves.limit(initialPicturesSize, maximumPicturesSize, largest)
+	if pictures.Size() <= pictures.shelves.largestSide {
+		return
 	}
-	if pictures.cursorX+width <= size {
-		return pictures.cursorY+height <= size
-	}
-	return pictures.cursorY+pictures.rowHeight+height <= size
+	pictures.Image = nil
+	pictures.shelves.side = 0
+	pictures.shelves.empty()
+	clear(pictures.entries)
+	pictures.whole, pictures.changed = true, pictures.changed[:0]
 }
 
-// grow makes the image, or doubles it, keeping every picture where it was.
-func (pictures *Pictures) grow() bool {
-	size := max(pictures.Size()*2, initialPicturesSize)
-	if size > maximumPicturesSize {
-		return false
-	}
-	larger := image.NewNRGBA(image.Rect(0, 0, size, size))
+// resize makes the image side pixels wide, or makes it, keeping every picture where it was.
+func (pictures *Pictures) resize(side int) {
+	larger := image.NewNRGBA(image.Rect(0, 0, side, side))
 	if pictures.Image != nil {
 		draw.Draw(larger, pictures.Image.Rect, pictures.Image, image.Point{}, draw.Src)
 	}
 	pictures.Image, pictures.whole = larger, true
-	return true
 }
 
 // copyInto copies a picture's pixels into its place, scaled to it, and repeats its edge pixels in

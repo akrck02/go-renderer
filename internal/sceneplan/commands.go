@@ -1,7 +1,7 @@
 package sceneplan
 
 import (
-	"math"
+	"cmp"
 	"slices"
 
 	"github.com/akrck02/go-renderer/camera"
@@ -31,10 +31,9 @@ type CameraMatrices struct {
 }
 
 // ComputeCameraMatrices returns the camera's matrices for a framebuffer of this size.
-func ComputeCameraMatrices(camera camera.Lens, width, height int) CameraMatrices {
-	aspect := float64(width) / math.Max(float64(height), 1)
-	projection := camera.ProjectionMatrix(aspect)
-	view := graphics.LookAt(camera.Position, camera.Target, camera.Up)
+func ComputeCameraMatrices(lens camera.Lens, width, height int) CameraMatrices {
+	projection := lens.ProjectionMatrix(camera.Aspect(width, height))
+	view := lens.ViewMatrix()
 	return CameraMatrices{Projection: projection, View: view, ViewProjection: projection.Multiply(view)}
 }
 
@@ -82,9 +81,14 @@ func BaseColorOf(material *scene.Material) graphics.Vector {
 	return graphics.Vector{color[0] * gain, color[1] * gain, color[2] * gain, color[3]}
 }
 
+// defaultMaterial is what a mesh without a material (a glTF file may have none) is drawn with:
+// white and opaque. It is one for every such mesh, so a frame allocates nothing for them; nothing
+// writes to it.
+var defaultMaterial = &scene.Material{BaseColor: graphics.Vector{1, 1, 1, 1}}
+
 func materialOrDefault(material *scene.Material) *scene.Material {
 	if material == nil {
-		return &scene.Material{BaseColor: graphics.Vector{1, 1, 1, 1}}
+		return defaultMaterial
 	}
 	return material
 }
@@ -97,6 +101,7 @@ func squaredHorizontalDistance(first, second graphics.Vector) float32 {
 // collectCommands lists every node with a mesh, and the sea and its floor when there is water,
 // in the planner's own list: it holds until the next call.
 func (planner *Planner) collectCommands(world *scene.Scene, camera camera.Lens) []Command {
+	previousLength := len(planner.commands)
 	planner.commands, planner.walkCamera = planner.commands[:0], camera
 	if planner.collectOne == nil {
 		planner.collectOne = planner.collectNode
@@ -106,7 +111,16 @@ func (planner *Planner) collectCommands(world *scene.Scene, camera camera.Lens) 
 		planner.commands = append(planner.commands, planner.waterFloorCommand(world.Environment.Water, camera))
 		planner.commands = append(planner.commands, planner.waterCommand(world.Environment.Water, camera))
 	}
+	clearTail(planner.commands, previousLength)
 	return planner.commands
+}
+
+// clearTail zeroes what a reused list held past its new length, up to the length it had before:
+// cut to [:0], its backing array would keep the last frames' nodes, and their meshes, alive.
+func clearTail[Element any](list []Element, previousLength int) {
+	if previousLength > len(list) {
+		clear(list[len(list):previousLength])
+	}
 }
 
 // collectNode adds a node's command, when it has a mesh.
@@ -124,11 +138,16 @@ func (planner *Planner) collectNode(node *scene.Node, transform graphics.Matrix)
 
 // sortOpaqueBeforeTransparent draws opaque commands first, grouped by texture so each texture is
 // bound once (untextured ones first, each group in the order it came), and transparent ones
-// last, farthest first, so blending composes correctly.
+// last, farthest first, so blending composes correctly. A transparent command whose distance is
+// not a number (a node moved by a NaN) is drawn after all the others, rather than compared equal
+// to each, which would let the sort leave a near pane before a far one.
 func sortOpaqueBeforeTransparent(commands []Command) {
 	slices.SortStableFunc(commands, compareForDrawing) // no reflection, no closure: no garbage
 }
 
+// compareForDrawing orders two commands as sortOpaqueBeforeTransparent draws them. It is a strict
+// weak order, as a sort needs: cmp.Compare places a NaN distance below every number, so farthest
+// first puts it last.
 func compareForDrawing(first, second Command) int {
 	switch {
 	case first.Transparent != second.Transparent:
@@ -138,12 +157,8 @@ func compareForDrawing(first, second Command) int {
 		return -1
 	case !first.Transparent:
 		return compareTextures(first.textureOrder, second.textureOrder)
-	case first.SquaredCameraDistance > second.SquaredCameraDistance:
-		return -1
-	case first.SquaredCameraDistance < second.SquaredCameraDistance:
-		return 1
 	}
-	return 0
+	return cmp.Compare(second.SquaredCameraDistance, first.SquaredCameraDistance) // farthest first
 }
 
 func compareTextures(first, second uint64) int {
@@ -173,10 +188,11 @@ var defaultDeepWater = graphics.Vector{0.05, 0.22, 0.28, 0.85}
 const waterFloorDarkening = 0.6
 
 // waterCommand returns a large water plane that follows the camera horizontally. Its node is made
-// once and kept, so a frame allocates nothing for it.
+// again only when the sea's size changes, so a frame of the same sea allocates nothing for it.
 func (planner *Planner) waterCommand(water *scene.Water, camera camera.Lens) Command {
-	if planner.waterPlane == nil {
+	if planner.waterPlane == nil || planner.waterPlaneSize != water.Size {
 		planner.waterPlane = &scene.Node{Name: "water", Mesh: newWaterGrid(water.Size, planner.WaterGridDivisions)}
+		planner.waterPlaneSize = water.Size
 	}
 	mesh := planner.waterPlane.Mesh
 	deepColor := water.Deep
@@ -189,12 +205,14 @@ func (planner *Planner) waterCommand(water *scene.Water, camera camera.Lens) Com
 }
 
 // waterFloorCommand returns an opaque dark floor under the water, so that nothing behind the
-// scene shows through the translucent surface where the geometry ends.
+// scene shows through the translucent surface where the geometry ends. Like the surface, it is
+// made again only when the sea's size changes.
 func (planner *Planner) waterFloorCommand(water *scene.Water, camera camera.Lens) Command {
-	if planner.waterFloor == nil {
+	if planner.waterFloor == nil || planner.waterFloorSize != water.Size {
 		mesh := newWaterPlane(water.Size)
 		mesh.Material = &scene.Material{Name: "water floor", Kind: scene.UnlitKind, DoubleSided: true}
 		planner.waterFloor = &scene.Node{Name: "water floor", Mesh: mesh}
+		planner.waterFloorSize = water.Size
 	}
 	material := planner.waterFloor.Mesh.Material
 	deep := water.Deep
@@ -218,7 +236,11 @@ func newWaterGrid(size float32, divisions int) *scene.Mesh {
 	}
 	half := size / 2
 	vertices := divisions + 1
+	// made at their size at once: grown by append, the slices of a grid this size were most of
+	// planning a scene's first frame
 	mesh := &scene.Mesh{Name: "water",
+		Positions: make([]float32, 0, 3*vertices*vertices), Normals: make([]float32, 0, 3*vertices*vertices),
+		Indices:  make([]uint32, 0, 6*divisions*divisions),
 		Material: &scene.Material{Name: "water", Kind: scene.WaterKind, Transparent: true, DoubleSided: true}}
 	for row := 0; row < vertices; row++ {
 		for column := 0; column < vertices; column++ {

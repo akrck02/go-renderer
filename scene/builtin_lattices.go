@@ -22,7 +22,7 @@ func wrap(index, count int) int { return ((index % count) + count) % count }
 func periodicNoise(u, v float64, columns, rows, seed int) float64 {
 	x, y := u*float64(columns), v*float64(rows)
 	column, row := int(math.Floor(x)), int(math.Floor(y))
-	easedX, easedY := easedStep(0, 1, x-math.Floor(x)), easedStep(0, 1, y-math.Floor(y))
+	easedX, easedY := smoothStep(0, 1, x-math.Floor(x)), smoothStep(0, 1, y-math.Floor(y))
 	corner := func(offsetColumn, offsetRow int) float64 {
 		return hashOf(wrap(column+offsetColumn, columns), wrap(row+offsetRow, rows), seed)
 	}
@@ -47,7 +47,9 @@ func nearestCells(u, v float64, columns, rows int, jitter float64, offset bool, 
 			wrappedColumn, wrappedRow := wrap(column, columns), wrap(row, rows)
 			centreX := float64(column) + shift + 0.5 + jitter*(hashOf(wrappedColumn, wrappedRow, seed)-0.5)
 			centreY := float64(row) + 0.5 + jitter*(hashOf(wrappedColumn, wrappedRow, seed+1)-0.5)
-			distance := math.Hypot(x-centreX, y-centreY)
+			// not math.Hypot, which WebAssembly works out slowly; at these distances, from 0 to
+			// 3 cells, the two give the same pixels (TestTheBuiltInTexturesPaintTheSamePixels)
+			distance := math.Sqrt((x-centreX)*(x-centreX) + (y-centreY)*(y-centreY))
 			found = found.with(distance, hashOf(wrappedColumn, wrappedRow, seed+2))
 		}
 	}
@@ -73,17 +75,14 @@ func lineDistance(coordinate float64, count int) float64 {
 	return min(inside, spacing-inside)
 }
 
+// fractionOf is what a number at or above 0 holds past its whole part. It equals math.Mod(value, 1)
+// exactly, as both subtractions are exact in floating point, but without the loop math.Mod runs
+// in WebAssembly, where it took a sixth of the time to paint the built-in textures.
+func fractionOf(value float64) float64 { return value - math.Floor(value) }
+
 // edgeFade is 0 at both ends of a cell (0 and 1) and 1 once width away from them: a joint.
 func edgeFade(inside, width float64) float64 {
-	return easedStep(0, width, inside) * easedStep(1, 1-width, inside)
-}
-
-// easedStep goes smoothly from 0 at low to 1 at high.
-func easedStep(low, high, value float64) float64 {
-	share := clampToUnit((value - low) / (high - low))
-	return share * share * (3 - 2*share)
+	return smoothStep(0, width, inside) * smoothStep(1, 1-width, inside)
 }
 
 func mix(from, to, share float64) float64 { return from + (to-from)*share }
-
-func clampToUnit(value float64) float64 { return math.Max(0, math.Min(1, value)) }

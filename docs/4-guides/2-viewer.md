@@ -46,11 +46,13 @@ the window's size. `View.PointOnPlane(x, y, height)` and `View.PointOnGround(x, 
 the window (the pointer, `input.State.CursorX` and `CursorY`) into a point of the scene: on a flat
 floor, or on the walkable ground with its relief. The viewer keeps drawing on demand; a program
 that claims the mouse (`input.State.ClaimMouse`, as Go UI does over its panels) keeps it from the
-camera for that step. `camera.RayThrough` is the ray behind both, for any camera.
+camera for that step. `camera.RayThrough` is the ray behind both, for any camera. A drag that
+turns the camera also ends with a release, so act on `input.State.Clicked`, which is true only
+when the button came up near where it went down, not on `ButtonReleased`:
 
 ```go
 viewer.Edit(world, options, "Editor", func(world *scene.Scene, state *input.State, step float64, view viewer.View) {
-	if point, onGround := view.PointOnGround(state.CursorX, state.CursorY); onGround && state.ButtonReleased(input.MouseLeft) {
+	if point, onGround := view.PointOnGround(state.CursorX, state.CursorY); onGround && state.Clicked(input.MouseLeft) {
 		placeSomething(world, point)
 	}
 })
@@ -69,12 +71,15 @@ viewer.Edit(world, options, "Editor", func(world *scene.Scene, state *input.Stat
 
 ## Walking (`Tab` switches)
 
+The walk starts where the orbit looks, facing the same way; `Tab` back (or `M` for the map) looks
+at where the walker stands, the way it faced.
+
 | Control | Action |
 |---|---|
 | `W` `A` `S` `D` | Move forward, left, back, right |
 | `↑` `↓` | Move forward or back |
 | `←` `→` | Turn |
-| Drag with any mouse button | Look around |
+| Drag with the left or right button | Look around |
 | `Shift` | Run |
 | `[` `]` | Walk slower or faster (×1.5 per press) |
 
@@ -95,10 +100,10 @@ lifted while a map is shown.
 
 | Control | Action |
 |---|---|
-| Drag with any mouse button | Move the map (the ground follows the cursor) |
+| Drag with the left or right button | Move the map (the ground follows the cursor) |
 | `←` `→` `↑` `↓` | Move the map |
 | Scroll, `+` `-` | Zoom |
-| `Q` `E` | Turn a quarter (the top view starts with north up) |
+| `Q` `E` | Turn a quarter (north is up until you turn it; the map keeps its turn when you leave and come back) |
 | `Tab` | Leave the map and walk |
 
 ## Sun, sky and scene (all modes)
@@ -108,7 +113,7 @@ lifted while a map is shown.
 | `J` `L` | Turn the sun |
 | `I` `K` | Raise or lower the sun (below the horizon it is night) |
 | `N` | Jump between day and night |
-| `Z` `X` | Less or more vertical exaggeration (orbit only) |
+| `Z` `X` | Less or more vertical exaggeration, from 1 to 8 (not while walking); a scale the program set outside that range stays until a key moves it back in |
 | `F` | Fog (toggle) |
 | `O` | Shadows (toggle) |
 
@@ -128,23 +133,36 @@ lifted while a map is shown.
 | `-map` | Start with the map seen from above (`-zoom` and `-look-at` work too) |
 | `-isometric` | Start with the isometric map |
 | `-night` | Start at night |
-| `-sun-elevation D` / `-sun-azimuth D` | Place the sun (degrees; negative elevation is below the horizon; azimuth clockwise from north) |
-| `-zoom F` | Initial orbit distance as a fraction of the default (0.1 = ten times closer) |
+| `-sun-elevation D` | Place the sun this many degrees above the horizon (negative is below it: night) |
+| `-sun-azimuth D` | Place the sun this many degrees clockwise from north |
+| `-zoom F` | Initial orbit distance as a fraction of the default (0.1 = ten times closer; 0 or less keeps the default) |
 | `-look-at x,z` | Start centred on this point, in scene units; with `-walk`, start walking there |
 | `-heading D` | With `-walk`, start facing this way: degrees clockwise from north (−z) |
 | `-pitch D` | With `-walk`, start looking up this many degrees (negative = down) |
 | `-eye-height H` | With `-walk`, eye height in scene units (0 = a share of the scene size) |
 | `-walk-speed S` | Walking speed in scene units per second (0 = a share of the scene size); `[` `]` then change it within a range around it, so a small scene in large units (a plant in kilometres) walks at a person's pace |
 | `-no-shadows` | Start without sun shadows |
-| `-width` / `-height` | Window size |
+| `-width W` | Window width, in pixels, from 1 to 2,147,483,647 (what GLFW takes) |
+| `-height H` | Window height, in pixels, from 1 to 2,147,483,647 |
 | `-capture frame.png` | Render one frame to a PNG with a hidden window, and exit (the [overlay](3-overlay.md) included) |
-| `-benchmark N` | Measure N frames, print CPU and GPU times per pass, draw calls and triangles, and exit |
+| `-benchmark N` | Measure N frames (N above 0), print CPU and GPU times per pass, draw calls and triangles, and exit |
 | `-no-vsync` | Do not wait for the display; the window title shows the real frames per second |
-| `-cpu-profile file` | Write a CPU profile of the session for `go tool pprof` |
+| `-cpu-profile file` | Write a CPU profile of the session for `go tool pprof`; Ctrl-C ends the session with 130, SIGTERM with 143, and both still write it |
 | `-continuous` | Draw every frame, so the water, clouds and plants in the wind keep moving while nothing else happens |
 | `-backend B` | What draws: `automatic` (Metal on macOS, OpenGL elsewhere), `metal` or `opengl` |
-| `-sample island` / `-sample night` | Open the built-in sample island (package `scene/sample`) instead of a file |
+| `-sample S` | Open a built-in scene instead of a file: `island` (package `scene/sample`) or `night`, the island at night |
 | `-time S` | Draw every frame as if S seconds had passed: water and clouds stand still, so captures can be compared |
+
+`go run ./cmd/visor -h` lists the options and exits with 0. The visor exits with 2 when the scene
+could not be opened (an unknown option, a width, height or benchmark of 0 or less, a `-look-at`
+that is not `x,z`, a number flag that is not finite (`NaN`, `Inf`), an unknown `-backend`, no file or sample named, an unknown sample, a file that
+fails to load) and with 1 when the session itself, or its CPU profile, fails. Each failure but a
+missing scene, which prints only the usage, is printed with its code (`visor.invalid-flag`,
+`visor.unknown-sample`, `visor.profile-not-started`, `viewer.invalid-point`, `viewer.not-finite`,
+`viewer.unknown-backend`, `loaders.…`), to search for. A refused flag
+names its own code after the visor's (`visor.invalid-flag: invalid value "0" for flag -width:
+viewer.not-positive: "0"`): Go's flag package keeps only an error's words, so a program that
+registers the viewer's flags gets that code as text, not as an error it can check.
 
 Other programs reuse these options: `viewer.Options.RegisterFlags` adds them to any flag set, as
 Go Simulator's live simulator does.

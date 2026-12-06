@@ -19,12 +19,8 @@ func RayThrough(view Lens, width, height int, x, y float64) (Ray, bool) {
 	if width <= 0 || height <= 0 {
 		return Ray{}, false
 	}
-	up := view.Up
-	if up == (graphics.Vector{}) {
-		up = graphics.Vector{0, 1, 0, 0}
-	}
-	projection := view.ProjectionMatrix(float64(width) / float64(height))
-	viewProjection := projection.Multiply(graphics.LookAt(view.Position, view.Target, up))
+	projection := view.ProjectionMatrix(Aspect(width, height))
+	viewProjection := projection.Multiply(view.ViewMatrix())
 	inverse, invertible := viewProjection.Inverse()
 	if !invertible {
 		return Ray{}, false
@@ -114,8 +110,7 @@ func (ray Ray) slab(lowest, highest float32) (start, end float32, crosses bool) 
 	}
 	first := (highest - ray.Origin[1]) / ray.Direction[1]
 	second := (lowest - ray.Origin[1]) / ray.Direction[1]
-	start, end = float32(math.Min(float64(first), float64(second))), float32(math.Max(float64(first), float64(second)))
-	start = float32(math.Max(float64(start), 0))
+	start, end = max(min(first, second), 0), max(first, second)
 	return start, end, end > start
 }
 

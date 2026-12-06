@@ -194,7 +194,7 @@ func (renderer *FlatRenderer) light(surface Surface, painted *paintedList, index
 	lighting := painted.lightings[index]
 	pass := &renderer.lights
 	// y grows upwards here: a texture drawn into keeps its rows bottom first, as the tiling does
-	SetMatrix(renderer.projection, Orthographic(0, lightCanvasWidth, 0, lightCanvasHeight, 0, 1))
+	SetMatrix(renderer.projection, orthographic(0, lightCanvasWidth, 0, lightCanvasHeight, 0, 1))
 	C.describeLights(painted.lightVertices.data)
 	canvas := (*C.u16)(indicesFrom(painted.lightCount))
 	C.beginLights(pass.target, C.u32(ambientColour(lighting.Ambient)), canvas, pass.discs, renderer.pictures)

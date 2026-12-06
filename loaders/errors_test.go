@@ -64,3 +64,13 @@ func TestASkyImageThatIsNotAPictureIsImageNotDecoded(test *testing.T) {
 		test.Fatalf("a missing image: %v, not %s", err, FileNotRead.Name())
 	}
 }
+
+// A file requiring an extension the loader does not read is refused with its own code, which
+// names the extension, so a program can tell it apart from a broken file.
+func TestAFileRequiringAnUnreadExtensionIsExtensionRequired(test *testing.T) {
+	document, data := maskedTriangle()
+	document["extensionsRequired"] = []string{"KHR_mesh_quantization", "KHR_draco_mesh_compression"}
+	if _, err := LoadScene(writeGLB(test, document, data)); !errors.Is(err, ExtensionRequired) {
+		test.Errorf("%v, not %s", err, ExtensionRequired.Name())
+	}
+}

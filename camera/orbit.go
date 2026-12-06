@@ -8,7 +8,7 @@ import (
 )
 
 // Orbit rotates around a target: left drag rotates, right drag (or shift + left drag) pans,
-// scroll zooms. Arrow keys rotate and +/- zoom from the keyboard.
+// scroll zooms. From the keyboard, the left and right arrows rotate, up and down tilt and +/- zoom.
 type Orbit struct {
 	Target          graphics.Vector
 	Distance        float64
@@ -55,8 +55,7 @@ func (orbit *Orbit) Update(state *input.State, seconds float64, camera *Lens) {
 		orbit.applyStick(state, seconds)
 	}
 	orbit.clampAngleAndDistance()
-	orbit.clampTarget()
-	orbit.placeTargetOnGround()
+	orbit.Target = targetOnGround(orbit.Target, orbit.TargetLimits, orbit.Ground, orbit.VerticalScale)
 	camera.Position = orbit.cameraPositionAboveGround()
 	camera.Target = orbit.Target
 	camera.Up = graphics.Vector{0, 1, 0, 0}
@@ -66,6 +65,9 @@ func (orbit *Orbit) Update(state *input.State, seconds float64, camera *Lens) {
 // between the fingers stays between them while they spread (closer), turn (the view turns with
 // them) and move together. Call it before Update, which places the camera.
 func (orbit *Orbit) Gesture(gesture input.Gesture, windowWidth, windowHeight int) {
+	if !isFiniteGesture(gesture) {
+		return // fingers read at NaN or infinity for a frame: the camera stays where it was
+	}
 	halfWidth, halfHeight := float64(windowWidth)/2, float64(windowHeight)/2
 	// the fingers' middle before, from the window's middle, and the ground under it
 	beforeX, beforeY := gesture.CenterX-gesture.PanX-halfWidth, gesture.CenterY-gesture.PanY-halfHeight
@@ -80,7 +82,20 @@ func (orbit *Orbit) Gesture(gesture input.Gesture, windowWidth, windowHeight int
 	// the target goes where that ground is under the fingers' middle now (exact across the screen,
 	// close enough up and down, where perspective stretches the ground)
 	afterX, afterZ := orbit.groundOffset(gesture.CenterX-halfWidth, gesture.CenterY-halfHeight, windowHeight)
-	orbit.Target[0], orbit.Target[2] = float32(anchorX-afterX), float32(anchorZ-afterZ)
+	x, z := float32(anchorX-afterX), float32(anchorZ-afterZ)
+	if isFiniteOnGround(x, z) { // fingers read at 1e300 would send the target past float32's range
+		orbit.Target[0], orbit.Target[2] = x, z
+	}
+}
+
+// isFiniteGesture tells whether every part of a gesture is a number.
+func isFiniteGesture(gesture input.Gesture) bool {
+	for _, value := range []float64{gesture.Spread, gesture.Turn, gesture.PanX, gesture.PanY, gesture.CenterX, gesture.CenterY} {
+		if !isFinite(value) {
+			return false
+		}
+	}
+	return true
 }
 
 // groundOffset is where the ground is, from the target, at a point of the window given from its
@@ -97,48 +112,36 @@ func isPanning(state *input.State) bool {
 }
 
 func (orbit *Orbit) applyMouse(state *input.State) {
+	deltaX, deltaY := finitePointer(state.CursorDeltaX, state.CursorDeltaY)
 	if isPanning(state) {
-		orbit.pan(state.CursorDeltaX, state.CursorDeltaY, state.WindowHeight)
+		orbit.pan(deltaX, deltaY, state.WindowHeight)
 	} else if state.Button(input.MouseLeft) {
-		orbit.Yaw -= state.CursorDeltaX * orbit.RotationSpeed
-		orbit.Pitch += state.CursorDeltaY * orbit.RotationSpeed * 0.8
+		orbit.Yaw -= deltaX * orbit.RotationSpeed
+		orbit.Pitch += deltaY * orbit.RotationSpeed * 0.8
 	}
-	orbit.Distance *= math.Exp(-state.ScrollDelta * orbit.ZoomSpeed)
+	orbit.Distance *= math.Exp(-finiteScroll(state.ScrollDelta) * orbit.ZoomSpeed)
 }
 
 // pan moves the target on the ground plane so that the scene follows the cursor.
 func (orbit *Orbit) pan(deltaX, deltaY float64, windowHeight int) {
 	underX, underZ := orbit.groundOffset(deltaX, deltaY, windowHeight)
-	orbit.Target[0] -= float32(underX)
-	orbit.Target[2] -= float32(underZ)
+	x, z := orbit.Target[0]-float32(underX), orbit.Target[2]-float32(underZ)
+	if isFiniteOnGround(x, z) {
+		orbit.Target[0], orbit.Target[2] = x, z
+	}
 }
 
 func (orbit *Orbit) applyKeyboard(state *input.State, seconds float64) {
-	angleStep := 1.6 * seconds
-	if state.Down(input.KeyLeft) {
-		orbit.Yaw += angleStep
-	}
-	if state.Down(input.KeyRight) {
-		orbit.Yaw -= angleStep
-	}
-	if state.Down(input.KeyUp) {
-		orbit.Pitch += angleStep
-	}
-	if state.Down(input.KeyDown) {
-		orbit.Pitch -= angleStep
-	}
-	if state.Down(input.KeyPlus) {
-		orbit.Distance *= math.Exp(-2 * seconds)
-	}
-	if state.Down(input.KeyMinus) {
-		orbit.Distance *= math.Exp(2 * seconds)
-	}
+	angleStep := arrowTurnRadiansPerSecond * seconds
+	orbit.Yaw -= keyAxis(state, input.KeyLeft, input.KeyRight) * angleStep
+	orbit.Pitch += keyAxis(state, input.KeyDown, input.KeyUp) * angleStep
+	orbit.Distance *= math.Exp(keyAxis(state, input.KeyPlus, input.KeyMinus) * 2 * seconds)
 }
 
 // applyStick moves the target over the ground the way the stick leans, as a game moves its
 // player: up goes away from the camera, right to its right, half a screen's height a second at most.
 func (orbit *Orbit) applyStick(state *input.State, seconds float64) {
-	stickX, stickY := state.Stick()
+	stickX, stickY := finiteStick(state.Stick())
 	if stickX == 0 && stickY == 0 {
 		return
 	}
@@ -149,26 +152,9 @@ func (orbit *Orbit) applyStick(state *input.State, seconds float64) {
 }
 
 func (orbit *Orbit) clampAngleAndDistance() {
+	orbit.Yaw = wrapAngle(orbit.Yaw)
 	orbit.Pitch = clamp(orbit.Pitch, 0.02, 1.55)
 	orbit.Distance = clamp(orbit.Distance, orbit.MinimumDistance, orbit.MaximumDistance)
-}
-
-func (orbit *Orbit) clampTarget() {
-	limits := orbit.TargetLimits
-	if limits == [4]float32{} {
-		return
-	}
-	orbit.Target[0] = float32(clamp(float64(orbit.Target[0]), float64(limits[0]), float64(limits[1])))
-	orbit.Target[2] = float32(clamp(float64(orbit.Target[2]), float64(limits[2]), float64(limits[3])))
-}
-
-func (orbit *Orbit) placeTargetOnGround() {
-	if orbit.Ground == nil {
-		return
-	}
-	if height, found := orbit.Ground(orbit.Target[0], orbit.Target[2]); found {
-		orbit.Target[1] = float32(math.Max(0, float64(height*scaleOrOne(orbit.VerticalScale))))
-	}
 }
 
 func (orbit *Orbit) cameraPositionAboveGround() graphics.Vector {
@@ -179,11 +165,8 @@ func (orbit *Orbit) cameraPositionAboveGround() graphics.Vector {
 		orbit.Target[2] + float32(orbit.Distance*cosinePitch*math.Cos(orbit.Yaw)),
 		1,
 	}
-	if orbit.Ground == nil {
-		return position
-	}
-	if height, found := orbit.Ground(position[0], position[2]); found {
-		lowest := height*scaleOrOne(orbit.VerticalScale) + orbit.GroundClearance
+	if height, found := orbit.Ground.scaledHeight(position[0], position[2], orbit.VerticalScale); found {
+		lowest := height + orbit.GroundClearance
 		position[1] = float32(math.Max(float64(position[1]), float64(lowest)))
 	}
 	return position

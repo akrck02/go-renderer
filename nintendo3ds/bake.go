@@ -149,7 +149,7 @@ func bakeVertices(into []float32, mesh *scene.Mesh, key bakeKey) []float32 {
 		normal := worldNormal(key.normalMatrix, mesh.Normals[3*vertex:3*vertex+3], key.light.verticalScale)
 		lamps := key.lamps.lightAt(mesh.Positions[3*vertex:3*vertex+3], normal, key.light.verticalScale)
 		shaded := shade(colour, normal, weights, key.light, lamps)
-		shaded[3] = float32(math.Max(float64(colour[3]), float64(minimumAlpha(key.kind))))
+		shaded[3] = max(colour[3], minimumAlpha(key.kind))
 		offset := vertex * floatsPerBakedVertex
 		copy(baked[offset:offset+3], mesh.Positions[3*vertex:3*vertex+3])
 		baked[offset+3] = math.Float32frombits(packColour(shaded))
@@ -228,11 +228,11 @@ func (lamps *lampKey) lightAt(position []float32, normal graphics.Vector, vertic
 // drawn by the full shader instead), with the lamps' light added to the sun's.
 func shade(colour, normal, weights graphics.Vector, light lightKey, lamps graphics.Vector) graphics.Vector {
 	facingUp := normal[1]*0.5 + 0.5
-	sunlight := float32(math.Max(float64(normal.Dot(light.sunDirection)), 0))
+	sunlight := max(normal.Dot(light.sunDirection), 0)
 	var shaded graphics.Vector
 	for channel := range 3 {
 		received := light.ambientGround[channel] + light.ambientSpan[channel]*facingUp + light.sunColour[channel]*sunlight + lamps[channel]
-		lit := float32(math.Max(float64(colour[channel]*received), float64(colour[channel]*weights[3])))
+		lit := max(colour[channel]*received, colour[channel]*weights[3])
 		flat := colour[channel] * light.brightness
 		shaded[channel] = weights[0]*lit + weights[1]*flat
 	}

@@ -9,7 +9,7 @@ import (
 // drawGeometry draws a command's mesh as seen from a viewpoint: culled against it and at the
 // level of detail its apparent size calls for (sceneplan chooses). Materials must already be set.
 func (renderer *SceneRenderer) drawGeometry(program *shaderProgram, command sceneplan.Command, view sceneplan.Viewpoint, which sceneplan.Pass) {
-	program.setMatrix("model", command.World)
+	program.setModel(command.World)
 	program.setFloat("sway", command.Material.Sway)
 	program.setFloat("depthBias", command.Material.DepthBias)
 	if command.Node.Instances != nil {
@@ -20,7 +20,7 @@ func (renderer *SceneRenderer) drawGeometry(program *shaderProgram, command scen
 	if !visible {
 		return
 	}
-	buffers := uploadMesh(mesh)
+	buffers := uploadMesh(renderer.self, mesh)
 	if which == sceneplan.MainPass {
 		ensureUVs(buffers, mesh, command.Material)
 	}
@@ -38,7 +38,7 @@ func (renderer *SceneRenderer) drawVisibleInstances(program *shaderProgram, comm
 		if which == sceneplan.MainPass {
 			buffers.ensureUVs(batch.Mesh, command.Material)
 		}
-		drawInstanced(program, buffers.mesh, &instanceBuffers{vertexArray: buffers.vertexArray, instanceCount: int32(batch.Count)})
+		drawInstanced(program, buffers, batch.Count)
 		renderer.planner.Count(which, batch.Mesh, batch.Count)
 	}
 }
@@ -61,20 +61,33 @@ func (batch *instanceBatch) ensureUVs(mesh *scene.Mesh, material *scene.Material
 	batch.hasUVs = true
 }
 
-// instanceBatches keeps the planner's instance batches in OpenGL buffers.
-type instanceBatches struct{}
+// instanceBatches keeps the planner's instance batches in OpenGL buffers, in the owner's context.
+type instanceBatches struct {
+	owner contextOwner
+}
 
 // FillBatch uploads a batch's instances, making a new vertex array when the mesh version changed.
-func (instanceBatches) FillBatch(handle any, mesh *scene.Mesh, packed []float32) any {
-	buffers := uploadMesh(mesh)
+func (batches instanceBatches) FillBatch(handle any, mesh *scene.Mesh, packed []float32) any {
+	buffers := uploadMesh(batches.owner, mesh)
 	batch, _ := handle.(*instanceBatch)
-	if batch == nil || batch.mesh != buffers {
+	if batch != nil && batch.mesh != buffers {
+		batch.release()
+		batch = nil
+	}
+	if batch == nil {
 		batch = newInstanceBatch(buffers)
 	}
 	if len(packed) > 0 {
 		fillInstanceBuffer(batch.instanceBuffer, packed)
 	}
 	return batch
+}
+
+// release deletes what the batch owns, its vertex array and instance buffer; its mesh's buffers
+// stay, as other batches draw them.
+func (batch *instanceBatch) release() {
+	gl.DeleteVertexArrays(1, &batch.vertexArray)
+	gl.DeleteBuffers(1, &batch.instanceBuffer)
 }
 
 // RewriteInstances replaces some instances of a batch in place.

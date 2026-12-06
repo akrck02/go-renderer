@@ -1,6 +1,12 @@
+// Package opengl draws with OpenGL 4.1 on the desktop. Window runs a window.Application in a GLFW
+// window (its loop is windowloop's) and draws its immediate-mode shapes with Renderer, the
+// immediate.Renderer contract. SceneRenderer draws a whole scene.Scene as internal/sceneplan plans
+// it: shadows, sky, water, instances and the overlay. FlatRenderer paints only a draw2d.List, for
+// a window that is just an interface. The overlay's layout is plain Go, in the overlay package.
 package opengl
 
 import (
+	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/frameloop"
 	"github.com/akrck02/go-renderer/graphics"
@@ -99,7 +105,7 @@ func (opengl *Window) Draw(app *window.Application) error {
 	}
 
 	width, height := opengl.framebufferSize(app)
-	app.ProjectionMatrix = app.Camera.ProjectionMatrix(float64(width) / float64(height))
+	app.ProjectionMatrix = app.Camera.ProjectionMatrix(camera.Aspect(width, height))
 	app.ViewMatrix = graphics.LookAt(app.Camera.Position, app.Camera.Target, app.Camera.Up)
 	app.Renderer.SetMatrices(app.ProjectionMatrix, app.ViewMatrix, app.ModelMatrix)
 
@@ -139,7 +145,7 @@ func (opengl *Window) framebufferSize(app *window.Application) (width, height in
 	if opengl.window == nil {
 		return app.Width, app.Height
 	}
-	return opengl.window.GetFramebufferSize()
+	return windowloop.FramebufferSize(opengl.window)
 }
 
 // Wake makes a window that draws on demand draw a frame now: for a program whose data changes

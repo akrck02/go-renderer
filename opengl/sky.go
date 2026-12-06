@@ -3,11 +3,14 @@ package opengl
 import (
 	"image"
 	"image/draw"
+	"slices"
+	"weak"
 
 	"github.com/go-gl/gl/v4.1-core/gl"
 
 	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -17,8 +20,22 @@ type skyRenderer struct {
 	program              *shaderProgram
 	constellationProgram *shaderProgram
 	emptyArray           uint32
-	constellations       *constellationBuffers
+	constellations       []*constellationBuffers // those of the skies scenes show, uploaded once each
 	placeholders         placeholderTextures
+	owner                contextOwner // the renderer whose context the sky images are uploaded in
+	// uses are the day and night images each scene's last draw showed: an image's texture is
+	// deleted once no scene still alive shows it. unused is the list of images a draw stopped
+	// showing, reused.
+	uses   []skyUse
+	unused []*scene.SkyImage
+}
+
+// skyUse is the day and night images a scene's last draw showed. The scene is held weakly: a scene
+// the program let go of stops keeping its images.
+type skyUse struct {
+	world  weak.Pointer[scene.Scene]
+	sky    *scene.Sky
+	images [2]*scene.SkyImage
 }
 
 // placeholderTextures fill the image units of the sky when there is no image: some drivers check
@@ -87,8 +104,8 @@ func (renderer *skyRenderer) drawDome(environment scene.Environment, light scene
 	setClouds(program, sky.Clouds)
 	setWind(program, environment.Wind)
 	renderer.placeholders.bind(dayPanoramaUnit, nightPanoramaUnit, dayCubeUnit, nightCubeUnit)
-	bindSkyImage(program, sky.DayImage, "dayImageKind", "dayPanorama", "dayCube", dayPanoramaUnit, dayCubeUnit)
-	bindSkyImage(program, sky.NightImage, "nightImageKind", "nightPanorama", "nightCube", nightPanoramaUnit, nightCubeUnit)
+	renderer.bindSkyImage(program, sky.DayImage, "dayImageKind", "dayPanorama", "dayCube", dayPanoramaUnit, dayCubeUnit)
+	renderer.bindSkyImage(program, sky.NightImage, "nightImageKind", "nightPanorama", "nightCube", nightPanoramaUnit, nightCubeUnit)
 	gl.BindVertexArray(renderer.emptyArray)
 	gl.DrawArrays(gl.TRIANGLES, 0, 3)
 }
@@ -142,14 +159,14 @@ func setWind(program *shaderProgram, wind scene.Wind) {
 
 // bindSkyImage uploads the image once and binds it to its texture unit; kind tells the shader
 // whether it is absent (0), a panorama (1) or a cube (2).
-func bindSkyImage(program *shaderProgram, skyImage *scene.SkyImage, kindName, panoramaName, cubeName string, panoramaUnit, cubeUnit int32) {
+func (renderer *skyRenderer) bindSkyImage(program *shaderProgram, skyImage *scene.SkyImage, kindName, panoramaName, cubeName string, panoramaUnit, cubeUnit int32) {
 	program.setInteger(panoramaName, panoramaUnit)
 	program.setInteger(cubeName, cubeUnit)
 	if skyImage == nil {
 		program.setInteger(kindName, 0)
 		return
 	}
-	texture := uploadSkyImage(skyImage)
+	texture := uploadSkyImage(renderer.owner, skyImage)
 	if skyImage.IsCube() {
 		gl.ActiveTexture(gl.TEXTURE0 + uint32(cubeUnit))
 		gl.BindTexture(gl.TEXTURE_CUBE_MAP, texture)
@@ -181,8 +198,10 @@ func (placeholders placeholderTextures) bind(dayPanorama, nightPanorama, dayCube
 	gl.ActiveTexture(gl.TEXTURE0)
 }
 
-func uploadSkyImage(skyImage *scene.SkyImage) uint32 {
-	if texture, uploaded := skyImage.GPU.(uint32); uploaded {
+// uploadSkyImage gives the image's texture in the owner's context, uploading it the first time.
+func uploadSkyImage(owner contextOwner, skyImage *scene.SkyImage) uint32 {
+	contexts := handles.In[SceneRenderer, uint32](&skyImage.GPU)
+	if texture, _, uploaded := contexts.Of(owner); uploaded {
 		return texture
 	}
 	var texture uint32
@@ -191,8 +210,75 @@ func uploadSkyImage(skyImage *scene.SkyImage) uint32 {
 	} else {
 		texture = uploadPanoramaTexture(skyImage.Equirectangular)
 	}
-	skyImage.GPU = texture
+	contexts.Set(owner, texture, 0) // a sky image never changes
 	return texture
+}
+
+// keepImagesShownBy records the sky and its images the scene was just drawn with, and deletes, in
+// this renderer's context, the constellations of skies no scene shows any more
+// (deleteUnshownConstellations) and the textures of the images no scene shows any more: those its last draw
+// showed and this one does not, and those of scenes the program let go of. A sky image is kept
+// by the scene, not by the renderer, so a texture left with a replaced image would stay on the GPU
+// for as long as the renderer lives. Counting per scene keeps the images of several scenes drawn
+// into one frame (DrawIn), each with its own sky, where keeping only the last draw's deleted
+// and uploaded them all again in every frame. The image forgets its texture too, so drawn again
+// it is uploaded again.
+func (renderer *skyRenderer) keepImagesShownBy(world *scene.Scene) {
+	sky := world.Environment.EffectiveSky()
+	shown := [2]*scene.SkyImage{sky.DayImage, sky.NightImage}
+	renderer.forgetCollectedScenes()
+	key := weak.Make(world)
+	index := slices.IndexFunc(renderer.uses, func(use skyUse) bool { return use.world == key })
+	if index < 0 {
+		renderer.uses = append(renderer.uses, skyUse{world: key, sky: sky, images: shown})
+	} else {
+		renderer.unused = append(renderer.unused, renderer.uses[index].images[:]...)
+		renderer.uses[index].sky, renderer.uses[index].images = sky, shown
+	}
+	renderer.deleteUnshownConstellations()
+	for _, image := range renderer.unused {
+		if image != nil && !renderer.shown(image) {
+			forgetSkyImage(renderer.owner, image)
+		}
+	}
+	clear(renderer.unused) // the list is reused: its images must not stay reachable from it
+	renderer.unused = renderer.unused[:0]
+}
+
+// forgetCollectedScenes drops the uses of scenes the program let go of, adding their images to
+// the unused ones.
+func (renderer *skyRenderer) forgetCollectedScenes() {
+	kept := renderer.uses[:0]
+	for _, use := range renderer.uses {
+		if use.world.Value() == nil {
+			renderer.unused = append(renderer.unused, use.images[:]...)
+			continue
+		}
+		kept = append(kept, use)
+	}
+	clear(renderer.uses[len(kept):]) // the dropped uses' images may be collected
+	renderer.uses = kept
+}
+
+// shown tells whether a scene's last draw showed the image.
+func (renderer *skyRenderer) shown(image *scene.SkyImage) bool {
+	for _, use := range renderer.uses {
+		if use.images[0] == image || use.images[1] == image {
+			return true
+		}
+	}
+	return false
+}
+
+// forgetSkyImage deletes the image's texture in the owner's context and drops it from the image.
+func forgetSkyImage(owner contextOwner, skyImage *scene.SkyImage) {
+	contexts := handles.In[SceneRenderer, uint32](&skyImage.GPU)
+	texture, _, uploaded := contexts.Of(owner)
+	if !uploaded {
+		return
+	}
+	gl.DeleteTextures(1, &texture)
+	*contexts = slices.DeleteFunc(*contexts, func(entry handles.Entry[SceneRenderer, uint32]) bool { return entry.Owner == owner })
 }
 
 func uploadPanoramaTexture(panorama image.Image) uint32 {
@@ -225,12 +311,13 @@ func uploadCubeTexture(faces [6]image.Image) uint32 {
 	return texture
 }
 
-// uploadImage sends an image as sRGB, so the shader samples linear colors.
+// uploadImage sends an image as its colours are; the sky's shader turns them into linear light by
+// the power 2.2, as for every picture (pictureColor in the scene's shader).
 func uploadImage(target uint32, source image.Image) {
 	pixels := toRGBA(source)
 	size := pixels.Bounds().Size()
 	gl.PixelStorei(gl.UNPACK_ALIGNMENT, 1)
-	gl.TexImage2D(target, 0, gl.SRGB8_ALPHA8, int32(size.X), int32(size.Y), 0, gl.RGBA, gl.UNSIGNED_BYTE, gl.Ptr(pixels.Pix))
+	gl.TexImage2D(target, 0, gl.RGBA8, int32(size.X), int32(size.Y), 0, gl.RGBA, gl.UNSIGNED_BYTE, gl.Ptr(pixels.Pix))
 }
 
 func toRGBA(source image.Image) *image.RGBA {
@@ -281,10 +368,14 @@ func drawConstellationStars(program *shaderProgram, buffers *constellationBuffer
 	gl.DrawArrays(gl.POINTS, 0, buffers.pointCount)
 }
 
-// constellationBuffersFor uploads the constellations of a sky the first time it is drawn.
+// constellationBuffersFor uploads the constellations of a sky the first time it is drawn, and
+// finds them after: each sky keeps its own, so scenes under different skies drawn into one frame
+// do not upload theirs again at every draw.
 func (renderer *skyRenderer) constellationBuffersFor(sky *scene.Sky) *constellationBuffers {
-	if renderer.constellations != nil && renderer.constellations.sky == sky {
-		return renderer.constellations
+	for _, buffers := range renderer.constellations {
+		if buffers.sky == sky {
+			return buffers
+		}
 	}
 	vertices, pointCount, lineRanges := sceneplan.ConstellationVertices(sky.Constellations)
 	buffers := &constellationBuffers{sky: sky, pointCount: pointCount, lineRanges: lineRanges}
@@ -296,6 +387,33 @@ func (renderer *skyRenderer) constellationBuffersFor(sky *scene.Sky) *constellat
 	gl.EnableVertexAttribArray(0)
 	gl.VertexAttribPointerWithOffset(0, 3, gl.FLOAT, false, 3*bytesPerFloat, 0)
 	gl.BindVertexArray(0)
-	renderer.constellations = buffers
+	renderer.constellations = append(renderer.constellations, buffers)
 	return buffers
+}
+
+// deleteUnshownConstellations deletes the buffers of the constellations of skies no scene's last
+// draw showed: a sky replaced, or the scene let go of. Kept, they stayed on the GPU for as long
+// as the renderer lived, a pair of buffers for every sky a program ever drew.
+func (renderer *skyRenderer) deleteUnshownConstellations() {
+	kept := renderer.constellations[:0]
+	for _, buffers := range renderer.constellations {
+		if renderer.showsSky(buffers.sky) {
+			kept = append(kept, buffers)
+			continue
+		}
+		gl.DeleteBuffers(1, &buffers.vertexBuffer)
+		gl.DeleteVertexArrays(1, &buffers.vertexArray)
+	}
+	clear(renderer.constellations[len(kept):]) // the deleted skies may be collected
+	renderer.constellations = kept
+}
+
+// showsSky tells whether a scene's last draw showed the sky.
+func (renderer *skyRenderer) showsSky(sky *scene.Sky) bool {
+	for _, use := range renderer.uses {
+		if use.sky == sky {
+			return true
+		}
+	}
+	return false
 }

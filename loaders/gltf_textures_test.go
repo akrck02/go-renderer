@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,7 +15,7 @@ import (
 )
 
 // twoPixelPNG is a PNG of two pixels, red then blue.
-func twoPixelPNG(test *testing.T) []byte {
+func twoPixelPNG(test testing.TB) []byte {
 	test.Helper()
 	picture := image.NewNRGBA(image.Rect(0, 0, 2, 1))
 	picture.SetNRGBA(0, 0, color.NRGBA{255, 0, 0, 255})
@@ -114,5 +115,60 @@ func TestATexturesPictureIsReadBesideTheFile(test *testing.T) {
 	content, _ := os.ReadFile(path)
 	if _, err := ReadScene(bytes.NewReader(content)); err == nil {
 		test.Error("ReadScene read a picture beside a file it has no folder for")
+	}
+}
+
+// Two textures may name one image with different samplers (the same bark, sharp up close and
+// smooth far away). The image is decoded once and both textures share its picture: the scene holds
+// one copy of its pixels, under one ID. (A renderer may still upload it once for each sampling.)
+func TestTwoTexturesOfOneImageShareItsPicture(test *testing.T) {
+	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
+	uvs := littleEndianFloats(0, 0, 1, 0, 0, 1)
+	picture := twoPixelPNG(test)
+	document := texturedTriangle(uvs, positions, map[string]any{"bufferView": 2, "mimeType": "image/png"})
+	document["textures"] = []any{map[string]any{"source": 0, "sampler": 0}, map[string]any{"source": 0}}
+	smooth := map[string]any{"pbrMetallicRoughness": map[string]any{"baseColorTexture": map[string]any{"index": 1}}}
+	document["materials"].([]any)[1] = smooth
+	document["bufferViews"].([]any)[2].(map[string]any)["byteLength"] = len(picture)
+	binaryData := append(append(append([]byte{}, positions...), uvs...), picture...)
+	document["buffers"] = []any{map[string]any{"byteLength": len(binaryData)}}
+	content, err := os.ReadFile(writeGLB(test, document, binaryData))
+	if err != nil {
+		test.Fatal(err)
+	}
+	loaded, err := ReadScene(bytes.NewReader(content))
+	if err != nil {
+		test.Fatal(err)
+	}
+	sharp, soft := loaded.Nodes[0].Mesh.Material.Texture, loaded.Nodes[1].Mesh.Material.Texture
+	if sharp == soft || !sharp.Sharp || soft.Sharp {
+		test.Fatalf("textures %+v and %+v; want two, sharp and smooth", sharp, soft)
+	}
+	if sharp.Picture != soft.Picture {
+		test.Error("two textures of one image decoded it twice")
+	}
+}
+
+// A texture transform moves UVs as KHR_texture_transform's matrix does, offset × rotation × scale:
+// (1, 0) scaled by 2 along u, turned a quarter, and moved by (0.5, 0.5) lands at (0.5, -1.5).
+func TestATextureTransformScalesTurnsAndMovesTheUVs(test *testing.T) {
+	transform := &gltfTextureTransform{Offset: [2]float32{0.5, 0.5}, Rotation: math.Pi / 2, Scale: &[2]float32{2, 1}}
+	uvs := []float32{1, 0}
+	transform.apply(uvs)
+	if math.Abs(float64(uvs[0])-0.5) > 1e-6 || math.Abs(float64(uvs[1])+1.5) > 1e-6 {
+		test.Errorf("(1, 0) moved to %v, want (0.5, -1.5)", uvs)
+	}
+}
+
+// A texture transform's texCoord overrides the texture's own, as KHR_texture_transform says.
+func TestATextureTransformsTexCoordOverridesTheTexturesOwn(test *testing.T) {
+	second := 1
+	usage := gltfTextureUsage{TexCoord: 0}
+	if got := usage.uvSet(); got != 0 {
+		test.Errorf("a texture on the first set reads set %d", got)
+	}
+	usage.Extensions.Transform = &gltfTextureTransform{TexCoord: &second}
+	if got := usage.uvSet(); got != 1 {
+		test.Errorf("a transform naming set 1 reads set %d", got)
 	}
 }

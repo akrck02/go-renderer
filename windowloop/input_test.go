@@ -1,6 +1,7 @@
 package windowloop
 
 import (
+	"math"
 	"testing"
 
 	"github.com/akrck02/go-renderer/input"
@@ -42,6 +43,38 @@ func TestPlusAndMinusAreKnownByTheCharacterTheyWriteOnAnyLayout(test *testing.T)
 	for _, each := range cases {
 		if got, known := keyOf(each.key, names[each.key]); !known || got != each.want {
 			test.Errorf("%s: read as %v (%v), want %v", each.name, got, known, each.want)
+		}
+	}
+}
+
+// A camera zooms with KeyPlus and KeyMinus. Many layouts write something else on the US = and -
+// places, and GLFW names those keys by what they write (glfw.GetKeyName, as tried on Xvfb with the
+// Spanish keys and a dead acute): read by their place, they zoomed. Android reads them as neither.
+func TestAKeyOnTheUSPlusOrMinusPlaceThatWritesSomethingElseIsNeither(test *testing.T) {
+	cases := []struct {
+		name    string
+		key     glfw.Key
+		written string
+	}{
+		{"the Spanish ¡", glfw.KeyEqual, "¡"},
+		{"the Spanish '", glfw.KeyMinus, "'"},
+		{"the Swiss '", glfw.KeyMinus, "'"},
+		{"the German ß", glfw.KeyMinus, "ß"},
+		{"the Czech dead acute", glfw.KeyEqual, "´"},
+	}
+	for _, each := range cases {
+		if got, known := keyOf(each.key, each.written); known {
+			test.Errorf("%s: read as key %v, want none", each.name, got)
+		}
+	}
+}
+
+// A zoom that is not a positive, finite number would give the window NaN or zero sizes.
+func TestAZoomThatIsNotAPositiveNumberIsRefused(test *testing.T) {
+	for _, factor := range []float64{0, -1, math.NaN(), math.Inf(1)} {
+		SetZoom(factor)
+		if Zoom() != 1 {
+			test.Fatalf("SetZoom(%v) made the zoom %v, wanted it left at 1", factor, Zoom())
 		}
 	}
 }

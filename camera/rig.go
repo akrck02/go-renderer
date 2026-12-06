@@ -1,6 +1,7 @@
 package camera
 
 import (
+	"cmp"
 	"math"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -22,7 +23,7 @@ type Rig struct {
 
 // Matrix takes the headset's space (metres) to the world: scale, turn, then move.
 func (rig Rig) Matrix() graphics.Matrix {
-	scale := scaleOrOne(rig.Scale)
+	scale := cmp.Or(rig.Scale, 1)
 	return graphics.Translate(rig.Position).
 		Multiply(graphics.RotateY(float64(rig.YawRadians))).
 		Multiply(graphics.Scale(graphics.Vector{scale, scale, scale, 1}))

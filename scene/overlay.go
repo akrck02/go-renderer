@@ -112,9 +112,15 @@ type VisibleNotice struct {
 
 // VisibleNotices returns the notices to draw now, newest first, at most MaximumNotices.
 func (overlay *Overlay) VisibleNotices() []VisibleNotice {
-	duration := overlay.noticeDuration()
-	var visible []VisibleNotice
-	for index := len(overlay.Notices) - 1; index >= 0 && len(visible) < overlay.maximumNotices(); index-- {
+	return overlay.AppendVisibleNotices(nil)
+}
+
+// AppendVisibleNotices appends the notices to draw now to visible, as VisibleNotices gives them,
+// and returns the longer slice. A renderer passes last frame's slice cut to length 0, so that
+// once it is long enough a frame allocates nothing.
+func (overlay *Overlay) AppendVisibleNotices(visible []VisibleNotice) []VisibleNotice {
+	duration, start := overlay.noticeDuration(), len(visible)
+	for index := len(overlay.Notices) - 1; index >= 0 && len(visible)-start < overlay.maximumNotices(); index-- {
 		notice := overlay.Notices[index]
 		opacity := noticeOpacity(overlay.Clock-notice.Added, duration)
 		if opacity <= 0 {

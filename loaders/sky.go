@@ -1,14 +1,13 @@
 package loaders
 
 import (
+	"bytes"
 	"image"
-	_ "image/jpeg" // sky images may be JPEG
-	_ "image/png"  // or PNG
 	"math"
-	"os"
 	"path/filepath"
 	"strconv"
 
+	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
@@ -170,12 +169,14 @@ func (file *gltfFile) readImage(name string) (image.Image, error) {
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(file.directory, name)
 	}
-	reader, err := os.Open(path)
+	content, err := readWholeFile(path, "sky image "+path)
 	if err != nil {
-		return nil, failure.Wrap(FileNotRead, "sky image "+path, err)
+		return nil, err
 	}
-	defer reader.Close()
-	decoded, _, err := image.Decode(reader)
+	if err := file.reservePixels(content, "sky image "+name); err != nil {
+		return nil, err
+	}
+	decoded, err := draw2d.DecodePicture(bytes.NewReader(content))
 	if err != nil {
 		return nil, failure.Wrap(ImageNotDecoded, "sky image "+name, err)
 	}

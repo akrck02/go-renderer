@@ -79,27 +79,27 @@ type Painter struct {
 	atlas    *Atlas
 	pictures *Pictures
 	fonts    *fonts
-	prebuilt map[faceKey]bool
 	warned   map[string]bool
 	// Warn hears of a problem once (an unknown icon name, lights a GPU cannot draw); nil = the
 	// default slog logger, which the program sets with slog.SetDefault (on the Nintendo 3DS, a line
 	// on the console).
 	Warn func(message string)
 
-	quads     []Quad
-	snapshots []Snapshot
-	// snapshotLayer is the layer of the last snapshot taken in this frame, or noSnapshotLayer.
-	snapshotLayer int
-	occupied      []rectangle
-	order         []int         // the drawing's commands sorted by layer, reused every frame
-	placedLabels  []placedLabel // the labels on screen this frame, reused
-	shown         []*draw2d.Image
-	runes         []rune // a text's characters, reused: converting every text every frame is garbage
+	quads        []Quad
+	frame        rectangle // the frame being painted, in pixels
+	snapshots    snapshotList
+	lights       frameLights
+	occupied     []rectangle
+	order        []int         // the drawing's commands sorted by layer, reused every frame
+	placedLabels []placedLabel // the labels on screen this frame, reused
+	shown        []*draw2d.Image
+	runes        []rune                          // a text's characters, reused: converting every text every frame is garbage
+	fittedTexts  []rune                          // the frame's pill and header texts, fitted, one after another, reused
+	headerRows   []measuredContent               // the header's lines, measured, reused
+	anchored     map[*scene.Node]bool            // the nodes PaintScene's labels follow, reused
+	anchors      map[*scene.Node]graphics.Matrix // their world transforms, reused
 
-	lights    []LightQuad // the lights laid out this frame, in order
-	lightings []Lighting  // where and how this frame's lights light what is under them
-	lit       int         // the first light the next lighting takes
-	frameArea [4]float32  // the whole frame on screen, what a lighting with no clip lights
+	notices []scene.VisibleNotice // the notices shown this frame, reused
 }
 
 // NewPainter reads the fonts (Fonts{} for the default ones) and prepares an empty atlas.
@@ -108,7 +108,28 @@ func NewPainter(chosen Fonts) (*Painter, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Painter{atlas: NewAtlas(), pictures: NewPictures(), fonts: loaded, prebuilt: map[faceKey]bool{}, warned: map[string]bool{}}, nil
+	return &Painter{atlas: NewAtlas(), pictures: NewPictures(), fonts: loaded, warned: map[string]bool{},
+		anchored: map[*scene.Node]bool{}, anchors: map[*scene.Node]graphics.Matrix{}}, nil
+}
+
+// SetLargestTextureSide keeps the atlas and the pictures image within side pixels a side: the
+// largest texture the device takes (gles.Limits). Without it they grow to 8192 and 4096. Call it
+// before the first frame; an image already larger starts again, empty. A side of 0 or less (a
+// device that could not say) holds nothing: no text or picture is drawn, and atlas-full says so.
+func (painter *Painter) SetLargestTextureSide(side int) {
+	side = max(side, 0) // a negative rectangle would read as a positive one, turned around
+	painter.atlas.limitSide(side)
+	painter.pictures.limitSide(side)
+}
+
+// reportFull tells the program, once, that the atlas or the pictures image had no room for
+// something, which is then not drawn.
+func (painter *Painter) reportFull() {
+	if !painter.atlas.full && !painter.pictures.full || painter.warned[atlasFull.Name()] {
+		return
+	}
+	painter.warned[atlasFull.Name()] = true
+	painter.Report(atlasFull.Error())
 }
 
 // Atlas returns the image the quads point into.
@@ -121,31 +142,76 @@ func (painter *Painter) Pictures() *Pictures { return painter.pictures }
 // labels are anchored to (scene.WorldTransforms); labels whose node is missing are not drawn.
 // The returned slice is reused by the next call.
 func (painter *Painter) Paint(overlay *scene.Overlay, anchors map[*scene.Node]graphics.Matrix, frame Frame) []Quad {
-	painter.quads, painter.occupied = painter.quads[:0], painter.occupied[:0]
-	painter.snapshots, painter.snapshotLayer = painter.snapshots[:0], noSnapshotLayer
-	painter.lights, painter.lightings, painter.lit = painter.lights[:0], painter.lightings[:0], 0
+	painter.atlas.beginFrame()
+	painter.paintFrame(overlay, anchors, frame)
+	if painter.atlas.restarted { // what the frame placed before the atlas started again is gone
+		painter.atlas.restartable, painter.atlas.restarted = false, false
+		painter.paintFrame(overlay, anchors, frame)
+	}
+	painter.atlas.restartable = false
+	painter.reportFull()
+	return painter.quads
+}
+
+// paintFrame lays out the whole overlay for a frame into the painter's quads.
+func (painter *Painter) paintFrame(overlay *scene.Overlay, anchors map[*scene.Node]graphics.Matrix, frame Frame) {
+	painter.quads, painter.occupied, painter.fittedTexts = painter.quads[:0], painter.occupied[:0], painter.fittedTexts[:0]
+	painter.snapshots.reset()
+	painter.lights.reset(frame.Width, frame.Height)
+	painter.frame = rectangle{right: frame.Width, bottom: frame.Height}
 	if overlay == nil || frame.Width <= 0 || frame.Height <= 0 {
-		return painter.quads
+		return
 	}
 	scale := frame.scale()
-	painter.frameArea = [4]float32{0, 0, float32(frame.Width), float32(frame.Height)}
+	painter.preparePictures(overlay, scale)
 	bottom := painter.paintHeader(overlay.Header, scale)
-	painter.paintNotices(overlay.VisibleNotices(), bottom, scale)
+	painter.notices = overlay.AppendVisibleNotices(painter.notices[:0])
+	painter.paintNotices(painter.notices, bottom, scale)
 	painter.paintLabels(overlay.Labels, anchors, frame)
 	painter.paintDrawing(overlay.Drawing, scale)
-	return painter.quads
+}
+
+// PaintScene lays out a scene's overlay for a frame of width × height pixels seen through
+// viewProjection, its labels following their nodes: only the transforms of those nodes are worked
+// out. scale is framebuffer pixels per layout pixel. The returned slice is reused by the next call.
+func (painter *Painter) PaintScene(world *scene.Scene, viewProjection graphics.Matrix, width, height int, scale float32) []Quad {
+	clear(painter.anchored)
+	for _, label := range world.Overlay.Labels {
+		if label != nil && label.Node != nil && !label.Hidden {
+			painter.anchored[label.Node] = true
+		}
+	}
+	frame := Frame{ViewProjection: viewProjection, Width: width, Height: height, Scale: scale,
+		VerticalScale: world.Environment.EffectiveVerticalScale()}
+	return painter.Paint(&world.Overlay, painter.anchorsIn(world), frame)
+}
+
+// anchorsIn is the world transform of every node a label follows, in a map reused every frame,
+// as scene.WorldTransforms gives them but without making a new map: nodes hidden, or under a
+// hidden node, or no longer in the scene are missing.
+func (painter *Painter) anchorsIn(world *scene.Scene) map[*scene.Node]graphics.Matrix {
+	clear(painter.anchors)
+	if len(painter.anchored) == 0 {
+		return painter.anchors
+	}
+	world.Walk(func(node *scene.Node, transform graphics.Matrix) {
+		if painter.anchored[node] {
+			painter.anchors[node] = transform
+		}
+	})
+	return painter.anchors
 }
 
 // Snapshots lists where, in the quads Paint just gave, the backend takes and blurs a picture of the
 // frame so far; empty when nothing on screen is frosted, which then costs nothing.
-func (painter *Painter) Snapshots() []Snapshot { return painter.snapshots }
+func (painter *Painter) Snapshots() []Snapshot { return painter.snapshots.taken }
 
 // Lights are the lights Paint laid out, which the Lightings take in turn.
-func (painter *Painter) Lights() []LightQuad { return painter.lights }
+func (painter *Painter) Lights() []LightQuad { return painter.lights.quads }
 
 // Lightings list where, in the quads Paint just gave, the backend lights what it drew so far;
 // empty when nothing is lit, which then costs nothing.
-func (painter *Painter) Lightings() []Lighting { return painter.lightings }
+func (painter *Painter) Lightings() []Lighting { return painter.lights.lightings }
 
 func (frame Frame) scale() float32 {
 	if frame.Scale <= 0 {
@@ -325,24 +391,29 @@ func (painter *Painter) paintHeader(lines []scene.HeaderLine, scale float32) int
 	if len(lines) == 0 {
 		return margin - pixels(noticeGap, scale)
 	}
-	rows := make([]measuredContent, len(lines))
+	rows := painter.headerRows[:0]
 	widest := 0
 	for index, line := range lines {
-		lineStyle := headerStyle
-		if index == 0 {
-			lineStyle = headerFirstLineStyle
-		}
-		rows[index] = painter.measureContent(pillContent{icon: line.Icon, text: line.Text, tint: line.Tint}, lineStyle, scale)
+		rows = append(rows, painter.measureContent(pillContent{icon: line.Icon, text: line.Text, tint: line.Tint}, headerStyleOf(index), scale))
 		widest = max(widest, rows[index].width)
 	}
+	painter.headerRows = rows
 	padding, rowHeight := pixels(headerPadding, scale), pixels(headerRowHeight, scale)
 	card := rectangle{margin, margin, margin + widest + 2*padding, margin + len(rows)*rowHeight + 2*padding}
-	painter.paintPanel(card, pixels(headerRadius, scale), 1, scale)
+	painter.paintRoundedBox(card, pixels(headerRadius, scale), panelFill, panelBorder, 1, scale)
 	for index, row := range rows {
 		painter.paintContent(row, card.left+padding, card.top+padding+index*rowHeight, rowHeight, 1)
 	}
 	painter.occupied = append(painter.occupied, card)
 	return card.bottom
+}
+
+// headerStyleOf is the style of a header's line: the first one stands out.
+func headerStyleOf(index int) pillStyle {
+	if index == 0 {
+		return headerFirstLineStyle
+	}
+	return headerStyle
 }
 
 // paintNotices draws the notices under the header, newest first, each fading as it ends.
@@ -394,9 +465,11 @@ func (painter *Painter) measureContent(content pillContent, style pillStyle, sca
 	measured := measuredContent{style: style, scale: scale, tint: content.tint, textFace: style.face,
 		textSize: pixels(style.textSize, scale), iconSize: pixels(style.iconSize, scale)}
 	measured.icon = painter.iconCharacter(content.icon)
-	painter.prebuild(style.face, measured.textSize)
-	measured.text = painter.fitText(content.text, style.face, measured.textSize, pixels(style.maximumTextWidth, scale))
-	measured.textWidth = painter.textWidth(measured.text, style.face, measured.textSize)
+	start := len(painter.fittedTexts)
+	var width float32
+	painter.fittedTexts, width = painter.fonts.fitText(painter.fittedTexts, content.text, style.face, measured.textSize, pixels(style.maximumTextWidth, scale))
+	measured.text = painter.fittedTexts[start:len(painter.fittedTexts):len(painter.fittedTexts)]
+	measured.textWidth = int(math.Ceil(float64(width))) // whole pixels, rounded up as fits does
 	measured.iconColour = iconColour(content.tint)
 	if measured.icon == 0 {
 		measured.iconSize = 0
@@ -434,14 +507,32 @@ func (painter *Painter) iconCharacter(name string) rune {
 		return 0
 	}
 	character, found := lucide.Codepoint(name)
-	if found {
-		return character
+	if !found {
+		painter.reportOnce(name, "overlay: no icon named "+quote(name)+" (see https://lucide.dev/icons)")
+		return 0
 	}
-	if !painter.warned[name] {
-		painter.warned[name] = true
-		painter.Report("overlay: no icon named " + quote(name) + " (see https://lucide.dev/icons)")
+	if painter.fonts.parsed[iconFace] == nil {
+		painter.reportOnce(noIconFont, "overlay: no icon font: built with the ownicons tag, icons come only from Fonts.Icons")
+		return 0
 	}
-	return 0
+	if !painter.fonts.drawsIcon(character) {
+		painter.reportOnce(name, "overlay: the icon font has no "+quote(name)+": it holds a part of Lucide (the smallfonts tag keeps lucide.SmallIcons)")
+		return 0
+	}
+	return character
+}
+
+// noIconFont is the warned key of the missing icon font: one warning for every icon, since the
+// font is what is missing. No icon name is empty, so it cannot clash with one.
+const noIconFont = ""
+
+// reportOnce reports message the first time key is warned about.
+func (painter *Painter) reportOnce(key, message string) {
+	if painter.warned[key] {
+		return
+	}
+	painter.warned[key] = true
+	painter.Report(message)
 }
 
 // Report tells the program of a problem a frame works around: through Warn when the program set
@@ -458,40 +549,6 @@ func (painter *Painter) Report(message string) {
 
 func quote(text string) string { return "\"" + text + "\"" }
 
-// textWidth adds up the advances of the characters, in pixels.
-func (painter *Painter) textWidth(text []rune, face faceName, size int) int {
-	width := float32(0)
-	for _, character := range painter.drawable(text, face, size) {
-		width += painter.glyph(face, size, character).Advance
-	}
-	return int(math.Ceil(float64(width)))
-}
-
-// drawable replaces the characters the font lacks with a question mark.
-func (painter *Painter) drawable(text []rune, face faceName, size int) []rune {
-	for index, character := range text {
-		if !painter.fonts.hasGlyph(face, size, character) {
-			text[index] = '?'
-		}
-	}
-	return text
-}
-
-// fitText cuts a text so it fits a width, ending it with an ellipsis.
-func (painter *Painter) fitText(text string, face faceName, size, maximumWidth int) []rune {
-	characters := painter.drawable([]rune(text), face, size)
-	if maximumWidth <= 0 || painter.textWidth(characters, face, size) <= maximumWidth {
-		return characters
-	}
-	for length := len(characters) - 1; length > 0; length-- {
-		shortened := append(append([]rune{}, characters[:length]...), '…')
-		if painter.textWidth(shortened, face, size) <= maximumWidth {
-			return shortened
-		}
-	}
-	return []rune{'…'}
-}
-
 // paintPill draws a pill with its shadow, fill, border and content, at its top-left corner.
 func (painter *Painter) paintPill(pill measuredPill, left, top int, opacity float32) {
 	area := rectangle{left, top, left + pill.width, top + pill.height}
@@ -503,18 +560,13 @@ func (painter *Painter) paintPill(pill measuredPill, left, top int, opacity floa
 	painter.paintContent(pill.content, contentLeft, top, pill.height, opacity)
 }
 
-// paintPanel draws a light card with rounded corners (the header).
-func (painter *Painter) paintPanel(area rectangle, radius int, opacity, scale float32) {
-	painter.paintRoundedBox(area, radius, panelFill, panelBorder, opacity, scale)
-}
-
 // paintRoundedBox draws a soft shadow, the fill and the border of a rounded rectangle.
 func (painter *Painter) paintRoundedBox(area rectangle, radius int, fill, border [4]float32, opacity, scale float32) {
 	blur, drop := max(pixels(shadowBlur, scale), 1), pixels(shadowDrop, scale)
 	shadowArea := area.grown(blur).moved(0, drop)
 	painter.ninePatch(painter.atlas.shadow(radius, blur), shadowArea, radius+blur, faded(shadowColour, opacity), true)
 	painter.ninePatch(painter.atlas.disc(radius), area, radius, faded(fill, opacity), true)
-	painter.ninePatch(painter.atlas.ring(radius, max(pixels(1, scale), 1)), area, radius, faded(border, opacity), false)
+	painter.paintRing(area, radius, max(pixels(1, scale), 1), faded(border, opacity))
 }
 
 // paintContent draws an icon and a text side by side, centred vertically in a row.
@@ -528,16 +580,16 @@ func (painter *Painter) paintContent(content measuredContent, left, top, rowHeig
 	}
 	metrics := painter.fonts.metrics(content.textFace, content.textSize)
 	baseline := top + int(math.Round(float64(float32(rowHeight)+metrics.capHeight)/2))
-	position := float32(pen)
-	for _, character := range content.text {
-		entry := painter.paintGlyph(content.textFace, content.textSize, character, int(math.Round(float64(position))), baseline, faded(content.style.textColour, opacity))
-		position += entry.Advance
-	}
+	painter.paintLine(content.text, content.textFace, content.textSize, float32(pen), baseline, faded(content.style.textColour, opacity))
 }
 
 // paintGlyph draws one character with its dot at (x, y) and returns its entry.
 func (painter *Painter) paintGlyph(face faceName, size int, character rune, x, y int, colour [4]float32) Entry {
-	entry := painter.glyph(face, size, character)
+	return painter.placeGlyph(painter.atlas.glyph(painter.fonts, face, size, character), x, y, colour)
+}
+
+// placeGlyph adds the quad of a glyph's atlas entry with its dot at x, y, and returns the entry.
+func (painter *Painter) placeGlyph(entry Entry, x, y int, colour [4]float32) Entry {
 	if entry.Bounds.Empty() {
 		return entry
 	}
@@ -556,7 +608,7 @@ func rectangleOf(bounds image.Rectangle) [4]float32 {
 }
 
 // ninePatch stretches a square picture over a rectangle: its four corners (corner pixels wide)
-// keep their size, the middle row and column of the picture stretch along the edges, and its
+// keep their size, or are stretched from a picture whose corners are smaller, the middle row and column of the picture stretch along the edges, and its
 // centre pixel fills the middle when fillCentre is set.
 func (painter *Painter) ninePatch(entry Entry, area rectangle, corner int, colour [4]float32, fillCentre bool) {
 	if entry.Bounds.Empty() || colour[3] <= 0 {
@@ -564,17 +616,19 @@ func (painter *Painter) ninePatch(entry Entry, area rectangle, corner int, colou
 	}
 	corner = min(corner, area.width()/2, area.height()/2)
 	pictureCorner := float32(entry.Bounds.Dx() / 2)
+	// a corner larger than the picture's (a disc no larger than largestDiscRadius) stretches it
+	atlasCorner := min(float32(corner), pictureCorner)
 	atlasLeft, atlasTop := float32(entry.Bounds.Min.X), float32(entry.Bounds.Min.Y)
 	middle := [2]float32{atlasLeft + pictureCorner - 0.5, atlasTop + pictureCorner - 0.5}
 	columns := [3]span{
-		{float32(area.left), float32(area.left + corner), atlasLeft, atlasLeft + float32(corner)},
+		{float32(area.left), float32(area.left + corner), atlasLeft, atlasLeft + atlasCorner},
 		{float32(area.left + corner), float32(area.right - corner), middle[0], middle[0]},
-		{float32(area.right - corner), float32(area.right), atlasLeft + 2*pictureCorner - float32(corner), atlasLeft + 2*pictureCorner},
+		{float32(area.right - corner), float32(area.right), atlasLeft + 2*pictureCorner - atlasCorner, atlasLeft + 2*pictureCorner},
 	}
 	rows := [3]span{
-		{float32(area.top), float32(area.top + corner), atlasTop, atlasTop + float32(corner)},
+		{float32(area.top), float32(area.top + corner), atlasTop, atlasTop + atlasCorner},
 		{float32(area.top + corner), float32(area.bottom - corner), middle[1], middle[1]},
-		{float32(area.bottom - corner), float32(area.bottom), atlasTop + 2*pictureCorner - float32(corner), atlasTop + 2*pictureCorner},
+		{float32(area.bottom - corner), float32(area.bottom), atlasTop + 2*pictureCorner - atlasCorner, atlasTop + 2*pictureCorner},
 	}
 	for rowIndex, row := range rows {
 		for columnIndex, column := range columns {

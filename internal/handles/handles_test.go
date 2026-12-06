@@ -1,0 +1,125 @@
+package handles
+
+import (
+	"runtime"
+	"testing"
+	"weak"
+)
+
+type renderer struct{ name string }
+
+// Two owners of one thing each find their own handle, not the other's.
+func TestEachOwnerFindsItsOwnHandle(test *testing.T) {
+	first, second := &renderer{"first"}, &renderer{"second"}
+	var slot any
+	In[renderer, int](&slot).Set(weak.Make(first), 1, 0)
+	In[renderer, int](&slot).Set(weak.Make(second), 2, 0)
+	list := In[renderer, int](&slot)
+	for owner, want := range map[*renderer]int{first: 1, second: 2} {
+		if got, _, found := list.Of(weak.Make(owner)); !found || got != want {
+			test.Errorf("%s found %d (%v); want %d", owner.name, got, found, want)
+		}
+	}
+	if _, _, found := list.Of(weak.Make(&renderer{"third"})); found {
+		test.Error("an owner that set nothing found a handle")
+	}
+}
+
+// Setting an owner's handle again replaces it: a thing that changed has one handle an owner.
+func TestSettingAgainReplacesTheOwnersHandle(test *testing.T) {
+	owner := weak.Make(&renderer{"only"})
+	var list List[renderer, int]
+	list.Set(owner, 1, 0)
+	list.Set(owner, 2, 0)
+	if got, _, _ := list.Of(owner); len(list) != 1 || got != 2 {
+		test.Fatalf("%d entries, handle %d; want 1 entry, handle 2", len(list), got)
+	}
+}
+
+// The handles of an owner that is gone are dropped when another owner sets its own: a lost
+// context's buffers are not kept for ever, nor is its renderer.
+func TestTheHandlesOfAGoneOwnerAreDropped(test *testing.T) {
+	var list List[renderer, int]
+	list.Set(weak.Make(&renderer{"gone"}), 1, 0)
+	runtime.GC()
+	kept := &renderer{"kept"}
+	list.Set(weak.Make(kept), 2, 0)
+	if len(list) != 1 || list[0].Handle != 2 {
+		test.Fatalf("after the first owner went, the list holds %v", list)
+	}
+	runtime.KeepAlive(kept)
+}
+
+// Finding an owner's handle allocates nothing: it is asked for every draw.
+func TestFindingAHandleAllocatesNothing(test *testing.T) {
+	owner := &renderer{"drawing"}
+	var list List[renderer, *renderer]
+	list.Set(weak.Make(&renderer{"other"}), nil, 0)
+	list.Set(weak.Make(owner), owner, 0)
+	key := weak.Make(owner)
+	allocations := testing.AllocsPerRun(100, func() {
+		if handle, _, _ := list.Of(key); handle != owner {
+			test.Fatal("the handle was not found")
+		}
+	})
+	if allocations != 0 {
+		test.Fatalf("finding a handle allocated %v times", allocations)
+	}
+}
+
+// DropGone forgets a gone owner's handle without another owner setting its own, and allocates
+// nothing doing it.
+func TestDropGoneForgetsAGoneOwnersHandleWithoutAllocating(test *testing.T) {
+	kept := &renderer{"kept"}
+	var list List[renderer, int]
+	list.Set(weak.Make(kept), 1, 0)
+	list.Set(weak.Make(&renderer{"gone"}), 2, 0)
+	runtime.GC()
+	if allocations := testing.AllocsPerRun(1, list.DropGone); allocations != 0 {
+		test.Errorf("dropping allocated %v times", allocations)
+	}
+	if len(list) != 1 || list[0].Handle != 1 {
+		test.Fatalf("after the second owner went, the list holds %v", list)
+	}
+	runtime.KeepAlive(kept)
+}
+
+// Each owner keeps the version of the thing its handle holds: a thing changed and uploaded by one
+// owner is still at the old version for the other, which uploads it again.
+func TestEachOwnerKeepsTheVersionItsHandleHolds(test *testing.T) {
+	first, second := &renderer{"first"}, &renderer{"second"}
+	var list List[renderer, int]
+	list.Set(weak.Make(first), 1, 0)
+	list.Set(weak.Make(second), 2, 0)
+	list.Set(weak.Make(first), 1, 1) // the first uploaded the thing at its new version
+	if _, version, _ := list.Of(weak.Make(second)); version != 0 {
+		test.Errorf("the second owner's handle holds version %d; want 0, as it did not upload again", version)
+	}
+	if _, version, _ := list.Of(weak.Make(first)); version != 1 {
+		test.Errorf("the first owner's handle holds version %d; want 1", version)
+	}
+}
+
+// A thing's handle is released once the program lets go of the thing and it is collected, for its
+// owner to delete; one whose owner is gone first is not, as that owner's context took it along.
+func TestAThingLetGoOfReleasesItsHandleWhileItsOwnerLives(test *testing.T) {
+	released := &Released[int]{}
+	thing := new([16]byte)
+	ReleaseWhenCollected(thing, weak.Make(released), 7)
+	thing = nil
+	var taken []int
+	for range 20 {
+		runtime.GC()
+		if taken = released.Take(taken); len(taken) > 0 {
+			break
+		}
+		runtime.Gosched()
+	}
+	if len(taken) != 1 || taken[0] != 7 {
+		test.Fatalf("released %v, want [7]", taken)
+	}
+	if taken = released.Take(taken); len(taken) != 0 {
+		test.Fatalf("released %v again", taken)
+	}
+	_ = thing
+}

@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -20,6 +21,17 @@ func writeGLB(test *testing.T, document map[string]any, binaryData []byte) strin
 	if err != nil {
 		test.Fatal(err)
 	}
+	path := filepath.Join(test.TempDir(), "test.glb")
+	if err := os.WriteFile(path, glbContainer(jsonData, binaryData), 0o644); err != nil {
+		test.Fatal(err)
+	}
+	return path
+}
+
+// glbContainer wraps a JSON document and a binary chunk in a .glb's container, each padded to
+// four bytes as the format asks.
+func glbContainer(jsonData, binaryData []byte) []byte {
+	jsonData, binaryData = slices.Clone(jsonData), slices.Clone(binaryData)
 	for len(jsonData)%4 != 0 {
 		jsonData = append(jsonData, ' ')
 	}
@@ -33,11 +45,7 @@ func writeGLB(test *testing.T, document map[string]any, binaryData []byte) strin
 	container.Write(jsonData)
 	binary.Write(&container, binary.LittleEndian, []uint32{uint32(len(binaryData)), glbBinaryChunk})
 	container.Write(binaryData)
-	path := filepath.Join(test.TempDir(), "test.glb")
-	if err := os.WriteFile(path, container.Bytes(), 0o644); err != nil {
-		test.Fatal(err)
-	}
-	return path
+	return container.Bytes()
 }
 
 func littleEndianFloats(values ...float32) []byte {
@@ -141,5 +149,35 @@ func TestASceneIsReadFromTheBytesOfAGLB(test *testing.T) {
 	}
 	if _, err := ReadScene(strings.NewReader("{}")); err == nil {
 		test.Fatal("a JSON glTF was taken for a .glb")
+	}
+}
+
+// A masked material is cut under its alphaCutoff, or under 0.5 when it gives none, as glTF says;
+// an opaque or blended one is cut nowhere, whatever alphaCutoff it carries.
+func TestOnlyAMaskedMaterialIsCutUnderItsOpacity(test *testing.T) {
+	for _, material := range []struct {
+		mode    string
+		cutoff  any
+		wantCut float32
+	}{
+		{"MASK", 0.3, 0.3},
+		{"MASK", nil, 0.5},
+		{"OPAQUE", 0.3, 0},
+		{"BLEND", 0.3, 0},
+	} {
+		document, data := maskedTriangle()
+		definition := document["materials"].([]any)[0].(map[string]any)
+		definition["alphaMode"] = material.mode
+		delete(definition, "alphaCutoff")
+		if material.cutoff != nil {
+			definition["alphaCutoff"] = material.cutoff
+		}
+		loaded, err := LoadScene(writeGLB(test, document, data))
+		if err != nil {
+			test.Fatal(err)
+		}
+		if cut := loaded.Nodes[0].Mesh.Material.AlphaCutoff; cut != material.wantCut {
+			test.Errorf("alphaMode %s with alphaCutoff %v is cut under %v; want %v", material.mode, material.cutoff, cut, material.wantCut)
+		}
 	}
 }

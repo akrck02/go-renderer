@@ -1,8 +1,8 @@
 //go:build android
 
 // Package android runs go-renderer programs as Android applications, with no golang.org/x/mobile
-// and no Java but one class for screen readers (package java): the program is a shared library
-// (-buildmode=c-shared) that Android's own NativeActivity loads. A little C (activity.c) receives the activity's callbacks and starts
+// and Java only for what Android offers to Java alone (package java): the program is a shared
+// library (-buildmode=c-shared) that Android's own NativeActivity loads. A little C (activity.c) receives the activity's callbacks and starts
 // main; a thread of the program's own holds the OpenGL ES context, waits on an Android looper for
 // touches and the activity's news, and draws only when something happens. Its OpenGL ES calls are
 // direct (gl.go), which matters: going through x/mobile's bindings, which cross to another thread
@@ -60,6 +60,90 @@ var (
 	running atomic.Bool
 	waking  sync.Mutex
 )
+
+// prepareLooper makes the drawing thread's looper. The input queue is attached with no callback,
+// so the looper must accept that, and pollOnce then returns when it has events. The activity's
+// news (its window, above all) may have come before there was a looper to wake: it is woken at
+// once, so the first wait does not sleep on that news.
+func prepareLooper() {
+	waking.Lock()
+	defer waking.Unlock()
+	looper = C.ALooper_prepare(C.ALOOPER_PREPARE_ALLOW_NON_CALLBACKS)
+	C.ALooper_wake(looper)
+	running.Store(true)
+}
+
+// takeNews hands each piece of the activity's news waiting to act, then lets the activity's
+// callback that waits on it return.
+func takeNews(act func(news event)) {
+	for {
+		select {
+		case news := <-events:
+			act(news)
+			if news.done != nil {
+				close(news.done)
+			}
+		default:
+			return
+		}
+	}
+}
+
+// activityThread is what every drawing thread does with the activity's news: it follows the input
+// queue on its looper, calls the program when it leaves the screen and comes back, and ends.
+type activityThread struct {
+	env    *C.JNIEnv // the thread's attachment to Java
+	queue  *C.AInputQueue
+	hidden func() // the program's, when it leaves the screen (Options.Hidden)
+	shown  func() // and when it comes back, the first time included (Options.Shown)
+}
+
+// end lets go of the input queue and of Java, finishes the activity, and keeps answering its news:
+// Android's interface thread waits on it when it takes a window or a queue away, and with the
+// thread gone nothing else would answer, so the interface thread would hang.
+func (thread *activityThread) end() {
+	if thread.queue != nil {
+		C.AInputQueue_detachLooper(thread.queue)
+		thread.queue = nil
+	}
+	if thread.env != nil {
+		C.detach_thread() // a thread that ends attached to Java stops the whole program
+	}
+	waking.Lock()
+	looper = nil // it goes with the thread
+	waking.Unlock()
+	C.finish_activity()
+	go answerNewsForever()
+	logInfo("the drawing thread ended")
+}
+
+// answerNewsForever lets the activity's callbacks return once nothing draws any more.
+func answerNewsForever() {
+	for news := range events {
+		if news.done != nil {
+			close(news.done)
+		}
+	}
+}
+
+// follow acts on the input queue's news and on pausing and resuming; other news is the thread's own.
+func (thread *activityThread) follow(news event) {
+	switch news.kind {
+	case inputQueueCreated:
+		thread.queue = news.queue
+		C.AInputQueue_attachLooper(news.queue, looper, 1, nil, nil)
+	case inputQueueDestroyed:
+		C.AInputQueue_detachLooper(news.queue)
+		thread.queue = nil
+	case activityChanged:
+		if news.change == changePaused && thread.hidden != nil {
+			thread.hidden()
+		}
+		if news.change == changeResumed && thread.shown != nil {
+			thread.shown()
+		}
+	}
+}
 
 //export goStartMain
 func goStartMain(code C.uintptr_t, folder *C.char) {

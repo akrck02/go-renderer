@@ -24,9 +24,12 @@ type Drawing struct {
 // rectangle is an area in a document's units.
 type rectangle struct{ x, y, width, height float64 }
 
-// shape is an outline and how it is painted.
+// shape is an outline, in the units of the element that drew it, where its groups place it, and
+// how it is painted. A stroke is drawn around the outline in those units and placed with it, so a
+// transform that stretches or skews the shape stretches and skews its stroke too.
 type shape struct {
-	steps []step
+	steps     []step
+	placement transform
 	look
 }
 
@@ -49,6 +52,7 @@ type frame struct {
 	look      look
 	placement transform
 	hidden    bool
+	viewBox   rectangle // what lengths in percent are shares of: the nearest svg's view box
 }
 
 // Read reads an SVG document. A document that is not XML, or not an <svg>, is NotAnSVG. A path
@@ -56,7 +60,8 @@ type frame struct {
 // as a browser draws it.
 func Read(source []byte) (*Drawing, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(source))
-	reader := &documentReader{drawing: &Drawing{}, gradients: map[string]*gradient{}, definitions: map[string]definition{}}
+	reader := &documentReader{drawing: &Drawing{}, gradients: map[string]*gradient{}, definitions: map[string]definition{},
+		usedOutlines: map[string]outline{}}
 	for {
 		token, err := decoder.Token()
 		if errors.Is(err, io.EOF) {

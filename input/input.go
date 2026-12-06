@@ -133,29 +133,52 @@ const (
 	MultiClickDistancePixels = 4.0
 )
 
+// ClickDistancePixels is how far, in window coordinates, a mouse may wander between a button's
+// press and its release for the release to be a click (Clicked): a hand never holds perfectly
+// still, and anything farther is a drag. TapDistancePixels is the same for a finger
+// (TouchPointer), which wobbles more. Window coordinates are layout pixels, the same size on any
+// screen, so the distances do not grow with the screen's density but with the pointer: Windows
+// starts a mouse drag after 4 pixels (SM_CXDRAG), Android a finger's after 8 dp (touch slop),
+// iOS after 10 points.
+const (
+	ClickDistancePixels = 4.0
+	TapDistancePixels   = 8.0
+)
+
+// MultiTapDistancePixels is MultiClickDistancePixels for a finger: how far, in layout pixels, a
+// double tap's second tap may land from its first. A finger cannot hit one pixel twice; Chromium
+// allows 20 DIP, Android 100 dp, and 20 keeps two taps on neighbouring buttons apart.
+const MultiTapDistancePixels = 20.0
+
 // State is the input state for the current frame.
 type State struct {
-	keysHeld       [keyCount]bool
-	keysPressedNow [keyCount]bool
-	// keysPressedTwiceNow are the keys pressed this frame a second time in a row (PressedTwice),
-	// and lastKeyPress the press before
-	keysPressedTwiceNow [keyCount]bool
-	lastKeyPress        keyPressRecord
-	padHeld             [padButtonCount]bool // a game pad's buttons (pad.go)
-	padLayout           PadLayout            // which names the pad prints (padlayout.go)
-	padPressedNow       [padButtonCount]bool
-	keysTypedNow        [keyCount]bool // pressed or repeated by the system
-	buttonsHeld         [mouseButtonCount]bool
-	buttonsPressedNow   [mouseButtonCount]bool
-	buttonsReleasedNow  [mouseButtonCount]bool
-	clicks              [mouseButtonCount]int // clicks of the last press this step: 1, 2 (double), 3…
-	lastPress           pressRecord
-	characters          []rune
-	CursorX, CursorY    float64 // cursor position in window coordinates
-	CursorDeltaX        float64 // cursor movement since the previous frame
-	CursorDeltaY        float64
-	ScrollDelta         float64 // vertical scroll since the previous frame
-	ScrollDeltaX        float64 // horizontal scroll since the previous frame (trackpads, tilting wheels)
+	// keys, mouse buttons and a game pad's buttons (pad.go): which are held, and what happened to
+	// each during this step
+	keysHeld     [keyCount]bool
+	keysNow      [keyCount]stepEvents
+	buttonsHeld  [mouseButtonCount]bool
+	buttonsNow   [mouseButtonCount]stepEvents
+	padHeld      [padButtonCount]bool
+	padNow       [padButtonCount]stepEvents
+	lastKeyPress keyPressRecord        // the key press before, for PressedTwice
+	clicks       [mouseButtonCount]int // clicks of the last press this step: 1, 2 (double), 3…
+	lastPress    pressRecord
+	// heldFrom is where each mouse button went down, reach how far the pointer may wander from
+	// there and still click (ClickDistancePixels, or TapDistancePixels for a finger), and wandered
+	// whether it has gone farther, which makes the release no click; heldFromKnown is false for a
+	// press before any position was known, measured from the first one reported instead
+	heldFrom         [mouseButtonCount][2]float64
+	heldFromKnown    [mouseButtonCount]bool
+	reach            [mouseButtonCount]float64
+	wandered         [mouseButtonCount]bool
+	padLayout        PadLayout // which names the pad prints (padlayout.go)
+	characters       []rune
+	oneAtATime       int     // how many of characters came one at a time (AddCharacter, Enter)
+	CursorX, CursorY float64 // cursor position in window coordinates
+	CursorDeltaX     float64 // cursor movement since the previous frame
+	CursorDeltaY     float64
+	ScrollDelta      float64 // vertical scroll since the previous frame
+	ScrollDeltaX     float64 // horizontal scroll since the previous frame (trackpads, tilting wheels)
 	// stickX, stickY, rightStickX and rightStickY are a game pad's sticks (Stick, RightStick),
 	// set by the backend every frame (Feed.SetStick).
 	stickX, stickY           float64
@@ -179,9 +202,30 @@ type State struct {
 	// Now tells the time, for double clicks; nil = time.Now. Tests set it to a fake clock.
 	Now func() time.Time
 	// frameWanted is the earliest time a frame was asked for (RequestFrame); zero = none.
-	frameWanted time.Time
-	touches     []Touch // the fingers on the screen now (touch.go)
+	frameWanted      time.Time
+	touches          []Touch // the fingers on the screen now (touch.go)
+	unclaimedTouches []Touch // the touches Unclaimed last gave its copy, kept to be filled again
+	// fingersDown counts every finger put down: Android and the browsers give a new finger the
+	// lowest number free, so a finger lifted and put down again keeps its number, and only the
+	// count tells it from the one before (touch.go)
+	fingersDown uint64
 }
+
+// stepEvents is what happened to a key or a button during one step, one bit each. Held state
+// lasts from step to step; these are all forgotten at the step's end (EndFrame), and a byte each
+// keeps that a quick clear.
+type stepEvents uint8
+
+const (
+	pressed      stepEvents = 1 << iota // went down
+	released                            // went up (read for mouse buttons; for keys and pad buttons, only HasInput counts it)
+	pressedTwice                        // went down a second time in a row, soon after the first (keys)
+	typed                               // went down or was repeated by the system (keys)
+	clicked                             // went up where it went down, not after a drag (mouse buttons)
+)
+
+// has tells whether the event happened during this step.
+func (events stepEvents) has(event stepEvents) bool { return events&event != 0 }
 
 // pressRecord is the last mouse press, to recognise the next one as part of a double click.
 type pressRecord struct {
@@ -205,10 +249,14 @@ func (feed Feed) SetKey(key Key, isDown bool) {
 		return
 	}
 	if isDown && !state.keysHeld[key] {
-		state.keysPressedNow[key] = true
-		state.keysPressedTwiceNow[key] = state.isSecondPress(key)
-		state.keysTypedNow[key] = true
+		state.keysNow[key] |= pressed | typed
+		if state.isSecondPress(key) {
+			state.keysNow[key] |= pressedTwice
+		}
 		state.typeLineBreak(key)
+	}
+	if !isDown && state.keysHeld[key] {
+		state.keysNow[key] |= released // not read by the key queries, but HasInput counts it
 	}
 	state.keysHeld[key] = isDown
 }
@@ -217,7 +265,7 @@ func (feed Feed) SetKey(key Key, isDown bool) {
 func (feed Feed) RepeatKey(key Key) {
 	state := feed.state
 	if isValidKey(key) {
-		state.keysTypedNow[key] = true
+		state.keysNow[key] |= typed
 		state.typeLineBreak(key)
 	}
 }
@@ -226,41 +274,129 @@ func (feed Feed) RepeatKey(key Key) {
 // lines (TypedTextWithLineBreaks).
 func (state *State) typeLineBreak(key Key) {
 	if key == KeyEnter {
-		state.characters = append(state.characters, '\n')
+		state.addCharacter('\n')
 	}
 }
 
+// mostCharactersPerStep is how many characters typed one at a time a step keeps: far more than
+// any person types or an input method commits in a frame, and few enough that a flood of events (a
+// stuck key, a hostile page) cannot grow the step's text without limit. A whole text given at once
+// (TypeText) is not counted against it.
+const mostCharactersPerStep = 4096
+
 // AddCharacter records a character typed, after the keyboard layout and dead keys (called by the
-// backend): "ñ" is one character, whatever keys made it.
+// backend for each character event): "ñ" is one character, whatever keys made it. A step keeps
+// mostCharactersPerStep of them.
 func (feed Feed) AddCharacter(character rune) {
+	feed.state.addCharacter(character)
+}
+
+// TypeText records a whole text typed in one step, as a paste is: a program, a script or a test
+// that types for a person, where AddCharacter is for a backend's events one at a time. It is kept
+// whole, however long, as its length is the caller's choice and not a flood's. A '\n' in it is a
+// line break, as an Enter is (TypedTextWithLineBreaks), and so are a Windows "\r\n" and a lone '\r'.
+func (feed Feed) TypeText(text string) {
 	state := feed.state
+	afterCarriageReturn := false
+	for _, character := range text {
+		if character == '\n' && afterCarriageReturn {
+			afterCarriageReturn = false
+			continue // the second half of a "\r\n", already a line break
+		}
+		afterCarriageReturn = character == '\r'
+		if afterCarriageReturn {
+			character = '\n'
+		}
+		state.characters = append(state.characters, character)
+	}
+}
+
+// addCharacter keeps a character typed one at a time this step, unless the step already holds
+// mostCharactersPerStep of them: the rest of a flood is dropped, not an error the backend could
+// act on. A text given whole (TypeText) is not counted.
+func (state *State) addCharacter(character rune) {
+	if state.oneAtATime >= mostCharactersPerStep {
+		return
+	}
+	state.oneAtATime++
 	state.characters = append(state.characters, character)
 }
 
 // SetButton records a mouse button transition (called by the backend).
 func (feed Feed) SetButton(button MouseButton, isDown bool) {
+	feed.setButton(button, isDown, mouseReach)
+}
+
+// pressWithFinger presses a mouse button for a finger put down, which may wander farther than a
+// mouse and still click, and land farther off for a double tap.
+func (feed Feed) pressWithFinger(button MouseButton) { feed.setButton(button, true, fingerReach) }
+
+// pointerReach is how far a pointer may stray and still click: from its press to its release,
+// and from one press to the next of a double click.
+type pointerReach struct{ click, multiClick float64 }
+
+var (
+	mouseReach  = pointerReach{click: ClickDistancePixels, multiClick: MultiClickDistancePixels}
+	fingerReach = pointerReach{click: TapDistancePixels, multiClick: MultiTapDistancePixels}
+)
+
+// setButton records a mouse button transition made by a pointer of the given reach.
+func (feed Feed) setButton(button MouseButton, isDown bool, reach pointerReach) {
 	state := feed.state
 	if !isValidButton(button) {
 		return
 	}
 	if isDown && !state.buttonsHeld[button] {
-		state.buttonsPressedNow[button] = true
-		state.clicks[button] = state.countClicks(button)
+		state.buttonsNow[button] |= pressed
+		state.clicks[button] = state.countClicks(button, reach.multiClick)
+		state.heldFrom[button], state.wandered[button] = [2]float64{state.CursorX, state.CursorY}, false
+		state.heldFromKnown[button] = state.hasCursorPosition
+		state.reach[button] = reach.click
 	}
 	if !isDown && state.buttonsHeld[button] {
-		state.buttonsReleasedNow[button] = true
+		state.buttonsNow[button] |= released
+		if !state.wandered[button] {
+			state.buttonsNow[button] |= clicked
+		}
 	}
 	state.buttonsHeld[button] = isDown
 }
 
+// CancelButton lets go of a held mouse button without a click: the system took the pointer away
+// (the window lost the focus, a second finger made a gesture, Android or the browser cancelled a
+// press), the person did not let go (called by the backend). A button not held, or one the
+// state does not know, is left as it is, as SetButton ignores a button it does not know:
+// cancelling whatever a device may hold is safe.
+func (feed Feed) CancelButton(button MouseButton) {
+	if !isValidButton(button) || !feed.state.buttonsHeld[button] {
+		return
+	}
+	feed.state.wandered[button] = true
+	feed.SetButton(button, false)
+}
+
+// noteWandering marks the held buttons the pointer has gone too far from to be clicked.
+func (state *State) noteWandering() {
+	for button, held := range state.buttonsHeld {
+		if held && !state.heldFromKnown[button] { // pressed before the pointer was anywhere known
+			state.heldFrom[button], state.heldFromKnown[button] = [2]float64{state.CursorX, state.CursorY}, true
+			continue
+		}
+		from := state.heldFrom[button]
+		if held && (abs(state.CursorX-from[0]) > state.reach[button] || abs(state.CursorY-from[1]) > state.reach[button]) {
+			state.wandered[button] = true
+		}
+	}
+}
+
 // countClicks numbers a press: one more than the previous press when it was the same button,
-// soon enough and close enough, else 1.
-func (state *State) countClicks(button MouseButton) int {
+// soon enough, within distance of it, and itself a click, not a drag; else 1.
+func (state *State) countClicks(button MouseButton, distance float64) int {
 	now := state.now()
 	previous := state.lastPress
-	isRepeat := previous.count > 0 && previous.button == button &&
+	isRepeat := previous.count > 0 && previous.button == button && !state.wandered[button] &&
 		now.Sub(previous.at) <= MultiClickInterval &&
-		abs(state.CursorX-previous.x) <= MultiClickDistancePixels && abs(state.CursorY-previous.y) <= MultiClickDistancePixels
+		abs(state.CursorX-previous.x) <= distance && abs(state.CursorY-previous.y) <= distance
 	count := 1
 	if isRepeat {
 		count = previous.count + 1
@@ -311,6 +447,7 @@ func (feed Feed) MoveCursor(x, y float64) {
 	}
 	state.CursorX, state.CursorY, state.hasCursorPosition = x, y, true
 	state.leaving = false // a new position: the pointer is back
+	state.noteWandering()
 }
 
 // PressBack records the system's back: a phone's back gesture or button (called by the backend).
@@ -352,18 +489,18 @@ func (feed Feed) AddHorizontalScroll(delta float64) { feed.state.ScrollDeltaX +=
 func (state *State) Down(key Key) bool { return isValidKey(key) && state.keysHeld[key] }
 
 // Pressed reports whether a key went down during this frame.
-func (state *State) Pressed(key Key) bool { return isValidKey(key) && state.keysPressedNow[key] }
+func (state *State) Pressed(key Key) bool { return isValidKey(key) && state.keysNow[key].has(pressed) }
 
 // PressedTwice tells whether a key went down this frame for the second time in a row: soon after
 // its last press (MultiClickInterval), with no other key pressed between, as IntelliJ's double
 // Shift. A third press is a first again.
 func (state *State) PressedTwice(key Key) bool {
-	return isValidKey(key) && state.keysPressedTwiceNow[key]
+	return isValidKey(key) && state.keysNow[key].has(pressedTwice)
 }
 
 // Typed reports whether a key went down or was repeated by the system during this step: what
 // text fields use for Backspace or the arrows, so holding them keeps acting.
-func (state *State) Typed(key Key) bool { return isValidKey(key) && state.keysTypedNow[key] }
+func (state *State) Typed(key Key) bool { return isValidKey(key) && state.keysNow[key].has(typed) }
 
 // TypedText returns the characters typed during this step, in order.
 func (state *State) TypedText() string {
@@ -388,12 +525,20 @@ func (state *State) Button(button MouseButton) bool {
 
 // ButtonPressed reports whether a mouse button went down during this step.
 func (state *State) ButtonPressed(button MouseButton) bool {
-	return isValidButton(button) && state.buttonsPressedNow[button]
+	return isValidButton(button) && state.buttonsNow[button].has(pressed)
 }
 
 // ButtonReleased reports whether a mouse button went up during this step.
 func (state *State) ButtonReleased(button MouseButton) bool {
-	return isValidButton(button) && state.buttonsReleasedNow[button]
+	return isValidButton(button) && state.buttonsNow[button].has(released)
+}
+
+// Clicked reports whether a mouse button was clicked during this step: let go with the pointer
+// still within ClickDistancePixels of where it went down (TapDistancePixels for a finger). The end of a drag is no click, even one
+// that paused before the release, nor is a release the system made (ReleaseEverything, a second
+// finger on a TouchPointer).
+func (state *State) Clicked(button MouseButton) bool {
+	return isValidButton(button) && state.buttonsNow[button].has(clicked)
 }
 
 // Clicks says which click a press during this step was: 1 for a single click, 2 for the second
@@ -455,18 +600,22 @@ func (state *State) MouseClaimed() bool { return state.mouseClaimed }
 func (state *State) KeyboardClaimed() bool { return state.keyboardClaimed }
 
 // Unclaimed returns a copy of the state without what an interface claimed: no buttons, pointer
-// movement or scroll when it has the mouse, no keys or characters when it has the keyboard. The
-// viewer gives this copy to its cameras and shortcuts.
+// movement, scroll or fingers when it has the mouse (a pinch over a panel does not also zoom the
+// camera), no keys or characters when it has the keyboard. The viewer gives this copy to its
+// cameras and shortcuts. Its touches are its own, valid until the next Unclaimed.
 func (state *State) Unclaimed() State {
 	copied := *state
 	copied.characters = nil
-	copied.touches = append([]Touch(nil), state.touches...) // the copy may be changed apart
+	// the copy may be changed apart; its slice is kept, so a step with fingers down allocates nothing
+	state.unclaimedTouches = append(state.unclaimedTouches[:0], state.touches...)
+	copied.touches = state.unclaimedTouches
 	if state.mouseClaimed {
-		copied.buttonsHeld, copied.buttonsPressedNow, copied.buttonsReleasedNow = [mouseButtonCount]bool{}, [mouseButtonCount]bool{}, [mouseButtonCount]bool{}
+		copied.buttonsHeld, copied.buttonsNow = [mouseButtonCount]bool{}, [mouseButtonCount]stepEvents{}
 		copied.CursorDeltaX, copied.CursorDeltaY, copied.ScrollDelta, copied.ScrollDeltaX = 0, 0, 0, 0
+		copied.touches = copied.touches[:0]
 	}
 	if state.keyboardClaimed {
-		copied.keysHeld, copied.keysPressedNow, copied.keysTypedNow = [keyCount]bool{}, [keyCount]bool{}, [keyCount]bool{}
+		copied.keysHeld, copied.keysNow = [keyCount]bool{}, [keyCount]stepEvents{}
 	} else {
 		copied.characters = state.characters
 	}
@@ -498,19 +647,44 @@ func (feed Feed) TakeFrameRequest() (time.Duration, bool) {
 	return delay, true
 }
 
-// HasInput tells whether anything arrived during this step: keys, characters, buttons, pointer
-// movement or scrolling.
+// HasInput tells whether anything arrived during this step: keys, characters, mouse or pad
+// buttons, pointer movement or scrolling.
 func (feed Feed) HasInput() bool {
 	state := feed.state
-	return state.keysTypedNow != [keyCount]bool{} || len(state.characters) > 0 ||
-		state.buttonsPressedNow != [mouseButtonCount]bool{} || state.buttonsReleasedNow != [mouseButtonCount]bool{} ||
+	return state.keysNow != [keyCount]stepEvents{} || len(state.characters) > 0 ||
+		state.buttonsNow != [mouseButtonCount]stepEvents{} || state.padNow != [padButtonCount]stepEvents{} ||
 		state.CursorDeltaX != 0 || state.CursorDeltaY != 0 || state.ScrollDelta != 0 || state.ScrollDeltaX != 0
 }
 
-// AnyHeld tells whether a key or a mouse button is being held down: a program that draws on demand
-// keeps drawing while one is, since holding a key (walking forward) sends no events.
+// AnyHeld tells whether a key, a mouse or pad button is being held down, or a stick pushed away
+// from the middle: a program that draws on demand keeps drawing while one is, since holding a key
+// (walking forward) sends no events.
 func (state *State) AnyHeld() bool {
-	return state.keysHeld != [keyCount]bool{} || state.buttonsHeld != [mouseButtonCount]bool{}
+	return state.keysHeld != [keyCount]bool{} || state.buttonsHeld != [mouseButtonCount]bool{} ||
+		state.padHeld != [padButtonCount]bool{} ||
+		state.stickX != 0 || state.stickY != 0 || state.rightStickX != 0 || state.rightStickY != 0
+}
+
+// ReleaseEverything lets go of every held key, mouse button and pad button, and lifts every finger
+// off the screen, for a backend whose window loses the focus: their releases would never arrive,
+// a camera would keep turning, and the next touch would read as two fingers. The releases count as
+// this step's input.
+func (feed Feed) ReleaseEverything() {
+	state := feed.state
+	feed.ClearTouches()
+	for key := range keyCount {
+		if state.keysHeld[key] {
+			feed.SetKey(key, false)
+		}
+	}
+	for button := range mouseButtonCount {
+		if state.buttonsHeld[button] {
+			feed.CancelButton(button) // the person never let go: no click
+		}
+	}
+	for button := range padButtonCount {
+		feed.SetPadButton(button, false)
+	}
 }
 
 // EndFrame clears per-frame movement, presses, typed characters and claims; the backend calls it
@@ -518,13 +692,8 @@ func (state *State) AnyHeld() bool {
 func (feed Feed) EndFrame() {
 	state := feed.state
 	state.CursorDeltaX, state.CursorDeltaY, state.ScrollDelta, state.ScrollDeltaX = 0, 0, 0, 0
-	state.keysPressedNow = [keyCount]bool{}
-	state.keysPressedTwiceNow = [keyCount]bool{}
-	state.padPressedNow = [padButtonCount]bool{}
-	state.keysTypedNow = [keyCount]bool{}
-	state.buttonsPressedNow = [mouseButtonCount]bool{}
-	state.buttonsReleasedNow = [mouseButtonCount]bool{}
-	state.characters = state.characters[:0]
+	state.keysNow, state.buttonsNow, state.padNow = [keyCount]stepEvents{}, [mouseButtonCount]stepEvents{}, [padButtonCount]stepEvents{}
+	state.characters, state.oneAtATime = state.characters[:0], 0
 	state.mouseClaimed, state.keyboardClaimed = false, false
 	state.backUnanswered = state.backUnanswered || (state.backPressed && !state.backTaken)
 	state.backPressed, state.backTaken = false, false

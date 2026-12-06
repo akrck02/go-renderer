@@ -1,9 +1,12 @@
 package draw2d
 
 import (
+	"bytes"
+	"fmt"
 	"image"
+	"image/color"
 	"image/draw"
-	_ "image/gif" // the formats DecodeImage reads
+	_ "image/gif" // the formats DecodePicture reads
 	_ "image/jpeg"
 	_ "image/png"
 	"io"
@@ -31,23 +34,157 @@ var nextImage atomic.Uint64
 // NewImage makes an Image of a decoded picture (image.Decode's PNG, JPEG or GIF), turning its
 // colours into straight RGBA.
 func NewImage(picture image.Image) *Image {
-	pixels, isStraight := picture.(*image.NRGBA)
-	if !isStraight || pixels.Rect.Min != (image.Point{}) {
-		bounds := picture.Bounds()
-		pixels = image.NewNRGBA(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
-		draw.Draw(pixels, pixels.Rect, picture, bounds.Min, draw.Src)
-	}
-	return &Image{Pixels: pixels, id: nextImage.Add(1)}
+	return &Image{Pixels: straightPixels(picture), id: nextImage.Add(1)}
 }
 
+// straightPixels are a picture's pixels as straight RGBA from the origin. image/draw converts
+// any picture, but into NRGBA only one pixel at a time through its colour model, which took a
+// third of decoding an opaque PNG (decoded as premultiplied RGBA) or a JPEG (YCbCr): those two,
+// the pictures a scene's textures mostly are, are converted here a whole row of bytes at once.
+func straightPixels(picture image.Image) *image.NRGBA {
+	bounds := picture.Bounds()
+	if bounds.Min != (image.Point{}) {
+		return drawnStraight(picture)
+	}
+	switch pixels := picture.(type) {
+	case *image.NRGBA:
+		return pixels
+	case *image.RGBA:
+		if pixels.Stride != 4*bounds.Dx() { // a part of a larger picture: its rows are not one after another
+			return drawnStraight(picture)
+		}
+		return unpremultiplied(pixels)
+	case *image.YCbCr:
+		// a JPEG is opaque, and an opaque premultiplied pixel is its straight one: image/draw
+		// converts YCbCr into RGBA on a fast path, whose bytes are kept as they are
+		opaque := image.NewRGBA(bounds)
+		draw.Draw(opaque, bounds, pixels, bounds.Min, draw.Src)
+		return &image.NRGBA{Pix: opaque.Pix, Stride: opaque.Stride, Rect: opaque.Rect}
+	}
+	return drawnStraight(picture)
+}
+
+// drawnStraight converts any picture into straight RGBA from the origin, pixel by pixel.
+func drawnStraight(picture image.Image) *image.NRGBA {
+	bounds := picture.Bounds()
+	pixels := image.NewNRGBA(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
+	draw.Draw(pixels, pixels.Rect, picture, bounds.Min, draw.Src)
+	return pixels
+}
+
+// unpremultiplied are premultiplied RGBA pixels from the origin as straight ones, each colour
+// divided by its opacity as image/color's NRGBAModel does, to the same byte.
+func unpremultiplied(premultiplied *image.RGBA) *image.NRGBA {
+	pixels := image.NewNRGBA(premultiplied.Rect)
+	copy(pixels.Pix, premultiplied.Pix)
+	for start := 0; start+3 < len(pixels.Pix); start += 4 {
+		opacity := uint32(pixels.Pix[start+3])
+		if opacity == 0xff { // opaque: the premultiplied colour is the straight one
+			continue
+		}
+		if opacity == 0 { // transparent: no colour, as the colour model gives it
+			clear(pixels.Pix[start : start+3])
+			continue
+		}
+		for channel := start; channel < start+3; channel++ {
+			// in 16 bits, as the colour model divides, so each byte comes out the same as its own
+			pixels.Pix[channel] = uint8(uint32(pixels.Pix[channel]) * 0xffff / opacity >> 8)
+		}
+	}
+	return pixels
+}
+
+// largestDecodedPixels is how many pixels a picture DecodePicture reads may declare: 16,384 on a
+// side, the largest texture most devices the renderer draws on take (a larger one is shrunk to
+// fit anyway), and 1 GiB as 8-bit RGBA. The header is read first: a file of a few bytes may
+// declare billions of pixels, and decoding allocates them all before finding the data short.
+const largestDecodedPixels = 16384 * 16384
+
 // DecodeImage reads a PNG, JPEG or GIF picture (a file the program embeds, a download) into an
-// Image.
+// Image. A picture declaring more than 16,384 × 16,384 pixels is refused (PictureTooLarge).
 func DecodeImage(reader io.Reader) (*Image, error) {
-	picture, _, err := image.Decode(reader)
+	picture, err := DecodePicture(reader)
+	if err != nil {
+		return nil, err
+	}
+	return NewImage(picture), nil
+}
+
+// DecodePicture reads a PNG, JPEG or GIF picture as it is stored, for a program that reads its
+// pixels itself (a sky's panorama). It reads the header first, and refuses a picture declaring
+// more than 16,384 × 16,384 pixels (PictureTooLarge) before allocating them.
+func DecodePicture(reader io.Reader) (image.Image, error) {
+	content, err := io.ReadAll(reader)
+	if err != nil {
+		return nil, failure.Wrap(ImageNotDecoded, "its content", err)
+	}
+	if _, _, err := PictureSize(content); err != nil {
+		return nil, err
+	}
+	picture, _, err := image.Decode(bytes.NewReader(content))
 	if err != nil {
 		return nil, failure.Wrap(ImageNotDecoded, "", err)
 	}
-	return NewImage(picture), nil
+	return picture, nil
+}
+
+// PictureSize reads the width and height, in pixels, a PNG, JPEG or GIF picture's header declares,
+// without decoding its pixels, so a program can count what decoding will take first. A picture
+// declaring more than 16,384 × 16,384 pixels is refused (PictureTooLarge), as DecodePicture
+// refuses it.
+func PictureSize(content []byte) (width, height int, err error) {
+	header, _, err := image.DecodeConfig(bytes.NewReader(content))
+	if err != nil {
+		return 0, 0, failure.Wrap(ImageNotDecoded, "its header", err)
+	}
+	// counted in 64 bits: two sides of 65,535 overflow a 32-bit int
+	if int64(header.Width)*int64(header.Height) > largestDecodedPixels {
+		return 0, 0, failure.Wrap(PictureTooLarge, fmt.Sprintf("%d × %d pixels", header.Width, header.Height), nil)
+	}
+	return header.Width, header.Height, nil
+}
+
+// straightBytesPerPixel is a pixel of the straight RGBA copy NewImage keeps: a byte a channel.
+const straightBytesPerPixel = 4
+
+// DecodingBytes is the most bytes decoding a PNG, JPEG or GIF picture into an Image takes, from
+// what its header declares: its pixels as decoded (8 bytes each for 16-bit colour, 3 for a JPEG's
+// YCbCr, 1 for a palette) and, unless they are straight RGBA already, the straight RGBA copy
+// kept, and for a progressive JPEG the coefficients kept until its last scan (4 bytes a pixel of
+// each component). A program counting what a picture will take counts this, not 4 bytes a pixel:
+// a 16-bit PNG takes three times that while it is turned. It refuses what PictureSize refuses.
+func DecodingBytes(content []byte) (int64, error) {
+	width, height, err := PictureSize(content)
+	if err != nil {
+		return 0, err
+	}
+	header, _, err := image.DecodeConfig(bytes.NewReader(content))
+	if err != nil {
+		return 0, failure.Wrap(ImageNotDecoded, "its header", err)
+	}
+	perPixel := decodedBytesPerPixel(header.ColorModel)
+	if header.ColorModel != color.NRGBAModel {
+		perPixel += straightBytesPerPixel
+	}
+	return int64(width)*int64(height)*int64(perPixel) + progressiveCoefficientBytes(content), nil
+}
+
+// decodedBytesPerPixel is how many bytes image.Decode keeps a pixel of a colour model in.
+func decodedBytesPerPixel(model color.Model) int {
+	switch model {
+	case color.RGBA64Model, color.NRGBA64Model:
+		return 8
+	case color.Gray16Model:
+		return 2
+	case color.GrayModel, color.AlphaModel:
+		return 1
+	case color.YCbCrModel:
+		return 3 // at most: 4:4:4, where each pixel keeps its own two colour bytes
+	}
+	if _, paletted := model.(color.Palette); paletted {
+		return 1
+	}
+	return 4 // RGBA, NRGBA, CMYK
 }
 
 // NewBlankImage makes an Image of a size, transparent, for pixels the program writes itself (a

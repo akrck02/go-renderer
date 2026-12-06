@@ -132,7 +132,8 @@ is left out as it is added, so a long scrolled list costs only its visible rows.
 ## Images
 
 A `draw2d.Image` is a picture the program keeps between frames, so the renderer uploads it once.
-`DecodeImage` reads a PNG, JPEG or GIF; `NewBlankImage` makes one to fill pixel by pixel:
+`DecodeImage` reads a PNG, JPEG or GIF, and refuses one whose header declares more than
+16,384 × 16,384 pixels (`draw2d.picture-too-large`); `NewBlankImage` makes one to fill pixel by pixel:
 
 ```go
 const side = 8
@@ -180,10 +181,12 @@ fmt.Println(tower.Bounds()) // {0 0 4 10}
 `Stroke(path, x, y, scale, width, colour)` puts the path's point (0, 0) at (x, y) of the screen,
 and makes each of its units `scale` layout pixels. `width` is the line's thickness in layout
 pixels, whatever the scale. `CurveTo` is SVG's `C`: a cubic Bézier curve with two control points.
+A `MoveTo` with nothing drawn from it (another move, a `Circle` or a `RoundedRectangle` follows)
+draws nothing and is left out of `Bounds`, as in SVG and a canvas.
 
 ### Why a stroke is a cached picture
 
-A list only knows rectangles, text and pictures: that keeps every renderer small, from OpenGL to the
+A list knows no curves, only rectangles, text, icons, pictures and lights: that keeps every renderer small, from OpenGL to the
 3DS. So a stroke is drawn on the processor into a picture of its own, a **mask**. The mask is white,
 and the line's coverage is its opacity, with smoothed edges. The list shows it tinted with the
 colour, like any image.
@@ -195,6 +198,12 @@ width changes. Moving the stroke or changing its colour costs nothing more. So:
   frame draws its mask every frame.
 - **Change the colour freely**; change the size only when needed (a zoom, not every frame).
 - **A stroke is a picture**, so it covers and is covered like one, and follows clips and layers.
+- **A zoomed stroke goes soft.** The mask holds the whole path, on screen or not, and is never
+  longer than 2048 pixels, the most the overlay keeps of a picture (on a device whose textures
+  are smaller, the overlay shrinks it further). Zoomed in so far that it
+  would need more (a 100-metre plan at more than about 10 pixels a metre), the line is drawn at
+  a lower density and looks soft, at least a mask pixel wide. A picture that grew with the zoom
+  would cost the square of it: 1.6 GB at 100 pixels a metre.
 
 ## Not yet
 

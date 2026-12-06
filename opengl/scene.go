@@ -3,11 +3,14 @@ package opengl
 import (
 	"time"
 	"unsafe"
+	"weak"
 
 	"github.com/go-gl/gl/v4.1-core/gl"
 
 	"github.com/akrck02/go-renderer/camera"
+	"github.com/akrck02/go-renderer/gles"
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
@@ -24,18 +27,26 @@ type SceneRenderer struct {
 	// notices): 2 on a high-density screen, so they keep their size; 0 = 1.
 	OverlayScale float32
 	profiler     *passProfiler
+	self         contextOwner // this renderer in the handles of the scene's things
 
-	planner        *sceneplan.Planner
-	sceneProgram   *shaderProgram
-	sky            *skyRenderer
-	overlay        *overlayRenderer
-	shadow         *shadowMap
-	levelVariation *levelVariationTexture
-	seabed         *seabedMap
-	textures       *textureStore
-	frameLights    []sceneplan.FrameLight                     // the frame's point lights, which each draw takes a few of
-	lightValues    [2][4 * sceneplan.MaxLightsPerDraw]float32 // the draw's lights as uniforms: positions, colours
-	matrices       sceneplan.CameraMatrices                   // the last DrawIn's camera, which the overlay places labels with
+	planner      *sceneplan.Planner
+	sceneProgram *shaderProgram
+	sky          *skyRenderer
+	overlay      *FlatRenderer // paints the overlay over the frame, as gles does on phones and in browsers
+	// drawnInto and readFrom are the caller's framebuffers, which the frame draws into and the
+	// map passes bind again: fields, as GL's pointer would make a local escape
+	drawnInto, readFrom int32
+	shadow              *shadowMap
+	levelVariation      *levelVariationTexture
+	seabed              *seabedMap
+	textures            *textureStore
+	frameLights         []sceneplan.FrameLight                     // the frame's point lights, which each draw takes a few of
+	lightValues         [2][4 * sceneplan.MaxLightsPerDraw]float32 // the draw's lights as uniforms: positions, colours
+	matrices            sceneplan.CameraMatrices                   // the last DrawIn's camera, which the overlay places labels with
+	// releasedMeshes holds the buffers of meshes the program let go of, deleted at the next frame;
+	// letGo is the slice they are taken into, reused.
+	releasedMeshes *handles.Released[*meshBuffers]
+	letGo          []*meshBuffers
 }
 
 // ShadowSettings controls the sun shadows (see sceneplan.ShadowSettings).
@@ -59,17 +70,16 @@ type shaderProgram struct {
 	staging [16]float32
 }
 
+// contextOwner is a renderer, and so its OpenGL context, as the handles a scene's things keep
+// (Mesh.GPU, Instances.GPU, SkyImage.GPU, LevelVariation.GPU) name it: two windows each have a
+// context and a renderer of their own, and each draws with its own names (see package handles).
+type contextOwner = weak.Pointer[SceneRenderer]
+
 type meshBuffers struct {
 	vertexArray, vertexBuffer, indexBuffer uint32
 	uvBuffer                               uint32 // 0 until the mesh is drawn with a texture or has UVs
 	elementCount                           int32
 	indexed                                bool
-}
-
-type instanceBuffers struct {
-	vertexArray, instanceBuffer uint32
-	instanceCount               int32
-	mesh                        *meshBuffers
 }
 
 const bytesPerFloat = 4
@@ -96,16 +106,19 @@ func NewSceneRenderer(fonts overlay.Fonts) (*SceneRenderer, error) {
 		return nil, err
 	}
 	renderer := &SceneRenderer{sceneProgram: sceneProgram, sky: sky, Shadows: DefaultShadowSettings(), profiler: newPassProfiler(),
-		planner: sceneplan.NewPlanner(instanceBatches{})}
+		releasedMeshes: &handles.Released[*meshBuffers]{}}
+	renderer.self = weak.Make(renderer)
+	renderer.planner = sceneplan.NewPlanner(instanceBatches{owner: renderer.self})
+	sky.owner = renderer.self
 	if renderer.shadow, err = newShadowMap(renderer.Shadows.EffectiveResolution()); err != nil {
 		return nil, err
 	}
-	if renderer.seabed, err = newSeabedMap(seabedResolution); err != nil {
+	if renderer.seabed, err = newSeabedMap(seabedResolution, renderer.self); err != nil {
 		return nil, err
 	}
-	renderer.levelVariation = newLevelVariationTexture()
+	renderer.levelVariation = newLevelVariationTexture(renderer.self)
 	renderer.textures = newTextureStore()
-	if renderer.overlay, err = newOverlayRenderer(fonts); err != nil {
+	if renderer.overlay, err = NewFlatRenderer(fonts); err != nil {
 		return nil, err
 	}
 	return renderer, nil
@@ -140,6 +153,16 @@ func (program *shaderProgram) setVector4(name string, value graphics.Vector) {
 func (program *shaderProgram) setMatrix(name string, value graphics.Matrix) {
 	copy(program.staging[:], value[:])
 	gl.UniformMatrix4fv(program.location(name), 1, false, &program.staging[0])
+}
+
+// setModel places a draw: its model matrix, and the matrix that turns its normals, worked out
+// here rather than in every vertex (a model with no inverse, flattened along an axis, turns
+// normals by the identity, as on gles).
+func (program *shaderProgram) setModel(model graphics.Matrix) {
+	program.setMatrix("model", model)
+	normals := sceneplan.NormalMatrix(model)
+	copy(program.staging[:], normals[:])
+	gl.UniformMatrix3fv(program.location("normalMatrix"), 1, false, &program.staging[0])
 }
 
 func (program *shaderProgram) setFloat(name string, value float32) {
@@ -179,10 +202,13 @@ func (renderer *SceneRenderer) DrawOver(world *scene.Scene, camera camera.Lens, 
 // or over what is there.
 func (renderer *SceneRenderer) drawArea(world *scene.Scene, camera camera.Lens, area Area, seconds float64, over bool) {
 	started := time.Now()
+	renderer.deleteReleasedMeshes()
 	frame := renderer.planner.Plan(world, camera, area.Width, area.Height, renderer.Shadows)
-	renderer.measurePass("seabed", func() { renderer.seabed.update(frame.Seabed) })
+	renderer.rememberFramebuffers()
+	renderer.measurePass("seabed", func() { renderer.seabed.update(frame.Seabed, renderer.textures) })
 	var err error
 	renderer.measurePass("shadows", func() { err = renderer.renderShadows(world, frame, seconds) })
+	renderer.restoreFramebuffers() // the map passes drew into their own
 	shadowsReady := err == nil && frame.Shadow.Enabled
 	clearFrame(frame.Light, area, over)
 	renderer.setFrameUniforms(world.Environment, frame.Light, camera, frame.Matrices, seconds)
@@ -194,17 +220,34 @@ func (renderer *SceneRenderer) drawArea(world *scene.Scene, camera camera.Lens, 
 	renderer.measurePass("scene", func() { renderer.executeDrawCommands(frame.Opaque, frame.View) })
 	if !over {
 		renderer.measurePass("sky", func() { renderer.sky.draw(world.Environment, frame.Light, camera, frame.Matrices, seconds) })
+		renderer.sky.keepImagesShownBy(world)
 	}
 	renderer.measurePass("transparent", func() { renderer.executeDrawCommands(frame.Transparent, frame.View) })
 	renderer.matrices = frame.Matrices
 	renderer.recordStatistics(time.Since(started))
 }
 
-// DrawOverlay draws a scene's overlay (its labels, notices and drawing) over the whole framebuffer,
-// with the camera of the last DrawIn.
+// rememberFramebuffers notes the framebuffers the caller bound, which the frame is drawn into.
+func (renderer *SceneRenderer) rememberFramebuffers() {
+	gl.GetIntegerv(gl.DRAW_FRAMEBUFFER_BINDING, &renderer.drawnInto)
+	gl.GetIntegerv(gl.READ_FRAMEBUFFER_BINDING, &renderer.readFrom)
+}
+
+// restoreFramebuffers binds the caller's framebuffers again.
+func (renderer *SceneRenderer) restoreFramebuffers() {
+	gl.BindFramebuffer(gl.DRAW_FRAMEBUFFER, uint32(renderer.drawnInto))
+	gl.BindFramebuffer(gl.READ_FRAMEBUFFER, uint32(renderer.readFrom))
+}
+
+// DrawOverlay draws a scene's overlay (its labels, notices and drawing) over the whole of the
+// current framebuffer, with the camera of the last DrawIn.
 func (renderer *SceneRenderer) DrawOverlay(world *scene.Scene, width, height int) {
-	gl.Viewport(0, 0, int32(width), int32(height))
-	renderer.measurePass("overlay", func() { renderer.overlay.draw(world, renderer.matrices, width, height, renderer.OverlayScale) })
+	renderer.rememberFramebuffers()
+	renderer.overlay.Target = gles.Framebuffer(renderer.drawnInto) // where the blur and the lights come back to
+	renderer.measurePass("overlay", func() {
+		renderer.overlay.DrawOverlay(world, renderer.matrices.ViewProjection, width, height, renderer.OverlayScale)
+	})
+	renderer.restoreFramebuffers() // OpenGL ES binds one framebuffer for both: the glass reads what it draws into
 }
 
 // measurePass runs a pass, timing it on the GPU when profiling.
@@ -237,7 +280,7 @@ func (renderer *SceneRenderer) renderShadows(world *scene.Scene, frame sceneplan
 	drawCaster := func(program *shaderProgram, command sceneplan.Command) {
 		renderer.drawGeometry(program, command, frame.Shadow.View, sceneplan.ShadowPass)
 	}
-	renderer.shadow.renderShadowPass(frame.Commands, frame.Shadow.Region, world.Environment.EffectiveVerticalScale(), world.Environment.Wind, seconds, drawCaster)
+	renderer.shadow.renderShadowPass(frame.Commands, frame.Shadow.Region, world.Environment.EffectiveVerticalScale(), world.Environment.Wind, seconds, renderer.textures, drawCaster)
 	return nil
 }
 
@@ -250,6 +293,9 @@ func (renderer *SceneRenderer) matchShadowResolution() error {
 	shadow, err := newShadowMap(wanted)
 	if err != nil {
 		return err
+	}
+	if renderer.shadow != nil {
+		renderer.shadow.delete() // at 4096 texels a side, its depth texture alone is 64 MiB
 	}
 	renderer.shadow = shadow
 	return nil
@@ -350,6 +396,7 @@ func (renderer *SceneRenderer) drawNode(command sceneplan.Command, view scenepla
 	program := renderer.sceneProgram
 	material := command.Material
 	program.setVector4("baseColor", sceneplan.BaseColorOf(material))
+	program.setFloat("alphaCutoff", material.AlphaCutoff)
 	program.setInteger("kind", int32(material.Kind))
 	program.setInteger("foliage", boolToInteger(material.Foliage))
 	program.setInteger("levelVariationEnabled", boolToInteger(command.SeaSurface && renderer.levelVariation.active))
@@ -369,25 +416,36 @@ func drawSingle(program *shaderProgram, buffers *meshBuffers) {
 	}
 }
 
-func drawInstanced(program *shaderProgram, buffers *meshBuffers, instances *instanceBuffers) {
+func drawInstanced(program *shaderProgram, batch *instanceBatch, count int) {
 	program.setInteger("instanced", 1)
-	gl.BindVertexArray(instances.vertexArray)
-	if buffers.indexed {
-		gl.DrawElementsInstanced(gl.TRIANGLES, buffers.elementCount, gl.UNSIGNED_INT, unsafe.Pointer(nil), instances.instanceCount)
+	gl.BindVertexArray(batch.vertexArray)
+	if batch.mesh.indexed {
+		gl.DrawElementsInstanced(gl.TRIANGLES, batch.mesh.elementCount, gl.UNSIGNED_INT, unsafe.Pointer(nil), int32(count))
 	} else {
-		gl.DrawArraysInstanced(gl.TRIANGLES, 0, buffers.elementCount, instances.instanceCount)
+		gl.DrawArraysInstanced(gl.TRIANGLES, 0, batch.mesh.elementCount, int32(count))
 	}
 }
 
-// uploadMesh returns the GPU buffers of a mesh, creating or refreshing them when needed.
-func uploadMesh(mesh *scene.Mesh) *meshBuffers {
-	buffers, _ := mesh.GPU.(*meshBuffers)
-	if buffers != nil && !mesh.Dirty {
+// uploadMesh returns a mesh's GPU buffers in the owner's context, creating them the first time and
+// filling them again when the mesh changed: Dirty, or a version other than the one they hold
+// (another window's renderer cleared the mark).
+func uploadMesh(owner contextOwner, mesh *scene.Mesh) *meshBuffers {
+	mesh.ClearDirty() // counted in its version, which each context's buffers are compared with
+	contexts := handles.In[SceneRenderer, *meshBuffers](&mesh.GPU)
+	if len(*contexts) > 1 {
+		contexts.DropGone() // a renderer replaced before a collection leaves its buffers here
+	}
+	buffers, version, found := contexts.Of(owner)
+	if found && version == mesh.Version() {
 		return buffers
 	}
-	if buffers == nil {
+	if !found {
 		buffers = newMeshBuffers()
+		if renderer := owner.Value(); renderer != nil { // it draws, so it lives
+			handles.ReleaseWhenCollected(mesh, weak.Make(renderer.releasedMeshes), buffers)
+		}
 	}
+	contexts.Set(owner, buffers, mesh.Version())
 	gl.BindVertexArray(buffers.vertexArray)
 	fillVertexBuffer(buffers.vertexBuffer, sceneplan.InterleaveVertices(mesh))
 	describeVertexLayout()
@@ -401,7 +459,6 @@ func uploadMesh(mesh *scene.Mesh) *meshBuffers {
 		attachUVs(buffers.vertexArray, buffers.uvBuffer)
 	}
 	gl.BindVertexArray(0)
-	mesh.GPU, mesh.Dirty = buffers, false
 	return buffers
 }
 
@@ -435,6 +492,22 @@ func ensureUVs(buffers *meshBuffers, mesh *scene.Mesh, material *scene.Material)
 	fillUVs(buffers, sceneplan.UVsToDraw(mesh, material))
 	attachUVs(buffers.vertexArray, buffers.uvBuffer)
 	gl.BindVertexArray(0)
+}
+
+// deleteReleasedMeshes deletes the buffers and vertex arrays of the meshes the program let go of
+// since the last frame (and the collector freed): a program that replaces its meshes again and
+// again would otherwise fill the GPU's memory with ones it no longer draws.
+func (renderer *SceneRenderer) deleteReleasedMeshes() {
+	renderer.letGo = renderer.releasedMeshes.Take(renderer.letGo)
+	for _, buffers := range renderer.letGo {
+		gl.DeleteVertexArrays(1, &buffers.vertexArray)
+		gl.DeleteBuffers(1, &buffers.vertexBuffer)
+		gl.DeleteBuffers(1, &buffers.indexBuffer)
+		if buffers.uvBuffer != 0 {
+			gl.DeleteBuffers(1, &buffers.uvBuffer)
+		}
+	}
+	clear(renderer.letGo)
 }
 
 func newMeshBuffers() *meshBuffers {
@@ -471,32 +544,6 @@ func fillIndexBuffer(buffers *meshBuffers, mesh *scene.Mesh) {
 	gl.BindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.indexBuffer)
 	gl.BufferData(gl.ELEMENT_ARRAY_BUFFER, len(mesh.Indices)*4, gl.Ptr(mesh.Indices), gl.STATIC_DRAW)
 	buffers.elementCount = int32(len(mesh.Indices))
-}
-
-// uploadInstances returns the GPU buffers of an instance set; each set has its own vertex array
-// that reuses the mesh buffers, so one mesh can be instanced by several nodes.
-func uploadInstances(instances *scene.Instances, mesh *meshBuffers) *instanceBuffers {
-	buffers, _ := instances.GPU.(*instanceBuffers)
-	if buffers != nil && !instances.Dirty && buffers.mesh == mesh {
-		return buffers
-	}
-	if buffers == nil {
-		buffers = &instanceBuffers{}
-		gl.GenVertexArrays(1, &buffers.vertexArray)
-		gl.GenBuffers(1, &buffers.instanceBuffer)
-	}
-	buffers.mesh, buffers.instanceCount = mesh, int32(len(instances.Transforms))
-	gl.BindVertexArray(buffers.vertexArray)
-	gl.BindBuffer(gl.ARRAY_BUFFER, mesh.vertexBuffer)
-	describeVertexLayout()
-	if mesh.indexed {
-		gl.BindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.indexBuffer)
-	}
-	fillInstanceBuffer(buffers.instanceBuffer, sceneplan.PackInstances(instances))
-	describeInstanceLayout()
-	gl.BindVertexArray(0)
-	instances.GPU, instances.Dirty = buffers, false
-	return buffers
 }
 
 func fillInstanceBuffer(buffer uint32, data []float32) {

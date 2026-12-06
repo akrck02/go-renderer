@@ -7,6 +7,7 @@
 package scene
 
 import (
+	"cmp"
 	"math"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -30,6 +31,11 @@ type Material struct {
 	BaseColor   graphics.Vector // linear RGBA multiplied with vertex colors
 	DoubleSided bool
 	Transparent bool
+	// AlphaCutoff cuts the surface where its opacity (BaseColor × the vertex colour × the texture)
+	// is under it: nothing is drawn there, and the rest is opaque, sorted and casting shadows as an
+	// opaque surface does. Leaves, fences and grass cards are cut so (glTF's alphaMode MASK).
+	// 0 cuts nothing.
+	AlphaCutoff float32
 	// Additive adds the surface's light to what is behind it instead of covering it: beams, sparks,
 	// glows. It never darkens, and is drawn with the transparent surfaces (its alpha scales it).
 	Additive  bool
@@ -56,9 +62,10 @@ type Mesh struct {
 	Indices   []uint32
 	Material  *Material
 	Details   []DetailLevel // simpler versions for when the mesh looks small, from finer to coarser
-	Ground    bool          // walkable surface (used by GroundHeight)
-	Dirty     bool          // geometry changed: backends upload it again
+	Ground    bool          // walkable wherever it is shown (GroundHeight); a node alone can be too (Node.Ground)
+	Dirty     bool          // geometry changed: backends upload it again (ClearDirty)
 	GPU       any           // backend handle
+	version   uint64        // the Dirty marks cleared so far (Version)
 }
 
 // VertexCount returns the number of vertices.
@@ -86,13 +93,15 @@ func (mesh *Mesh) ForEachTriangle(visit func(first, second, third uint32)) {
 //
 // After changing instances, a simulation either sets Dirty (instances were added or removed, or
 // most of them changed: everything is prepared again) or lists the changed ones with MarkChanged
-// (only those are uploaded). The backend clears both.
+// (only those are uploaded). Renderers take both with TakeChanges, which keeps them for every
+// renderer that draws the instances.
 type Instances struct {
 	Transforms []graphics.Matrix
 	Colors     []graphics.Vector
 	Dirty      bool
 	Changed    []int // indices changed since the last draw
 	GPU        any
+	changes    changeRecord // the marks taken so far (TakeChanges)
 }
 
 // MarkChanged records that these instances changed their transform or color.
@@ -108,6 +117,9 @@ type Node struct {
 	Instances *Instances
 	Children  []*Node
 	Hidden    bool
+	// Ground makes the node's mesh walkable here, whatever the mesh says (Mesh.Ground): for a mesh
+	// shared by nodes of which only some are ground, a path and a roof made from one mesh.
+	Ground bool
 	// Moving says the node's transform changes often, turning as well as moving: a ship, a
 	// vehicle. Backends that work a mesh's light out once for each way it is turned (nintendo3ds, on the
 	// 3DS) light a moving node on the GPU every frame instead.
@@ -115,7 +127,11 @@ type Node struct {
 	Tags   map[string]any // free data from the file (glTF extras) for the application
 }
 
-// Water is an infinite animated water plane.
+// Walkable tells whether the node's mesh is walkable ground where the node shows it: the mesh is
+// marked so (Mesh.Ground), or the node is (Node.Ground).
+func (node *Node) Walkable() bool { return node.Mesh != nil && (node.Mesh.Ground || node.Ground) }
+
+// Water is an animated sea: a plane Size wide at Level, deep and shallow colours, and waves.
 type Water struct {
 	Level      float32
 	Shallow    graphics.Vector
@@ -220,21 +236,16 @@ var fallbackSky = DefaultSky()
 
 // EffectiveSky returns the sky, or the default sky when unset.
 func (environment Environment) EffectiveSky() *Sky {
-	if environment.Sky == nil {
-		return fallbackSky
-	}
-	return environment.Sky
+	return cmp.Or(environment.Sky, fallbackSky)
 }
 
 // EffectiveVerticalScale returns the vertical scale, treating 0 as 1.
 func (environment Environment) EffectiveVerticalScale() float32 {
-	if environment.VerticalScale == 0 {
-		return 1
-	}
-	return environment.VerticalScale
+	return cmp.Or(environment.VerticalScale, 1)
 }
 
-// Scene is the root of a scene.
+// Scene is everything a renderer draws: the tree of nodes, the environment, the point lights
+// and the overlay. Backends read it; programs build it and change it between frames.
 type Scene struct {
 	Nodes       []*Node
 	Environment Environment
@@ -247,35 +258,39 @@ type Scene struct {
 	ground *groundIndex
 }
 
+// PointLight is a light that shines from a point all around, as a lamp: full within Inner of it
+// and fading smoothly to nothing at Outer (world units), the same fade as draw2d's point lights.
+// It lights the lit materials it reaches, besides the sun and the sky; each draw takes the few
+// that reach it (see sceneplan.MaxLightsPerDraw).
+type PointLight struct {
+	Position graphics.Vector // in the world, before the vertical scale
+	// Color is linear, like the materials'; its alpha is the intensity (1 a plain lamp, up to a few).
+	Color        graphics.Vector
+	Inner, Outer float32
+}
+
 // New returns an empty scene with the default environment.
 func New() *Scene { return &Scene{Environment: DefaultEnvironment()} }
 
-// Walk visits every visible node with its world transform.
+// Walk visits every visible node with its world transform, each before its children. It keeps
+// its way down the tree in a list (walkLevel), not in the call stack, so a tree as deep as a file
+// may have is walked within a console's small, fixed stack.
 func (scene *Scene) Walk(visit func(node *Node, world graphics.Matrix)) {
-	for _, node := range scene.Nodes {
-		walkNode(node, graphics.Identity(), visit)
+	levels := make([]walkLevel, 0, walkLevelsOnStack)
+	levels = append(levels, walkLevel{nodes: scene.Nodes, parentWorld: graphics.Identity()})
+	for {
+		node, parentWorld, rest := nextVisibleNode(levels)
+		if node == nil {
+			return
+		}
+		world := placedUnder(parentWorld, node)
+		visit(node, world)
+		levels = descend(rest, node, world)
 	}
-}
-
-func walkNode(node *Node, parentWorld graphics.Matrix, visit func(node *Node, world graphics.Matrix)) {
-	if node.Hidden {
-		return
-	}
-	world := parentWorld.Multiply(localTransform(node))
-	visit(node, world)
-	for _, child := range node.Children {
-		walkNode(child, world, visit)
-	}
-}
-
-func localTransform(node *Node) graphics.Matrix {
-	if node.Transform == (graphics.Matrix{}) {
-		return graphics.Identity()
-	}
-	return node.Transform
 }
 
 // Bounds returns the world-space bounding box of all meshes (instances counted by their origin).
+// A scene with nothing to measure gives a minimum above its maximum: +Inf to −Inf.
 func (scene *Scene) Bounds() (minimum, maximum graphics.Vector) {
 	box := newBoundingBox()
 	scene.Walk(func(node *Node, world graphics.Matrix) {
@@ -294,6 +309,30 @@ func (scene *Scene) Bounds() (minimum, maximum graphics.Vector) {
 	return box.minimum, box.maximum
 }
 
+// Footprint is where bounds (from Scene.Bounds, or any box) sit on the ground, to fit a camera,
+// a shadow or a framed rectangle to them: the middle of their x and z, at a height of 0, and the
+// longer of those two sides, in scene units. The middle is a number for any finite bounds, even
+// two corners near float32's largest. Side is 0 when there is nothing to measure: the bounds of
+// nothing (whose middle is then the origin, not the NaN halfway from +Inf to −Inf), a single
+// point, or a side past float32's range.
+func Footprint(minimum, maximum graphics.Vector) (middle graphics.Vector, side float32) {
+	if minimum[0] > maximum[0] {
+		return graphics.Vector{0, 0, 0, 1}, 0
+	}
+	middle = graphics.Vector{halfway(minimum[0], maximum[0]), 0, halfway(minimum[2], maximum[2]), 1}
+	side = max(maximum[0]-minimum[0], maximum[2]-minimum[2])
+	if math.IsInf(float64(side), 0) {
+		return middle, 0
+	}
+	return middle, side
+}
+
+// halfway is the number between two others, added in float64: two finite float32 values near
+// float32's largest add up to infinity in float32.
+func halfway(first, second float32) float32 {
+	return float32((float64(first) + float64(second)) / 2)
+}
+
 type boundingBox struct{ minimum, maximum graphics.Vector }
 
 func newBoundingBox() *boundingBox {
@@ -301,17 +340,36 @@ func newBoundingBox() *boundingBox {
 	return &boundingBox{graphics.Vector{infinity, infinity, infinity, 1}, graphics.Vector{-infinity, -infinity, -infinity, 1}}
 }
 
+// include grows the box to hold a point. A point that is not finite (a broken export's NaN) is
+// left out: math.Min and math.Max would carry it into the box, and every camera framed by it.
 func (box *boundingBox) include(point graphics.Vector) {
+	if !isFinite(point) {
+		return
+	}
 	for axis := 0; axis < 3; axis++ {
 		box.minimum[axis] = float32(math.Min(float64(box.minimum[axis]), float64(point[axis])))
 		box.maximum[axis] = float32(math.Max(float64(box.maximum[axis]), float64(point[axis])))
 	}
 }
 
-// ComputeNormals fills smooth vertex normals from the triangles (weighted by triangle area).
+// isFinite tells whether a point's x, y and z are all numbers, neither NaN nor infinite.
+func isFinite(point graphics.Vector) bool {
+	for axis := 0; axis < 3; axis++ {
+		if math.IsNaN(float64(point[axis])) || math.IsInf(float64(point[axis]), 0) {
+			return false
+		}
+	}
+	return true
+}
+
+// ComputeNormals fills smooth vertex normals from the triangles (weighted by triangle area). A
+// triangle with an index past the positions is left out.
 func (mesh *Mesh) ComputeNormals() {
 	normals := make([]float32, len(mesh.Positions))
 	mesh.ForEachTriangle(func(first, second, third uint32) {
+		if !mesh.namesVertices(first, second, third) {
+			return // an index past the positions (a mesh a program built) has no corner to turn
+		}
 		faceNormal := triangleNormal(mesh.Vertex(first), mesh.Vertex(second), mesh.Vertex(third))
 		for _, vertex := range []uint32{first, second, third} {
 			normals[3*vertex] += faceNormal[0]
@@ -321,6 +379,12 @@ func (mesh *Mesh) ComputeNormals() {
 	})
 	normalizeEachTriple(normals)
 	mesh.Normals = normals
+}
+
+// namesVertices tells whether every corner of a triangle is one of the mesh's vertices: a mesh a
+// program builds can hold an index past its positions, and reading that corner panicked.
+func (mesh *Mesh) namesVertices(first, second, third uint32) bool {
+	return uint64(max(first, second, third)) < uint64(mesh.VertexCount())
 }
 
 // triangleNormal returns the unnormalized normal of a triangle (its length is twice the area).
@@ -340,3 +404,13 @@ func normalizeEachTriple(values []float32) {
 		values[index], values[index+1], values[index+2] = unit[0], unit[1], unit[2]
 	}
 }
+
+// smoothStep goes smoothly from 0 at low to 1 at high (high may be below low, to go down). The
+// sky works in float32 and the built-in textures in float64, so it takes either.
+func smoothStep[Number float32 | float64](low, high, value Number) Number {
+	share := clampToUnit((value - low) / (high - low))
+	return share * share * (3 - 2*share)
+}
+
+// clampToUnit keeps a value between 0 and 1; NaN stays NaN.
+func clampToUnit[Number float32 | float64](value Number) Number { return min(max(value, 0), 1) }

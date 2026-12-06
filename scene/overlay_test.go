@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -70,5 +71,21 @@ func TestAMeshTopIsItsHighestPoint(test *testing.T) {
 	mesh := &Mesh{Positions: []float32{0, 1, 0, 0, 3, 0, 0, -2, 0}}
 	if mesh.Top() != 3 || (*Mesh)(nil).Top() != 0 {
 		test.Fatalf("top %v", mesh.Top())
+	}
+}
+
+// A renderer lists the notices every frame, so appending them to last frame's slice again
+// allocates nothing, and gives what VisibleNotices gives.
+func TestAppendingVisibleNoticesAgainAllocatesNothing(test *testing.T) {
+	overlay := &Overlay{MaximumNotices: 2}
+	for _, text := range []string{"one", "two", "three"} {
+		overlay.AddNotice("", text, graphics.Vector{})
+	}
+	visible := overlay.AppendVisibleNotices(nil)
+	if !slices.Equal(visible, overlay.VisibleNotices()) {
+		test.Fatalf("appended %+v, want %+v", visible, overlay.VisibleNotices())
+	}
+	if allocations := testing.AllocsPerRun(10, func() { visible = overlay.AppendVisibleNotices(visible[:0]) }); allocations != 0 {
+		test.Fatalf("listing the notices again allocated %v times", allocations)
 	}
 }

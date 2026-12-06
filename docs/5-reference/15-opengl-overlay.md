@@ -15,10 +15,30 @@ the OpenGL scene renderer uploads its atlas and draws its quads.
 
 | Function | |
 |---|---|
+| `func AppendLightVertices(vertices []float32, lights []LightQuad) []float32` | AppendLightVertices appends the corners of every light, CornersPerQuad of FloatsPerVertex each, in the layout the OpenGL light shaders read. |
+| `func AppendQuadVertices(vertices []float32, quads []Quad) []float32` | AppendQuadVertices appends the corners of every quad, CornersPerQuad of FloatsPerVertex each, in the layout the OpenGL shaders read. |
 | `func DefaultFontFolders() []string` | DefaultFontFolders are where the system's fonts are looked for by default, for characters the program's fonts lack: Android's own, or the usual folders of the desktop's system. |
 | `func UseSystemEmoji(drawer SystemEmojiDrawer)` | UseSystemEmoji makes the overlay ask the platform to draw the emoji that no colour font file has, such as on an Android whose emoji font is drawn from outlines. |
 
 ### Constants and variables
+
+```go
+const CornersPerQuad = 6
+```
+
+CornersPerQuad is the corners a rectangle is drawn with: two triangles, as OpenGL ES 2 cannot draw instances.
+
+```go
+const FloatsPerVertex = 11
+```
+
+FloatsPerVertex is one corner of a quad or a light.
+
+```go
+var FontMissing = failure.Define("overlay.font-missing", "built with the ownfonts tag, the overlay needs Fonts.Regular")
+```
+
+FontMissing is returned by NewPainter and NewMeasurer built with the ownfonts tag, which builds in no text font, when Fonts gives no Regular to draw text with.
 
 ```go
 var FontNotRead = failure.Define("overlay.font-not-read", "a font could not be read")
@@ -34,7 +54,7 @@ SystemFontNotFound is returned by SystemFonts when none of the system's interfac
 
 ### Atlas
 
-Atlas is one grey image holding everything the overlay draws: the glyphs of the text, the icons and the rounded corners of the pills. Every picture is a coverage mask (0 = empty, 255 = covered) that the backend tints when it draws it, so a single texture and a single draw call paint the whole overlay. Pictures are added when first needed and never move; when the image is full it doubles in size (keeping what it had in the same place). Version changes whenever pixels change, so the backend knows to upload the image again.
+Atlas is one grey image holding everything the overlay draws: the glyphs of the text, the icons and the rounded corners of the pills. Every picture is a coverage mask (0 = empty, 255 = covered) that the backend tints when it draws it, so a single texture and a single draw call paint the whole overlay. Pictures are added when first needed and never move. When the image is full during a frame (Painter.Paint), it first starts again, empty, and the frame is painted again: what earlier frames needed (text at the sizes of a zoom passed through) is dropped, and only what this frame needs is drawn again. Only when that does not fit either does it double in size, keeping what it had in the same place. Version changes whenever pixels change, so the backend knows to upload the image again.
 
 ```go
 type Atlas struct {
@@ -48,7 +68,9 @@ type Atlas struct {
 | Function or method | |
 |---|---|
 | `func NewAtlas() *Atlas` | NewAtlas returns an empty atlas. |
+| `func (atlas *Atlas) Pending() (whole bool, area image.Rectangle)` | Pending tells what to upload: the whole image, or only the area pictures were copied into since the last upload (empty when nothing changed). |
 | `func (atlas *Atlas) Size() int` | Size returns the side of the square image, in pixels. |
+| `func (atlas *Atlas) Uploaded()` | Uploaded forgets what Pending told. |
 
 ### Entry
 
@@ -64,7 +86,7 @@ type Entry struct {
 
 ### Fonts
 
-Fonts are what a Painter or a Measurer draws text with: the TrueType or OpenType fonts, one per weight, and where the system's fonts are, for the characters they lack. The zero value is the default: the Go fonts and the system's usual folders.
+Fonts are what a Painter or a Measurer draws text with: the TrueType or OpenType fonts, one per weight, and where the system's fonts are, for the characters they lack. The zero value is the default: the Go fonts and the system's usual folders. Built with the ownfonts tag, which embeds no text font, Regular must be given, and each other weight left empty is drawn with it.
 
 ```go
 type Fonts struct {
@@ -73,11 +95,16 @@ type Fonts struct {
 	// weight) is drawn as a made-up bold, its strokes widened. Display is a decorative font for the labels that ask for it
 	// (scene.Label.Display); an empty one writes them in the labels' own font (Medium).
 	Regular, Medium, Bold, Mono, Display []byte
+	// Icons is an icon font with Lucide's characters (lucide.ttf, or a part of it); an empty one
+	// keeps the built-in Lucide, or, built with the ownicons tag, draws no icons.
+	Icons []byte
 	// Folders are where the system's fonts and colour emoji are looked for, for characters the
 	// fonts lack. nil is DefaultFontFolders(); an empty, non-nil list looks nowhere, and such
 	// characters are drawn as a question mark, unless UseSystemEmoji has a drawer for them. In
 	// a browser the emoji come from the browser itself, and Folders is not looked in for them.
 	Folders []string
+
+	// Has unexported fields.
 }
 ```
 
@@ -139,7 +166,7 @@ type Measurer struct {
 | Function or method | |
 |---|---|
 | `func NewMeasurer(chosen Fonts) (*Measurer, error)` | NewMeasurer reads the fonts (Fonts{} for the default ones). |
-| `func (measurer *Measurer) HasIcon(name string) bool` | HasIcon tells whether Lucide has an icon of this name. |
+| `func (measurer *Measurer) HasIcon(name string) bool` | HasIcon tells whether an icon of this name is drawn: a name of Lucide's that the icon font has (the whole Lucide, the smallfonts tag's SmallIcons, or the part given in Fonts.Icons). |
 | `func (measurer *Measurer) MeasureText(text string, size float32, weight draw2d.Weight, scale float32) draw2d.TextMetrics` | MeasureText measures a line at a size in layout pixels on a screen of a density (see draw2d.Measurer). |
 
 ### Painter
@@ -165,8 +192,10 @@ type Painter struct {
 | `func (painter *Painter) Lightings() []Lighting` | Lightings list where, in the quads Paint just gave, the backend lights what it drew so far; empty when nothing is lit, which then costs nothing. |
 | `func (painter *Painter) Lights() []LightQuad` | Lights are the lights Paint laid out, which the Lightings take in turn. |
 | `func (painter *Painter) Paint(overlay *scene.Overlay, anchors map[*scene.Node]graphics.Matrix, frame Frame) []Quad` | Paint lays out the whole overlay for a frame. |
+| `func (painter *Painter) PaintScene(world *scene.Scene, viewProjection graphics.Matrix, width, height int, scale float32) []Quad` | PaintScene lays out a scene's overlay for a frame of width × height pixels seen through viewProjection, its labels following their nodes: only the transforms of those nodes are worked out. |
 | `func (painter *Painter) Pictures() *Pictures` | Pictures returns the image pictured quads read their colours from. |
 | `func (painter *Painter) Report(message string)` | Report tells the program of a problem a frame works around: through Warn when the program set it, otherwise through warnByDefault (the default slog logger; a line on the console on the Nintendo 3DS, where slog would cost about 42 KB of every program). |
+| `func (painter *Painter) SetLargestTextureSide(side int)` | SetLargestTextureSide keeps the atlas and the pictures image within side pixels a side: the largest texture the device takes (gles.Limits). |
 | `func (painter *Painter) Snapshots() []Snapshot` | Snapshots lists where, in the quads Paint just gave, the backend takes and blurs a picture of the frame so far; empty when nothing on screen is frosted, which then costs nothing. |
 
 ### Pictures

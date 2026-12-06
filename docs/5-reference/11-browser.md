@@ -17,6 +17,7 @@ happens.
 | Function | |
 |---|---|
 | `func Run(canvas *Canvas, app *window.Application, drawFrame func() error) error` | Run drives an application in the canvas until it sets Stop: update steps at the fixed step and drawFrame to draw one, called from requestAnimationFrame. |
+| `func ShowWhyItStopped(reason any)` | ShowWhyItStopped replaces the page's content with why the program stopped: an error Run or the program's setup returned, or a value it panicked with. |
 | `func Stop()` | Stop ends the running program's loop after one more frame, so that Run returns: for a page that takes the canvas away (an application of the page's own leaving the screen). |
 | `func Wake()` | Wake makes a canvas that draws on demand draw a frame now: for a program whose data changes on another goroutine (a fetch finishing). |
 
@@ -28,6 +29,17 @@ var (
 	CanvasNotFound = failure.Define("browser.canvas-not-found", "the page has no canvas with that id")
 	// WebGL2Missing is a browser that cannot give the canvas a WebGL2 context.
 	WebGL2Missing = failure.Define("browser.webgl2-missing", "this browser has no WebGL2")
+	// CursorLockRefused is a browser that would not lock the pointer to the canvas (no Pointer
+	// Lock API, a sandboxed frame, or asked again too soon after Escape). It is not returned but
+	// reported once on log/slog's default logger: the program goes on with a free pointer.
+	CursorLockRefused = failure.Define("browser.cursor-lock-refused", "the browser would not lock the pointer to the canvas")
+	// FramePanicked is a frame (an update step or drawing) that panicked. Run ends with it rather
+	// than let the program die inside the browser's callback, so the program can tell the page;
+	// the panic's stack goes to the console.
+	FramePanicked = failure.Define("browser.frame-panicked", "a frame panicked")
+	// RemakePanicked is the function given to WebGL.OnRestored panicking as it made the renderers
+	// again. Run ends with it, as with FramePanicked.
+	RemakePanicked = failure.Define("browser.remake-panicked", "making the renderers again panicked")
 )
 ```
 
@@ -68,6 +80,7 @@ type WebGL struct {
 | `func (webgl *WebGL) BindBuffer(target gles.Enum, buffer gles.Buffer)` | BindBuffer implements gles.Functions. |
 | `func (webgl *WebGL) BindFramebuffer(target gles.Enum, framebuffer gles.Framebuffer)` | BindFramebuffer implements gles.Functions. |
 | `func (webgl *WebGL) BindTexture(target gles.Enum, texture gles.Texture)` | BindTexture implements gles.Functions. |
+| `func (webgl *WebGL) BindVertexArray(array gles.VertexArray)` | BindVertexArray implements gles.VertexArrays. |
 | `func (webgl *WebGL) Clear(mask gles.Enum)` | Clear implements gles.Functions. |
 | `func (webgl *WebGL) CompileShader(shader gles.Shader)` | CompileShader implements gles.Functions. |
 | `func (webgl *WebGL) CopyFramebufferToTexture(target gles.Enum, level, xOffset, yOffset, x, y, width, height int)` | CopyFramebufferToTexture implements gles.Functions. |
@@ -76,9 +89,13 @@ type WebGL struct {
 | `func (webgl *WebGL) CreateProgram() gles.Program` | CreateProgram implements gles.Functions. |
 | `func (webgl *WebGL) CreateShader(stage gles.Enum) gles.Shader` | CreateShader implements gles.Functions. |
 | `func (webgl *WebGL) CreateTexture() gles.Texture` | CreateTexture implements gles.Functions. |
+| `func (webgl *WebGL) CreateVertexArray() gles.VertexArray` | CreateVertexArray implements gles.VertexArrays. |
+| `func (webgl *WebGL) DeleteBuffer(buffer gles.Buffer)` | DeleteBuffer implements gles.Functions. |
 | `func (webgl *WebGL) DeleteFramebuffer(framebuffer gles.Framebuffer)` | DeleteFramebuffer implements gles.Functions. |
+| `func (webgl *WebGL) DeleteProgram(program gles.Program)` | DeleteProgram implements gles.Functions. |
 | `func (webgl *WebGL) DeleteShader(shader gles.Shader)` | DeleteShader implements gles.Functions. |
 | `func (webgl *WebGL) DeleteTexture(texture gles.Texture)` | DeleteTexture implements gles.Functions. |
+| `func (webgl *WebGL) DeleteVertexArray(array gles.VertexArray)` | DeleteVertexArray implements gles.VertexArrays. |
 | `func (webgl *WebGL) DescribeVertexAttribute(index uint32, size int, kind gles.Enum, normalized bool, stride, offset int)` | DescribeVertexAttribute implements gles.Functions. |
 | `func (webgl *WebGL) Disable(capability gles.Enum)` | Disable implements gles.Functions. |
 | `func (webgl *WebGL) DisableVertexAttribute(index uint32)` | DisableVertexAttribute implements gles.Functions. |
@@ -87,7 +104,9 @@ type WebGL struct {
 | `func (webgl *WebGL) Enable(capability gles.Enum)` | Enable implements gles.Functions. |
 | `func (webgl *WebGL) EnableVertexAttribute(index uint32)` | EnableVertexAttribute implements gles.Functions. |
 | `func (webgl *WebGL) GenerateMipmap(target gles.Enum)` | GenerateMipmap implements gles.Functions. |
+| `func (webgl *WebGL) Limits() gles.Limits` | Limits implements gles.Functions: the context's largest texture side, and 32-bit indices, which WebGL2 always reads. |
 | `func (webgl *WebGL) LinkProgram(program gles.Program)` | LinkProgram implements gles.Functions. |
+| `func (webgl *WebGL) OnRestored(remake func())` | OnRestored sets what makes the program's renderers again when the browser gives back a WebGL context it had taken away: every shader, buffer and texture made before is gone by then, so the renderers made over this WebGL draw nothing and must be replaced. |
 | `func (webgl *WebGL) ProgramLinked(program gles.Program) (bool, string)` | ProgramLinked implements gles.Functions. |
 | `func (webgl *WebGL) ReplaceTexturePart(target gles.Enum, level, x, y, width, height int, format, kind gles.Enum, pixels []byte)` | ReplaceTexturePart implements gles.Functions. |
 | `func (webgl *WebGL) SelectTextureUnit(unit gles.Enum)` | SelectTextureUnit implements gles.Functions. |

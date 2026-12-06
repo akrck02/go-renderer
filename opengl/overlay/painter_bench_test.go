@@ -1,8 +1,8 @@
 package overlay
 
 // Benchmarks of the 2D drawing path (draw2d.List -> Painter -> quads -> vertices). They need
-// no OpenGL context: the GL-side loop of opengl/overlay.go fillVertices is reproduced here verbatim
-// (minus the gl.BufferData call) so its CPU cost can be measured.
+// no OpenGL context: the vertices are filled by AppendQuadVertices, as the OpenGL backends do,
+// without the upload.
 //
 //	go test ./opengl/overlay -run xxx -bench . -benchmem
 
@@ -46,25 +46,8 @@ const busyWidth, busyHeight, busyScale = 2560, 1440, 2
 
 func busyFrame() Frame { return Frame{Width: busyWidth, Height: busyHeight, Scale: busyScale} }
 
-// fillVerticesCopy is opengl/overlay.go:120-133 without the upload.
-func fillVerticesCopy(vertices []float32, quads []Quad) []float32 {
-	vertices = vertices[:0]
-	for _, quad := range quads {
-		left, top, right, bottom := quad.Screen[0], quad.Screen[1], quad.Screen[2], quad.Screen[3]
-		atlasLeft, atlasTop, atlasRight, atlasBottom := quad.Atlas[0], quad.Atlas[1], quad.Atlas[2], quad.Atlas[3]
-		corners := [6][4]float32{
-			{left, top, atlasLeft, atlasTop}, {left, bottom, atlasLeft, atlasBottom}, {right, bottom, atlasRight, atlasBottom},
-			{left, top, atlasLeft, atlasTop}, {right, bottom, atlasRight, atlasBottom}, {right, top, atlasRight, atlasTop},
-		}
-		for _, corner := range corners {
-			vertices = append(vertices, corner[0], corner[1], corner[2], corner[3], quad.Color[0], quad.Color[1], quad.Color[2], quad.Color[3])
-		}
-	}
-	return vertices
-}
-
 // packedInstance is a candidate compact format: one instance per quad (drawn with
-// glDrawArraysInstanced, 4 vertices generated in the vertex shader), 24 bytes instead of 192.
+// glDrawArraysInstanced, 4 vertices generated in the vertex shader), 24 bytes instead of 264.
 type packedInstance struct {
 	screen [4]int16  // pixels (fits 2560x1440 and up to 32767)
 	atlas  [4]uint16 // atlas pixels (atlas <= 8192)
@@ -104,7 +87,7 @@ func TestARepeatedFrameLeavesTheAtlasAlone(test *testing.T) {
 		area += float64(quad.Screen[2]-quad.Screen[0]) * float64(quad.Screen[3]-quad.Screen[1])
 	}
 	screen := float64(busyWidth * busyHeight)
-	vertexBytes := len(quads) * 6 * floatsPerTestVertex * 4
+	vertexBytes := len(quads) * CornersPerQuad * FloatsPerVertex * 4
 	test.Logf("commands=%d quads=%d triangles=%d vertexBytes/frame=%d (%.1f KiB) packed=%d B",
 		len(list.Commands), len(quads), 2*len(quads), vertexBytes, float64(vertexBytes)/1024, len(quads)*int(unsafe.Sizeof(packedInstance{})))
 	test.Logf("blended quad area=%.2f Mpx = %.2fx the %dx%d screen (plus 1x clear)", area/1e6, area/screen, busyWidth, busyHeight)
@@ -118,8 +101,6 @@ func TestARepeatedFrameLeavesTheAtlasAlone(test *testing.T) {
 	test.Logf("scale 2 -> 1: +%d entries, %d atlas version bumps (=> one full TexImage2D of %d KiB on the next drawQuads), atlas now %d",
 		len(painter.atlas.entries)-entries, painter.atlas.Version-before, painter.atlas.Size()*painter.atlas.Size()/1024, painter.atlas.Size())
 }
-
-const floatsPerTestVertex = 8
 
 // BenchmarkPaintingTwoThousandCommands is the per-frame CPU of turning ~2000 commands into quads, atlas warm
 // (the steady state when nothing new is drawn).
@@ -138,18 +119,18 @@ func BenchmarkPaintingTwoThousandCommands(benchmark *testing.B) {
 	}
 }
 
-// BenchmarkFillingTheVerticesOfAFrame is the GL-side expansion of the quads into 6 vertices x 8 floats.
+// BenchmarkFillingTheVerticesOfAFrame is the GL-side expansion of the quads into 6 vertices x 11 floats.
 func BenchmarkFillingTheVerticesOfAFrame(benchmark *testing.B) {
 	var list draw2d.List
 	busyEditorList(&list, 8, 100)
 	painter := newTestPainter(benchmark)
 	quads := painter.Paint(&scene.Overlay{Drawing: &list}, nil, busyFrame())
-	vertices := fillVerticesCopy(nil, quads)
+	vertices := AppendQuadVertices(nil, quads)
 	benchmark.SetBytes(int64(len(vertices) * 4))
 	benchmark.ReportAllocs()
 	benchmark.ResetTimer()
 	for range benchmark.N {
-		vertices = fillVerticesCopy(vertices, quads)
+		vertices = AppendQuadVertices(vertices[:0], quads)
 	}
 }
 
@@ -226,10 +207,9 @@ func hashList(seed maphash.Seed, list *draw2d.List) uint64 {
 	return hash.Sum64()
 }
 
-// BenchmarkPrebuildingAFace is the cold cost of a new (face, size) pair: the ~200 prebuilt
-// characters rasterised and copied into the atlas. Every new text size, weight or screen scale
-// pays it once.
-func BenchmarkPrebuildingAFace(benchmark *testing.B) {
+// BenchmarkDrawingTheCommonCharactersOfAFace is the cold cost of a text face at a new size that
+// writes all of commonCharacters: each rasterised and copied into the atlas.
+func BenchmarkDrawingTheCommonCharactersOfAFace(benchmark *testing.B) {
 	painter := newTestPainter(benchmark)
 	benchmark.ReportAllocs()
 	benchmark.ResetTimer()
@@ -239,8 +219,7 @@ func BenchmarkPrebuildingAFace(benchmark *testing.B) {
 			painter = newTestPainter(benchmark)
 			benchmark.StartTimer()
 		}
-		painter.prebuild(regularFace, 10+iteration%40)
-		delete(painter.prebuilt, faceKey{regularFace, 10 + iteration%40})
+		drawCommonCharacters(painter.atlas, painter.fonts, regularFace, 10+iteration%40)
 		// forget the entries so the next iteration rasterises again
 		for key := range painter.atlas.entries {
 			if key.kind == glyphEntry {
@@ -248,7 +227,7 @@ func BenchmarkPrebuildingAFace(benchmark *testing.B) {
 			}
 		}
 	}
-	benchmark.ReportMetric(float64(len(prebuiltCharacters())), "glyphs/op")
+	benchmark.ReportMetric(float64(len(commonCharacters())), "glyphs/op")
 }
 
 // BenchmarkRasterisingAGlyph is one glyph rasterised (no atlas copy).
@@ -279,8 +258,8 @@ func BenchmarkGrowingTheAtlas(benchmark *testing.B) {
 	benchmark.ReportAllocs()
 	for range benchmark.N {
 		atlas := NewAtlas() // 512
-		atlas.grow()        // 1024
-		atlas.grow()        // 2048
+		atlas.resize(1024)
+		atlas.resize(2048)
 	}
 }
 

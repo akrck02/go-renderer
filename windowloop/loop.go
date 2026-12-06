@@ -26,11 +26,10 @@ type loop struct {
 	clock     *frameloop.Clock
 	drawFrame func() error
 	resize    *resizeFollower
-	failure   error // an error of a frame drawn while resizing, for the loop to return
 	onDemand  bool
 	followUp  bool // the next frame follows one with input (see waitForWork)
 
-	cursorLocked bool
+	cursorLock   CursorLock
 	shapes       CursorShapes
 	fullscreen   Fullscreen
 	pad          gamePad
@@ -42,7 +41,8 @@ type loop struct {
 // the last (window.Callbacks.Unchanged). It must be called on the main thread.
 func Run(glfwWindow *glfw.Window, app *window.Application, clock *frameloop.Clock, drawFrame func() error) error {
 	running := newLoop(glfwWindow, app, clock, drawFrame)
-	running.resize = followResizing(glfwWindow, app, clock, drawFrame, &running.failure)
+	running.resize = followResizing(glfwWindow, app, clock, drawFrame)
+	defer forgetWindow(glfwWindow)
 	for !glfwWindow.ShouldClose() && !app.Stop {
 		if err := running.frame(); err != nil {
 			return err
@@ -64,47 +64,51 @@ func (running *loop) frame() error {
 	if running.app.Input != nil {
 		running.fullscreen.KeepDrawing(running.app.Input, time.Now())
 	}
-	running.waitForEvents() // events first, so the frame drawn next is for the window as it is now
-	if running.failure != nil {
-		return running.failure
+	woken := running.waitForEvents() // events first, so the frame drawn next is for the window as it is now
+	if running.resize.failure != nil {
+		return running.resize.failure
 	}
 	if running.app.Input != nil {
-		running.pad.read(running.app.Input)
-		if zoom != appliedZoom {
+		if running.pad.read(running.app.Input) {
+			woken, running.followUp = true, true // a pad moving is input, which GLFW does not see
+		}
+		if zoomChanged(running.window) {
 			UpdateSizes(running.window, running.app.Input)
 		}
 	}
-	stepsBefore := running.clock.Steps()
-	if err := running.resize.advance(); err != nil {
+	if !woken {
+		return nil // drawing on demand, a look at the pad found nothing to draw
+	}
+	stepped, err := running.resize.advance()
+	if err != nil {
 		return err
 	}
-	if !frameDue(running.onDemand, stepsBefore, running.clock.Steps()) {
-		// the display may run faster than the updates, and vsync alone does not hold the loop
-		// back on every system
+	if !stepped {
+		// a frame without a new step would repeat the last (drawing on demand, the frame is
+		// asked for again when the step is due). The display may run faster than the updates,
+		// and vsync alone does not hold the loop back on every system
 		running.clock.SleepUntilNextStep()
 		return nil
 	}
 	if err := running.drawFrame(); err != nil {
 		return err
 	}
+	frameloop.NoteFrameRequest(running.clock, running.app) // a frame asked for from Draw
 	running.applyRequests()
 	running.updateTitle()
 	return nil
 }
 
-// waitForEvents polls the window's events, or, drawing on demand, sleeps until there is work.
-func (running *loop) waitForEvents() {
+// waitForEvents polls the window's events, or, drawing on demand, sleeps until there is work. It
+// tells whether a frame may be due: false only when it woke just to look at a game pad.
+func (running *loop) waitForEvents() (woken bool) {
 	if running.onDemand {
-		running.followUp = waitForWork(running.app.Input, running.followUp)
-		return
+		state := running.app.Input
+		running.followUp, woken = waitForWork(idleWaiter{state: state}, state, running.followUp, running.pad.present)
+		return woken
 	}
 	glfw.PollEvents()
-}
-
-// frameDue tells whether a frame should be drawn: always when drawing on demand (the loop only
-// wakes for one), otherwise only when an update step ran, since the frame would repeat the last.
-func frameDue(onDemand bool, stepsBefore, stepsAfter int) bool {
-	return onDemand || stepsAfter != stepsBefore
+	return true
 }
 
 // applyRequests does what the program asked of the window this frame: the cursor's lock and
@@ -114,7 +118,7 @@ func (running *loop) applyRequests() {
 	if state == nil {
 		return
 	}
-	ApplyCursorLock(running.window, state, &running.cursorLocked)
+	running.cursorLock.Apply(running.window, state)
 	running.shapes.Apply(running.window, state)
 	running.fullscreen.Apply(running.window, state)
 }
@@ -165,25 +169,27 @@ type resizeFollower struct {
 	updateSizes     func() // copies the window's sizes into the input state
 	app             *window.Application
 	clock           *frameloop.Clock
-	width, height   int // the framebuffer size the last update step saw
+	width, height   int   // the framebuffer size the last update step saw
+	failure         error // an error of a frame drawn from a callback, for the main loop to return
 }
 
-// followResizing installs the refresh callback; an error drawing in it lands in failure for the
-// main loop to return.
-func followResizing(glfwWindow *glfw.Window, app *window.Application, clock *frameloop.Clock, drawFrame func() error, failure *error) *resizeFollower {
-	follower := &resizeFollower{framebufferSize: glfwWindow.GetFramebufferSize, app: app, clock: clock}
+// followResizing installs the refresh callback; an error drawing in it lands in the follower's
+// failure for the main loop to return.
+func followResizing(glfwWindow *glfw.Window, app *window.Application, clock *frameloop.Clock, drawFrame func() error) *resizeFollower {
+	watchSizes(glfwWindow) // before the size callback below, which runs it
+	follower := &resizeFollower{framebufferSize: func() (int, int) { return FramebufferSize(glfwWindow) }, app: app, clock: clock}
 	if app.Input != nil {
 		follower.updateSizes = func() { UpdateSizes(glfwWindow, app.Input) }
 	}
 	draw := func() {
-		if *failure != nil {
+		if follower.failure != nil {
 			return
 		}
-		if err := follower.advance(); err != nil {
-			*failure = err
+		if _, err := follower.advance(); err != nil {
+			follower.failure = err
 			return
 		}
-		*failure = drawFrame()
+		follower.failure = drawFrame()
 	}
 	glfwWindow.SetRefreshCallback(func(*glfw.Window) { draw() })
 	// macOS asks for a refresh only when AppKit paints the view, which it never does for a view that
@@ -204,57 +210,64 @@ func afterSizeChange(previous glfw.FramebufferSizeCallback, resized *glfw.Window
 	draw()
 }
 
-// advance runs the update steps that are due. When the window changed size and no step is due, it
-// runs one anyway, borrowed from the next frame's time, so what is drawn is laid out for the new
-// size.
-func (follower *resizeFollower) advance() error {
+// advance runs the update steps that are due, and tells whether one ran, by frameloop.StepFrame's
+// rule: when the window changed size and no step is due, it runs one anyway, borrowed from the
+// next frame's time, so what is drawn is laid out for the new size.
+func (follower *resizeFollower) advance() (stepped bool, err error) {
 	width, height := follower.framebufferSize()
 	if follower.updateSizes != nil {
 		follower.updateSizes()
 	}
-	if follower.app.DrawOnDemand && follower.app.Input != nil {
-		follower.width, follower.height = width, height
-		return follower.clock.StepOnce(follower.app)
-	}
-	before := follower.clock.Steps()
-	if err := follower.clock.Advance(follower.app); err != nil {
-		return err
-	}
-	stepped := follower.clock.Steps() > before
-	if !stepped && (width != follower.width || height != follower.height) {
-		if err := follower.clock.BorrowStep(follower.app); err != nil {
-			return err
-		}
-	}
+	resized := width != follower.width || height != follower.height
 	follower.width, follower.height = width, height
-	return nil
+	return frameloop.StepFrame(follower.clock, follower.app, resized)
 }
 
+// padLookInterval is how often a window that draws on demand looks at a connected game pad while
+// nothing else wakes it: GLFW raises no event for a pad, so it is read on a clock, about once a
+// frame of a 60 Hz screen.
+const padLookInterval = time.Second / 60
+
 // waitForWork sleeps until a frame is needed, for applications that draw on demand: until input
-// arrives, until the time of a frame asked for with RequestFrame, or until Wake. A frame that had
-// input is followed by one more, so what depends on where things were laid out (the look of the
-// control under the pointer) catches up with a layout that just changed. It returns whether the
-// next frame is such a follow-up.
-func waitForWork(state *input.State, followUp bool) bool {
+// arrives, until the time of a frame asked for with RequestFrame, or until Wake. While a game pad
+// is connected, it sleeps at most padLookInterval, so the loop can read the pad; such a wake is
+// not work by itself (woken false) unless something else came. A frame that had input is
+// followed by one more, so what depends on where things were laid out (the look of the control
+// under the pointer) catches up with a layout that just changed. It returns whether the next
+// frame is such a follow-up.
+func waitForWork(window waiter, state *input.State, followUp, padPresent bool) (nextFollowUp, woken bool) {
 	delay, wanted := state.Feed().TakeFrameRequest()
+	woken = true
 	switch {
 	case followUp || wanted && delay == 0:
-		glfw.PollEvents()
-	case wanted:
-		glfw.WaitEventsTimeout(delay.Seconds())
+		window.poll()
+	case wanted && (!padPresent || delay <= padLookInterval):
+		// asked for again while waiting: input or Wake may end the wait before its time, and the
+		// frame asked for must still come then; a wait that ran its course spends it
+		state.RequestFrame(delay)
+		if window.waitAtMost(delay) {
+			state.Feed().TakeFrameRequest()
+		}
+	case padPresent:
+		if wanted {
+			state.RequestFrame(delay) // kept for its time, after this look at the pad
+		}
+		woken = !window.waitAtMost(padLookInterval)
 	default:
-		sleepReleasingMemory(idleWaiter{state: state})
+		sleepReleasingMemory(window)
 	}
-	return state.Feed().HasInput()
+	hadInput := window.hadInput()
+	return hadInput, woken || hadInput
 }
 
 // idleBeforeRelease is how long a window that draws on demand waits with nothing to do before
 // it gives the system back the memory the program no longer uses.
 const idleBeforeRelease = 3 * time.Second
 
-// waiter is what sleepReleasingMemory needs from the window: the real one waits for GLFW's
-// events, a test's pretends to.
+// waiter is what waiting for work needs from the window: the real one waits for GLFW's events, a
+// test's pretends to.
 type waiter interface {
+	poll()                                 // reads the events waiting, without waiting
 	waitAtMost(time.Duration) (slept bool) // slept: nothing woke it before the time was up
 	waitForever()
 	hadInput() bool
@@ -278,11 +291,14 @@ func sleepReleasingMemory(window waiter) {
 // idleWaiter waits for a GLFW window's events and gives memory back through the runtime.
 type idleWaiter struct{ state *input.State }
 
+func (idleWaiter) poll() { glfw.PollEvents() }
+
 func (idleWaiter) waitAtMost(duration time.Duration) bool {
 	started := time.Now()
 	glfw.WaitEventsTimeout(duration.Seconds())
 	return time.Since(started) >= duration
 }
+
 func (idleWaiter) waitForever()          { glfw.WaitEvents() }
 func (waiter idleWaiter) hadInput() bool { return waiter.state.Feed().HasInput() }
 func (idleWaiter) release()              { debug.FreeOSMemory() }

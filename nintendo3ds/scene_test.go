@@ -123,7 +123,7 @@ func TestBothEyesSeeTheFocalPointInTheSamePlace(test *testing.T) {
 
 func TestTheEyesStandApartAlongTheCamerasRight(test *testing.T) {
 	camera := camera.Lens{Position: graphics.Vector{0, 0, 10, 1}, Target: graphics.Vector{0, 0, 0, 1}, Up: graphics.Vector{0, 1, 0, 0}}
-	left, right := EyeCamera(camera, LeftEye, 2), EyeCamera(camera, RightEye, 2)
+	left, right := eyeCamera(camera, LeftEye, 2), eyeCamera(camera, RightEye, 2)
 	if !near(left.Position[0], -1) || !near(right.Position[0], 1) || !near(right.Target[0], 1) {
 		test.Fatalf("left at %v, right at %v looking at %v", left.Position, right.Position, right.Target)
 	}

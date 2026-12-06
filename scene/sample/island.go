@@ -49,12 +49,15 @@ func Night() *scene.Scene {
 // The village stands on a flat terrace around this point.
 const villageX, villageZ, villageRadius = 20, 15, 20
 
+// terraceHeight is the height of the village's terrace: the natural relief at its middle, worked
+// out once rather than at each of the terrain's ten thousand points.
+var terraceHeight = naturalHeightAt(villageX, villageZ)
+
 // heightAt is the island's relief: a cone with a few ridges, below the sea far from the centre,
 // flattened into a terrace where the village stands.
 func heightAt(x, z float64) float64 {
-	terrace := naturalHeightAt(villageX, villageZ)
 	blend := smoothStep(villageRadius, villageRadius+10, math.Hypot(x-villageX, z-villageZ))
-	return terrace + (naturalHeightAt(x, z)-terrace)*blend
+	return terraceHeight + (naturalHeightAt(x, z)-terraceHeight)*blend
 }
 
 func naturalHeightAt(x, z float64) float64 {
@@ -72,8 +75,11 @@ func smoothStep(low, high, value float64) float64 {
 // terrainMesh is a grid over the island, coloured by height: sand, grass, rock.
 func terrainMesh() *scene.Mesh {
 	const divisions, size = 96, 2.4 * islandRadius
+	const points = (divisions + 1) * (divisions + 1)
 	mesh := &scene.Mesh{Name: "terrain", Ground: true,
-		Material: &scene.Material{Name: "ground", BaseColor: graphics.Vector{1, 1, 1, 1}, Texture: builtIn("grass"), TextureScale: repeatsPerUnit(6)}}
+		Material:  &scene.Material{Name: "ground", BaseColor: graphics.Vector{1, 1, 1, 1}, Texture: builtIn("grass"), TextureScale: repeatsPerUnit(6)},
+		Positions: make([]float32, 0, 3*points), Colors: make([]float32, 0, 4*points),
+		Indices: make([]uint32, 0, 6*divisions*divisions)}
 	for row := 0; row <= divisions; row++ {
 		for column := 0; column <= divisions; column++ {
 			x := (float64(column)/divisions - 0.5) * size

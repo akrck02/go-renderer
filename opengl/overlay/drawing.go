@@ -8,6 +8,7 @@ import (
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/opengl/overlay/lucide"
+	"github.com/akrck02/go-renderer/scene"
 )
 
 // solidCornerRadius is the disc whose centre pixel paints square corners and plain rectangles:
@@ -20,11 +21,10 @@ func (painter *Painter) paintDrawing(list *draw2d.List, scale float32) {
 	if list.IsEmpty() {
 		return
 	}
-	painter.preparePictures(list, scale)
 	for _, index := range painter.drawingOrder(list) {
 		command := &list.Commands[index]
 		if command.Kind == draw2d.BackdropKind {
-			painter.askForSnapshot(command, scale)
+			painter.snapshots.ask(command.Layer, command.Blur*scale, len(painter.quads))
 		}
 		first := len(painter.quads)
 		painter.paintCommand(command, scale)
@@ -71,67 +71,90 @@ func (painter *Painter) paintCommand(command *draw2d.Command, scale float32) {
 	case draw2d.BackdropKind:
 		painter.paintBackdrop(command, scale)
 	case draw2d.PointLightKind:
-		painter.paintPointLight(command, scale)
+		painter.lights.addPoint(command, scale)
 	case draw2d.SpriteLightKind:
-		painter.paintSpriteLight(command, scale)
+		if bounds, found := painter.pictures.bounds(command.Picture); found {
+			painter.lights.addPicture(command, scale, bounds)
+		}
 	case draw2d.LightingKind:
-		painter.paintLighting(command, scale)
+		painter.lights.light(command, scale, len(painter.quads))
 	}
 }
 
-// paintPointLight lays out a disc of light as a light quad over its square.
-func (painter *Painter) paintPointLight(command *draw2d.Command, scale float32) {
-	area := command.Area
-	half := area.Width / 2
-	painter.lights = append(painter.lights, LightQuad{
-		Screen: [4]float32{area.X * scale, area.Y * scale, (area.X + area.Width) * scale, (area.Y + area.Height) * scale},
-		Color:  colourOf(command.Fill), Inner: command.Radius / half,
+// frameLights are the lights a frame lays out, and the lightings that ask the backend to shine
+// them over what was drawn before a quad.
+type frameLights struct {
+	quads     []LightQuad
+	lightings []Lighting
+	lit       int        // the first light the next lighting takes
+	frameArea [4]float32 // the whole frame on screen, what a lighting with no clip lights
+}
+
+// reset empties the lights for a frame of width × height pixels, keeping their room.
+func (lights *frameLights) reset(width, height int) {
+	lights.quads, lights.lightings, lights.lit = lights.quads[:0], lights.lightings[:0], 0
+	lights.frameArea = [4]float32{0, 0, float32(width), float32(height)}
+}
+
+// addPoint lays out a disc of light as a light quad over its square.
+func (lights *frameLights) addPoint(command *draw2d.Command, scale float32) {
+	half := command.Area.Width / 2
+	lights.quads = append(lights.quads, LightQuad{
+		Screen: lightArea(command.Area, scale), Color: colourOf(command.Fill), Inner: command.Radius / half,
 	})
 }
 
-// paintSpriteLight lays out a picture shining as a light over its area.
-func (painter *Painter) paintSpriteLight(command *draw2d.Command, scale float32) {
-	bounds, found := painter.pictures.bounds(command.Picture)
-	if !found {
-		return
-	}
-	area := command.Area
-	painter.lights = append(painter.lights, LightQuad{
-		Screen:   [4]float32{area.X * scale, area.Y * scale, (area.X + area.Width) * scale, (area.Y + area.Height) * scale},
-		Color:    colourOf(command.Fill),
-		Picture:  [4]float32{float32(bounds.Min.X), float32(bounds.Min.Y), float32(bounds.Max.X), float32(bounds.Max.Y)},
-		Pictured: true,
+// addPicture lays out a picture (bounds, in the Pictures) shining as a light over its area.
+func (lights *frameLights) addPicture(command *draw2d.Command, scale float32, bounds image.Rectangle) {
+	lights.quads = append(lights.quads, LightQuad{
+		Screen: lightArea(command.Area, scale), Color: colourOf(command.Fill), Picture: rectangleOf(bounds), Pictured: true,
 	})
 }
 
-// paintLighting asks the backend to light what was drawn so far with the lights since the last
-// lighting.
-func (painter *Painter) paintLighting(command *draw2d.Command, scale float32) {
-	area := painter.frameArea
+// lightArea is a light's square on screen, in pixels that are not rounded.
+func lightArea(area draw2d.Rectangle, scale float32) [4]float32 {
+	return [4]float32{area.X * scale, area.Y * scale, (area.X + area.Width) * scale, (area.Y + area.Height) * scale}
+}
+
+// light asks the backend, before it draws the quad at, to light what was drawn so far with the
+// lights since the last lighting.
+func (lights *frameLights) light(command *draw2d.Command, scale float32, at int) {
+	area := lights.frameArea
 	if command.HasClip {
 		clip := command.Clip
 		area = [4]float32{clip.X * scale, clip.Y * scale, clip.Right() * scale, clip.Bottom() * scale}
 	}
-	painter.lightings = append(painter.lightings, Lighting{
-		At: len(painter.quads), First: painter.lit, Last: len(painter.lights), Ambient: colourOf(command.Fill), Area: area,
+	lights.lightings = append(lights.lightings, Lighting{
+		At: at, First: lights.lit, Last: len(lights.quads), Ambient: colourOf(command.Fill), Area: area,
 	})
-	painter.lit = len(painter.lights)
+	lights.lit = len(lights.quads)
+}
+
+// snapshotList is where a frame's backdrops ask the backend for a blurred picture of what was
+// drawn before them: one snapshot per layer that has backdrops.
+type snapshotList struct {
+	taken []Snapshot
+	layer int // the layer of the last snapshot taken, or noSnapshotLayer
 }
 
 // noSnapshotLayer is no layer at all: no snapshot was taken yet in this frame.
 const noSnapshotLayer = math.MinInt
 
-// askForSnapshot makes sure the backdrop's layer has a snapshot taken just before it: the first
-// backdrop of a layer asks for one, the others of the layer read it, taking the widest blur.
-func (painter *Painter) askForSnapshot(command *draw2d.Command, scale float32) {
-	blur := command.Blur * scale
-	if command.Layer == painter.snapshotLayer {
-		last := &painter.snapshots[len(painter.snapshots)-1]
+// reset empties the list for a frame, keeping its room.
+func (snapshots *snapshotList) reset() {
+	snapshots.taken, snapshots.layer = snapshots.taken[:0], noSnapshotLayer
+}
+
+// ask makes sure a backdrop's layer has a snapshot taken before the quad at: the first backdrop
+// of a layer asks for one, the others of the layer read it, taking the widest blur.
+func (snapshots *snapshotList) ask(layer int, blur float32, at int) {
+	if layer == snapshots.layer {
+		last := &snapshots.taken[len(snapshots.taken)-1]
 		last.Blur = max(last.Blur, blur)
 		return
 	}
-	painter.snapshots = append(painter.snapshots, Snapshot{At: len(painter.quads), Blur: blur})
-	painter.snapshotLayer = command.Layer
+	snapshots.taken = append(snapshots.taken, Snapshot{At: at, Blur: blur})
+	snapshots.layer = layer
 }
 
 // paintBackdrop lays out a backdrop like a filled rounded rectangle, whose quads read the blurred
@@ -148,18 +171,25 @@ func (painter *Painter) paintBackdrop(command *draw2d.Command, scale float32) {
 	}
 }
 
-// preparePictures puts the pictures the list shows in the picture atlas before anything is laid
-// out, so none moves while the frame's quads point at it: images, and the emoji in its texts.
-func (painter *Painter) preparePictures(list *draw2d.List, scale float32) {
+// preparePictures puts the pictures an overlay shows in the picture atlas before anything is laid
+// out, so none moves while the frame's quads point at it: the drawing's images, and the emoji in
+// every text.
+func (painter *Painter) preparePictures(overlay *scene.Overlay, scale float32) {
 	shown := painter.shown[:0]
-	for index := range list.Commands {
-		command := &list.Commands[index]
-		switch {
-		case (command.Kind == draw2d.ImageKind || command.Kind == draw2d.SpriteLightKind) && command.Picture != nil:
-			shown = append(shown, command.Picture)
-		case command.Kind == draw2d.TextKind:
-			shown = painter.emojiPictures(command, scale, shown)
+	for index, line := range overlay.Header {
+		shown = painter.emojiPictures(line.Text, headerStyleOf(index), scale, shown)
+	}
+	for _, notice := range overlay.Notices {
+		shown = painter.emojiPictures(notice.Text, noticeStyle, scale, shown)
+	}
+	for _, label := range overlay.Labels {
+		if label != nil {
+			shown = painter.emojiPictures(label.Text, labelStyleFor(label), scale, shown)
+			shown = painter.emojiPictures(label.Badge, badgeStyle, scale, shown)
 		}
+	}
+	if overlay.Drawing != nil {
+		shown = painter.drawingPictures(overlay.Drawing, scale, shown)
 	}
 	painter.shown = shown
 	if len(shown) > 0 {
@@ -167,15 +197,33 @@ func (painter *Painter) preparePictures(list *draw2d.List, scale float32) {
 	}
 }
 
-// emojiPictures adds the pictures of a text's emoji to a list.
-func (painter *Painter) emojiPictures(command *draw2d.Command, scale float32, shown []*draw2d.Image) []*draw2d.Image {
-	if isASCII(command.Text) {
+// drawingPictures adds the pictures a draw list shows to a list: its images and its texts' emoji.
+func (painter *Painter) drawingPictures(list *draw2d.List, scale float32, shown []*draw2d.Image) []*draw2d.Image {
+	for index := range list.Commands {
+		command := &list.Commands[index]
+		switch {
+		case (command.Kind == draw2d.ImageKind || command.Kind == draw2d.SpriteLightKind) && command.Picture != nil:
+			shown = append(shown, command.Picture)
+		case command.Kind == draw2d.TextKind:
+			style := pillStyle{face: faceForWeight(command.Weight), textSize: command.Size}
+			shown = painter.emojiPictures(command.Text, style, scale, shown)
+		}
+	}
+	return shown
+}
+
+// emojiPictures adds the pictures of a text's emoji, in a style's face and size, to a list.
+func (painter *Painter) emojiPictures(text string, style pillStyle, scale float32, shown []*draw2d.Image) []*draw2d.Image {
+	if isASCII(text) {
 		return shown // no emoji in it: most texts
 	}
-	face, size := faceForWeight(command.Weight), max(pixels(command.Size, scale), 1)
-	text := painter.runesOf(command.Text)
-	for index, character := range text {
-		if emoji, coloured := painter.fonts.colourFor(face, size, character, askedAsEmoji(text, index)); coloured {
+	size, _ := textSize(style.textSize, scale) // the size it is drawn at, stretched from there
+	if size == 0 {
+		return shown
+	}
+	characters := painter.runesOf(text)
+	for index, character := range characters {
+		if emoji, coloured := painter.fonts.colourFor(style.face, size, character, askedAsEmoji(characters, index)); coloured {
 			shown = append(shown, emoji.picture)
 		}
 	}
@@ -273,7 +321,7 @@ func (painter *Painter) paintFill(area rectangle, radius int, colour [4]float32)
 // four thin rectangles when they are square.
 func (painter *Painter) paintBorder(area rectangle, radius, width int, colour [4]float32) {
 	if radius > 0 {
-		painter.ninePatch(painter.atlas.ring(radius, width), area, radius, colour, false)
+		painter.paintRing(area, radius, width, colour)
 		return
 	}
 	width = min(width, area.width()/2, area.height()/2)
@@ -296,34 +344,104 @@ func (painter *Painter) paintShadow(command *draw2d.Command, scale float32) {
 }
 
 func (painter *Painter) paintText(command *draw2d.Command, scale float32) {
-	face := faceForWeight(command.Weight)
-	size := max(pixels(command.Size, scale), 1)
-	painter.prebuild(face, size)
-	baseline := pixels(command.Baseline, scale)
-	pen := command.Area.X * scale
-	colour := colourOf(command.Fill)
-	// an emoji keeps its own colours, faded as the text is
-	emojiColour := colourOf(draw2d.Color{1, 1, 1, command.Fill[3]})
-	text := painter.runesOf(command.Text)
-	previous := noLetter
-	for index, character := range text {
-		if invisible(character) {
-			continue
-		}
-		if emoji, coloured := painter.fonts.colourFor(face, size, character, askedAsEmoji(text, index)); coloured {
-			painter.paintEmoji(emoji, int(math.Round(float64(pen))), baseline, emojiColour)
-			pen += emoji.advance
-			previous = noLetter
-			continue
-		}
-		if !painter.fonts.hasGlyph(face, size, character) {
-			character = '?'
-		}
-		pen += painter.fonts.kerning(face, size, previous, character)
-		entry := painter.paintGlyph(face, size, character, int(math.Round(float64(pen))), baseline, colour)
-		pen += entry.Advance
-		previous = character
+	size, stretch := textSize(command.Size, scale)
+	if size == 0 {
+		return
 	}
+	face := faceForWeight(command.Weight)
+	first, pen, baseline := len(painter.quads), command.Area.X*scale, pixels(command.Baseline, scale)
+	reach := float32(size) * stretch * glyphReachInSizes
+	if float32(baseline)+reach < float32(painter.frame.top) || float32(baseline)-reach > float32(painter.frame.bottom) || pen > float32(painter.frame.right) {
+		return // a line above, below or right of the frame shows nothing
+	}
+	painter.paintLine(painter.runesOf(command.Text), face, size, pen, baseline, colourOf(command.Fill))
+	painter.stretchQuads(first, pen, float32(baseline), stretch)
+}
+
+// largestGlyphSize is the largest size, in pixels, glyphs are drawn at into the atlas: larger
+// text is drawn at it and stretched, a little softer at its edges, as a corner rounder than
+// largestDiscRadius is. A glyph of a size no one sets otherwise fills gigabytes (a million pixels
+// tall) or a device's whole atlas; one this size fits even the 3DS's, 1024 pixels a side.
+const largestGlyphSize = 256
+
+// textSize is the size in whole pixels a text of size, at a scale, is drawn at, and how much it is
+// stretched from there (1 up to largestGlyphSize). A size of 0 or less, or not a number, is 0:
+// such a text draws and measures nothing. Any size above 0 draws at least a pixel.
+func textSize(size, scale float32) (int, float32) {
+	wanted := float64(size) * float64(scale)
+	if !(wanted > 0) || math.IsInf(wanted, 0) {
+		return 0, 0
+	}
+	if wanted <= largestGlyphSize {
+		return max(int(math.Round(wanted)), 1), 1
+	}
+	return largestGlyphSize, float32(wanted / largestGlyphSize)
+}
+
+// stretchQuads stretches the quads from first onwards by a factor, away from a point on screen.
+func (painter *Painter) stretchQuads(first int, x, y, stretch float32) {
+	if stretch == 1 {
+		return
+	}
+	for index := first; index < len(painter.quads); index++ {
+		screen := &painter.quads[index].Screen
+		screen[0], screen[2] = x+(screen[0]-x)*stretch, x+(screen[2]-x)*stretch
+		screen[1], screen[3] = y+(screen[1]-y)*stretch, y+(screen[3]-y)*stretch
+	}
+}
+
+// glyphReachInSizes is how far, in text sizes, a glyph may reach from its pen on the baseline: no
+// letter of the faces drawn rises, falls or leans out further. Text further than this outside the
+// frame shows nothing.
+const glyphReachInSizes = 2
+
+// paintLine draws a line of text from pen on the baseline: its glyphs in colour, its emoji in their
+// own colours, faded as the text is. It stops where the line leaves the frame on the right: a line
+// far longer than the frame (a pasted file) would otherwise make a quad for every letter. Stretched
+// text only moves further right, so stopping before stretching is safe.
+func (painter *Painter) paintLine(text []rune, face faceName, size int, pen float32, baseline int, colour [4]float32) {
+	emojiColour := [4]float32{1, 1, 1, colour[3]}
+	previous := noLetter
+	var letterPen, letterAdvance float32 // where the last letter or emoji was drawn, for the marks over it
+	lastPen := float32(painter.frame.right) + float32(size)*glyphReachInSizes
+	line := painter.fonts.lineFace(face, size)
+	for index := range text {
+		if pen > lastPen {
+			return
+		}
+		drawn := painter.fonts.characterAt(text, index, line, previous)
+		if !drawn.visible {
+			continue
+		}
+		if drawn.mark { // over the letter before, which the next one still kerns against
+			painter.paintMark(face, size, drawn.character, letterPen, letterAdvance, baseline, colour)
+			continue
+		}
+		previous = drawn.letter()
+		if drawn.emoji != nil {
+			painter.paintEmoji(drawn.emoji, int(math.Round(float64(pen))), baseline, emojiColour)
+			letterPen, letterAdvance = pen, drawn.emoji.advance
+			pen += drawn.emoji.advance
+			continue
+		}
+		pen += drawn.kerning
+		entry := line.glyph(painter.atlas, painter.fonts, drawn.character)
+		advance := painter.placeGlyph(entry, int(math.Round(float64(pen))), baseline, colour).Advance
+		letterPen, letterAdvance = pen, advance
+		pen += advance
+	}
+}
+
+// paintMark draws a combining mark over the letter drawn at letterPen, letterAdvance wide. A mark
+// with an advance of its own (the Go fonts' accents are spacing glyphs) is centred over the letter;
+// one without is drawn at the letter's end, where its font places it itself, as fonts expect.
+func (painter *Painter) paintMark(face faceName, size int, mark rune, letterPen, letterAdvance float32, baseline int, colour [4]float32) {
+	markAdvance := painter.fonts.advance(face, size, mark)
+	pen := letterPen + letterAdvance
+	if markAdvance > 0 {
+		pen = letterPen + (letterAdvance-markAdvance)/2
+	}
+	painter.paintGlyph(face, size, mark, int(math.Round(float64(pen))), baseline, colour)
 }
 
 // paintEmoji draws an emoji's picture with its left edge and top placed from the pen on the
@@ -346,10 +464,15 @@ func (painter *Painter) paintIcon(command *draw2d.Command, scale float32) {
 	if character == 0 {
 		return
 	}
-	size := max(pixels(command.Size, scale), 1)
+	size, stretch := textSize(command.Size, scale)
+	if size == 0 {
+		return
+	}
 	left, top := pixels(command.Area.X, scale), pixels(command.Area.Y, scale)
+	first := len(painter.quads)
 	// Lucide glyphs fill the em square above the baseline: the dot sits at its bottom-left
 	painter.paintGlyph(iconFace, size, character, left, top+size, colourOf(command.Fill))
+	painter.stretchQuads(first, float32(left), float32(top), stretch)
 }
 
 // clipQuads cuts the quads from first onwards to a rectangle of the screen, moving their atlas
@@ -427,6 +550,7 @@ func faceForWeight(weight draw2d.Weight) faceName {
 // draw2d.Measurer.
 type Measurer struct {
 	fonts *fonts
+	runes []rune // the characters of the text measured last, kept to be filled again
 }
 
 // NewMeasurer reads the fonts (Fonts{} for the default ones). Give it the fonts the painter draws
@@ -446,49 +570,38 @@ func (measurer *Measurer) MeasureText(text string, size float32, weight draw2d.W
 	if scale <= 0 {
 		scale = 1
 	}
-	face, pixelSize := faceForWeight(weight), max(pixels(size, scale), 1)
-	fontFace := measurer.fonts.face(face, pixelSize)
-	if fontFace == nil {
+	pixelSize, stretch := textSize(size, scale)
+	face := faceForWeight(weight)
+	if pixelSize == 0 || measurer.fonts.face(face, pixelSize) == nil {
 		return draw2d.TextMetrics{}
 	}
-	width := float32(0)
-	characters := []rune(text)
-	previous := noLetter
-	for index, character := range characters {
-		if invisible(character) {
-			continue
-		}
-		if emoji, coloured := measurer.fonts.colourFor(face, pixelSize, character, askedAsEmoji(characters, index)); coloured {
-			width += emoji.advance
-			previous = noLetter
-			continue
-		}
-		advance, found := measurer.fonts.faceFor(face, pixelSize, character).GlyphAdvance(character)
-		if !found {
-			character = '?'
-			advance, _ = fontFace.GlyphAdvance(character)
-		}
-		width += measurer.fonts.kerning(face, pixelSize, previous, character) + toPixels(advance)
-		previous = character
-	}
+	measurer.runes = appendRunes(measurer.runes[:0], text)
+	width := measurer.fonts.lineWidth(measurer.runes, face, pixelSize)
 	metrics := measurer.fonts.metrics(face, pixelSize)
-	return draw2d.TextMetrics{Width: width / scale, Ascent: metrics.ascent / scale, Descent: metrics.descent / scale}
+	stretch /= scale // measured at the size drawn, given in layout pixels at the size asked
+	return draw2d.TextMetrics{Width: width * stretch, Ascent: metrics.ascent * stretch, Descent: metrics.descent * stretch}
 }
 
-// HasIcon tells whether Lucide has an icon of this name.
+// HasIcon tells whether an icon of this name is drawn: a name of Lucide's that the icon font has
+// (the whole Lucide, the smallfonts tag's SmallIcons, or the part given in Fonts.Icons).
 func (measurer *Measurer) HasIcon(name string) bool {
-	_, found := lucide.Codepoint(name)
-	return found
+	character, found := lucide.Codepoint(name)
+	return found && measurer.fonts.drawsIcon(character)
 }
 
 // runesOf is a text's characters in a slice the painter keeps: valid until the next call.
 func (painter *Painter) runesOf(text string) []rune {
-	runes := painter.runes[:0]
+	painter.runes = appendRunes(painter.runes[:0], text)
+	return painter.runes
+}
+
+// appendRunes appends a text's characters to a slice, which, kept and filled again, makes a text
+// cost no allocation once a longer one has been seen.
+func appendRunes(into []rune, text string) []rune {
 	for _, character := range text {
-		runes = append(runes, character)
+		into = append(into, character)
 	}
-	painter.runes = runes
-	return runes
+	return into
 }
 
 // isASCII tells whether a text is plain ASCII, without looking at it character by character.

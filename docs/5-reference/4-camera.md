@@ -11,6 +11,12 @@ Controllers are independent of the graphics backend: they read an input.State
 and write a Lens. A GroundFunc lets them follow a terrain without knowing about
 it.
 
+### Functions
+
+| Function | |
+|---|---|
+| `func Aspect(width, height int) float64` | Aspect returns a frame's width over its height, or 1 for a frame of no size (a minimized window): nothing is drawn into it, but the projection stays made of numbers a GPU can take. |
+
 ### Constants and variables
 
 ```go
@@ -58,7 +64,7 @@ Lens is where a scene is seen from: a position looking at a target, with up sayi
 type Lens struct {
 	Position graphics.Vector
 	Target   graphics.Vector
-	Up       graphics.Vector
+	Up       graphics.Vector // zero is +y (UpDirection)
 	// FieldOfViewRadians is the vertical field of view; 0 is DefaultFieldOfViewRadians.
 	FieldOfViewRadians float32
 	// Near and Far are the distances of the clipping planes; 0 is DefaultNear and DefaultFar.
@@ -77,10 +83,12 @@ type Lens struct {
 | `func (camera Lens) IsOrthographic() bool` | IsOrthographic tells whether the camera has no perspective. |
 | `func (camera Lens) Projection() (fieldOfViewRadians, near, far float32)` | Projection returns the camera's field of view (radians) and clipping planes, with the defaults where its fields are zero. |
 | `func (camera Lens) ProjectionMatrix(aspect float64) graphics.Matrix` | ProjectionMatrix returns the camera's projection for OpenGL, perspective or orthographic, for a screen of this width over height. |
+| `func (camera Lens) UpDirection() graphics.Vector` | UpDirection returns which way is up for the camera: Up, or where Up is zero, +y, the way a scene's ground lies flat along x and z. |
+| `func (camera Lens) ViewMatrix() graphics.Matrix` | ViewMatrix returns the matrix from the world to the camera's eye, with +y up where Up is zero. |
 
 ### Map
 
-Map looks at the ground like a map, without perspective: from straight above, with north up, or isometric, from 35.26° up and at 45° to the axes, like the drawings of a town in an atlas. Any drag moves the map with the cursor, scroll and +/- zoom, arrows move it too, and Q and E turn it a quarter.
+Map looks at the ground like a map, without perspective: from straight above, with north up, or isometric, from 35.26° up and at 45° to the axes, like the drawings of a town in an atlas. A drag with the left or right button moves the map with the cursor, scroll and +/- zoom, arrows move it too, and Q and E turn it a quarter.
 
 ```go
 type Map struct {
@@ -105,7 +113,7 @@ type Map struct {
 
 ### Orbit
 
-Orbit rotates around a target: left drag rotates, right drag (or shift + left drag) pans, scroll zooms. Arrow keys rotate and +/- zoom from the keyboard.
+Orbit rotates around a target: left drag rotates, right drag (or shift + left drag) pans, scroll zooms. From the keyboard, the left and right arrows rotate, up and down tilt and +/- zoom.
 
 ```go
 type Orbit struct {
@@ -194,7 +202,7 @@ type RigWalk struct {
 
 ### Walk
 
-Walk is a first-person controller that stays on the ground: WASD or arrows move, the mouse looks around (while a button is held, or always when the cursor is locked), shift runs.
+Walk is a first-person controller that stays on the ground: WASD or the up and down arrows move, the left and right arrows turn, the mouse looks around (while the left or right button is held, or always when the cursor is locked), shift runs.
 
 ```go
 type Walk struct {

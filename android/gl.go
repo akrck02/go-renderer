@@ -11,7 +11,7 @@ static void shader_source(GLuint shader, const char *text, GLint length) {
 	glShaderSource(shader, 1, &text, &length);
 }
 
-// info_log reads a shader's or a program's log into a buffer.
+// shader_log and program_log read a shader's or a program's log into a buffer.
 static void shader_log(GLuint shader, char *buffer, GLsizei size) { glGetShaderInfoLog(shader, size, NULL, buffer); }
 static void program_log(GLuint program, char *buffer, GLsizei size) { glGetProgramInfoLog(program, size, NULL, buffer); }
 
@@ -19,6 +19,7 @@ static GLuint one_buffer(void) { GLuint name = 0; glGenBuffers(1, &name); return
 static GLuint one_texture(void) { GLuint name = 0; glGenTextures(1, &name); return name; }
 static GLuint one_framebuffer(void) { GLuint name = 0; glGenFramebuffers(1, &name); return name; }
 static void delete_texture(GLuint name) { glDeleteTextures(1, &name); }
+static void delete_buffer(GLuint name) { glDeleteBuffers(1, &name); }
 static void delete_framebuffer(GLuint name) { glDeleteFramebuffers(1, &name); }
 static GLint shader_status(GLuint shader, GLenum which) { GLint value = 0; glGetShaderiv(shader, which, &value); return value; }
 static GLint program_status(GLuint program, GLenum which) { GLint value = 0; glGetProgramiv(program, which, &value); return value; }
@@ -27,6 +28,7 @@ static GLint program_status(GLuint program, GLenum which) { GLint value = 0; glG
 static void attribute_layout(GLuint index, GLint size, GLenum kind, GLboolean normalized, GLsizei stride, GLintptr offset) {
 	glVertexAttribPointer(index, size, kind, normalized, stride, (const void *)offset);
 }
+static GLint largest_texture_side(void) { GLint side = 0; glGetIntegerv(GL_MAX_TEXTURE_SIZE, &side); return side; }
 static void draw_elements(GLenum mode, GLsizei count, GLenum kind, GLintptr offset) {
 	glDrawElements(mode, count, kind, (const void *)offset);
 }
@@ -40,7 +42,7 @@ import (
 )
 
 // GL is OpenGL ES 2, called directly on the drawing thread, for go-renderer's gles renderers.
-// Use it only from that thread, inside the drawing function Run calls.
+// Use it only from that thread, inside the function Run or RunHeadset calls.
 type GL struct{}
 
 // CreateShader implements gles.Functions.
@@ -72,6 +74,9 @@ func (GL) DeleteShader(shader gles.Shader) { C.glDeleteShader(C.GLuint(shader)) 
 
 // CreateProgram implements gles.Functions.
 func (GL) CreateProgram() gles.Program { return gles.Program(C.glCreateProgram()) }
+
+// DeleteProgram implements gles.Functions.
+func (GL) DeleteProgram(program gles.Program) { C.glDeleteProgram(C.GLuint(program)) }
 
 // AttachShader implements gles.Functions.
 func (GL) AttachShader(program gles.Program, shader gles.Shader) {
@@ -227,6 +232,9 @@ func (GL) CopyFramebufferToTexture(target gles.Enum, level, xOffset, yOffset, x,
 		C.GLsizei(width), C.GLsizei(height))
 }
 
+// DeleteBuffer implements gles.Functions.
+func (GL) DeleteBuffer(buffer gles.Buffer) { C.delete_buffer(C.GLuint(buffer)) }
+
 // DeleteTexture implements gles.Functions.
 func (GL) DeleteTexture(texture gles.Texture) { C.delete_texture(C.GLuint(texture)) }
 
@@ -300,8 +308,22 @@ func (GL) DrawElements(mode gles.Enum, count int, kind gles.Enum, offset int) {
 	C.draw_elements(C.GLenum(mode), C.GLsizei(count), C.GLenum(kind), C.GLintptr(offset))
 }
 
+// Limits implements gles.Functions: it asks the current context each time, so a renderer made
+// again after the context was lost and remade reads the new context's limits.
+func (GL) Limits() gles.Limits {
+	return limitsOf(int(C.largest_texture_side()), glString(C.GL_VERSION), glString(C.GL_EXTENSIONS))
+}
+
+// glString is one of the context's strings, or "" when it gives none.
+func glString(name C.GLenum) string {
+	text := C.glGetString(name)
+	if text == nil {
+		return ""
+	}
+	return C.GoString((*C.char)(unsafe.Pointer(text)))
+}
+
 // description names the OpenGL ES version and the GPU, as the driver gives them.
 func description() string {
-	return C.GoString((*C.char)(unsafe.Pointer(C.glGetString(C.GL_VERSION)))) + " · " +
-		C.GoString((*C.char)(unsafe.Pointer(C.glGetString(C.GL_RENDERER))))
+	return glString(C.GL_VERSION) + " · " + glString(C.GL_RENDERER)
 }

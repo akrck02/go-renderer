@@ -18,6 +18,7 @@ layout(location = 8) in vec2 vertexUV;
 uniform mat4 projection;
 uniform mat4 view;
 uniform mat4 model;
+uniform mat3 normalMatrix;    // turns the model's normals: sceneplan.NormalMatrix, worked out on the processor
 uniform int instanced;
 uniform float verticalScale;
 uniform float time;
@@ -55,19 +56,29 @@ float levelOffset(vec2 position) {
     return harmonic.r * cos(levelVariationAngle) + harmonic.g * sin(levelVariationAngle);
 }
 
+// cofactors turns normals as the inverse transpose does, up to a positive scale that the fragment
+// shader's normalize takes away, without dividing: an instance flattened along one axis (a scale of
+// 0) still has normals, where the inverse would give NaN.
+mat3 cofactors(mat3 matrix) {
+    mat3 turned = mat3(cross(matrix[1], matrix[2]), cross(matrix[2], matrix[0]), cross(matrix[0], matrix[1]));
+    return dot(matrix[0], turned[0]) < 0.0 ? -turned : turned; // a mirrored instance keeps its normals' side
+}
+
 void main() {
     mat4 modelMatrix = model;
     vec4 color = vertexColor;
+    // the inverse transpose keeps normals perpendicular under scales that differ per axis
+    vec3 normal = normalMatrix * vertexNormal;
     if (instanced == 1) {
-        modelMatrix = model * mat4(instanceColumnOne, instanceColumnTwo, instanceColumnThree, instanceColumnFour);
+        mat4 instance = mat4(instanceColumnOne, instanceColumnTwo, instanceColumnThree, instanceColumnFour);
+        modelMatrix = model * instance;
+        normal = normalMatrix * (cofactors(mat3(instance)) * vertexNormal);
         color *= instanceColor;
     }
     vec4 world = modelMatrix * vec4(vertexPosition, 1.0);
     world.xz += windBend(modelMatrix);
     if (kind == 2 && levelVariationEnabled == 1) world.y += levelOffset(world.xz);
     world.y *= verticalScale;
-    // the inverse transpose keeps normals perpendicular under scales that differ per axis
-    vec3 normal = transpose(inverse(mat3(modelMatrix))) * vertexNormal;
     normal.y /= verticalScale;
     worldPosition = world.xyz;
     worldNormal = normal;
@@ -87,6 +98,7 @@ in vec3 worldNormal;
 in vec4 surfaceColor;
 in vec2 surfaceUV;
 uniform vec4 baseColor;
+uniform float alphaCutoff;         // under it the surface is cut away (scene.Material.AlphaCutoff)
 uniform int textured;              // 1: the material's texture multiplies its colour
 uniform sampler2D surfaceTexture;
 uniform int kind;
@@ -244,9 +256,20 @@ float waterfallOpacity(float baseOpacity) {
     return baseOpacity * (0.45 + 0.55 * smoothstep(0.0, 0.5, streak));
 }
 
+// pictureColor turns a picture's colours, stored as the screen shows them, into linear light by
+// the power 2.2 that the frame's end undoes, as gles and the 3DS do, so they come out as they
+// went in and match the same colour given as a material.
+vec4 pictureColor(vec4 texel) {
+    return vec4(pow(texel.rgb, vec3(2.2)), texel.a);
+}
+
 void main() {
     vec4 color = surfaceColor * baseColor;
-    if (textured == 1) color *= texture(surfaceTexture, surfaceUV);
+    if (textured == 1) color *= pictureColor(texture(surfaceTexture, surfaceUV));
+    if (alphaCutoff > 0.0) {
+        if (color.a < alphaCutoff) discard; // a leaf or fence card: only its picture is drawn
+        color.a = 1.0;                      // and what is drawn of it is opaque
+    }
     vec3 towardsCamera = normalize(cameraPosition - worldPosition);
     if (kind == 0 || kind == 4) {
         vec3 normal = normalize(worldNormal);
@@ -375,7 +398,8 @@ vec3 samplePanorama(sampler2D panorama, vec3 direction) {
     vec2 alongY = vec2(dFdy(coordinates.x), dFdy(shifted));
     float gradientX = abs(alongX.x) < abs(alongX.y) ? alongX.x : alongX.y;
     float gradientY = abs(alongY.x) < abs(alongY.y) ? alongY.x : alongY.y;
-    return textureGrad(panorama, coordinates, vec2(gradientX, dFdx(coordinates.y)), vec2(gradientY, dFdy(coordinates.y))).rgb;
+    vec3 texel = textureGrad(panorama, coordinates, vec2(gradientX, dFdx(coordinates.y)), vec2(gradientY, dFdy(coordinates.y))).rgb;
+    return pow(texel, vec3(2.2)); // to linear light, as the frame's end undoes
 }
 
 vec3 dayGradient(vec3 direction) {
@@ -455,7 +479,7 @@ vec4 cloudLayer(vec3 direction) {
 
 vec3 daySky(vec3 direction) {
     if (dayImageKind == 1) return samplePanorama(dayPanorama, direction);
-    if (dayImageKind == 2) return texture(dayCube, direction).rgb;
+    if (dayImageKind == 2) return pow(texture(dayCube, direction).rgb, vec3(2.2));
     vec3 color = dayGradient(direction);
     float towardsSun = max(dot(direction, normalize(sunDirection)), 0.0);
     color += sunColor * sunVisible * (pow(towardsSun, 900.0) * 3.0 + pow(towardsSun, 12.0) * 0.25);
@@ -465,7 +489,7 @@ vec3 daySky(vec3 direction) {
 vec3 nightSky(vec3 direction) {
     vec3 celestial = mat3(starRotation) * direction;
     if (nightImageKind == 1) return samplePanorama(nightPanorama, celestial);
-    if (nightImageKind == 2) return texture(nightCube, celestial).rgb;
+    if (nightImageKind == 2) return pow(texture(nightCube, celestial).rgb, vec3(2.2));
     return dayGradient(direction);
 }
 
@@ -527,5 +551,22 @@ void main() {
 const depthOnlyFragmentShader = `
 #version 410
 void main() {
+}
+` + "\x00"
+
+// maskedDepthFragmentShader writes only depth, and none where a masked material is cut (see
+// scene.Material.AlphaCutoff): its opacity is reckoned as sceneFragmentShader reckons it.
+const maskedDepthFragmentShader = `
+#version 410
+in vec4 surfaceColor;
+in vec2 surfaceUV;
+uniform vec4 baseColor;
+uniform float alphaCutoff;
+uniform int textured;
+uniform sampler2D surfaceTexture;
+void main() {
+    float opacity = surfaceColor.a * baseColor.a;
+    if (textured == 1) opacity *= texture(surfaceTexture, surfaceUV).a;
+    if (opacity < alphaCutoff) discard;
 }
 ` + "\x00"

@@ -26,6 +26,21 @@ const (
 
 MultiClickInterval is the longest pause between the presses of a double click, or of a key pressed twice (PressedTwice), and MultiClickDistancePixels how far, in window coordinates, the pointer may move between a double click's presses.
 
+```go
+const (
+	ClickDistancePixels = 4.0
+	TapDistancePixels   = 8.0
+)
+```
+
+ClickDistancePixels is how far, in window coordinates, a mouse may wander between a button's press and its release for the release to be a click (Clicked): a hand never holds perfectly still, and anything farther is a drag.
+
+```go
+const MultiTapDistancePixels = 20.0
+```
+
+MultiTapDistancePixels is MultiClickDistancePixels for a finger: how far, in layout pixels, a double tap's second tap may land from its first.
+
 ### Clipboard
 
 Clipboard is the system clipboard, given by the backend.
@@ -68,26 +83,29 @@ type Feed struct {
 
 | Function or method | |
 |---|---|
-| `func (feed Feed) AddCharacter(character rune)` | AddCharacter records a character typed, after the keyboard layout and dead keys (called by the backend): "ñ" is one character, whatever keys made it. |
+| `func (feed Feed) AddCharacter(character rune)` | AddCharacter records a character typed, after the keyboard layout and dead keys (called by the backend for each character event): "ñ" is one character, whatever keys made it. |
 | `func (feed Feed) AddHorizontalScroll(delta float64)` | AddHorizontalScroll records sideways scroll movement (called by the backend). |
 | `func (feed Feed) AddScroll(delta float64)` | AddScroll records scroll movement (called by the backend). |
 | `func (feed Feed) BackUnanswered() bool` | BackUnanswered tells whether the last step had a back that nobody took, once, for the backend to leave the program. |
+| `func (feed Feed) CancelButton(button MouseButton)` | CancelButton lets go of a held mouse button without a click: the system took the pointer away (the window lost the focus, a second finger made a gesture, Android or the browser cancelled a press), the person did not let go (called by the backend). |
 | `func (feed Feed) ClearTouches()` | ClearTouches takes every finger off, when the system takes a gesture over (called by the backend). |
 | `func (feed Feed) EndFrame()` | EndFrame clears per-frame movement, presses, typed characters and claims; the backend calls it after each update step. |
-| `func (feed Feed) HasInput() bool` | HasInput tells whether anything arrived during this step: keys, characters, buttons, pointer movement or scrolling. |
+| `func (feed Feed) HasInput() bool` | HasInput tells whether anything arrived during this step: keys, characters, mouse or pad buttons, pointer movement or scrolling. |
 | `func (feed Feed) LiftTouch(finger int64)` | LiftTouch takes a finger off the screen (called by the backend). |
 | `func (feed Feed) MoveCursor(x, y float64)` | MoveCursor records a new cursor position (called by the backend). |
 | `func (feed Feed) PointerLeaves()` | PointerLeaves takes the pointer off the window once this frame ends: a finger lifted from a touch screen leaves nothing under it, so no control stays lit as if a mouse rested on it. |
 | `func (feed Feed) PressBack()` | PressBack records the system's back: a phone's back gesture or button (called by the backend). |
+| `func (feed Feed) ReleaseEverything()` | ReleaseEverything lets go of every held key, mouse button and pad button, and lifts every finger off the screen, for a backend whose window loses the focus: their releases would never arrive, a camera would keep turning, and the next touch would read as two fingers. |
 | `func (feed Feed) RepeatKey(key Key)` | RepeatKey records that the system repeated a held key (called by the backend). |
 | `func (feed Feed) SetButton(button MouseButton, isDown bool)` | SetButton records a mouse button transition (called by the backend). |
 | `func (feed Feed) SetKey(key Key, isDown bool)` | SetKey records a key transition (called by the backend). |
-| `func (feed Feed) SetPadButton(button PadButton, isDown bool)` | SetPadButton records a game pad's button as held or let go; going down presses it this frame. |
+| `func (feed Feed) SetPadButton(button PadButton, isDown bool)` | SetPadButton records a game pad's button as held or let go; going down presses it this frame, and going up releases it. |
 | `func (feed Feed) SetPadLayout(layout PadLayout)` | SetPadLayout records the layout of the pad being read; the backend sets it when a pad connects. |
-| `func (feed Feed) SetRightStick(x, y float64)` | SetRightStick sets a game pad's second stick (a New 3DS's C-stick, a pad's right one). |
-| `func (feed Feed) SetStick(x, y float64)` | SetStick sets a game pad's main stick (a console's circle pad, a pad's left stick), from -1 to 1 each way, right and up positive. |
+| `func (feed Feed) SetRightStick(x, y float64)` | SetRightStick sets a game pad's second stick (a New 3DS's C-stick, a pad's right one), as SetStick. |
+| `func (feed Feed) SetStick(x, y float64)` | SetStick sets a game pad's main stick (a console's circle pad, a pad's left stick), from -1 to 1 each way, right and up positive, and exactly 0 inside the backend's dead zone: AnyHeld counts any other value as the stick held. |
 | `func (feed Feed) SetTouch(finger int64, x, y float64)` | SetTouch puts a finger down, or moves it (called by the backend). |
 | `func (feed Feed) TakeFrameRequest() (time.Duration, bool)` | TakeFrameRequest returns how long until the frame asked for with RequestFrame (0 when it is due) and forgets the request; false when none was made (called by the backend). |
+| `func (feed Feed) TypeText(text string)` | TypeText records a whole text typed in one step, as a paste is: a program, a script or a test that types for a person, where AddCharacter is for a backend's events one at a time. |
 
 ### Gesture
 
@@ -294,12 +312,13 @@ type State struct {
 | Function or method | |
 |---|---|
 | `func NewState() *State` | NewState returns an empty input state. |
-| `func (state *State) AnyHeld() bool` | AnyHeld tells whether a key or a mouse button is being held down: a program that draws on demand keeps drawing while one is, since holding a key (walking forward) sends no events. |
+| `func (state *State) AnyHeld() bool` | AnyHeld tells whether a key, a mouse or pad button is being held down, or a stick pushed away from the middle: a program that draws on demand keeps drawing while one is, since holding a key (walking forward) sends no events. |
 | `func (state *State) Button(button MouseButton) bool` | Button reports whether a mouse button is held. |
 | `func (state *State) ButtonPressed(button MouseButton) bool` | ButtonPressed reports whether a mouse button went down during this step. |
 | `func (state *State) ButtonReleased(button MouseButton) bool` | ButtonReleased reports whether a mouse button went up during this step. |
 | `func (state *State) ClaimKeyboard()` | ClaimKeyboard marks the keyboard as used by an interface during this step (a text field has the focus). |
 | `func (state *State) ClaimMouse()` | ClaimMouse marks the mouse as used by an interface during this step (the pointer is over a panel, or dragging a slider): cameras and shortcuts should leave it alone. |
+| `func (state *State) Clicked(button MouseButton) bool` | Clicked reports whether a mouse button was clicked during this step: let go with the pointer still within ClickDistancePixels of where it went down (TapDistancePixels for a finger). |
 | `func (state *State) Clicks(button MouseButton) int` | Clicks says which click a press during this step was: 1 for a single click, 2 for the second press of a double click, 3 for a triple click; 0 when the button was not pressed. |
 | `func (state *State) ClipboardText() string` | ClipboardText returns the text on the system clipboard, or "" without one. |
 | `func (state *State) CursorLocked() bool` | CursorLocked reports whether the application asked for a captured cursor. |
@@ -327,7 +346,7 @@ type State struct {
 | `func (state *State) Typed(key Key) bool` | Typed reports whether a key went down or was repeated by the system during this step: what text fields use for Backspace or the arrows, so holding them keeps acting. |
 | `func (state *State) TypedText() string` | TypedText returns the characters typed during this step, in order. |
 | `func (state *State) TypedTextWithLineBreaks() string` | TypedTextWithLineBreaks is TypedText with a '\n' for each Enter typed, where it came among the characters: a field of many lines types them in order, however many arrive in one step. |
-| `func (state *State) Unclaimed() State` | Unclaimed returns a copy of the state without what an interface claimed: no buttons, pointer movement or scroll when it has the mouse, no keys or characters when it has the keyboard. |
+| `func (state *State) Unclaimed() State` | Unclaimed returns a copy of the state without what an interface claimed: no buttons, pointer movement, scroll or fingers when it has the mouse (a pinch over a panel does not also zoom the camera), no keys or characters when it has the keyboard. |
 
 ### Touch
 
@@ -342,7 +361,7 @@ type Touch struct {
 
 ### TouchPointer
 
-TouchPointer turns fingers into the pointer every interface already understands: one finger down moves the cursor and presses the left button, lifting it releases the button. A second finger lets the pointer go: two fingers are a gesture (pinch, twist), not a click or a drag; the pointer comes back with the next finger down once all are lifted. Positions come in screen pixels and go to the state in layout pixels, divided by the screen's scale; every finger is also in the state's touches.
+TouchPointer turns fingers into the pointer every interface already understands: one finger down moves the cursor and presses the left button, lifting it releases the button. A second finger lets the pointer go: two fingers are a gesture (pinch, twist), not a click or a drag; the pointer comes back with the next finger down once all are lifted. Positions come in screen pixels and go to the state in layout pixels, divided by the screen's scale; every finger is also in the state's touches, which are also how it counts them: when a backend lets go of everything (ReleaseEverything), the next finger down is the first again.
 
 ```go
 type TouchPointer struct {

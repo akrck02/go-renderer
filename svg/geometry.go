@@ -1,10 +1,13 @@
 package svg
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
-// runsOf cuts an outline into its runs of straight pieces: curves cut as a fill cuts them, and a
-// point repeated in a row kept once.
-func runsOf(steps []step) []run {
+// runsOf cuts an outline into its runs of straight pieces: curves cut within a tolerance, in the
+// outline's units, and a point repeated in a row kept once.
+func runsOf(steps []step, tolerance float64) []run {
 	var runs []run
 	var current run
 	drew := false // a move alone draws nothing; a line or a close, even of no length, draws a dot
@@ -22,7 +25,7 @@ func runsOf(steps []step) []run {
 			current.points = []point{piece.points[0]}
 		case curveStep:
 			drew = true
-			for _, each := range curveEdges(reached, piece.points) {
+			for _, each := range curveEdges(reached, piece.points, tolerance) {
 				current.points = appendPoint(current.points, each.to)
 			}
 		case lineStep:
@@ -51,41 +54,32 @@ func appendPoint(points []point, next point) []point {
 	return append(points, next)
 }
 
-// circle is a polygon close to a circle.
-func circle(centre point, radius float64) []point {
-	points := make([]point, roundSides)
+// appendCircle adds to a polygon's points a polygon close to a circle.
+func appendCircle(points []point, centre point, radius float64) []point {
 	for side := range roundSides {
 		angle := 2 * math.Pi * float64(side) / roundSides
-		points[side] = point{centre.x + radius*math.Cos(angle), centre.y + radius*math.Sin(angle)}
+		points = append(points, point{centre.x + radius*math.Cos(angle), centre.y + radius*math.Sin(angle)})
 	}
 	return points
 }
 
-// turnedClockwise is a polygon going round clockwise as the screen shows it (its signed area
-// positive, y growing down); one going the other way is turned round.
-func turnedClockwise(polygon []point) []point {
+// appendPolygon adds a polygon to an outline as a closed run, going round clockwise as the screen
+// shows it (its signed area positive, y growing down): one going the other way is turned round
+// first, in place.
+func appendPolygon(outline []step, polygon []point) []step {
 	area := 0.0
 	for index, at := range polygon {
 		next := polygon[(index+1)%len(polygon)]
 		area += at.x*next.y - next.x*at.y
 	}
-	if area >= 0 {
-		return polygon
+	if area < 0 {
+		slices.Reverse(polygon)
 	}
-	turned := make([]point, len(polygon))
-	for index, at := range polygon {
-		turned[len(polygon)-1-index] = at
-	}
-	return turned
-}
-
-// polygonSteps is a polygon as a closed run of an outline.
-func polygonSteps(polygon []point) []step {
-	steps := []step{{kind: moveStep, points: [3]point{polygon[0]}}}
+	outline = append(outline, step{kind: moveStep, points: [3]point{polygon[0]}})
 	for _, at := range polygon[1:] {
-		steps = append(steps, step{kind: lineStep, points: [3]point{at}})
+		outline = append(outline, step{kind: lineStep, points: [3]point{at}})
 	}
-	return append(steps, step{kind: closeStep, points: [3]point{polygon[0]}})
+	return append(outline, step{kind: closeStep, points: [3]point{polygon[0]}})
 }
 
 // meeting is where two lines cross, each through a point along a direction; none when parallel.

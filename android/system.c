@@ -172,15 +172,17 @@ int system_colours(JNIEnv *env, const char **palettes, int palette_count, const 
 
 // key_character is the character a key types with the keyboard's modifiers (Android's own
 // KeyEvent.getUnicodeChar), or 0 for a key that types none: every letter of any layout, accented
-// ones and symbols, which the key code alone does not tell.
-int key_character(JNIEnv *env, int action, int code, int meta) {
+// ones and symbols, which the key code alone does not tell. The event carries the keyboard's
+// device id, so Android answers with the layout that keyboard was given (German, US
+// International); without it, Android answers with its virtual keyboard's map, a US one.
+int key_character(JNIEnv *env, int action, int code, int meta, int device) {
 	jclass class = (*env)->FindClass(env, "android/view/KeyEvent");
 	if (failed(env) || class == NULL) return 0;
-	jmethodID make = (*env)->GetMethodID(env, class, "<init>", "(JJIIII)V");
+	jmethodID make = (*env)->GetMethodID(env, class, "<init>", "(JJIIIIII)V");
 	jmethodID character = (*env)->GetMethodID(env, class, "getUnicodeChar", "(I)I");
 	int result = 0;
 	if (!failed(env) && make != NULL && character != NULL) {
-		jobject event = (*env)->NewObject(env, class, make, (jlong)0, (jlong)0, action, code, 0, meta);
+		jobject event = (*env)->NewObject(env, class, make, (jlong)0, (jlong)0, action, code, 0, meta, device, 0);
 		if (!failed(env) && event != NULL) {
 			result = (*env)->CallIntMethod(env, event, character, meta);
 			if (failed(env)) result = 0;

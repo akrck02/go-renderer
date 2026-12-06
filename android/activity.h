@@ -36,7 +36,7 @@ int window_insets(JNIEnv *env, int *top, int *bottom, int *left, int *right);
 int bar_height(JNIEnv *env, const char *name);
 int night_mode(JNIEnv *env);
 int display_quarter_turns(JNIEnv *env);
-int key_character(JNIEnv *env, int action, int code, int meta);
+int key_character(JNIEnv *env, int action, int code, int meta, int device);
 void soft_keyboard(int show);
 void leave_program(void);
 

@@ -22,13 +22,22 @@ import (
 // controllers. Use it only from the drawing thread android.RunHeadset calls the frame function on:
 // the swapchains' framebuffers belong to its OpenGL ES context.
 type Session struct {
-	program    *C.xr_program
-	life       lifecycle
-	frameBegun bool // between a BeginFrame that began a frame and its EndFrame
-	drawing    bool // the begun frame is drawn: its eyes' images (and the panels') can be taken
-	panels     []*Panel
-	quads      [MostPanels]C.xr_quad // the frame's shown panels, filled in EndFrame without allocating
+	program *C.xr_program
+	life    lifecycle
+	stage   frameStage
+	panels  []*Panel
+	quads   [MostPanels]C.xr_quad // the frame's shown panels, filled in EndFrame without allocating
 }
+
+// frameStage is how far the session's frame has gone: one value, so a frame cannot be drawn
+// without having begun.
+type frameStage uint8
+
+const (
+	noFrame    frameStage = iota // between an EndFrame and the next BeginFrame that begins one
+	frameBegun                   // begun; nothing may be drawn yet, or at all (ShouldRender false)
+	frameDrawn                   // begun, with its eyes' images taken: the panels' can be taken too
+)
 
 // Open starts the runtime for the program and makes a session for the headset's OpenGL ES context,
 // with its spaces, the eyes' swapchains and the controllers. Call it from inside RunHeadset's frame

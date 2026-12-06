@@ -23,7 +23,8 @@ list.Image(picture, draw2d.Rectangle{X: 10, Y: 10, Width: 16, Height: 16}, 0, dr
 ```
 
 Here a 16-pixel icon is drawn into a 32-pixel picture, so it stays sharp on a screen of twice the
-density. `ExampleDrawing_Picture`, in `svg/example_test.go`, runs this and checks what it paints.
+density. `ExampleDrawing_Picture`, in `svg/example_test.go`, does the same with an icon written
+inline and checks the pixels it paints.
 
 Drawing is the slow part, about a millisecond for a stroked icon at 32 pixels: do it once per
 size, never every frame, as the overlay does with the letters of a font.
@@ -40,8 +41,10 @@ draws more simply than a browser:
 
 - A gradient is drawn in the plain colour of its stops' average, which at 16 pixels is hard to
   tell from the real thing.
-- Colours are read as `#rgb`, `#rrggbb`, `#rrggbbaa`, `black`, `white` and `none`; `rgb(…)` and
-  CSS's other names are drawn black. The icon sets we checked use none of them.
+- Colours are read as `#rgb`, `#rrggbb`, `#rrggbbaa`, `black`, `white`, `none`, `transparent`
+  and `currentColor` (black, as an icon has no text around it). `rgb(…)` and CSS's other names
+  are skipped: the shape keeps the colour it would have without them, its group's or SVG's
+  default. The icon sets we checked use none of them.
 - Opacity fades each shape on its own, not its group as one picture: overlapping shapes of a
   half-faded group darken where they meet, and a shape's fill shows through the inner half of its
   stroke.

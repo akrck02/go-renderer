@@ -7,8 +7,8 @@ import "github.com/akrck02/go-renderer/android"
 > Built only with `GOOS=android`.
 
 Package android runs go-renderer programs as Android applications, with no
-golang.org/x/mobile and no Java but one class for screen readers (package java):
-the program is a shared library (-buildmode=c-shared) that Android's own
+golang.org/x/mobile and Java only for what Android offers to Java alone (package
+java): the program is a shared library (-buildmode=c-shared) that Android's own
 NativeActivity loads. A little C (activity.c) receives the activity's callbacks
 and starts main; a thread of the program's own holds the OpenGL ES context,
 waits on an Android looper for touches and the activity's news, and draws only
@@ -138,7 +138,8 @@ const (
 	FeelingLongPress Feeling = iota
 	// FeelingTick is a light tick: something chosen, a switch flipped, a step on a dial.
 	FeelingTick
-	// FeelingConfirm says something went through. Before Android 11 it is a tick.
+	// FeelingConfirm says something went through. Before Android 11 it is a context click's buzz,
+	// and before Android 6 a tick.
 	FeelingConfirm
 	// FeelingReject says something went wrong or needs a look. Before Android 11 it is the buzz of a
 	// long press, the strongest the older phones have.
@@ -148,7 +149,7 @@ const (
 
 ### GL
 
-GL is OpenGL ES 2, called directly on the drawing thread, for go-renderer's gles renderers. Use it only from that thread, inside the drawing function Run calls.
+GL is OpenGL ES 2, called directly on the drawing thread, for go-renderer's gles renderers. Use it only from that thread, inside the function Run or RunHeadset calls.
 
 ```go
 type GL struct{}
@@ -170,7 +171,9 @@ type GL struct{}
 | `func (GL) CreateProgram() gles.Program` | CreateProgram implements gles.Functions. |
 | `func (GL) CreateShader(stage gles.Enum) gles.Shader` | CreateShader implements gles.Functions. |
 | `func (GL) CreateTexture() gles.Texture` | CreateTexture implements gles.Functions. |
+| `func (GL) DeleteBuffer(buffer gles.Buffer)` | DeleteBuffer implements gles.Functions. |
 | `func (GL) DeleteFramebuffer(framebuffer gles.Framebuffer)` | DeleteFramebuffer implements gles.Functions. |
+| `func (GL) DeleteProgram(program gles.Program)` | DeleteProgram implements gles.Functions. |
 | `func (GL) DeleteShader(shader gles.Shader)` | DeleteShader implements gles.Functions. |
 | `func (GL) DeleteTexture(texture gles.Texture)` | DeleteTexture implements gles.Functions. |
 | `func (GL) DescribeVertexAttribute(index uint32, size int, kind gles.Enum, normalized bool, stride, offset int)` | DescribeVertexAttribute implements gles.Functions. |
@@ -181,6 +184,7 @@ type GL struct{}
 | `func (GL) Enable(capability gles.Enum)` | Enable implements gles.Functions. |
 | `func (GL) EnableVertexAttribute(index uint32)` | EnableVertexAttribute implements gles.Functions. |
 | `func (GL) GenerateMipmap(target gles.Enum)` | GenerateMipmap implements gles.Functions. |
+| `func (GL) Limits() gles.Limits` | Limits implements gles.Functions: it asks the current context each time, so a renderer made again after the context was lost and remade reads the new context's limits. |
 | `func (GL) LinkProgram(program gles.Program)` | LinkProgram implements gles.Functions. |
 | `func (GL) ProgramLinked(program gles.Program) (bool, string)` | ProgramLinked implements gles.Functions. |
 | `func (GL) ReplaceTexturePart(target gles.Enum, level, x, y, width, height int, format, kind gles.Enum, pixels []byte)` | ReplaceTexturePart implements gles.Functions. |
@@ -352,23 +356,6 @@ type Video struct {
 | `func (video *Video) Duration() time.Duration` | Duration is how long the film lasts; 0 when its file does not say. |
 | `func (video *Video) Rewind()` | Rewind goes back to the film's start. |
 | `func (video *Video) Size() (width, height int)` | Size is the film's pictures' width and height, in pixels. |
-
-### YUVPlanes
-
-YUVPlanes is a decoded video picture: a full-size luma plane and two chroma planes of half its width and height, each with how far apart its rows are, and its chroma pixels (1 when a plane holds only its own, 2 when the two are interleaved). Crop is the part that shows.
-
-```go
-type YUVPlanes struct {
-	Luma, Blue, Red          []byte
-	LumaRow, BlueRow, RedRow int
-	BluePixel, RedPixel      int
-	Crop                     image.Rectangle
-}
-```
-
-| Function or method | |
-|---|---|
-| `func (planes YUVPlanes) ToRGBA(into *image.NRGBA)` | ToRGBA turns the picture into straight RGBA, as many pixels as fit into, from the top-left of the crop. |
 
 ---
 

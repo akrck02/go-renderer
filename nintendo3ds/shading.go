@@ -36,7 +36,7 @@ func shadingFor(environment scene.Environment, light scene.Daylight, camera came
 		sunColour:     light.LightColor,
 		ambientGround: scaled(light.GroundLight, ambient),
 		ambientSpan:   scaled(difference(light.SkyLight, light.GroundLight), ambient),
-		waterLight:    sum(scaled(light.SkyLight, ambient), scaled(light.LightColor, float32(math.Max(float64(sunDirection[1]), 0)))),
+		waterLight:    scaled(light.SkyLight, ambient).Add(scaled(light.LightColor, max(sunDirection[1], 0))),
 		skyReflection: scaled(light.SkyLight, light.Brightness),
 		fogColour:     light.Fog,
 		settings:      graphics.Vector{verticalScale, 1 / verticalScale, 0, light.Brightness},
@@ -78,7 +78,7 @@ func screenColour(colour graphics.Vector) uint32 {
 		if value <= 0 {
 			return 0
 		}
-		gamma := math.Pow(math.Min(float64(value), 1), 1/2.2)
+		gamma := math.Pow(float64(min(value, 1)), 1/2.2)
 		return uint32(math.Round(gamma * 255))
 	}
 	return channel(colour[0])<<24 | channel(colour[1])<<16 | channel(colour[2])<<8 | 0xFF
@@ -103,6 +103,12 @@ func difference(first, second graphics.Vector) graphics.Vector {
 	return graphics.Vector{first[0] - second[0], first[1] - second[1], first[2] - second[2], first[3] - second[3]}
 }
 
-func sum(first, second graphics.Vector) graphics.Vector {
-	return graphics.Vector{first[0] + second[0], first[1] + second[1], first[2] + second[2], first[3] + second[3]}
+// alphaCutoffByte is a material's AlphaCutoff as the GPU's alpha test takes it, from 0 to 255,
+// rounded as a baked colour's alpha is (linearByte), so the same opacities are cut as in gles and
+// opengl. A cutoff above 0 is at least 1, so a cut material is always cut where it is clear.
+func alphaCutoffByte(cutoff float32) int {
+	if cutoff <= 0 {
+		return 0
+	}
+	return max(1, int(linearByte(cutoff)))
 }

@@ -17,6 +17,9 @@ func TestMustHexReadsColoursWithAndWithoutAlpha(test *testing.T) {
 	if MustHex("#fff") != (Color{1, 1, 1, 1}) {
 		test.Fatal("the short form should be read")
 	}
+	if MustHex("#f008") != MustHex("#ff000088") {
+		test.Fatal("the short form with alpha should be read as each digit twice")
+	}
 	if _, err := ParseHex("orange"); err == nil {
 		test.Fatal("a name is not a hex colour")
 	}
@@ -160,5 +163,30 @@ func TestALightingUnderAClipLightsOnlyTheClip(test *testing.T) {
 	list.PopClip()
 	if len(list.Commands) != 1 || !list.Commands[0].HasClip || list.Commands[0].Clip != clip {
 		test.Fatalf("a lighting under a clip became %+v", list.Commands)
+	}
+}
+
+// A colour read where a program draws, frame after frame (draw2d.MustHex("#e8eaf0") in a loop),
+// costs no allocation, in every form it may be written.
+func TestReadingAColourAllocatesNothing(test *testing.T) {
+	for _, text := range []string{"#ff8000", "#00000080", "#fff", "#f008", " e8eaf0 "} {
+		if allocations := testing.AllocsPerRun(20, func() { _, _ = ParseHex(text) }); allocations != 0 {
+			test.Errorf("reading %q allocated %v times", text, allocations)
+		}
+	}
+}
+
+// Every form reads the colour its long form does, and anything but hexadecimal digits is refused.
+func TestEveryFormOfAColourReadsTheSame(test *testing.T) {
+	pairs := [][2]string{{"#abc", "#aabbccff"}, {"#ABC8", "#aabbcc88"}, {"#12ab9f", "#12AB9Fff"}, {"0a0b0c0d", "#0a0b0c0d"}}
+	for _, pair := range pairs {
+		if MustHex(pair[0]) != MustHex(pair[1]) {
+			test.Errorf("%q reads %v, %q %v", pair[0], MustHex(pair[0]), pair[1], MustHex(pair[1]))
+		}
+	}
+	for _, text := range []string{"#12345g", "#+12345", "#12_345", "#-fff", "#", "#12345", "#123456789"} {
+		if _, err := ParseHex(text); err == nil {
+			test.Errorf("%q was read as a colour", text)
+		}
 	}
 }

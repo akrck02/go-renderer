@@ -3,19 +3,20 @@
 // Command web-island shows the made-up sample island in a web browser, drawn through WebGL2: drag
 // to turn around it, right-drag to move, the wheel to come closer. Build and serve it with:
 //
-//	GOOS=js GOARCH=wasm go build -o cmd/web-island/island.wasm ./cmd/web-island
+//	GOOS=js GOARCH=wasm go build -tags smallfonts -o cmd/web-island/island.wasm ./cmd/web-island
 //	cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" cmd/web-island/
 //	python3 -m http.server -d cmd/web-island 8080
+//
+// The smallfonts tag builds in fonts cut to what the island writes (Latin-1 and common icons):
+// 1.7 MB to download, compressed, instead of 2.4.
 package main
 
 import (
 	"log"
-	"math"
 
 	"github.com/akrck02/go-renderer/browser"
 	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/gles"
-	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
@@ -24,8 +25,19 @@ import (
 )
 
 func main() {
+	defer showPanicOnPage()
 	if err := run(); err != nil {
+		browser.ShowWhyItStopped(err)
 		log.Fatal(err)
+	}
+}
+
+// showPanicOnPage tells the page's visitor about a panic too, then lets it go on to the console
+// with its stack.
+func showPanicOnPage() {
+	if value := recover(); value != nil {
+		browser.ShowWhyItStopped(value)
+		panic(value)
 	}
 }
 
@@ -34,6 +46,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	// a program that ends takes its listeners off the page: an event after it ended (the context
+	// lost) would call into it and fill the console with "Go program has already exited"
+	defer canvas.Detach()
 	functions, err := canvas.WebGL(true)
 	if err != nil {
 		return err
@@ -42,6 +57,14 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	functions.OnRestored(func() { // the browser gave back a context it took: its objects are gone
+		remade, err := gles.NewSceneRenderer(functions, overlay.Fonts{})
+		if err != nil {
+			log.Print(err)
+			return
+		}
+		renderer = remade
+	})
 	world := sample.Island()
 	orbit, size := orbitAround(world)
 	app := &window.Application{Input: input.NewState(), Options: window.Options{DrawOnDemand: true},
@@ -65,14 +88,17 @@ func run() error {
 	return browser.Run(canvas, app, draw)
 }
 
+// unmeasuredSceneSize is the size, in scene units, the orbit is fitted to when the scene has none
+// to measure (scene.Footprint), as in the desktop viewer.
+const unmeasuredSceneSize = 10
+
 // orbitAround places an orbit camera over the middle of the scene, as the desktop viewer does.
 func orbitAround(world *scene.Scene) (*camera.Orbit, float32) {
 	minimum, maximum := world.Bounds()
-	size := float32(math.Max(float64(maximum[0]-minimum[0]), float64(maximum[2]-minimum[2])))
-	if size <= 0 || math.IsInf(float64(size), 0) {
-		size = 10
+	center, size := scene.Footprint(minimum, maximum)
+	if size == 0 {
+		size = unmeasuredSceneSize
 	}
-	center := graphics.Vector{(minimum[0] + maximum[0]) / 2, 0, (minimum[2] + maximum[2]) / 2, 1}
 	orbit := camera.NewOrbit(center, size*1.1)
 	orbit.MaximumDistance = float64(size) * 3
 	orbit.Ground = world.GroundHeight

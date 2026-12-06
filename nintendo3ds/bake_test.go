@@ -190,3 +190,20 @@ func TestATexturedBakedVertexCarriesItsUVAfterItsColour(test *testing.T) {
 		test.Errorf("textured vertices %v, wanted %v", got, wanted)
 	}
 }
+
+// A masked material is cut on the 3DS where gles and opengl cut it: a vertex whose baked alpha
+// is under the cutoff fails the alpha test (alpha >= cutoff), one at or over it passes, and a
+// material with no cutoff is never tested.
+func TestTheAlphaTestCutsWhatTheShadersCut(test *testing.T) {
+	if alphaCutoffByte(0) != 0 {
+		test.Fatal("a material with no cutoff turns the alpha test on")
+	}
+	for _, cutoff := range []float32{0.001, 0.25, 0.5, 0.9, 1} {
+		cut := uint32(alphaCutoffByte(cutoff))
+		for _, alpha := range []float32{0, 0.1, 0.249, 0.25, 0.499, 0.5, 0.51, 0.899, 0.9, 1} {
+			if passes, drawn := linearByte(alpha) >= cut, alpha >= cutoff; passes != drawn && math.Abs(float64(alpha-cutoff)) > 1.0/255 {
+				test.Errorf("an alpha of %v under a cutoff of %v: the 3DS draws it %v, the shaders %v", alpha, cutoff, passes, drawn)
+			}
+		}
+	}
+}

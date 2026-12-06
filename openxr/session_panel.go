@@ -39,7 +39,7 @@ func (session *Session) NewPanel(width, height int) (*Panel, error) {
 
 // acquirePanel takes the frame's image of a panel, while the frame is drawn.
 func (session *Session) acquirePanel(index C.int) (gles.Framebuffer, error) {
-	if !session.drawing {
+	if session.stage != frameDrawn {
 		return 0, PanelNotDrawable
 	}
 	var framebuffer C.GLuint

@@ -52,13 +52,9 @@ func (fullscreen *Fullscreen) Apply(window *glfw.Window, state *input.State) {
 // KeepDrawing asks for frames while the window settles into its new size: Wayland does not
 // always send a size event, and a window that draws on demand would sleep on the old one.
 func (fullscreen *Fullscreen) KeepDrawing(state *input.State, now time.Time) {
-	if fullscreen.settling(now) {
+	if now.Before(fullscreen.settlesBy) {
 		state.RequestFrame(settleFrame)
 	}
-}
-
-func (fullscreen *Fullscreen) settling(now time.Time) bool {
-	return now.Before(fullscreen.settlesBy)
 }
 
 // monitorUnder is the screen that holds most of a window, or the main one; nil without screens.

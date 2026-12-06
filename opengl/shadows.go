@@ -13,21 +13,31 @@ import (
 type shadowMap struct {
 	framebuffer, depthTexture uint32
 	resolution                int32
-	program                   *shaderProgram
+	programs                  *depthPrograms
 }
 
 func newShadowMap(resolution int32) (*shadowMap, error) {
-	program, err := newShaderProgram(sceneVertexShader, depthOnlyFragmentShader)
+	programs, err := newDepthPrograms()
 	if err != nil {
 		return nil, err
 	}
-	shadow := &shadowMap{resolution: resolution, program: program}
+	shadow := &shadowMap{resolution: resolution, programs: programs}
 	shadow.depthTexture = newDepthTexture(resolution)
 	enableDepthComparison(shadow.depthTexture)
 	if shadow.framebuffer, err = newDepthFramebuffer(shadow.depthTexture); err != nil {
+		shadow.delete()
 		return nil, err
 	}
 	return shadow, nil
+}
+
+// delete deletes the shadow map's depth texture, framebuffer and programs from the GPU.
+func (shadow *shadowMap) delete() {
+	gl.DeleteTextures(1, &shadow.depthTexture)
+	if shadow.framebuffer != 0 { // 0, the window's own framebuffer, when making one failed
+		gl.DeleteFramebuffers(1, &shadow.framebuffer)
+	}
+	shadow.programs.delete()
 }
 
 // newDepthTexture creates a square depth texture; lookups outside it read the farthest depth.
@@ -66,16 +76,18 @@ func newDepthFramebuffer(depthTexture uint32) (uint32, error) {
 	status := gl.CheckFramebufferStatus(gl.FRAMEBUFFER)
 	gl.BindFramebuffer(gl.FRAMEBUFFER, 0)
 	if status != gl.FRAMEBUFFER_COMPLETE {
+		gl.DeleteFramebuffers(1, &framebuffer)
 		return 0, failure.Wrap(FramebufferIncomplete, "shadow map, status 0x"+strconv.FormatUint(uint64(status), 16), nil)
 	}
 	return framebuffer, nil
 }
 
-// renderShadowPass draws the depth of every opaque command as seen from the sun.
 // drawCaster draws one command in the shadow pass (the renderer culls it and picks its detail).
 type drawCaster func(program *shaderProgram, command sceneplan.Command)
 
-func (shadow *shadowMap) renderShadowPass(commands []sceneplan.Command, region sceneplan.ShadowRegion, verticalScale float32, wind scene.Wind, seconds float64, draw drawCaster) {
+// renderShadowPass draws the depth of every opaque command as seen from the sun. It leaves the
+// shadow map's framebuffer bound: the scene renderer binds the caller's again.
+func (shadow *shadowMap) renderShadowPass(commands []sceneplan.Command, region sceneplan.ShadowRegion, verticalScale float32, wind scene.Wind, seconds float64, textures *textureStore, draw drawCaster) {
 	gl.BindFramebuffer(gl.FRAMEBUFFER, shadow.framebuffer)
 	gl.Viewport(0, 0, shadow.resolution, shadow.resolution)
 	gl.Clear(gl.DEPTH_BUFFER_BIT)
@@ -84,21 +96,19 @@ func (shadow *shadowMap) renderShadowPass(commands []sceneplan.Command, region s
 	gl.DepthMask(true)
 	gl.Enable(gl.POLYGON_OFFSET_FILL)
 	gl.PolygonOffset(2, 4)
-	program := shadow.program
-	gl.UseProgram(program.handle)
-	program.setMatrix("projection", region.LightProjection)
-	program.setMatrix("view", region.LightView)
-	program.setFloat("verticalScale", verticalScale)
-	program.setFloat("time", float32(seconds))
-	setWind(program, wind)
-	for _, command := range commands {
-		if !sceneplan.CastsShadow(command) {
-			continue
+	shadow.programs.start(func(program *shaderProgram) {
+		program.setMatrix("projection", region.LightProjection)
+		program.setMatrix("view", region.LightView)
+		program.setFloat("verticalScale", verticalScale)
+		program.setFloat("time", float32(seconds))
+		setWind(program, wind)
+	})
+	shadow.programs.eachInProgramOrder(commands, func(command sceneplan.Command) {
+		if sceneplan.CastsShadow(command) {
+			draw(shadow.programs.forCommand(command, textures), command)
 		}
-		draw(program, command)
-	}
+	})
 	gl.Disable(gl.POLYGON_OFFSET_FILL)
-	gl.BindFramebuffer(gl.FRAMEBUFFER, 0)
 }
 
 // bindForLighting gives the lighting program the shadow map (texture unit 1) and its region.

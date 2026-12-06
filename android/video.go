@@ -66,7 +66,7 @@ func (video *Video) copyPicture(pixels *image.NRGBA) bool {
 		return false
 	}
 	defer C.video_release(video.handle)
-	YUVPlanes{
+	yuvPlanes{
 		Luma:      unsafe.Slice((*byte)(planes.luma), int(planes.lumaLength)),
 		Blue:      unsafe.Slice((*byte)(planes.blue), int(planes.blueLength)),
 		Red:       unsafe.Slice((*byte)(planes.red), int(planes.redLength)),
@@ -76,7 +76,7 @@ func (video *Video) copyPicture(pixels *image.NRGBA) bool {
 		BluePixel: int(planes.bluePixel),
 		RedPixel:  int(planes.redPixel),
 		Crop:      image.Rect(int(planes.left), int(planes.top), int(planes.right), int(planes.bottom)),
-	}.ToRGBA(pixels)
+	}.toRGBA(pixels)
 	return true
 }
 

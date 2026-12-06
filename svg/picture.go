@@ -9,20 +9,29 @@ import (
 
 // Picture draws the drawing into a picture of a size in pixels, in its own colours. Its view box
 // is scaled to fit and centred, as SVG draws a picture by default. It is drawn anew on each call:
-// keep the picture for as long as the size stays.
+// keep the picture for as long as the size stays. A side of zero or less gives an empty picture.
 func (drawing *Drawing) Picture(width, height int) *draw2d.Image {
+	if width <= 0 || height <= 0 {
+		// a size worked out by a layout can come out below zero (a window made very small): no
+		// pixels, as a side of zero gives, where making them panicked
+		return draw2d.NewBlankImage(max(width, 0), max(height, 0))
+	}
 	canvas := newCanvas(width, height)
+	if drawing.viewBox.width == 0 || drawing.viewBox.height == 0 {
+		return draw2d.NewImage(canvas.straight()) // a view box of no size turns the drawing off
+	}
 	toPixels := drawing.fitting(width, height)
 	for _, each := range drawing.shapes {
-		outline := toPixels.placed(slices.Clone(each.steps))
+		placement := toPixels.then(each.placement)
 		if each.fill.visible() {
+			outline := placement.placed(slices.Clone(each.steps))
 			canvas.lay(coverage(outline, width, height, each.evenOdd), each.fill.colour)
 		}
 		if each.stroke.visible() && each.strokeWidth > 0 {
-			scale := toPixels.scale()
-			drawn := pen{half: each.strokeWidth * scale / 2, cap: each.cap, join: each.join, miterLimit: each.miterLimit,
-				dashes: scaledLengths(each.dashes, scale), dashOffset: each.dashOffset * scale}
-			canvas.lay(coverage(strokeOutline(outline, drawn), width, height, false), each.stroke.colour)
+			drawn := pen{half: each.strokeWidth / 2, cap: each.cap, join: each.join, miterLimit: each.miterLimit,
+				dashes: each.dashes, dashOffset: each.dashOffset, pixelsPerUnit: placement.largestStretch()}
+			outline := placement.placed(strokeOutline(each.steps, drawn))
+			canvas.lay(coverage(outline, width, height, false), each.stroke.colour)
 		}
 	}
 	return draw2d.NewImage(canvas.straight())
@@ -30,10 +39,15 @@ func (drawing *Drawing) Picture(width, height int) *draw2d.Image {
 
 // fitting is the transform from the view box to a picture's pixels: scaled to fit, centred.
 func (drawing *Drawing) fitting(width, height int) transform {
-	box := drawing.viewBox
-	scale := min(float64(width)/box.width, float64(height)/box.height)
-	left := (float64(width)-box.width*scale)/2 - box.x*scale
-	top := (float64(height)-box.height*scale)/2 - box.y*scale
+	return fitted(drawing.viewBox, float64(width), float64(height))
+}
+
+// fitted is the transform from a view box to an area of a width and height at the origin: scaled
+// to fit, centred, as SVG fits a view box when told nothing else.
+func fitted(box rectangle, width, height float64) transform {
+	scale := min(width/box.width, height/box.height)
+	left := (width-box.width*scale)/2 - box.x*scale
+	top := (height-box.height*scale)/2 - box.y*scale
 	return transform{scale, 0, 0, scale, left, top}
 }
 

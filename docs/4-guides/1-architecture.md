@@ -23,23 +23,24 @@ scene, and it shows the result.
 | `graphics` | Vectors, matrices, coordinate spaces and transformations |
 | `window` | A program in a window: what the window is (`Options`), what runs every frame (`Callbacks`: a fixed-step `Update`, `Draw`) and what both share (`Application`) |
 | `immediate` | The hand-written immediate-mode contract: `Renderer`, `Mesh`, `Model` |
-| `opengl`, `metal` | Backends behind the contract (`opengl.Window` and `opengl.Renderer`); OpenGL is the complete one. `metal` also has `FlatWindow` and `FlatRenderer`, which draw a flat interface through Metal on macOS ([design](7-metal.md)) |
+| `opengl`, `metal` | Backends behind the contract (`opengl.Window` and `opengl.Renderer`); OpenGL is the complete one. `metal` also has `FlatWindow` and `FlatRenderer` for a flat interface, and `SceneWindow` and `SceneRenderer` for a scene, through Metal on macOS ([how](7-metal.md)) |
 | `software`, `vulkan`, `webgpu` | Backends behind the contract that will be built later. Until then every function returns its package's `NotImplemented` code (`software.not-implemented`, `vulkan.not-implemented`, `webgpu.not-implemented`), checked with `errors.Is` |
 | `failure` | Error codes: `failure.Define` declares one, `failure.Wrap` adds details; check them with `errors.Is` |
-| `internal/shading` | What the backends' shaders agree on (a sharp picture's offset, ambient light, the backdrop blur's weights); each backend keeps its own shader sources (the OpenGL ones in `opengl/*_shaders.go`) |
+| `internal/shading` | What the backends' shaders agree on (a sharp picture's offset, ambient light, the backdrop blur's weights); each backend keeps its own shader sources (OpenGL's 3D scene in `opengl/*_shaders.go`; the overlay's, for OpenGL and OpenGL ES alike, in `gles/shaders.go`) |
 | `internal/sceneplan` | Decides what a frame of a scene draws, for any backend: the draw commands in order, culling and levels of detail, instance batches, where the shadow and seabed maps look |
+| `internal/handles` | What a backend made on the GPU for a scene's thing (a mesh's buffers, a sky image's texture), kept in its `GPU` field once for each renderer that draws it: two windows each have their own graphics context, and each draws with its own names. gles and opengl use it; Metal keeps one handle per thing, and the 3DS its own records |
 | `scene/sample` | A made-up island that uses every feature the renderers draw, for tests and comparisons |
-| `gles` | Renderers written once for OpenGL ES (WebGL2 in browsers, Android): a flat `FlatRenderer` and a simple `SceneRenderer`, over a small interface each platform implements ([in a browser](5-web.md)) |
+| `gles` | Renderers written once for OpenGL ES (WebGL2 in browsers, Android): a flat `FlatRenderer` and a simple `SceneRenderer`, over a small interface each platform implements ([in a browser](5-web.md)). The desktop's OpenGL implements it too, and draws its overlay and `opengl.FlatRenderer` through it |
 | `browser` | Built only for WebAssembly: a canvas as the window, its events as input, WebGL2, and the loop over `requestAnimationFrame` |
 | `android` | Built only for Android: the program as a NativeActivity's shared library, its window, touches and drawing thread, direct OpenGL ES calls ([on Android](6-android.md)) |
-| `frameloop` | The fixed-step clock and update step that the desktop and browser loops share |
+| `frameloop` | The fixed-step clock and update step that the desktop, browser and Android loops share |
 | `windowloop` | The window loop both OpenGL and Metal use: GLFW events and input, drawing on demand, the fixed-step clock, redrawing while resizing, the pointer's shape and lock |
 | `scene` | The retained, backend-independent scene, with its overlay (labels, header, notices) |
 | `loaders` | glTF 2.0 loading, including the renderer's extras |
 | `opengl/overlay` | Lays out the overlay as rectangles of one atlas of glyphs, icons and rounded corners (no graphics context needed) |
 | `draw2d` | A list of flat shapes (rounded rectangles, shadows, text, icons, pictures, clips, layers) to paint over the view, filled by a program or an interface library |
 | `input` | A backend-independent snapshot of keyboard and mouse state: held keys and buttons, presses and releases, double clicks, typed characters, clipboard, pointer shape, and what an interface claimed |
-| `camera` | The `Camera` and its controllers: orbit, walk and map; the ray through a point of the window (`RayThrough`) and where it meets a plane or the ground |
+| `camera` | The camera's `Lens` and its `Controller`s: orbit, walk and map; the ray through a point of the window (`RayThrough`) and where it meets a plane or the ground |
 | `viewer` | The interactive explorer behind `cmd/visor` |
 | `cmd/visor` | The viewer as a program |
 
@@ -66,17 +67,45 @@ depend on the frame rate.
 An application that is mostly still (a window of controls) sets `DrawOnDemand`: the loop then
 sleeps in `glfw.WaitEvents` and draws only when input arrives, when the program asked for a frame
 with `input.State.RequestFrame` (a caret's next blink), or when another goroutine calls
-`opengl.Wake` (or `windowloop.Wake`). Each such frame runs one update step, and a frame with input is followed by one
-more so hover looks catch up with a layout that just changed. Idle, it uses no processor. `Application.Unchanged` lets an application say a frame would repeat
+`opengl.Wake` (or `windowloop.Wake`). A frame asked for soon, from `Update` or
+`Draw`, is the next of an animation and is owed the time that passed, so the animation keeps its
+clock's pace; a frame that answers input after a wait, or one asked for a wait ahead (a caret's
+blink, 100 ms or more), runs one step: nothing moved meanwhile. The loop cannot tell a slow
+animation from a wait by how often it asks (a caret blinks every half second, a log is read
+every quarter), so an animation slower than ten frames a second asks for its frames sooner, or
+moves by `input.State.Time` rather than by counting steps.
+A frame with input is followed by one more, so hover looks
+catch up with a layout that just changed. Idle, it uses no processor while no
+pad is connected; with one, it looks at the pad about 60 times a second, since GLFW raises no
+event for pads (see [pads and keys](11-pads-keys-and-the-whole-screen.md)). `Application.Unchanged` lets an application say a frame would repeat
 the last one shown (Go UI compares `draw2d.List.Fingerprint`), and the loop then neither draws nor
-presents it. In the default, continuous mode a frame is drawn only after an update step, so a
-display faster than the updates does not draw the same picture twice. While a
+presents it.
+
+Every loop (the desktop's, the browser's and Android's) steps the program with
+`frameloop.StepFrame`, so its pace follows the clock and not the frame rate: a frame runs as many
+fixed steps as the time since the last one requires, at most a quarter of a second's worth after a
+stall. In the default, continuous mode a frame is drawn only after an update step, so a display
+faster than the updates does not draw the same picture twice. Two kinds of frame borrow a step from
+the next ones' time when none is due. A frame of a new size does, so a layout made in `Update` is
+made for the size it is drawn at; a window dragged larger frame after frame borrows until a quarter
+of a second is owed, and pays it back after. A frame of a program drawing on demand does too, since
+input or the program asked for it; one that finds that step still owed runs none, and asks for a
+frame when the next step is due. So an animation drawn on demand, which asks for every next frame,
+keeps the clock's pace at 20 frames a second as at 144. One that asked for no frame was idle,
+with nothing moving, so the time it waited for input is not owed: the press that wakes it runs
+one step, not a quarter of a second's. While a
 window is being resized, it is redrawn from GLFW's refresh callback, since macOS holds the loop
 until the mouse is let go.
 
 This loop lives in `windowloop` and knows nothing about the graphics interface: `windowloop.Run`
 takes the window, the application and a function that draws and shows one frame. The OpenGL
 backend and the Metal flat window both use it, so they behave the same way.
+
+The loop needs the window's sizes at every frame, and each of GLFW's getters costs an allocation
+for every number it hands back through C. So the loop keeps them, and reads them again only after
+GLFW's size, framebuffer size or content scale callback says they changed: a frame allocates
+nothing. A program that sets one of those callbacks itself should call the one it replaces (the
+`Set…Callback` methods return it), or the loop keeps drawing at the old size.
 
 ## The retained scene
 
@@ -95,8 +124,25 @@ backend and the Metal flat window both use it, so they behave the same way.
   night).
 
 Meshes and instances can be marked `Dirty` so a simulation changes them and the backend uploads
-them again; `Instances.MarkChanged(indices...)` uploads only the instances that changed.
-`GroundHeight(x, z)` answers the height of the walkable meshes through a grid index.
+them again; `Instances.MarkChanged(indices...)` uploads only the instances that changed. One
+difference remains on Metal: over water, drawing the seabed map takes an instanced ground's
+`Dirty` before the main pass sees it, so instances moved there may be drawn where they were.
+One scene may be drawn by several renderers (two windows, a view and a small map), so the marks
+are counted rather than cleared away: a backend clears a mesh's mark with `ClearDirty`, which
+counts it in `Mesh.Version`, and `Instances.TakeChanges` moves the instances' marks into a record
+each planner reads from the version it last applied (`ChangedSince`). A water level variation
+counts its mark the same way (`LevelVariation.ClearDirty`). Each renderer's GPU handles keep the
+version they were filled at, so the second window uploads again what the first cleared the mark
+of. gles and opengl keep it through `internal/handles`, the 3DS in its own records; Metal still
+sets `Dirty` to false by hand, which is right for one renderer but would hide a change from a
+second.
+`GroundHeight(x, z)` answers the height of the walkable meshes through a grid index. Its cells are
+about as wide as a typical triangle, and only the cells that hold ground are kept, as a sorted
+list: ground far apart (an island and a rock far out at sea) costs no cells in between, and no
+cell holds the whole island. Triangles too wide for those cells, when there are many (wide fields
+beside a detailed path), get a coarser grid of their own. A walkable node that moves (a raft) gets
+its own small index the first time it moves, built again each time it moves after that: a frame
+pays for the raft's triangles, not the island's.
 
 ## Loading
 
@@ -111,45 +157,40 @@ ground.
 
 ## The scene renderers
 
-There are two, which draw the same frame: `opengl.SceneRenderer` and, on macOS, `metal.SceneRenderer`
-(the viewer chooses with `-backend`; Metal by default on macOS). What a frame draws is decided once,
-in `internal/sceneplan`, which makes no graphics calls; each backend only uploads and draws that plan, with
-shaders that are faithful translations of each other. Their captures of the sample island match
+Two draw the whole frame: `opengl.SceneRenderer` and, on macOS, `metal.SceneRenderer` (the viewer
+chooses with `-backend`; Metal by default on macOS). `gles.SceneRenderer` draws a simpler one in
+browsers and on Android, with no shadows or sky dome. What a frame draws is decided once, in
+`internal/sceneplan`, which makes no graphics calls; each backend only uploads and draws that plan.
+The OpenGL and Metal shaders are faithful translations of each other. Their captures of the sample island match
 except for rounding and where two surfaces lie in the same plane (`cmd/visor`'s
-`TestMetalDrawsTheSceneLikeOpenGL`; [measurements](7-metal.md)).
+`TestMetalDrawsTheSceneLikeOpenGL`; [side by side, and measured](7-metal.md)).
 
-<table>
-<tr><th width="50%">OpenGL (<code>-backend opengl</code>)</th><th width="50%">Metal (<code>-backend metal</code>)</th></tr>
-<tr>
-<td><img alt="The sample island drawn through OpenGL" src="../images/backend-opengl.png"></td>
-<td><img alt="The same frame of the sample island drawn through Metal, alike to the eye" src="../images/backend-metal.png"></td>
-</tr>
-<tr><td colspan="2" align="center">The same plan, drawn by each backend: <code>go run ./cmd/visor -sample island -time 10 -backend … -capture frame.png</code></td></tr>
-</table>
-
-Each uploads each mesh once and draws instanced geometry in a single call, so a
+Each uploads each mesh once and draws an instanced node in one call per level of detail, so a
 forest of a hundred thousand trees costs a few draw calls. Every frame goes through the same passes:
 
 <p align="center">
-  <img alt="The six passes of a frame in order: 1 culling, what is in view at what detail; 2 shadows, the scene seen from the sun; 3 sky, day, night, stars and clouds; 4 scene, light, fog, patterns, snow and wind; 5 water, depth, waves, tides and foam; 6 overlay, labels, header, notices and drawing" src="../images/frame-passes.svg" width="880">
+  <img alt="The six passes of a frame in order: 1 culling, what is in view at what detail; 2 shadows, the scene seen from the sun; 3 scene, light, fog, patterns, snow and wind; 4 sky, day, night, stars and clouds; 5 water, depth, waves, tides and foam; 6 overlay, labels, header, notices and drawing" src="../images/frame-passes.svg" width="880">
 </p>
 
 1. **Culling.** Instances are kept in grid cells; cells outside the view frustum are skipped, and
    each cell picks a level of detail by its size on screen.
 2. **Shadows.** A shadow map fitted around the camera target, rendered from the sun, filtered with
    PCF (`ShadowSettings`).
-3. **Sky.** A procedural day gradient, twilight glow, stars that turn around the celestial pole, a
-   moon with phases that lights the night, clouds that drift with the wind, constellations, or
-   skybox images (equirectangular panoramas or six cube faces, one for the day and one for the
-   night).
-4. **Scene.** Sun or moon light with sky ambient, fog, procedural surface patterns, glowing
-   materials, snow on surfaces facing up, the season's tint on foliage, wind sway on plants.
-5. **Water.** Coloured by its depth, read from a top-down depth map of the ground that is rendered
-   once per scene (and again when a ground mesh is `Dirty`); waves, foam on the shore, tides that
+3. **Scene.** The opaque surfaces: sun or moon light with sky ambient, fog, procedural surface
+   patterns, glowing materials, snow on surfaces facing up, the season's tint on foliage, wind
+   sway on plants.
+4. **Sky.** Drawn after the opaque scene, only where nothing covers it: a procedural day
+   gradient, twilight glow, stars that turn around the celestial pole, a moon with phases that
+   lights the night, clouds that drift with the wind, constellations, or skybox images
+   (equirectangular panoramas or six cube faces, one for the day and one for the night).
+5. **Water** and the other see-through surfaces. Water is coloured by its depth, read from a
+   top-down depth map of the ground drawn before the shadows, once per scene and again when a
+   ground mesh or its instances change (still marked `Dirty`, or at a version the map was not
+   drawn from); waves, foam on the shore, tides that
    rise and fall differently from place to place, and waterfalls.
 6. **Overlay.** Labels over things in the world, a header and fading notices, and on top of them
-   a free 2D drawing (`Overlay.Drawing`, a `draw2d.List`), in screen space with one texture atlas
-   and one draw call (see [the overlay](3-overlay.md)).
+   a free 2D drawing (`Overlay.Drawing`, a `draw2d.List`), in screen space from two atlases, one of
+   glyphs and shapes and one of pictures (see [the overlay](3-overlay.md)).
 
 ## Input, cameras and the viewer
 
@@ -158,17 +199,17 @@ what happened since the last update step (keys and buttons that went down or up,
 the system, characters typed, which click of a double click a press was). An interface drawn over
 the view can **claim** the mouse or the keyboard for a step (`ClaimMouse`, `ClaimKeyboard`); the
 viewer gives its cameras and shortcuts `State.Unclaimed()`, a copy without what was claimed, so a
-slider being dragged does not turn the camera. `camera.Orbit`
+slider being dragged does not turn the camera. `State.Clicked(button)` tells a click from the end
+of a drag: the button was let go within `ClickDistancePixels` of where it went down
+(`TapDistancePixels` for a finger), however it paused on the way, so a drag that turned the camera
+plants nothing. When the mouse leaves the window with no button held, or a finger is lifted, the
+pointer goes off the window (`CursorX` and `CursorY` far outside it), so nothing stays hovered; a
+drag goes on past the edge. `camera.Orbit`
 (drag, pan, zoom), `camera.Walk` (first person on the ground) and `camera.Map` (a flat map, from
 above or isometric) turn it into a camera placement.
 
-A game pad is read by position, whatever its maker: `PadA` is always the bottom face button. What
-is printed on that button is not: A on an Xbox pad, ✕ on a PlayStation pad, B on a Nintendo pad.
-`State.PadLayout()` says which (`XboxLayout`, `PlayStationLayout`, `NintendoLayout`), so a game can
-write a hint with the name the player sees. The window loop sets it when a pad connects, from the
-USB vendor in the pad's GUID (`PadLayoutFromGUID`); the browser from the vendor in the Gamepad
-API's id (`PadLayoutFromName`). A vendor it does not know, Android and the 3DS read as an Xbox pad:
-the layout most pads copy (and the 3DS's own buttons already carry Nintendo's names).
+A game pad is read by position, whatever its maker: `PadA` is always the bottom face button, and
+`State.PadLayout()` says what its maker prints on it ([pads and keys](11-pads-keys-and-the-whole-screen.md)).
 
 On a touch screen the first finger is the pointer (`input.TouchPointer`): it moves the cursor and
 holds the left button, so a tap is a click and a drag turns the orbit. A second finger lets the
@@ -176,8 +217,10 @@ button go, and every finger on the screen is in `State.Touches`. `input.TwoFinge
 fingers, from one step to the next, into a `Gesture`: how much they spread apart, how much they
 turned and how far their middle moved. `Orbit.Gesture` follows it as a map does: the ground between
 the fingers stays between them while they pinch, twist and move; `Walk.Steer` walks as an on-screen stick says and `Walk.Turn` looks
-around by a finger's movement. The interface's copy (`Unclaimed`) keeps the touches, so a program
-can tell which finger is on its own control. A camera with an `OrthographicHeight` is
+around by a finger's movement. The cameras' copy (`Unclaimed`) keeps the touches, so a program
+can tell which finger is on its own control, unless the interface claimed the mouse: then it has
+none, and a pinch over a panel does not also zoom the camera. Two fingers let the pointer go, so
+an interface that wants a pinch over it claims the mouse by where `State.Touches` are. A camera with an `OrthographicHeight` is
 drawn without perspective: it shows that many scene units from the bottom to the top of the
 window, and shadows and levels of detail follow that size instead of the distance to the camera.
 The `viewer` package puts it all together: cameras, sun, fog, shadows, vertical exaggeration,

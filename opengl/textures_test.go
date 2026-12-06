@@ -115,3 +115,18 @@ func TestAFrameWithTexturesAllocatesNothing(test *testing.T) {
 		test.Fatalf("a frame allocates %v times", allocations)
 	}
 }
+
+// A picture drawn smooth on one mesh and sharp on another is sampled two ways. Once the first
+// frame has set both, the frames after it set no sampling again: each way is a texture of its own,
+// as in gles, not one texture whose sampling is reset at every switch.
+func TestAPictureDrawnTwoWaysSetsItsSamplingOnlyOnTheFirstFrame(test *testing.T) {
+	renderer := newTextureTestRenderer(test)
+	world, lens := twoTintedQuads() // one picture, smooth on the left quad and sharp on the right
+	renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
+	first := renderer.textures.samplings
+	renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
+	renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
+	if later := renderer.textures.samplings - first; later != 0 {
+		test.Errorf("two more frames set the sampling %d times, want none after the first frame's %d", later, first)
+	}
+}

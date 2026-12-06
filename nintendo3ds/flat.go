@@ -250,14 +250,12 @@ type FlatRenderer struct {
 
 // paintedList is a list's corners in linear memory, and what they were made for.
 type paintedList struct {
-	fingerprint               uint64
-	width, height             int
-	textureSize, picturesSize int // texture positions are fractions of them
-	memory                    linearBuffer
-	vertices                  linearBuffer // memory, once it holds the corners; empty when it does not
-	runs                      []quadRun
-	quadCount                 int
-	sharp                     bool // a picture of the list is read at the nearest pixel
+	made      listLayout // what the corners were made for
+	memory    linearBuffer
+	vertices  linearBuffer // memory, once it holds the corners; empty when it does not
+	runs      []quadRun
+	quadCount int
+	sharp     bool // a picture of the list is read at the nearest pixel
 	// the list's lights (lights.go): their corners, then a rectangle for each lighting's area, in
 	// their own memory; how they run; and where the list is lit
 	lightMemory   linearBuffer
@@ -277,14 +275,6 @@ func anySharp(quads []overlay.Quad) bool {
 	return false
 }
 
-// boolToInt is 1 for true and 0 for false, as C wants a flag.
-func boolToInt(flag bool) int {
-	if flag {
-		return 1
-	}
-	return 0
-}
-
 // linearBuffer is linear memory the GPU reads vertices from, kept and grown from frame to frame.
 type linearBuffer struct {
 	data     unsafe.Pointer
@@ -301,7 +291,7 @@ func NewFlatRenderer(screen *SecondScreen, fonts overlay.Fonts) (*FlatRenderer, 
 	if err != nil {
 		return nil, err
 	}
-	painter, err := overlay.NewPainter(fonts)
+	painter, err := newFlatPainter(fonts)
 	if err != nil {
 		shader.Free()
 		return nil, err
@@ -320,16 +310,12 @@ func (renderer *FlatRenderer) Paint(list *draw2d.List, background draw2d.Color) 
 // not in 3D).
 func (renderer *FlatRenderer) PaintOn(surface Surface, list *draw2d.List, background draw2d.Color) {
 	surface.clear(packedColour(background))
-	renderer.paint(surface, list)
+	renderer.PaintOver(surface, list)
 }
 
 // PaintOver paints the list over what the screen shows already (a scene), without clearing it, on
 // the picture drawn now (for 3D, call it after DrawOn for each eye).
 func (renderer *FlatRenderer) PaintOver(surface Surface, list *draw2d.List) {
-	renderer.paint(surface, list)
-}
-
-func (renderer *FlatRenderer) paint(surface Surface, list *draw2d.List) {
 	width, height := surface.size()
 	renderer.layer.Drawing = list
 	if renderer.layer.IsEmpty() {
@@ -344,12 +330,13 @@ func (renderer *FlatRenderer) paint(surface Surface, list *draw2d.List) {
 	painted := &renderer.lists[renderer.nextList]
 	renderer.nextList++
 	fingerprint := quickFingerprint(list)
-	same := painted.vertices.data != nil && painted.fingerprint == fingerprint && painted.width == width && painted.height == height &&
-		painted.textureSize == renderer.textureSize && painted.picturesSize == renderer.picturesSize
-	if !same && !renderer.paintList(painted, width, height) {
-		return
+	same := painted.vertices.data != nil && painted.made == layoutOf(fingerprint, width, height, renderer.painter, renderer.picturesSize)
+	if !same {
+		if !renderer.paintList(painted, width, height) {
+			return
+		}
+		painted.made = layoutOf(fingerprint, width, height, renderer.painter, renderer.picturesSize) // after the glyphs it added
 	}
-	painted.fingerprint = fingerprint
 	renderer.shader.Use()
 	if renderer.pictures != nil {
 		// one filter for the whole texture: a list with a sharp picture reads all of them sharp
@@ -433,8 +420,6 @@ func (renderer *FlatRenderer) paintList(painted *paintedList, width, height int)
 		return false
 	}
 	painted.vertices = painted.memory
-	painted.width, painted.height = width, height
-	painted.textureSize, painted.picturesSize = renderer.textureSize, renderer.picturesSize
 	return true
 }
 
@@ -519,7 +504,7 @@ func quickFingerprint(list *draw2d.List) uint64 {
 	hash := uint64(14695981039346656037)
 	for index := range list.Commands {
 		command := &list.Commands[index]
-		hash = mixed(hash, uint32(command.Kind)|uint32(command.Layer)<<8|uint32(command.Weight)<<16|uint32(boolBit(command.HasClip))<<24)
+		hash = mixed(hash, uint32(command.Kind)|uint32(command.Layer)<<8|uint32(command.Weight)<<16|uint32(boolToInt(command.HasClip))<<24)
 		for _, value := range [...]float32{
 			command.Area.X, command.Area.Y, command.Area.Width, command.Area.Height,
 			command.Clip.X, command.Clip.Y, command.Clip.Width, command.Clip.Height,
@@ -544,11 +529,4 @@ func quickFingerprint(list *draw2d.List) uint64 {
 // mixed is a hash with a value mixed in, FNV-1a style a word at a time.
 func mixed(hash uint64, value uint32) uint64 {
 	return (hash ^ uint64(value)) * 1099511628211
-}
-
-func boolBit(value bool) int {
-	if value {
-		return 1
-	}
-	return 0
 }

@@ -49,3 +49,12 @@ func TestReturningACodeAllocatesNothing(test *testing.T) {
 		test.Fatalf("returning and checking a code allocates %v times", allocations)
 	}
 }
+
+// errors.Join keeps its errors side by side: CodeOf finds the first that has a code, as errors.As
+// did before CodeOf walked the chain itself.
+func TestCodeOfFindsACodeInsideAJoin(test *testing.T) {
+	joined := errors.Join(errors.New("no code here"), Wrap(innerCode, "", nil))
+	if code := CodeOf(joined); code != innerCode {
+		test.Fatalf("CodeOf gave %v; want the joined error's code", code)
+	}
+}

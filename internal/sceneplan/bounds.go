@@ -5,6 +5,7 @@ import (
 
 	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/scene"
 )
 
 // box is an axis-aligned box.
@@ -19,17 +20,21 @@ func emptyBox() box {
 
 func (bounds *box) include(point graphics.Vector) {
 	for axis := 0; axis < 3; axis++ {
-		bounds.minimum[axis] = float32(math.Min(float64(bounds.minimum[axis]), float64(point[axis])))
-		bounds.maximum[axis] = float32(math.Max(float64(bounds.maximum[axis]), float64(point[axis])))
+		bounds.minimum[axis] = min(bounds.minimum[axis], point[axis])
+		bounds.maximum[axis] = max(bounds.maximum[axis], point[axis])
 	}
 }
 
+// isEmpty tells whether the box holds no point: a mesh with no vertices yet.
+func (bounds box) isEmpty() bool { return bounds.minimum[0] > bounds.maximum[0] }
+
 func (bounds *box) merge(other box) {
+	if other.isEmpty() {
+		return // its corners are infinite the wrong way round, and would stretch the box to infinity
+	}
 	bounds.include(other.minimum)
 	bounds.include(other.maximum)
 }
-
-func (bounds box) isEmpty() bool { return bounds.minimum[0] > bounds.maximum[0] }
 
 // corners returns the eight corners of the box.
 func (bounds box) corners() [8]graphics.Vector {
@@ -51,6 +56,9 @@ func (bounds box) corners() [8]graphics.Vector {
 // vertical scale as the vertex shader does.
 func (bounds box) transformed(matrix graphics.Matrix, verticalScale float32) box {
 	result := emptyBox()
+	if bounds.isEmpty() {
+		return result // a mesh with no vertices: its infinite corners would turn to NaN in the matrix
+	}
 	for _, corner := range bounds.corners() {
 		point := movedPoint(matrix, corner)
 		point[1] *= verticalScale
@@ -88,7 +96,7 @@ func (bounds box) diagonal() float32 {
 func (bounds box) distanceTo(point graphics.Vector) float32 {
 	var squared float64
 	for axis := 0; axis < 3; axis++ {
-		outside := math.Max(float64(bounds.minimum[axis]-point[axis]), math.Max(0, float64(point[axis]-bounds.maximum[axis])))
+		outside := float64(max(bounds.minimum[axis]-point[axis], point[axis]-bounds.maximum[axis], 0))
 		squared += outside * outside
 	}
 	return float32(math.Sqrt(squared))
@@ -165,5 +173,47 @@ func (view Viewpoint) apparentSize(size, distanceToEye float32) float32 {
 	if view.orthographic {
 		return size * view.screenScale
 	}
-	return size * view.screenScale / float32(math.Max(float64(distanceToEye), 1e-6))
+	return size * view.screenScale / max(distanceToEye, 1e-6)
+}
+
+// meshBoxes caches the box of every mesh the planner meets, and forgets the meshes it stops
+// meeting, so a program that makes its meshes again does not keep the old ones alive.
+type meshBoxes struct {
+	boxes      map[*scene.Mesh]seenBox
+	generation uint32 // counts the sweeps: an entry not seen since the last one is forgotten
+}
+
+// seenBox is a mesh's box, the mesh's version it was measured at, and the generation that last
+// asked for it.
+type seenBox struct {
+	bounds  box
+	version uint64
+	seen    uint32
+}
+
+// of returns a mesh's box, measured the first time and again whenever the mesh changed: Dirty, or
+// at another version, when another renderer's backend took the mark first.
+func (boxes *meshBoxes) of(mesh *scene.Mesh) box {
+	entry, found := boxes.boxes[mesh]
+	changed := !found || mesh.Dirty || entry.version != mesh.Version()
+	if !changed && entry.seen == boxes.generation {
+		return entry.bounds
+	}
+	if changed {
+		minimum, maximum := mesh.Bounds()
+		entry.bounds, entry.version = box{minimum, maximum}, mesh.Version()
+	}
+	entry.seen = boxes.generation
+	boxes.boxes[mesh] = entry
+	return entry.bounds
+}
+
+// forgetUnseen drops the boxes of the meshes not seen since the last sweep, and starts a new one.
+func (boxes *meshBoxes) forgetUnseen() {
+	for mesh, entry := range boxes.boxes {
+		if entry.seen != boxes.generation {
+			delete(boxes.boxes, mesh)
+		}
+	}
+	boxes.generation++
 }

@@ -235,6 +235,76 @@ func TestAnyEventCountsAsInput(test *testing.T) {
 	if !state.Feed().HasInput() {
 		test.Fatal("the pointer moved")
 	}
+	state.Feed().EndFrame()
+	state.Feed().SetKey(KeyA, false)
+	if !state.Feed().HasInput() {
+		test.Fatal("a key went up: what showed it held must be drawn again")
+	}
+}
+
+// A program that draws on demand asks HasInput whether a step needs a frame: a pad button going
+// down or up is input as much as a key is.
+func TestAPadButtonCountsAsInput(test *testing.T) {
+	state := NewState()
+	state.Feed().SetPadButton(PadA, true)
+	if !state.Feed().HasInput() {
+		test.Fatal("a pad button went down")
+	}
+	state.Feed().EndFrame()
+	if state.Feed().HasInput() {
+		test.Fatal("a pad button held from before is not new input")
+	}
+	state.Feed().SetPadButton(PadA, false)
+	if !state.Feed().HasInput() {
+		test.Fatal("a pad button went up")
+	}
+}
+
+// Holding a pad button or a stick sends no events, as holding a key does not: AnyHeld keeps a
+// program that draws on demand drawing while one is held.
+func TestAnyHeldFollowsThePad(test *testing.T) {
+	state := NewState()
+	state.Feed().SetPadButton(PadA, true)
+	state.Feed().EndFrame()
+	if !state.AnyHeld() {
+		test.Error("a pad button held down counts")
+	}
+	state.Feed().SetPadButton(PadA, false)
+	state.Feed().SetStick(0.5, 0)
+	if !state.AnyHeld() {
+		test.Error("a stick pushed away from the middle counts")
+	}
+	state.Feed().SetStick(0, 0)
+	state.Feed().SetRightStick(0, -1)
+	if !state.AnyHeld() {
+		test.Error("the second stick counts too")
+	}
+	state.Feed().SetRightStick(0, 0)
+	if state.AnyHeld() {
+		test.Error("nothing is held once the pad is let go")
+	}
+}
+
+// A window that loses the focus never hears the releases of what was held: ReleaseEverything lets
+// go of all of it, the last keys too, and the next frame sees the change.
+func TestReleasingEverythingLetsGoOfEveryKeyAndButton(test *testing.T) {
+	state := NewState()
+	for _, key := range []Key{KeyA, KeySuper, KeyF12} {
+		state.Feed().SetKey(key, true)
+	}
+	state.Feed().SetButton(MouseRight, true)
+	state.Feed().SetPadButton(PadStart, true)
+	state.Feed().EndFrame()
+	state.Feed().ReleaseEverything()
+	if state.AnyHeld() {
+		test.Error("something is still held")
+	}
+	if !state.Feed().HasInput() {
+		test.Error("letting go is input: what showed it held must be drawn again")
+	}
+	if !state.ButtonReleased(MouseRight) {
+		test.Error("the mouse button was released in this step")
+	}
 }
 
 func TestAnyHeldFollowsKeysAndButtons(test *testing.T) {

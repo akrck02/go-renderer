@@ -35,6 +35,9 @@ func readOverlay(loaded *scene.Scene) {
 
 // labelFromTags reads a label from extras; false when the node has none.
 func labelFromTags(tags map[string]any) (*scene.Label, bool) {
+	if len(tags) == 0 { // most nodes have no extras: no label to make for them
+		return nil, false
+	}
 	label := &scene.Label{}
 	label.Text, _ = tags["label"].(string)
 	label.Icon, _ = tags["icon"].(string)

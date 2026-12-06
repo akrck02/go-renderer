@@ -2,7 +2,11 @@ package svg
 
 import (
 	"encoding/xml"
+	"maps"
+	"math"
+	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/failure"
@@ -18,9 +22,31 @@ type documentReader struct {
 	pathError error     // the first path that could not be read
 	// definitions are the shapes with an id, which a use paints again
 	definitions map[string]definition
+	// usedOutlines are the steps of the shapes uses painted, by id, read once and shared by every
+	// use whose data is the same: shapes only read their steps, and a path used thousands of
+	// times would otherwise be read and kept thousands of times
+	usedOutlines map[string]outline
+	stepCount    int // the steps of every shape kept so far
 }
 
-// definition is a shape with an id: its element's name and attributes.
+// outline is a shape's data and the steps read from it.
+type outline struct {
+	data  string
+	steps []step
+	err   error
+}
+
+// largestNesting is how many elements deep, one inside another, a document may go. Icons nest a
+// few groups; each level keeps its look and placement while it is open, so a million <g> in 7 MB
+// took a gigabyte.
+const largestNesting = 1024
+
+// largestStepCount is how many steps the shapes of a document may hold together, about a million:
+// an icon holds thousands, and a few kilobytes of uses of one long path could otherwise make
+// hundreds of millions, gigabytes to keep and seconds to draw.
+const largestStepCount = 1 << 20
+
+// definition is a shape with an id: its element's name and attributes, as written.
 type definition struct {
 	name string
 	all  attributes
@@ -54,65 +80,98 @@ func (reader *documentReader) take(token xml.Token) error {
 // start reads an element's opening: the root's view box, a gradient's stops, a shape.
 func (reader *documentReader) start(element xml.StartElement) error {
 	name, all := element.Name.Local, attributesOf(element)
-	if !reader.rootSeen {
+	isRoot := !reader.rootSeen
+	if isRoot {
 		if name != "svg" {
 			return NotAnSVG
 		}
 		reader.rootSeen = true
 		reader.drawing.viewBox = viewBoxOf(all)
 	}
-	around := frame{look: startingLook, placement: identity}
+	if len(reader.frames) >= largestNesting {
+		return failure.Wrap(TooDeep, "more than "+strconv.Itoa(largestNesting)+" elements inside one another", nil)
+	}
+	around := frame{look: startingLook, placement: identity, viewBox: reader.drawing.viewBox}
 	if len(reader.frames) > 0 {
 		around = reader.frames[len(reader.frames)-1]
 	}
-	inside := frame{look: around.look.with(all), placement: around.placement.then(readTransform(all["transform"])), hidden: around.hidden}
+	if shapeElements[name] && all["id"] != "" { // kept as written, for a use to read in its own viewport
+		reader.definitions[all["id"]] = definition{name, maps.Clone(all)}
+	}
+	if !isRoot {
+		all.resolvePercents(around.viewBox)
+	}
+	inside := frame{look: around.look.with(all), placement: around.placement.then(readTransform(all["transform"])),
+		hidden: around.hidden, viewBox: around.viewBox}
+	if name == "svg" && !isRoot {
+		inside = inside.viewport(all)
+	}
 	inside.hidden = inside.hidden || hiddenElements[name] || all["display"] == "none"
 	reader.frames = append(reader.frames, inside)
 	reader.readGradient(name, all)
-	if shapeElements[name] && all["id"] != "" {
-		reader.definitions[all["id"]] = definition{name, all}
-	}
 	if name == "use" && !around.hidden {
-		reader.addUse(all, frame{look: around.look.with(all), placement: around.placement.then(readTransform(all["transform"]))})
+		return reader.addUse(all, frame{look: around.look.with(all), placement: around.placement.then(readTransform(all["transform"])),
+			viewBox: around.viewBox})
 	}
-	if !inside.hidden && !inside.look.invisible {
-		reader.addShape(name, all, inside)
+	if inside.hidden || inside.look.invisible {
+		return nil
+	}
+	return reader.addShape(name, all, inside)
+}
+
+// addShape keeps a shape, its outline placed where its groups put it.
+func (reader *documentReader) addShape(name string, all attributes, inside frame) error {
+	data := shapeData(name, all)
+	if data == "" {
+		return nil
+	}
+	steps, err := readPathData(data)
+	return reader.addOutline(data, steps, err, inside)
+}
+
+// addOutline keeps a shape's steps, read from its data, and refuses the document, as every limit
+// of the reader does, once the shapes hold more than largestStepCount steps. A path that could
+// not be read is remembered instead: the drawing is still given, as a browser draws it.
+func (reader *documentReader) addOutline(data string, steps []step, err error, inside frame) error {
+	if err != nil && reader.pathError == nil {
+		reader.pathError = failure.Wrap(BadPath, shortened(data), nil)
+	}
+	reader.stepCount += len(steps)
+	if reader.stepCount > largestStepCount {
+		return failure.Wrap(TooManySteps, "more than "+strconv.Itoa(largestStepCount), nil)
+	}
+	if len(steps) > 0 {
+		reader.drawing.shapes = append(reader.drawing.shapes,
+			shape{steps: steps, placement: inside.placement, look: inside.look.resolvedIn(inside.viewBox)})
 	}
 	return nil
 }
 
-// addShape keeps a shape, its outline placed where its groups put it.
-func (reader *documentReader) addShape(name string, all attributes, inside frame) {
-	data := shapeData(name, all)
-	if data == "" {
-		return
-	}
-	steps, err := readPathData(data)
-	if err != nil && reader.pathError == nil {
-		reader.pathError = failure.Wrap(BadPath, shortened(data), nil)
-	}
-	if len(steps) == 0 {
-		return
-	}
-	shown := inside.look
-	scale := inside.placement.scale()
-	shown.strokeWidth, shown.dashOffset = shown.strokeWidth*scale, shown.dashOffset*scale
-	shown.dashes = scaledLengths(shown.dashes, scale)
-	reader.drawing.shapes = append(reader.drawing.shapes, shape{steps: inside.placement.placed(steps), look: shown})
-}
-
 // addUse paints again the shape a use refers to, placed by the use (its transform, then its x and
-// y), its look the use's with its own over it. A use of what is not a shape, or of what is not
-// defined yet, paints nothing.
-func (reader *documentReader) addUse(all attributes, placed frame) {
-	defined, found := reader.definitions[strings.TrimPrefix(all["href"], "#")]
+// y), its look the use's with its own over it, its lengths in percent shares of the use's
+// viewport. A use of what is not a shape, or of what is not defined yet, paints nothing.
+func (reader *documentReader) addUse(all attributes, placed frame) error {
+	reference := strings.TrimPrefix(all["href"], "#")
+	defined, found := reader.definitions[reference]
 	if !found {
-		return
+		return nil
 	}
+	used := maps.Clone(defined.all)
+	used.resolvePercents(placed.viewBox)
 	shift := transform{1, 0, 0, 1, all.number("x"), all.number("y")}
-	placed.placement = placed.placement.then(shift).then(readTransform(defined.all["transform"]))
-	placed.look = placed.look.with(defined.all)
-	reader.addShape(defined.name, defined.all, placed)
+	placed.placement = placed.placement.then(shift).then(readTransform(used["transform"]))
+	placed.look = placed.look.with(used)
+	data := shapeData(defined.name, used)
+	if data == "" {
+		return nil
+	}
+	read, found := reader.usedOutlines[reference]
+	if !found || read.data != data {
+		read.data = data
+		read.steps, read.err = readPathData(data)
+		reader.usedOutlines[reference] = read
+	}
+	return reader.addOutline(data, read.steps, read.err, placed)
 }
 
 // readGradient keeps a gradient's stops, wherever it is: in definitions or not.
@@ -129,7 +188,7 @@ func (reader *documentReader) readGradient(name string, all attributes) {
 		if !found {
 			colour = draw2d.Color{0, 0, 0, 1}
 		}
-		colour[3] *= float32(length(all["stop-opacity"], 1))
+		colour[3] *= float32(alpha(strings.TrimSpace(all["stop-opacity"]), 1))
 		reader.gradient.stops = append(reader.gradient.stops, colour)
 	}
 }
@@ -186,10 +245,30 @@ func attributesOf(element xml.StartElement) attributes {
 	return all
 }
 
+// viewport is the frame an svg inside another gives what it holds: placed at its x and y, its
+// view box fitted into its width and height, which are its parent's when not given. One of no
+// size draws nothing, as the root's does.
+func (inside frame) viewport(all attributes) frame {
+	width, height := length(all["width"], inside.viewBox.width), length(all["height"], inside.viewBox.height)
+	box := rectangle{0, 0, width, height}
+	if values := numbers(all["viewBox"]); len(values) == 4 && values[2] >= 0 && values[3] >= 0 {
+		box = rectangle{values[0], values[1], values[2], values[3]}
+	}
+	if !(width > 0 && height > 0 && box.width > 0 && box.height > 0) {
+		inside.hidden = true
+		return inside
+	}
+	at := transform{1, 0, 0, 1, all.number("x"), all.number("y")}
+	inside.placement = inside.placement.then(at).then(fitted(box, width, height))
+	inside.viewBox = box
+	return inside
+}
+
 // viewBoxOf is the area of the document its shapes are drawn in: its viewBox, or else its width
-// and height, or else SVG's 300 by 150.
+// and height, or else SVG's 300 by 150. A viewBox of no width or height is kept, and draws
+// nothing, as SVG says; a negative one is an error, and is not read.
 func viewBoxOf(all attributes) rectangle {
-	if values := numbers(all["viewBox"]); len(values) == 4 && values[2] > 0 && values[3] > 0 {
+	if values := numbers(all["viewBox"]); len(values) == 4 && values[2] >= 0 && values[3] >= 0 {
 		return rectangle{values[0], values[1], values[2], values[3]}
 	}
 	width, height := all.number("width"), all.number("height")
@@ -199,16 +278,44 @@ func viewBoxOf(all attributes) rectangle {
 	return rectangle{0, 0, width, height}
 }
 
-// scaledLengths are lengths multiplied by a scale, in a list of their own.
-func scaledLengths(lengths []float64, scale float64) []float64 {
-	if lengths == nil {
-		return nil
+// percentAxes are the lengths that may be written in percent, and what they are a share of: the
+// view box's width (0), its height (1), or its diagonal over √2 (2), as SVG says. The stroke's
+// lengths are left to the look, which reads them where the shape is drawn.
+var percentAxes = map[string]int{
+	"x": 0, "cx": 0, "x1": 0, "x2": 0, "width": 0, "rx": 0,
+	"y": 1, "cy": 1, "y1": 1, "y2": 1, "height": 1, "ry": 1,
+	"r": 2,
+}
+
+// resolvePercents writes the lengths in percent as numbers, shares of the view box. The root's
+// own width and height are shares of a window the drawing does not know, and are not read.
+func (all attributes) resolvePercents(box rectangle) {
+	sides := [3]float64{box.width, box.height, math.Hypot(box.width, box.height) / math.Sqrt2}
+	for name, value := range all {
+		if axis, isLength := percentAxes[name]; isLength {
+			all[name] = resolvedPercent(value, sides[axis])
+		}
 	}
-	scaled := make([]float64, len(lengths))
-	for index, each := range lengths {
-		scaled[index] = each * scale
+}
+
+// resolvedList is a list of lengths with those in percent written as numbers, shares of a side.
+func resolvedList(lengths string, side float64) string {
+	items := strings.FieldsFunc(lengths, func(letter rune) bool { return letter == ',' || unicode.IsSpace(letter) })
+	for index, item := range items {
+		items[index] = resolvedPercent(item, side)
 	}
-	return scaled
+	return strings.Join(items, " ")
+}
+
+// resolvedPercent is a length in percent written as a number, a share of a side. Any other
+// length, or one that cannot be read, is kept as it was, for the reader to take or refuse.
+func resolvedPercent(length string, side float64) string {
+	share, isPercent := strings.CutSuffix(strings.TrimSpace(length), "%")
+	number, found := decimal(share)
+	if !isPercent || !found {
+		return length
+	}
+	return strconv.FormatFloat(number/100*side, 'g', -1, 64)
 }
 
 // shownPathLength is how much of a path an error shows: enough to find it, not kilobytes of it

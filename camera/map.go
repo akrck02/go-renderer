@@ -27,7 +27,7 @@ const (
 
 // Map looks at the ground like a map, without perspective: from straight above, with north up,
 // or isometric, from 35.26° up and at 45° to the axes, like the drawings of a town in an atlas.
-// Any drag moves the map with the cursor, scroll and +/- zoom, arrows move it too, and Q and E
+// A drag with the left or right button moves the map with the cursor, scroll and +/- zoom, arrows move it too, and Q and E
 // turn it a quarter.
 type Map struct {
 	Target        graphics.Vector
@@ -57,12 +57,11 @@ func (view *Map) Update(state *input.State, seconds float64, camera *Lens) {
 	if state != nil {
 		view.applyMouse(state)
 		view.applyKeyboard(state, seconds)
-		stickX, stickY := state.Stick()
+		stickX, stickY := finiteStick(state.Stick())
 		view.move(stickX*view.Span*mapStickSpanPerSecond*seconds, stickY*view.Span*mapStickSpanPerSecond*seconds) // the stick moves the map as the arrows do
 	}
 	view.Span = clamp(view.Span, view.MinimumSpan, view.MaximumSpan)
-	view.clampTarget()
-	view.placeTargetOnGround()
+	view.Target = targetOnGround(view.Target, view.TargetLimits, view.Ground, view.VerticalScale)
 	view.place(camera)
 }
 
@@ -112,9 +111,10 @@ func (view *Map) place(camera *Lens) {
 
 func (view *Map) applyMouse(state *input.State) {
 	if state.Button(input.MouseLeft) || state.Button(input.MouseRight) {
-		view.drag(state.CursorDeltaX, state.CursorDeltaY, state.WindowHeight)
+		deltaX, deltaY := finitePointer(state.CursorDeltaX, state.CursorDeltaY)
+		view.drag(deltaX, deltaY, state.WindowHeight)
 	}
-	view.Span *= math.Exp(-state.ScrollDelta * view.ZoomSpeed)
+	view.Span *= math.Exp(-finiteScroll(state.ScrollDelta) * view.ZoomSpeed)
 }
 
 // drag moves the map with the cursor: what is under it stays under it.
@@ -128,53 +128,22 @@ func (view *Map) drag(deltaX, deltaY float64, windowHeight int) {
 func (view *Map) move(right, up float64) {
 	upX, upZ, rightX, rightZ := view.groundAxes()
 	up /= math.Sin(view.elevation())
-	view.Target[0] += float32(right*rightX + up*upX)
-	view.Target[2] += float32(right*rightZ + up*upZ)
+	x, z := view.Target[0]+float32(right*rightX+up*upX), view.Target[2]+float32(right*rightZ+up*upZ)
+	if isFiniteOnGround(x, z) {
+		view.Target[0], view.Target[2] = x, z
+	}
 }
 
 func (view *Map) applyKeyboard(state *input.State, seconds float64) {
 	step := view.Span * mapArrowSpanPerSecond * seconds
-	if state.Down(input.KeyLeft) {
-		view.move(-step, 0)
+	if right, up := keyAxis(state, input.KeyLeft, input.KeyRight), keyAxis(state, input.KeyDown, input.KeyUp); right != 0 || up != 0 {
+		view.move(right*step, up*step)
 	}
-	if state.Down(input.KeyRight) {
-		view.move(step, 0)
-	}
-	if state.Down(input.KeyUp) {
-		view.move(0, step)
-	}
-	if state.Down(input.KeyDown) {
-		view.move(0, -step)
-	}
-	if state.Down(input.KeyPlus) {
-		view.Span *= math.Exp(-mapKeyZoomPerSecond * seconds)
-	}
-	if state.Down(input.KeyMinus) {
-		view.Span *= math.Exp(mapKeyZoomPerSecond * seconds)
-	}
+	view.Span *= math.Exp(keyAxis(state, input.KeyPlus, input.KeyMinus) * mapKeyZoomPerSecond * seconds)
 	if state.Pressed(input.KeyQ) {
 		view.Turns = (view.Turns + quarterTurnsInATurn - 1) % quarterTurnsInATurn
 	}
 	if state.Pressed(input.KeyE) {
 		view.Turns = (view.Turns + 1) % quarterTurnsInATurn
-	}
-}
-
-func (view *Map) clampTarget() {
-	limits := view.TargetLimits
-	if limits == [4]float32{} {
-		return
-	}
-	view.Target[0] = float32(clamp(float64(view.Target[0]), float64(limits[0]), float64(limits[1])))
-	view.Target[2] = float32(clamp(float64(view.Target[2]), float64(limits[2]), float64(limits[3])))
-}
-
-// placeTargetOnGround keeps the isometric view centred on the ground under the target.
-func (view *Map) placeTargetOnGround() {
-	if view.Ground == nil {
-		return
-	}
-	if height, found := view.Ground(view.Target[0], view.Target[2]); found {
-		view.Target[1] = float32(math.Max(0, float64(height*scaleOrOne(view.VerticalScale))))
 	}
 }

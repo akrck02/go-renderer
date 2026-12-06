@@ -27,7 +27,7 @@ Today `scene.Mesh` has no texture coordinates and `scene.Material` no texture, o
 | R4 | A texture is made from Go pixels at run time (an `image.Image`, or pixels written and marked changed), kept and shared by many meshes; changing it changes every mesh that shows it, uploaded once | test: one texture on a hundred meshes is uploaded once; a change uploads it again once |
 | R5 | The 3DS draws textured meshes too: the texture multiplies the baked colour, its sizes and formats are written down (powers of two from 8 to 1024 px a side; which formats), and a texture that does not fit is scaled or refused with an error code | Azahar capture of a tiled, tinted part; tests of the size rules |
 | R6 | `loaders.ReadScene` and `LoadScene` read a glTF's base colour textures and texture coordinates (`TEXCOORD_0`, `baseColorTexture`, its sampler's wrapping) | test with a small `.glb` that carries a texture |
-| R7 | A frame with textures allocates nothing, and a scene without textures costs what it costs today | the benchmarks of the optimization plan, before and after |
+| R7 | A frame with textures allocates nothing, and a scene without textures costs what it costs today | the benchmarks, before and after ([measurements](#measurements-2026-10-26)) |
 
 ## Out of scope
 
@@ -142,7 +142,7 @@ Built on 2026-10-26, T1 to T8, on `docs/textures-on-meshes`. Every requirement's
   RGB565, walls and ground in ETC1, 60 frames a second and 0.8 ms of citro3d's processing with or
   without textures.
 - **R6:** a small `.glb` with an embedded PNG, and one with the picture beside it.
-- **R7:** see [the optimization plan](../6-project/1-optimization-plan.md#textures-2026-10-26):
+- **R7:** see [the measurements](#measurements-2026-10-26):
   a scene without textures costs the same; a textured frame allocates nothing.
 
 Found and fixed on the way: the scene renderer allocated 59 times a frame (cgo pointers to
@@ -154,3 +154,33 @@ without a Mac and has never been compiled or run; nothing was tried on a real 3D
 out: textures on the 3DS's water and moving nodes, mipmaps on the 3DS, and the 3D labels' five
 allocations a frame. Decisions 5 to 8 were built after the review: the deprecated pattern extras,
 the textures' `Gain`, and go-engine's `feature/material-textures`.
+
+## Measurements (2026-10-26)
+
+[Proposal 2](2-textures-on-meshes.md) laid pictures over meshes and turned the six
+procedural patterns into built-in textures. Its imperative: a scene without textures costs what
+it cost before, and no frame allocates. Measured as above (`-count 5`, the median), on Mesa's
+software driver under Xvfb, before the change (commit `5c4bb5f`) and after it:
+
+| Package | Benchmark | Before ns/op | B/op | allocs/op | After ns/op | B/op | allocs/op |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `opengl` | DrawingTheSampleIsland (1280×760; before: its patterns, after: its textures) | 60,044,902 | 3,268 | 59 | 53,702,617 | 772 | 5 |
+| `opengl` | DrawingTheSampleIslandWithoutTextures (every surface plain) | 54,121,840 | 3,268 | 59 | 54,432,848 | 772 | 5 |
+| `internal/sceneplan` | PlanningAFrameOfTheSampleIsland (with its textures) | 2,188 | 0 | 0 | 2,421 | 0 | 0 |
+| `internal/sceneplan` | PlanningAFrameOfTheSampleIslandWithoutTextures | 2,188 | 0 | 0 | 2,151 | 0 | 0 |
+
+What it says, in short:
+
+* **A scene without textures costs the same:** 54.4 ms from 54.1 to draw (the runs move by about
+  2 %), 2.15 µs from 2.19 to plan. Its meshes keep the vertices they had: UVs live in a buffer of
+  their own, made only for a mesh that is drawn with a texture.
+* **Textures are cheaper than the patterns were:** the island with its textures draws in 53.7 ms,
+  from 60.0 with the procedural patterns, which worked out noise and stones for every pixel.
+* **Planning a textured frame costs 0.23 µs more,** for ordering the opaque draws by texture so
+  each texture is bound once; a scene without textures skips nothing but moves nothing either.
+* **The scene renderer allocated 59 times a frame, and now 5:** setting a matrix or a colour on
+  the shader handed cgo a pointer to a copy on the stack, which Go moved to the heap at every call.
+  The copy now goes through a buffer the program keeps. The five left are the 3D labels of the
+  overlay (`scene.WorldTransforms` makes a map, and fitting a label's text two slices), outside
+  this change; a frame without labels (`DrawIn`, the texture tests) allocates nothing, and
+  `TestAFrameWithTexturesAllocatesNothing` keeps it so.

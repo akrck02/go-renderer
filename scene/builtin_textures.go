@@ -93,11 +93,18 @@ func (recipe builtInTexture) paint() *image.NRGBA {
 }
 
 // gainToAverageOne is the gain that makes a grey picture average 1 in linear light, as the GPU
-// reads it (its pixels are sRGB).
+// reads it (its pixels are sRGB). It counts the pixels of each grey first, so it works out 256
+// powers, not one for each pixel: those were half the time of making a texture.
 func gainToAverageOne(pixels *image.NRGBA) float32 {
-	total := 0.0
+	var counts [256]int
 	for index := 0; index < len(pixels.Pix); index += 4 {
-		total += linearOf(pixels.Pix[index])
+		counts[pixels.Pix[index]]++
+	}
+	total := 0.0
+	for grey, count := range counts {
+		if count > 0 {
+			total += float64(count) * linearOf(uint8(grey))
+		}
 	}
 	return float32(float64(len(pixels.Pix)/4) / total)
 }

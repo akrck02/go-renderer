@@ -24,8 +24,11 @@ type recorder struct {
 	mipmaps            int                 // textures given their smaller copies
 	floats             map[Uniform]float32 // the last value each float uniform was set to
 	viewports          []recordedViewport
-	clears             []Framebuffer // the framebuffer bound at each clear
-	clearColors        [][4]float32  // the clear colour at each SetClearColor
+	clears             []Framebuffer   // the framebuffer bound at each clear
+	clearColors        [][4]float32    // the clear colour at each SetClearColor
+	attributesOn       map[uint32]bool // the vertex attributes switched on
+	limits             Limits          // what the pretend device takes: Unlimited unless a test sets it
+	pictureSides       [2]int          // the width and height of the last RGBA texture image
 }
 
 type recordedViewport struct {
@@ -37,11 +40,12 @@ type recordedDraw struct {
 	elements    bool
 	count       int
 	framebuffer Framebuffer // the one bound when it was drawn
+	positionsOn bool        // attribute 0, where every program reads its positions, was on
 }
 
 func newRecorder() *recorder {
 	return &recorder{uniforms: map[string]Uniform{}, bufferUploads: map[Enum]int{}, parameters: map[Enum]int32{},
-		floats: map[Uniform]float32{}}
+		floats: map[Uniform]float32{}, attributesOn: map[uint32]bool{}, limits: Unlimited}
 }
 
 func (fake *recorder) handle() uint32 {
@@ -62,6 +66,7 @@ func (fake *recorder) ShaderCompiled(Shader) (bool, string) {
 }
 func (fake *recorder) DeleteShader(Shader)          {}
 func (fake *recorder) CreateProgram() Program       { return Program(fake.handle()) }
+func (fake *recorder) DeleteProgram(Program)        {}
 func (fake *recorder) AttachShader(Program, Shader) {}
 func (fake *recorder) LinkProgram(Program)          {}
 func (fake *recorder) ProgramLinked(Program) (bool, string) {
@@ -92,13 +97,17 @@ func (fake *recorder) SetUniformThreeFloats(Uniform, float32, float32, float32) 
 func (fake *recorder) SetUniformFourFloats(Uniform, float32, float32, float32, float32) {
 	fake.uniformValues++
 }
-func (fake *recorder) SetUniformMatrix3By3(Uniform, [9]float32)                  {}
-func (fake *recorder) SetUniformMatrix4By4(Uniform, [16]float32)                 { fake.matrixUploads++ }
-func (fake *recorder) CreateBuffer() Buffer                                      { return Buffer(fake.handle()) }
-func (fake *recorder) BindBuffer(Enum, Buffer)                                   {}
-func (fake *recorder) SetBufferData(target Enum, _ []byte, _ Enum)               { fake.bufferUploads[target]++ }
-func (fake *recorder) EnableVertexAttribute(uint32)                              { fake.enables++ }
-func (fake *recorder) DisableVertexAttribute(uint32)                             {}
+func (fake *recorder) SetUniformMatrix3By3(Uniform, [9]float32)    {}
+func (fake *recorder) SetUniformMatrix4By4(Uniform, [16]float32)   { fake.matrixUploads++ }
+func (fake *recorder) CreateBuffer() Buffer                        { return Buffer(fake.handle()) }
+func (fake *recorder) DeleteBuffer(Buffer)                         {}
+func (fake *recorder) BindBuffer(Enum, Buffer)                     {}
+func (fake *recorder) SetBufferData(target Enum, _ []byte, _ Enum) { fake.bufferUploads[target]++ }
+func (fake *recorder) EnableVertexAttribute(index uint32) {
+	fake.enables++
+	fake.attributesOn[index] = true
+}
+func (fake *recorder) DisableVertexAttribute(index uint32)                       { fake.attributesOn[index] = false }
 func (fake *recorder) DescribeVertexAttribute(uint32, int, Enum, bool, int, int) {}
 func (fake *recorder) CreateTexture() Texture                                    { return Texture(fake.handle()) }
 func (fake *recorder) SelectTextureUnit(Enum)                                    {}
@@ -108,8 +117,11 @@ func (fake *recorder) SetTextureParameter(_ Enum, name Enum, value int32) {
 }
 func (fake *recorder) GenerateMipmap(Enum)         { fake.mipmaps++ }
 func (fake *recorder) SetPixelStorage(Enum, int32) {}
-func (fake *recorder) SetTextureImage(Enum, int, Enum, int, int, Enum, Enum, []byte) {
+func (fake *recorder) SetTextureImage(_ Enum, _ int, format Enum, width, height int, _ Enum, _ Enum, _ []byte) {
 	fake.textureUploads++
+	if format == RGBA {
+		fake.pictureSides = [2]int{width, height}
+	}
 }
 func (fake *recorder) ReplaceTexturePart(Enum, int, int, int, int, int, Enum, Enum, []byte) {
 	fake.textureAreaUploads++
@@ -138,10 +150,12 @@ func (fake *recorder) SetBlendFactors(Enum, Enum, Enum, Enum) {}
 func (fake *recorder) SetDepthWrite(bool)                     {}
 func (fake *recorder) SetDepthFunction(Enum)                  {}
 func (fake *recorder) DrawArrays(_ Enum, _ int, count int) {
-	fake.draws = append(fake.draws, recordedDraw{count: count, framebuffer: fake.bound})
+	fake.draws = append(fake.draws, recordedDraw{count: count, framebuffer: fake.bound, positionsOn: fake.attributesOn[0]})
 }
+func (fake *recorder) Limits() Limits { return fake.limits }
+
 func (fake *recorder) DrawElements(_ Enum, count int, _ Enum, _ int) {
-	fake.draws = append(fake.draws, recordedDraw{elements: true, count: count, framebuffer: fake.bound})
+	fake.draws = append(fake.draws, recordedDraw{elements: true, count: count, framebuffer: fake.bound, positionsOn: fake.attributesOn[0]})
 }
 
 // forget clears what the last frame recorded.

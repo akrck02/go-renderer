@@ -22,29 +22,49 @@ func newTestPainter(test testing.TB) *Painter {
 	return painter
 }
 
+// commonCharacters are the characters of most interface text, which the cut fonts of the
+// smallfonts tag keep: ASCII, Latin-1, and the arrows, dashes, ellipsis, euro and bullet.
+func commonCharacters() []rune {
+	var characters []rune
+	for character := rune(0x20); character <= 0x7e; character++ {
+		characters = append(characters, character)
+	}
+	for character := rune(0xa1); character <= 0xff; character++ {
+		characters = append(characters, character)
+	}
+	return append(characters, '→', '←', '↑', '↓', '…', '–', '—', '€', '•')
+}
+
+// drawCommonCharacters draws commonCharacters of a face at a size into the atlas.
+func drawCommonCharacters(atlas *Atlas, loaded *fonts, name faceName, size int) {
+	for _, character := range commonCharacters() {
+		atlas.glyph(loaded, name, size, character)
+	}
+}
+
 func TestAtlasHoldsTheCommonCharacters(test *testing.T) {
 	painter := newTestPainter(test)
-	painter.prebuild(textFace, 13)
+	drawCommonCharacters(painter.atlas, painter.fonts, textFace, 13)
 	for _, character := range "Aaz09¿¡áéíóúñüÁÉÍÓÚÑ·→" {
-		entry := painter.glyph(textFace, 13, character)
+		entry := painter.atlas.glyph(painter.fonts, textFace, 13, character)
 		if entry.Advance <= 0 || entry.Bounds.Empty() {
 			test.Fatalf("%q should be in the atlas: %+v", character, entry)
 		}
 	}
-	if space := painter.glyph(textFace, 13, ' '); space.Advance <= 0 || !space.Bounds.Empty() {
+	if space := painter.atlas.glyph(painter.fonts, textFace, 13, ' '); space.Advance <= 0 || !space.Bounds.Empty() {
 		test.Fatalf("a space moves the pen and draws nothing: %+v", space)
 	}
 }
 
 func TestAtlasGrowsAndKeepsItsPictures(test *testing.T) {
 	painter := newTestPainter(test)
-	first := painter.glyph(textFace, 40, 'W')
+	first := painter.atlas.glyph(painter.fonts, textFace, 40, 'W')
 	before := painter.atlas.Image.Pix[first.Bounds.Min.Y*painter.atlas.Image.Stride:][:painter.atlas.Image.Stride]
 	saved := append([]byte{}, before...)
 	for size := 41; painter.atlas.Size() == initialAtlasSize; size++ {
-		painter.prebuild(textFace, size)
+		drawCommonCharacters(painter.atlas, painter.fonts, textFace, size)
 	}
-	again := painter.glyph(textFace, 40, 'W')
+	again := painter.atlas.glyph(painter.fonts, textFace, 40, 'W')
 	if again.Bounds != first.Bounds {
 		test.Fatalf("pictures never move")
 	}
@@ -64,7 +84,7 @@ func TestIconsAreFoundByName(test *testing.T) {
 	}
 	painter := newTestPainter(test)
 	character := painter.iconCharacter("anchor")
-	if entry := painter.glyph(iconFace, 16, character); entry.Bounds.Empty() {
+	if entry := painter.atlas.glyph(painter.fonts, iconFace, 16, character); entry.Bounds.Empty() {
 		test.Fatalf("the anchor icon should draw something")
 	}
 }
@@ -265,5 +285,39 @@ func TestTextCanUseAProgramsFontsAndAMonospacedOneForCodes(test *testing.T) {
 	}
 	if text := chosen.MeasureText("iiii", 14, draw2d.Regular, 1); text.Width != narrow.Width {
 		test.Errorf("the chosen regular font draws the text: %v, want %v", text.Width, narrow.Width)
+	}
+}
+
+func TestASceneLabelFollowsItsNode(test *testing.T) {
+	painter := newTestPainter(test)
+	boat := &scene.Node{Name: "boat"}
+	world := scene.New()
+	world.Nodes = []*scene.Node{boat}
+	world.Overlay.AddLabel(&scene.Label{Node: boat, Text: "Boat"})
+	frame := testFrame()
+	still := boundsOf(painter.PaintScene(world, frame.ViewProjection, frame.Width, frame.Height, frame.Scale))
+	boat.Transform = graphics.Translate(graphics.Vector{1, 0, 0, 0})
+	moved := boundsOf(painter.PaintScene(world, frame.ViewProjection, frame.Width, frame.Height, frame.Scale))
+	if moved[0] <= still[0]+10 {
+		test.Fatalf("the label moves right with its node: from %v to %v", still, moved)
+	}
+}
+
+func TestOnlyTheNodesOfShownLabelsAreFollowed(test *testing.T) {
+	painter := newTestPainter(test)
+	boat, quay := &scene.Node{Name: "boat"}, &scene.Node{Name: "quay"}
+	world := scene.New()
+	world.Nodes = []*scene.Node{boat, quay}
+	world.Overlay.AddLabel(&scene.Label{Node: boat, Text: "Boat"})
+	world.Overlay.AddLabel(&scene.Label{Node: quay, Text: "Quay", Hidden: true})
+	frame := testFrame()
+	painter.PaintScene(world, frame.ViewProjection, frame.Width, frame.Height, frame.Scale)
+	if len(painter.anchored) != 1 || !painter.anchored[boat] {
+		test.Fatalf("followed %v, want only the boat: a hidden label's node costs nothing", painter.anchored)
+	}
+	world.Overlay.Labels = nil
+	painter.PaintScene(world, frame.ViewProjection, frame.Width, frame.Height, frame.Scale)
+	if len(painter.anchored) != 0 {
+		test.Fatalf("followed %v after the labels went, want none", painter.anchored)
 	}
 }

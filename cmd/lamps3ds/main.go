@@ -117,12 +117,10 @@ func lampWorld() (*scene.Scene, camera.Lens) {
 		world.Nodes = append(world.Nodes, &scene.Node{Name: "cube" + string(rune('a'+index)), Mesh: cube,
 			Transform: graphics.Translate(graphics.Vector{x, 0.5, -1, 0}), Moving: x == 0})
 	}
-	{
-		world.Lights = []scene.PointLight{
-			{Position: graphics.Vector{-4, 1.2, 1, 1}, Color: graphics.Vector{1, 0.55, 0.2, 2}, Inner: 0.5, Outer: 5},
-			{Position: graphics.Vector{0, 1.5, 1.5, 1}, Color: graphics.Vector{0.3, 0.5, 1, 2}, Inner: 0.5, Outer: 4},
-			{Position: graphics.Vector{4, 1.2, 0.5, 1}, Color: graphics.Vector{0.3, 1, 0.4, 2}, Inner: 0.5, Outer: 4.5},
-		}
+	world.Lights = []scene.PointLight{
+		{Position: graphics.Vector{-4, 1.2, 1, 1}, Color: graphics.Vector{1, 0.55, 0.2, 2}, Inner: 0.5, Outer: 5},
+		{Position: graphics.Vector{0, 1.5, 1.5, 1}, Color: graphics.Vector{0.3, 0.5, 1, 2}, Inner: 0.5, Outer: 4},
+		{Position: graphics.Vector{4, 1.2, 0.5, 1}, Color: graphics.Vector{0.3, 1, 0.4, 2}, Inner: 0.5, Outer: 4.5},
 	}
 	camera := camera.Lens{Position: graphics.Vector{0, 6, 9, 1}, Target: graphics.Vector{0, 0, 0, 1},
 		Up: graphics.Vector{0, 1, 0, 0}, FieldOfViewRadians: 0.8, Near: 0.1, Far: 100}

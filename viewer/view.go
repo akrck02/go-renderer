@@ -1,6 +1,8 @@
 package viewer
 
 import (
+	"math"
+
 	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
@@ -61,7 +63,8 @@ func (view View) PointOnGround(x, y float64) (graphics.Vector, bool) {
 
 // FrameGround asks the cameras to show a rectangle of ground whole (x and z from minimum to
 // maximum): they aim at its middle and the map's span fits it in the window. It takes effect after
-// this step, as when a program opens another part of what it edits.
+// this step, as when a program opens another part of what it edits. A rectangle of nothing (a
+// minimum past its maximum, as the bounds of nothing are) or not finite leaves the cameras as they were.
 func (view View) FrameGround(minimumX, minimumZ, maximumX, maximumZ float32) {
 	if view.framing != nil {
 		*view.framing = &[4]float32{minimumX, minimumZ, maximumX, maximumZ}
@@ -75,14 +78,15 @@ func (session *viewer) applyFraming(app *window.Application) {
 		return
 	}
 	session.framing = nil
-	width, depth := float64(framing[2]-framing[0]), float64(framing[3]-framing[1])
-	centerX, centerZ := (framing[0]+framing[2])/2, (framing[1]+framing[3])/2
-	session.orbit.Target[0], session.orbit.Target[2] = centerX, centerZ
-	session.mapView.Target[0], session.mapView.Target[2] = centerX, centerZ
-	pixelsWide, pixelsHigh := app.Input.WindowWidth, app.Input.WindowHeight
-	if pixelsWide == 0 || pixelsHigh == 0 {
-		pixelsWide, pixelsHigh = app.Width, app.Height
+	if !framesGround(framing) {
+		return
 	}
+	width, depth := float64(framing[2])-float64(framing[0]), float64(framing[3])-float64(framing[1])
+	middle, _ := scene.Footprint(graphics.Vector{framing[0], 0, framing[1], 1}, graphics.Vector{framing[2], 0, framing[3], 1})
+	session.orbit.Target[0], session.orbit.Target[2] = middle[0], middle[2]
+	session.mapView.Target[0], session.mapView.Target[2] = middle[0], middle[2]
+	window := session.view(app)
+	pixelsWide, pixelsHigh := window.Width, window.Height
 	span := depth
 	if pixelsWide > 0 && pixelsHigh > 0 {
 		span = max(depth, width*float64(pixelsHigh)/float64(pixelsWide))
@@ -91,6 +95,19 @@ func (session *viewer) applyFraming(app *window.Application) {
 		session.mapView.Span = min(max(span, session.mapView.MinimumSpan), session.mapView.MaximumSpan)
 	}
 	app.Input.RequestFrame(0)
+}
+
+// framesGround tells whether a rectangle asked to be framed holds some ground: finite corners,
+// each minimum at most its maximum. The bounds of nothing (Scene.Bounds of an empty selection,
+// +Inf to -Inf) do not: their middle is not a number, and a camera aimed at it stayed lost, as a
+// drag refuses a target that is not finite.
+func framesGround(rectangle *[4]float32) bool {
+	for _, corner := range rectangle {
+		if math.IsNaN(float64(corner)) || math.IsInf(float64(corner), 0) {
+			return false
+		}
+	}
+	return rectangle[0] <= rectangle[2] && rectangle[1] <= rectangle[3]
 }
 
 // ZoomBy asks the cameras to come nearer by a factor (2 shows half as much, 0.5 twice as much),

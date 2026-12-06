@@ -37,8 +37,8 @@ counts as 1), and `TextureOffset` slides it, in repeats.
 `scene.BuiltInTexture(name)` makes a texture in Go the first time it is asked for and keeps it,
 so every material that asks for one shares it. Each is a square, 64 or 128 pixels a side, that
 repeats without a seam (a test checks each edge runs into the other). Each has a `Gain` that
-brings its average to white, so a cobbled square is as bright as its `BaseColor`, as the old
-procedural patterns were; give a picture of your own a `Gain` for the same:
+brings its average to white, so a cobbled square is as bright as its `BaseColor`; give a
+picture of your own a `Gain` for the same:
 
 | Surfaces | Details |
 |---|---|
@@ -58,10 +58,10 @@ if err != nil {
 poster := &scene.Texture{Picture: picture}
 ```
 
-Give it to as many materials as you like: each backend uploads its pixels once. To show other
-pixels, write them into `picture.Pixels` and call `picture.Changed()`: the texture is uploaded
-again, once, and every mesh that shows it changes. A picture's colours are sRGB, as a PNG's are,
-and come out as they went in under white light.
+Give it to as many materials as you like: each renderer uploads its pixels once for each way it is
+sampled (its `Wrap` and `Sharp`). To show other pixels, write them into `picture.Pixels` and call
+`picture.Changed()`: each renderer uploads it again, once, and every mesh that shows it changes. A
+picture's colours are sRGB, as a PNG's are, and come out as they went in under white light.
 
 | Setting | Values | Default |
 |---|---|---|
@@ -78,16 +78,17 @@ and come out as they went in under white light.
 `loaders.LoadScene` and `ReadScene` read a glTF's `TEXCOORD_0` and its materials' base colour
 texture: a PNG or JPEG inside the `.glb`, in a data URI, or beside a `.gltf` (`LoadScene` only).
 The sampler's wrapping along u becomes `Wrap`, and a nearest magnification `Sharp`. Two
-materials that name the same texture share one `scene.Texture`.
+materials that name the same texture share one `scene.Texture`, and two textures that name the
+same image share one picture: it is decoded once.
 
 ## On each target
 
 | Target | What it does |
 |---|---|
-| OpenGL (desktop) | sRGB textures with smaller copies for distance (mipmaps), sampled as each texture asks |
-| OpenGL ES (browser, Android) | The same; a picture whose sides are not powers of two is clamped, without smaller copies, as OpenGL ES 2 requires |
+| OpenGL (desktop) | Textures with smaller copies for distance (mipmaps), sampled as each texture asks; their colours turned linear by the power 2.2, as in gles, so they match the same colour given as a material |
+| OpenGL ES (browser, Android) | The same; a picture whose sides are not powers of two is clamped, without smaller copies, as OpenGL ES 2 requires. A picture wider than the device's largest texture is shrunk to fit as it is uploaded, and `gles.picture-shrunk` is reported once; one that changes every frame is shrunk every frame, so keep such pictures within the device. See [when the device is small](15-when-the-device-is-small.md) |
 | Metal | The same as the desktop; written without a Mac, still to be built and looked at on one |
 | Nintendo 3DS | Sides scaled to powers of two from 8 to 1024; RGBA8, RGB565 or ETC1; the texture multiplies the baked light. Water and moving nodes draw without it. See [the 3DS guide](8-3ds.md#textures) |
 
 A scene without textures costs what it did before them: UVs live in a buffer of their own, made
-only for meshes drawn with a texture (see [the optimization plan](../6-project/1-optimization-plan.md#textures-2026-10-26)).
+only for meshes drawn with a texture (see [the measurements](../proposals/2-textures-on-meshes.md#measurements-2026-10-26)).

@@ -42,3 +42,17 @@ func TestACaptureStopsWaitingForAMotionThatNeverEnds(test *testing.T) {
 		test.Errorf("drew %d frames, not the %d that fit in the limit", drawn, limit)
 	}
 }
+
+// Frames asked for at once, each taking real time to draw, stop at the limit in real time: counted
+// as a millisecond each, 2,000 of them took over a minute of a capture.
+func TestFramesAskedForAtOnceStopAtTheLimitInRealTime(test *testing.T) {
+	const drawing = 5 * time.Millisecond
+	atOnce := func() (time.Duration, bool) { return 0, true }
+	started := time.Now()
+	if err := Settle(atOnce, func() error { time.Sleep(drawing); return nil }, func(time.Duration) {}); err != nil {
+		test.Fatal(err)
+	}
+	if took := time.Since(started); took > settleLimit+time.Second {
+		test.Errorf("settling took %v, past the limit of %v", took, settleLimit)
+	}
+}

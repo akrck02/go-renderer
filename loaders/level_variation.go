@@ -2,6 +2,7 @@ package loaders
 
 import (
 	"fmt"
+	"math"
 
 	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/graphics"
@@ -23,10 +24,14 @@ func (file *gltfFile) applyLevelVariation(environment *scene.Environment, extras
 	}
 	minimum := extraVector(definition, "minimum", graphics.Vector{})
 	maximum := extraVector(definition, "maximum", graphics.Vector{})
+	columns, columnsCounted := extraCount(definition, "columns")
+	rows, rowsCounted := extraCount(definition, "rows")
+	if !columnsCounted || !rowsCounted {
+		return failure.Wrap(InvalidGLTF, fmt.Sprintf("water variation: %v×%v cells, want whole numbers from 1 to %d", definition["columns"], definition["rows"], largestGridSide), nil)
+	}
 	variation := &scene.LevelVariation{
 		MinimumX: minimum[0], MinimumZ: minimum[1], MaximumX: maximum[0], MaximumZ: maximum[1],
-		Columns: int(extraNumber(definition, "columns", 0)), Rows: int(extraNumber(definition, "rows", 0)),
-		Angle: extraNumber(definition, "angle", 0),
+		Columns: columns, Rows: rows, Angle: extraNumber(definition, "angle", 0),
 	}
 	var err error
 	if variation.InPhase, err = file.readGrid(definition, "inPhase", variation); err != nil {
@@ -45,12 +50,28 @@ func (file *gltfFile) readGrid(definition map[string]any, key string, variation 
 	if !isNumber {
 		return nil, failure.Wrap(InvalidGLTF, "water variation: "+key+" needs an accessor", nil)
 	}
-	values, _, err := file.readAccessor(int(accessor))
+	values, _, err := file.ownedAccessor(int(accessor))
 	if err != nil {
 		return nil, failure.Wrap(InvalidGLTF, "water variation "+key, err)
 	}
-	if len(values) != variation.Columns*variation.Rows {
+	if int64(len(values)) != int64(variation.Columns)*int64(variation.Rows) { // in 64 bits: two sides past 65,536 wrap a 32-bit int
 		return nil, failure.Wrap(InvalidGLTF, fmt.Sprintf("water variation %s: %d values for %d×%d cells", key, len(values), variation.Columns, variation.Rows), nil)
 	}
 	return values, nil
+}
+
+// largestGridSide is the most columns or rows a water variation's grid may have: what a 32-bit
+// int holds, so a side is the same number on every machine.
+const largestGridSide = math.MaxInt32
+
+// extraCount reads a count from the extras: a whole number from 1 to largestGridSide, and false
+// for anything else. Read as it was, through float32 to int, a side past an int's range became
+// whatever the processor makes of it (the smallest int on x86, the largest on ARM), and a side
+// past 2^24 lost its last digits.
+func extraCount(extras map[string]any, key string) (int, bool) {
+	number, isNumber := extras[key].(float64)
+	if !isNumber || number != math.Trunc(number) || number < 1 || number > largestGridSide {
+		return 0, false
+	}
+	return int(number), true
 }

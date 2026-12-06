@@ -5,6 +5,8 @@ out/
 *.wasm
 wasm_exec.js
 *.3dsx
+# the test programs go test -c leaves beside a package
+*.test
 
 # secrets and system files
 .env

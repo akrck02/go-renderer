@@ -2,6 +2,7 @@ package svg
 
 import (
 	"errors"
+	"math"
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
@@ -59,7 +60,7 @@ func TestAGroupPassesItsColoursAndPlaceDown(test *testing.T) {
 	if second.stroke.colour != draw2d.MustHex("#00ff00") || second.join != bevelJoin {
 		test.Errorf("a path's own style does not win over its group's: %+v", second.look)
 	}
-	if start := first.steps[0].end(); !near(start, point{10, 0}) {
+	if start := placedEnd(first, 0); !near(start, point{10, 0}) {
 		test.Errorf("the group's move does not place the path: it starts at %v", start)
 	}
 }
@@ -79,7 +80,7 @@ func TestEveryKindOfTransformPlacesAShape(test *testing.T) {
 	}
 	for transform, want := range cases {
 		drawing := mustRead(test, document(`<path transform="`+transform+`" d="M0 0 L1 0"/>`))
-		if got := drawing.shapes[0].steps[1].end(); !near(got, want) {
+		if got := placedEnd(drawing.shapes[0], 1); !near(got, want) {
 			test.Errorf("%s puts (1,0) at %v, want %v", transform, got, want)
 		}
 	}
@@ -157,10 +158,10 @@ func TestAUseOfAShapePaintsItWhereTheUseSays(test *testing.T) {
 	if len(drawing.shapes) != 2 {
 		test.Fatalf("two uses give %d shapes, want 2", len(drawing.shapes))
 	}
-	if start := drawing.shapes[0].steps[0].end(); !near(start, point{5, 0}) {
+	if start := placedEnd(drawing.shapes[0], 0); !near(start, point{5, 0}) {
 		test.Errorf("the first use starts at %v, want (5,0)", start)
 	}
-	if start := drawing.shapes[1].steps[0].end(); !near(start, point{0, 3}) {
+	if start := placedEnd(drawing.shapes[1], 0); !near(start, point{0, 3}) {
 		test.Errorf("the second use starts at %v, want (0,3)", start)
 	}
 	if drawing.shapes[0].fill.colour != draw2d.MustHex("#00ff00") {
@@ -211,5 +212,36 @@ func TestOpacityFadesAShapeAndWhatAGroupHolds(test *testing.T) {
 	}
 	if got := opacityAt(test, inGroup, 10, 10, 5, 5); got < 0.23 || got > 0.27 {
 		test.Errorf("a half-faded fill in a half-faded group covers %.2f, want a quarter", got)
+	}
+}
+
+// placedEnd gives where a shape's step ends once the shape is placed: shapes keep their
+// steps in their own units, so a stroke can be drawn there before the placement bends it.
+func placedEnd(drawn shape, step int) point {
+	return drawn.placement.place(drawn.steps[step].end())
+}
+
+// An svg inside another places what it holds at its x and y, and lengths in percent inside it are
+// shares of its own view box, not the root's.
+func TestAnSVGInsideAnotherIsAViewportOfItsOwn(test *testing.T) {
+	drawing := mustRead(test, document(`<svg x="4" y="2" width="10" height="10" viewBox="0 0 100 100">`+
+		`<line x1="0" y1="0" x2="50%" y2="100%"/></svg>`))
+	line := drawing.shapes[0]
+	if start := placedEnd(line, 0); !near(start, point{4, 2}) {
+		test.Errorf("the inner svg's line starts at %v, want its corner (4,2)", start)
+	}
+	if end := placedEnd(line, 1); !near(end, point{9, 12}) {
+		test.Errorf("a line to (50%%, 100%%) of the inner view box ends at %v, want (9,12)", end)
+	}
+}
+
+// Dashes written in percent are shares of the view box's diagonal over √2, as a stroke's width
+// is: on a box 30 by 40, whose diagonal over √2 is 25√2, "10% 20%" is dashes 2.5√2 and gaps 5√2.
+func TestDashesInPercentAreSharesOfTheViewBox(test *testing.T) {
+	drawing := mustRead(test, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 40">`+
+		`<path d="M0 0 H30" stroke="#000" stroke-dasharray="10%, 20%"/></svg>`)
+	got, side := drawing.shapes[0].dashes, 25*math.Sqrt2
+	if len(got) != 2 || math.Abs(got[0]-0.1*side) > 1e-9 || math.Abs(got[1]-0.2*side) > 1e-9 {
+		test.Errorf("dashes of 10%% and 20%% read as %v, want [%.3f %.3f]", got, 0.1*side, 0.2*side)
 	}
 }

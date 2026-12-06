@@ -4,6 +4,14 @@
 import "github.com/akrck02/go-renderer/opengl"
 ```
 
+Package opengl draws with OpenGL 4.1 on the desktop. Window runs a
+window.Application in a GLFW window (its loop is windowloop's) and draws
+its immediate-mode shapes with Renderer, the immediate.Renderer contract.
+SceneRenderer draws a whole scene.Scene as internal/sceneplan plans it: shadows,
+sky, water, instances and the overlay. FlatRenderer paints only a draw2d.List,
+for a window that is just an interface. The overlay's layout is plain Go,
+in the overlay package.
+
 ### Functions
 
 | Function | |
@@ -46,18 +54,15 @@ type Area struct{ X, Y, Width, Height int }
 
 ### FlatRenderer
 
-FlatRenderer draws a 2D draw list on a plain background, with no scene, sky or camera: the window of an application that is only an interface. It uses the overlay's atlas and shaders, so a whole frame is one clear and one draw call. Create and use it on the thread that owns the OpenGL context.
+FlatRenderer draws a 2D draw list on a plain background, with no scene, sky or camera: the window of an application that is only an interface. It is gles' renderer, which browsers and phones use, drawn through OpenGL 4.1, so a whole frame is one clear and one draw call on every platform. Create and use it on the thread that owns the OpenGL context.
 
 ```go
-type FlatRenderer struct {
-	// Has unexported fields.
-}
+type FlatRenderer = gles.FlatRenderer
 ```
 
 | Function or method | |
 |---|---|
 | `func NewFlatRenderer(fonts overlay.Fonts) (*FlatRenderer, error)` | NewFlatRenderer prepares the atlas and shaders; text is drawn in fonts (overlay.Fonts{} for the default ones). |
-| `func (renderer *FlatRenderer) Draw(list *draw2d.List, background draw2d.Color, width, height int, scale float32)` | Draw clears the framebuffer (width × height pixels) to the background colour and paints the list. |
 
 ### FrameStatistics
 
@@ -118,7 +123,7 @@ type SceneRenderer struct {
 | `func (renderer *SceneRenderer) Draw(world *scene.Scene, camera camera.Lens, width, height int, seconds float64)` | Draw renders the scene from the camera into the current framebuffer of the given size, then its overlay on top. |
 | `func (renderer *SceneRenderer) DrawIn(world *scene.Scene, camera camera.Lens, area Area, seconds float64)` | DrawIn renders the scene from the camera into an area of the current framebuffer, clearing only that area, and without the scene's overlay: several scenes can share a frame (a preview of a console's two screens), and an overlay over all of them is drawn once after (DrawOverlay). |
 | `func (renderer *SceneRenderer) DrawOver(world *scene.Scene, camera camera.Lens, area Area, seconds float64)` | DrawOver renders the scene from the camera into an area over what the framebuffer holds there: it clears only the depth and draws no sky, so the scene floats over the one behind it (a radar in a corner of a game's view). |
-| `func (renderer *SceneRenderer) DrawOverlay(world *scene.Scene, width, height int)` | DrawOverlay draws a scene's overlay (its labels, notices and drawing) over the whole framebuffer, with the camera of the last DrawIn. |
+| `func (renderer *SceneRenderer) DrawOverlay(world *scene.Scene, width, height int)` | DrawOverlay draws a scene's overlay (its labels, notices and drawing) over the whole of the current framebuffer, with the camera of the last DrawIn. |
 
 ### ShadowSettings
 

@@ -7,8 +7,9 @@ import (
 	"github.com/akrck02/go-renderer/input"
 )
 
-// Walk is a first-person controller that stays on the ground: WASD or arrows move, the mouse
-// looks around (while a button is held, or always when the cursor is locked), shift runs.
+// Walk is a first-person controller that stays on the ground: WASD or the up and down arrows move,
+// the left and right arrows turn, the mouse looks around (while the left or right button is held,
+// or always when the cursor is locked), shift runs.
 type Walk struct {
 	X, Z          float32
 	Yaw           float64 // radians; 0 looks towards -Z
@@ -22,6 +23,10 @@ type Walk struct {
 	VerticalScale float32                 // 0 = 1
 }
 
+// walkPitchLimitRadians is how far the walker looks up or down: a little short of straight, where
+// the view's up would turn over.
+const walkPitchLimitRadians = 1.3
+
 // NewWalk returns a walker at (x, z) with defaults for the given eye height and walking speed.
 func NewWalk(x, z, eyeHeight, speed float32) *Walk {
 	return &Walk{X: x, Z: z, EyeHeight: eyeHeight, Speed: speed, RunFactor: 4, LookSpeed: 0.004}
@@ -33,9 +38,10 @@ func (walk *Walk) Update(state *input.State, seconds float64, camera *Lens) {
 		walk.look(state)
 		walk.turnWithArrows(state, seconds)
 		walk.move(state, seconds)
-		stickX, stickY := state.Stick()
+		stickX, stickY := finiteStick(state.Stick())
 		walk.Steer(float32(stickY), float32(stickX), seconds) // the stick walks, as on a phone's screen
 	}
+	walk.Yaw = wrapAngle(walk.Yaw)
 	eye := graphics.Vector{walk.X, walk.groundUnderFeet() + walk.EyeHeight, walk.Z, 1}
 	camera.Position = eye
 	camera.Target = eye.Add(walk.viewDirection())
@@ -50,21 +56,14 @@ func (walk *Walk) look(state *input.State) {
 	if !isLooking(state) {
 		return
 	}
-	walk.Yaw += state.CursorDeltaX * walk.LookSpeed
-	walk.Pitch = clamp(walk.Pitch-state.CursorDeltaY*walk.LookSpeed, -1.3, 1.3)
+	walk.Turn(finitePointer(state.CursorDeltaX, state.CursorDeltaY))
 }
 
 func (walk *Walk) turnWithArrows(state *input.State, seconds float64) {
-	turnStep := 1.6 * seconds
-	if state.Down(input.KeyLeft) {
-		walk.Yaw -= turnStep
-	}
-	if state.Down(input.KeyRight) {
-		walk.Yaw += turnStep
-	}
+	walk.Yaw += keyAxis(state, input.KeyLeft, input.KeyRight) * arrowTurnRadiansPerSecond * seconds
 }
 
-// movementIntent returns -1, 0 or 1 for forward and sideways movement from the held keys.
+// movementIntent is the forward and sideways movement the held keys ask for, -1, 0 or 1 each.
 func movementIntent(state *input.State) (forward, sideways float32) {
 	if state.Down(input.KeyW) || state.Down(input.KeyUp) {
 		forward++
@@ -72,13 +71,7 @@ func movementIntent(state *input.State) (forward, sideways float32) {
 	if state.Down(input.KeyS) || state.Down(input.KeyDown) {
 		forward--
 	}
-	if state.Down(input.KeyD) {
-		sideways++
-	}
-	if state.Down(input.KeyA) {
-		sideways--
-	}
-	return forward, sideways
+	return forward, float32(keyAxis(state, input.KeyA, input.KeyD))
 }
 
 func (walk *Walk) move(state *input.State, seconds float64) {
@@ -105,11 +98,16 @@ func (walk *Walk) Steer(forward, sideways float32, seconds float64) {
 // Turn looks around by a finger's movement, in layout pixels: right turns right, down looks down.
 func (walk *Walk) Turn(deltaX, deltaY float64) {
 	walk.Yaw += deltaX * walk.LookSpeed
-	walk.Pitch = clamp(walk.Pitch-deltaY*walk.LookSpeed, -1.3, 1.3)
+	walk.Pitch = clamp(walk.Pitch-deltaY*walk.LookSpeed, -walkPitchLimitRadians, walkPitchLimitRadians)
 }
 
-// step moves by a distance along forward and sideways amounts, unless the way is blocked.
+// step moves by a distance along forward and sideways amounts, unless the way is blocked. Amounts
+// longer than one together, keys held or a stick pushed into a corner, are shortened to one, so
+// walking diagonally is no faster than straight ahead.
 func (walk *Walk) step(forward, sideways, distance float32) {
+	if length := float32(math.Hypot(float64(forward), float64(sideways))); length > 1 {
+		forward, sideways = forward/length, sideways/length
+	}
 	sineYaw, cosineYaw := float32(math.Sin(walk.Yaw)), float32(math.Cos(walk.Yaw))
 	nextX := walk.X + (sineYaw*forward+cosineYaw*sideways)*distance
 	nextZ := walk.Z + (-cosineYaw*forward+sineYaw*sideways)*distance
@@ -119,16 +117,15 @@ func (walk *Walk) step(forward, sideways, distance float32) {
 }
 
 // groundUnderFeet samples a small footprint so the eye never dips below a slope between samples.
+// Where no sample finds ground, the walker stands at height 0; ground below zero (a valley, a
+// scene placed lower) is stood on like any other.
 func (walk *Walk) groundUnderFeet() float32 {
-	if walk.Ground == nil {
-		return 0
-	}
-	scale := scaleOrOne(walk.VerticalScale)
 	radius := walk.EyeHeight * 0.8
-	highest := float32(0)
+	highest, foundAny := float32(0), false
 	for _, offset := range [][2]float32{{0, 0}, {radius, 0}, {-radius, 0}, {0, radius}, {0, -radius}} {
-		if height, found := walk.Ground(walk.X+offset[0], walk.Z+offset[1]); found && height*scale > highest {
-			highest = height * scale
+		height, found := walk.Ground.scaledHeight(walk.X+offset[0], walk.Z+offset[1], walk.VerticalScale)
+		if found && (!foundAny || height > highest) {
+			highest, foundAny = height, true
 		}
 	}
 	return highest

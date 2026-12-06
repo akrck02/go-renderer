@@ -7,16 +7,16 @@ import "math"
 
 func cobbles(u, v float64) float64 {
 	cell := nearestCells(u, v, 5, 5, 0.7, false, 1)
-	joint := easedStep(0.03, 0.12, cell.second-cell.nearest)
+	joint := smoothStep(0.03, 0.12, cell.second-cell.nearest)
 	return mix(0.55, 0.8+0.2*cell.tone, joint) * (1 - 0.1*cell.nearest)
 }
 
 func masonry(u, v float64) float64 {
 	const courses, blocksPerCourse = 4, 2
 	course := math.Floor(v * courses)
-	along := u*blocksPerCourse + 0.5*math.Mod(course, 2)
+	along := u*blocksPerCourse + 0.5*float64(int(course)%2)
 	block := hashOf(wrap(int(math.Floor(along)), blocksPerCourse), wrap(int(course), courses), 2)
-	joint := edgeFade(math.Mod(v*courses, 1), 0.06) * edgeFade(math.Mod(along, 1), 0.03)
+	joint := edgeFade(fractionOf(v*courses), 0.06) * edgeFade(fractionOf(along), 0.03)
 	return mix(0.6, 0.82+0.15*block+0.05*periodicNoise(u, v, 16, 16, 3), joint)
 }
 
@@ -27,16 +27,16 @@ func plaster(u, v float64) float64 {
 func shingles(u, v float64) float64 {
 	const rows, perRow = 6, 4
 	row := math.Floor(v * rows)
-	along := u*perRow + 0.5*math.Mod(row, 2)
+	along := u*perRow + 0.5*float64(int(row)%2)
 	tone := 0.82 + 0.18*hashOf(wrap(int(math.Floor(along)), perRow), wrap(int(row), rows), 6)
-	overlap := 0.72 + 0.28*math.Mod(v*rows, 1)
-	return tone * overlap * mix(0.7, 1, edgeFade(math.Mod(along, 1), 0.05))
+	overlap := 0.72 + 0.28*fractionOf(v*rows)
+	return tone * overlap * mix(0.7, 1, edgeFade(fractionOf(along), 0.05))
 }
 
 func planks(u, v float64) float64 {
 	const boards = 4
 	board := math.Floor(v * boards)
-	gap := edgeFade(math.Mod(v*boards, 1), 0.05)
+	gap := edgeFade(fractionOf(v*boards), 0.05)
 	grain := 0.92 + 0.08*periodicNoise(u, v, 2, 32, 7)
 	return mix(0.6, (0.82+0.16*hashOf(wrap(int(board), boards), 0, 8))*grain, gap)
 }
@@ -47,7 +47,7 @@ func grass(u, v float64) float64 {
 
 func panels(u, v float64) float64 {
 	const perSide = 2
-	insideU, insideV := math.Mod(u*perSide, 1), math.Mod(v*perSide, 1)
+	insideU, insideV := fractionOf(u*perSide), fractionOf(v*perSide)
 	seam := edgeFade(insideU, 0.02) * edgeFade(insideV, 0.02)
 	bevel := 1 - 0.08*(1-edgeFade(insideU, 0.08)*edgeFade(insideV, 0.08))
 	rivet := 1.0
@@ -62,19 +62,19 @@ func panels(u, v float64) float64 {
 func grid(u, v float64) float64 {
 	const lines = 4
 	near := min(lineDistance(u, lines), lineDistance(v, lines))
-	return mix(0.55, 0.95, easedStep(0.012, 0.02, near))
+	return mix(0.55, 0.95, smoothStep(0.012, 0.02, near))
 }
 
 func stripes(u, v float64) float64 {
 	const stripesAcross = 4
-	along := math.Mod((u+v)*stripesAcross, 1)
-	return mix(0.55, 0.95, easedStep(0.45, 0.5, along)*edgeFade(along, 0.05))
+	along := fractionOf((u + v) * stripesAcross)
+	return mix(0.55, 0.95, smoothStep(0.45, 0.5, along)*edgeFade(along, 0.05))
 }
 
 func carbon(u, v float64) float64 {
 	const bundles = 8
 	column, row := int(u*bundles), int(v*bundles)
-	insideU, insideV := math.Mod(u*bundles, 1), math.Mod(v*bundles, 1)
+	insideU, insideV := fractionOf(u*bundles), fractionOf(v*bundles)
 	across := insideV
 	if (column+row)%4 >= 2 {
 		across = insideU
@@ -84,13 +84,13 @@ func carbon(u, v float64) float64 {
 
 func hexagons(u, v float64) float64 {
 	cell := nearestCells(u, v, 4, 4, 0, true, 12)
-	edge := easedStep(0.02, 0.06, cell.second-cell.nearest)
+	edge := smoothStep(0.02, 0.06, cell.second-cell.nearest)
 	return mix(0.5, 0.85+0.1*cell.tone, edge)
 }
 
 func worn(u, v float64) float64 {
-	blotch := easedStep(0.55, 0.7, periodicNoise(u, v, 4, 4, 13))
-	scratch := easedStep(0.8, 0.9, periodicNoise(u, v, 2, 32, 14))
+	blotch := smoothStep(0.55, 0.7, periodicNoise(u, v, 4, 4, 13))
+	scratch := smoothStep(0.8, 0.9, periodicNoise(u, v, 2, 32, 14))
 	return 0.92 - 0.2*blotch - 0.15*scratch + 0.04*periodicNoise(u, v, 32, 32, 15)
 }
 
@@ -102,7 +102,7 @@ func camouflage(u, v float64) float64 {
 
 func windows(u, v float64) float64 {
 	const perSide = 2
-	insideU, insideV := math.Mod(u*perSide, 1), math.Mod(v*perSide, 1)
+	insideU, insideV := fractionOf(u*perSide), fractionOf(v*perSide)
 	inWindow := math.Abs(insideU-0.5) < 0.3 && math.Abs(insideV-0.5) < 0.35
 	inFrame := math.Abs(insideU-0.5) < 0.34 && math.Abs(insideV-0.5) < 0.39
 	switch {

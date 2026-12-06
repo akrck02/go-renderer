@@ -5,8 +5,6 @@
 package sceneplan
 
 import (
-	"math"
-
 	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
@@ -14,31 +12,34 @@ import (
 
 // Planner plans the frames of one renderer. It remembers what does not change between frames:
 // the boxes of meshes, the grids of instances and the batches the backend keeps for them, the
-// water meshes, the size of the scene.
+// water meshes, the size of the scene. It forgets the meshes and instances frames stop meeting.
 type Planner struct {
 	// WaterGridDivisions is the number of cells per side of the water surface (0 = 256). Fewer
 	// suit GPUs that draw few triangles and no waves, such as the 3DS's.
 	WaterGridDivisions int
 
 	batches          BatchStore
-	meshMeasures     map[*scene.Mesh]*meshMeasure
+	meshBoxes        meshBoxes
 	instancedDetails map[*scene.Instances]*instancedDetail
 	waterPlane       *scene.Node // the water surface's node, made with its mesh on first use
 	waterFloor       *scene.Node // the dark floor under the water, likewise
+	waterPlaneSize   float32     // the Water.Size waterPlane was made for
+	waterFloorSize   float32     // the Water.Size waterFloor was made for
 	verticalScale    float32     // of the frame being planned
 	counters         [passCount]counter
 	measured         *scene.Scene
 	sceneSize        float32 // horizontal size of the measured scene
 	sceneHeight      float32 // vertical span of the measured scene (before vertical scaling)
-	seabedFor        *scene.Scene
-	seabed           SeabedPlan
+	seabed           seabedPlanner
+	framesToSweep    int // frames left before the meshes and instances not met are forgotten
+	// spareSelections are the selections of swept groups, by pass, with their batches' handles:
+	// the store has no way to free a handle, so the next new group takes them over instead
+	spareSelections [passCount][]*instanceSelection
 
 	// reused from frame to frame, so planning makes no garbage: a frame's commands hold until
 	// the next Plan
 	commands   []Command
 	lights     []FrameLight
-	ground     []Command
-	opaque     []Command
 	walkCamera camera.Lens
 	collectOne func(node *scene.Node, transform graphics.Matrix) // made once: a closure made every frame is garbage
 }
@@ -46,7 +47,7 @@ type Planner struct {
 // NewPlanner makes a planner whose instance batches live in batches.
 func NewPlanner(batches BatchStore) *Planner {
 	return &Planner{batches: batches,
-		meshMeasures: map[*scene.Mesh]*meshMeasure{}, instancedDetails: map[*scene.Instances]*instancedDetail{}}
+		meshBoxes: meshBoxes{boxes: map[*scene.Mesh]seenBox{}}, instancedDetails: map[*scene.Instances]*instancedDetail{}}
 }
 
 // Frame is the plan of one frame.
@@ -72,6 +73,7 @@ type ShadowPlan struct {
 // Plan plans a frame of the scene from the camera, for a framebuffer of this size. It also resets
 // the counts that Count adds to.
 func (planner *Planner) Plan(world *scene.Scene, camera camera.Lens, width, height int, shadows ShadowSettings) Frame {
+	planner.forgetWhatFramesNoLongerMeet()
 	planner.verticalScale = world.Environment.EffectiveVerticalScale()
 	planner.counters = [passCount]counter{}
 	frame := Frame{Matrices: ComputeCameraMatrices(camera, width, height), Light: world.Environment.Daylight()}
@@ -80,18 +82,62 @@ func (planner *Planner) Plan(world *scene.Scene, camera camera.Lens, width, heig
 	frame.Commands = planner.collectCommands(world, camera)
 	sortOpaqueBeforeTransparent(frame.Commands)
 	frame.Opaque, frame.Transparent = splitOpaqueAndTransparent(frame.Commands)
-	frame.Seabed = planner.planSeabed(world, frame.Commands)
+	frame.Seabed = planner.seabed.planFor(world, frame.Commands, &planner.meshBoxes)
 	if shadows.Enabled {
 		frame.Shadow = planner.planShadows(world, camera, frame, shadows)
 	}
 	return frame
 }
 
+// framesBetweenSweeps is how often the planner forgets what it no longer meets: a mesh or a group
+// of instances left out of the scene is let go one to two seconds later, at 60 frames a second.
+// Sweeping now and then, not every frame, keeps planning a frame free of the work.
+const framesBetweenSweeps = 60
+
+// forgetWhatFramesNoLongerMeet counts a frame and, every framesBetweenSweeps frames, drops the
+// mesh boxes and instance grids no frame asked for since the last sweep.
+func (planner *Planner) forgetWhatFramesNoLongerMeet() {
+	if planner.framesToSweep > 0 {
+		planner.framesToSweep--
+		return
+	}
+	planner.framesToSweep = framesBetweenSweeps
+	for instances, detail := range planner.instancedDetails {
+		if detail.seen != planner.meshBoxes.generation {
+			planner.keepSpareSelections(detail)
+			delete(planner.instancedDetails, instances)
+		}
+	}
+	planner.meshBoxes.forgetUnseen()
+}
+
+// keepSpareSelections keeps a swept group's selections, with their batches' handles, for the next
+// new group: without them, a group that leaves the view for a while and comes back would make
+// new GPU buffers each time, and the old ones would never be freed.
+func (planner *Planner) keepSpareSelections(detail *instancedDetail) {
+	for which, selection := range detail.selections {
+		selection.forgetBatchMeshes()
+		planner.spareSelections[which] = append(planner.spareSelections[which], selection)
+	}
+}
+
+// newSelection is a selection for a new group in a pass: a spare one when a group was swept.
+func (planner *Planner) newSelection(which Pass) *instanceSelection {
+	spares := planner.spareSelections[which]
+	if len(spares) == 0 {
+		return &instanceSelection{}
+	}
+	selection := spares[len(spares)-1]
+	spares[len(spares)-1] = nil
+	planner.spareSelections[which] = spares[:len(spares)-1]
+	return selection
+}
+
 // planShadows fits the shadow map's region to the camera and the scene.
 func (planner *Planner) planShadows(world *scene.Scene, camera camera.Lens, frame Frame, settings ShadowSettings) ShadowPlan {
 	planner.measureScene(world)
 	verticalScale := world.Environment.EffectiveVerticalScale()
-	extent := settings.extent(camera, planner.sceneSize)
+	extent := shadowExtent(camera, planner.sceneSize)
 	depthRange := extent*2 + planner.sceneHeight*verticalScale*2
 	region := fitShadowRegion(frame.Light.LightDirection, shadowCenter(camera, extent), extent, depthRange, settings.EffectiveResolution())
 	view := frame.View
@@ -106,9 +152,9 @@ func (planner *Planner) measureScene(world *scene.Scene) {
 		return
 	}
 	minimum, maximum := world.Bounds()
-	planner.sceneSize = float32(math.Max(float64(maximum[0]-minimum[0]), float64(maximum[2]-minimum[2])))
+	_, planner.sceneSize = scene.Footprint(minimum, maximum)
 	planner.sceneHeight = maximum[1] - minimum[1]
-	if planner.sceneSize <= 0 || math.IsInf(float64(planner.sceneSize), 0) {
+	if planner.sceneSize == 0 {
 		planner.sceneSize, planner.sceneHeight = 1, 1
 	}
 	planner.measured = world
