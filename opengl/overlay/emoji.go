@@ -137,13 +137,29 @@ func askedAsEmoji(text []rune, index int) bool {
 }
 
 // invisible characters steer how emoji and scripts join (a variation selector asking for the
-// emoji picture, a zero width joiner) and are not drawn themselves.
+// emoji picture, a zero width joiner, the tags that name a region after a black flag) or where a
+// line may break (a soft hyphen), and are not drawn themselves.
 func invisible(character rune) bool {
-	return character >= firstVariationSelector &&
-		(character == zeroWidthJoiner || unicode.Is(unicode.Variation_Selector, character))
+	if character < firstVariationSelector {
+		return character == softHyphen // a line of the overlay never breaks, so it never shows
+	}
+	return character == zeroWidthJoiner || isTag(character) || unicode.Is(unicode.Variation_Selector, character)
 }
 
 // firstVariationSelector is the lowest code point of a variation selector (U+180B, Mongolian's
-// first); the zero width joiner comes after it. Every character before it is visible, and is told
-// without searching Unicode's tables.
+// first); the zero width joiner comes after it. Every character before it but the soft hyphen is
+// visible, and is told without searching Unicode's tables.
 const firstVariationSelector = 0x180B
+
+// softHyphen marks where a word may be broken with a hyphen; it shows only at such a break.
+const softHyphen = 0x00AD
+
+// The tag characters, which follow a black flag to name a region (England's flag is the black
+// flag, then g, b, e, n, g as tags, then the cancel tag). They never show on their own.
+const (
+	firstTag = 0xE0020
+	lastTag  = 0xE007F
+)
+
+// isTag tells a tag character.
+func isTag(character rune) bool { return character >= firstTag && character <= lastTag }

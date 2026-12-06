@@ -85,7 +85,10 @@ The overlay is the last pass of the OpenGL scene renderer, after the scene, the 
    icons (the Lucide icon font) and the rounded corners of the pills (a disc, a ring and a soft
    shadow of each size). A glyph is drawn into it the first time it is needed, at the exact pixel
    size it is shown at, so text stays crisp; ASCII, Latin-1 and a few signs (`→ … € •`) are drawn
-   as soon as a size is first used. Colours (pictures and emoji) live in a second atlas.
+   as soon as a size is first used. Text larger than 256 pixels is drawn at 256 and stretched, a
+   little softer at its edges, as a large corner is: a glyph a million pixels tall would fill
+   gigabytes. Text of size 0, below it or not a number draws and measures nothing. Colours
+   (pictures and emoji) live in a second atlas.
 3. **Drawing**: the atlases are uploaded when they changed, and every rectangle becomes two
    triangles, in screen pixels, with alpha blending and no depth test. It is one draw call, cut in
    two at each frosted backdrop and each 2D light (below). Pills of any width are built from the
@@ -131,9 +134,10 @@ the font's `CBDT` table, found through `CBLC` and `cmap`, which `colour.go` read
 not). An emoji becomes a picture in the picture atlas, scaled once to each size it is drawn at, and
 is drawn with the text, faded as the text is, in a label as in a draw list. An emoji by default (a face, a
 pictograph, transport) is drawn as a picture before any outline of it; another character is when
-it is followed by `U+FE0F` (❤️) or when no font has an outline of it. The variation selectors and
-the zero width joiner are not drawn; sequences joined by it (a family, a skin tone) show as their
-parts, as the font's ligatures are not read. Only files named as fonts (`.ttf`, `.otf`, `.ttc`,
+it is followed by `U+FE0F` (❤️) or when no font has an outline of it. The variation selectors,
+the zero width joiner, the soft hyphen (a line never breaks, so it never shows) and the tag
+characters are not drawn; sequences joined by them (a family, a skin tone, England's flag after the
+black flag) show as their parts, as the font's ligatures are not read. Only files named as fonts (`.ttf`, `.otf`, `.ttc`,
 `.otc`) are read, and they are tried in turn, the one for flags alone last.
 
 Some systems draw their emoji from vector outlines (COLRv1), which are not read here. Android 13 and

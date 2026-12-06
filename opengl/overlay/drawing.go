@@ -341,10 +341,49 @@ func (painter *Painter) paintShadow(command *draw2d.Command, scale float32) {
 }
 
 func (painter *Painter) paintText(command *draw2d.Command, scale float32) {
+	size, stretch := textSize(command.Size, scale)
+	if size == 0 {
+		return
+	}
 	face := faceForWeight(command.Weight)
-	size := max(pixels(command.Size, scale), 1)
-	painter.atlas.prebuild(painter.fonts, face, size)
-	painter.paintLine(painter.runesOf(command.Text), face, size, command.Area.X*scale, pixels(command.Baseline, scale), colourOf(command.Fill))
+	if stretch == 1 { // stretched text is a headline of a few letters: drawn as they come
+		painter.atlas.prebuild(painter.fonts, face, size)
+	}
+	first, pen, baseline := len(painter.quads), command.Area.X*scale, pixels(command.Baseline, scale)
+	painter.paintLine(painter.runesOf(command.Text), face, size, pen, baseline, colourOf(command.Fill))
+	painter.stretchQuads(first, pen, float32(baseline), stretch)
+}
+
+// largestGlyphSize is the largest size, in pixels, glyphs are drawn at into the atlas: larger
+// text is drawn at it and stretched, a little softer at its edges, as a corner rounder than
+// largestDiscRadius is. A glyph of a size no one sets otherwise fills gigabytes (a million pixels
+// tall) or a device's whole atlas; one this size fits even the 3DS's, 1024 pixels a side.
+const largestGlyphSize = 256
+
+// textSize is the size in whole pixels a text of size, at a scale, is drawn at, and how much it is
+// stretched from there (1 up to largestGlyphSize). A size of 0 or less, or not a number, is 0:
+// such a text draws and measures nothing. Any size above 0 draws at least a pixel.
+func textSize(size, scale float32) (int, float32) {
+	wanted := float64(size) * float64(scale)
+	if !(wanted > 0) || math.IsInf(wanted, 0) {
+		return 0, 0
+	}
+	if wanted <= largestGlyphSize {
+		return max(int(math.Round(wanted)), 1), 1
+	}
+	return largestGlyphSize, float32(wanted / largestGlyphSize)
+}
+
+// stretchQuads stretches the quads from first onwards by a factor, away from a point on screen.
+func (painter *Painter) stretchQuads(first int, x, y, stretch float32) {
+	if stretch == 1 {
+		return
+	}
+	for index := first; index < len(painter.quads); index++ {
+		screen := &painter.quads[index].Screen
+		screen[0], screen[2] = x+(screen[0]-x)*stretch, x+(screen[2]-x)*stretch
+		screen[1], screen[3] = y+(screen[1]-y)*stretch, y+(screen[3]-y)*stretch
+	}
 }
 
 // paintLine draws a line of text from pen on the baseline: its glyphs in colour, its emoji in their
@@ -408,10 +447,15 @@ func (painter *Painter) paintIcon(command *draw2d.Command, scale float32) {
 	if character == 0 {
 		return
 	}
-	size := max(pixels(command.Size, scale), 1)
+	size, stretch := textSize(command.Size, scale)
+	if size == 0 {
+		return
+	}
 	left, top := pixels(command.Area.X, scale), pixels(command.Area.Y, scale)
+	first := len(painter.quads)
 	// Lucide glyphs fill the em square above the baseline: the dot sits at its bottom-left
 	painter.paintGlyph(iconFace, size, character, left, top+size, colourOf(command.Fill))
+	painter.stretchQuads(first, float32(left), float32(top), stretch)
 }
 
 // clipQuads cuts the quads from first onwards to a rectangle of the screen, moving their atlas
@@ -508,14 +552,15 @@ func (measurer *Measurer) MeasureText(text string, size float32, weight draw2d.W
 	if scale <= 0 {
 		scale = 1
 	}
-	face, pixelSize := faceForWeight(weight), max(pixels(size, scale), 1)
-	fontFace := measurer.fonts.face(face, pixelSize)
-	if fontFace == nil {
+	pixelSize, stretch := textSize(size, scale)
+	face := faceForWeight(weight)
+	if pixelSize == 0 || measurer.fonts.face(face, pixelSize) == nil {
 		return draw2d.TextMetrics{}
 	}
 	width := measurer.fonts.lineWidth([]rune(text), face, pixelSize)
 	metrics := measurer.fonts.metrics(face, pixelSize)
-	return draw2d.TextMetrics{Width: width / scale, Ascent: metrics.ascent / scale, Descent: metrics.descent / scale}
+	stretch /= scale // measured at the size drawn, given in layout pixels at the size asked
+	return draw2d.TextMetrics{Width: width * stretch, Ascent: metrics.ascent * stretch, Descent: metrics.descent * stretch}
 }
 
 // HasIcon tells whether Lucide has an icon of this name.

@@ -121,7 +121,8 @@ func TestFittingALongTextAllocatesOnlyItsCopy(test *testing.T) {
 }
 
 // isMark and invisible skip Unicode's tables below a first code point; no mark, variation selector
-// or joiner may lie below it, or it would be drawn as a letter of its own.
+// or joiner may lie below it, or it would be drawn as a letter of its own (invisible checks the
+// soft hyphen, the one character there that draws nothing, by itself).
 func TestNoMarkOrInvisibleCharacterLiesBeforeTheFastPaths(test *testing.T) {
 	for character := rune(0); character < firstCombiningMark; character++ {
 		if unicode.In(character, unicode.Mn, unicode.Me) {
@@ -129,7 +130,7 @@ func TestNoMarkOrInvisibleCharacterLiesBeforeTheFastPaths(test *testing.T) {
 		}
 	}
 	for character := rune(0); character < firstVariationSelector; character++ {
-		if character == zeroWidthJoiner || unicode.Is(unicode.Variation_Selector, character) {
+		if character != softHyphen && (character == zeroWidthJoiner || unicode.Is(unicode.Variation_Selector, character)) {
 			test.Fatalf("U+%04X draws nothing, before firstVariationSelector", character)
 		}
 	}
