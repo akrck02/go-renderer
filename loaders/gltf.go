@@ -20,17 +20,17 @@ import (
 
 // Subset of the glTF 2.0 document used by LoadScene. Field names follow the specification.
 type gltfDocument struct {
-	Scene       int                        `json:"scene"`
-	Scenes      []gltfSceneDefinition      `json:"scenes"`
-	Nodes       []gltfNodeDefinition       `json:"nodes"`
-	Meshes      []gltfMeshDefinition       `json:"meshes"`
-	Materials   []gltfMaterialDefinition   `json:"materials"`
-	Accessors   []gltfAccessorDefinition   `json:"accessors"`
-	BufferViews []gltfBufferViewDefinition `json:"bufferViews"`
-	Buffers     []gltfBufferDefinition     `json:"buffers"`
-	Textures    []gltfTextureDefinition    `json:"textures"`
-	Images      []gltfImageDefinition      `json:"images"`
-	Samplers    []gltfSamplerDefinition    `json:"samplers"`
+	Scene       int                                    `json:"scene"`
+	Scenes      presizedList[gltfSceneDefinition]      `json:"scenes"`
+	Nodes       presizedList[gltfNodeDefinition]       `json:"nodes"`
+	Meshes      presizedList[gltfMeshDefinition]       `json:"meshes"`
+	Materials   presizedList[gltfMaterialDefinition]   `json:"materials"`
+	Accessors   presizedList[gltfAccessorDefinition]   `json:"accessors"`
+	BufferViews presizedList[gltfBufferViewDefinition] `json:"bufferViews"`
+	Buffers     presizedList[gltfBufferDefinition]     `json:"buffers"`
+	Textures    presizedList[gltfTextureDefinition]    `json:"textures"`
+	Images      presizedList[gltfImageDefinition]      `json:"images"`
+	Samplers    presizedList[gltfSamplerDefinition]    `json:"samplers"`
 	// ExtensionsRequired are the extensions a loader must read to load the file at all;
 	// ExtensionsUsed are all those the file uses.
 	ExtensionsRequired []string `json:"extensionsRequired"`
@@ -468,9 +468,12 @@ func (file *gltfFile) buildScene() (*scene.Scene, error) {
 	}
 	file.attachDetailLevels(meshes)
 	rootNodes, sceneExtras, holdsEveryNode := file.rootNodesAndExtras()
+	if err := file.memory.reserve(int64(len(file.document.Nodes)), bytesPerNode, "the nodes"); err != nil {
+		return nil, err
+	}
 	built := make([]bool, len(file.document.Nodes))
 	for _, nodeNumber := range rootNodes {
-		node, err := file.buildNode(nodeNumber, built, meshes)
+		node, err := file.buildNode(nodeNumber, 1, built, meshes)
 		if err != nil {
 			return nil, err
 		}
@@ -713,12 +716,20 @@ func expandRGBToRGBA(rgb []float32) []float32 {
 	return rgba
 }
 
-// buildNode builds a node and its children, marking each in built. glTF's nodes form trees, so a
-// node met a second time has two parents, or is its own ancestor: both are invalid, and building
-// either would copy it once per listing, or forever.
-func (file *gltfFile) buildNode(nodeNumber int, built []bool, meshes [][]*scene.Mesh) (*scene.Node, error) {
+// largestNodeDepth is how deep a file's tree of nodes may be: a skeleton is a few dozen joints
+// deep, and every walk of the scene, here and in the renderer, recurses once a level, so 200,000
+// levels took 128 MB of stack from a 4 MB file.
+const largestNodeDepth = 1024
+
+// buildNode builds a node, depth levels down its tree, and its children, marking each in built.
+// glTF's nodes form trees, so a node met a second time has two parents, or is its own ancestor:
+// both are invalid, and building either would copy it once per listing, or forever.
+func (file *gltfFile) buildNode(nodeNumber, depth int, built []bool, meshes [][]*scene.Mesh) (*scene.Node, error) {
 	if nodeNumber < 0 || nodeNumber >= len(file.document.Nodes) {
 		return nil, failure.Wrap(InvalidGLTF, "node "+strconv.Itoa(nodeNumber)+" does not exist", nil)
+	}
+	if depth > largestNodeDepth {
+		return nil, failure.Wrap(NodesTooDeep, "node "+strconv.Itoa(nodeNumber)+" is more than "+strconv.Itoa(largestNodeDepth)+" levels down", nil)
 	}
 	if built[nodeNumber] {
 		return nil, failure.Wrap(InvalidGLTF, "node "+strconv.Itoa(nodeNumber)+" is listed twice in the tree", nil)
@@ -734,7 +745,7 @@ func (file *gltfFile) buildNode(nodeNumber int, built []bool, meshes [][]*scene.
 		attachPrimitives(node, meshes[*definition.Mesh], instances, isGround(definition.Extras))
 	}
 	for _, childNumber := range definition.Children {
-		child, err := file.buildNode(childNumber, built, meshes)
+		child, err := file.buildNode(childNumber, depth+1, built, meshes)
 		if err != nil {
 			return nil, err
 		}

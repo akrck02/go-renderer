@@ -128,8 +128,9 @@ the folder first, or name a file in one you can write to.
 The file asks for more memory than its size makes sense of: what the loader builds from it may
 take 64 bytes for each byte of the file and its buffers, and at least 256 MiB. The message names
 what asked for too much: `the instances of a node`, `accessor 3`, `a copy of accessor 3`,
-`transformed UVs of accessor 3` or `the pixels of texture picture in buffer view 2` (a picture
-counts 4 bytes for each pixel its header declares, before it is decoded). A real model never
+`transformed UVs of accessor 3`, `the pixels of texture picture in buffer view 2` (a picture
+counts 4 bytes for each pixel its header declares, before it is decoded) or `the nodes` (each
+node counts what the loader keeps for it, about 300 bytes, though `{},` writes one in three bytes). A real model never
 grows that much; a broken export or a hostile file (a kilobyte declaring millions of instances of
 zeros) does. Export the file again; if it is real and still refused, open an issue with it.
 
@@ -192,6 +193,9 @@ The visor prints these after `cannot load scene:`, and exits with code 2.
   opened: a wrong path, or a `.gltf` moved without its `.bin`. Check the path the message gives.
 - **`loaders.not-a-file`:** the path names a folder, a device (`/dev/zero`), a pipe or a socket,
   not a file. A device or a pipe could be read forever, so the loader does not open it.
+- **`loaders.nodes-too-deep`:** the file's nodes are nested more than 1,024 levels deep, each
+  the child of the one before. A skeleton is a few dozen joints deep; a deeper tree is a broken
+  export, or a file made to take the program's memory. Export it again with fewer levels.
 - **`loaders.file-too-large`:** a file is over 2 GiB, more than the loader reads whole. No real
   scene is that big; check that the path names the file you meant.
 - **`loaders.invalid-gltf`:** the file is not glTF 2.0, or breaks one of its rules (a chunk cut

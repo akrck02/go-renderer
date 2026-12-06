@@ -5,8 +5,10 @@ import (
 	"math"
 	"slices"
 	"strconv"
+	"unsafe"
 
 	"github.com/akrck02/go-renderer/failure"
+	"github.com/akrck02/go-renderer/scene"
 )
 
 // A file declares how much the loader makes: an accessor's count, an accessor of zeros that
@@ -25,6 +27,10 @@ const (
 	bytesPerIndex        = 4
 	// bytesPerInstance is an instance's transform (16 floats) and colour (4 floats).
 	bytesPerInstance = (16 + 4) * bytesPerFloat
+	// bytesPerNode is a node: its definition as read from the file and the scene's node made of it.
+	// A node may be written in three bytes ({},), so nodes alone could take a hundred times their
+	// file.
+	bytesPerNode = int64(unsafe.Sizeof(gltfNodeDefinition{}) + unsafe.Sizeof(scene.Node{}))
 	// bytesPerPixel is a decoded picture's pixel, kept as straight RGBA, a byte for each channel.
 	bytesPerPixel = 4
 )

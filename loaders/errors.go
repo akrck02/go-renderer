@@ -10,6 +10,8 @@ var (
 	// NotAFile is a scene, buffer or image path that names no regular file: a device such as
 	// /dev/zero, which never ends, a pipe or a folder.
 	NotAFile = failure.Define("loaders.not-a-file", "a path of the scene names a device, a pipe or a folder, not a file")
+	// NodesTooDeep is a file whose tree of nodes is more levels deep than the loader builds.
+	NodesTooDeep = failure.Define("loaders.nodes-too-deep", "the file's nodes are nested deeper than the loader builds")
 	// FileTooLarge is a scene, buffer or image file larger than the loader reads: 2 GiB less a byte,
 	// the longest a 32-bit program holds.
 	FileTooLarge = failure.Define("loaders.file-too-large", "a file of the scene is larger than the loader reads")
