@@ -70,7 +70,10 @@ with `input.State.RequestFrame` (a caret's next blink), or when another goroutin
 `opengl.Wake` (or `windowloop.Wake`). A frame asked for soon, from `Update` or
 `Draw`, is the next of an animation and is owed the time that passed, so the animation keeps its
 clock's pace; a frame that answers input after a wait, or one asked for a wait ahead (a caret's
-blink, 100 ms or more), runs one step: nothing moved meanwhile.
+blink, 100 ms or more), runs one step: nothing moved meanwhile. The loop cannot tell a slow
+animation from a wait by how often it asks (a caret blinks every half second, a log is read
+every quarter), so an animation slower than ten frames a second asks for its frames sooner, or
+moves by `input.State.Time` rather than by counting steps.
 A frame with input is followed by one more, so hover looks
 catch up with a layout that just changed. Idle, it uses no processor while no
 pad is connected; with one, it looks at the pad about 60 times a second, since GLFW raises no

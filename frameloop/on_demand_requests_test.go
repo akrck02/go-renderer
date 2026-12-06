@@ -166,3 +166,26 @@ func TestAFrameAskedForLaterIsNotOwedTheWait(test *testing.T) {
 		test.Errorf("the blink %v later ran %d steps, want 1", caretBlink, updates)
 	}
 }
+
+// A wait asked for again and again (a caret blinks every half second as long as its field has
+// the focus) is still a wait: every blink runs one step. Repeating cannot tell a slow animation
+// from it, so the window's docs send slow animations to ask sooner instead.
+func TestAWaitAskedForAgainAndAgainRunsOneStepEachTime(test *testing.T) {
+	const blinks = 5
+	updates := 0
+	app := onDemandApplication(&updates)
+	app.Update = func(app *window.Application, _ float64) error {
+		updates++
+		app.Input.RequestFrame(caretBlink)
+		return nil
+	}
+	clock := NewClock(1.0 / 60)
+	onDemandFrame(test, clock, app, 0)
+	for blink := range blinks {
+		updates = 0
+		onDemandFrame(test, clock, app, caretBlink)
+		if updates != 1 {
+			test.Errorf("blink %d ran %d steps, want 1", blink, updates)
+		}
+	}
+}

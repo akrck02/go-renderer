@@ -119,7 +119,10 @@ type Options struct {
 	// program sleeps in between, which an interface that is mostly still needs for the battery.
 	// A frame the program asked for soon (from Update or Draw: the next of an animation) runs
 	// the steps its time holds, so the animation keeps its pace; a frame that answers input, or
-	// one asked for a wait ahead (a caret's blink), runs one step. Needs Application.Input.
+	// one asked for a wait ahead (a caret's blink, 100 ms or more), runs one step, however often
+	// it repeats: a caret blinks every half second too. An animation slower than ten frames a
+	// second asks for its frames sooner and draws the same picture until it moves, or moves by
+	// the time (Input.Time), not by the steps. Needs Application.Input.
 	DrawOnDemand bool
 	// FlatOnly asks for a window with no depth or stencil buffer: a program that only draws flat
 	// shapes (an interface, see opengl.FlatRenderer) saves a buffer the size of the window, about
