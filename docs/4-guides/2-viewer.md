@@ -50,7 +50,7 @@ camera for that step. `camera.RayThrough` is the ray behind both, for any camera
 
 ```go
 viewer.Edit(world, options, "Editor", func(world *scene.Scene, state *input.State, step float64, view viewer.View) {
-	if point, onGround := view.PointOnGround(state.CursorX, state.CursorY); onGround && state.ButtonReleased(input.MouseLeft) {
+	if point, onGround := view.PointOnGround(state.CursorX, state.CursorY); onGround && state.Clicked(input.MouseLeft) {
 		placeSomething(world, point)
 	}
 })

@@ -26,6 +26,12 @@ const (
 
 MultiClickInterval is the longest pause between the presses of a double click, or of a key pressed twice (PressedTwice), and MultiClickDistancePixels how far, in window coordinates, the pointer may move between a double click's presses.
 
+```go
+const ClickDistancePixels = 4.0
+```
+
+ClickDistancePixels is how far, in window coordinates, the pointer may wander between a button's press and its release for the release to be a click (Clicked): a hand, and more so a finger, never holds perfectly still, and anything farther is a drag.
+
 ### Clipboard
 
 Clipboard is the system clipboard, given by the backend.
@@ -301,6 +307,7 @@ type State struct {
 | `func (state *State) ButtonReleased(button MouseButton) bool` | ButtonReleased reports whether a mouse button went up during this step. |
 | `func (state *State) ClaimKeyboard()` | ClaimKeyboard marks the keyboard as used by an interface during this step (a text field has the focus). |
 | `func (state *State) ClaimMouse()` | ClaimMouse marks the mouse as used by an interface during this step (the pointer is over a panel, or dragging a slider): cameras and shortcuts should leave it alone. |
+| `func (state *State) Clicked(button MouseButton) bool` | Clicked reports whether a mouse button was clicked during this step: let go with the pointer still within ClickDistancePixels of where it went down. |
 | `func (state *State) Clicks(button MouseButton) int` | Clicks says which click a press during this step was: 1 for a single click, 2 for the second press of a double click, 3 for a triple click; 0 when the button was not pressed. |
 | `func (state *State) ClipboardText() string` | ClipboardText returns the text on the system clipboard, or "" without one. |
 | `func (state *State) CursorLocked() bool` | CursorLocked reports whether the application asked for a captured cursor. |

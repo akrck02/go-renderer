@@ -133,19 +133,28 @@ const (
 	MultiClickDistancePixels = 4.0
 )
 
+// ClickDistancePixels is how far, in window coordinates, the pointer may wander between a
+// button's press and its release for the release to be a click (Clicked): a hand, and more so a
+// finger, never holds perfectly still, and anything farther is a drag.
+const ClickDistancePixels = 4.0
+
 // State is the input state for the current frame.
 type State struct {
 	// keys, mouse buttons and a game pad's buttons (pad.go): which are held, and what happened to
 	// each during this step
-	keysHeld         [keyCount]bool
-	keysNow          [keyCount]stepEvents
-	buttonsHeld      [mouseButtonCount]bool
-	buttonsNow       [mouseButtonCount]stepEvents
-	padHeld          [padButtonCount]bool
-	padNow           [padButtonCount]stepEvents
-	lastKeyPress     keyPressRecord        // the key press before, for PressedTwice
-	clicks           [mouseButtonCount]int // clicks of the last press this step: 1, 2 (double), 3…
-	lastPress        pressRecord
+	keysHeld     [keyCount]bool
+	keysNow      [keyCount]stepEvents
+	buttonsHeld  [mouseButtonCount]bool
+	buttonsNow   [mouseButtonCount]stepEvents
+	padHeld      [padButtonCount]bool
+	padNow       [padButtonCount]stepEvents
+	lastKeyPress keyPressRecord        // the key press before, for PressedTwice
+	clicks       [mouseButtonCount]int // clicks of the last press this step: 1, 2 (double), 3…
+	lastPress    pressRecord
+	// heldFrom is where each mouse button went down, and wandered whether the pointer has since
+	// gone farther than ClickDistancePixels from there, which makes its release no click
+	heldFrom         [mouseButtonCount][2]float64
+	wandered         [mouseButtonCount]bool
 	padLayout        PadLayout // which names the pad prints (padlayout.go)
 	characters       []rune
 	CursorX, CursorY float64 // cursor position in window coordinates
@@ -194,6 +203,7 @@ const (
 	released                            // went up (read for mouse buttons; for keys and pad buttons, only HasInput counts it)
 	pressedTwice                        // went down a second time in a row, soon after the first (keys)
 	typed                               // went down or was repeated by the system (keys)
+	clicked                             // went up where it went down, not after a drag (mouse buttons)
 )
 
 // has tells whether the event happened during this step.
@@ -266,19 +276,40 @@ func (feed Feed) SetButton(button MouseButton, isDown bool) {
 	if isDown && !state.buttonsHeld[button] {
 		state.buttonsNow[button] |= pressed
 		state.clicks[button] = state.countClicks(button)
+		state.heldFrom[button], state.wandered[button] = [2]float64{state.CursorX, state.CursorY}, false
 	}
 	if !isDown && state.buttonsHeld[button] {
 		state.buttonsNow[button] |= released
+		if !state.wandered[button] {
+			state.buttonsNow[button] |= clicked
+		}
 	}
 	state.buttonsHeld[button] = isDown
 }
 
+// cancelButton lets go of a held mouse button without a click: the system took the pointer away
+// (the window lost the focus, a second finger made a gesture), the person did not let go.
+func (feed Feed) cancelButton(button MouseButton) {
+	feed.state.wandered[button] = true
+	feed.SetButton(button, false)
+}
+
+// noteWandering marks the held buttons the pointer has gone too far from to be clicked.
+func (state *State) noteWandering() {
+	for button, held := range state.buttonsHeld {
+		from := state.heldFrom[button]
+		if held && (abs(state.CursorX-from[0]) > ClickDistancePixels || abs(state.CursorY-from[1]) > ClickDistancePixels) {
+			state.wandered[button] = true
+		}
+	}
+}
+
 // countClicks numbers a press: one more than the previous press when it was the same button,
-// soon enough and close enough, else 1.
+// soon enough and close enough, and itself a click, not a drag; else 1.
 func (state *State) countClicks(button MouseButton) int {
 	now := state.now()
 	previous := state.lastPress
-	isRepeat := previous.count > 0 && previous.button == button &&
+	isRepeat := previous.count > 0 && previous.button == button && !state.wandered[button] &&
 		now.Sub(previous.at) <= MultiClickInterval &&
 		abs(state.CursorX-previous.x) <= MultiClickDistancePixels && abs(state.CursorY-previous.y) <= MultiClickDistancePixels
 	count := 1
@@ -331,6 +362,7 @@ func (feed Feed) MoveCursor(x, y float64) {
 	}
 	state.CursorX, state.CursorY, state.hasCursorPosition = x, y, true
 	state.leaving = false // a new position: the pointer is back
+	state.noteWandering()
 }
 
 // PressBack records the system's back: a phone's back gesture or button (called by the backend).
@@ -414,6 +446,14 @@ func (state *State) ButtonPressed(button MouseButton) bool {
 // ButtonReleased reports whether a mouse button went up during this step.
 func (state *State) ButtonReleased(button MouseButton) bool {
 	return isValidButton(button) && state.buttonsNow[button].has(released)
+}
+
+// Clicked reports whether a mouse button was clicked during this step: let go with the pointer
+// still within ClickDistancePixels of where it went down. The end of a drag is no click, even one
+// that paused before the release, nor is a release the system made (ReleaseEverything, a second
+// finger on a TouchPointer).
+func (state *State) Clicked(button MouseButton) bool {
+	return isValidButton(button) && state.buttonsNow[button].has(clicked)
 }
 
 // Clicks says which click a press during this step was: 1 for a single click, 2 for the second
@@ -550,7 +590,7 @@ func (feed Feed) ReleaseEverything() {
 	}
 	for button := range mouseButtonCount {
 		if state.buttonsHeld[button] {
-			feed.SetButton(button, false)
+			feed.cancelButton(button) // the person never let go: no click
 		}
 	}
 	for button := range padButtonCount {

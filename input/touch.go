@@ -98,7 +98,7 @@ func (pointer *TouchPointer) letGo(state *State) {
 		return
 	}
 	pointer.down = false
-	state.Feed().SetButton(MouseLeft, false)
+	state.Feed().cancelButton(MouseLeft) // a gesture or the system took the finger: no click
 	state.Feed().PointerLeaves()
 }
 

@@ -1,0 +1,89 @@
+package input
+
+import (
+	"testing"
+	"time"
+)
+
+// A click is a release near where the button went down, whatever the last step did: the end of a
+// drag that paused before the release is no click, and a hand's small tremble still is one.
+func TestAClickIsAReleaseWhereTheButtonWentDown(test *testing.T) {
+	for _, example := range []struct {
+		name    string
+		path    [][2]float64 // where the pointer goes, one step each, while the button is held
+		clicked bool
+	}{
+		{"still", nil, true},
+		{"a tremble of 3 pixels", [][2]float64{{103, 98}}, true},
+		{"a drag that pauses before the release", [][2]float64{{150, 120}, {200, 140}, {200, 140}}, false},
+		{"a drag back to where it began", [][2]float64{{160, 100}, {100, 100}}, false},
+	} {
+		state := NewState()
+		feed := state.Feed()
+		feed.MoveCursor(100, 100)
+		feed.SetButton(MouseLeft, true)
+		feed.EndFrame()
+		for _, point := range example.path {
+			feed.MoveCursor(point[0], point[1])
+			feed.EndFrame()
+		}
+		feed.SetButton(MouseLeft, false)
+		if state.Clicked(MouseLeft) != example.clicked || !state.ButtonReleased(MouseLeft) {
+			test.Errorf("%s: Clicked says %v, want %v", example.name, state.Clicked(MouseLeft), example.clicked)
+		}
+		feed.EndFrame()
+		if state.Clicked(MouseLeft) {
+			test.Errorf("%s: the click is still there a step later", example.name)
+		}
+	}
+}
+
+// A release the person did not make is no click: the window losing the focus, or a second finger
+// turning a tap into a pinch.
+func TestAReleaseTheSystemMakesIsNoClick(test *testing.T) {
+	state := NewState()
+	feed := state.Feed()
+	feed.MoveCursor(100, 100)
+	feed.SetButton(MouseLeft, true)
+	feed.ReleaseEverything()
+	if !state.ButtonReleased(MouseLeft) || state.Clicked(MouseLeft) {
+		test.Errorf("losing the focus with the button held: released %v, clicked %v; want released, no click",
+			state.ButtonReleased(MouseLeft), state.Clicked(MouseLeft))
+	}
+	feed.EndFrame()
+	var pointer TouchPointer
+	pointer.Begin(state, 1, 100, 100, 1)
+	pointer.Begin(state, 2, 300, 100, 1) // the second finger of a pinch
+	if !state.ButtonReleased(MouseLeft) || state.Clicked(MouseLeft) {
+		test.Errorf("a second finger down: released %v, clicked %v; want released, no click",
+			state.ButtonReleased(MouseLeft), state.Clicked(MouseLeft))
+	}
+	feed.EndFrame()
+	pointer.End(state, 2, 300, 100, 1)
+	pointer.End(state, 1, 100, 100, 1)
+	pointer.Begin(state, 3, 100, 100, 1)
+	pointer.End(state, 3, 102, 101, 1)
+	if !state.Clicked(MouseLeft) {
+		test.Error("a tap after the pinch is no click")
+	}
+}
+
+// A press after a drag starts a new run of clicks, even where the last press was: the drag was
+// no click, so it cannot be the first of a double click.
+func TestAPressAfterADragIsAFirstClick(test *testing.T) {
+	now := time.Unix(0, 0)
+	state := NewState()
+	state.Now = func() time.Time { return now }
+	feed := state.Feed()
+	feed.MoveCursor(100, 100)
+	feed.SetButton(MouseLeft, true)
+	feed.MoveCursor(160, 100)
+	feed.MoveCursor(100, 100)
+	feed.SetButton(MouseLeft, false)
+	feed.EndFrame()
+	now = now.Add(100 * time.Millisecond)
+	feed.SetButton(MouseLeft, true)
+	if clicks := state.Clicks(MouseLeft); clicks != 1 {
+		test.Errorf("a press 0.1 s after a drag back to it is click %d, want 1", clicks)
+	}
+}

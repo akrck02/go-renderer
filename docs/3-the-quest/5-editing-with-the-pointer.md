@@ -39,20 +39,23 @@ processor. Our lamp turns all the time, so it asks for the next frame at every s
 | Is a key or button held? | `state.Down(input.KeyW)`, `state.Button(input.MouseLeft)` |
 | Did it go down or up during this step? | `state.Pressed(key)`, `state.ButtonPressed(button)`, `state.ButtonReleased(button)` |
 | Where is the pointer, and how far did it move? | `state.CursorX`, `CursorY`, `CursorDeltaX`, `CursorDeltaY` (window pixels) |
+| A click, not the end of a drag? | `state.Clicked(input.MouseLeft)` |
 | A double click? | `state.Clicks(input.MouseLeft) == 2` |
 | What was typed? | `state.TypedText()` (after the keyboard layout: «ñ» is one character) |
 | The wheel? | `state.ScrollDelta` |
 | Fingers on a touch screen? | `state.Touches()`; the first finger is also the pointer |
 
-A drag that turns the camera also ends with the button let go. To tell a click from the end of a
-drag, check that the pointer did not move on that step:
+A drag that turns the camera also ends with the button let go, so `ButtonReleased` cannot tell a
+click from the end of a drag. Checking that the pointer did not move on the step of the release is
+not enough either: a person who drags the map stops before letting go, and that last step has no
+motion at all. `Clicked` remembers where the button went down instead, and says yes only when the
+pointer stayed within a few pixels of it (`input.ClickDistancePixels`), whatever happened on the
+last step:
 
 ```go
-// clicked tells whether the left button was let go without the pointer moving: a click, not
-// the end of a drag that turned the camera.
-func clicked(state *input.State) bool {
-	return state.ButtonReleased(input.MouseLeft) && state.CursorDeltaX == 0 && state.CursorDeltaY == 0
-}
+// clicked tells whether the left button was clicked: let go where it went down, not at the end
+// of a drag that turned the camera.
+func clicked(state *input.State) bool { return state.Clicked(input.MouseLeft) }
 ```
 
 ## From a pixel to the ground
@@ -117,7 +120,7 @@ Let a right click take away the tree nearest to the pointer, if it is within two
 Removing an instance changes the list, so the whole forest is uploaded again (`Dirty`):
 
 ```go
-if state.ButtonReleased(input.MouseRight) {
+if state.Clicked(input.MouseRight) {
 	if point, onGround := view.PointOnGround(state.CursorX, state.CursorY); onGround {
 		removeNearest(forest.Instances, point[0], point[2], 2)
 	}
@@ -247,11 +250,9 @@ func main() {
 	}
 }
 
-// clicked tells whether the left button was let go without the pointer moving: a click, not
-// the end of a drag that turned the camera.
-func clicked(state *input.State) bool {
-	return state.ButtonReleased(input.MouseLeft) && state.CursorDeltaX == 0 && state.CursorDeltaY == 0
-}
+// clicked tells whether the left button was clicked: let go where it went down, not at the end
+// of a drag that turned the camera.
+func clicked(state *input.State) bool { return state.Clicked(input.MouseLeft) }
 
 // plantForest plants trees at random places on the hill, above the shore and away from the tower.
 func plantForest(world *scene.Scene, forest *scene.Instances, count int) {
