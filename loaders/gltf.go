@@ -282,8 +282,9 @@ type accessorBytes struct {
 	start, stride, components, valueSize int
 }
 
-// at is the bytes of one component of one element.
-func (values accessorBytes) at(element, component int) []byte {
+// at is the bytes of one component of one element. Its receiver is a pointer, as readElement's
+// is: they run once a value, and an accessorBytes, its definition within, is too big to copy so.
+func (values *accessorBytes) at(element, component int) []byte {
 	return values.data[values.start+element*values.stride+component*values.valueSize:]
 }
 
@@ -353,9 +354,17 @@ func (file *gltfFile) decodeAccessor(accessorNumber int) ([]float32, int, error)
 	return values, accessor.components, nil
 }
 
-// readElement reads one element's components as floats into values.
-func (values accessorBytes) readElement(element int, into []float32) {
-	for component := 0; component < values.components; component++ {
+// readElement reads one element's components as floats into values. Floats, which most files
+// hold, are read straight; the others through readComponent's choice of type.
+func (values *accessorBytes) readElement(element int, into []float32) {
+	if values.ComponentType == componentFloat {
+		data := values.at(element, 0)
+		for component := range values.components {
+			into[component] = math.Float32frombits(binary.LittleEndian.Uint32(data[component*bytesPerFloat:]))
+		}
+		return
+	}
+	for component := range values.components {
 		into[component] = readComponent(values.at(element, component), values.ComponentType, values.Normalized)
 	}
 }
@@ -411,7 +420,7 @@ func (file *gltfFile) readIndices(accessorNumber, vertexCount int) ([]uint32, er
 	if err != nil {
 		return nil, err
 	}
-	place := func(position int, values accessorBytes, element int) error {
+	place := func(position int, values *accessorBytes, element int) error {
 		index, isIndex := readIndex(values.at(element, 0), values.ComponentType)
 		if !isIndex || index >= uint32(vertexCount) {
 			return failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" holds an index that names no vertex", nil)
@@ -423,12 +432,12 @@ func (file *gltfFile) readIndices(accessorNumber, vertexCount int) ([]uint32, er
 		if accessor.data == nil {
 			break
 		}
-		if err := place(position, accessor, position); err != nil {
+		if err := place(position, &accessor, position); err != nil {
 			return nil, err
 		}
 	}
 	for substitute := range substitutes.count {
-		if err := place(substitutes.element(substitute), substitutes.values, substitute); err != nil {
+		if err := place(substitutes.element(substitute), &substitutes.values, substitute); err != nil {
 			return nil, err
 		}
 	}
