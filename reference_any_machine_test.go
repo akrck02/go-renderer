@@ -16,7 +16,6 @@ var referenceForAnySystem = regexp.MustCompile(`\("([^"]+)", "[^"]+\.md", "", ""
 // same on either, or each machine rewrites it, and the one committed describes another system's
 // build.
 func TestAReferencePageWithoutASystemOfItsOwnIsTheSameOnLinuxAndOnMacOS(test *testing.T) {
-	test.Skip("hunter: generate.py documents metal and windowloop for the system it runs on: on Linux metal's page shows the stub (\"Run fails: Metal is only on macOS\", no Renderer), on a Mac the real FlatWindow and SceneWindow, and windowloop's loses a line (severity 1, pre-existing)")
 	script, err := os.ReadFile("docs/5-reference/generate.py")
 	if err != nil {
 		test.Fatal(err)

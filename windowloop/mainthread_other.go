@@ -2,5 +2,7 @@
 
 package windowloop
 
-// OnMainThread is only checked on macOS, the one system that requires it.
+// OnMainThread tells whether the calling thread is the process's main thread, the only one macOS
+// delivers window events on. Other systems ask for no thread of their own, so there it is always
+// true.
 func OnMainThread() bool { return true }

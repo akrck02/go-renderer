@@ -30,7 +30,7 @@ PACKAGES = [
     ("scene/sample", "9-scene-sample.md", "", ""),
     ("opengl", "16-opengl.md", "", ""),
     ("opengl/overlay", "15-opengl-overlay.md", "", ""),
-    ("metal", "14-metal.md", "", ""),
+    ("metal", "14-metal.md", "darwin", "arm64"),  # macOS: elsewhere it is a stub that says so
     ("gles", "13-gles.md", "", ""),
     ("browser", "11-browser.md", "js", "wasm"),
     ("android", "10-android.md", "android", "arm64"),
@@ -49,6 +49,13 @@ PACKAGES = [
 
 # The build tags a package is made only with, for go doc to read its files.
 BUILD_TAGS = {"nintendo3ds": "nintendo3ds"}
+
+# What a page says of the build it shows, for a package that builds everywhere but differs by
+# system: its page is read for one system, so it reads the same whoever runs the script.
+BUILD_NOTES = {
+    "metal": "Shown as built with `GOOS=darwin`. On other systems the package builds as a stub "
+             "whose windows return `metal.unavailable`.",
+}
 
 def first_sentence(text):
     text = " ".join(text.split())
@@ -158,6 +165,8 @@ def write_page(folder, page, goos, goarch):
     built = f"\n> Built only with `GOOS={goos}`.\n" if goos else ""
     if tags:
         built = f"\n> Built only with the `{tags}` build tag.\n"
+    if folder in BUILD_NOTES:
+        built = f"\n> {BUILD_NOTES[folder]}\n"
     text = (f"# {folder}\n\n```go\nimport \"{import_path}\"\n```\n{built}\n"
             f"{body}\n---\n\n[← Reference](0-packages.md) · generated from the doc comments by `generate.py`\n")
     with open(os.path.join("docs", "5-reference", page), "w") as file:
