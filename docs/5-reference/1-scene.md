@@ -423,7 +423,7 @@ type Scene struct {
 | `func (scene *Scene) Bounds() (minimum, maximum graphics.Vector)` | Bounds returns the world-space bounding box of all meshes (instances counted by their origin). |
 | `func (scene *Scene) GroundHeight(x, z float32) (float32, bool)` | GroundHeight returns the highest walkable surface at (x, z), before vertical scaling. |
 | `func (scene *Scene) InvalidateGround()` | InvalidateGround drops the ground index; call it after changing walkable meshes' vertices. |
-| `func (scene *Scene) Walk(visit func(node *Node, world graphics.Matrix))` | Walk visits every visible node with its world transform. |
+| `func (scene *Scene) Walk(visit func(node *Node, world graphics.Matrix))` | Walk visits every visible node with its world transform, each before its children. |
 | `func (scene *Scene) WorldTransforms(wanted map[*Node]bool) map[*Node]graphics.Matrix` | WorldTransforms returns the world transform of every visible node, for anchoring labels. |
 
 ### Sky

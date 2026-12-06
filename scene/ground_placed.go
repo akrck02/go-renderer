@@ -79,42 +79,45 @@ func placedGrounds(scene *Scene) []placedGround {
 // follow tells whether the scene's visible walkable nodes are those the index was built from, in
 // the same order, with the same meshes. Those that moved are noted where they now are, and a
 // moving one's part is built again. It walks the scene as Walk does, without allocating unless a
-// node moved: GroundHeight asks it at every question.
+// node moved or the tree is deeper than walkLevelsOnStack: GroundHeight asks it at every question.
 func (index *groundIndex) follow(scene *Scene) bool {
 	matched := 0
-	for _, node := range scene.Nodes {
-		if !index.nodeFollows(node, graphics.Identity(), &matched) {
-			return false
+	levels := make([]walkLevel, 0, walkLevelsOnStack)
+	levels = append(levels, walkLevel{nodes: scene.Nodes, parentWorld: graphics.Identity()})
+	for {
+		node, parentWorld, rest := nextVisibleNode(levels)
+		if node == nil {
+			return matched == len(index.placed)
 		}
+		levels = rest
+		source := isGroundSource(node)
+		if !source && len(node.Children) == 0 {
+			continue // most nodes: nothing walkable here, and no matrix to work out
+		}
+		world := parentWorld.Multiply(localTransform(node))
+		if source {
+			if !index.followNode(matched, node, world) {
+				return false
+			}
+			matched++
+		}
+		levels = descend(levels, node, world)
 	}
-	return matched == len(index.placed)
 }
 
-// nodeFollows follows a visible node and its children against the next placed grounds,
-// counting those it matched.
-func (index *groundIndex) nodeFollows(node *Node, parentWorld graphics.Matrix, matched *int) bool {
-	source := isGroundSource(node)
-	if node.Hidden || !source && len(node.Children) == 0 {
-		return true // most nodes: nothing walkable here, and no matrix to work out
+// followNode checks a walkable node against the placed ground of that number, and notes it
+// where it now is if it moved; false when it is not the node placed there (nodes were added,
+// removed, hidden or given other meshes).
+func (index *groundIndex) followNode(number int, node *Node, world graphics.Matrix) bool {
+	if number >= len(index.placed) {
+		return false // walkable nodes were added
 	}
-	world := parentWorld.Multiply(localTransform(node))
-	if source {
-		if *matched >= len(index.placed) {
-			return false // walkable nodes were added
-		}
-		ground := &index.placed[*matched]
-		if ground.node != node || ground.mesh != node.Mesh {
-			return false
-		}
-		if !sameMatrix(ground.world, world) && !ground.move(world) {
-			index.regroup = true
-		}
-		*matched++
+	ground := &index.placed[number]
+	if ground.node != node || ground.mesh != node.Mesh {
+		return false
 	}
-	for _, child := range node.Children {
-		if !index.nodeFollows(child, world, matched) {
-			return false
-		}
+	if !sameMatrix(ground.world, world) && !ground.move(world) {
+		index.regroup = true
 	}
 	return true
 }

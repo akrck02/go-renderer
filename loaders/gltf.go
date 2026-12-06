@@ -486,7 +486,7 @@ func (file *gltfFile) buildScene() (*scene.Scene, error) {
 	}
 	built := make([]bool, len(file.document.Nodes))
 	for _, nodeNumber := range rootNodes {
-		node, err := file.buildNode(nodeNumber, 1, built, meshes)
+		node, err := file.buildTree(nodeNumber, built, meshes)
 		if err != nil {
 			return nil, err
 		}
@@ -747,11 +747,47 @@ func expandRGBToRGBA(rgb []float32) []float32 {
 }
 
 // largestNodeDepth is how deep a file's tree of nodes may be: a skeleton is a few dozen joints
-// deep, and every walk of the scene, here and in the renderer, recurses once a level, so 200,000
-// levels took 128 MB of stack from a 4 MB file.
+// deep. Building and walking the tree keep a list of its levels, not a call a level, but each
+// level still costs that list some bytes, and 200,000 levels from a 4 MB file took 128 MB of
+// stack when they did recurse.
 const largestNodeDepth = 1024
 
-// buildNode builds a node, depth levels down its tree, and its children, marking each in built.
+// buildLevel is one level of a tree being built: the node whose children are being built, the
+// numbers of those still to build, and how deep they are.
+type buildLevel struct {
+	parent   *scene.Node
+	children []int
+	depth    int
+}
+
+// buildTree builds the tree of nodes under a root, marking each in built. It keeps its way down
+// the tree in a list, not in the call stack, so a tree as deep as largestNodeDepth is built within
+// a console's small, fixed stack (the 3DS's 128 KiB), as Walk walks it.
+func (file *gltfFile) buildTree(rootNumber int, built []bool, meshes [][]*scene.Mesh) (*scene.Node, error) {
+	root, err := file.buildNode(rootNumber, 1, built, meshes)
+	if err != nil {
+		return nil, err
+	}
+	levels := []buildLevel{{parent: root, children: file.document.Nodes[rootNumber].Children, depth: 2}}
+	for len(levels) > 0 {
+		level := &levels[len(levels)-1]
+		if len(level.children) == 0 {
+			levels = levels[:len(levels)-1]
+			continue
+		}
+		number, depth := level.children[0], level.depth
+		level.children = level.children[1:]
+		child, err := file.buildNode(number, depth, built, meshes)
+		if err != nil {
+			return nil, err
+		}
+		level.parent.Children = append(level.parent.Children, child)
+		levels = append(levels, buildLevel{parent: child, children: file.document.Nodes[number].Children, depth: depth + 1})
+	}
+	return root, nil
+}
+
+// buildNode builds a node, depth levels down its tree, without its children, marking it in built.
 // glTF's nodes form trees, so a node met a second time has two parents, or is its own ancestor:
 // both are invalid, and building either would copy it once per listing, or forever.
 func (file *gltfFile) buildNode(nodeNumber, depth int, built []bool, meshes [][]*scene.Mesh) (*scene.Node, error) {
@@ -773,13 +809,6 @@ func (file *gltfFile) buildNode(nodeNumber, depth int, built []bool, meshes [][]
 	}
 	if definition.Mesh != nil && *definition.Mesh >= 0 && *definition.Mesh < len(meshes) {
 		attachPrimitives(node, meshes[*definition.Mesh], instances, isGround(definition.Extras))
-	}
-	for _, childNumber := range definition.Children {
-		child, err := file.buildNode(childNumber, depth+1, built, meshes)
-		if err != nil {
-			return nil, err
-		}
-		node.Children = append(node.Children, child)
 	}
 	return node, nil
 }

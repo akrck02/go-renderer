@@ -54,7 +54,6 @@ func TestDeepWalkChild(test *testing.T) {
 // A scene as deep as the loader takes is walked within a 3DS goroutine's stack: past it, the
 // console's stack runs into the heap below it.
 func TestASceneAsDeepAsTheLoaderAllowsWalksInA3DSStack(test *testing.T) {
-	test.Skip("hunter: largestNodeDepth lets a file nest 1,024 levels, and every walk of the scene (Walk, the ground's check, the planner) recurses once a level; on the 3DS, whose goroutines (main too) have 128 KiB stacks that do not grow, walkNode alone takes 152 bytes a level, 155 KiB for 1,024: a deep file overflows the stack (severity 3, pre-existing; unproven on a console)")
 	command := exec.Command(os.Args[0], "-test.run", "^TestDeepWalkChild$")
 	command.Env = append(os.Environ(), deepWalkChild+"=1")
 	printed, err := command.CombinedOutput()

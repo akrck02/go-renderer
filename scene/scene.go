@@ -272,21 +272,20 @@ type PointLight struct {
 // New returns an empty scene with the default environment.
 func New() *Scene { return &Scene{Environment: DefaultEnvironment()} }
 
-// Walk visits every visible node with its world transform.
+// Walk visits every visible node with its world transform, each before its children. It keeps
+// its way down the tree in a list (walkLevel), not in the call stack, so a tree as deep as a file
+// may have is walked within a console's small, fixed stack.
 func (scene *Scene) Walk(visit func(node *Node, world graphics.Matrix)) {
-	for _, node := range scene.Nodes {
-		walkNode(node, graphics.Identity(), visit)
-	}
-}
-
-func walkNode(node *Node, parentWorld graphics.Matrix, visit func(node *Node, world graphics.Matrix)) {
-	if node.Hidden {
-		return
-	}
-	world := parentWorld.Multiply(localTransform(node))
-	visit(node, world)
-	for _, child := range node.Children {
-		walkNode(child, world, visit)
+	levels := make([]walkLevel, 0, walkLevelsOnStack)
+	levels = append(levels, walkLevel{nodes: scene.Nodes, parentWorld: graphics.Identity()})
+	for {
+		node, parentWorld, rest := nextVisibleNode(levels)
+		if node == nil {
+			return
+		}
+		world := parentWorld.Multiply(localTransform(node))
+		visit(node, world)
+		levels = descend(rest, node, world)
 	}
 }
 

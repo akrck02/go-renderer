@@ -1,0 +1,44 @@
+package scene
+
+import "github.com/akrck02/go-renderer/graphics"
+
+// walkLevel is one level of a walk down the tree of nodes: the nodes of that level still to visit,
+// and the world matrix of their parent.
+type walkLevel struct {
+	nodes       []*Node
+	parentWorld graphics.Matrix
+}
+
+// walkLevelsOnStack is how many levels a walk's list holds before it grows onto the heap: deeper
+// than most scenes, so a walk allocates nothing, and at 88 bytes a level small enough for a
+// console's fixed stack (the 3DS's is 128 KiB).
+const walkLevelsOnStack = 16
+
+// nextVisibleNode takes the next visible node off the walk's levels, with its parent's world
+// matrix, and gives the levels left; nil when the walk is over. Hidden nodes are skipped with
+// everything under them. The matrix is the level's own, not a copy, and holds until the levels
+// are added to.
+func nextVisibleNode(levels []walkLevel) (*Node, *graphics.Matrix, []walkLevel) {
+	for len(levels) > 0 {
+		level := &levels[len(levels)-1]
+		if len(level.nodes) == 0 {
+			levels = levels[:len(levels)-1]
+			continue
+		}
+		node := level.nodes[0]
+		level.nodes = level.nodes[1:]
+		if !node.Hidden {
+			return node, &level.parentWorld, levels
+		}
+	}
+	return nil, nil, levels
+}
+
+// descend adds the node's children to the walk's levels, to be visited next, under its world
+// matrix.
+func descend(levels []walkLevel, node *Node, world graphics.Matrix) []walkLevel {
+	if len(node.Children) == 0 {
+		return levels
+	}
+	return append(levels, walkLevel{nodes: node.Children, parentWorld: world})
+}
