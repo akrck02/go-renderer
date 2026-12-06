@@ -32,8 +32,9 @@ type Canvas struct {
 	// heldKeys are the keys held, by KeyboardEvent.code: what each was read as when pressed, so
 	// its release lets go of the same key whatever it prints by then.
 	heldKeys map[string]heldKey
-	// readByCharacter are the places last read by the character they write without Shift
-	// (keysByCharacter), as the desktop reads them whether Shift is held or not.
+	// readByCharacter are the places known to write a character of keysByCharacter without
+	// Shift, by a press without it or by the layout (readLayout), as the desktop reads them
+	// whether Shift is held or not.
 	readByCharacter map[string]input.Key
 	// changed is called after every event, so the loop can schedule a frame.
 	changed func()
@@ -74,6 +75,8 @@ func (canvas *Canvas) Attach(state *input.State) {
 	canvas.listen(canvas.element, "keydown", canvas.keyPressed)
 	canvas.listen(canvas.element, "keyup", canvas.keyReleased)
 	canvas.listen(canvas.element, "blur", func(js.Value) { canvas.lostFocus() })
+	canvas.listen(canvas.element, "focus", func(js.Value) { canvas.readLayout(nil) }) // the layout may have changed meanwhile
+	canvas.readLayout(nil)
 	canvas.listen(js.Global().Get("document"), "paste", canvas.pasted)
 	canvas.listen(js.Global().Get("document"), "fullscreenchange", canvas.fullscreenChanged)
 	canvas.listen(js.Global().Get("document"), "pointerlockchange", canvas.cursorLockChanged)
@@ -276,12 +279,17 @@ func (canvas *Canvas) readKey(code, key string, shiftKey bool) (input.Key, bool)
 	}
 	mapped, known := keyOf(code, key, shifted)
 	if _, byCharacter := keysByCharacter[key]; known && byCharacter && !shifted {
-		if canvas.readByCharacter == nil {
-			canvas.readByCharacter = map[string]input.Key{}
-		}
-		canvas.readByCharacter[code] = mapped
+		canvas.rememberReading(code, mapped)
 	}
 	return mapped, known
+}
+
+// rememberReading remembers that a place writes, without Shift, the character of this key.
+func (canvas *Canvas) rememberReading(code string, key input.Key) {
+	if canvas.readByCharacter == nil {
+		canvas.readByCharacter = map[string]input.Key{}
+	}
+	canvas.readByCharacter[code] = key
 }
 
 // holds tells whether some key the canvas holds was read as this input key.

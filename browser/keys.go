@@ -46,14 +46,39 @@ func init() {
 // the US layout has ], and - sits where it has /.
 var keysByCharacter = map[string]input.Key{"+": input.KeyPlus, "=": input.KeyPlus, "-": input.KeyMinus}
 
+// shiftedPartners are the characters + and - written without Shift on the keys that, with Shift,
+// write the character named, at a place (KeyboardEvent.code, a space, KeyboardEvent.key): what
+// the desktop reads such a key as, which a page cannot ask the browser for everywhere
+// (navigator.keyboard is Chromium's only). Each pair writes that character with Shift on one
+// family of layouts and on no other: Shift with the US ] key writes "}", with the US 6 "^".
+var shiftedPartners = map[string]string{
+	"BracketRight *": "+", // Spanish, German, Italian: + with * above it, where the US layout has ]
+	"BracketLeft *":  "+", // Portuguese: + with * above it, where the US layout has [
+	"Minus ?":        "+", // Swedish, Norwegian, Danish, Finnish: + with ? above it
+	"Slash _":        "-", // Spanish, German, Italian, Portuguese, the Nordic layouts: - with _ above it
+	// Digit keys are left out: Shift+6 writes "6" on French (- without Shift) and on Czech (ž), so
+	// the shifted character cannot tell them apart; readLayout and an earlier press can.
+}
+
+// unshiftedCharacter is the character a key writes without Shift, from the character it writes
+// with Shift at its place, when shiftedPartners know it.
+func unshiftedCharacter(code, shiftedKey string) (string, bool) {
+	character, found := shiftedPartners[code+" "+shiftedKey]
+	return character, found
+}
+
 // keyOf is the input key a key event stands for: by the character it writes (KeyboardEvent.key)
 // when that is one of keysByCharacter, or else by its place (KeyboardEvent.code). With Shift held
 // the character is the shifted one ("=" for Shift+0 on a Spanish or German layout), and the
-// desktop reads a key by its unshifted one (glfw.GetKeyName), so a shifted key is read by place:
-// the canvas remembers what a place wrote without Shift (Canvas.readKey).
+// desktop reads a key by its unshifted one (glfw.GetKeyName), so a shifted key is read by the
+// unshifted character shiftedPartners know for it, or else by place; the canvas also remembers
+// what a place wrote without Shift, and asks the layout where it can (Canvas.readKey).
 func keyOf(code, key string, shifted bool) (input.Key, bool) {
 	if mapped, found := keysByCharacter[key]; found && !shifted {
 		return mapped, true
+	}
+	if character, found := unshiftedCharacter(code, key); found && shifted {
+		return keysByCharacter[character], true
 	}
 	mapped, known := keysFromCodes[code]
 	return mapped, known
