@@ -15,6 +15,7 @@ import (
 	"runtime"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 	"unsafe"
@@ -332,14 +333,29 @@ func (current *activityWindow) paint() {
 	current.present()
 }
 
-// contextLost is what surface_present answers when the GPU lost the graphics context.
-const contextLost = -1
+// contextLost is what surface_present answers when the GPU lost the graphics context, and
+// frameShown when the frame reached the screen.
+const (
+	contextLost = -1
+	frameShown  = 1
+)
+
+// firstFrame logs once, to Android's log, when the program's first frame reaches the screen: with
+// the lines written when the library loads and main starts, logcat's timestamps tell how long a
+// start takes, which Android's own "Displayed" line does not (it counts the window's first,
+// empty frame).
+var firstFrame sync.Once
 
 // present shows the frame drawn. A context the GPU lost leaves the window black for as long as the
 // window stays, so the surface is made again: the next frame is fresh, and the renderers are made
 // again, as after a return from the background.
 func (current *activityWindow) present() {
-	if C.surface_present(&current.surface) != contextLost {
+	result := C.surface_present(&current.surface)
+	if result == frameShown {
+		firstFrame.Do(func() { logInfo("the first frame is shown") })
+		return
+	}
+	if result != contextLost {
 		return // a swap that failed otherwise has no remedy here: the next frame swaps again
 	}
 	logError("the graphics context was lost: making it again")

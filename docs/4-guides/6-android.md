@@ -101,8 +101,9 @@ that fails to draw does not end it: the window stays, and `Graphics` says why it
 writes a crash's report (with the failing goroutine's stack) to the application's folder;
 `LastCrash` gives it to the next run, and `Graphics` names the phone's OpenGL ES and GPU. What the
 program writes to its standard output and error (a `log.Fatal`, a panic) goes to Android's log a
-line at a time, under the tag `Go` (`adb logcat -s Go`), with a line when the runtime starts and one
-when it starts `main`.
+line at a time, under the tag `Go` (`adb logcat -s Go`), with a line when the runtime starts, one
+when it starts `main` and one when the first frame reaches the screen. Their timestamps say how long
+a start takes; Android's own "Displayed" line comes earlier, with the window's first, empty frame.
 
 **Why no x/mobile.** `golang.org/x/mobile` sends each OpenGL call to another thread through a
 channel. A CPU profile on a Pixel 6 Pro found that crossing was about two thirds of what a frame
@@ -113,8 +114,14 @@ cost; with direct calls, dragging Go UI's sample island takes 41 % of a core ins
 ```bash
 CC=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang \
 CGO_ENABLED=1 GOOS=android GOARCH=arm64 \
-go build -buildmode=c-shared -ldflags=-extldflags=-Wl,-z,max-page-size=16384 -o libprogram.so .
+go build -buildmode=c-shared -trimpath -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384" -o libprogram.so .
 ```
+
+`-s -w` leave out the symbol table and the debugger's information (DWARF). For Go UI for
+Android's gallery that is 5.1 of the library's 13.4 MB, and 4.2 of its 7.5 MB once compressed for
+a download. A panic's report and `LastCrash` still name every function and line: the Go runtime
+keeps its own table for that. Leave them out of the command only to step through the program
+with a debugger.
 
 On a Mac the NDK's folder is `prebuilt/darwin-x86_64`. A package then holds
 `lib/arm64-v8a/libprogram.so` and a manifest whose activity is `android.app.NativeActivity`, with
