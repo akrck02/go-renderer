@@ -264,7 +264,9 @@ func (reader *queueReader) key(event *C.AInputEvent) bool {
 	}
 	action, meta := C.AKeyEvent_getAction(event), C.AKeyEvent_getMetaState(event)
 	pressed := action == C.AKEY_EVENT_ACTION_DOWN
+	device := C.AInputEvent_getDeviceId(event)
 	key, known := keyFromCode(code, meta&C.AMETA_SHIFT_ON != 0)
+	key = layoutKey(key, reader.unshiftedCharacter(code, device))
 	repeated := C.AKeyEvent_getRepeatCount(event) > 0
 	if reader.swallowsBackspace(key, pressed, repeated) {
 		return true
@@ -273,7 +275,7 @@ func (reader *queueReader) key(event *C.AInputEvent) bool {
 	// a shortcut types nothing, as on a desktop: Android would give Ctrl+C its letter
 	shortcut := isShortcut(meta&C.AMETA_CTRL_ON != 0, meta&C.AMETA_ALT_ON != 0, meta&C.AMETA_META_ON != 0)
 	if pressed && !shortcut {
-		unicode := reader.characterOf(action, code, meta, C.AInputEvent_getDeviceId(event), known)
+		unicode := reader.characterOf(action, code, meta, device, known)
 		types = unicode != 0
 		if !repeated || uint32(unicode)&combiningAccent == 0 { // a dead key held waits once
 			for _, character := range reader.accents.typed(unicode) {
@@ -321,9 +323,20 @@ func (reader *queueReader) characterOf(action, code, meta, device C.int32_t, kno
 	return unicode
 }
 
+// unshiftedCharacter is the character a key writes on its keyboard's layout with no modifier held,
+// and 0 when Android cannot be asked: what the desktop names a key by (glfw.GetKeyName). A dead
+// key's accent comes with the combiningAccent bit.
+func (reader *queueReader) unshiftedCharacter(code, device C.int32_t) rune {
+	if reader.env == nil {
+		return 0
+	}
+	return rune(C.key_character(reader.env, C.AKEY_EVENT_ACTION_DOWN, C.int(code), 0, C.int(device)))
+}
+
 // keysFromCodes maps the Android key codes that type nothing of their own to input keys, as
 // GLFW's key codes and the browser's KeyboardEvent.code do: modifiers, so a hardware keyboard's
-// Ctrl+C is a shortcut, and the keys that move or command.
+// Ctrl+C is a shortcut, the keys that move or command, and punctuation by its US place, which
+// layoutKey reads again by what the keyboard's layout writes on it.
 var keysFromCodes = map[C.int32_t]input.Key{
 	C.AKEYCODE_DEL: input.KeyBackspace, C.AKEYCODE_FORWARD_DEL: input.KeyDelete,
 	C.AKEYCODE_ENTER: input.KeyEnter, C.AKEYCODE_NUMPAD_ENTER: input.KeyEnter,
