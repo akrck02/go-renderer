@@ -553,14 +553,14 @@ const (
 )
 
 // startsCluster tells whether a text may be cut before text[index]: not inside a grapheme cluster,
-// as far as accents, joiners, skin tones, variation selectors and flags go. regionalRun is how many
+// as far as accents, vowel signs, joiners, skin tones, variation selectors and flags go. regionalRun is how many
 // regional indicators come right before it: a flag is two, so an odd run is half a flag.
 func startsCluster(text []rune, index, regionalRun int) bool {
 	if index == 0 {
 		return true
 	}
 	character := asSpace(text[index]) // a tab or a line break is drawn as a space, and cut before as one
-	if text[index-1] == zeroWidthJoiner || isMark(character) || invisible(character) ||
+	if text[index-1] == zeroWidthJoiner || isMark(character) || isSpacingMark(character) || invisible(character) ||
 		character >= firstSkinTone && character <= lastSkinTone {
 		return false
 	}
@@ -586,6 +586,12 @@ const firstCombiningMark = 0x0300
 // isMark tells a combining mark, which joins the letter before it (an accent written apart).
 func isMark(character rune) bool {
 	return character >= firstCombiningMark && unicode.In(character, unicode.Mn, unicode.Me)
+}
+
+// isSpacingMark tells a mark that takes room of its own beside its letter, as Devanagari's vowel
+// sign ा after क in «का»: it is drawn as a letter, but cutting before it changes the word.
+func isSpacingMark(character rune) bool {
+	return character >= firstCombiningMark && unicode.Is(unicode.Mc, character)
 }
 
 // fits tells whether a width, rounded up to whole pixels as a pill is sized, fits a maximum.
