@@ -1,6 +1,7 @@
 // Package frameloop holds the parts of a window's main loop that do not depend on any window
-// system: the fixed-step update clock, the update step itself, and Settle, which lets a capture
-// wait for the picture to stop moving. The desktop loop (windowloop, over GLFW), the browser's
+// system: the fixed-step update clock, the update step itself, Settle, which lets a capture wait
+// for the picture to stop moving, and PaintWanted, which tells whether a frame is painted. The
+// desktop loop (windowloop, over GLFW), the browser's
 // (over a canvas) and Android's share them, so an application advances the same way everywhere.
 package frameloop
 
@@ -80,9 +81,9 @@ func (clock *Clock) StepOnce(app *window.Application) error {
 	return RunUpdateStep(app, clock.step)
 }
 
-// Stepper is a clock a loop steps a program with: a Clock, or a test's that keeps time without
+// stepper is a clock a loop steps a program with: a Clock, or a test's that keeps time without
 // waiting for it.
-type Stepper interface {
+type stepper interface {
 	Advance(app *window.Application) error
 	BorrowStepOwingAtMost(app *window.Application, mostOwedSeconds float64) error
 	ForgiveDebtLongerThanAStep()
@@ -91,8 +92,10 @@ type Stepper interface {
 	Steps() int
 }
 
-// StepFrame runs a frame's update steps and tells whether any ran: as many as the time since the
-// last frame requires, so a program's pace follows the clock and not the frame rate. When none is
+// StepFrame runs a frame's update steps by a Clock and tells whether any ran: as many as the time
+// since the last frame requires, so a program's pace follows the clock and not the frame rate.
+// (The clock's type is stepper so this package's tests can pass one that keeps time without
+// waiting for it; a loop passes a *Clock.) When none is
 // due, a frame that needs one now borrows it from the next steps' time:
 //
 //   - A frame of a new size (resized), so a layout made in Update is made for the size it is drawn
@@ -110,7 +113,7 @@ type Stepper interface {
 //     input, when the program asked for no frame or for one a wait ahead (shortestWait or more: a
 //     caret's blink), is owed no time: it runs the one step borrowed. The loops look again once
 //     the frame is drawn (NoteFrameRequest), so a request made in Draw counts too.
-func StepFrame(clock Stepper, app *window.Application, resized bool) (bool, error) {
+func StepFrame(clock stepper, app *window.Application, resized bool) (bool, error) {
 	if !resized {
 		clock.ForgiveDebtLongerThanAStep()
 	}
@@ -141,11 +144,11 @@ func StepFrame(clock Stepper, app *window.Application, resized bool) (bool, erro
 const shortestWait = 100 * time.Millisecond
 
 // NoteFrameRequest looks at the program's request for another frame (input.State.RequestFrame),
-// leaving it for the loop to take, and tells the clock whether the next frame continues an
+// leaving it for the loop to take, and tells the clock (a *Clock) whether the next frame continues an
 // animation, owed the time until it, or only answers input or a wait, owed none. StepFrame calls
 // it after the steps; a loop calls it again once the frame is drawn, before it takes the request,
 // so a frame asked for from Draw counts as one asked for from Update.
-func NoteFrameRequest(clock Stepper, app *window.Application) {
+func NoteFrameRequest(clock stepper, app *window.Application) {
 	onDemand := app.DrawOnDemand && app.Input != nil
 	clock.NextFrameAnswersInput(onDemand && !animating(app.Input))
 }

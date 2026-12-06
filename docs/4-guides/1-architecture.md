@@ -39,11 +39,11 @@ scene, and it shows the result.
 | `browser` | Built only for WebAssembly: a canvas as the window, its events as input, WebGL2, and the loop over `requestAnimationFrame` |
 | `nintendo3ds` | Draws through the Nintendo 3DS's graphics chip with citro3d, built only for the `nintendo3ds` target (TinyGo); its matrix conversions are plain Go, tested on any computer ([on the 3DS](8-3ds.md)) |
 | `android` | Built only for Android: the program as a NativeActivity's shared library, its window, touches and drawing thread, direct OpenGL ES calls ([on Android](6-android.md)) |
-| `android/internal/keyreading`, `android/internal/pointerreading` | Android's keys and pointers read in plain Go, so their rules are tested on any computer: a key by what the keyboard's layout writes on it, shortcuts and dead keys; a touch screen's fingers and pen, a mouse, and a touchpad's swipe and pinch. The android package reads the events in cgo and hands each over |
+| `android/internal/keyreading`, `android/internal/pointerreading`, `android/internal/framepacing` | Android's keys, pointers and frame pacing in plain Go, so their rules are tested on any computer: a key by what the keyboard's layout writes on it, shortcuts and dead keys; a touch screen's fingers and pen, a mouse, and a touchpad's swipe and pinch; at most one frame per interval, and when the next is due. The android package reads the events in cgo and hands each over |
 | `android/callmain` | Starts a program's `main` inside the shared library Android loads, which Go does not do there by itself; a package of its own because it holds Go assembly, which a package using cgo cannot |
 | `android/java` | The little Java an Android program carries, as source for the tool that packages it: what Android only offers to Java (a screen reader's view of the window, the view the on-screen keyboard types in, the phone's own emoji) |
 | `openxr` | Shows a scene in a headset through OpenXR, the standard headsets' runtimes speak (a Meta Quest's): a session over the OpenGL ES context `android.RunHeadset` holds, each eye's view every frame, and flat panels in the room ([headsets](14-headsets.md)) |
-| `frameloop` | What the desktop, browser and Android loops share: the fixed-step clock and update step, `Settle` for a capture at rest, and a loop's own pacing (`FrameCap`, `FrameSchedule`, and `PaintWanted`, which tells whether a frame is painted) |
+| `frameloop` | What the desktop, browser and Android loops share: the fixed-step clock and update step, `Settle` for a capture at rest, and `PaintWanted`, which tells whether a frame is painted |
 | `windowloop` | The window loop both OpenGL and Metal use: GLFW events and input, drawing on demand, the fixed-step clock, redrawing while resizing, the pointer's shape and lock |
 | `scene` | The retained, backend-independent scene, with its overlay (labels, header, notices). A program tells the renderers what it changed through change marks (`Mesh.Version`, `Instances.Dirty` and `Changed`, taken with `TakeChanges`), which every renderer reads (`scene/changes.go` says who sets and who takes each) |
 | `loaders` | glTF 2.0 loading, including the renderer's extras |
@@ -81,9 +81,9 @@ and the tags that change the overlay's fonts and icons), and writes the diagram 
 2  scene · svg · window
 1  android/internal/keyreading · android/internal/pointerreading · camera · draw2d · immediate ·
    internal/colourfont · internal/fontfiles
-0  android/callmain · android/java · failure · graphics · input · internal/colourfont/colourfonttest ·
-   internal/deadkeys · internal/fitting · internal/grapheme · internal/handles · internal/shading ·
-   opengl/overlay/lucide
+0  android/callmain · android/internal/framepacing · android/java · failure · graphics · input ·
+   internal/colourfont/colourfonttest · internal/deadkeys · internal/fitting · internal/grapheme ·
+   internal/handles · internal/shading · opengl/overlay/lucide
 ```
 
 <!-- end of floors -->

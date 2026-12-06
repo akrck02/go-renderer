@@ -8,43 +8,6 @@ import (
 	"github.com/akrck02/go-renderer/window"
 )
 
-// A continuous program (DrawOnDemand off) whose frames all repeat the last picture is still held
-// to the cap: the drawing thread wants a frame at every turn, so without the cap it would run
-// frames, each with its work, as fast as the processor allows. The turns follow
-// the loop's own rule: sleep for wait, then begin a frame if the cap lets it.
-func TestAFrameThatRepeatsTheLastStillCountsTowardTheCap(test *testing.T) {
-	const framesPerSecond = 60
-	const mostTurns = 10_000
-	limit := FrameCap{Interval: time.Second / framesPerSecond}
-	now := time.Unix(0, 0)
-	end := now.Add(time.Second)
-	frames := 0
-	for turn := 0; turn < mostTurns && now.Before(end); turn++ {
-		if limit.Begin(now) {
-			frames++ // the frame runs; the picture is unchanged, so nothing is painted
-		}
-		now = now.Add(max(limit.Wait(now), 0))
-	}
-	if frames > framesPerSecond+1 {
-		test.Errorf("%d frames in a second at a cap of %d frames a second", frames, framesPerSecond)
-	}
-}
-
-// A frame may begin once a whole interval has passed since the last one began, not before.
-func TestAFrameBeginsOnlyAnIntervalAfterTheLast(test *testing.T) {
-	limit := FrameCap{Interval: 10 * time.Millisecond}
-	start := time.Unix(100, 0)
-	if !limit.Begin(start) {
-		test.Fatal("the first frame may not begin")
-	}
-	if limit.Begin(start.Add(9 * time.Millisecond)) {
-		test.Error("a frame began 9 ms after the last, at a 10 ms interval")
-	}
-	if !limit.Begin(start.Add(10 * time.Millisecond)) {
-		test.Error("a frame could not begin a whole interval after the last")
-	}
-}
-
 // fakeClock steps as Clock does, on a time the test moves instead of the real one, so
 // a loaded machine cannot make a step late.
 type fakeClock struct {
@@ -96,21 +59,17 @@ func (clock *fakeClock) ForgiveDebtLongerThanAStep() {
 // NextFrameAnswersInput is a no-op: no program here has input, so none waits for it.
 func (clock *fakeClock) NextFrameAnswersInput(bool) {}
 
-// runFrames runs the drawing thread's frames for a while of the fake clock's time, as its loop
-// does: a frame begins when the cap lets it, and runs its update steps; between frames, the loop
-// sleeps until the cap lets the next one. It returns the updates and the frames.
+// runFrames runs a drawing thread's frames for a while of the fake clock's time, as a loop held to
+// a cap does: a frame each interval, which runs its update steps. It returns the updates and the
+// frames.
 func runFrames(test *testing.T, framesPerSecond int, onDemand bool, length time.Duration) (updates, frames int) {
 	test.Helper()
 	app := &window.Application{Options: window.Options{DrawOnDemand: onDemand}}
 	app.Update = func(*window.Application, float64) error { updates++; return nil }
 	start := time.Unix(0, 0)
 	clock := &fakeClock{now: start, previous: start}
-	limit := FrameCap{Interval: time.Second / time.Duration(framesPerSecond)}
-	for clock.now.Sub(start) < length {
-		if !limit.Begin(clock.now) {
-			clock.now = clock.now.Add(limit.Wait(clock.now))
-			continue
-		}
+	interval := time.Second / time.Duration(framesPerSecond)
+	for ; clock.now.Sub(start) < length; clock.now = clock.now.Add(interval) {
 		frames++
 		if _, err := StepFrame(clock, app, false); err != nil {
 			test.Fatal(err)

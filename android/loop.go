@@ -16,6 +16,7 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/akrck02/go-renderer/android/internal/framepacing"
 	"github.com/akrck02/go-renderer/frameloop"
 	"github.com/akrck02/go-renderer/gles"
 	"github.com/akrck02/go-renderer/input"
@@ -85,11 +86,11 @@ type activityWindow struct {
 	clock    *frameloop.Clock
 	reader   queueReader
 	surface  C.surface
-	open     bool                    // the surface is there to draw on
-	fresh    bool                    // the graphics context is new: the renderers are made again
-	limit    frameloop.FrameCap      // at most MaxFramesPerSecond
-	next     frameloop.FrameSchedule // when the next frame is due
-	insetsOK bool                    // the window's own insets were read, not the bars' standard heights
+	open     bool                      // the surface is there to draw on
+	fresh    bool                      // the graphics context is new: the renderers are made again
+	limit    framepacing.FrameCap      // at most MaxFramesPerSecond
+	next     framepacing.FrameSchedule // when the next frame is due
+	insetsOK bool                      // the window's own insets were read, not the bars' standard heights
 }
 
 // Run draws the application in the activity's window until the program ends (Android ends it).
@@ -113,8 +114,8 @@ func Run(app *window.Application, options Options, draw func(functions GL, fresh
 		app:            app,
 		draw:           draw,
 		clock:          frameloop.NewClock(app.FixedStepSeconds),
-		limit:          frameloop.FrameCap{Interval: time.Second / time.Duration(rate)},
-		next:           frameloop.FrameSchedule{Asked: true},
+		limit:          framepacing.FrameCap{Interval: time.Second / time.Duration(rate)},
+		next:           framepacing.FrameSchedule{Asked: true},
 		activityThread: activityThread{hidden: options.Hidden, shown: options.Shown},
 	}
 	current.reader.state = app.Input

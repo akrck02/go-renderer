@@ -1,4 +1,4 @@
-package frameloop
+package framepacing
 
 import (
 	"testing"

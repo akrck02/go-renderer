@@ -19,7 +19,6 @@ import (
 // is used by no other package: every loop passes a *Clock. Each name frameloop exports is used by
 // at least two packages of the module.
 func TestEveryNameFrameloopExportsIsSharedByTwoPackages(test *testing.T) {
-	test.Skip("hunter: FrameCap, FrameSchedule and PaintWanted are exported by frameloop for android alone, and Stepper by no package (round 201)")
 	users := map[string]map[string]bool{}
 	for _, path := range moduleSources(test) {
 		folder := filepath.ToSlash(filepath.Dir(path))
