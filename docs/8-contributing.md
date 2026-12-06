@@ -14,6 +14,7 @@ Each folder is one idea, and dependencies point one way: the scene knows nothing
 | `internal/shading` | What every backend's shaders agree on; the sources live in each backend | plain Go |
 | `internal/sceneplan` | What a frame draws, decided once for every backend; internal, as only the module's backends use it | plain Go |
 | `internal/grapheme` | What Unicode says of where a text may be cut (accents, conjuncts, Hangul, flags), for the overlay | plain Go |
+| `internal/collectortest` | Waiting in tests for the collector to free what they let go of, up to a generous deadline | plain Go |
 | `internal/deadkeys` | What a keyboard's dead keys type: the accent kept for the next letter, and Unicode's compositions (´ then e is é), for Android's keys | plain Go |
 | `android/internal/keyreading`, `android/internal/pointerreading`, `android/internal/framepacing` | Android's key and pointer events read as input (a key by what the layout writes on it, Back, shortcuts, dead keys' accents, touches, pinches and the mouse), and when its loop paints and how long it waits; the `android` package reads the events in cgo and hands each over | plain Go |
 | `android/internal/crashreport`, `android/internal/emojipicture`, `android/internal/orientation`, `android/internal/videoframe` | What the `android` package gets from the system, read in plain Go: the last crash's report, an emoji picture from Java, the rotation sensor's reading as the screen's orientation, a film's decoded frame as RGBA | plain Go |
