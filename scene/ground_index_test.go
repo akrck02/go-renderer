@@ -52,9 +52,10 @@ func TestTheGroundIndexFindsTheHeightEveryTriangleGives(test *testing.T) {
 }
 
 // mostGroundAllocations is the most allocations building the ground index takes, however many
-// triangles and cells: the triangles' list, the cells' two lists and the index itself, made once
-// each at their size.
-const mostGroundAllocations = 8
+// triangles and cells: the index itself, the walkable nodes, the triangles, their sizes, their
+// listings by cell, the large ones and the cells' three lists, each made once at its size, and
+// one to spare.
+const mostGroundAllocations = 10
 
 // A program that first asks for the ground (the viewer's camera, at its first frame) waits for the
 // index to be built: it is made of a few lists, not one per cell, which made the sample island
@@ -71,10 +72,6 @@ func TestBuildingTheGroundIndexTakesAFewAllocations(test *testing.T) {
 	}
 }
 
-// mostCellsATriangle is the most cells the ground's grid may have for each of its triangles, in
-// any shape: about four for ground on a line, a quarter for ground spread over a square.
-const mostCellsATriangle = 8
-
 // Walkable ground with no depth at all (an upright wall along a line, marked as ground) has no
 // area to share among cells: its grid is still a few cells a triangle, where sizing them by the
 // area made them a thousandth of a unit and asked for a trillion.
@@ -82,8 +79,37 @@ func TestGroundAlongALineMakesAFewCells(test *testing.T) {
 	world := New()
 	world.Nodes = []*Node{{Mesh: &Mesh{Ground: true, Positions: []float32{0, 0, 0, 1e9, 0, 0, 0, 10, 0}}}}
 	world.GroundHeight(1, 0)
-	if cells := world.ground.columns * world.ground.rows; cells > mostCellsATriangle*len(world.ground.triangles) {
+	if cells := len(world.ground.cellKeys); cells > mostCellsATriangle*len(world.ground.triangles) {
 		test.Errorf("ground along a line has %d cells for %d triangles", cells, len(world.ground.triangles))
+	}
+}
+
+// mostTrianglesACell is the most triangles a cell of a grid of equal squares holds: the two of
+// its own square and those of the squares around that reach into it, with room to spare.
+const mostTrianglesACell = 16
+
+// Dense ground with one small triangle far away still has small cells: the grid is sized by the
+// triangles, not by how far apart they lie, where it put the whole island in one cell and a
+// question tested all its triangles (50 µs instead of a tenth of one).
+func TestDenseGroundWithAFarTriangleKeepsItsCellsSmall(test *testing.T) {
+	mesh := bumpyGround(60)
+	const far = 100000
+	first := uint32(mesh.VertexCount())
+	mesh.Positions = append(mesh.Positions, far, 0, far, far+1, 0, far, far, 0, far+1)
+	mesh.Indices = append(mesh.Indices, first, first+1, first+2)
+	world := New()
+	world.Nodes = []*Node{{Mesh: mesh}}
+	if _, found := world.GroundHeight(far+0.25, far+0.25); !found {
+		test.Fatal("the far triangle is not found")
+	}
+	index := world.ground
+	for cell := range index.cellKeys {
+		if held := index.cellStarts[cell+1] - index.cellStarts[cell]; held > mostTrianglesACell {
+			test.Fatalf("a cell holds %d of the %d triangles", held, len(index.triangles))
+		}
+	}
+	if len(index.large) > 1 {
+		test.Errorf("%d triangles are tested at every question, want only the one across the grid", len(index.large))
 	}
 }
 

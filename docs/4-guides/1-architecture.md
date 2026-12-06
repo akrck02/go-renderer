@@ -136,7 +136,10 @@ version they were filled at, so the second window uploads again what the first c
 of. gles and opengl keep it through `internal/handles`, the 3DS in its own records; Metal still
 sets `Dirty` to false by hand, which is right for one renderer but would hide a change from a
 second.
-`GroundHeight(x, z)` answers the height of the walkable meshes through a grid index.
+`GroundHeight(x, z)` answers the height of the walkable meshes through a grid index. Its cells are
+about as wide as a typical triangle, and only the cells that hold ground are kept, as a sorted
+list: ground far apart (an island and a rock far out at sea) costs no cells in between, and no
+cell holds the whole island.
 
 ## Loading
 

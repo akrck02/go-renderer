@@ -10,18 +10,22 @@ import (
 // groundTriangle is a walkable triangle in world space.
 type groundTriangle [3]graphics.Vector
 
-// groundIndex is a uniform grid over the XZ plane holding the triangles of walkable meshes,
+// groundIndex is a sparse grid over the XZ plane holding the triangles of walkable meshes,
 // so that height queries only test the few triangles near the point.
 type groundIndex struct {
 	originX, originZ float32
 	cellSize         float32
-	columns, rows    int
 	triangles        []groundTriangle
-	// cellTriangles holds the triangles each cell touches, cell after cell, and cellStarts where
-	// each cell's begin in it (one more entry than the cells, for the last one's end): two lists
-	// instead of one per cell, which cost an island thousands of allocations at the first look.
+	// cellKeys are the cells some triangle touches (cellKey), in increasing order; cellStarts is
+	// where each one's triangles begin in cellTriangles, with one more entry for the last one's
+	// end. Only cells that hold ground are kept, so ground far apart (an island and a rock a
+	// kilometre away) costs no cells in between, and a cell holds a few triangles wherever it is.
+	cellKeys      []uint64
 	cellStarts    []int32
 	cellTriangles []int32
+	// large are the triangles that cover too many cells, or lie too far to number theirs: every
+	// question tests them
+	large []int32
 	// placed are the walkable nodes the index was built from, where they were then
 	placed []placedGround
 }
@@ -144,9 +148,10 @@ func buildGroundIndex(triangles []groundTriangle) *groundIndex {
 	if len(triangles) == 0 {
 		return index
 	}
-	minimum, maximum := horizontalExtent(triangles)
-	index.chooseGridLayout(minimum, maximum, len(triangles))
-	index.assignTrianglesToCells()
+	minimum, _ := horizontalExtent(triangles)
+	index.originX, index.originZ = minimum[0], minimum[1]
+	index.cellSize = typicalTriangleSide(triangles)
+	index.fillCells(index.cellsTouched())
 	return index
 }
 
@@ -175,76 +180,201 @@ func horizontalExtent(triangles []groundTriangle) (minimum, maximum [2]float32) 
 	return minimum, maximum
 }
 
-// chooseGridLayout sizes the cells so that each holds about four triangles on average.
-func (index *groundIndex) chooseGridLayout(minimum, maximum [2]float32, triangleCount int) {
-	width, depth := float64(maximum[0]-minimum[0]), float64(maximum[1]-minimum[1])
-	cellSize := math.Max(math.Sqrt(width*depth*4/float64(triangleCount)), smallestGroundCell)
-	// ground with almost no width or depth (a long road on a line) has almost no area: its cells
-	// are made at least so large that each side holds about twice the square root of the
-	// triangles, so the grid has a few cells a triangle, not millions
-	mostCellsASide := 2*math.Sqrt(float64(triangleCount)) + 1
-	index.cellSize = float32(max(cellSize, width/mostCellsASide, depth/mostCellsASide))
-	index.originX, index.originZ = minimum[0], minimum[1]
-	index.columns = int((maximum[0]-minimum[0])/index.cellSize) + 1
-	index.rows = int((maximum[1]-minimum[1])/index.cellSize) + 1
+// triangleExtent is horizontalExtent of one triangle, asked for twice of every triangle (its
+// size, then its cells).
+func triangleExtent(triangle groundTriangle) (minimum, maximum [2]float32) {
+	minimum = [2]float32{triangle[0][0], triangle[0][2]}
+	maximum = minimum
+	for _, corner := range triangle[1:] {
+		// plain comparisons, as in horizontalExtent
+		if corner[0] < minimum[0] {
+			minimum[0] = corner[0]
+		} else if corner[0] > maximum[0] {
+			maximum[0] = corner[0]
+		}
+		if corner[2] < minimum[1] {
+			minimum[1] = corner[2]
+		} else if corner[2] > maximum[1] {
+			maximum[1] = corner[2]
+		}
+	}
+	return minimum, maximum
 }
 
-// assignTrianglesToCells lists the triangles each cell touches: it counts them first, so both
+const (
+	// mostCellsATriangle is the most cells a triangle is listed in; one that covers more (a sea
+	// floor of two triangles under a detailed island) is tested at every question instead.
+	mostCellsATriangle = 16
+	// farthestCell is the most cells from the ground's corner a cell may be numbered, on either
+	// axis, so its column and row fit a cell key's halves.
+	farthestCell = 1 << 30
+)
+
+// typicalTriangleSide is the median of the triangles' horizontal sizes (the longer of width and
+// depth), at least smallestGroundCell: the cells' side, so most triangles touch one to four
+// cells, however far apart the ground lies.
+func typicalTriangleSide(triangles []groundTriangle) float32 {
+	sides := make([]float32, len(triangles))
+	for number, triangle := range triangles {
+		minimum, maximum := triangleExtent(triangle)
+		sides[number] = max(maximum[0]-minimum[0], maximum[1]-minimum[1])
+	}
+	slices.Sort(sides)
+	return max(sides[len(sides)/2], smallestGroundCell)
+}
+
+// cellTriangle is a triangle listed in a cell.
+type cellTriangle struct {
+	key      uint64
+	triangle int32
+}
+
+// cellsTouched lists each triangle in the cells under it, sorted by cell, and puts the large ones
+// aside.
+func (index *groundIndex) cellsTouched() []cellTriangle {
+	listed, large := index.countCellsTouched()
+	touched := make([]cellTriangle, 0, listed)
+	index.large = make([]int32, 0, large)
+	for number, triangle := range index.triangles {
+		firstColumn, firstRow, lastColumn, lastRow, listedInCells := index.cellsOfTriangle(triangle)
+		if !listedInCells {
+			index.large = append(index.large, int32(number))
+			continue
+		}
+		for row := firstRow; row <= lastRow; row++ {
+			for column := firstColumn; column <= lastColumn; column++ {
+				touched = append(touched, cellTriangle{key: cellKey(column, row), triangle: int32(number)})
+			}
+		}
+	}
+	return sortByCell(touched)
+}
+
+// keyDigitBits is the size of the digit sortByCell sorts by at each pass, and keyDigits how many
+// such digits a cell key has.
+const (
+	keyDigitBits = 8
+	keyDigits    = 64 / keyDigitBits
+)
+
+// sortByCell sorts the listings by cell, keeping each cell's triangles in their order. It sorts
+// by one digit of the key at a time, from the lowest, and skips the digits every key shares (most
+// of them: the cells of an island need a few bits of column and row): a comparison sort took
+// two thirds of building the index.
+func sortByCell(touched []cellTriangle) []cellTriangle {
+	if len(touched) == 0 {
+		return touched
+	}
+	varying := uint64(0) // the bits where some key differs from the first
+	for _, entry := range touched {
+		varying |= entry.key ^ touched[0].key
+	}
+	spare := make([]cellTriangle, len(touched))
+	for digit := range keyDigits {
+		shift := uint(digit * keyDigitBits)
+		if varying>>shift&(1<<keyDigitBits-1) == 0 {
+			continue // every key has this digit: already in order by it
+		}
+		var starts [1 << keyDigitBits]int
+		for _, entry := range touched {
+			starts[entry.key>>shift&(1<<keyDigitBits-1)]++
+		}
+		position := 0
+		for value, count := range starts {
+			starts[value] = position
+			position += count
+		}
+		for _, entry := range touched {
+			value := entry.key >> shift & (1<<keyDigitBits - 1)
+			spare[starts[value]] = entry
+			starts[value]++
+		}
+		touched, spare = spare, touched
+	}
+	return touched
+}
+
+// countCellsTouched counts the listings cellsTouched makes, and the large triangles, so its
 // lists are made once at their size.
-func (index *groundIndex) assignTrianglesToCells() {
-	index.cellStarts = make([]int32, index.columns*index.rows+1)
+func (index *groundIndex) countCellsTouched() (listed, large int) {
 	for _, triangle := range index.triangles {
-		firstColumn, firstRow, lastColumn, lastRow := index.cellsUnder(triangle)
-		for row := firstRow; row <= lastRow; row++ {
-			for column := firstColumn; column <= lastColumn; column++ {
-				index.cellStarts[row*index.columns+column+1]++
-			}
+		firstColumn, firstRow, lastColumn, lastRow, listedInCells := index.cellsOfTriangle(triangle)
+		if !listedInCells {
+			large++
+			continue
 		}
+		listed += (lastColumn - firstColumn + 1) * (lastRow - firstRow + 1)
 	}
-	for cell := range index.columns * index.rows {
-		index.cellStarts[cell+1] += index.cellStarts[cell]
-	}
-	index.cellTriangles = make([]int32, index.cellStarts[len(index.cellStarts)-1])
-	filled := slices.Clone(index.cellStarts[:len(index.cellStarts)-1]) // where each cell's next goes
-	for triangleNumber, triangle := range index.triangles {
-		firstColumn, firstRow, lastColumn, lastRow := index.cellsUnder(triangle)
-		for row := firstRow; row <= lastRow; row++ {
-			for column := firstColumn; column <= lastColumn; column++ {
-				cell := row*index.columns + column
-				index.cellTriangles[filled[cell]] = int32(triangleNumber)
-				filled[cell]++
-			}
-		}
-	}
+	return listed, large
 }
 
-// cellsUnder is the rectangle of cells a triangle's horizontal extent covers, within the grid.
-func (index *groundIndex) cellsUnder(triangle groundTriangle) (firstColumn, firstRow, lastColumn, lastRow int) {
-	minimum, maximum := horizontalExtent([]groundTriangle{triangle})
-	firstColumn, firstRow = index.cellOf(minimum[0], minimum[1])
-	lastColumn, lastRow = index.cellOf(maximum[0], maximum[1])
-	return firstColumn, firstRow, min(lastColumn, index.columns-1), min(lastRow, index.rows-1)
+// cellsOfTriangle is the rectangle of cells a triangle is listed in, and whether it is listed in
+// cells at all, not large (mostCellsATriangle, farthestCell).
+func (index *groundIndex) cellsOfTriangle(triangle groundTriangle) (firstColumn, firstRow, lastColumn, lastRow int, listed bool) {
+	firstColumn, firstRow, lastColumn, lastRow, numbered := index.cellsUnder(triangle)
+	listed = numbered && (lastColumn-firstColumn+1)*(lastRow-firstRow+1) <= mostCellsATriangle
+	return firstColumn, firstRow, lastColumn, lastRow, listed
 }
 
-func (index *groundIndex) cellOf(x, z float32) (column, row int) {
-	return int((x - index.originX) / index.cellSize), int((z - index.originZ) / index.cellSize)
+// fillCells keeps the sorted list of triangles by cell as the index's three lists.
+func (index *groundIndex) fillCells(touched []cellTriangle) {
+	cells := 0
+	for position, entry := range touched {
+		if position == 0 || entry.key != touched[position-1].key {
+			cells++
+		}
+	}
+	index.cellKeys = make([]uint64, 0, cells)
+	index.cellStarts = make([]int32, 0, cells+1)
+	index.cellTriangles = make([]int32, len(touched))
+	for position, entry := range touched {
+		index.cellTriangles[position] = entry.triangle
+		if position == 0 || entry.key != touched[position-1].key {
+			index.cellKeys = append(index.cellKeys, entry.key)
+			index.cellStarts = append(index.cellStarts, int32(position))
+		}
+	}
+	index.cellStarts = append(index.cellStarts, int32(len(touched)))
+}
+
+// cellKey numbers a cell by its column and row, in the order the cells are kept.
+func cellKey(column, row int) uint64 { return uint64(row)<<32 | uint64(column) }
+
+// cellsUnder is the rectangle of cells a triangle's horizontal extent covers; numbered is false
+// when it lies farther than farthestCell cells from the ground's corner.
+func (index *groundIndex) cellsUnder(triangle groundTriangle) (firstColumn, firstRow, lastColumn, lastRow int, numbered bool) {
+	minimum, maximum := triangleExtent(triangle)
+	firstColumn, firstRow, numbered = index.cellOf(minimum[0], minimum[1])
+	lastColumn, lastRow, lastNumbered := index.cellOf(maximum[0], maximum[1])
+	return firstColumn, firstRow, lastColumn, lastRow, numbered && lastNumbered
+}
+
+// cellOf is the cell under a point, and whether it can be numbered: within farthestCell of the
+// ground's corner on both axes.
+func (index *groundIndex) cellOf(x, z float32) (column, row int, numbered bool) {
+	columnAt := math.Floor(float64(x-index.originX) / float64(index.cellSize))
+	rowAt := math.Floor(float64(z-index.originZ) / float64(index.cellSize))
+	if !(columnAt >= 0 && columnAt < farthestCell && rowAt >= 0 && rowAt < farthestCell) {
+		return 0, 0, false
+	}
+	return int(columnAt), int(rowAt), true
 }
 
 func (index *groundIndex) heightAt(x, z float32) (float32, bool) {
-	if index.columns == 0 {
-		return 0, false
-	}
-	column, row := index.cellOf(x, z)
-	if column < 0 || row < 0 || column >= index.columns || row >= index.rows {
-		return 0, false
-	}
 	highest, found := float32(math.Inf(-1)), false
-	cell := row*index.columns + column
-	for _, triangleNumber := range index.cellTriangles[index.cellStarts[cell]:index.cellStarts[cell+1]] {
-		if height, inside := heightOnTriangle(index.triangles[triangleNumber], x, z); inside && height > highest {
-			highest, found = height, true
+	consider := func(triangles []int32) {
+		for _, triangleNumber := range triangles {
+			if height, inside := heightOnTriangle(index.triangles[triangleNumber], x, z); inside && height > highest {
+				highest, found = height, true
+			}
 		}
 	}
+	if column, row, numbered := index.cellOf(x, z); numbered {
+		if position, held := slices.BinarySearch(index.cellKeys, cellKey(column, row)); held {
+			consider(index.cellTriangles[index.cellStarts[position]:index.cellStarts[position+1]])
+		}
+	}
+	consider(index.large)
 	return highest, found
 }
 
