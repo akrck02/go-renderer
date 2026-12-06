@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
-	"github.com/akrck02/go-renderer/scene"
 )
 
 // Hunter q, round 223: the overlay's tests leave Fonts.Folders empty, so they draw with whatever
@@ -21,7 +20,6 @@ func fontlessFonts(test *testing.T) Fonts {
 // «é» whole. Without a system font to draw the combining acute with, "é" draws a bare «e»
 // and the accent is lost, and TestADecomposedAccentIsDrawnOverItsLetter fails.
 func TestADecomposedAccentIsDrawnWithoutSystemFonts(test *testing.T) {
-	test.Skip("hunter: without system fonts a decomposed accent is dropped, so the accent test depends on the fonts installed (round 223)")
 	painter, err := NewPainter(fontlessFonts(test))
 	if err != nil {
 		test.Fatal(err)
@@ -47,11 +45,11 @@ func inkTop(quads []Quad) float32 {
 	return top
 }
 
-// An emoji above the largest glyph size is painted as wide as it is measured on a machine with no
-// emoji font too, as TestAnEmojiAboveTheLargestGlyphSizeIsDrawn wants where one is installed.
-// Without one, a 512 px 😀 is painted 212 pixels wide and measured 284.75.
+// An emoji above the largest glyph size, on a machine with no emoji font, is drawn as the question
+// mark it is measured as: the letter after it starts where it would after a «?», at every size.
+// (Its quad is the question mark's ink, narrower than its advance; only a colour emoji's picture
+// fills its advance, as TestAnEmojiAboveTheLargestGlyphSizeIsDrawn checks where one is installed.)
 func TestAHugeEmojiIsPaintedAsMeasuredWithoutSystemFonts(test *testing.T) {
-	test.Skip("hunter: without an emoji font a huge emoji is painted narrower than measured, so the giant-text test depends on the fonts installed (round 223)")
 	fonts := fontlessFonts(test)
 	painter, err := NewPainter(fonts)
 	if err != nil {
@@ -61,18 +59,18 @@ func TestAHugeEmojiIsPaintedAsMeasuredWithoutSystemFonts(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	const slack = 2 // pixels, as the original test allows
 	for _, size := range []float32{257, 512, 1024} {
-		list := &draw2d.List{}
-		list.Text("😀", 10, 1100, size, draw2d.Regular, white)
-		quads := painter.Paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 3000, Height: 1400, Scale: 1})
-		measured := measurer.MeasureText("😀", size, draw2d.Regular, 1).Width
-		if len(quads) != 1 {
-			test.Errorf("a %v px emoji drew %d quads", size, len(quads))
+		emoji, question := paintAt(painter, "😀I", size), paintAt(painter, "?I", size)
+		if len(emoji) != 2 || len(question) != 2 {
+			test.Errorf("at %v px «😀I» drew %d quads and «?I» %d, want 2 each", size, len(emoji), len(question))
 			continue
 		}
-		if painted := quads[0].Screen[2] - quads[0].Screen[0]; abs(painted-measured) > slack {
-			test.Errorf("a %v px emoji is painted %v wide and measured %v", size, painted, measured)
+		if emoji[1].Screen != question[1].Screen {
+			test.Errorf("at %v px the letter after the emoji is at %v, after a «?» at %v", size, emoji[1].Screen, question[1].Screen)
+		}
+		measured, asQuestion := measurer.MeasureText("😀", size, draw2d.Regular, 1).Width, measurer.MeasureText("?", size, draw2d.Regular, 1).Width
+		if measured != asQuestion {
+			test.Errorf("at %v px the emoji is measured %v wide, the «?» it is drawn as %v", size, measured, asQuestion)
 		}
 	}
 }

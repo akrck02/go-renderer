@@ -16,6 +16,11 @@ func paintedHeadline(test *testing.T, text string, size float32) []Quad {
 	if err != nil {
 		test.Fatal(err)
 	}
+	return paintAt(painter, text, size)
+}
+
+// paintAt paints a text at a size on a frame large enough for it, and returns its quads.
+func paintAt(painter *Painter, text string, size float32) []Quad {
 	list := &draw2d.List{}
 	list.Text(text, 10, 1100, size, draw2d.Regular, white)
 	return painter.Paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 3000, Height: 1400, Scale: 1})
@@ -23,11 +28,16 @@ func paintedHeadline(test *testing.T, text string, size float32) []Quad {
 
 // An emoji in a headline above 256 pixels is drawn, stretched as the letters are, as wide as it is
 // measured: a 512-pixel 😀 is about 639 pixels wide. It was drawn before huge text was stretched;
-// now it measures its width and draws nothing.
+// now it measures its width and draws nothing. It needs an installed colour emoji font, whose
+// picture fills its advance; without one the emoji is a question mark
+// (TestAHugeEmojiIsPaintedAsMeasuredWithoutSystemFonts).
 func TestAnEmojiAboveTheLargestGlyphSizeIsDrawn(test *testing.T) {
 	measurer, err := NewMeasurer(Fonts{})
 	if err != nil {
 		test.Fatal(err)
+	}
+	if _, coloured := measurer.fonts.colourFor(textFace, largestGlyphSize, grinningFace, presentedAsEmoji); !coloured {
+		test.Skip("no installed colour emoji font draws 😀")
 	}
 	for _, size := range []float32{257, 512, 1024} {
 		quads := paintedHeadline(test, "😀", size)
@@ -41,6 +51,9 @@ func TestAnEmojiAboveTheLargestGlyphSizeIsDrawn(test *testing.T) {
 		}
 	}
 }
+
+// grinningFace is 😀, an emoji every colour emoji font has.
+const grinningFace = 0x1F600
 
 // Letters and marks above 256 pixels are painted as wide as they are measured, give or take their
 // side bearings as at 256: the ratio of painted to measured width stays the same.
