@@ -64,19 +64,51 @@ var mouseButtonsFromGLFW = map[glfw.MouseButton]input.MouseButton{
 	glfw.MouseButtonMiddle: input.MouseMiddle,
 }
 
+// heldKeys are the keys a window holds, by scancode (the key's place on the keyboard): what each
+// was read as when pressed, so its release lets go of that same input key.
+type heldKeys map[int]input.Key
+
+// holds tells whether some key held was read as this input key.
+func (held heldKeys) holds(key input.Key) bool {
+	for _, heldAs := range held {
+		if heldAs == key {
+			return true
+		}
+	}
+	return false
+}
+
+// forwardKey gives the state a GLFW key event. Two places can stand for one input key (both Shifts,
+// both Controls, Alts and Supers, = and the keypad's +): letting go of one lets go of the input
+// key only when no other place held stands for it, as the browser's canvas does.
+func forwardKey(state *input.State, held heldKeys, key glfw.Key, scancode int, action glfw.Action) {
+	mapped, known := keyOf(key, glfw.GetKeyName(key, scancode))
+	if pressedAs, found := held[scancode]; found {
+		mapped, known = pressedAs, true // released or repeated as it was read when pressed
+	}
+	if !known {
+		return
+	}
+	switch action {
+	case glfw.Repeat:
+		state.Feed().RepeatKey(mapped)
+	case glfw.Press:
+		held[scancode] = mapped
+		state.Feed().SetKey(mapped, true)
+	default:
+		delete(held, scancode)
+		if !held.holds(mapped) {
+			state.Feed().SetKey(mapped, false)
+		}
+	}
+}
+
 // ForwardInput sends GLFW keyboard, mouse, scroll and text events into an input.State, and
 // gives it the system clipboard.
 func ForwardInput(window *glfw.Window, state *input.State) {
+	held := heldKeys{}
 	window.SetKeyCallback(func(_ *glfw.Window, key glfw.Key, scancode int, action glfw.Action, _ glfw.ModifierKey) {
-		mapped, known := keyOf(key, glfw.GetKeyName(key, scancode))
-		if !known {
-			return
-		}
-		if action == glfw.Repeat {
-			state.Feed().RepeatKey(mapped)
-			return
-		}
-		state.Feed().SetKey(mapped, action == glfw.Press)
+		forwardKey(state, held, key, scancode, action)
 	})
 	window.SetCharCallback(func(_ *glfw.Window, character rune) { state.Feed().AddCharacter(character) })
 	window.SetMouseButtonCallback(func(pressed *glfw.Window, button glfw.MouseButton, action glfw.Action, _ glfw.ModifierKey) {
@@ -93,7 +125,12 @@ func ForwardInput(window *glfw.Window, state *input.State) {
 		}
 	})
 	window.SetCursorPosCallback(func(moved *glfw.Window, x, y float64) { moveCursor(moved, state, x, y) })
-	window.SetFocusCallback(func(focused *glfw.Window, hasFocus bool) { focusChanged(focused, state, hasFocus) })
+	window.SetFocusCallback(func(focused *glfw.Window, hasFocus bool) {
+		if !hasFocus {
+			clear(held) // the state lets go of every key, and the window hears of no release
+		}
+		focusChanged(focused, state, hasFocus)
+	})
 	window.SetScrollCallback(func(_ *glfw.Window, horizontalScroll, verticalScroll float64) {
 		state.Feed().AddScroll(verticalScroll)
 		state.Feed().AddHorizontalScroll(horizontalScroll)

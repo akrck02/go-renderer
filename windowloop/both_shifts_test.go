@@ -14,7 +14,6 @@ import (
 // left is still down; letting go of one leaves the other held, so KeyShift must stay down, as the
 // page now keeps it, or a game that runs with Shift stops running while its player still holds it.
 func TestOnTheDesktopLettingGoOfOneShiftKeepsTheOtherHeld(test *testing.T) {
-	test.Skip("hunter: on the desktop letting go of one Shift (or Control, Alt, Super, or one of the two + keys) lets go of the key while the other is still held, as the page did before 636abe0 (severity 2, pre-existing)")
 	window := openScreenTestWindow(test, 400, 300)
 	state := input.NewState()
 	ForwardInput(window, state)
