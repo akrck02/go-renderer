@@ -233,6 +233,7 @@ func TestAPictureCollectedWhileFramesDrawIsDeletedOnce(test *testing.T) {
 	}()
 	for drawing := true; drawing; {
 		renderer.Draw(world, lens, 640, 480)
+		runtime.Gosched() // under WebAssembly one thread runs every goroutine: let the collecting one run
 		select {
 		case <-collecting:
 			drawing = false
