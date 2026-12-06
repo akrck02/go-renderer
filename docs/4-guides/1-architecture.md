@@ -66,8 +66,9 @@ and the tags that change the overlay's fonts and icons), and writes the diagram 
    webgpu
 2  scene · svg · window
 1  camera · draw2d · immediate
-0  android/callmain · android/java · failure · graphics · input · internal/fitting ·
-   internal/grapheme · internal/handles · internal/shading · opengl/overlay/lucide
+0  android/callmain · android/java · failure · graphics · input · internal/deadkeys ·
+   internal/fitting · internal/grapheme · internal/handles · internal/shading ·
+   opengl/overlay/lucide
 ```
 
 <!-- end of floors -->
