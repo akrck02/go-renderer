@@ -231,7 +231,11 @@ func newWaterGrid(size float32, divisions int) *scene.Mesh {
 	}
 	half := size / 2
 	vertices := divisions + 1
+	// made at their size at once: grown by append, the slices of a grid this size were most of
+	// planning a scene's first frame
 	mesh := &scene.Mesh{Name: "water",
+		Positions: make([]float32, 0, 3*vertices*vertices), Normals: make([]float32, 0, 3*vertices*vertices),
+		Indices:  make([]uint32, 0, 6*divisions*divisions),
 		Material: &scene.Material{Name: "water", Kind: scene.WaterKind, Transparent: true, DoubleSided: true}}
 	for row := 0; row < vertices; row++ {
 		for column := 0; column < vertices; column++ {
