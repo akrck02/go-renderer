@@ -120,12 +120,22 @@ no `NaN` or `Inf`, which would keep the view moving forever) and `viewer.unknown
 created: its folder does not exist, or you may not write there. The visor exits with code 1. Make
 the folder first, or name a file in one you can write to.
 
-### `loaders.declares-too-much: the file declares more than the loader makes for its size`
+### `loaders.declares-too-much: the instances of a node`
 
 The file asks for more memory than its size makes sense of: what the loader builds from it may
-take 64 bytes for each byte of the file and its buffers, and at least 256 MiB. A real model never
+take 64 bytes for each byte of the file and its buffers, and at least 256 MiB. The message names
+what asked for too much: `the instances of a node`, `accessor 3`, `a copy of accessor 3` or
+`transformed UVs of accessor 3`. A real model never
 grows that much; a broken export or a hostile file (a kilobyte declaring millions of instances of
 zeros) does. Export the file again; if it is real and still refused, open an issue with it.
+
+### `loaders.extension-required: KHR_draco_mesh_compression`
+
+The file lists in `extensionsRequired` an extension the loader does not read, here Draco
+compression, so its meshes could not be read; glTF says such a file must not be loaded. The
+loader reads `KHR_mesh_quantization`, `EXT_mesh_gpu_instancing` and `KHR_texture_transform`.
+Export the file again without the extension (Blender: untick *Compression*). `LoadModel` also
+refuses a `KHR_mesh_quantization` file this way, as it reads no nodes: load it with `LoadScene`.
 
 ### `draw2d.picture-too-large: 50000 × 50000 pixels`
 
@@ -268,7 +278,10 @@ message carries what Android said. MP4 with H.264 plays on every phone.
 - **`openxr.passthrough-not-started`:** the app's manifest lacks the passthrough feature or its
   permission.
 - **`openxr.session-lost`:** the runtime took the session away (the headset was taken off for good,
-  or the system ended the app). The program should end.
+  or the system ended the app), or refused to poll for its news, begin, end or stop it: the message
+  names the call (`xrPollEvent`, `xrBeginSession`, `xrEndSession`, `xrRequestExitSession`) and
+  what the runtime said. The program should end; if it happens each time, open an issue with the
+  message.
 - **The rest** (`android.headset-context-not-made`, `openxr.controls-not-created`,
   `openxr.panel-not-created`, `openxr.framebuffer-incomplete`, `openxr.frame-failed`): the
   runtime or the driver refused a step. Open an issue with the message.

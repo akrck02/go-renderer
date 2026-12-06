@@ -102,7 +102,7 @@ func TestEveryCodeIsDefinedOnceInItsPackagesErrorsFile(test *testing.T) {
 // The author's rules: a test checks that each constructor returns its own code. A code no test
 // of its package names cannot be checked by any.
 func TestEveryCodeIsNamedByATestOfItsPackage(test *testing.T) {
-	test.Skip("hunter: no test names gles.picture-shrunk, openxr.panel-not-created or android.headset-context-not-made (severity 1, pre-existing)")
+	test.Skip("hunter: no test names gles.picture-shrunk or android.headset-context-not-made (severity 1, pre-existing; openxr.panel-not-created named since round 46)")
 	for _, code := range definedCodes(test) {
 		tests, err := filepath.Glob(filepath.Join(filepath.Dir(code.file), "*_test.go"))
 		if err != nil {
@@ -118,7 +118,7 @@ func TestEveryCodeIsNamedByATestOfItsPackage(test *testing.T) {
 // package (`openxr.…`) or an ending (`…shader-not-compiled`) shared by several. A code kept in an
 // unexported name never leaves its package, so no person meets it.
 func TestEveryCodeIsFoundOnTheTroubleshootingPage(test *testing.T) {
-	test.Skip("hunter: loaders.extension-required and nintendo3ds.invalid-shader, which a person meets, are not on docs/7-troubleshooting.md (severity 2, pre-existing)")
+	test.Skip("hunter: nintendo3ds.invalid-shader, which a person meets, is not on docs/7-troubleshooting.md (severity 2, pre-existing; loaders.extension-required added in round 46)")
 	page, err := os.ReadFile(troubleshootingPage)
 	if err != nil {
 		test.Fatal(err)
