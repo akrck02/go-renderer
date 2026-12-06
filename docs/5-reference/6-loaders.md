@@ -8,6 +8,20 @@ Package loaders reads glTF 2.0 files: LoadScene and ReadScene into a
 scene.Scene, with the extras the renderer understands, and LoadModel into meshes
 for the immediate-mode Renderer.
 
+Where each part of a file is read:
+  - gltf.go: the document's JSON, LoadScene and ReadScene
+  - gltf_buffers.go, gltf_accessors.go and gltf_memory.go: the binary data,
+    its typed views and the memory they may take
+  - gltf_nodes.go, gltf_meshes.go, gltf_materials.go and gltf_textures.go:
+    the scene's tree, meshes, materials and pictures
+  - gltf_environment.go, gltf_sky.go, gltf_level_variation.go and
+    gltf_overlay.go: the renderer's extras (fog and water, the sky, the water's
+    changing level, labels and header)
+  - model.go: LoadModel, for the immediate-mode contract
+  - files.go and presized.go: reading a whole file safely, and lists made at
+    their length
+  - errors.go: the failure codes
+
 ### Functions
 
 | Function | |
