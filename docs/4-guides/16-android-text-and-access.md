@@ -22,8 +22,10 @@ fields: Enter or Tab write the accent before themselves, and Backspace takes it 
 deleting anything else. Android names a dead key by an accent of its own table (`KeyCharacterMap`'s
 `sAccentToCombining`, copied whole into `androidAccents`), which may be plain punctuation: US
 International's dead apostrophe comes as `'` and means an acute, so `'` then `e` is «é», and `'`
-then a space writes the `'` itself. Tried on the Android 14 emulator with a keyboard made through
-Linux's `uinput` and given that layout's apostrophe key. A package whose activity has
+then a space writes the `'` itself. Before a letter the accent cannot go on, the `'` stays too:
+`n`, `'`, `t` is «n't», and Shift with `'` then `T` is «"T», as Android's Contacts app writes them.
+Tried on the Android 14 emulator with a keyboard made through Linux's `uinput` and given that
+layout's apostrophe key. A package whose activity has
 `windowSoftInputMode="adjustResize"`
 keeps what is typed in sight: the window keeps its size, and Android tells how much of its bottom
 the keyboard covers through `onContentRectChanged`, when the insets are read again.

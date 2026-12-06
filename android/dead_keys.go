@@ -58,8 +58,10 @@ type accentComposer struct {
 
 // typed is what a key that Android says types unicode adds to the text: nothing for a dead key,
 // whose accent waits; for the character after it, what Unicode composes from both, or else the
-// spacing accent then the character, or the character then the combining accent, never before
-// it, where it would go on the character typed before. Control characters type nothing, but end a
+// accent Android named the key by then the character, as Android's own fields keep it (US
+// International's n ' t is "n't"). A dead key named by its combining accent gives the spacing
+// accent then the character, or else the character then the combining accent, never before it,
+// where it would go on the character typed before. Control characters type nothing, but end a
 // waiting accent (control).
 func (composer *accentComposer) typed(unicode int32) []rune {
 	if bits := uint32(unicode); bits&combiningAccent != 0 {
@@ -77,9 +79,13 @@ func (composer *accentComposer) typed(unicode int32) []rune {
 	if character == ' ' {
 		return composer.writeAlone()
 	}
+	named := composer.named
 	composer.pending, composer.named = 0, 0
 	if accented, found := compositions[[2]rune{character, pending}]; found {
 		return []rune{accented}
+	}
+	if named != 0 {
+		return []rune{named, character}
 	}
 	if spacing, found := spacingAccents[pending]; found {
 		return []rune{spacing, character}

@@ -8,7 +8,6 @@ import "testing"
 // it (getDeadChar gives nothing, and the waiting apostrophe stays): "don't" and a quoted "Tea" are
 // typed with an apostrophe and a quote, not with an acute and a diaeresis.
 func TestADeadKeyBeforeALetterItDoesNotGoOnIsTheAccentAndroidNamedIt(test *testing.T) {
-	test.Skip("hunter: a dead key before a letter it cannot go on types the spacing accent, not the accent Android named the key by: US International types n´t and ¨T (severity 2, pre-existing)")
 	for _, each := range []struct {
 		name string
 		keys []int32
