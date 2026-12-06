@@ -50,3 +50,28 @@ func TestAWatchedWindowsResizeReachesItsInputAndEarlierCallbacks(test *testing.T
 		test.Error("the framebuffer size callback set before the sizes were watched no longer runs")
 	}
 }
+
+// A whole turn of the loop of a real window (events, update steps, a frame drawn), continuous or
+// on demand, allocates nothing, now that its sizes are kept.
+func TestATurnOfTheLoopAllocatesNothing(test *testing.T) {
+	window := openScreenTestWindow(test, 400, 300)
+	updates := 0
+	app := countingApplication(&updates)
+	app.Input = input.NewState()
+	ForwardInput(window, app.Input)
+	clock := frameloop.NewClock(1.0 / 120) // a step due at nearly every turn
+	running := newLoop(window, app, clock, func() error { return nil })
+	running.resize = followResizing(window, app, clock, func() error { return nil })
+	for range 5 {
+		if err := running.frame(); err != nil {
+			test.Fatal(err)
+		}
+	}
+	if allocations := testing.AllocsPerRun(20, func() { _ = running.frame() }); allocations != 0 {
+		test.Errorf("a turn of the loop allocated %v times", allocations)
+	}
+	running.onDemand = true
+	if allocations := testing.AllocsPerRun(20, func() { app.Input.RequestFrame(0); _ = running.frame() }); allocations != 0 {
+		test.Errorf("a turn of the loop on demand allocated %v times", allocations)
+	}
+}
