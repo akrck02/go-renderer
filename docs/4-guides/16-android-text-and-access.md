@@ -73,8 +73,17 @@ finger's. Android lets one device press at a time: a finger touching while the m
 button cancels the mouse's press, and the finger's own events never reach the program, so the
 press ends without a click (`Feed.CancelButton`). Tried on the Android 14 emulator with a mouse made
 through Linux's `uinput`: hovering, the wheel both ways and tilted, a click, a drag, a right click,
-and a finger's tap during a drag. A touchpad's own gestures (two fingers swiping) are not followed
-yet.
+and a finger's tap during a drag.
+
+**A touchpad's gestures.** A touchpad is a mouse to Android, and since Android 13 its two-finger
+swipe and pinch come as fingers of the mouse's events that move with the gesture, pressing nothing
+(`isTouchpadGesture` tells them by a finger tool with no button held). A swipe scrolls what is
+under the cursor, which stays where it was: Android gives the distance to scroll
+(`AXIS_GESTURE_SCROLL_X_DISTANCE`, `_Y_DISTANCE`, summed over the events batched in one), counted
+as the browser counts a touchpad, 100 layout pixels to a line, the content following the fingers.
+A pinch's two fingers become two touches, so `input.TwoFingers` follows it as a pinch on the
+screen. Tried on the emulator with a touchpad made through `uinput`: swipes down, up and to the
+right, a pinch apart, and the pad's own click. Three-finger swipes are the system's.
 
 **A pen is a precise mouse.** A stylus (a Samsung S Pen, a Chromebook's pen), told by its pointer's
 tool type (`AMOTION_EVENT_TOOL_TYPE_STYLUS` or `_ERASER`), not by the event's source: a screen that

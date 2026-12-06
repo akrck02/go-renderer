@@ -113,8 +113,14 @@ func (reader *queueReader) motion(event *C.AInputEvent) {
 
 // mouseMotion follows a mouse, or a touchpad's pointer: where it hovers, its buttons and its wheel.
 func (reader *queueReader) mouseMotion(event *C.AInputEvent) {
+	kind := C.AMotionEvent_getAction(event) & C.AMOTION_EVENT_ACTION_MASK
+	fingerTool := C.AMotionEvent_getToolType(event, 0) == C.AMOTION_EVENT_TOOL_TYPE_FINGER
+	if isTouchpadGesture(fingerTool, inTouchStream(kind), int(C.AMotionEvent_getButtonState(event)), reader.mouse.buttons) {
+		reader.touchpadGesture(event, kind)
+		return
+	}
 	x, y := float32(C.AMotionEvent_getX(event, 0)), float32(C.AMotionEvent_getY(event, 0))
-	switch C.AMotionEvent_getAction(event) & C.AMOTION_EVENT_ACTION_MASK {
+	switch kind {
 	case C.AMOTION_EVENT_ACTION_SCROLL:
 		reader.mouse.scroll(reader.state, float32(C.AMotionEvent_getAxisValue(event, C.AMOTION_EVENT_AXIS_VSCROLL, 0)),
 			float32(C.AMotionEvent_getAxisValue(event, C.AMOTION_EVENT_AXIS_HSCROLL, 0)))
@@ -127,6 +133,45 @@ func (reader *queueReader) mouseMotion(event *C.AInputEvent) {
 		fallthrough
 	default:
 		reader.mouse.follow(reader.state, x, y, reader.scale, int(C.AMotionEvent_getButtonState(event)))
+	}
+}
+
+// inTouchStream tells whether a motion action is a touch's, not a hover, a wheel or a button's.
+func inTouchStream(kind C.int32_t) bool {
+	switch kind {
+	case C.AMOTION_EVENT_ACTION_DOWN, C.AMOTION_EVENT_ACTION_MOVE, C.AMOTION_EVENT_ACTION_UP,
+		C.AMOTION_EVENT_ACTION_CANCEL, C.AMOTION_EVENT_ACTION_POINTER_DOWN, C.AMOTION_EVENT_ACTION_POINTER_UP:
+		return true
+	}
+	return false
+}
+
+// touchpadGesture follows a touchpad's two-finger swipe, which scrolls, and its pinch, whose two
+// fingers are touches. The scroll distances come for every event batched into this one too.
+func (reader *queueReader) touchpadGesture(event *C.AInputEvent, kind C.int32_t) {
+	var distanceX, distanceY float32
+	for each := C.size_t(0); each < C.AMotionEvent_getHistorySize(event); each++ {
+		distanceX += float32(C.AMotionEvent_getHistoricalAxisValue(event, C.AMOTION_EVENT_AXIS_GESTURE_SCROLL_X_DISTANCE, 0, each))
+		distanceY += float32(C.AMotionEvent_getHistoricalAxisValue(event, C.AMOTION_EVENT_AXIS_GESTURE_SCROLL_Y_DISTANCE, 0, each))
+	}
+	distanceX += float32(C.AMotionEvent_getAxisValue(event, C.AMOTION_EVENT_AXIS_GESTURE_SCROLL_X_DISTANCE, 0))
+	distanceY += float32(C.AMotionEvent_getAxisValue(event, C.AMOTION_EVENT_AXIS_GESTURE_SCROLL_Y_DISTANCE, 0))
+	if kind == C.AMOTION_EVENT_ACTION_DOWN {
+		reader.mouse.gestureBegins(reader.state)
+	}
+	reader.mouse.swipe(reader.state, distanceX, distanceY, reader.scale)
+	count := C.AMotionEvent_getPointerCount(event)
+	switch {
+	case kind == C.AMOTION_EVENT_ACTION_UP || kind == C.AMOTION_EVENT_ACTION_CANCEL:
+		reader.mouse.liftGestureFingers(reader.state)
+	case kind == C.AMOTION_EVENT_ACTION_POINTER_UP:
+		index := C.size_t((C.AMotionEvent_getAction(event) & C.AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> C.AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT)
+		reader.mouse.liftGestureFinger(reader.state, int64(C.AMotionEvent_getPointerId(event, index)))
+	case count >= 2: // a swipe's one finger is no touch; a pinch's two are
+		for each := C.size_t(0); each < count; each++ {
+			reader.mouse.putGestureFinger(reader.state, int64(C.AMotionEvent_getPointerId(event, each)),
+				float32(C.AMotionEvent_getX(event, each)), float32(C.AMotionEvent_getY(event, each)), reader.scale)
+		}
 	}
 }
 

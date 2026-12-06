@@ -22,10 +22,15 @@ var mouseButtonBits = []struct {
 // mouseReader follows a mouse, or a touchpad's pointer, as a desktop does: hovering moves the
 // cursor, its buttons are the input's own, and its wheel scrolls. A mouse is not a finger: it
 // leaves no touch behind, its right button is not a left one, and it hovers without a screen
-// reader on (a Chromebook, Samsung DeX, a Bluetooth mouse on a tablet). Android lets one device
+// reader on (a Chromebook, Samsung DeX, a Bluetooth mouse on a tablet). A touchpad is a mouse too,
+// whose two-finger swipe scrolls and whose pinch is two touches. Android lets one device
 // press at a time: a touch from another one cancels the mouse's press (cancel).
 type mouseReader struct {
-	buttons int // the button bits held at the last event
+	buttons        int    // the button bits held at the last event
+	gestureFingers uint64 // the fingers of a touchpad's pinch down as touches, one bit each by id
+	// where the mouse last was, in layout pixels, for a touchpad's gesture to stay at
+	cursorX, cursorY float64
+	placed           bool // the mouse has been somewhere
 }
 
 // follow moves the cursor to where the mouse is, in screen pixels (scale screen pixels to a
@@ -33,7 +38,8 @@ type mouseReader struct {
 // buttons held in every event, but not always in the event that changed them: a second button
 // pressed while one is held arrives as a move.
 func (mouse *mouseReader) follow(state *input.State, x, y, scale float32, held int) {
-	state.Feed().MoveCursor(float64(x/scale), float64(y/scale))
+	mouse.cursorX, mouse.cursorY, mouse.placed = float64(x/scale), float64(y/scale), true
+	state.Feed().MoveCursor(mouse.cursorX, mouse.cursorY)
 	for _, each := range mouseButtonBits {
 		if held&each.bit != mouse.buttons&each.bit {
 			state.Feed().SetButton(each.button, held&each.bit != 0)
@@ -89,6 +95,64 @@ func (pen *penReader) cancel(state *input.State) {
 // hover when a button goes down, but the press moves the cursor back at once.
 func (mouse *mouseReader) leave(state *input.State) {
 	state.Feed().PointerLeaves()
+}
+
+// pixelsPerScrollLine is how many layout pixels make a line of scroll, the input's unit, as the
+// browser counts a wheel's or a touchpad's pixels (wheelLines).
+const pixelsPerScrollLine = 100
+
+// touchpadFingerBase numbers a touchpad pinch's fingers apart from the screen's, which Android
+// numbers from 0 too.
+const touchpadFingerBase = 1 << 32
+
+// isTouchpadGesture tells whether a mouse-source event is a touchpad's gesture: a two-finger
+// swipe or a pinch, which Android 13 and later send as fingers (fingerTool) that move with the
+// gesture while the cursor stays, pressing nothing. A touchpad's own pointer moves as hovers,
+// and its clicks and drags hold a button, so a finger stream with no button held, in the event
+// or by the mouse, is a gesture. inTouchStream is whether the action is a touch's (down, move,
+// up, cancel, a pointer down or up), not a hover, a wheel or a button's.
+func isTouchpadGesture(fingerTool, inTouchStream bool, buttons, mouseButtons int) bool {
+	return fingerTool && inTouchStream && buttons == 0 && mouseButtons == 0
+}
+
+// gestureBegins keeps the cursor where the mouse was when a touchpad's gesture begins: Android
+// ends the hover first (leave), and the gesture's fingers are elsewhere, but what a swipe scrolls
+// is what is under the cursor.
+func (mouse *mouseReader) gestureBegins(state *input.State) {
+	if mouse.placed {
+		state.Feed().MoveCursor(mouse.cursorX, mouse.cursorY)
+	}
+}
+
+// swipe scrolls by a touchpad's two-finger swipe. Android gives the distance to scroll in screen
+// pixels, negative when the fingers move down or right, as the content follows them; the input
+// scrolls up and left positive, a wheel turned away and tilted left, so the signs turn.
+func (mouse *mouseReader) swipe(state *input.State, distanceX, distanceY, scale float32) {
+	state.Feed().AddScroll(-float64(distanceY / scale / pixelsPerScrollLine))
+	state.Feed().AddHorizontalScroll(-float64(distanceX / scale / pixelsPerScrollLine))
+}
+
+// putGestureFinger puts down or moves a finger of a touchpad's pinch, as a touch: the two fingers
+// make the same pinch as on a touch screen (input.TwoFingers), and press nothing.
+func (mouse *mouseReader) putGestureFinger(state *input.State, finger int64, x, y, scale float32) {
+	state.Feed().SetTouch(touchpadFingerBase+finger, float64(x/scale), float64(y/scale))
+	mouse.gestureFingers |= 1 << finger
+}
+
+// liftGestureFinger lifts a finger of a touchpad's pinch.
+func (mouse *mouseReader) liftGestureFinger(state *input.State, finger int64) {
+	if mouse.gestureFingers&(1<<finger) == 0 {
+		return
+	}
+	state.Feed().LiftTouch(touchpadFingerBase + finger)
+	mouse.gestureFingers &^= 1 << finger
+}
+
+// liftGestureFingers lifts every finger of a touchpad's pinch, when the gesture ends.
+func (mouse *mouseReader) liftGestureFingers(state *input.State) {
+	for finger := int64(0); mouse.gestureFingers != 0; finger++ {
+		mouse.liftGestureFinger(state, finger)
+	}
 }
 
 // scroll turns the wheel: Android's vertical axis is positive away from the person, as the
