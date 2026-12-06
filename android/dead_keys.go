@@ -25,12 +25,9 @@ type accentComposer struct {
 }
 
 // typed is what a key that Android says types unicode adds to the text: nothing for a dead key,
-// whose accent waits; for the character after it, the one character Unicode composes from both
-// (compositions), or else the accent alone and then the character, or, for an accent with no
-// spacing form, the character with the combining accent after it. Never is a combining accent
-// typed before the character, where it would go on the one typed before. A space after an
-// accent, or the same accent again, types the accent alone. Control characters (Enter's new
-// line, Tab) type nothing.
+// whose accent waits; for the character after it, what Unicode composes from both, or else the
+// spacing accent then the character, or the character then the combining accent, never before
+// it, where it would go on the character typed before. Control characters type nothing.
 func (composer *accentComposer) typed(unicode int32) []rune {
 	if bits := uint32(unicode); bits&combiningAccent != 0 {
 		return composer.deadKey(rune(bits &^ combiningAccent))

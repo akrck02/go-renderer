@@ -152,8 +152,8 @@ func (value pointFlag) Set(text string) error {
 	}
 	var point [2]float32
 	for index, part := range parts {
-		number, err := strconv.ParseFloat(strings.TrimSpace(part), 32)
-		if err != nil || math.IsNaN(number) || math.IsInf(number, 0) { // ParseFloat takes "NaN" and "Inf"
+		number, finite := finiteNumber(part, 32)
+		if !finite {
 			return failure.Wrap(InvalidPoint, strconv.Quote(text), nil)
 		}
 		point[index] = float32(number)
@@ -182,12 +182,19 @@ func (number finiteFlag) String() string {
 }
 
 func (number finiteFlag) Set(text string) error {
-	value, err := strconv.ParseFloat(strings.TrimSpace(text), 64)
-	if err != nil || math.IsNaN(value) || math.IsInf(value, 0) { // ParseFloat takes "NaN" and "Inf"
+	value, finite := finiteNumber(text, 64)
+	if !finite {
 		return failure.Wrap(NotFinite, strconv.Quote(text), nil)
 	}
 	*number.value = value
 	return nil
+}
+
+// finiteNumber reads a number of a float's bits from text, and tells whether it is one and finite:
+// ParseFloat takes "NaN" and "Inf", and gives an infinity for a number too large for the bits.
+func finiteNumber(text string, bits int) (float64, bool) {
+	value, err := strconv.ParseFloat(strings.TrimSpace(text), bits)
+	return value, err == nil && !math.IsNaN(value) && !math.IsInf(value, 0)
 }
 
 // positiveFlag reads a whole number above 0, and at most largest, from the command line: a window

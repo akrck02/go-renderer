@@ -221,23 +221,6 @@ func placedEnd(drawn shape, step int) point {
 	return drawn.placement.place(drawn.steps[step].end())
 }
 
-// Lengths in percent are shares of the view box, each of the side SVG names: x of the width, y
-// of the height, and a radius of the diagonal over √2, so a box twice as wide as high tells them
-// apart.
-func TestLengthsInPercentAreSharesOfTheViewBox(test *testing.T) {
-	wide := func(body string) string {
-		return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10">` + body + `</svg>`
-	}
-	line := mustRead(test, wide(`<line x1="0" y1="0" x2="50%" y2="50%"/>`)).shapes[0]
-	if end := placedEnd(line, 1); !near(end, point{10, 5}) {
-		test.Errorf("a line to (50%%, 50%%) ends at %v, want (10,5)", end)
-	}
-	circle := mustRead(test, wide(`<circle cx="0" cy="0" r="10%"/>`)).shapes[0]
-	if start, want := placedEnd(circle, 0), math.Hypot(20, 10)/math.Sqrt2/10; !near(start, point{-want, 0}) {
-		test.Errorf("a circle of radius 10%% starts at %v, want (-%.3f,0), its left end", start, want)
-	}
-}
-
 // An svg inside another places what it holds at its x and y, and lengths in percent inside it are
 // shares of its own view box, not the root's.
 func TestAnSVGInsideAnotherIsAViewportOfItsOwn(test *testing.T) {

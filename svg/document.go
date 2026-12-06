@@ -242,28 +242,30 @@ func (all attributes) resolvePercents(box rectangle) {
 		all["stroke-dasharray"] = resolvedList(dashes, sides[2])
 	}
 	for name, value := range all {
-		axis, isLength := percentAxes[name]
-		share, isPercent := strings.CutSuffix(strings.TrimSpace(value), "%")
-		if !isLength || !isPercent {
-			continue
-		}
-		if number, err := strconv.ParseFloat(share, 64); err == nil && isFinite(number) {
-			all[name] = strconv.FormatFloat(number/100*sides[axis], 'g', -1, 64)
+		if axis, isLength := percentAxes[name]; isLength {
+			all[name] = resolvedPercent(value, sides[axis])
 		}
 	}
 }
 
 // resolvedList is a list of lengths with those in percent written as numbers, shares of a side.
-// One that cannot be read is kept as it was, so the list stops there as it did before.
 func resolvedList(lengths string, side float64) string {
 	items := strings.FieldsFunc(lengths, func(letter rune) bool { return letter == ',' || unicode.IsSpace(letter) })
 	for index, item := range items {
-		share, isPercent := strings.CutSuffix(item, "%")
-		if number, err := strconv.ParseFloat(share, 64); isPercent && err == nil && isFinite(number) {
-			items[index] = strconv.FormatFloat(number/100*side, 'g', -1, 64)
-		}
+		items[index] = resolvedPercent(item, side)
 	}
 	return strings.Join(items, " ")
+}
+
+// resolvedPercent is a length in percent written as a number, a share of a side. Any other
+// length, or one that cannot be read, is kept as it was, for the reader to take or refuse.
+func resolvedPercent(length string, side float64) string {
+	share, isPercent := strings.CutSuffix(strings.TrimSpace(length), "%")
+	number, err := strconv.ParseFloat(share, 64)
+	if !isPercent || err != nil || !isFinite(number) {
+		return length
+	}
+	return strconv.FormatFloat(number/100*side, 'g', -1, 64)
 }
 
 // shownPathLength is how much of a path an error shows: enough to find it, not kilobytes of it
