@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -18,6 +19,41 @@ import (
 
 // pageTimeout is the longest a page's run may take, its build included.
 const pageTimeout = 3 * time.Minute
+
+// islandBuild is the island built for the browser once for all the tests, as the guide builds
+// it: each build takes seconds.
+var islandBuild struct {
+	once    sync.Once
+	program []byte
+	failure string
+}
+
+// islandProgram is the island's WebAssembly, built with the smallfonts tag as the web guide says.
+func islandProgram(test *testing.T) []byte {
+	test.Helper()
+	islandBuild.once.Do(func() {
+		folder, err := os.MkdirTemp("", "island-build")
+		if err != nil {
+			islandBuild.failure = err.Error()
+			return
+		}
+		defer os.RemoveAll(folder) // the program is kept in memory: the disk gets it back at once
+		build := exec.Command("go", "build", "-tags", "smallfonts", "-o", filepath.Join(folder, "island.wasm"), ".")
+		build.Env = append(os.Environ(), "GOOS=js", "GOARCH=wasm")
+		if output, err := build.CombinedOutput(); err != nil {
+			islandBuild.failure = err.Error() + "\n" + string(output)
+			return
+		}
+		islandBuild.program, err = os.ReadFile(filepath.Join(folder, "island.wasm"))
+		if err != nil {
+			islandBuild.failure = err.Error()
+		}
+	})
+	if islandBuild.failure != "" {
+		test.Fatalf("building the island: %s", islandBuild.failure)
+	}
+	return islandBuild.program
+}
 
 // shownPage builds the island for the browser into a folder, runs the page's script against a
 // canvas without WebGL2, and returns what the page shows at the end. program changes the folder
@@ -39,10 +75,8 @@ func shownPageWith(test *testing.T, contextKind string, program func(folder stri
 		test.Skip("needs Node, as the browser package's tests do")
 	}
 	folder := test.TempDir()
-	build := exec.Command("go", "build", "-tags", "smallfonts", "-o", filepath.Join(folder, "island.wasm"), ".")
-	build.Env = append(os.Environ(), "GOOS=js", "GOARCH=wasm")
-	if output, err := build.CombinedOutput(); err != nil {
-		test.Fatalf("building the island: %v\n%s", err, output)
+	if err := os.WriteFile(filepath.Join(folder, "island.wasm"), islandProgram(test), 0o644); err != nil {
+		test.Fatal(err)
 	}
 	support, err := os.ReadFile(filepath.Join(runtime.GOROOT(), "lib", "wasm", "wasm_exec.js"))
 	if err != nil {

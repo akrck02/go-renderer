@@ -17,9 +17,10 @@ python3 -m http.server -d cmd/web-island 8080      # then open http://localhost:
 Drag to turn around the island, drag with the right button to move, turn the wheel to come
 closer.
 
-The program is 6.3 MB, and the page says "Loading the island…" until it arrives. Python's
+The program is 6.4 MB, and the page says "Loading the island…" until it arrives. Python's
 little server sends it as it is; a real host (GitHub Pages, nginx with gzip) compresses it to
-about 1.7 MB, which on a 10 Mbit/s line is the difference between five seconds and under two.
+about 1.8 MB, which on a 10 Mbit/s line is the difference between five seconds and under two. A
+test (`cmd/web-island/size_test.go`) keeps it so: it fails past 7 MB, or 2 MB compressed.
 If the program cannot start, the page says why in place of the island: "Could not start:
 browser.webgl2-missing: this browser has no WebGL2" in a browser without WebGL2. If it stops
 later, the page says "Stopped:" and why. The pages call `browser.ShowWhyItStopped` with the error
@@ -27,17 +28,19 @@ or the panic's value. A frame that panics ends `browser.Run` with `browser.frame
 a remake in `OnRestored` that panics ends it with `browser.remake-panicked`; the panic's stack
 goes to the console.
 The `smallfonts` tag builds in fonts cut to Latin-1 and about sixty icons, which is all the island
-writes; without it, the program is 7.7 MB (2.4 MB compressed) and draws any character the Go fonts
+writes; without it, the program is 7.9 MB (2.4 MB compressed) and draws any character the Go fonts
 have and every Lucide icon (see *Smaller fonts* in the [overlay guide](3-overlay.md)).
 
 ### Emoji
 
 Labels and interfaces draw emoji in colour in a page, as on Android and the desktop. A page cannot
 read the system's font files, so the browser draws each emoji for the overlay (see the
-[overlay guide](3-overlay.md)). `cmd/web-emoji` shows a few:
+[overlay guide](3-overlay.md)). `cmd/web-emoji` shows a few. Its text is Latin and its emoji
+are the browser's, so it is built with `smallfonts` too and looks the same, from 5.9 MB instead of
+7.3:
 
 ```bash
-GOOS=js GOARCH=wasm go build -o cmd/web-emoji/emoji.wasm ./cmd/web-emoji
+GOOS=js GOARCH=wasm go build -tags smallfonts -o cmd/web-emoji/emoji.wasm ./cmd/web-emoji
 cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" cmd/web-emoji/
 python3 -m http.server -d cmd/web-emoji 8080      # then open http://localhost:8080
 ```

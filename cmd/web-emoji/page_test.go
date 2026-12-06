@@ -25,7 +25,7 @@ func TestTheEmojiPageSaysWhyItCouldNotStart(test *testing.T) {
 		test.Skip("needs Node, as the browser package's tests do")
 	}
 	folder := test.TempDir()
-	build := exec.Command("go", "build", "-o", filepath.Join(folder, "emoji.wasm"), ".")
+	build := exec.Command("go", "build", "-tags", "smallfonts", "-o", filepath.Join(folder, "emoji.wasm"), ".")
 	build.Env = append(os.Environ(), "GOOS=js", "GOARCH=wasm")
 	if output, err := build.CombinedOutput(); err != nil {
 		test.Fatalf("building the page's program: %v\n%s", err, output)

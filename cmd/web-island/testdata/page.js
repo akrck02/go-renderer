@@ -32,11 +32,17 @@ const lostContext = () => {
 // process has gone: the Go program panics on the first one.
 const throwingContext = () => new Proxy({}, { get() { return () => { throw new Error("the GPU process has gone"); }; } });
 const contexts = { none: () => null, lost: lostContext, throwing: throwingContext };
+// settleMilliseconds is how long the page is given, after it wrote why it stopped, to write again.
+const settleMilliseconds = 200;
 const canvas = { style: {}, addEventListener() {}, removeEventListener() {}, getContext() { return contexts[contextKind](); } };
 const body = {
   text: "",
   get textContent() { return this.text; },
-  set textContent(text) { this.text = text; loading.shown = false; }, // it replaces the body's children
+  set textContent(text) { // it replaces the body's children
+    this.text = text;
+    loading.shown = false;
+    setTimeout(report, settleMilliseconds); // a page that says why it stopped has its last word
+  },
 };
 globalThis.document = { body, getElementById(id) { return { view: canvas, loading }[id] || null; } };
 globalThis.fetch = async (name) => ({ name });
