@@ -1,6 +1,7 @@
 package sceneplan
 
 import (
+	"math"
 	"slices"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -58,13 +59,20 @@ func nearestLights(lights []FrameLight, bounds box) DrawLights {
 	for index := range lights {
 		light := &lights[index]
 		distance := bounds.squaredDistanceTo(light.Position)
-		if light.Outer <= 0 || distance >= light.Outer*light.Outer {
+		if !inReach(distance, light.Outer) {
 			continue
 		}
 		chosen.insert(uint16(index), distance, &distances)
 	}
 	slices.Sort(chosen.Indices[:chosen.Count])
 	return chosen
+}
+
+// inReach says whether a light whose reach is outer meets something at a squared distance. The test
+// is written so that a NaN, which every comparison fails, leaves the light out, and a reach that
+// is not finite, which would fade by Inf/Inf in the shaders, does too.
+func inReach(squaredDistance, outer float32) bool {
+	return outer > 0 && outer <= math.MaxFloat32 && squaredDistance < outer*outer
 }
 
 // insert keeps a light among the chosen when it is nearer than one of them, the nearest first.

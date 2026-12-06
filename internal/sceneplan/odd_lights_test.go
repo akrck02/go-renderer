@@ -9,17 +9,19 @@ import (
 
 // Hunter q, round 68: lights whose numbers are not a light's.
 
-// A light whose reach or place is not a number lights nothing: compared with NaN, the "out of
-// reach" test is false, so the light is taken by every draw, nearest of all, and its NaN radius
-// (min and max keep a NaN) or position reaches the shader, which shades the whole scene NaN.
+// A light whose reach or place is not a number lights nothing: compared with NaN, an "out of
+// reach" test is false, so such a light used to be taken by every draw, nearest of all, and its NaN
+// radius or position reached the shader, which shaded the whole scene NaN. An endless reach fades
+// by Inf/Inf, a NaN too.
 func TestALightThatIsNotANumberLightsNothing(test *testing.T) {
-	test.Skip("hunter: a point light with Outer or a position of NaN passes nearestLights' reach test (NaN >= x is false) and is taken by every draw, its NaN going to the shader (severity 1, pre-existing)")
 	notANumber := float32(math.NaN())
 	nowhere := lamp(0, 0, 0, 2)
 	nowhere.Position[0] = notANumber
-	for name, light := range map[string]scene.PointLight{"reach": lamp(100, 0, 0, notANumber), "place": nowhere} {
+	for name, light := range map[string]scene.PointLight{
+		"reach": lamp(100, 0, 0, notANumber), "place": nowhere, "endless reach": lamp(100, 0, 0, float32(math.Inf(1))),
+	} {
 		if crate := planWithLights([]scene.PointLight{light}).Commands[0].Lights; crate.Count != 0 {
-			test.Errorf("a light whose %s is NaN is taken by the crate: %+v", name, crate)
+			test.Errorf("a light whose %s is not a number is taken by the crate: %+v", name, crate)
 		}
 	}
 }
