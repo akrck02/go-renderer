@@ -256,7 +256,7 @@ func (feed Feed) SetKey(key Key, isDown bool) {
 			state.keysNow[key] |= pressedTwice
 		}
 		state.typeLineBreak(key)
-		state.markModifiersHeld(key)
+		state.settleModifiers(key)
 	}
 	if isDown {
 		state.keysNow[key] &^= letGoAtStepEnd // pressed again before its step ended
@@ -277,12 +277,25 @@ func (feed Feed) SetKey(key Key, isDown bool) {
 // modifierKeys are the keys a shortcut holds while another goes down.
 var modifierKeys = [...]Key{KeyShift, KeyControl, KeyAlt, KeySuper}
 
-// markModifiersHeld marks the modifiers held as a key goes down as that step's: they modify it.
-func (state *State) markModifiersHeld(key Key) {
+// letGoNow lets go of a held key at once, even a modifier whose release waits for the step's end.
+func (state *State) letGoNow(key Key) {
+	state.keysHeld[key] = false
+	state.keysNow[key] = state.keysNow[key]&^(modified|letGoAtStepEnd) | released
+}
+
+// settleModifiers sets the modifiers as they were when a key went down, so Down answers for the
+// step's latest key: those held modify it, and those already let go in this step (waiting for its
+// end) are let go now, or a V typed after Control+C would read as Control+V.
+func (state *State) settleModifiers(key Key) {
 	for _, modifier := range modifierKeys {
-		if modifier != key && state.keysHeld[modifier] {
-			state.keysNow[modifier] |= modified
+		if modifier == key || !state.keysHeld[modifier] {
+			continue
 		}
+		if state.keysNow[modifier].has(letGoAtStepEnd) {
+			state.letGoNow(modifier)
+			continue
+		}
+		state.keysNow[modifier] |= modified
 	}
 }
 
@@ -510,9 +523,10 @@ func (feed Feed) AddScroll(delta float64) { feed.state.ScrollDelta += delta }
 // AddHorizontalScroll records sideways scroll movement (called by the backend).
 func (feed Feed) AddHorizontalScroll(delta float64) { feed.state.ScrollDeltaX += delta }
 
-// Down reports whether a key is held. A modifier (Shift, Control, Alt, Super) held while another
-// key went down still reads as held until its step ends, even when it was let go in that step, so a
-// shortcut sent all at once between two frames is still a shortcut.
+// Down reports whether a key is held. A modifier (Shift, Control, Alt, Super) answers for the
+// step's latest key press: held while that key went down, it reads as held until the step ends, even
+// when it was let go in that step, so a shortcut sent all at once between two frames is still a
+// shortcut; let go before that key went down, it is up.
 func (state *State) Down(key Key) bool { return isValidKey(key) && state.keysHeld[key] }
 
 // Pressed reports whether a key went down during this frame.
@@ -701,8 +715,7 @@ func (feed Feed) ReleaseEverything() {
 	feed.ClearTouches()
 	for key := range keyCount {
 		if state.keysHeld[key] {
-			state.keysNow[key] = state.keysNow[key]&^(modified|letGoAtStepEnd) | released // up now: the focus went
-			state.keysHeld[key] = false
+			state.letGoNow(key) // the focus went: no release waits for the step's end
 		}
 	}
 	for button := range mouseButtonCount {
