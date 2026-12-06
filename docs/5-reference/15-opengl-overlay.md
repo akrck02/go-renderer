@@ -103,6 +103,8 @@ type Fonts struct {
 	// characters are drawn as a question mark, unless UseSystemEmoji has a drawer for them. In
 	// a browser the emoji come from the browser itself, and Folders is not looked in for them.
 	Folders []string
+
+	// Has unexported fields.
 }
 ```
 

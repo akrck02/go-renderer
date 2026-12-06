@@ -4,6 +4,7 @@ package overlay
 
 import (
 	"os/exec"
+	"strconv"
 	"strings"
 )
 
@@ -12,17 +13,26 @@ import (
 // fc-match, or a file it names, it returns SystemFontNotFound and the fonts are looked for by name.
 func desktopFonts() (Fonts, error) {
 	family := desktopFamily("font-name", "sans-serif")
-	regularPath, regular := matchedFont(family)
-	if regular == nil {
+	regular := matchedFont(family)
+	if regular.data == nil {
 		return Fonts{}, SystemFontNotFound
 	}
 	bold := regular
 	// a variable font holds every weight in one file: fc-match then names the same one
-	if boldPath, found := matchedFont(family + ":bold"); found != nil && boldPath != regularPath {
+	if found := matchedFont(family + ":bold"); found.data != nil && (found.path != regular.path || found.index != regular.index) {
 		bold = found
 	}
-	_, mono := matchedFont(desktopFamily("monospace-font-name", "monospace"))
-	return Fonts{Regular: regular, Medium: regular, Bold: bold, Mono: mono}, nil
+	mono := matchedFont(desktopFamily("monospace-font-name", "monospace"))
+	return Fonts{Regular: regular.data, Medium: regular.data, Bold: bold.data, Mono: mono.data,
+		regularIndex: regular.index, mediumIndex: regular.index, boldIndex: bold.index, monoIndex: mono.index}, nil
+}
+
+// matchedFile is a font file fontconfig names, and which font of it is meant: its place in a
+// collection (.ttc), 0 for a file of one font.
+type matchedFile struct {
+	path  string
+	index int
+	data  []byte
 }
 
 // desktopFamily is the family a GNOME setting names, or fallback where there is no such setting.
@@ -48,18 +58,36 @@ func familyOf(setting string) string {
 	return strings.Join(words, " ")
 }
 
-// matchedFont is the file fontconfig draws a pattern ("Adwaita Sans", "monospace:bold") with,
-// and its bytes; nil when fc-match is missing or its file cannot be read.
-func matchedFont(pattern string) (string, []byte) {
-	output, err := exec.Command("fc-match", "--format=%{file}", pattern).Output()
+// readableFontFile maps a font file and gives its bytes when a painter can read the font at index
+// in it (see parseFont): what desktopFonts hands out, NewPainter takes. A file it cannot read, or
+// one x/image refuses (some CJK fonts have a table off the four-byte boundary it asks for), gives
+// nil and is let go. What it gives is kept for as long as the program draws text: never released.
+func readableFontFile(path string, index int) []byte {
+	data, release, err := mapFile(path)
 	if err != nil {
-		return "", nil // no fontconfig: the fonts are looked for by name instead
+		return nil
 	}
-	path := strings.TrimSpace(string(output))
-	// kept for as long as the program draws text: never released
-	data, _, err := mapFile(path)
+	if _, err := parseFont(fontSource{data, index}); err != nil {
+		release()
+		return nil
+	}
+	return data
+}
+
+// matchedFont is the file fontconfig draws a pattern ("Adwaita Sans", "monospace:bold") with, the
+// font of it meant, and its bytes; no bytes when fc-match is missing or a painter cannot read the
+// font.
+func matchedFont(pattern string) matchedFile {
+	output, err := exec.Command("fc-match", "--format=%{index}\n%{file}", pattern).Output()
 	if err != nil {
-		return path, nil // a file fontconfig names but cannot be read is as no file
+		return matchedFile{} // no fontconfig: the fonts are looked for by name instead
 	}
-	return path, data
+	indexText, path, _ := strings.Cut(strings.TrimSpace(string(output)), "\n")
+	matched := matchedFile{path: strings.TrimSpace(path)}
+	matched.index, err = strconv.Atoi(strings.TrimSpace(indexText))
+	if err != nil {
+		matched.index = 0 // an older fontconfig without the index: the file's first font
+	}
+	matched.data = readableFontFile(matched.path, matched.index) // nil, as no file, when it cannot be read
+	return matched
 }

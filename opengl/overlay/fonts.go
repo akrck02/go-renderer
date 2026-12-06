@@ -46,6 +46,10 @@ type Fonts struct {
 	// characters are drawn as a question mark, unless UseSystemEmoji has a drawer for them. In
 	// a browser the emoji come from the browser itself, and Folders is not looked in for them.
 	Folders []string
+	// regularIndex, mediumIndex, boldIndex and monoIndex say which font of a collection file
+	// (.ttc, several fonts in one) the desktop's fonts are, as fontconfig names them; a program's
+	// own collection is drawn with its first font.
+	regularIndex, mediumIndex, boldIndex, monoIndex int
 }
 
 // folders returns the folders to look for system fonts in.
@@ -61,15 +65,32 @@ func (chosen Fonts) folders() []string {
 // ownfonts tag, none, for a program that brings its own and should not carry these.
 type fontFiles struct{ regular, medium, bold, mono []byte }
 
-// firstGiven is the first font file of the list that is not empty: the one a program chose, else
+// fontSource is a font file's bytes and which of its fonts to draw with: its place in a
+// collection (.ttc), 0 for a file that holds one font.
+type fontSource struct {
+	data  []byte
+	index int
+}
+
+// firstGiven is the first font of the list whose file is not empty: the one a program chose, else
 // the built-in one, else, built with the ownfonts tag, the program's Regular.
-func firstGiven(files ...[]byte) []byte {
-	for _, file := range files {
-		if len(file) > 0 {
-			return file
+func firstGiven(sources ...fontSource) fontSource {
+	for _, source := range sources {
+		if len(source.data) > 0 {
+			return source
 		}
 	}
-	return nil
+	return fontSource{}
+}
+
+// parseFont reads the font a source names: the file's only font, or the one at its index in a
+// collection.
+func parseFont(source fontSource) (*opentype.Font, error) {
+	collection, err := opentype.ParseCollection(source.data)
+	if err != nil {
+		return nil, err
+	}
+	return collection.Font(source.index)
 }
 
 // fonts parses the embedded fonts once and keeps a face for every size asked for.
@@ -104,18 +125,20 @@ func (set faceSet) with(name faceName) faceSet { return set | 1<<name }
 // has tells whether a face is in the set.
 func (set faceSet) has(name faceName) bool { return set&(1<<name) != 0 }
 
-// hasKerning tells whether a font file has a table of kerning pairs (kern) or of glyph positions
+// hasKerning tells whether a font has a table of kerning pairs (kern) or of glyph positions
 // (GPOS, where newer fonts keep them), from its table directory: a list of four-letter tags after
-// a twelve-byte header. A file whose directory cannot be read is taken to have one.
-func hasKerning(data []byte) bool {
+// a twelve-byte header. A font whose directory cannot be read is taken to have one.
+func hasKerning(source fontSource) bool {
 	const headerSize, recordSize, tagSize = 12, 16, 4
-	if len(data) < headerSize {
+	directory, found := directoryOf(source)
+	if !found || len(source.data) < directory+headerSize {
 		return true
 	}
-	tables := int(binary.BigEndian.Uint16(data[4:6]))
-	if len(data) < headerSize+tables*recordSize {
+	tables := int(binary.BigEndian.Uint16(source.data[directory+4 : directory+6]))
+	if len(source.data) < directory+headerSize+tables*recordSize {
 		return true
 	}
+	data := source.data[directory:]
 	for index := range tables {
 		start := headerSize + index*recordSize
 		if tag := string(data[start : start+tagSize]); tag == "kern" || tag == "GPOS" {
@@ -123,6 +146,24 @@ func hasKerning(data []byte) bool {
 		}
 	}
 	return false
+}
+
+// collectionTag starts a collection file, whose header lists where each font's table directory
+// is: four bytes each, after a twelve-byte header.
+const collectionTag = "ttcf"
+
+// directoryOf is where a font's table directory starts in its file: at the start of a file of one
+// font, else where the collection's header says. found is false for a header too short to say.
+func directoryOf(source fontSource) (offset int, found bool) {
+	const headerSize, offsetSize = 12, 4
+	if len(source.data) < headerSize || string(source.data[:len(collectionTag)]) != collectionTag {
+		return 0, true
+	}
+	at := headerSize + source.index*offsetSize
+	if source.index < 0 || len(source.data) < at+offsetSize {
+		return 0, false
+	}
+	return int(binary.BigEndian.Uint32(source.data[at:])), true
 }
 
 type fallbackKey struct {
@@ -136,27 +177,29 @@ type faceKey struct {
 }
 
 func loadFonts(chosen Fonts) (*fonts, error) {
-	regular := firstGiven(chosen.Regular, defaultFonts.regular)
-	if regular == nil {
+	regular := firstGiven(fontSource{chosen.Regular, chosen.regularIndex}, fontSource{data: defaultFonts.regular})
+	if regular.data == nil {
 		return nil, FontMissing
 	}
-	medium := firstGiven(chosen.Medium, defaultFonts.medium, regular)
-	bold := firstGiven(chosen.Bold, defaultFonts.bold, regular)
-	sources := map[faceName][]byte{textFace: medium, strongFace: bold, iconFace: firstGiven(chosen.Icons, lucide.Font()),
-		regularFace: regular, monoFace: firstGiven(chosen.Mono, defaultFonts.mono, regular), displayFace: firstGiven(chosen.Display, medium)}
+	medium := firstGiven(fontSource{chosen.Medium, chosen.mediumIndex}, fontSource{data: defaultFonts.medium}, regular)
+	bold := firstGiven(fontSource{chosen.Bold, chosen.boldIndex}, fontSource{data: defaultFonts.bold}, regular)
+	sources := map[faceName]fontSource{textFace: medium, strongFace: bold,
+		iconFace: firstGiven(fontSource{data: chosen.Icons}, fontSource{data: lucide.Font()}), regularFace: regular,
+		monoFace:    firstGiven(fontSource{chosen.Mono, chosen.monoIndex}, fontSource{data: defaultFonts.mono}, regular),
+		displayFace: firstGiven(fontSource{data: chosen.Display}, medium)}
 	system, emoji := systemFontsIn(chosen.folders())
 	loaded := &fonts{parsed: map[faceName]*opentype.Font{}, faces: map[faceKey]font.Face{}, measures: map[faceKey]faceMetrics{}, fallbackFaces: map[fallbackKey]font.Face{},
-		system: system, emoji: emoji, boldMadeUp: bytes.Equal(bold, regular), iconsDrawn: map[rune]bool{}}
-	for name, data := range sources {
-		if data == nil {
+		system: system, emoji: emoji, boldMadeUp: bytes.Equal(bold.data, regular.data) && bold.index == regular.index, iconsDrawn: map[rune]bool{}}
+	for name, source := range sources {
+		if source.data == nil {
 			continue // no icon font: built with the ownicons tag, and none given
 		}
-		parsed, err := opentype.Parse(data)
+		parsed, err := parseFont(source)
 		if err != nil {
 			return nil, failure.Wrap(FontNotRead, "face "+strconv.Itoa(int(name)), err)
 		}
 		loaded.parsed[name] = parsed
-		if hasKerning(data) {
+		if hasKerning(source) {
 			loaded.kerningFaces = loaded.kerningFaces.with(name)
 		}
 	}

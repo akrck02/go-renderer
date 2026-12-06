@@ -233,9 +233,12 @@ for Metal, try `-backend opengl` and open an issue.
 
 ### `overlay.font-not-read` or `overlay.system-font-not-found`
 
-A font given in `overlay.Fonts` is not a TrueType or OpenType file; or `SystemFonts` found none of
+A font given in `overlay.Fonts` is not a TrueType or OpenType file, or one x/image cannot read (a
+few CJK fonts put a table off the four-byte boundary it asks for); or `SystemFonts` found none of
 the interface fonts it knows on this computer. The Go fonts still draw in the second case; in the
-first, give a `.ttf` or `.otf`.
+first, give a `.ttf`, `.otf` or collection (`.ttc`, of which the first font is drawn with).
+On Linux, `SystemFonts` hands out only the fonts fontconfig names that a painter reads, and of a
+collection the font fontconfig means.
 
 ### `overlay.font-missing`
 

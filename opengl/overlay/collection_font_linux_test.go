@@ -2,10 +2,7 @@
 
 package overlay
 
-import (
-	"strings"
-	"testing"
-)
+import "testing"
 
 // Hunter q, round 129: a font collection (.ttc), as fontconfig may name for the desktop.
 
@@ -14,15 +11,25 @@ import (
 const collectionFamily = "WenQuanYi Zen Hei"
 
 // fontconfig names a collection (.ttc) for a family as readily as a single font: a desktop set to
-// a CJK family gets one from desktopFonts. A painter must read it, or SystemFonts hands a program
-// fonts that NewPainter refuses.
+// a CJK family gets one from desktopFonts. Whatever it hands out, a painter must read, or
+// SystemFonts gives a program fonts that NewPainter refuses. (This machine's WenQuanYi has a table
+// off the four-byte boundary x/image asks for, so it is not handed out at all; a collection that
+// x/image reads is drawn with, as TestAFontOfACollectionIsDrawnWith shows.)
 func TestAFontCollectionFontconfigNamesCanBePaintedWith(test *testing.T) {
-	test.Skip("hunter: loadFonts parses each font with opentype.Parse, which refuses a collection, so a .ttc that fontconfig (or the darwin list's HelveticaNeue.ttc) names fails NewPainter with font-not-read (severity 2, pre-existing)")
-	path, data := matchedFont(collectionFamily)
-	if data == nil || !strings.HasSuffix(strings.ToLower(path), ".ttc") {
-		test.Skip("no collection installed for " + collectionFamily)
+	for _, family := range []string{collectionFamily, collectionFamily + " Mono"} {
+		matched := matchedFont(family)
+		if matched.data == nil {
+			continue // none, or one a painter cannot read: not handed out
+		}
+		if _, err := NewPainter(Fonts{Regular: matched.data, regularIndex: matched.index, Folders: []string{}}); err != nil {
+			test.Errorf("fontconfig's %s for %q is handed out, and a painter refuses it: %v", matched.path, family, err)
+		}
 	}
-	if _, err := NewPainter(Fonts{Regular: data, Medium: data, Bold: data}); err != nil {
-		test.Fatalf("a painter with %s: %v", path, err)
+	fonts, err := desktopFonts()
+	if err != nil {
+		test.Skip("no desktop fonts here")
+	}
+	if _, err := NewPainter(fonts); err != nil {
+		test.Fatalf("the desktop's fonts are refused: %v", err)
 	}
 }
