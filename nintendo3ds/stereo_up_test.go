@@ -11,10 +11,9 @@ import (
 
 // A lens with no Up looks with +y up (camera.UpDirection), and is how the cameras' controllers
 // and the examples make one. Its eyes must still stand apart: a point nearer than the focal
-// distance comes out of the screen. The eyes take their right from the raw Up, which is zero, so
-// both see the same picture and the slider gives no depth.
+// distance comes out of the screen. Were their right taken from the raw Up, which is zero, both
+// would see the same picture and the slider would give no depth.
 func TestEyesOfALensWithNoUpStandApart(test *testing.T) {
-	test.Skip("hunter: a lens with Up left zero gets no depth from the 3D slider: the eyes' right is worked out from the raw Up (severity 2, pre-existing)")
 	lens := lookingAhead()
 	lens.Up = graphics.Vector{}
 	if nearer := disparity(lens, graphics.Vector{0, 0, -2, 1}, focalDistance); nearer <= 0 {
@@ -25,7 +24,6 @@ func TestEyesOfALensWithNoUpStandApart(test *testing.T) {
 // A map seen straight down with no Up takes -z as up (UpDirection); its eyes must stand apart
 // along x then, and the target stay on the screen's plane.
 func TestEyesOfAMapSeenStraightDownWithNoUpStandApart(test *testing.T) {
-	test.Skip("hunter: a straight-down lens with Up left zero gets no depth from the 3D slider (severity 2, pre-existing)")
 	const height = 50
 	lens := camera.Lens{Position: graphics.Vector{0, height, 0, 1}, Target: graphics.Vector{0, 0, 0, 1}, FieldOfViewRadians: 1, Near: 0.1, Far: 100}
 	if nearer := disparity(lens, graphics.Vector{0, 40, 0, 1}, height); nearer <= 0 {
