@@ -31,11 +31,11 @@ func TestEveryFieldOfAMaterialHasANeed(test *testing.T) {
 			fields = append(fields, field.Name)
 		}
 	}
-	for _, need := range MaterialNeeds {
+	for _, need := range materialNeeds {
 		listed = append(listed, need.Field)
 	}
 	if !slices.Equal(fields, listed) {
-		test.Errorf("MaterialNeeds lists %v; scene.Material's fields, in order, are %v", listed, fields)
+		test.Errorf("materialNeeds lists %v; scene.Material's fields, in order, are %v", listed, fields)
 	}
 }
 
@@ -100,7 +100,7 @@ func noteUse(node, parent ast.Node, honoured map[string]bool) {
 			return
 		}
 		compared := comparedValue(node, parent)
-		for _, need := range MaterialNeeds {
+		for _, need := range materialNeeds {
 			if need.AnsweredBy == function.Sel.Name && (compared == "" || len(need.Values) == 0 || slices.Contains(need.Values, compared)) {
 				honoured[need.Field] = true
 			}
@@ -179,7 +179,7 @@ func materialNeedsTable(test *testing.T) string {
 	var table strings.Builder
 	table.WriteString("| Field | What it asks | Worked out by | " + strings.Join(sceneRenderers, " | ") + " |\n")
 	table.WriteString("|---|---|---|" + strings.Repeat("---|", len(sceneRenderers)) + "\n")
-	for _, need := range MaterialNeeds {
+	for _, need := range materialNeeds {
 		answeredBy := "each renderer"
 		switch {
 		case need.Field == nameField:

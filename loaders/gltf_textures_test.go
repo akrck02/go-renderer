@@ -163,11 +163,11 @@ func TestATextureTransformScalesTurnsAndMovesTheUVs(test *testing.T) {
 // A texture transform's texCoord overrides the texture's own, as KHR_texture_transform says.
 func TestATextureTransformsTexCoordOverridesTheTexturesOwn(test *testing.T) {
 	second := 1
-	usage := gltfTextureUsage{TexCoord: 0}
+	usage := gltfTextureUsage{TextureCoordinates: 0}
 	if got := usage.uvSet(); got != 0 {
 		test.Errorf("a texture on the first set reads set %d", got)
 	}
-	usage.Extensions.Transform = &gltfTextureTransform{TexCoord: &second}
+	usage.Extensions.Transform = &gltfTextureTransform{TextureCoordinates: &second}
 	if got := usage.uvSet(); got != 1 {
 		test.Errorf("a transform naming set 1 reads set %d", got)
 	}

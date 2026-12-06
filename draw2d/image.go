@@ -20,10 +20,10 @@ import (
 // show other pixels in it (the next frame of a video), the program writes them into Pixels and
 // calls Changed.
 type Image struct {
-	// id is 0 until ID first gives the image a number. atomic.Uint64 is 64-bit aligned wherever
+	// number is 0 until ID first gives the image a number. atomic.Uint64 is 64-bit aligned wherever
 	// the image is kept, even held by value inside another structure on a 32-bit machine, where
 	// a plain uint64 may not be and sync/atomic's functions would panic on it.
-	id atomic.Uint64
+	number atomic.Uint64
 	// Pixels are the picture's colours, not premultiplied by their opacity.
 	Pixels *image.NRGBA
 	// Sharp draws the picture scaled to the nearest pixel, as pixel art wants, instead of blended
@@ -38,7 +38,7 @@ var nextImage atomic.Uint64
 // colours into straight RGBA.
 func NewImage(picture image.Image) *Image {
 	made := &Image{Pixels: straightPixels(picture)}
-	made.id.Store(nextImage.Add(1))
+	made.number.Store(nextImage.Add(1))
 	return made
 }
 
@@ -196,7 +196,7 @@ func decodedBytesPerPixel(model color.Model) int {
 // video's frames).
 func NewBlankImage(width, height int) *Image {
 	made := &Image{Pixels: image.NewNRGBA(image.Rect(0, 0, width, height))}
-	made.id.Store(nextImage.Add(1))
+	made.number.Store(nextImage.Add(1))
 	return made
 }
 
@@ -207,11 +207,11 @@ func (picture *Image) Changed() { picture.version++ }
 // literal, without NewImage, takes its number the first time it is asked. Reading a number
 // already given is one atomic load, as the backends ask it of every picture at every frame.
 func (picture *Image) ID() uint64 {
-	if id := picture.id.Load(); id != 0 {
-		return id
+	if number := picture.number.Load(); number != 0 {
+		return number
 	}
-	picture.id.CompareAndSwap(0, nextImage.Add(1)) // losing a race wastes a number, nothing else
-	return picture.id.Load()
+	picture.number.CompareAndSwap(0, nextImage.Add(1)) // losing a race wastes a number, nothing else
+	return picture.number.Load()
 }
 
 // Version counts the times the picture changed (Changed).

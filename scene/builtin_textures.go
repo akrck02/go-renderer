@@ -14,7 +14,7 @@ import (
 type builtInTexture struct {
 	name       string
 	side       int
-	brightness func(u, v float64) float64
+	brightness func(textureU, textureV float64) float64
 }
 
 // The sides of the built-in textures, in pixels: larger for those with more detail in a repeat.
@@ -84,8 +84,8 @@ func (recipe builtInTexture) paint() *image.NRGBA {
 	pixels := image.NewNRGBA(image.Rect(0, 0, recipe.side, recipe.side))
 	for y := range recipe.side {
 		for x := range recipe.side {
-			u, v := (float64(x)+0.5)/float64(recipe.side), (float64(y)+0.5)/float64(recipe.side)
-			grey := uint8(255*clampToUnit(recipe.brightness(u, v)) + 0.5)
+			textureU, textureV := (float64(x)+0.5)/float64(recipe.side), (float64(y)+0.5)/float64(recipe.side)
+			grey := uint8(255*clampToUnit(recipe.brightness(textureU, textureV)) + 0.5)
 			pixels.SetNRGBA(x, y, color.NRGBA{grey, grey, grey, 255})
 		}
 	}

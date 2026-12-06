@@ -39,8 +39,8 @@ func (view View) Ray(x, y float64) (viewpoint.Ray, bool) {
 // PointOnPlane returns the point of the window (x, y in window pixels) on the horizontal plane at a
 // true height: a flat floor. It is false when that point is not in sight.
 func (view View) PointOnPlane(x, y float64, height float32) (graphics.Vector, bool) {
-	ray, ok := view.Ray(x, y)
-	if !ok {
+	ray, inSight := view.Ray(x, y)
+	if !inSight {
 		return graphics.Vector{}, false
 	}
 	scale := view.world.Environment.EffectiveVerticalScale()
@@ -54,8 +54,8 @@ func (view View) PointOnPlane(x, y float64, height float32) (graphics.Vector, bo
 // It looks between the ground's heights as they are now, so ground a program raised or lowered
 // since the viewer opened is found too.
 func (view View) PointOnGround(x, y float64) (graphics.Vector, bool) {
-	ray, ok := view.Ray(x, y)
-	if !ok {
+	ray, inSight := view.Ray(x, y)
+	if !inSight {
 		return graphics.Vector{}, false
 	}
 	lowest, highest, found := view.world.GroundHeights()

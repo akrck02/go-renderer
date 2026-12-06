@@ -262,7 +262,7 @@ forest of a hundred thousand trees costs a few draw calls. Every frame goes thro
 
 A material asks something of the renderer with each of its fields. A field a renderer forgets is
 drawn as if it were not set, and nothing says so, so the asks are written down once, in
-`sceneplan.MaterialNeeds`. Some are worked out by the planner for every renderer (its function is
+`sceneplan`'s `materialNeeds`. Some are worked out by the planner for every renderer (its function is
 named below), and a renderer honours them by calling it; the others each renderer reads itself.
 This table says which renderer honours which, and a test
 (`internal/sceneplan/material_needs_test.go`) checks it against their code: a renderer that starts

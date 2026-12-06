@@ -227,8 +227,8 @@ const longestGradientChain = 8
 // gradientColour is the plain colour of the gradient with this id, and false when no gradient
 // has it, for the paint's fallback to show. A gradient found paints the average of its stops
 // (stopsAverage), and nothing when it has none, as SVG says, whatever the fallback.
-func (reader *documentReader) gradientColour(id string) (draw2d.Color, bool) {
-	found := reader.gradients[id]
+func (reader *documentReader) gradientColour(identifier string) (draw2d.Color, bool) {
+	found := reader.gradients[identifier]
 	if found == nil {
 		return draw2d.Color{}, false
 	}

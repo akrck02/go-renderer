@@ -15,9 +15,9 @@ import (
 // the texture a picture (an image) and how to read it (a sampler).
 
 type gltfTextureUsage struct {
-	Index      int `json:"index"`
-	TexCoord   int `json:"texCoord"` // which UV set, TEXCOORD_<n>, lays the texture
-	Extensions struct {
+	Index              int `json:"index"`
+	TextureCoordinates int `json:"texCoord"` // which UV set, TEXCOORD_<n>, lays the texture
+	Extensions         struct {
 		Transform *gltfTextureTransform `json:"KHR_texture_transform"`
 	} `json:"extensions"`
 }
@@ -26,10 +26,10 @@ type gltfTextureUsage struct {
 // turned by rotation (radians), then moved by offset. gltfpack writes one to undo UVs it
 // quantized over the range they span.
 type gltfTextureTransform struct {
-	Offset   [2]float32  `json:"offset"`
-	Rotation float32     `json:"rotation"`
-	Scale    *[2]float32 `json:"scale"`    // none is [1, 1]
-	TexCoord *int        `json:"texCoord"` // a UV set to use instead of the texture's own
+	Offset             [2]float32  `json:"offset"`
+	Rotation           float32     `json:"rotation"`
+	Scale              *[2]float32 `json:"scale"`    // none is [1, 1]
+	TextureCoordinates *int        `json:"texCoord"` // a UV set to use instead of the texture's own
 }
 
 // primitiveUVs are the UVs a primitive's base colour texture is laid with: the UV set it names
@@ -62,10 +62,10 @@ func (file *gltfFile) primitiveUVs(primitive gltfPrimitiveDefinition) ([]float32
 // uvSet is the UV set a texture is laid with: its transform's texCoord, which KHR_texture_transform
 // lets override the texture's own, or else the texture's.
 func (usage gltfTextureUsage) uvSet() int {
-	if transform := usage.Extensions.Transform; transform != nil && transform.TexCoord != nil {
-		return *transform.TexCoord
+	if transform := usage.Extensions.Transform; transform != nil && transform.TextureCoordinates != nil {
+		return *transform.TextureCoordinates
 	}
-	return usage.TexCoord
+	return usage.TextureCoordinates
 }
 
 // baseColorUsage is how a primitive's material lays its base colour texture; with no material or
@@ -90,9 +90,9 @@ func (transform *gltfTextureTransform) apply(uvs []float32) {
 	}
 	sine, cosine := math.Sincos(float64(transform.Rotation))
 	for index := 0; index+1 < len(uvs); index += 2 {
-		u, v := uvs[index]*scale[0], uvs[index+1]*scale[1]
-		uvs[index] = float32(cosine)*u + float32(sine)*v + transform.Offset[0]
-		uvs[index+1] = -float32(sine)*u + float32(cosine)*v + transform.Offset[1]
+		textureU, textureV := uvs[index]*scale[0], uvs[index+1]*scale[1]
+		uvs[index] = float32(cosine)*textureU + float32(sine)*textureV + transform.Offset[0]
+		uvs[index+1] = -float32(sine)*textureU + float32(cosine)*textureV + transform.Offset[1]
 	}
 }
 

@@ -1,7 +1,7 @@
 package sceneplan
 
-// MaterialNeed is what one field of a scene.Material asks of the renderer that draws it.
-type MaterialNeed struct {
+// materialNeed is what one field of a scene.Material asks of the renderer that draws it.
+type materialNeed struct {
 	Field string // the field of scene.Material
 	Asks  string // what a renderer does for it; nothing for a field only people read
 	// AnsweredBy is the planner's function that works the field out for every renderer, which a
@@ -13,11 +13,11 @@ type MaterialNeed struct {
 	Values []string
 }
 
-// MaterialNeeds are what a material asks of a renderer, one for each field of scene.Material.
+// materialNeeds are what a material asks of a renderer, one for each field of scene.Material.
 // A field a renderer forgets is drawn as if it were not set, with nothing to say so; this list
 // is the contract instead, and the architecture guide's table "What each renderer draws of a
 // material" says which renderer honours which, held to their code by a test.
-var MaterialNeeds = []MaterialNeed{
+var materialNeeds = []materialNeed{
 	{Field: "Name", Asks: "nothing: it names the material for people and files"},
 	{Field: "Kind", Asks: "a shading model: lit, unlit, water, a waterfall or a glow"},
 	{Field: "BaseColor", Asks: "a colour multiplied with the vertex colours", AnsweredBy: "BaseColorOf"},

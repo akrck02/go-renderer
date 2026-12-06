@@ -19,8 +19,8 @@ func wrap(index, count int) int { return ((index % count) + count) % count }
 
 // periodicNoise is smooth value noise over a lattice of columns × rows cells across the square,
 // from 0 to 1.
-func periodicNoise(u, v float64, columns, rows, seed int) float64 {
-	x, y := u*float64(columns), v*float64(rows)
+func periodicNoise(textureU, textureV float64, columns, rows, seed int) float64 {
+	x, y := textureU*float64(columns), textureV*float64(rows)
 	column, row := int(math.Floor(x)), int(math.Floor(y))
 	easedX, easedY := smoothStep(0, 1, x-math.Floor(x)), smoothStep(0, 1, y-math.Floor(y))
 	corner := func(offsetColumn, offsetRow int) float64 {
@@ -35,8 +35,8 @@ type cells struct{ nearest, second, tone float64 }
 
 // nearestCells finds a point's nearest cells on a lattice of columns × rows, each centre moved at
 // random by up to jitter, odd rows shifted half a cell when offset (hexagons; rows must be even).
-func nearestCells(u, v float64, columns, rows int, jitter float64, offset bool, seed int) cells {
-	x, y := u*float64(columns), v*float64(rows)
+func nearestCells(textureU, textureV float64, columns, rows int, jitter float64, offset bool, seed int) cells {
+	x, y := textureU*float64(columns), textureV*float64(rows)
 	found := cells{nearest: 8, second: 8}
 	for row := int(math.Floor(y)) - 1; row <= int(math.Floor(y))+1; row++ {
 		shift := 0.0
