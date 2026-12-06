@@ -37,6 +37,11 @@ type outline struct {
 	err   error
 }
 
+// largestNesting is how many elements deep, one inside another, a document may go. Icons nest a
+// few groups; each level keeps its look and placement while it is open, so a million <g> in 7 MB
+// took a gigabyte.
+const largestNesting = 1024
+
 // largestStepCount is how many steps the shapes of a document may hold together, about a million:
 // an icon holds thousands, and a few kilobytes of uses of one long path could otherwise make
 // hundreds of millions, gigabytes to keep and seconds to draw.
@@ -83,6 +88,9 @@ func (reader *documentReader) start(element xml.StartElement) error {
 		}
 		reader.rootSeen = true
 		reader.drawing.viewBox = viewBoxOf(all)
+	}
+	if len(reader.frames) >= largestNesting {
+		return failure.Wrap(TooDeep, "more than "+strconv.Itoa(largestNesting)+" elements inside one another", nil)
 	}
 	around := frame{look: startingLook, placement: identity, viewBox: reader.drawing.viewBox}
 	if len(reader.frames) > 0 {

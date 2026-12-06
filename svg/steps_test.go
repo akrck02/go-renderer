@@ -2,6 +2,7 @@ package svg
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -30,5 +31,18 @@ func TestShapesHoldingTooManyStepsAreRefused(test *testing.T) {
 	}
 	if _, err := Read([]byte(usedPath(1024, 1000))); err != nil {
 		test.Errorf("1,000 uses of a path of 1,024 lines were refused: %v", err)
+	}
+}
+
+// A document nested deeper than is read is refused with its code; one as deep as is read is drawn.
+func TestElementsNestedTooDeepAreRefused(test *testing.T) {
+	nested := func(depth int) []byte {
+		return []byte(`<svg viewBox="0 0 10 10">` + strings.Repeat("<g>", depth) + `<rect width="5" height="5"/>` + strings.Repeat("</g>", depth) + `</svg>`)
+	}
+	if _, err := Read(nested(largestNesting)); !errors.Is(err, TooDeep) {
+		test.Errorf("%d groups in the root: %v, not %s", largestNesting, err, TooDeep.Name())
+	}
+	if _, err := Read(nested(largestNesting - 2)); err != nil {
+		test.Errorf("%d groups in the root were refused: %v", largestNesting-2, err)
 	}
 }

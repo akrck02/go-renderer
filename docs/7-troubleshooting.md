@@ -212,7 +212,8 @@ loader, `loaders.image-not-decoded`); a document that is not XML with `<svg>` at
 whose `d` breaks SVG's grammar. Open the file in another program to see whether it is whole, and
 save it again.
 
-`svg.too-many-steps` is a document whose shapes hold over a million steps (lines, curves, moves)
+`svg.too-deep` is a document whose elements are nested more than 1,024 deep, one inside
+another: icons nest a few groups. `svg.too-many-steps` is a document whose shapes hold over a million steps (lines, curves, moves)
 together. An icon holds thousands; a long path painted again by thousands of `<use>` elements
 reaches that. Simplify the drawing, or draw the repeated shape once.
 
