@@ -65,6 +65,10 @@ the viewer's cgo, so it runs only when asked:
 GO_RENDERER_TUTORIAL_TESTS=1 go test ./viewer -run Tutorial
 ```
 
+With a screen as well (`GO_RENDERER_SCREEN_TESTS=1`, under `xvfb-run -a` without a display), it
+also draws each lesson's picture from its program and checks it against the one the page shows,
+as CI's tutorial job does.
+
 Some tests keep a file they made, and write it again when asked, after a change on purpose. Look
 at what they wrote before committing it:
 
@@ -72,7 +76,7 @@ at what they wrote before committing it:
 |---|---|
 | `go test ./opengl -run Texture -update` | the reference pictures in `opengl/testdata` |
 | `go test ./loaders -run TutorialsIsland -update-island` | lesson 6's `docs/3-the-quest/island.glb` |
-| `GO_RENDERER_TUTORIAL_TESTS=1 xvfb-run -a go test ./viewer -run Tutorial -update-tutorial-pictures` | lessons 3 and 4's pictures, drawn from their code |
+| `GO_RENDERER_TUTORIAL_TESTS=1 xvfb-run -a go test ./viewer -run Tutorial -update-tutorial-pictures` | every lesson's picture, drawn from its code |
 
 After changing a public name or its comment, regenerate the reference:
 

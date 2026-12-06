@@ -59,7 +59,7 @@ func decodedPicture(test *testing.T, path string) image.Image {
 // A lesson's picture is the newcomer's checkpoint: "you should now see this". A picture drawn
 // once and never again drifts from its program as the renderer changes (lessons 1, 2 and 5's
 // did, for weeks), so each picture must be what its program draws today.
-func TestEveryLessonsPictureIsWhatItsProgramDraws(test *testing.T) {
+func TestEveryTutorialPictureIsWhatItsProgramDraws(test *testing.T) {
 	if os.Getenv("GO_RENDERER_TUTORIAL_TESTS") == "" || os.Getenv("GO_RENDERER_SCREEN_TESTS") == "" {
 		test.Skip("set GO_RENDERER_TUTORIAL_TESTS=1 and GO_RENDERER_SCREEN_TESTS=1 (under xvfb-run) to draw the lessons")
 	}

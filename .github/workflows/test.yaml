@@ -37,7 +37,8 @@ jobs:
           done
   tutorial:
     # The tutorial's lessons, Get started's first scene, every bonus and the guides' whole
-    # programs, put together from the pages and built as a newcomer builds them.
+    # programs, put together from the pages and built as a newcomer builds them; and each
+    # lesson's picture, drawn by its program, against the one the page shows.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -45,11 +46,13 @@ jobs:
         with:
           go-version-file: go.mod
       - name: OpenGL's, X11's and Wayland's headers, which the viewer builds against
-        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev
-      - name: Build every lesson
+        # xvfb and Mesa's DRI drivers draw the lessons' pictures, to check them against the pages'
+        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev xvfb libgl1-mesa-dri
+      - name: Build every lesson, and draw its picture on a virtual display
         env:
           GO_RENDERER_TUTORIAL_TESTS: "1"
-        run: go test -count=1 -run Tutorial ./viewer
+          GO_RENDERER_SCREEN_TESTS: "1"
+        run: xvfb-run -a go test -count=1 -run Tutorial ./viewer
   browser:
     # The packages a web page uses, vetted and tested as WebAssembly: the desktop window (GLFW)
     # does not build there. The tests run under the runner's Node through Go's go_js_wasm_exec.
