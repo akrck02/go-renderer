@@ -50,3 +50,13 @@ func TestABaselineJPEGKeepsNoCoefficients(test *testing.T) {
 		}
 	}
 }
+
+// Stray bytes that are no marker at all, not even an 0xFF, are passed over to the next marker.
+func TestStrayBytesThatAreNoMarkerArePassedOver(test *testing.T) {
+	header := jpegHeader(jpegProgressiveFrame, 100, 60, 0x22, 0x11, 0x11)
+	const afterStart = 2
+	strayed := append(append(append([]byte{}, header[:afterStart]...), 0x12, 0x34, 0x56), header[afterStart:]...)
+	if got, want := progressiveCoefficientBytes(strayed), progressiveCoefficientBytes(header); got != want {
+		test.Fatalf("with stray bytes %d bytes of coefficients counted, want %d", got, want)
+	}
+}
