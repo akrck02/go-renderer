@@ -31,7 +31,7 @@ type Clock struct {
 
 | Function or method | |
 |---|---|
-| `func NewClock(step float64) *Clock` | NewClock makes a clock of step seconds (1/60 when 0). |
+| `func NewClock(step float64) *Clock` | NewClock makes a clock of step seconds (1/60 when it is 0 or less, or not a finite number). |
 | `func (clock *Clock) Advance(app *window.Application) error` | Advance runs as many update steps as the elapsed time requires (at most mostSecondsCaughtUp worth, so a stall does not trigger a long catch-up). |
 | `func (clock *Clock) BorrowStep(app *window.Application) error` | BorrowStep runs one update step now, taken from the time of the next one: for a frame that has to be laid out again (the window changed size) before a step is due. |
 | `func (clock *Clock) BorrowStepOwingAtMost(app *window.Application, mostOwedSeconds float64) error` | BorrowStepOwingAtMost runs one update step now, taken from the time of the next ones, unless more than mostOwedSeconds of borrowed steps is owed already: then it does nothing. |

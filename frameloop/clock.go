@@ -27,9 +27,9 @@ type Clock struct {
 	waitedForInput bool
 }
 
-// NewClock makes a clock of step seconds (1/60 when 0).
+// NewClock makes a clock of step seconds (1/60 when it is 0 or less, or not a finite number).
 func NewClock(step float64) *Clock {
-	if step <= 0 {
+	if !(step > 0) || math.IsInf(step, 1) { // NaN compares false: a step worked out from 0/0 is one too
 		step = 1.0 / 60
 	}
 	return &Clock{step: step, previous: time.Now()}

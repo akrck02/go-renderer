@@ -12,7 +12,6 @@ import (
 
 // A step that is not a number runs the program at 1/60 of a second, as 0 does: Update still runs.
 func TestAStepThatIsNotANumberRunsAtTheDefaultStep(test *testing.T) {
-	test.Skip("hunter: NewClock keeps a NaN step (NaN <= 0 is false), so Advance never runs Update (accumulated >= NaN is false) and the program never moves (severity 1, pre-existing)")
 	updates := 0
 	app := countingApplication(&updates)
 	clock := NewClock(math.NaN())
