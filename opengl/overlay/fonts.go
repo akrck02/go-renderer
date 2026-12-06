@@ -589,9 +589,38 @@ func isMark(character rune) bool {
 }
 
 // isSpacingMark tells a mark that takes room of its own beside its letter, as Devanagari's vowel
-// sign ा after क in «का»: it is drawn as a letter, but cutting before it changes the word.
+// sign ा after क in «का»: it is drawn as a letter, but cutting before it changes the word. It is
+// Unicode's Grapheme_Cluster_Break=SpacingMark (UAX #29): the spacing marks (Mc) but
+// cuttableSpacingMarks, and Thai's and Lao's am, which are letters (Lo).
 func isSpacingMark(character rune) bool {
-	return character >= firstCombiningMark && unicode.Is(unicode.Mc, character)
+	if character < firstCombiningMark {
+		return false
+	}
+	if character == thaiAm || character == laoAm {
+		return true
+	}
+	return unicode.Is(unicode.Mc, character) && !unicode.Is(cuttableSpacingMarks, character)
+}
+
+// Thai's sara am (ำ) and Lao's am (ຳ), vowels written after their consonant.
+const (
+	thaiAm = 0x0E33
+	laoAm  = 0x0EB3
+)
+
+// cuttableSpacingMarks are the spacing marks Unicode lets a text be cut before (UAX #29, checked
+// against GraphemeBreakProperty.txt 15.0): Myanmar's and a few other scripts' vowels and tone
+// marks that it does not count in the letter's cluster.
+var cuttableSpacingMarks = &unicode.RangeTable{
+	R16: []unicode.Range16{
+		{Lo: 0x102B, Hi: 0x102C, Stride: 1}, {Lo: 0x1038, Hi: 0x1038, Stride: 1},
+		{Lo: 0x1062, Hi: 0x1064, Stride: 1}, {Lo: 0x1067, Hi: 0x106D, Stride: 1},
+		{Lo: 0x1083, Hi: 0x1083, Stride: 1}, {Lo: 0x1087, Hi: 0x108C, Stride: 1},
+		{Lo: 0x108F, Hi: 0x108F, Stride: 1}, {Lo: 0x109A, Hi: 0x109C, Stride: 1},
+		{Lo: 0x1A61, Hi: 0x1A61, Stride: 1}, {Lo: 0x1A63, Hi: 0x1A64, Stride: 1},
+		{Lo: 0xAA7B, Hi: 0xAA7B, Stride: 1}, {Lo: 0xAA7D, Hi: 0xAA7D, Stride: 1},
+	},
+	R32: []unicode.Range32{{Lo: 0x11720, Hi: 0x11721, Stride: 1}},
 }
 
 // fits tells whether a width, rounded up to whole pixels as a pill is sized, fits a maximum.
