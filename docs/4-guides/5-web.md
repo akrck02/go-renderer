@@ -20,6 +20,8 @@ closer.
 The program is 6.3 MB, and the page says "Loading the island…" until it arrives. Python's
 little server sends it as it is; a real host (GitHub Pages, nginx with gzip) compresses it to
 about 1.7 MB, which on a 10 Mbit/s line is the difference between five seconds and under two.
+If the program cannot start, the page says why in place of the island: "Could not start:
+browser.webgl2-missing: this browser has no WebGL2" in a browser without WebGL2.
 The `smallfonts` tag builds in fonts cut to Latin-1 and about sixty icons, which is all the island
 writes; without it, the program is 7.7 MB (2.4 MB compressed) and draws any character the Go fonts
 have and every Lucide icon (see *Smaller fonts* in the [overlay guide](3-overlay.md)).

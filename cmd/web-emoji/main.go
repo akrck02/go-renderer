@@ -10,6 +10,7 @@ package main
 
 import (
 	"log"
+	"syscall/js"
 
 	"github.com/akrck02/go-renderer/browser"
 	"github.com/akrck02/go-renderer/draw2d"
@@ -45,8 +46,15 @@ var lines = []struct {
 
 func main() {
 	if err := run(); err != nil {
+		showOnPage(err)
 		log.Fatal(err)
 	}
+}
+
+// showOnPage puts why the program stopped in the page, in place of the canvas: log.Fatal's line
+// reaches only the browser's console, and a visitor would see a blank colour.
+func showOnPage(err error) {
+	js.Global().Get("document").Get("body").Set("textContent", "Could not start: "+err.Error())
 }
 
 func run() error {

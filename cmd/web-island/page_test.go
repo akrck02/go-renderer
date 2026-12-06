@@ -75,7 +75,6 @@ func TestThePageSaysWhenTheProgramCannotBeLoaded(test *testing.T) {
 // the program load and then fail at once: the page says it could not start, and why, as it does
 // when the program cannot be loaded, instead of a blank colour where the loading message was.
 func TestThePageSaysWhyTheIslandCouldNotStart(test *testing.T) {
-	test.Skip("hunter: in a browser without WebGL2 the page removes its loading message, the program ends with browser.webgl2-missing in the console only, and the visitor sees a blank colour (severity 2, pre-existing)")
 	shown := shownPage(test, func(string) {})
 	if !strings.Contains(shown, "Could not start") || !strings.Contains(shown, "WebGL2") {
 		test.Errorf("the page shows %s, want why it could not start", shown)
