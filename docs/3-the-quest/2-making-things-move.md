@@ -193,15 +193,31 @@ random angle.
 <details>
 <summary>🔓 Show the solution</summary>
 
-A rotation of an angle about the vertical axis is the quaternion `{0, sin(angle/2), 0,
-cos(angle/2)}`:
+Every tree goes through `plant`, so replace it with this version. It keeps its arguments, so the
+trees you plant with a click in lesson 5 vary too. A rotation of an angle about the vertical axis
+is the quaternion `{0, sin(angle/2), 0, cos(angle/2)}`, and the shade takes the place of white, so
+each tree still has one colour:
 
 ```go
-turn := random.Float64() * 2 * math.Pi
-rotation := graphics.Vector{0, float32(math.Sin(turn / 2)), 0, float32(math.Cos(turn / 2))}
-shade := 0.8 + random.Float32()*0.4
-forest.Colors = append(forest.Colors, graphics.Vector{shade, 1, shade, 1})
+// plant adds a tree of a size to the forest, standing at a point, turned about its trunk by a
+// random angle and tinted a slightly different green.
+func plant(forest *scene.Instances, x, y, z, size float32) {
+	turn := rand.Float64() * 2 * math.Pi
+	rotation := graphics.Vector{0, float32(math.Sin(turn / 2)), 0, float32(math.Cos(turn / 2))}
+	placement := graphics.FromTranslationRotationScale(
+		graphics.Vector{x, y, z, 1},          // where
+		rotation,                             // turned about the trunk
+		graphics.Vector{size, size, size, 1}, // how big
+	)
+	shade := 0.8 + rand.Float32()*0.4 // a little less or more red and blue than the green
+	forest.Transforms = append(forest.Transforms, placement)
+	forest.Colors = append(forest.Colors, graphics.Vector{shade, 1, shade, 1})
+	forest.Dirty = true
+}
 ```
+
+`rand.Float64`, without a generator of your own, draws differently on every run: the forest
+stands where it did, but its turns and shades change.
 
 </details>
 

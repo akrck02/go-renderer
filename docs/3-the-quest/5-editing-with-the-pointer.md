@@ -121,6 +121,7 @@ Let a right click take away the tree nearest to the pointer, if it is within two
 Removing an instance changes the list, so the whole forest is uploaded again (`Dirty`):
 
 ```go
+// in the edit function, after the lamp turns:
 if state.Clicked(input.MouseRight) {
 	if point, onGround := view.PointOnGround(state.CursorX, state.CursorY); onGround {
 		removeNearest(forest.Instances, point[0], point[2], 2)

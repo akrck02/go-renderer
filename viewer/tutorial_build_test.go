@@ -99,7 +99,7 @@ func tutorialPrograms(test *testing.T) map[string]string {
 	turnOfFour := strings.Replace(turn, "RotateY(angle))\n", "RotateY(angle))\n"+redraw, 1)
 	_, whole, _ := strings.Cut(readLesson(test, "5-editing-with-the-pointer.md"), "## The whole program")
 	six := lessonBlocks(test, "6-scenes-from-files.md")
-	return map[string]string{
+	programs := map[string]string{
 		"lesson-1": header + hill + box + mainOfOne,
 		"lesson-2": program(headerOfTwo, functions, []string{lamp, forest}, turn),
 		"lesson-3": program(headerOfTwo, functions, append([]string{lamp, forest}, three...), turn),
@@ -109,6 +109,100 @@ func tutorialPrograms(test *testing.T) map[string]string {
 		"lesson-6":       lessonSix(test, six),
 		"lesson-6-embed": six[len(six)-1],
 	}
+	for _, lesson := range []struct{ page, program, name string }{
+		{"1-meshes-and-nodes.md", "lesson-1", "lesson-1-bonus"},
+		{"2-making-things-move.md", "lesson-2", "lesson-2-bonus"},
+		{"3-light-sky-and-water.md", "lesson-3", "lesson-3-bonus"},
+		{"4-labels-and-the-overlay.md", "lesson-4", "lesson-4-bonus"},
+		{"5-editing-with-the-pointer.md", "lesson-5", "lesson-5-bonus"},
+		{"6-scenes-from-files.md", "lesson-5", "lesson-6-challenge"}, // the challenge goes back to lesson 5's program
+	} {
+		programs[lesson.name] = withSolution(test, programs[lesson.program], solutionBlocks(test, lesson.page))
+	}
+	return programs
+}
+
+// solutionBlocks gives the Go code blocks of a lesson's bonus, or of its final challenge: the
+// solutions a newcomer opens and adds to the lesson's program.
+func solutionBlocks(test *testing.T, name string) []string {
+	test.Helper()
+	page := readLesson(test, name)
+	start := strings.Index(page, "## Bonus")
+	if start < 0 {
+		start = strings.Index(page, "## Final challenge")
+	}
+	if start < 0 {
+		test.Fatalf("%s has neither a bonus nor a final challenge", name)
+	}
+	section := page[start:]
+	if end := strings.Index(section[1:], "\n## "); end >= 0 {
+		section = section[:end+1]
+	}
+	var blocks []string
+	for _, match := range regexp.MustCompile("(?s)```go\n(.*?)```").FindAllStringSubmatch(section, -1) {
+		blocks = append(blocks, match[1])
+	}
+	if len(blocks) == 0 {
+		test.Fatalf("%s's solution has no code", name)
+	}
+	return blocks
+}
+
+// updateMarker starts the part of a solution's snippet that goes in the update (or edit) function,
+// right after the lamp turns: "// in the update function:", "// in the edit function, …".
+var updateMarker = regexp.MustCompile(`(?m)^// in the (update|edit) function[^\n]*\n`)
+
+// withSolution adds a lesson's solution to its program, as the page says: a function replaces the
+// program's own of that name, or goes beside them; a snippet goes in main, before the update
+// function, and its part after an updateMarker in the update function, after the lamp turns.
+func withSolution(test *testing.T, program string, blocks []string) string {
+	test.Helper()
+	for _, block := range blocks {
+		if standsAlone(block) && !strings.HasPrefix(block, "// in the ") {
+			program = withFunction(test, program, block)
+			continue
+		}
+		inMain, inUpdate := block, ""
+		if place := updateMarker.FindStringIndex(block); place != nil {
+			inMain, inUpdate = block[:place[0]], block[place[1]:]
+		}
+		program = insertBefore(test, program, indented(inMain), "\tangle := 0.0\n", "\tif err := viewer.Run")
+		if inUpdate != "" {
+			lampTurns := regexp.MustCompile(`(?m)^\t+lamp\.Transform = .*\n`).FindStringIndex(program)
+			if lampTurns == nil {
+				test.Fatal("a solution goes in the update function, and the program has no lamp that turns")
+			}
+			program = program[:lampTurns[1]] + indented(indented(inUpdate)) + program[lampTurns[1]:]
+		}
+	}
+	return program
+}
+
+// insertBefore puts code before the first of the places found in a program.
+func insertBefore(test *testing.T, program, code string, places ...string) string {
+	test.Helper()
+	for _, place := range places {
+		if index := strings.Index(program, place); index >= 0 {
+			return program[:index] + code + program[index:]
+		}
+	}
+	test.Fatalf("the program has none of %q to put a solution before", places)
+	return ""
+}
+
+// withFunction puts a function into a program: in place of the program's own of the same name,
+// from its comment to its closing brace, or after the others.
+func withFunction(test *testing.T, program, function string) string {
+	test.Helper()
+	name := regexp.MustCompile(`(?m)^func (\w+)\(`).FindStringSubmatch(function)
+	if name == nil {
+		test.Fatalf("a solution's block is no function: %q", function)
+	}
+	own := regexp.MustCompile(`(?ms)(^//[^\n]*\n)*^func ` + name[1] + `\(.*?^}\n`).FindStringIndex(program)
+	if own == nil {
+		return program + "\n" + function
+	}
+	return program[:own[0]] + function + program[own[1]:]
 }
 
 // splitLesson parts a lesson's blocks into the file's start (its first block), what goes beside
