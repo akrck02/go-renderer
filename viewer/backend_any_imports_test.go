@@ -21,7 +21,6 @@ var sharedWithEveryBackend = []string{"opengl/overlay"}
 // straight into the session (viewer.go importing vulkan) passes it. Any backend, or a package inside
 // one, is imported only by a wiring file.
 func TestOnlyAWiringFileImportsAnyBackend(test *testing.T) {
-	test.Skip("hunter: TestOnlyABackendsWiringFileImportsIt reads only the backends backendFiles names (round 197); this test passes on today's code")
 	entries, err := os.ReadDir(".")
 	if err != nil {
 		test.Fatal(err)
