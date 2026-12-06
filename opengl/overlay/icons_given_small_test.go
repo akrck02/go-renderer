@@ -9,7 +9,6 @@ import "testing"
 // the cut's list no longer says which icons exist. (The name holds "Small" so that CI's smallfonts
 // run, -run Small, runs it.)
 func TestASmallFontsBuildDrawsEveryIconOfTheFontItIsGiven(test *testing.T) {
-	test.Skip("hunter: built with smallfonts, Fonts.Icons set to the whole lucide.ttf still draws only SmallIcons: lucide.Codepoint answers by the cut's list, and \"ship\" is reported as \"no icon named\" (severity 2, regression 2f024a3)")
 	anchorQuads, _ := paintedIcon(test, "lucide/lucide.ttf", "anchor")
 	shipQuads, warnings := paintedIcon(test, "lucide/lucide.ttf", "ship")
 	if shipQuads != anchorQuads || len(warnings) != 0 {

@@ -28,7 +28,6 @@ func paintedIcon(test *testing.T, iconFont, icon string) (quads int, warnings []
 // An icon the given font lacks draws nothing, as an unknown name does, and so it is reported once,
 // as an unknown name is: a program that gave a part of Lucide learns which icon it left out.
 func TestAnIconTheGivenFontLacksIsReported(test *testing.T) {
-	test.Skip("hunter: an icon in Lucide's table but not in the font given in Fonts.Icons (lucide-small.ttf's \"ship\") draws nothing and no warning says so (severity 1, regression 2f024a3)")
 	if _, warnings := paintedIcon(test, "lucide/lucide-small.ttf", "ship"); len(warnings) != 1 {
 		test.Errorf("an icon the given font lacks gave the warnings %q, want one", warnings)
 	}

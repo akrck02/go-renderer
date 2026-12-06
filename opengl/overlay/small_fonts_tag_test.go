@@ -13,7 +13,7 @@ import (
 const largestSmallFont = 32 * 1024
 
 // Built with the smallfonts tag, the overlay draws with the cut fonts: each small, every
-// character it draws on its own there, and only SmallIcons known as icons.
+// character it draws on its own there, and only SmallIcons drawn as icons.
 func TestTheSmallfontsTagBuildsInTheCutFonts(test *testing.T) {
 	for _, data := range [][]byte{defaultFonts.regular, defaultFonts.medium, defaultFonts.bold, defaultFonts.mono, lucide.Font()} {
 		if len(data) == 0 || len(data) > largestSmallFont {
@@ -32,14 +32,14 @@ func TestTheSmallfontsTagBuildsInTheCutFonts(test *testing.T) {
 		}
 	}
 	for _, name := range lucide.SmallIcons {
-		if _, found := lucide.Codepoint(name); !found {
+		if character, found := lucide.Codepoint(name); !found || !loaded.drawsIcon(character) {
 			test.Errorf("the icon %q is not built in", name)
 		}
 	}
 	if _, found := lucide.Codepoint("sailboat-wheel-that-is-not-kept"); found {
 		test.Error("an unknown icon is known")
 	}
-	if _, found := lucide.Codepoint("bike"); found {
-		test.Error("an icon outside SmallIcons is known in a small build")
+	if bike, _ := lucide.Codepoint("bike"); loaded.drawsIcon(bike) {
+		test.Error("the cut icon font draws bike, an icon outside SmallIcons")
 	}
 }

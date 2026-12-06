@@ -103,6 +103,9 @@ type fonts struct {
 	// boldMadeUp tells that the bold is the regular font's own file, a variable font's: x/image
 	// draws only its default weight, so the strong face is emboldened by hand
 	boldMadeUp bool
+	// iconsDrawn tells, for each icon character asked about, whether the icon font has it: the
+	// cut Lucide of the smallfonts tag, or a part of it a program gave, lacks the others
+	iconsDrawn map[rune]bool
 }
 
 type fallbackKey struct {
@@ -126,7 +129,7 @@ func loadFonts(chosen Fonts) (*fonts, error) {
 		regularFace: regular, monoFace: firstGiven(chosen.Mono, defaultFonts.mono, regular), displayFace: firstGiven(chosen.Display, medium)}
 	system, emoji := systemFontsIn(chosen.folders())
 	loaded := &fonts{parsed: map[faceName]*opentype.Font{}, faces: map[faceKey]font.Face{}, measures: map[faceKey]faceMetrics{}, fallbackFaces: map[fallbackKey]font.Face{},
-		system: system, emoji: emoji, boldMadeUp: bytes.Equal(bold, regular)}
+		system: system, emoji: emoji, boldMadeUp: bytes.Equal(bold, regular), iconsDrawn: map[rune]bool{}}
 	for name, data := range sources {
 		if data == nil {
 			continue // no icon font: built with the ownicons tag, and none given
@@ -350,6 +353,20 @@ func (loaded *fonts) advance(name faceName, size int, character rune) float32 {
 }
 
 // hasOwnGlyph tells whether a face itself draws character, rather than a fallback font.
+// drawsIcon tells whether the icon font has an icon's character, asking the font once for each.
+func (loaded *fonts) drawsIcon(character rune) bool {
+	if drawn, asked := loaded.iconsDrawn[character]; asked {
+		return drawn
+	}
+	drawn := false
+	if icons := loaded.parsed[iconFace]; icons != nil {
+		index, err := icons.GlyphIndex(nil, character)
+		drawn = err == nil && index != 0 // glyph 0 is the font's sign for a missing one
+	}
+	loaded.iconsDrawn[character] = drawn
+	return drawn
+}
+
 func (loaded *fonts) hasOwnGlyph(face font.Face, character rune) bool {
 	_, found := face.GlyphAdvance(character)
 	return found

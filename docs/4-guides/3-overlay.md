@@ -124,7 +124,7 @@ to Latin-1 and the signs the overlay draws on its own, about 18 KB each. Lucide 
 `lucide.SmallIcons`, about sixty common icons in 20 KB. What a cut font keeps is drawn pixel for
 pixel as before, and a test checks that it is. What it leaves out goes to the system's fonts, as
 any missing character does; in a browser, which has none to read, it is drawn as a question mark.
-An icon outside `SmallIcons` is unknown. A brand's own fonts, given in `Fonts`, are kept whole
+An icon outside `SmallIcons` draws nothing and is reported once. A brand's own fonts, given in `Fonts`, are kept whole
 either way. `opengl/overlay/smallfonts/cut.go` cuts them again (with fontTools' `pyftsubset`)
 after the fonts or `SmallIcons` change. The sample island in a page goes from 2.37 MB compressed
 to 1.72 MB.
@@ -200,7 +200,9 @@ npm package into `opengl/overlay/lucide`: the font `lucide.ttf`, its licence and
 from names to characters. `opengl/overlay/lucide/generate.go` explains how to update them. An
 unknown icon name draws nothing and is reported once in the log; so does one outside
 `lucide.SmallIcons` in a program built with the `smallfonts` tag (see *Smaller fonts* above),
-and every icon, once, in a program built with the `ownicons` tag that gives no `Fonts.Icons`.
+and one the font given in `Fonts.Icons` lacks, as a cut of Lucide does. In a program built with
+the `ownicons` tag that gives no `Fonts.Icons`, one warning covers every icon. Which icons draw
+is the icon font's to say: the whole `lucide.ttf` given to a `smallfonts` build draws every icon.
 
 ## Free drawing: `Overlay.Drawing`
 

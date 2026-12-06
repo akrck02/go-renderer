@@ -5,7 +5,7 @@
 //
 // The whole font is about 900 KB (416 KB compressed). A program that must download little (a web
 // page) can be built with the smallfonts tag, which embeds only SmallIcons, cut from it by
-// ../smallfonts/cut.go: every other name is then unknown. A program that brings its own icon font,
+// ../smallfonts/cut.go: every other icon then draws nothing. A program that brings its own icon font,
 // or draws none, can be built with the ownicons tag, which embeds none: it gives the font itself
 // in the overlay's Fonts.Icons.
 package lucide
@@ -14,14 +14,12 @@ package lucide
 // smallfonts tag, or nil with the ownicons tag.
 func Font() []byte { return font }
 
-// Codepoint returns the character of an icon in the font, and false for an unknown name, or one
-// the font was built without (the smallfonts tag keeps SmallIcons).
+// Codepoint returns the character of an icon in Lucide's fonts, and false for an unknown name.
+// Whether a font draws it is the font's to say: the cut one of the smallfonts tag draws only
+// SmallIcons, and one a program gives may be any part of Lucide.
 func Codepoint(name string) (rune, bool) {
 	character, found := codepoints[name]
-	if !found || !built(name) {
-		return 0, false
-	}
-	return character, true
+	return character, found
 }
 
 // SmallIcons are the icons a build with the smallfonts tag keeps: the ones interfaces and maps

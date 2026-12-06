@@ -507,15 +507,19 @@ func (painter *Painter) iconCharacter(name string) rune {
 		return 0
 	}
 	character, found := lucide.Codepoint(name)
-	if found && painter.fonts.parsed[iconFace] != nil {
-		return character
+	if !found {
+		painter.reportOnce(name, "overlay: no icon named "+quote(name)+" (see https://lucide.dev/icons)")
+		return 0
 	}
-	if found {
+	if painter.fonts.parsed[iconFace] == nil {
 		painter.reportOnce(noIconFont, "overlay: no icon font: built with the ownicons tag, icons come only from Fonts.Icons")
 		return 0
 	}
-	painter.reportOnce(name, "overlay: no icon named "+quote(name)+" (see https://lucide.dev/icons)")
-	return 0
+	if !painter.fonts.drawsIcon(character) {
+		painter.reportOnce(name, "overlay: the icon font has no "+quote(name)+": it holds a part of Lucide (the smallfonts tag keeps lucide.SmallIcons)")
+		return 0
+	}
+	return character
 }
 
 // noIconFont is the warned key of the missing icon font: one warning for every icon, since the
