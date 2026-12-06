@@ -56,7 +56,10 @@ func (clock *Clock) Advance(app *window.Application) error {
 }
 
 // StepOnce runs exactly one update step and restarts the clock from now, forgetting the time
-// that passed. The loops no longer use it: they step by StepFrame, whose pace follows the clock.
+// that passed.
+//
+// Deprecated: the loops step by StepFrame, whose pace follows the clock; one step a frame made a
+// program's pace follow the frame rate instead.
 func (clock *Clock) StepOnce(app *window.Application) error {
 	clock.previous, clock.accumulated = time.Now(), 0
 	clock.steps++
