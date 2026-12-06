@@ -49,7 +49,7 @@ func sameDrawing(whole, cut font.Face, character rune) bool {
 
 // The fonts a build with the smallfonts tag embeds draw every character they keep as the whole
 // fonts do, pixel for pixel, with the same advances and kerning: cutting them only leaves
-// characters out. Lucide's cut draws each of SmallIcons as the whole font does.
+// characters out.
 func TestTheSmallFontsDrawWhatTheyKeepAsTheWholeFonts(test *testing.T) {
 	cuts := map[string][]byte{"Go-Regular.ttf": goregular.TTF, "Go-Medium.ttf": gomedium.TTF, "Go-Bold.ttf": gobold.TTF, "Go-Mono-Bold.ttf": gomonobold.TTF}
 	for name, wholeData := range cuts {
@@ -58,20 +58,31 @@ func TestTheSmallFontsDrawWhatTheyKeepAsTheWholeFonts(test *testing.T) {
 			test.Fatal(err)
 		}
 		for _, size := range []int{11, 24} {
-			whole, cut := cutFace(test, wholeData, size), cutFace(test, cutData, size)
-			for _, character := range commonCharacters() {
-				if !sameDrawing(whole, cut, character) {
-					test.Errorf("%s at %d pixels draws %q otherwise than the whole font", name, size, character)
-				}
-			}
-			for _, pair := range []string{"AV", "To", "Wa", "LT", "yo"} {
-				first, second := rune(pair[0]), rune(pair[1])
-				if whole.Kern(first, second) != cut.Kern(first, second) {
-					test.Errorf("%s at %d pixels kerns %q otherwise than the whole font", name, size, pair)
-				}
-			}
+			compareCutFont(test, name, size, cutFace(test, wholeData, size), cutFace(test, cutData, size))
 		}
 	}
+}
+
+// compareCutFont reports each common character a cut font draws otherwise than the whole one, and
+// each of a few pairs it kerns otherwise.
+func compareCutFont(test *testing.T, name string, size int, whole, cut font.Face) {
+	test.Helper()
+	for _, character := range commonCharacters() {
+		if !sameDrawing(whole, cut, character) {
+			test.Errorf("%s at %d pixels draws %q otherwise than the whole font", name, size, character)
+		}
+	}
+	for _, pair := range []string{"AV", "To", "Wa", "LT", "yo"} {
+		first, second := rune(pair[0]), rune(pair[1])
+		if whole.Kern(first, second) != cut.Kern(first, second) {
+			test.Errorf("%s at %d pixels kerns %q otherwise than the whole font", name, size, pair)
+		}
+	}
+}
+
+// Lucide's cut, which the smallfonts tag embeds, draws each of SmallIcons as the whole font does,
+// and is smaller than it.
+func TestTheSmallLucideFontDrawsItsIconsAsTheWholeOne(test *testing.T) {
 	wholeIcons, err := os.ReadFile(filepath.Join("lucide", "lucide.ttf"))
 	if err != nil {
 		test.Fatal(err)

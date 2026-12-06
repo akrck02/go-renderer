@@ -33,29 +33,36 @@ func usesOfUnlimited(test *testing.T) (declared bool, uses int) {
 		if err != nil {
 			return nil // a file this machine cannot parse reads nothing we count
 		}
-		inGles := filepath.Dir(path) == filepath.Join(moduleRoot, "gles")
-		ast.Inspect(parsed, func(node ast.Node) bool {
-			switch named := node.(type) {
-			case *ast.ValueSpec:
-				isDeclaration := inGles && len(named.Names) == 1 && named.Names[0].Name == "Unlimited"
-				declared = declared || isDeclaration
-				return !isDeclaration
-			case *ast.SelectorExpr:
-				if prefix, isName := named.X.(*ast.Ident); isName && prefix.Name == "gles" && named.Sel.Name == "Unlimited" {
-					uses++
-				}
-			case *ast.Ident:
-				if inGles && named.Name == "Unlimited" {
-					uses++
-				}
-			}
-			return true
-		})
+		fileDeclares, fileUses := unlimitedIn(parsed, filepath.Dir(path) == filepath.Join(moduleRoot, "gles"))
+		declared, uses = declared || fileDeclares, uses+fileUses
 		return nil
 	})
 	if err != nil {
 		test.Fatal(err)
 	}
+	return declared, uses
+}
+
+// unlimitedIn tells whether a parsed file declares Unlimited (only gles can: inGles), and counts
+// its reads of it, the declaration left out.
+func unlimitedIn(parsed *ast.File, inGles bool) (declared bool, uses int) {
+	ast.Inspect(parsed, func(node ast.Node) bool {
+		switch named := node.(type) {
+		case *ast.ValueSpec:
+			isDeclaration := inGles && len(named.Names) == 1 && named.Names[0].Name == "Unlimited"
+			declared = declared || isDeclaration
+			return !isDeclaration
+		case *ast.SelectorExpr:
+			if prefix, isName := named.X.(*ast.Ident); isName && prefix.Name == "gles" && named.Sel.Name == "Unlimited" {
+				uses++
+			}
+		case *ast.Ident:
+			if inGles && named.Name == "Unlimited" {
+				uses++
+			}
+		}
+		return true
+	})
 	return declared, uses
 }
 

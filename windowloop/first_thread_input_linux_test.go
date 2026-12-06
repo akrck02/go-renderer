@@ -64,54 +64,78 @@ func TestALinuxWindowHearsInputOffTheFirstThread(test *testing.T) {
 			return
 		}
 		defer glfw.Terminate()
-		if glfw.GetPlatform() != glfw.PlatformX11 {
-			skipped = "xdotool makes input only on X11"
-			return
-		}
-		window, err := glfw.CreateWindow(400, 300, "input off the first thread", nil, nil)
-		if err != nil {
-			skipped = "no window: " + err.Error()
+		window, why := openX11Window()
+		if why != "" {
+			skipped = why
 			return
 		}
 		defer forgetWindow(window)
-		window.MakeContextCurrent()
-		var moved, clicked, typed bool
-		window.SetCursorPosCallback(func(*glfw.Window, float64, float64) { moved = true })
-		window.SetMouseButtonCallback(func(_ *glfw.Window, button glfw.MouseButton, action glfw.Action, _ glfw.ModifierKey) {
-			clicked = clicked || button == glfw.MouseButtonLeft && action == glfw.Press
-		})
-		window.SetKeyCallback(func(_ *glfw.Window, key glfw.Key, _ int, action glfw.Action, _ glfw.ModifierKey) {
-			typed = typed || key == glfw.KeyA && action == glfw.Press
-		})
-		showFor(window, settleWait)
-		x, y := window.GetPos()
-		// Another test's window on the same X server may lie over this one or hold the keyboard:
-		// each input is sent again after raising and focusing this window (GLFW raises a window it
-		// focuses), and the pointer moves by a pixel each time, so a move is always news.
-		raised := func(send func() error) func() error {
-			return func() error { window.Focus(); showFor(window, inputRetry); return send() }
-		}
-		nudge := 0
-		move := func() error {
-			nudge = 1 - nudge
-			return xdotool("mousemove", fmt.Sprint(x+200+nudge), fmt.Sprint(y+150))
-		}
-		moved, err = untilHeard(window, raised(move), func() bool { return moved })
-		if err == nil {
-			clicked, err = untilHeard(window, raised(func() error { return xdotool("click", "1") }), func() bool { return clicked })
-		}
-		if err == nil {
-			typed, err = untilHeard(window, raised(func() error { return xdotool("key", "a") }), func() bool { return typed })
-		}
+		heard, err := sendInput(window)
 		if err != nil {
 			test.Error(err)
 			return
 		}
-		if !moved || !clicked || !typed {
-			test.Errorf("off the first thread the window heard: moved %v, clicked %v, typed %v", moved, clicked, typed)
+		if !heard.moved || !heard.clicked || !heard.typed {
+			test.Errorf("off the first thread the window heard: %+v", heard)
 		}
 	})
 	if skipped != "" {
 		test.Skip(skipped)
 	}
+}
+
+// openX11Window opens a window with its context current, or says why it cannot: xdotool makes
+// input only on X11. GLFW must be initialised.
+func openX11Window() (*glfw.Window, string) {
+	if glfw.GetPlatform() != glfw.PlatformX11 {
+		return nil, "xdotool makes input only on X11"
+	}
+	window, err := glfw.CreateWindow(400, 300, "input off the first thread", nil, nil)
+	if err != nil {
+		return nil, "no window: " + err.Error()
+	}
+	window.MakeContextCurrent()
+	return window, ""
+}
+
+// heardInput is what a window heard of the input sent to it.
+type heardInput struct{ moved, clicked, typed bool }
+
+// listen has a window note in heard the pointer moving, the left button pressed and A typed.
+func listen(window *glfw.Window, heard *heardInput) {
+	window.SetCursorPosCallback(func(*glfw.Window, float64, float64) { heard.moved = true })
+	window.SetMouseButtonCallback(func(_ *glfw.Window, button glfw.MouseButton, action glfw.Action, _ glfw.ModifierKey) {
+		heard.clicked = heard.clicked || button == glfw.MouseButtonLeft && action == glfw.Press
+	})
+	window.SetKeyCallback(func(_ *glfw.Window, key glfw.Key, _ int, action glfw.Action, _ glfw.ModifierKey) {
+		heard.typed = heard.typed || key == glfw.KeyA && action == glfw.Press
+	})
+}
+
+// sendInput moves the pointer over the window, clicks and types A there, each until the window
+// hears it or inputDeadline passes, and gives what it heard.
+func sendInput(window *glfw.Window) (heardInput, error) {
+	var heard heardInput
+	listen(window, &heard)
+	showFor(window, settleWait)
+	x, y := window.GetPos()
+	// Another test's window on the same X server may lie over this one or hold the keyboard: each
+	// input is sent again after raising and focusing this window (GLFW raises a window it
+	// focuses), and the pointer moves by a pixel each time, so a move is always news.
+	raised := func(send func() error) func() error {
+		return func() error { window.Focus(); showFor(window, inputRetry); return send() }
+	}
+	nudge := 0
+	move := func() error {
+		nudge = 1 - nudge
+		return xdotool("mousemove", fmt.Sprint(x+200+nudge), fmt.Sprint(y+150))
+	}
+	_, err := untilHeard(window, raised(move), func() bool { return heard.moved })
+	if err == nil {
+		_, err = untilHeard(window, raised(func() error { return xdotool("click", "1") }), func() bool { return heard.clicked })
+	}
+	if err == nil {
+		_, err = untilHeard(window, raised(func() error { return xdotool("key", "a") }), func() bool { return heard.typed })
+	}
+	return heard, err
 }
