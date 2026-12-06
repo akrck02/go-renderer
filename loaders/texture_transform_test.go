@@ -45,7 +45,6 @@ func loadTransformedTriangles(test *testing.T, uvs []byte, uvAccessor map[string
 // transform is applied in place to the decoded values the first mesh is handed, and the second
 // mesh gets a copy of those already moved values, then moves them again.
 func TestUVsSharedByTwoMeshesAreTransformedOnceForEach(test *testing.T) {
-	test.Skip("hunter: a UV accessor shared by two meshes is transformed twice for the second, which copies the first's moved UVs (severity 2, regression 22e2fa5)")
 	loaded := loadTransformedTriangles(test, littleEndianFloats(0, 0, 1, 0, 0, 1), nil,
 		map[string]any{"offset": []float32{0.5, 0}, "scale": []float32{0.5, 1}})
 	want := []float32{0.5, 0, 1, 0, 0.5, 1}
@@ -85,7 +84,6 @@ func TestATransformScalesThenTurnsThenMoves(test *testing.T) {
 // A base colour texture that names texCoord 1 is read with TEXCOORD_1 (a second UV set, often
 // laid out for a texture that differs from the first). TEXCOORD_0 is always taken.
 func TestABaseColourOnTheSecondUVSetReadsTEXCOORD1(test *testing.T) {
-	test.Skip("hunter: a base colour texture with texCoord 1 is laid with TEXCOORD_0 (severity 2, pre-existing)")
 	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
 	first := littleEndianFloats(0, 0, 0, 0, 0, 0)
 	second := littleEndianFloats(0, 0, 1, 0, 0, 1)
@@ -98,7 +96,7 @@ func TestABaseColourOnTheSecondUVSetReadsTEXCOORD1(test *testing.T) {
 	document["accessors"] = append(document["accessors"].([]any), map[string]any{"bufferView": 3, "componentType": 5126, "count": 3, "type": "VEC2"})
 	document["buffers"] = []any{map[string]any{"byteLength": len(binaryData)}}
 	for _, mesh := range document["meshes"].([]any) {
-		mesh.(map[string]any)["primitives"].([]any)[0].(map[string]any)["attributes"] = map[string]int{"POSITION": 0, "TEXCOORD_0": 1, "TEXCOORD_1": 3}
+		mesh.(map[string]any)["primitives"].([]any)[0].(map[string]any)["attributes"] = map[string]int{"POSITION": 0, "TEXCOORD_0": 1, "TEXCOORD_1": 2}
 	}
 	onSecond := map[string]any{"pbrMetallicRoughness": map[string]any{"baseColorTexture": map[string]any{"index": 0, "texCoord": 1}}}
 	document["materials"] = []any{onSecond, onSecond}

@@ -157,7 +157,8 @@ type gltfFile struct {
 // LoadScene reads a glTF 2.0 file (.glb, or .gltf with its buffers beside it or in data URIs)
 // into a scene.Scene.
 //
-// Supported: triangle primitives with POSITION, NORMAL, COLOR_0, TEXCOORD_0 and indices; node
+// Supported: triangle primitives with POSITION, NORMAL, COLOR_0, TEXCOORD_0 (or the UV set the base
+// colour texture names) and indices; node
 // trees with matrix or TRS; sparse accessors; material base colour, its texture (PNG or JPEG, in
 // the file or beside it; its sampler's wrapping along u, and nearest magnification as sharp),
 // doubleSided and alphaMode; EXT_mesh_gpu_instancing (TRANSLATION, ROTATION, SCALE and a custom
@@ -639,10 +640,8 @@ func (file *gltfFile) buildPrimitive(mesh gltfMeshDefinition, primitive gltfPrim
 			return nil, err
 		}
 	}
-	if uvAccessor, found := primitive.Attributes["TEXCOORD_0"]; found {
-		if result.UVs, _, err = file.ownedAccessor(uvAccessor); err != nil {
-			return nil, err
-		}
+	if result.UVs, err = file.primitiveUVs(primitive); err != nil {
+		return nil, err
 	}
 	if colorAccessor, found := primitive.Attributes["COLOR_0"]; found {
 		if result.Colors, err = file.readVertexColors(colorAccessor); err != nil {
@@ -656,7 +655,6 @@ func (file *gltfFile) buildPrimitive(mesh gltfMeshDefinition, primitive gltfPrim
 	}
 	if primitive.Material != nil && *primitive.Material >= 0 && *primitive.Material < len(materials) {
 		result.Material = materials[*primitive.Material]
-		file.document.Materials[*primitive.Material].baseColorTransform().apply(result.UVs)
 	}
 	return result, nil
 }
