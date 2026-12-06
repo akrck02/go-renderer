@@ -8,7 +8,6 @@ import "testing"
 // and a language's keyboard writes it with a dead key: Slovak ĺ, ľ, ď, ť; Esperanto ĉ, ŝ; Latvian
 // ģ, ņ; Welsh ŵ; Guarani ẽ. Left out, the dead key types the accent alone and then the letter.
 func TestADeadKeyComposesEveryLetterUnicodeComposesWithItsAccent(test *testing.T) {
-	test.Skip("hunter: the accent table leaves out letters Unicode composes (Slovak ĺ ľ ď ť, Esperanto ĉ ŝ, Latvian ģ ņ, Welsh ŵ, Guarani ẽ): they type the accent alone and the bare letter (severity 2, pre-existing; 7d15bfb covers only part)")
 	for _, each := range []struct {
 		accent, letter rune
 		want           string
@@ -28,7 +27,6 @@ func TestADeadKeyComposesEveryLetterUnicodeComposesWithItsAccent(test *testing.T
 // accent. They type the combining accent first and the letter after it, so the accent lands on
 // whatever was typed before.
 func TestADeadKeyOfAnAccentOutsideTheTablePutsItOnTheNextLetter(test *testing.T) {
-	test.Skip("hunter: a dead key of an accent outside the table types its combining mark before the letter, so it lands on the character before (Hungarian ő, Polish ż, Lithuanian ą) (severity 2, regression 7d15bfb)")
 	for _, each := range []struct {
 		accent, letter rune
 		want           string

@@ -1,33 +1,20 @@
 package android
 
-import (
-	"slices"
-	"unicode/utf8"
-)
+import "unicode/utf8"
+
+//go:generate go run generate_compositions.go
 
 // combiningAccent is Android's KeyCharacterMap.COMBINING_ACCENT: the bit getUnicodeChar sets on
 // what a dead key types, the combining accent it puts on the next letter. As a 32-bit integer
 // the value is then negative.
 const combiningAccent = 1 << 31
 
-// accent is one combining accent a dead key may type: the letters it goes on and what each
-// becomes, in the same order, and the character standing for the accent alone.
-type accent struct {
-	letters, accented string
-	alone             rune
-}
-
-// accents are the combining accents of the dead keys of European layouts, by their Unicode
-// combining character, as Android's KeyCharacterMap reports them.
-var accents = map[rune]accent{
-	0x300: {"aeiouAEIOU", "àèìòùÀÈÌÒÙ", '`'},
-	0x301: {"aeiouyAEIOUYcnszCNSZ", "áéíóúýÁÉÍÓÚÝćńśźĆŃŚŹ", '´'},
-	0x302: {"aeiouAEIOU", "âêîôûÂÊÎÔÛ", '^'},
-	0x303: {"anoANO", "ãñõÃÑÕ", '~'},
-	0x308: {"aeiouyAEIOUY", "äëïöüÿÄËÏÖÜŸ", '¨'},
-	0x30a: {"auAU", "åůÅŮ", '˚'},
-	0x30c: {"cenrszCENRSZ", "čěňřšžČĚŇŘŠŽ", 'ˇ'},
-	0x327: {"cCsS", "çÇşŞ", '¸'},
+// spacingAccents are the characters that stand for a dead key's accent on nothing, by its
+// combining accent, where Unicode has one. An accent with none (a hook above, a dot below) is
+// written as its combining accent after a space.
+var spacingAccents = map[rune]rune{
+	0x300: '`', 0x301: '´', 0x302: '^', 0x303: '~', 0x304: '¯', 0x306: '˘', 0x307: '˙', 0x308: '¨',
+	0x30a: '˚', 0x30b: '˝', 0x30c: 'ˇ', 0x327: '¸', 0x328: '˛',
 }
 
 // accentComposer turns what Android says keys type (KeyEvent.getUnicodeChar) into text, keeping
@@ -38,9 +25,12 @@ type accentComposer struct {
 }
 
 // typed is what a key that Android says types unicode adds to the text: nothing for a dead key,
-// whose accent waits; the accented letter for the letter after it; or the accent alone, then
-// the character, when the two do not combine. A space after an accent, or the same accent
-// again, types the accent alone. Control characters (Enter's new line, Tab) type nothing.
+// whose accent waits; for the character after it, the one character Unicode composes from both
+// (compositions), or else the accent alone and then the character, or, for an accent with no
+// spacing form, the character with the combining accent after it. Never is a combining accent
+// typed before the character, where it would go on the one typed before. A space after an
+// accent, or the same accent again, types the accent alone. Control characters (Enter's new
+// line, Tab) type nothing.
 func (composer *accentComposer) typed(unicode int32) []rune {
 	if bits := uint32(unicode); bits&combiningAccent != 0 {
 		return composer.deadKey(rune(bits &^ combiningAccent))
@@ -55,12 +45,15 @@ func (composer *accentComposer) typed(unicode int32) []rune {
 	}
 	composer.pending = 0
 	if character == ' ' {
-		return []rune{alone(pending)}
+		return alone(pending)
 	}
-	if accented, found := combined(pending, character); found {
+	if accented, found := compositions[[2]rune{character, pending}]; found {
 		return []rune{accented}
 	}
-	return []rune{alone(pending), character}
+	if spacing, found := spacingAccents[pending]; found {
+		return []rune{spacing, character}
+	}
+	return []rune{character, validAccent(pending)}
 }
 
 // deadKey keeps a dead key's accent for the next character. One already waiting is typed alone,
@@ -74,28 +67,21 @@ func (composer *accentComposer) deadKey(next rune) []rune {
 	if pending == next {
 		composer.pending = 0
 	}
-	return []rune{alone(pending)}
+	return alone(pending)
 }
 
-// combined is a letter with a combining accent on it, when Unicode has one character for both.
-func combined(accentMark, letter rune) (rune, bool) {
-	table, known := accents[accentMark]
-	if !known {
-		return 0, false
+// alone is what stands for an accent on nothing: its spacing form, or else the combining accent
+// on a space, as Unicode writes an accent alone.
+func alone(accentMark rune) []rune {
+	if spacing, found := spacingAccents[accentMark]; found {
+		return []rune{spacing}
 	}
-	index := slices.Index([]rune(table.letters), letter)
-	if index < 0 {
-		return 0, false
-	}
-	return []rune(table.accented)[index], true
+	return []rune{' ', validAccent(accentMark)}
 }
 
-// alone is the character that stands for an accent on nothing: the spacing accent, or the
-// combining one itself, which shows on nothing, for an accent the table does not know.
-func alone(accentMark rune) rune {
-	if table, known := accents[accentMark]; known {
-		return table.alone
-	}
+// validAccent is an accent, or the replacement character for a value Android gave that is not
+// one Unicode can hold.
+func validAccent(accentMark rune) rune {
 	if !utf8.ValidRune(accentMark) {
 		return utf8.RuneError
 	}

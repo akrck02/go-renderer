@@ -53,11 +53,13 @@ func TestPlainKeysTypeTheirCharacter(test *testing.T) {
 	}
 }
 
-// Each accent's table pairs every letter with its accented letter, so none is looked up past the end.
-func TestEveryAccentPairsEachLetterWithOneAccentedLetter(test *testing.T) {
-	for mark, table := range accents {
-		if letters, accented := len([]rune(table.letters)), len([]rune(table.accented)); letters != accented {
-			test.Errorf("accent %U has %d letters and %d accented ones", mark, letters, accented)
-		}
+// An accent with no spacing form that does not compose with the letter goes after it, as a
+// combining accent on that letter, never before it, where it would go on the one typed before.
+func TestAnAccentWithNoSpacingFormGoesAfterTheLetter(test *testing.T) {
+	if got := typedAll('x', deadKey(0x323), 'q'); got != "xq̣" {
+		test.Errorf("x, dead dot below, q typed %q, want \"xq\\u0323\"", got)
+	}
+	if got := typedAll(deadKey(0x323), ' '); got != " ̣" {
+		test.Errorf("dead dot below then space typed %q, want the accent on a space", got)
 	}
 }
