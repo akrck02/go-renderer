@@ -106,7 +106,8 @@ Tried on the emulator with a pen made through `uinput`: hovering, a tap, and a t
 button; and two fingers pinching on a screen made to take a pen too. A pen and a hand can touch that
 screen together, as pointers of the same events: what a touch begins with, pen or finger, is kept
 until every pointer lifts. When the pen begins, it alone is the pointer, and lifting it lets its
-button go though a finger stays; when a finger begins, the pen is one more finger. Switching halfway
+button go though a finger stays, and touching again presses it at once; when a finger begins, the
+pen is one more finger. Switching halfway
 would leave a button held, or a touch down for good. Tried there with a pen then a finger, and a
 finger then a pen.
 

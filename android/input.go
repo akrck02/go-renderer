@@ -243,6 +243,11 @@ func (reader *queueReader) penMotion(event *C.AInputEvent, kind C.int32_t) {
 		reader.pen.follow(reader.state, x, y, reader.scale, true, buttons)
 	case C.AMOTION_EVENT_ACTION_MOVE:
 		reader.pen.follow(reader.state, x, y, reader.scale, true, buttons)
+	case C.AMOTION_EVENT_ACTION_POINTER_DOWN:
+		if actionPointer(event) == index { // the pen touches again while a finger stays
+			reader.touched = true
+			reader.pen.follow(reader.state, x, y, reader.scale, true, buttons)
+		}
 	case C.AMOTION_EVENT_ACTION_POINTER_UP:
 		if actionPointer(event) == index { // the pen lifts while a finger stays
 			reader.pen.follow(reader.state, x, y, reader.scale, false, buttons)
