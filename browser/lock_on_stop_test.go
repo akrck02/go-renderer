@@ -19,7 +19,7 @@ import (
 func TestAProgramStoppedWhileItsLockIsAskedLeavesThePageFree(test *testing.T) {
 	element := fakePage(test)
 	canvas, state := &Canvas{element: element, changed: func() {}}, input.NewState()
-	canvas.Attach(state)
+	canvas.attach(state)
 	state.LockCursor(true)
 	canvas.pointerPressed(mouseEvent(0, 1)) // the request: the browser answers later
 	canvas.Detach()                         // the program stops first
@@ -36,7 +36,7 @@ func TestAProgramStoppedWhileItsLockIsAskedLeavesThePageFree(test *testing.T) {
 func TestALockGrantedAfterTheProgramStoppedIsLetGo(test *testing.T) {
 	element := fakePage(test)
 	canvas, state := &Canvas{element: element, changed: func() {}}, input.NewState()
-	canvas.Attach(state)
+	canvas.attach(state)
 	state.LockCursor(true)
 	canvas.pointerPressed(mouseEvent(0, 1))
 	canvas.Detach()

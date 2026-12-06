@@ -26,7 +26,7 @@ func Run(canvas *Canvas, app *window.Application, drawFrame func() error) error 
 	}
 	loop := &frameLoop{canvas: canvas, app: app, drawFrame: drawFrame, clock: frameloop.NewClock(app.FixedStepSeconds),
 		onDemand: app.DrawOnDemand, done: make(chan error, 1)}
-	canvas.Attach(app.Input)
+	canvas.attach(app.Input)
 	canvas.changed = loop.request
 	loop.frameCallback = js.FuncOf(func(js.Value, []js.Value) any {
 		loop.frame()

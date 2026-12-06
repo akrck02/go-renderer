@@ -17,7 +17,7 @@ func lockedCanvas(test *testing.T) (*Canvas, *input.State, js.Value) {
 	test.Helper()
 	element := fakePage(test)
 	canvas, state := &Canvas{element: element, changed: func() {}}, input.NewState()
-	canvas.Attach(state)
+	canvas.attach(state)
 	test.Cleanup(canvas.Detach)
 	return canvas, state, element
 }

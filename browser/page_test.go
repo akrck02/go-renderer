@@ -104,7 +104,7 @@ func restoreGlobals(saved js.Value) {
 func TestTheDrawingBufferFollowsTheScreensDensity(test *testing.T) {
 	element := fakePage(test)
 	canvas, state := &Canvas{element: element, changed: func() {}}, input.NewState()
-	canvas.Attach(state)
+	canvas.attach(state)
 	test.Cleanup(canvas.Detach)
 	js.Global().Call("changeDensity", 2)
 	if width := element.Get("width").Int(); width != 800 || state.FramebufferWidth != 800 {

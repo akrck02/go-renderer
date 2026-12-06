@@ -27,7 +27,7 @@ func liveDensityHandlers() int {
 func TestSeveralDensityChangesInARowEachReachTheBuffer(test *testing.T) {
 	element := fakePage(test)
 	canvas, state := &Canvas{element: element, changed: func() {}}, input.NewState()
-	canvas.Attach(state)
+	canvas.attach(state)
 	for _, density := range []float64{2, 3, 1.5} {
 		js.Global().Call("changeDensity", density)
 		if want := int(400 * density); element.Get("width").Int() != want || state.FramebufferWidth != want {

@@ -20,7 +20,7 @@ func TestADensityThatIsNoNumberLeavesTheBufferARealSize(test *testing.T) {
 	for _, density := range []float64{0, math.NaN(), math.Inf(1)} {
 		element := fakePage(test)
 		canvas, state := &Canvas{element: element, changed: func() {}}, input.NewState()
-		canvas.Attach(state)
+		canvas.attach(state)
 		js.Global().Call("changeDensity", density)
 		if width := element.Get("width").Int(); width != 400 || state.FramebufferWidth != 400 {
 			test.Errorf("at density %v the buffer is %d wide and the input says %d; want 400, as at density 1", density, width, state.FramebufferWidth)
@@ -34,7 +34,7 @@ func TestADensityThatIsNoNumberLeavesTheBufferARealSize(test *testing.T) {
 func TestACanvasOfNoSizeGetsItsSizeBack(test *testing.T) {
 	element := fakePage(test)
 	canvas, state := &Canvas{element: element, changed: func() {}}, input.NewState()
-	canvas.Attach(state)
+	canvas.attach(state)
 	test.Cleanup(canvas.Detach)
 	element.Set("clientWidth", 0)
 	js.Global().Call("changeDensity", 1)

@@ -55,7 +55,7 @@ func webglOnFakePage(test *testing.T) *WebGL {
 	element := fakePage(test)
 	element.Set("getContext", js.Global().Call("eval", "() => "+countingContext))
 	canvas := &Canvas{element: element, changed: func() {}}
-	canvas.Attach(input.NewState())
+	canvas.attach(input.NewState())
 	test.Cleanup(canvas.Detach)
 	webgl, err := canvas.WebGL(true)
 	if err != nil {

@@ -49,9 +49,9 @@ func OpenCanvas(id string) (*Canvas, error) {
 	return &Canvas{element: element, changed: func() {}}, nil
 }
 
-// Attach makes the canvas fill an input.State from now on: pointer, wheel, keyboard, size and the
+// attach makes the canvas fill an input.State from now on: pointer, wheel, keyboard, size and the
 // layout of a pad that connects.
-func (canvas *Canvas) Attach(state *input.State) {
+func (canvas *Canvas) attach(state *input.State) {
 	canvas.state = state
 	state.Clipboard = &pageClipboard{}
 	canvas.updateSize()
@@ -94,7 +94,7 @@ func (canvas *Canvas) listen(target js.Value, event string, handle func(event js
 	})
 }
 
-// Detach takes off what Attach added: a program that stops, while the page goes on, leaves no
+// Detach takes off what Run attached: a program that stops, while the page goes on, leaves no
 // listener behind (the document's would call into a program that has exited).
 func (canvas *Canvas) Detach() {
 	canvas.window.leave(canvas.element)
