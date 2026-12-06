@@ -84,6 +84,8 @@ func wrapped(x float32) float32 {
 	}
 	return x
 }
+
+// cubeMesh is a cube of side one around the origin, each face with its own normal, in one colour.
 func cubeMesh(colour graphics.Vector) *scene.Mesh {
 	mesh := &scene.Mesh{Material: &scene.Material{BaseColor: colour}}
 	faces := [6][3]float32{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}
@@ -106,6 +108,7 @@ func cubeMesh(colour graphics.Vector) *scene.Mesh {
 	return mesh
 }
 
+// lampWorld is the floor, three cubes (the middle one turning) and three lamps, and the camera.
 func lampWorld() (*scene.Scene, viewpoint.Lens) {
 	world := scene.New()
 	world.Environment.SunDirection = graphics.Vector{0.3, -1, 0.2, 0}.Normalize()

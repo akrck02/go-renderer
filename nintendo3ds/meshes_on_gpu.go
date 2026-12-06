@@ -3,6 +3,8 @@
 package nintendo3ds
 
 import (
+	"unsafe"
+
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -184,4 +186,33 @@ func (meshes *meshesOnGPU) forgetChanged(mesh *scene.Mesh) {
 		shaded.onGPU.free()
 		delete(meshes.shaded, mesh)
 	}
+}
+
+// uploadPieces copies interleaved vertices and their triangles to linear memory, cut into pieces
+// of 16-bit indices.
+func uploadPieces(vertices []float32, indices []uint32, floatsPerVertex int, reusedIndices *[]uint16) *meshOnGPU {
+	onGPU := &meshOnGPU{}
+	if len(vertices) == 0 {
+		return onGPU
+	}
+	for _, piece := range splitForShortIndices(vertices, indices, floatsPerVertex, reusedIndices) {
+		pieceVertices := copyToLinearMemory(unsafe.Pointer(&piece.vertices[0]), len(piece.vertices)*4)
+		pieceIndices := copyToLinearMemory(unsafe.Pointer(&piece.indices[0]), len(piece.indices)*2)
+		if pieceVertices == nil || pieceIndices == nil {
+			freeLinearMemory(pieceVertices)
+			freeLinearMemory(pieceIndices)
+			break // out of linear memory: draw what fits
+		}
+		onGPU.pieces = append(onGPU.pieces, pieceOnGPU{vertices: pieceVertices, indices: pieceIndices, count: len(piece.indices)})
+	}
+	return onGPU
+}
+
+// free lets go of the linear memory of every piece.
+func (onGPU *meshOnGPU) free() {
+	for _, piece := range onGPU.pieces {
+		freeLinearMemory(piece.vertices)
+		freeLinearMemory(piece.indices)
+	}
+	onGPU.pieces = nil
 }
