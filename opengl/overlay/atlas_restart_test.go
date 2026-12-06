@@ -29,8 +29,8 @@ func TestAZoomKeepsOnlyTheSizesItShowsInTheAtlas(test *testing.T) {
 		frame.Scale = 1 + float32(step)/100
 		painter.Paint(overlay, nil, frame)
 	}
-	if side := painter.atlas.Size(); side > 1024 {
-		test.Errorf("after a zoom from 1x to 3x the atlas is %d pixels a side, want at most 1024", side)
+	if side := painter.atlas.Size(); side > 512 {
+		test.Errorf("after a zoom from 1x to 3x the atlas is %d pixels a side, want at most 512", side)
 	}
 }
 

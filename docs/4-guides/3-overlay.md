@@ -84,15 +84,16 @@ The overlay is the last pass of the OpenGL scene renderer, after the scene, the 
    Medium, Bold and Mono Bold from `golang.org/x/image/font/gofont`, or a program's own fonts), the
    icons (the Lucide icon font) and the rounded corners of the pills (a disc, a ring and a soft
    shadow of each size). A glyph is drawn into it the first time it is needed, at the exact pixel
-   size it is shown at, so text stays crisp; ASCII, Latin-1 and a few signs (`→ … € •`) are drawn
-   as soon as a size is first used. Text larger than 256 pixels is drawn at 256 and stretched, a
+   size it is shown at, so text stays crisp. Only the characters a text writes are drawn: a new
+   size costs its few letters, not the alphabet, which matters in a pinch or a zoom, where nearly
+   every frame shows a new size. Text larger than 256 pixels is drawn at 256 and stretched, a
    little softer at its edges, as a large corner is: a glyph a million pixels tall would fill
    gigabytes. Text of size 0, below it or not a number draws and measures nothing. A line is
    laid out only as far as the frame: one above, below or right of it, or the rest of a pasted
    file past its edge, costs nothing. When a frame finds the atlas full, it first empties it and paints that frame again, so it holds what the
    frame shows; it doubles only when one frame's pictures do not fit. A zoom from 1× to 3× passes
    through some two hundred text sizes: kept, they would grow the atlas to 8192 pixels a side;
-   emptied, it stays at 1024. Emptying is for sizes left behind, though: when what it let go
+   emptied, it stays at 512. Emptying is for sizes left behind, though: when what it let go
    comes back twice running (two sizes shown in turn, a pinch rocking back and forth), the atlas
    doubles instead, so they settle in it rather than being drawn again at every frame. Colours
    (pictures and emoji) live in a second atlas.

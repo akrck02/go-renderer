@@ -59,7 +59,7 @@ func TestTheSmallFontsDrawWhatTheyKeepAsTheWholeFonts(test *testing.T) {
 		}
 		for _, size := range []int{11, 24} {
 			whole, cut := cutFace(test, wholeData, size), cutFace(test, cutData, size)
-			for _, character := range listPrebuiltCharacters() {
+			for _, character := range commonCharacters() {
 				if !sameDrawing(whole, cut, character) {
 					test.Errorf("%s at %d pixels draws %q otherwise than the whole font", name, size, character)
 				}

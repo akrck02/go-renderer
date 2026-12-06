@@ -207,10 +207,9 @@ func hashList(seed maphash.Seed, list *draw2d.List) uint64 {
 	return hash.Sum64()
 }
 
-// BenchmarkPrebuildingAFace is the cold cost of a new (face, size) pair: the ~200 prebuilt
-// characters rasterised and copied into the atlas. Every new text size, weight or screen scale
-// pays it once.
-func BenchmarkPrebuildingAFace(benchmark *testing.B) {
+// BenchmarkDrawingTheCommonCharactersOfAFace is the cold cost of a text face at a new size that
+// writes all of commonCharacters: each rasterised and copied into the atlas.
+func BenchmarkDrawingTheCommonCharactersOfAFace(benchmark *testing.B) {
 	painter := newTestPainter(benchmark)
 	benchmark.ReportAllocs()
 	benchmark.ResetTimer()
@@ -220,8 +219,7 @@ func BenchmarkPrebuildingAFace(benchmark *testing.B) {
 			painter = newTestPainter(benchmark)
 			benchmark.StartTimer()
 		}
-		painter.atlas.prebuild(painter.fonts, regularFace, 10+iteration%40)
-		delete(painter.atlas.prebuilt, faceKey{regularFace, 10 + iteration%40})
+		drawCommonCharacters(painter.atlas, painter.fonts, regularFace, 10+iteration%40)
 		// forget the entries so the next iteration rasterises again
 		for key := range painter.atlas.entries {
 			if key.kind == glyphEntry {
@@ -229,7 +227,7 @@ func BenchmarkPrebuildingAFace(benchmark *testing.B) {
 			}
 		}
 	}
-	benchmark.ReportMetric(float64(len(prebuiltCharacters())), "glyphs/op")
+	benchmark.ReportMetric(float64(len(commonCharacters())), "glyphs/op")
 }
 
 // BenchmarkRasterisingAGlyph is one glyph rasterised (no atlas copy).

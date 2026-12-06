@@ -465,7 +465,6 @@ func (painter *Painter) measureContent(content pillContent, style pillStyle, sca
 	measured := measuredContent{style: style, scale: scale, tint: content.tint, textFace: style.face,
 		textSize: pixels(style.textSize, scale), iconSize: pixels(style.iconSize, scale)}
 	measured.icon = painter.iconCharacter(content.icon)
-	painter.atlas.prebuild(painter.fonts, style.face, measured.textSize)
 	start := len(painter.fittedTexts)
 	painter.fittedTexts = painter.fonts.fitText(painter.fittedTexts, content.text, style.face, measured.textSize, pixels(style.maximumTextWidth, scale))
 	measured.text = painter.fittedTexts[start:len(painter.fittedTexts):len(painter.fittedTexts)]

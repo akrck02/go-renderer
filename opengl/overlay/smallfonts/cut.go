@@ -24,7 +24,7 @@ import (
 var textFonts = []string{"Go-Regular.ttf", "Go-Medium.ttf", "Go-Bold.ttf", "Go-Mono-Bold.ttf"}
 
 // textCharacters are what the cut text fonts keep: printable ASCII and Latin-1, the arrows,
-// dashes, ellipsis, euro and bullet the overlay draws as soon as a size is used, and the
+// dashes, ellipsis, euro and bullet of interfaces (the ellipsis ends a text cut short), and the
 // replacement mark.
 const textCharacters = "U+0020-007E,U+00A0-00FF,U+2190-2193,U+2013,U+2014,U+2026,U+20AC,U+2022,U+FFFD"
 

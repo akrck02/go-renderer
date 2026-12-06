@@ -22,9 +22,29 @@ func newTestPainter(test testing.TB) *Painter {
 	return painter
 }
 
+// commonCharacters are the characters of most interface text, which the cut fonts of the
+// smallfonts tag keep: ASCII, Latin-1, and the arrows, dashes, ellipsis, euro and bullet.
+func commonCharacters() []rune {
+	var characters []rune
+	for character := rune(0x20); character <= 0x7e; character++ {
+		characters = append(characters, character)
+	}
+	for character := rune(0xa1); character <= 0xff; character++ {
+		characters = append(characters, character)
+	}
+	return append(characters, '→', '←', '↑', '↓', '…', '–', '—', '€', '•')
+}
+
+// drawCommonCharacters draws commonCharacters of a face at a size into the atlas.
+func drawCommonCharacters(atlas *Atlas, loaded *fonts, name faceName, size int) {
+	for _, character := range commonCharacters() {
+		atlas.glyph(loaded, name, size, character)
+	}
+}
+
 func TestAtlasHoldsTheCommonCharacters(test *testing.T) {
 	painter := newTestPainter(test)
-	painter.atlas.prebuild(painter.fonts, textFace, 13)
+	drawCommonCharacters(painter.atlas, painter.fonts, textFace, 13)
 	for _, character := range "Aaz09¿¡áéíóúñüÁÉÍÓÚÑ·→" {
 		entry := painter.atlas.glyph(painter.fonts, textFace, 13, character)
 		if entry.Advance <= 0 || entry.Bounds.Empty() {
@@ -42,7 +62,7 @@ func TestAtlasGrowsAndKeepsItsPictures(test *testing.T) {
 	before := painter.atlas.Image.Pix[first.Bounds.Min.Y*painter.atlas.Image.Stride:][:painter.atlas.Image.Stride]
 	saved := append([]byte{}, before...)
 	for size := 41; painter.atlas.Size() == initialAtlasSize; size++ {
-		painter.atlas.prebuild(painter.fonts, textFace, size)
+		drawCommonCharacters(painter.atlas, painter.fonts, textFace, size)
 	}
 	again := painter.atlas.glyph(painter.fonts, textFace, 40, 'W')
 	if again.Bounds != first.Bounds {

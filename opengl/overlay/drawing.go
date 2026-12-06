@@ -349,9 +349,6 @@ func (painter *Painter) paintText(command *draw2d.Command, scale float32) {
 		return
 	}
 	face := faceForWeight(command.Weight)
-	if stretch == 1 { // stretched text is a headline of a few letters: drawn as they come
-		painter.atlas.prebuild(painter.fonts, face, size)
-	}
 	first, pen, baseline := len(painter.quads), command.Area.X*scale, pixels(command.Baseline, scale)
 	reach := float32(size) * stretch * glyphReachInSizes
 	if float32(baseline)+reach < float32(painter.frame.top) || float32(baseline)-reach > float32(painter.frame.bottom) || pen > float32(painter.frame.right) {

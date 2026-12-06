@@ -6,7 +6,6 @@ import (
 	"image/draw"
 	"math"
 	"strconv"
-	"sync"
 	"unicode"
 
 	"github.com/akrck02/go-renderer/failure"
@@ -70,22 +69,6 @@ func firstGiven(files ...[]byte) []byte {
 		}
 	}
 	return nil
-}
-
-// prebuiltCharacters are drawn into the atlas as soon as a face is first used, so the first frames
-// with text do not stop to draw them one by one: ASCII, Latin-1 and a few common signs. The list is
-// made the first time it is needed, not when the package is imported.
-var prebuiltCharacters = sync.OnceValue(listPrebuiltCharacters)
-
-func listPrebuiltCharacters() []rune {
-	var characters []rune
-	for character := rune(0x20); character <= 0x7e; character++ {
-		characters = append(characters, character)
-	}
-	for character := rune(0xa1); character <= 0xff; character++ {
-		characters = append(characters, character)
-	}
-	return append(characters, '→', '←', '↑', '↓', '…', '–', '—', '€', '•')
 }
 
 // fonts parses the embedded fonts once and keeps a face for every size asked for.
@@ -501,29 +484,6 @@ func rasteriseGlyph(face font.Face, character rune) (*image.Alpha, Entry) {
 	}
 	draw.Draw(copied, copied.Bounds(), mask, maskPoint, draw.Src)
 	return copied, entry
-}
-
-// prebuildShare is the part of the largest atlas that characters drawn ahead of need may fill
-// (a quarter): the rest is kept for the characters a text asks for, so large text on a small
-// device is not crowded out by common characters nobody drew.
-const prebuildShare = 4
-
-// prebuild draws the common characters of a text face at a size into the atlas, while they fill
-// less than the atlas's share for them (prebuildShare); the others are drawn when asked for.
-func (atlas *Atlas) prebuild(loaded *fonts, name faceName, size int) {
-	key := faceKey{name, size}
-	if atlas.prebuilt[key] {
-		return
-	}
-	atlas.prebuilt[key] = true
-	largest := atlas.shelves.largestSide
-	budget := largest * largest / prebuildShare
-	for _, character := range prebuiltCharacters() {
-		if atlas.shelves.usedArea() >= budget {
-			return
-		}
-		atlas.glyph(loaded, name, size, character)
-	}
 }
 
 // hasGlyph tells whether a face, or the system's fonts for it, can draw a character. The face's

@@ -20,10 +20,9 @@ type Atlas struct {
 	Image   *image.Alpha
 	Version int
 
-	shelves  shelves
-	entries  map[entryKey]Entry
-	prebuilt map[faceKey]bool // the text faces whose common characters are drawn (prebuild)
-	full     bool             // a picture found no room at the largest side: it is not drawn
+	shelves shelves
+	entries map[entryKey]Entry
+	full    bool // a picture found no room at the largest side: it is not drawn
 	// restartable says the atlas may start again, empty, rather than grow, for a picture that
 	// finds no room (the painter's first pass over a frame); restarted says it did
 	restartable, restarted bool
@@ -80,7 +79,7 @@ const maximumAtlasSize = 8192
 // NewAtlas returns an empty atlas.
 func NewAtlas() *Atlas {
 	atlas := &Atlas{Image: image.NewAlpha(image.Rect(0, 0, initialAtlasSize, initialAtlasSize)), entries: map[entryKey]Entry{},
-		dropped: map[entryKey]Entry{}, prebuilt: map[faceKey]bool{}, Version: 1, whole: true, shelves: shelves{side: initialAtlasSize, margin: entryPadding}}
+		dropped: map[entryKey]Entry{}, Version: 1, whole: true, shelves: shelves{side: initialAtlasSize, margin: entryPadding}}
 	atlas.shelves.limit(initialAtlasSize, maximumAtlasSize, maximumAtlasSize)
 	return atlas
 }
@@ -163,7 +162,6 @@ func (atlas *Atlas) limitSide(largest int) {
 	atlas.shelves.side = side
 	atlas.shelves.empty()
 	clear(atlas.entries)
-	clear(atlas.prebuilt)
 	atlas.whole = true
 	atlas.Version++
 }
@@ -224,7 +222,6 @@ func (atlas *Atlas) restartIfFull(key entryKey, mask *image.Alpha) {
 	atlas.shelves.empty()
 	atlas.dropped, atlas.entries = atlas.entries, atlas.dropped // kept to tell what comes back
 	clear(atlas.entries)
-	clear(atlas.prebuilt)
 	clear(atlas.Image.Pix) // a picture's empty margin must not show what was there before
 	atlas.restarted, atlas.whole = true, true
 	atlas.Version++

@@ -4,7 +4,7 @@ package overlay
 
 import _ "embed" // the cut fonts
 
-// The Go fonts cut to Latin-1 and the signs the overlay draws on its own (prebuiltCharacters), by
+// The Go fonts cut to Latin-1 and the signs the overlay draws on its own (commonCharacters), by
 // smallfonts/cut.go: about a tenth of their size. A character they lack is looked for in the
 // system's fonts, as any other is; in a browser, it is drawn as a question mark.
 var (

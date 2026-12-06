@@ -28,9 +28,17 @@ func paintOnASmallDevice(test *testing.T, list *draw2d.List, frames int) (*Paint
 	return painter, warnings
 }
 
+// writeMoreThanTheSmallAtlasHolds writes sixty-two letters and digits at 96 pixels: far more
+// glyphs than a 256-pixel atlas holds.
+func writeMoreThanTheSmallAtlasHolds(list *draw2d.List) {
+	list.Text("ABCDEFGHIJKLMNOPQRSTUVWXYZ", 0, 100, 96, draw2d.Bold, white)
+	list.Text("abcdefghijklmnopqrstuvwxyz", 0, 200, 96, draw2d.Bold, white)
+	list.Text("0123456789", 0, 300, 96, draw2d.Bold, white)
+}
+
 func TestTheAtlasNeverGrowsPastTheDevicesLargestTexture(test *testing.T) {
 	var list draw2d.List
-	list.Text("The quick brown fox jumps over the lazy dog", 0, 100, 96, draw2d.Bold, white)
+	writeMoreThanTheSmallAtlasHolds(&list)
 	painter, _ := paintOnASmallDevice(test, &list, 1)
 	if side := painter.Atlas().Size(); side > smallDeviceSide {
 		test.Errorf("the atlas is %d pixels a side on a device that takes %d", side, smallDeviceSide)
@@ -56,7 +64,7 @@ func TestThePicturesImageNeverGrowsPastTheDevicesLargestTexture(test *testing.T)
 
 func TestAFullAtlasIsReportedOnceWithItsCode(test *testing.T) {
 	var list draw2d.List
-	list.Text("The quick brown fox jumps over the lazy dog", 0, 100, 96, draw2d.Bold, white)
+	writeMoreThanTheSmallAtlasHolds(&list)
 	_, warnings := paintOnASmallDevice(test, &list, 3)
 	if len(warnings) != 1 || !strings.HasPrefix(warnings[0], atlasFull.Name()) {
 		test.Fatalf("three frames past a full atlas warned %q; want one warning starting %s", warnings, atlasFull.Name())

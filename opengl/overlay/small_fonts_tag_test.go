@@ -25,7 +25,7 @@ func TestTheSmallfontsTagBuildsInTheCutFonts(test *testing.T) {
 		test.Fatal(err)
 	}
 	for _, name := range []faceName{textFace, strongFace, regularFace, monoFace} {
-		for _, character := range listPrebuiltCharacters() {
+		for _, character := range commonCharacters() {
 			if _, found := loaded.face(name, 16).GlyphAdvance(character); !found {
 				test.Errorf("face %d lacks %q", name, character)
 			}
