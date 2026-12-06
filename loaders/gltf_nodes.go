@@ -1,0 +1,166 @@
+package loaders
+
+import (
+	"strconv"
+
+	"github.com/akrck02/go-renderer/failure"
+	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/scene"
+)
+
+// buildTree builds the tree of nodes under a root, marking each in built. It keeps its way down
+// the tree in a list, not in the call stack, so a tree as deep as largestNodeDepth is built within
+// a console's small, fixed stack (the 3DS's 128 KiB), as Walk walks it.
+func (file *gltfFile) buildTree(rootNumber int, built []bool, meshes [][]*scene.Mesh) (*scene.Node, error) {
+	root, err := file.buildNode(rootNumber, 1, built, meshes)
+	if err != nil {
+		return nil, err
+	}
+	levels := []buildLevel{{parent: root, children: file.document.Nodes[rootNumber].Children, depth: 2}}
+	for len(levels) > 0 {
+		level := &levels[len(levels)-1]
+		if len(level.children) == 0 {
+			levels = levels[:len(levels)-1]
+			continue
+		}
+		number, depth := level.children[0], level.depth
+		level.children = level.children[1:]
+		child, err := file.buildNode(number, depth, built, meshes)
+		if err != nil {
+			return nil, err
+		}
+		level.parent.Children = append(level.parent.Children, child)
+		levels = append(levels, buildLevel{parent: child, children: file.document.Nodes[number].Children, depth: depth + 1})
+	}
+	return root, nil
+}
+
+// buildNode builds a node, depth levels down its tree, without its children, marking it in built.
+// glTF's nodes form trees, so a node met a second time has two parents, or is its own ancestor:
+// both are invalid, and building either would copy it once per listing, or forever.
+func (file *gltfFile) buildNode(nodeNumber, depth int, built []bool, meshes [][]*scene.Mesh) (*scene.Node, error) {
+	if nodeNumber < 0 || nodeNumber >= len(file.document.Nodes) {
+		return nil, failure.Wrap(InvalidGLTF, "node "+strconv.Itoa(nodeNumber)+" does not exist", nil)
+	}
+	if depth > largestNodeDepth {
+		return nil, failure.Wrap(NodesTooDeep, "node "+strconv.Itoa(nodeNumber)+" is more than "+strconv.Itoa(largestNodeDepth)+" levels down", nil)
+	}
+	if built[nodeNumber] {
+		return nil, failure.Wrap(InvalidGLTF, "node "+strconv.Itoa(nodeNumber)+" is listed twice in the tree", nil)
+	}
+	built[nodeNumber] = true
+	definition := file.document.Nodes[nodeNumber]
+	node := &scene.Node{Name: definition.Name, Transform: nodeTransform(definition), Tags: definition.Extras}
+	instances, err := file.readInstances(definition.Extensions.Instancing)
+	if err != nil {
+		return nil, err
+	}
+	if definition.Mesh != nil && *definition.Mesh >= 0 && *definition.Mesh < len(meshes) {
+		attachPrimitives(node, meshes[*definition.Mesh], instances, isGround(definition.Extras))
+	}
+	return node, nil
+}
+
+func nodeTransform(definition gltfNodeDefinition) graphics.Matrix {
+	if len(definition.Matrix) == 16 {
+		var matrix graphics.Matrix
+		copy(matrix[:], definition.Matrix)
+		return matrix
+	}
+	return graphics.FromTranslationRotationScale(
+		vectorOrDefault(definition.Translation, graphics.Vector{}),
+		vectorOrDefault(definition.Rotation, graphics.Vector{0, 0, 0, 1}),
+		vectorOrDefault(definition.Scale, graphics.Vector{1, 1, 1, 1}),
+	)
+}
+
+// attachPrimitives puts the first primitive on the node and the others on child nodes. A node
+// marked as ground is walkable itself (scene.Node.Ground), with the children it makes for its
+// other primitives: the mark is not written on the meshes, which other nodes may show too.
+func attachPrimitives(node *scene.Node, primitives []*scene.Mesh, instances *scene.Instances, ground bool) {
+	node.Ground = ground
+	for primitiveNumber, mesh := range primitives {
+		if primitiveNumber == 0 {
+			node.Mesh, node.Instances = mesh, instances
+			continue
+		}
+		node.Children = append(node.Children, &scene.Node{Name: node.Name, Transform: graphics.Identity(), Mesh: mesh, Instances: instances, Ground: ground})
+	}
+}
+
+// readInstances builds the instance transforms and colors of EXT_mesh_gpu_instancing.
+func (file *gltfFile) readInstances(extension *gltfInstancingExtension) (*scene.Instances, error) {
+	if extension == nil {
+		return nil, nil
+	}
+	attribute := func(name string) ([]float32, int, error) {
+		accessorNumber, found := extension.Attributes[name]
+		if !found {
+			return nil, 0, nil
+		}
+		return file.readAccessor(accessorNumber)
+	}
+	translations, _, err := attribute("TRANSLATION")
+	if err != nil {
+		return nil, err
+	}
+	rotations, _, err := attribute("ROTATION")
+	if err != nil {
+		return nil, err
+	}
+	scales, _, err := attribute("SCALE")
+	if err != nil {
+		return nil, err
+	}
+	colors, colorComponents, err := attribute("_COLOR")
+	if err != nil {
+		return nil, err
+	}
+	count := max(len(translations)/3, len(rotations)/4, len(scales)/3)
+	if err := file.memory.reserve(int64(count), bytesPerInstance, "the instances of a node"); err != nil {
+		return nil, err
+	}
+	return &scene.Instances{
+		Transforms: instanceTransforms(count, translations, rotations, scales),
+		Colors:     instanceColors(count, colors, colorComponents),
+	}, nil
+}
+
+func instanceTransforms(count int, translations, rotations, scales []float32) []graphics.Matrix {
+	transforms := make([]graphics.Matrix, count)
+	for instance := 0; instance < count; instance++ {
+		transforms[instance] = graphics.FromTranslationRotationScale(
+			elementOrDefault(translations, instance, 3, graphics.Vector{}),
+			elementOrDefault(rotations, instance, 4, graphics.Vector{0, 0, 0, 1}),
+			elementOrDefault(scales, instance, 3, graphics.Vector{1, 1, 1, 1}),
+		)
+	}
+	return transforms
+}
+
+func instanceColors(count int, colors []float32, components int) []graphics.Vector {
+	if components < 3 || len(colors) < count*components {
+		return nil
+	}
+	result := make([]graphics.Vector, count)
+	for instance := 0; instance < count; instance++ {
+		result[instance] = elementOrDefault(colors, instance, components, graphics.Vector{1, 1, 1, 1})
+	}
+	return result
+}
+
+// elementOrDefault returns element number `index` of a flat array with `size` components per element.
+func elementOrDefault(values []float32, index, size int, fallback graphics.Vector) graphics.Vector {
+	if (index+1)*size > len(values) {
+		return fallback
+	}
+	return vectorOrDefault(values[index*size:(index+1)*size], fallback)
+}
+
+func vectorOrDefault(values []float32, fallback graphics.Vector) graphics.Vector {
+	result := fallback
+	for component := 0; component < len(values) && component < 4; component++ {
+		result[component] = values[component]
+	}
+	return result
+}
