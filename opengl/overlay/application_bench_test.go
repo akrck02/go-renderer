@@ -11,7 +11,6 @@ package overlay
 
 import (
 	"fmt"
-	"sort"
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
@@ -135,14 +134,4 @@ func BenchmarkFindingAGlyph(benchmark *testing.B) {
 	for index := range benchmark.N {
 		painter.fonts.hasGlyph(regularFace, 26, rune('a'+index%26))
 	}
-}
-
-// TestAnApplicationFrameSaysWhetherItIsInLayerOrder logs whether a go-ui-like list is already in layer order, in
-// which case the sort could be skipped with a linear check.
-func TestAnApplicationFrameSaysWhetherItIsInLayerOrder(test *testing.T) {
-	list := applicationList(10)
-	sorted := sort.SliceIsSorted(list.Commands, func(first, second int) bool {
-		return list.Commands[first].Layer < list.Commands[second].Layer
-	})
-	test.Logf("%d commands, already in layer order: %v", len(list.Commands), sorted)
 }

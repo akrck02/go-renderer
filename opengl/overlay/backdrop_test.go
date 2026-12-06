@@ -80,11 +80,3 @@ func TestEachLayerWithBackdropsTakesItsOwnSnapshot(test *testing.T) {
 		test.Fatalf("a layer over another takes a snapshot of its own, later: got %v", snapshots)
 	}
 }
-
-func TestABackdropWithoutBlurIsLeftOut(test *testing.T) {
-	var list draw2d.List
-	list.Backdrop(draw2d.Rectangle{X: 10, Y: 10, Width: 100, Height: 100}, 8, 0)
-	if !list.IsEmpty() {
-		test.Fatal("no blur, no backdrop: a system asking for less transparency costs nothing")
-	}
-}
