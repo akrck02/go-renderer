@@ -47,7 +47,9 @@ func nearestCells(u, v float64, columns, rows int, jitter float64, offset bool, 
 			wrappedColumn, wrappedRow := wrap(column, columns), wrap(row, rows)
 			centreX := float64(column) + shift + 0.5 + jitter*(hashOf(wrappedColumn, wrappedRow, seed)-0.5)
 			centreY := float64(row) + 0.5 + jitter*(hashOf(wrappedColumn, wrappedRow, seed+1)-0.5)
-			distance := math.Hypot(x-centreX, y-centreY)
+			// not math.Hypot, which WebAssembly works out slowly; at these distances, from 0 to
+			// 3 cells, the two give the same pixels (TestTheBuiltInTexturesPaintTheSamePixels)
+			distance := math.Sqrt((x-centreX)*(x-centreX) + (y-centreY)*(y-centreY))
 			found = found.with(distance, hashOf(wrappedColumn, wrappedRow, seed+2))
 		}
 	}
@@ -72,6 +74,11 @@ func lineDistance(coordinate float64, count int) float64 {
 	inside := math.Mod(coordinate, spacing)
 	return min(inside, spacing-inside)
 }
+
+// fractionOf is what a number at or above 0 holds past its whole part. It equals math.Mod(value, 1)
+// exactly, as both subtractions are exact in floating point, but without the loop math.Mod runs
+// in WebAssembly, where it took a sixth of the time to paint the built-in textures.
+func fractionOf(value float64) float64 { return value - math.Floor(value) }
 
 // edgeFade is 0 at both ends of a cell (0 and 1) and 1 once width away from them: a joint.
 func edgeFade(inside, width float64) float64 {
