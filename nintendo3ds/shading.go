@@ -102,3 +102,13 @@ func scaled(vector graphics.Vector, factor float32) graphics.Vector {
 func difference(first, second graphics.Vector) graphics.Vector {
 	return graphics.Vector{first[0] - second[0], first[1] - second[1], first[2] - second[2], first[3] - second[3]}
 }
+
+// alphaCutoffByte is a material's AlphaCutoff as the GPU's alpha test takes it, from 0 to 255,
+// rounded as a baked colour's alpha is (linearByte), so the same opacities are cut as in gles and
+// opengl. A cutoff above 0 is at least 1, so a cut material is always cut where it is clear.
+func alphaCutoffByte(cutoff float32) int {
+	if cutoff <= 0 {
+		return 0
+	}
+	return max(1, int(linearByte(cutoff)))
+}

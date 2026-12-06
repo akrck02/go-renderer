@@ -43,6 +43,12 @@ static void setBlending(int blending) {
 	C3D_DepthTest(true, GPU_GEQUAL, GPU_WRITE_ALL);
 }
 
+// setAlphaCutoff cuts away the pixels whose alpha is under cutoff, from 0 to 255, with the GPU's
+// alpha test, the PICA200's own discard; 0 cuts nothing.
+static void setAlphaCutoff(int cutoff) {
+	C3D_AlphaTest(cutoff > 0, GPU_GEQUAL, cutoff);
+}
+
 // drawBakedElements draws a piece of a baked mesh: interleaved position (3 floats) and colour (4
 // bytes), and 16-bit indices.
 static void drawBakedElements(void* vertices, void* indices, int count) {
@@ -339,12 +345,20 @@ func (renderer *SceneRenderer) drawCommands(commands []sceneplan.Command, view s
 	}
 	blending := sceneplan.BlendingOf(commands[0])
 	C.setBlending(C.int(blending))
+	cutoff := 0
 	for _, command := range commands {
 		if wanted := sceneplan.BlendingOf(command); wanted != blending {
 			blending = wanted
 			C.setBlending(C.int(blending)) // the numbers are sceneplan's Blending: 0, 1, 2
 		}
+		if wanted := alphaCutoffByte(command.Material.AlphaCutoff); wanted != cutoff {
+			cutoff = wanted
+			C.setAlphaCutoff(C.int(cutoff))
+		}
 		renderer.drawCommand(command, view)
+	}
+	if cutoff != 0 {
+		C.setAlphaCutoff(0) // what is drawn next (the overlay, lights) is not cut
 	}
 }
 

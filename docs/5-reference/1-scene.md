@@ -221,6 +221,11 @@ type Material struct {
 	BaseColor   graphics.Vector // linear RGBA multiplied with vertex colors
 	DoubleSided bool
 	Transparent bool
+	// AlphaCutoff cuts the surface where its opacity (BaseColor × the vertex colour × the texture)
+	// is under it: nothing is drawn there, and the rest is opaque, sorted and casting shadows as an
+	// opaque surface does. Leaves, fences and grass cards are cut so (glTF's alphaMode MASK).
+	// 0 cuts nothing.
+	AlphaCutoff float32
 	// Additive adds the surface's light to what is behind it instead of covering it: beams, sparks,
 	// glows. It never darkens, and is drawn with the transparent surfaces (its alpha scales it).
 	Additive  bool

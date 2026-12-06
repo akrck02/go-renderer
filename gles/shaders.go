@@ -158,6 +158,7 @@ varying vec3 worldNormal;
 varying vec4 surfaceColor;
 varying vec2 surfaceUV;
 uniform vec4 baseColor;
+uniform float alphaCutoff;         // under it the surface is cut away (scene.Material.AlphaCutoff)
 uniform int textured;              // 1: the material's texture multiplies its colour
 uniform sampler2D surfaceTexture;
 uniform int kind;
@@ -214,6 +215,10 @@ vec4 shadeWater(vec4 color) {
 void main() {
     vec4 color = surfaceColor * baseColor;
     if (textured == 1) color *= textureColor(surfaceUV);
+    if (alphaCutoff > 0.0) {
+        if (color.a < alphaCutoff) discard; // a leaf or fence card: only its picture is drawn
+        color.a = 1.0;                      // and what is drawn of it is opaque
+    }
     if (kind == 0) {
         color.rgb = shadeLit(color.rgb);
     } else if (kind == 4) {

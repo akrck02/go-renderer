@@ -41,6 +41,14 @@ beside it, with its sampler's wrapping), `doubleSided` and `alphaMode`, compress
 (`KHR_mesh_quantization`) and instancing (`EXT_mesh_gpu_instancing`). Other maps (normals,
 roughness, emission) are not read.
 
+`alphaMode` says how a surface's opacity is used. `BLEND` makes it see-through: it is drawn after
+everything else, mixed over what is behind it. `MASK` cuts it instead, which is how leaves, grass
+and fences are drawn as flat cards with a picture on them: where the opacity is under
+`alphaCutoff` (0.5 if the file gives none) nothing is drawn, and the rest is drawn solid, sorted
+and casting shadows as any opaque surface does (`scene.Material.AlphaCutoff`). gles, opengl and
+the 3DS cut it; the software, Vulkan, Metal and WebGPU backends draw such a card whole for now.
+Its shadow is the whole card's on every backend.
+
 ## Extras: what glTF cannot say
 
 glTF has no word for the tide, the walkable ground or a label. It lets any object carry free JSON,
