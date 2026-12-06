@@ -59,18 +59,6 @@ func TestAKeyIsReleasedAsItWasPressed(test *testing.T) {
 	}
 }
 
-// Control alone, or Command, makes a shortcut that types nothing; Control with Alt is AltGr.
-func TestControlOrCommandIsAShortcutButNotWithAlt(test *testing.T) {
-	cases := []struct{ control, alt, meta, want bool }{
-		{true, false, false, true}, {false, false, true, true}, {true, true, false, false}, {false, true, false, false},
-	}
-	for _, each := range cases {
-		if got := isShortcut(each.control, each.alt, each.meta); got != each.want {
-			test.Errorf("control %v, alt %v, meta %v: shortcut %v, want %v", each.control, each.alt, each.meta, got, each.want)
-		}
-	}
-}
-
 // Only the keys pressed while Command was held are let go with it: one pressed before stays held.
 func TestLettingGoOfCommandKeepsAKeyPressedBeforeIt(test *testing.T) {
 	canvas, state := keyboardCanvas(test)

@@ -226,7 +226,7 @@ func (canvas *Canvas) wheelTurned(event js.Value) {
 func (canvas *Canvas) keyPressed(event js.Value) {
 	canvas.applyFullscreen(true) // a key lets a page take the whole screen, and lock the pointer
 	canvas.applyCursorLock(true)
-	shortcut := isShortcut(event.Get("ctrlKey").Bool(), event.Get("altKey").Bool(), event.Get("metaKey").Bool())
+	shortcut := input.IsShortcut(event.Get("ctrlKey").Bool(), event.Get("altKey").Bool(), event.Get("metaKey").Bool())
 	code := event.Get("code").String()
 	modified := event.Get("altKey").Truthy() || event.Get("ctrlKey").Truthy() || event.Get("metaKey").Truthy()
 	if key, known := canvas.readKey(code, event.Get("key").String(), event.Get("shiftKey").Truthy(), modified); known {

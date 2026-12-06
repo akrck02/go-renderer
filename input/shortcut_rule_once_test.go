@@ -52,7 +52,6 @@ func functionsNamed(test *testing.T, name string) []string {
 // backend that has to tell typing from shortcuts. Written once per backend, a change to it (a
 // layout that types with Meta) reaches one platform and not the other: the rule is declared once.
 func TestTheShortcutRuleIsDeclaredOnce(test *testing.T) {
-	test.Skip("hunter: android and browser each declare isShortcut (Meta, or Control without Alt), the same input rule written twice, where one function of the input package could hold it for both (severity 1, pre-existing)")
 	if folders := functionsNamed(test, "isShortcut"); len(folders) > 1 {
 		test.Errorf("the rule that tells a shortcut from typing is declared in %d places: %v", len(folders), folders)
 	}

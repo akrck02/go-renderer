@@ -93,13 +93,6 @@ func keyOf(code, key string, shifted bool) (input.Key, bool) {
 	return mapped, known
 }
 
-// isShortcut tells whether a key press with these modifiers is a shortcut rather than typing.
-// Control and Alt together are AltGr, as browsers on Windows report it, which types "@", "€" and
-// the brackets on many European layouts.
-func isShortcut(control, alt, meta bool) bool {
-	return meta || control && !alt
-}
-
 // typedCharacter returns the character a key press types: KeyboardEvent.key is the character
 // itself for printable keys ("a", "Ñ", "€") and a name for the others ("Enter", "ArrowUp"). A press
 // with Control or Command held is a shortcut, not typing.

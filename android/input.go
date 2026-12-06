@@ -221,7 +221,7 @@ func (reader *queueReader) key(event *C.AInputEvent) bool {
 		back:     code == C.AKEYCODE_BACK,
 		pressed:  action == C.AKEY_EVENT_ACTION_DOWN,
 		repeated: C.AKeyEvent_getRepeatCount(event) > 0,
-		shortcut: isShortcut(meta&C.AMETA_CTRL_ON != 0, meta&C.AMETA_ALT_ON != 0, meta&C.AMETA_META_ON != 0),
+		shortcut: input.IsShortcut(meta&C.AMETA_CTRL_ON != 0, meta&C.AMETA_ALT_ON != 0, meta&C.AMETA_META_ON != 0),
 	}
 	key, known := keyFromCode(code, meta&C.AMETA_SHIFT_ON != 0)
 	if !press.back {

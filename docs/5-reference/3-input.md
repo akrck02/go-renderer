@@ -15,6 +15,12 @@ the characters typed and how many clicks a press makes (a double click).
 An interface drawn over the view can claim the mouse or the keyboard for a step,
 so the camera does not move while a slider is dragged or a name typed.
 
+### Functions
+
+| Function | |
+|---|---|
+| `func IsShortcut(control, alt, meta bool) bool` | IsShortcut tells whether a key pressed with these modifiers held is a shortcut, which types nothing: Meta (Command, Search), or Control without Alt, as browsers and desktops count it. |
+
 ### Constants and variables
 
 ```go
