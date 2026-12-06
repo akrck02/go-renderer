@@ -1,5 +1,7 @@
 package gles
 
+import "github.com/akrck02/go-renderer/internal/sceneplan"
+
 // Letting go of what a renderer made in its graphics context, for a program that makes a renderer
 // again on a context that lives on (a page that swaps its scene for a flat view, a renderer made
 // again with other fonts). A context that is lost or destroyed takes its objects with it, and needs
@@ -8,10 +10,13 @@ package gles
 // Release deletes everything the renderer made in its context: its programs, its meshes' buffers,
 // its textures, the overlay's atlases and buffers. The renderer must not draw again. Releasing it
 // again does nothing: the context may have given those names to another renderer's objects since.
+// It also lets go of the meshes its frames drew, so a released renderer the program still holds
+// keeps none of them from the collector (and other renderers' buffers of them from being deleted).
 func (renderer *SceneRenderer) Release() {
 	if renderer.quads.deleted {
 		return
 	}
+	renderer.planner = sceneplan.NewPlanner(sceneplan.MergingStore{})
 	renderer.meshes.deleteReleased()
 	renderer.meshes.deleteAll()
 	renderer.textures.deleteAll()

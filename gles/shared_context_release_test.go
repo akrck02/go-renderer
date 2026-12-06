@@ -162,13 +162,17 @@ func TestRenderersSharingAContextDeleteOnlyTheirOwnMeshesAndPictures(test *testi
 	both := map[string]*SceneRenderer{"first": first, "second": second}
 	drawBoth(both)
 	world = texturedWorld(draw2d.NewBlankImage(16, 16)) // the old mesh and picture are let go of
-	waitForDeletes(context, both, drawBoth)
+	if !waitForDeletes(context, both, drawBoth) {
+		test.Error("the renderers did not both delete the mesh and picture let go of")
+	}
 	context.acting = "first"
-	first.Release()
+	first.Release() // still held by the program (both), as a view kept for later is
 	onlySecond := map[string]*SceneRenderer{"second": second}
 	drawBoth(onlySecond)
 	world = texturedWorld(draw2d.NewBlankImage(16, 16))
-	waitForDeletes(context, onlySecond, drawBoth)
+	if !waitForDeletes(context, onlySecond, drawBoth) {
+		test.Error("after the first renderer was released, the second did not delete the mesh and picture let go of")
+	}
 	if len(context.wrong) > 0 {
 		test.Errorf("%d wrong deletes, the first: %s", len(context.wrong), context.wrong[0])
 	}
@@ -180,13 +184,13 @@ func TestRenderersSharingAContextDeleteOnlyTheirOwnMeshesAndPictures(test *testi
 }
 
 // waitForDeletes draws the renderers past the planner's sweeps, then through collections until
-// each has deleted something more, or collectortest.Deadline passes.
-func waitForDeletes(context *sharedContext, renderers map[string]*SceneRenderer, draw func(map[string]*SceneRenderer)) {
+// each has deleted something more, or collectortest.Deadline passes, and reports whether each did.
+func waitForDeletes(context *sharedContext, renderers map[string]*SceneRenderer, draw func(map[string]*SceneRenderer)) bool {
 	before := maps.Clone(context.deletes)
 	for range plannerLetsGoAfterFrames {
 		draw(renderers)
 	}
-	collectortest.WaitFor(func() bool {
+	return collectortest.WaitFor(func() bool {
 		for name := range renderers {
 			if context.deletes[name] == before[name] {
 				return false
