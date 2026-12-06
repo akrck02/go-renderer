@@ -65,6 +65,7 @@ func (canvas *Canvas) Attach(state *input.State) {
 	canvas.listen(canvas.element, "pointerdown", canvas.pointerPressed)
 	canvas.listen(canvas.element, "pointerup", canvas.pointerReleased)
 	canvas.listen(canvas.element, "pointercancel", canvas.pointerCancelled)
+	canvas.listen(canvas.element, "pointerleave", canvas.pointerLeft)
 	canvas.listen(canvas.element, "wheel", canvas.wheelTurned)
 	canvas.listen(canvas.element, "contextmenu", func(event js.Value) { event.Call("preventDefault") })
 	canvas.listen(canvas.element, "keydown", canvas.keyPressed)
@@ -178,6 +179,16 @@ func (canvas *Canvas) pointerReleased(event js.Value) {
 	}
 	canvas.pointerMoved(event)
 	canvas.followButtons(event.Get("buttons").Int())
+}
+
+// pointerLeft takes the mouse off the canvas when it leaves it, so what was under it is no longer
+// hovered. A drag captures the pointer, and the browser sends this only once it ends; a finger's
+// lifting is the TouchPointer's.
+func (canvas *Canvas) pointerLeft(event js.Value) {
+	if isFinger(event) || canvas.buttons != 0 {
+		return
+	}
+	canvas.state.Feed().PointerLeaves()
 }
 
 // pointerCancelled lets everything go when the browser takes a gesture over.

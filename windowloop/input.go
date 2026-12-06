@@ -79,9 +79,17 @@ func ForwardInput(window *glfw.Window, state *input.State) {
 		state.Feed().SetKey(mapped, action == glfw.Press)
 	})
 	window.SetCharCallback(func(_ *glfw.Window, character rune) { state.Feed().AddCharacter(character) })
-	window.SetMouseButtonCallback(func(_ *glfw.Window, button glfw.MouseButton, action glfw.Action, _ glfw.ModifierKey) {
+	window.SetMouseButtonCallback(func(pressed *glfw.Window, button glfw.MouseButton, action glfw.Action, _ glfw.ModifierKey) {
 		if mapped, known := mouseButtonsFromGLFW[button]; known {
 			state.Feed().SetButton(mapped, action == glfw.Press)
+		}
+		if action == glfw.Release && !anyButtonHeld(state) && !cursorInside(pressed) {
+			state.Feed().PointerLeaves() // a drag that ended off the window: the pointer is not over it
+		}
+	})
+	window.SetCursorEnterCallback(func(_ *glfw.Window, entered bool) {
+		if !entered && !anyButtonHeld(state) { // a drag goes on outside, as GLFW keeps telling where
+			state.Feed().PointerLeaves()
 		}
 	})
 	window.SetCursorPosCallback(func(moved *glfw.Window, x, y float64) { moveCursor(moved, state, x, y) })
@@ -120,12 +128,29 @@ func focusChanged(window *glfw.Window, state *input.State, hasFocus bool) {
 // readCursorIfInside asks GLFW where the pointer is and gives it to the state when it is over the
 // window: one outside it is over another window, not this one.
 func readCursorIfInside(window *glfw.Window, state *input.State) {
-	x, y := window.GetCursorPos()
-	width, height := window.GetSize()
-	if x < 0 || y < 0 || x >= float64(width) || y >= float64(height) {
+	if !cursorInside(window) {
 		return
 	}
+	x, y := window.GetCursorPos()
 	moveCursor(window, state, x, y)
+}
+
+// cursorInside tells whether the pointer is over the window.
+func cursorInside(window *glfw.Window) bool {
+	x, y := window.GetCursorPos()
+	width, height := window.GetSize()
+	return x >= 0 && y >= 0 && x < float64(width) && y < float64(height)
+}
+
+// anyButtonHeld tells whether a mouse button the state knows is held: a drag, which goes on when
+// the pointer leaves the window.
+func anyButtonHeld(state *input.State) bool {
+	for _, button := range mouseButtonsFromGLFW {
+		if state.Button(button) {
+			return true
+		}
+	}
+	return false
 }
 
 // On macOS and Wayland a window on a dense screen is measured in points, and its framebuffer has
