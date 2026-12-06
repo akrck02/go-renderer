@@ -32,7 +32,6 @@ func seaSurfaceHalfWidth(test *testing.T, frame Frame) float32 {
 // its water grid at the first frame and keeps it, so a sea grown from 100 to 1,000 units stays
 // 100 across and ends 50 units from the camera.
 func TestASeaResizedBetweenFramesIsPlannedAtItsNewSize(test *testing.T) {
-	test.Skip("hunter: waterCommand makes the water grid once, at the first frame's Water.Size, and never again: a sea grown from 100 to 1000 units between frames stays 100 across (severity 2, pre-existing)")
 	world := scene.New()
 	world.Environment.Water = &scene.Water{Level: 0, Size: 100}
 	lens := camera.Lens{Position: graphics.Vector{0, 10, 10, 1}, Up: graphics.Vector{0, 1, 0, 0}, Near: 0.1, Far: 2000}

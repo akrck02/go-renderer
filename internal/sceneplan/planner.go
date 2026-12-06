@@ -25,6 +25,8 @@ type Planner struct {
 	instancedDetails map[*scene.Instances]*instancedDetail
 	waterPlane       *scene.Node // the water surface's node, made with its mesh on first use
 	waterFloor       *scene.Node // the dark floor under the water, likewise
+	waterPlaneSize   float32     // the Water.Size waterPlane was made for
+	waterFloorSize   float32     // the Water.Size waterFloor was made for
 	verticalScale    float32     // of the frame being planned
 	counters         [passCount]counter
 	measured         *scene.Scene

@@ -186,10 +186,11 @@ var defaultDeepWater = graphics.Vector{0.05, 0.22, 0.28, 0.85}
 const waterFloorDarkening = 0.6
 
 // waterCommand returns a large water plane that follows the camera horizontally. Its node is made
-// once and kept, so a frame allocates nothing for it.
+// again only when the sea's size changes, so a frame of the same sea allocates nothing for it.
 func (planner *Planner) waterCommand(water *scene.Water, camera camera.Lens) Command {
-	if planner.waterPlane == nil {
+	if planner.waterPlane == nil || planner.waterPlaneSize != water.Size {
 		planner.waterPlane = &scene.Node{Name: "water", Mesh: newWaterGrid(water.Size, planner.WaterGridDivisions)}
+		planner.waterPlaneSize = water.Size
 	}
 	mesh := planner.waterPlane.Mesh
 	deepColor := water.Deep
@@ -202,12 +203,14 @@ func (planner *Planner) waterCommand(water *scene.Water, camera camera.Lens) Com
 }
 
 // waterFloorCommand returns an opaque dark floor under the water, so that nothing behind the
-// scene shows through the translucent surface where the geometry ends.
+// scene shows through the translucent surface where the geometry ends. Like the surface, it is
+// made again only when the sea's size changes.
 func (planner *Planner) waterFloorCommand(water *scene.Water, camera camera.Lens) Command {
-	if planner.waterFloor == nil {
+	if planner.waterFloor == nil || planner.waterFloorSize != water.Size {
 		mesh := newWaterPlane(water.Size)
 		mesh.Material = &scene.Material{Name: "water floor", Kind: scene.UnlitKind, DoubleSided: true}
 		planner.waterFloor = &scene.Node{Name: "water floor", Mesh: mesh}
+		planner.waterFloorSize = water.Size
 	}
 	material := planner.waterFloor.Mesh.Material
 	deep := water.Deep
