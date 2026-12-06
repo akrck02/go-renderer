@@ -20,7 +20,7 @@ type skyRenderer struct {
 	program              *shaderProgram
 	constellationProgram *shaderProgram
 	emptyArray           uint32
-	constellations       *constellationBuffers
+	constellations       []*constellationBuffers // those of the skies scenes show, uploaded once each
 	placeholders         placeholderTextures
 	owner                contextOwner // the renderer whose context the sky images are uploaded in
 	// uses are the day and night images each scene's last draw showed: an image's texture is
@@ -34,6 +34,7 @@ type skyRenderer struct {
 // the program let go of stops keeping its images.
 type skyUse struct {
 	world  weak.Pointer[scene.Scene]
+	sky    *scene.Sky
 	images [2]*scene.SkyImage
 }
 
@@ -213,8 +214,9 @@ func uploadSkyImage(owner contextOwner, skyImage *scene.SkyImage) uint32 {
 	return texture
 }
 
-// keepImagesShownBy records the sky images the scene was just drawn with, and deletes, in this
-// renderer's context, the textures of the images no scene shows any more: those its last draw
+// keepImagesShownBy records the sky and its images the scene was just drawn with, and deletes, in
+// this renderer's context, the constellations of skies no scene shows any more
+// (deleteUnshownConstellations) and the textures of the images no scene shows any more: those its last draw
 // showed and this one does not, and those of scenes the program let go of. A sky image is kept
 // by the scene, not by the renderer, so a texture left with a replaced image would stay on the GPU
 // for as long as the renderer lives. Counting per scene keeps the images of several scenes drawn
@@ -228,11 +230,12 @@ func (renderer *skyRenderer) keepImagesShownBy(world *scene.Scene) {
 	key := weak.Make(world)
 	index := slices.IndexFunc(renderer.uses, func(use skyUse) bool { return use.world == key })
 	if index < 0 {
-		renderer.uses = append(renderer.uses, skyUse{world: key, images: shown})
+		renderer.uses = append(renderer.uses, skyUse{world: key, sky: sky, images: shown})
 	} else {
 		renderer.unused = append(renderer.unused, renderer.uses[index].images[:]...)
-		renderer.uses[index].images = shown
+		renderer.uses[index].sky, renderer.uses[index].images = sky, shown
 	}
+	renderer.deleteUnshownConstellations()
 	for _, image := range renderer.unused {
 		if image != nil && !renderer.shown(image) {
 			forgetSkyImage(renderer.owner, image)
@@ -365,10 +368,14 @@ func drawConstellationStars(program *shaderProgram, buffers *constellationBuffer
 	gl.DrawArrays(gl.POINTS, 0, buffers.pointCount)
 }
 
-// constellationBuffersFor uploads the constellations of a sky the first time it is drawn.
+// constellationBuffersFor uploads the constellations of a sky the first time it is drawn, and
+// finds them after: each sky keeps its own, so scenes under different skies drawn into one frame
+// do not upload theirs again at every draw.
 func (renderer *skyRenderer) constellationBuffersFor(sky *scene.Sky) *constellationBuffers {
-	if renderer.constellations != nil && renderer.constellations.sky == sky {
-		return renderer.constellations
+	for _, buffers := range renderer.constellations {
+		if buffers.sky == sky {
+			return buffers
+		}
 	}
 	vertices, pointCount, lineRanges := sceneplan.ConstellationVertices(sky.Constellations)
 	buffers := &constellationBuffers{sky: sky, pointCount: pointCount, lineRanges: lineRanges}
@@ -380,6 +387,33 @@ func (renderer *skyRenderer) constellationBuffersFor(sky *scene.Sky) *constellat
 	gl.EnableVertexAttribArray(0)
 	gl.VertexAttribPointerWithOffset(0, 3, gl.FLOAT, false, 3*bytesPerFloat, 0)
 	gl.BindVertexArray(0)
-	renderer.constellations = buffers
+	renderer.constellations = append(renderer.constellations, buffers)
 	return buffers
+}
+
+// deleteUnshownConstellations deletes the buffers of the constellations of skies no scene's last
+// draw showed: a sky replaced, or the scene let go of. Kept, they stayed on the GPU for as long
+// as the renderer lived, a pair of buffers for every sky a program ever drew.
+func (renderer *skyRenderer) deleteUnshownConstellations() {
+	kept := renderer.constellations[:0]
+	for _, buffers := range renderer.constellations {
+		if renderer.showsSky(buffers.sky) {
+			kept = append(kept, buffers)
+			continue
+		}
+		gl.DeleteBuffers(1, &buffers.vertexBuffer)
+		gl.DeleteVertexArrays(1, &buffers.vertexArray)
+	}
+	clear(renderer.constellations[len(kept):]) // the deleted skies may be collected
+	renderer.constellations = kept
+}
+
+// showsSky tells whether a scene's last draw showed the sky.
+func (renderer *skyRenderer) showsSky(sky *scene.Sky) bool {
+	for _, use := range renderer.uses {
+		if use.sky == sky {
+			return true
+		}
+	}
+	return false
 }
