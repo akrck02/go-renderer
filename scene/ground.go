@@ -46,9 +46,8 @@ func collectGroundTriangles(placed []placedGround, moving bool) []groundTriangle
 			continue
 		}
 		mesh, world := ground.mesh, ground.world
-		vertexCount := uint32(mesh.VertexCount())
 		mesh.ForEachTriangle(func(first, second, third uint32) {
-			if max(first, second, third) >= vertexCount {
+			if !mesh.namesVertices(first, second, third) {
 				return // an index past the positions (a mesh a program built) names no corner
 			}
 			triangle := groundTriangle{world.Apply(mesh.Vertex(first)), world.Apply(mesh.Vertex(second)), world.Apply(mesh.Vertex(third))}

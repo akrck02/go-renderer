@@ -338,10 +338,14 @@ func isFinite(point graphics.Vector) bool {
 	return true
 }
 
-// ComputeNormals fills smooth vertex normals from the triangles (weighted by triangle area).
+// ComputeNormals fills smooth vertex normals from the triangles (weighted by triangle area). A
+// triangle with an index past the positions is left out.
 func (mesh *Mesh) ComputeNormals() {
 	normals := make([]float32, len(mesh.Positions))
 	mesh.ForEachTriangle(func(first, second, third uint32) {
+		if !mesh.namesVertices(first, second, third) {
+			return // an index past the positions (a mesh a program built) has no corner to turn
+		}
 		faceNormal := triangleNormal(mesh.Vertex(first), mesh.Vertex(second), mesh.Vertex(third))
 		for _, vertex := range []uint32{first, second, third} {
 			normals[3*vertex] += faceNormal[0]
@@ -351,6 +355,12 @@ func (mesh *Mesh) ComputeNormals() {
 	})
 	normalizeEachTriple(normals)
 	mesh.Normals = normals
+}
+
+// namesVertices tells whether every corner of a triangle is one of the mesh's vertices: a mesh a
+// program builds can hold an index past its positions, and reading that corner panicked.
+func (mesh *Mesh) namesVertices(first, second, third uint32) bool {
+	return uint64(max(first, second, third)) < uint64(mesh.VertexCount())
 }
 
 // triangleNormal returns the unnormalized normal of a triangle (its length is twice the area).

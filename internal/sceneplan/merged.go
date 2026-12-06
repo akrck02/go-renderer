@@ -63,7 +63,8 @@ func (batch *MergedBatch) forgetMesh() {
 }
 
 // MergeInstances fills into with count copies of mesh, each placed by its instance's matrix,
-// its normals turned with it and its colours tinted by the instance's colour.
+// its normals turned with it and its colours tinted by the instance's colour. A triangle with an
+// index past the mesh's vertices is left out.
 func MergeInstances(into, mesh *scene.Mesh, packed []float32, count int) {
 	if len(mesh.Normals) != len(mesh.Positions) {
 		mesh.ComputeNormals()
@@ -82,11 +83,22 @@ func MergeInstances(into, mesh *scene.Mesh, packed []float32, count int) {
 			into.Normals = appendNormal(into.Normals, turn, mesh.Normals[3*vertex:3*vertex+3])
 			into.Colors = appendTinted(into.Colors, mesh.Colors, vertex, tint)
 		}
-		first := uint32(instance * vertices)
-		for _, index := range mesh.Indices {
-			into.Indices = append(into.Indices, first+index)
-		}
+		into.Indices = appendNamedTriangles(into.Indices, mesh.Indices, uint32(instance*vertices), vertices)
 	}
+}
+
+// appendNamedTriangles appends a copy's triangles, its indices moved past the copies before it
+// (first), leaving out a triangle with an index past the mesh's vertices: moved, it would name a
+// vertex of the next copy, or one past them all.
+func appendNamedTriangles(into, indices []uint32, first uint32, vertices int) []uint32 {
+	for triangle := 0; triangle+2 < len(indices); triangle += 3 {
+		corners := indices[triangle : triangle+3]
+		if uint64(max(corners[0], corners[1], corners[2])) >= uint64(vertices) {
+			continue
+		}
+		into = append(into, first+corners[0], first+corners[1], first+corners[2])
+	}
+	return into
 }
 
 func appendPoint(values []float32, point graphics.Vector) []float32 {
