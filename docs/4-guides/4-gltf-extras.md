@@ -57,7 +57,11 @@ breaks its rules instead of drawing something half broken:
 
 A file that lists in `extensionsRequired` an extension the loader does not read (Draco compression,
 for one) is refused with `loaders.extension-required`, as glTF asks: its meshes could not be read.
-The two it reads are `KHR_mesh_quantization` and `EXT_mesh_gpu_instancing`.
+The three it reads are `KHR_mesh_quantization`, `EXT_mesh_gpu_instancing` and
+`KHR_texture_transform`. A base colour texture's transform (offset, rotation and scale; gltfpack
+writes one to undo the UVs it quantized) is applied to the UVs at load. `LoadModel` reads no
+nodes, and a quantized file's positions only come right through its nodes' transforms, so it
+refuses such a file with `loaders.extension-required`: `LoadScene` reads it.
 
 A file is also read with an eye on what it asks for, since a stranger may hand it in:
 

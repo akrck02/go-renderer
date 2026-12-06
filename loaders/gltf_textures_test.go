@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -145,5 +146,16 @@ func TestTwoTexturesOfOneImageShareItsPicture(test *testing.T) {
 	}
 	if sharp.Picture != soft.Picture {
 		test.Error("two textures of one image decoded it twice")
+	}
+}
+
+// A texture transform moves UVs as KHR_texture_transform's matrix does, offset × rotation × scale:
+// (1, 0) scaled by 2 along u, turned a quarter, and moved by (0.5, 0.5) lands at (0.5, -1.5).
+func TestATextureTransformScalesTurnsAndMovesTheUVs(test *testing.T) {
+	transform := &gltfTextureTransform{Offset: [2]float32{0.5, 0.5}, Rotation: math.Pi / 2, Scale: &[2]float32{2, 1}}
+	uvs := []float32{1, 0}
+	transform.apply(uvs)
+	if math.Abs(float64(uvs[0])-0.5) > 1e-6 || math.Abs(float64(uvs[1])+1.5) > 1e-6 {
+		test.Errorf("(1, 0) moved to %v, want (0.5, -1.5)", uvs)
 	}
 }

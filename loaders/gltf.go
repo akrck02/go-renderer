@@ -32,12 +32,23 @@ type gltfDocument struct {
 	Textures    []gltfTextureDefinition    `json:"textures"`
 	Images      []gltfImageDefinition      `json:"images"`
 	Samplers    []gltfSamplerDefinition    `json:"samplers"`
-	// ExtensionsRequired are the extensions a loader must read to load the file at all.
+	// ExtensionsRequired are the extensions a loader must read to load the file at all;
+	// ExtensionsUsed are all those the file uses.
 	ExtensionsRequired []string `json:"extensionsRequired"`
+	ExtensionsUsed     []string `json:"extensionsUsed"`
 }
 
 // readExtensions are the extensions the loader reads, which a file may require.
-var readExtensions = map[string]bool{"KHR_mesh_quantization": true, "EXT_mesh_gpu_instancing": true}
+var readExtensions = map[string]bool{"KHR_mesh_quantization": true, "EXT_mesh_gpu_instancing": true,
+	"KHR_texture_transform": true}
+
+// quantizationExtension stores positions as integers that the nodes' transforms scale back.
+const quantizationExtension = "KHR_mesh_quantization"
+
+// uses tells whether a document uses an extension, as used or as required.
+func (document *gltfDocument) uses(extension string) bool {
+	return slices.Contains(document.ExtensionsUsed, extension) || slices.Contains(document.ExtensionsRequired, extension)
+}
 
 type gltfSceneDefinition struct {
 	Nodes  []int          `json:"nodes"`
@@ -150,7 +161,7 @@ type gltfFile struct {
 // trees with matrix or TRS; sparse accessors; material base colour, its texture (PNG or JPEG, in
 // the file or beside it; its sampler's wrapping along u, and nearest magnification as sharp),
 // doubleSided and alphaMode; EXT_mesh_gpu_instancing (TRANSLATION, ROTATION, SCALE and a custom
-// _COLOR); KHR_mesh_quantization. A file that requires any other extension is refused with
+// _COLOR); KHR_mesh_quantization; KHR_texture_transform on the base colour texture. A file that requires any other extension is refused with
 // ExtensionRequired. The extras the renderer reads (sky, water, ground, labels…), and what makes a file
 // invalid-gltf, are in docs/4-guides/4-gltf-extras.md.
 func LoadScene(path string) (*scene.Scene, error) {
@@ -645,6 +656,7 @@ func (file *gltfFile) buildPrimitive(mesh gltfMeshDefinition, primitive gltfPrim
 	}
 	if primitive.Material != nil && *primitive.Material >= 0 && *primitive.Material < len(materials) {
 		result.Material = materials[*primitive.Material]
+		file.document.Materials[*primitive.Material].baseColorTransform().apply(result.UVs)
 	}
 	return result, nil
 }

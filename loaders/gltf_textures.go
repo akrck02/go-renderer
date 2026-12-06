@@ -2,6 +2,7 @@ package loaders
 
 import (
 	"bytes"
+	"math"
 	"strconv"
 
 	"github.com/akrck02/go-renderer/draw2d"
@@ -13,7 +14,46 @@ import (
 // the texture a picture (an image) and how to read it (a sampler).
 
 type gltfTextureUsage struct {
-	Index int `json:"index"`
+	Index      int `json:"index"`
+	Extensions struct {
+		Transform *gltfTextureTransform `json:"KHR_texture_transform"`
+	} `json:"extensions"`
+}
+
+// gltfTextureTransform is KHR_texture_transform: the texture is read at the UVs scaled, then
+// turned by rotation (radians), then moved by offset. gltfpack writes one to undo UVs it
+// quantized over the range they span.
+type gltfTextureTransform struct {
+	Offset   [2]float32  `json:"offset"`
+	Rotation float32     `json:"rotation"`
+	Scale    *[2]float32 `json:"scale"` // none is [1, 1]
+}
+
+// baseColorTransform is the texture transform of a material's base colour texture, if it has one.
+func (definition gltfMaterialDefinition) baseColorTransform() *gltfTextureTransform {
+	if usage := definition.PbrMetallicRoughness.BaseColorTexture; usage != nil {
+		return usage.Extensions.Transform
+	}
+	return nil
+}
+
+// apply moves UVs (u, v pairs) where a texture transform reads them, in place, as the
+// extension's matrix offset × rotation × scale does. Done at load, it costs nothing per frame,
+// and the material keeps no rotation, which scene.Material cannot hold.
+func (transform *gltfTextureTransform) apply(uvs []float32) {
+	if transform == nil {
+		return
+	}
+	scale := [2]float32{1, 1}
+	if transform.Scale != nil {
+		scale = *transform.Scale
+	}
+	sine, cosine := math.Sincos(float64(transform.Rotation))
+	for index := 0; index+1 < len(uvs); index += 2 {
+		u, v := uvs[index]*scale[0], uvs[index+1]*scale[1]
+		uvs[index] = float32(cosine)*u + float32(sine)*v + transform.Offset[0]
+		uvs[index+1] = -float32(sine)*u + float32(cosine)*v + transform.Offset[1]
+	}
 }
 
 type gltfTextureDefinition struct {

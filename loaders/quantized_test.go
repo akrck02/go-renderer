@@ -81,7 +81,6 @@ func TestQuantizedAttributesLoadWithTheScaleThatUndoesThem(test *testing.T) {
 // positions: the one-metre triangle comes out a kilometre across. glTF puts the dequantization in
 // the node, so a loader that reads no nodes must refuse such a file, or apply the scale.
 func TestAQuantizedFileIsRefusedOrUndoneByLoadModel(test *testing.T) {
-	test.Skip("hunter: LoadModel accepts KHR_mesh_quantization but reads no nodes, so quantized positions come out 1000 times too large (severity 2, pre-existing; 3dc39d6 now lists the extension as read)")
 	document, data := quantizedTriangle(test)
 	model, err := LoadModel(writeGLB(test, document, data))
 	if err != nil {
@@ -100,7 +99,6 @@ func TestAQuantizedFileIsRefusedOrUndoneByLoadModel(test *testing.T) {
 // stretched over the range: here the right half of the picture, scale 0.5 and offset 0.5, is laid
 // over the whole triangle.
 func TestQuantizedUVsKeepTheirTextureTransform(test *testing.T) {
-	test.Skip("hunter: KHR_texture_transform is not read, so UVs quantized by gltfpack land on the wrong part of the texture (severity 2, pre-existing)")
 	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
 	uvs := littleEndianFloats(0, 0, 1, 0, 0, 1)
 	picture := twoPixelPNG(test)
