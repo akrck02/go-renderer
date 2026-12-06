@@ -173,6 +173,7 @@ type State struct {
 	wandered         [mouseButtonCount]bool
 	padLayout        PadLayout // which names the pad prints (padlayout.go)
 	characters       []rune
+	oneAtATime       int     // how many of characters came one at a time (AddCharacter, Enter)
 	CursorX, CursorY float64 // cursor position in window coordinates
 	CursorDeltaX     float64 // cursor movement since the previous frame
 	CursorDeltaY     float64

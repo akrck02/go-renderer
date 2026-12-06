@@ -235,6 +235,12 @@ A font given in `overlay.Fonts` is not a TrueType or OpenType file; or `SystemFo
 the interface fonts it knows on this computer. The Go fonts still draw in the second case; in the
 first, give a `.ttf` or `.otf`.
 
+### `overlay.font-missing`
+
+The program was built with the `ownfonts` tag, which builds in no font, and gave no
+`overlay.Fonts.Regular` to draw text with. Give one (the system's, through `SystemFonts`, or a
+file of the program's), or build without the tag.
+
 ## When the graphics driver says no
 
 ### `…shader-not-compiled`, `…program-not-linked` or `opengl.framebuffer-incomplete`
