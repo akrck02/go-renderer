@@ -10,7 +10,6 @@ import (
 // stand where they stood, but the merged copies gles draws must take the new colours, as they take
 // new positions (TestMergedCopiesFollowTheMeshTheyCopyWhenItChanges).
 func TestMergedCopiesFollowAMeshRecolouredInPlace(test *testing.T) {
-	test.Skip("hunter: merged copies are made again only when the mesh's box changes, so a mesh marked Dirty with new colours keeps its copies' old ones; the same cause as opengl's TestAnInstancedMeshEditedInPlaceIsDrawnEdited (severity 2, pre-existing)")
 	mesh := cube(2)
 	mesh.Colors = make([]float32, 4*mesh.VertexCount())
 	for index := range mesh.Colors {

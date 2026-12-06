@@ -64,6 +64,7 @@ type instancedDetail struct {
 	grid       *instanceGrid
 	mesh       *scene.Mesh
 	meshBounds box    // the mesh's box the grid was built for
+	meshEdit   uint64 // the mesh's edit the batches were filled with (editOf)
 	seen       uint32 // the mesh boxes' generation that last asked for it; see forgetWhatFramesNoLongerMeet
 	version    uint64 // the instances' version applied (scene.Instances.TakeChanges)
 	selections [passCount]*instanceSelection
@@ -127,12 +128,14 @@ func (planner *Planner) InstanceBatches(command Command, view Viewpoint, which P
 }
 
 // instancedDetailFor returns the grid of a node's instances, building it when they, their mesh or
-// the mesh's box changed: the cells' boxes are the instances' places grown by the mesh's box.
+// the mesh's box changed: the cells' boxes are the instances' places grown by the mesh's box. A
+// mesh edited in place (marked Dirty) has its batches filled again too, though its box is the
+// same: a recoloured field's merged copies take its new colours.
 func (planner *Planner) instancedDetailFor(node *scene.Node) *instancedDetail {
 	detail, found := planner.instancedDetails[node.Instances]
 	meshBounds := planner.meshBoxes.of(node.Mesh)
-	version := node.Instances.TakeChanges()
-	if found && detail.mesh == node.Mesh && detail.meshBounds == meshBounds {
+	version, edit := node.Instances.TakeChanges(), editOf(node.Mesh)
+	if found && detail.mesh == node.Mesh && detail.meshBounds == meshBounds && detail.meshEdit == edit {
 		changed, whole := node.Instances.ChangedSince(detail.version)
 		if !whole {
 			detail.seen, detail.version = planner.meshBoxes.generation, version
@@ -142,7 +145,8 @@ func (planner *Planner) instancedDetailFor(node *scene.Node) *instancedDetail {
 	}
 	previous := detail
 	grid := buildInstanceGrid(node.Instances, meshBounds)
-	detail = &instancedDetail{grid: grid, mesh: node.Mesh, meshBounds: meshBounds, seen: planner.meshBoxes.generation, version: version}
+	detail = &instancedDetail{grid: grid, mesh: node.Mesh, meshBounds: meshBounds, meshEdit: edit,
+		seen: planner.meshBoxes.generation, version: version}
 	for which := range detail.selections {
 		// the batches go on with their handles, so the store reuses its buffers instead of
 		// making new ones for every rebuild, or for every group that comes back after a sweep
@@ -157,6 +161,15 @@ func (planner *Planner) instancedDetailFor(node *scene.Node) *instancedDetail {
 	}
 	planner.instancedDetails[node.Instances] = detail
 	return detail
+}
+
+// editOf is which edit of a mesh it is: its version, counting a Dirty mark not yet cleared as the
+// version clearing it gives, as the seabed counts it (fittedFor).
+func editOf(mesh *scene.Mesh) uint64 {
+	if mesh.Dirty {
+		return mesh.Version() + 1
+	}
+	return mesh.Version()
 }
 
 // applyChanges updates the instances a simulation marked as changed, in the grid and in the

@@ -12,7 +12,6 @@ import (
 // Dirty, and the GPU's copies must follow, as a plain node's mesh does. Recolouring leaves the
 // mesh's box as it was, so nothing about where the instances stand changes.
 func TestAnInstancedMeshEditedInPlaceIsDrawnEdited(test *testing.T) {
-	test.Skip("hunter: an instanced mesh marked Dirty is not uploaded again while its box stays the same, so a recoloured mesh's instances keep the old colours (severity 2, pre-existing)")
 	openTestContext(test, lightTestSide, lightTestSide)
 	newRenderer := func() *SceneRenderer {
 		renderer, err := NewSceneRenderer(overlay.Fonts{})
