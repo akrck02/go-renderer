@@ -176,7 +176,8 @@ type resizeFollower struct {
 // followResizing installs the refresh callback; an error drawing in it lands in the follower's
 // failure for the main loop to return.
 func followResizing(glfwWindow *glfw.Window, app *window.Application, clock *frameloop.Clock, drawFrame func() error) *resizeFollower {
-	follower := &resizeFollower{framebufferSize: glfwWindow.GetFramebufferSize, app: app, clock: clock}
+	watchSizes(glfwWindow) // before the size callback below, which runs it
+	follower := &resizeFollower{framebufferSize: func() (int, int) { return FramebufferSize(glfwWindow) }, app: app, clock: clock}
 	if app.Input != nil {
 		follower.updateSizes = func() { UpdateSizes(glfwWindow, app.Input) }
 	}

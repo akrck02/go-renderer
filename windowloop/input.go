@@ -98,8 +98,15 @@ func ForwardInput(window *glfw.Window, state *input.State) {
 		state.Feed().AddScroll(verticalScroll)
 		state.Feed().AddHorizontalScroll(horizontalScroll)
 	})
-	window.SetContentScaleCallback(func(scaled *glfw.Window, _, _ float32) { UpdateSizes(scaled, state) })
+	var previousScale glfw.ContentScaleCallback
+	previousScale = window.SetContentScaleCallback(func(scaled *glfw.Window, x, y float32) {
+		if previousScale != nil { // watchSizes's, when the window's loop watched it first
+			previousScale(scaled, x, y)
+		}
+		UpdateSizes(scaled, state)
+	})
 	state.Clipboard = windowClipboard{}
+	watchSizes(window)
 	UpdateSizes(window, state)
 	readCursorIfInside(window, state)
 }
@@ -138,8 +145,8 @@ func readCursorIfInside(window *glfw.Window, state *input.State) {
 // cursorInside tells whether the pointer is over the window.
 func cursorInside(window *glfw.Window) bool {
 	x, y := window.GetCursorPos()
-	width, height := window.GetSize()
-	return x >= 0 && y >= 0 && x < float64(width) && y < float64(height)
+	sizes := sizesOf(window)
+	return x >= 0 && y >= 0 && x < float64(sizes.width) && y < float64(sizes.height)
 }
 
 // anyButtonHeld tells whether a mouse button the state knows is held: a drag, which goes on when
@@ -217,8 +224,11 @@ func zoomChanged(window *glfw.Window) bool {
 	return found && scale.zoom != zoom
 }
 
-// forgetWindow lets go of a window's scale, once its loop has ended.
-func forgetWindow(window *glfw.Window) { delete(windowScales, window) }
+// forgetWindow lets go of a window's scale and sizes, once its loop has ended.
+func forgetWindow(window *glfw.Window) {
+	delete(windowScales, window)
+	delete(watchedSizes, window)
+}
 
 // missingScale is how much of the screen's content scale a window's framebuffer does not carry:
 // 2 for a window on X11 on a screen of twice the density; 1 where the framebuffer has the scale's
@@ -234,10 +244,10 @@ func missingScale(framebufferWidth, windowWidth int, contentScale float32) float
 // UpdateSizes copies the framebuffer and window sizes into the input state, the window's in layout
 // pixels: divided by the scale the framebuffer does not carry, and by the zoom.
 func UpdateSizes(window *glfw.Window, state *input.State) {
-	state.FramebufferWidth, state.FramebufferHeight = window.GetFramebufferSize()
-	width, height := window.GetSize()
-	contentScale, _ := window.GetContentScale()
-	missing := missingScale(state.FramebufferWidth, width, contentScale)
+	sizes := sizesOf(window)
+	state.FramebufferWidth, state.FramebufferHeight = sizes.framebufferWidth, sizes.framebufferHeight
+	width, height := sizes.width, sizes.height
+	missing := missingScale(state.FramebufferWidth, width, sizes.contentScale)
 	shrink := missing * zoom
 	state.WindowWidth = int(math.Round(float64(width) / shrink))
 	state.WindowHeight = int(math.Round(float64(height) / shrink))

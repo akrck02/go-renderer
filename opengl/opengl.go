@@ -145,7 +145,7 @@ func (opengl *Window) framebufferSize(app *window.Application) (width, height in
 	if opengl.window == nil {
 		return app.Width, app.Height
 	}
-	return opengl.window.GetFramebufferSize()
+	return windowloop.FramebufferSize(opengl.window)
 }
 
 // Wake makes a window that draws on demand draw a frame now: for a program whose data changes

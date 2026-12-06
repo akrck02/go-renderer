@@ -101,6 +101,12 @@ This loop lives in `windowloop` and knows nothing about the graphics interface: 
 takes the window, the application and a function that draws and shows one frame. The OpenGL
 backend and the Metal flat window both use it, so they behave the same way.
 
+The loop needs the window's sizes at every frame, and each of GLFW's getters costs an allocation
+for every number it hands back through C. So the loop keeps them, and reads them again only after
+GLFW's size, framebuffer size or content scale callback says they changed: a frame allocates
+nothing. A program that sets one of those callbacks itself should call the one it replaces (the
+`Set…Callback` methods return it), or the loop keeps drawing at the old size.
+
 ## The retained scene
 
 `scene.Scene` is a description of a 3D scene that does not depend on any backend:

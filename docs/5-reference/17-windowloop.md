@@ -16,6 +16,7 @@ system. A backend only has to draw and show a frame.
 | Function | |
 |---|---|
 | `func ForwardInput(window *glfw.Window, state *input.State)` | ForwardInput sends GLFW keyboard, mouse, scroll and text events into an input.State, and gives it the system clipboard. |
+| `func FramebufferSize(window *glfw.Window) (width, height int)` | FramebufferSize is the size in pixels of what is drawn in a window, without asking GLFW at every frame once the window's loop or input watches it (Run, ForwardInput). |
 | `func OnMainThread() bool` | OnMainThread is only checked on macOS, the one system that requires it. |
 | `func Run(glfwWindow *glfw.Window, app *window.Application, clock *frameloop.Clock, drawFrame func() error) error` | Run calls the application's update steps and drawFrame until the window closes or the application stops. |
 | `func SetZoom(factor float64)` | SetZoom makes the program draw that many times larger than the screen's scale (1 for its own size), as a browser's zoom does: the window's size and the cursor reach the input state divided by it, so an interface laid out by them grows. |
