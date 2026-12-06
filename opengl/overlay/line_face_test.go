@@ -28,3 +28,23 @@ func TestALineIsDrawnFromWhereTheAtlasNowKeepsItsLetters(test *testing.T) {
 		}
 	}
 }
+
+// A Measurer never draws, so the faces it measures in keep no atlas entries: a long zoom measures
+// in hundreds of sizes, and each would otherwise carry its glyphs' entries for nothing.
+func TestAMeasurerKeepsNoAtlasEntries(test *testing.T) {
+	measurer, err := NewMeasurer(Fonts{Folders: []string{}})
+	if err != nil {
+		test.Fatal(err)
+	}
+	for size := float32(10); size < 20; size++ {
+		measurer.MeasureText("North Point", size, 0, 1)
+	}
+	for key, line := range measurer.fonts.lines {
+		if line.placed != nil {
+			test.Fatalf("the measured face %v keeps atlas entries", key)
+		}
+	}
+	if len(measurer.fonts.lines) == 0 {
+		test.Fatal("measuring kept no faces at all")
+	}
+}

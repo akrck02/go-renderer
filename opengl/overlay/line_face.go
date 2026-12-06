@@ -19,10 +19,17 @@ type lineFace struct {
 	own      [asciiCharacters]bool
 	advance  [asciiCharacters]float32 // pixels
 
+	// placed are the atlas entries, made when the face is first drawn in: a Measurer, which
+	// never draws, keeps none
+	placed *placedGlyphs
+}
+
+// placedGlyphs are a face's ASCII glyphs' atlas entries, for the characters drawn.
+type placedGlyphs struct {
 	// emptied is the atlas's count of times it was emptied when the entries were kept: they
 	// are stale once it changes. A painter's fonts draw into its one atlas.
 	emptied int
-	placed  [asciiCharacters]bool
+	known   [asciiCharacters]bool
 	entries [asciiCharacters]Entry
 }
 
@@ -56,12 +63,16 @@ func (line *lineFace) glyph(atlas *Atlas, loaded *fonts, character rune) Entry {
 	if character < 0 || character >= asciiCharacters {
 		return atlas.glyph(loaded, line.name, line.size, character)
 	}
-	if line.emptied != atlas.emptied {
-		line.placed, line.emptied = [asciiCharacters]bool{}, atlas.emptied
+	if line.placed == nil {
+		line.placed = &placedGlyphs{emptied: atlas.emptied}
 	}
-	if !line.placed[character] {
-		line.entries[character] = atlas.glyph(loaded, line.name, line.size, character)
-		line.placed[character] = true
+	placed := line.placed
+	if placed.emptied != atlas.emptied {
+		placed.known, placed.emptied = [asciiCharacters]bool{}, atlas.emptied
 	}
-	return line.entries[character]
+	if !placed.known[character] {
+		placed.entries[character] = atlas.glyph(loaded, line.name, line.size, character)
+		placed.known[character] = true
+	}
+	return placed.entries[character]
 }
