@@ -1,6 +1,8 @@
 package viewer
 
 import (
+	"errors"
+
 	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/metal"
@@ -23,3 +25,6 @@ func (scene metalScene) draw(world *scene.Scene, camera camera.Lens, width, heig
 	renderer.Draw(world, camera, width, height, seconds)
 	return renderer.Statistics
 }
+
+// metalUnavailable reports whether Metal could not start here, so the session falls back to OpenGL.
+func metalUnavailable(err error) bool { return errors.Is(err, metal.Unavailable) }

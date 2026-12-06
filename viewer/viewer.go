@@ -12,7 +12,6 @@
 package viewer
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"runtime"
@@ -21,8 +20,6 @@ import (
 	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
-	"github.com/akrck02/go-renderer/metal"
-	"github.com/akrck02/go-renderer/opengl"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/window"
@@ -87,15 +84,7 @@ func Edit(world *scene.Scene, options Options, title string, edit EditFunc) erro
 func (session *viewer) run(options Options, title string) error {
 	session.configure(options)
 	app := newApplication(session, options, title)
-	if options.Backend.usesMetal() {
-		err := runMetal(session, app)
-		if !errors.Is(err, metal.Unavailable) || options.Backend == Metal {
-			return err
-		}
-		session.world.Overlay.AddNotice(fallbackIcon, "Drawing through OpenGL: "+err.Error(), graphics.Vector{})
-		app.Input = input.NewState()
-	}
-	return runOpenGL(session, app)
+	return session.show(app, options.Backend)
 }
 
 // configure applies the options that do not need a window: where the view starts, how frames are
@@ -129,18 +118,6 @@ func (session *viewer) start(options Start) {
 	if options.Night {
 		session.sun.toggleNight(&session.world.Environment)
 	}
-}
-
-// runOpenGL shows the session through OpenGL.
-func runOpenGL(session *viewer, app *window.Application) error {
-	session.makeRenderer = func() (sceneDrawer, error) {
-		renderer, err := opengl.NewSceneRenderer(session.fonts)
-		if err != nil {
-			return nil, err
-		}
-		return openGLScene{renderer}, nil
-	}
-	return (&opengl.Window{}).Run(app)
 }
 
 // zoomOrOne is the zoom, or 1 for a zoom that is not a number above 0: written as !(zoom > 0) so
