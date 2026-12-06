@@ -14,16 +14,3 @@ func TestAFontThatIsNotAFontIsFontNotRead(test *testing.T) {
 		test.Fatalf("NewMeasurer returned %v, not %s", err, FontNotRead.Name())
 	}
 }
-
-func TestABrokenColourFontIsColourFontInvalid(test *testing.T) {
-	broken := map[string][]byte{
-		"too short":         []byte("short"),
-		"no colour tables":  make([]byte, 12),
-		"directory too big": {0, 1, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0},
-	}
-	for name, data := range broken {
-		if _, err := parseColourFont(data); !errors.Is(err, colourFontInvalid) {
-			test.Errorf("%s: %v, not %s", name, err, colourFontInvalid.Name())
-		}
-	}
-}

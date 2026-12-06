@@ -171,7 +171,7 @@ hands out are read whole instead, as whoever takes them reads them unguarded; th
 2 MB of memory here (the regular, bold and monospace files), and macOS's interface font is 7.5 MB.
 
 **Emoji** are drawn in their own colours, from the system's colour emoji font: each is a PNG in
-the font's `CBDT` table, found through `CBLC` and `cmap`, which `colour.go` reads (`x/image` does
+the font's `CBDT` table, found through `CBLC` and `cmap`, which `internal/colourfont` reads (`x/image` does
 not). An emoji becomes a picture in the picture atlas, scaled once to each size it is drawn at, and
 is drawn with the text, faded as the text is, in a label as in a draw list. An emoji by default
 (Unicode's `Emoji_Presentation`: a face, a pictograph, ✅, ⭐, ⚽) is drawn as a picture before any

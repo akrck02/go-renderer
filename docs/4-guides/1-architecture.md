@@ -29,6 +29,7 @@ scene, and it shows the result.
 | `internal/shading` | What the backends' shaders agree on (a sharp picture's offset, ambient light, the backdrop blur's weights); each backend keeps its own shader sources (OpenGL's 3D scene in `opengl/*_shaders.go`; the overlay's, for OpenGL and OpenGL ES alike, in `gles/shaders.go`) |
 | `internal/sceneplan` | Decides what a frame of a scene draws, for any backend: the draw commands in order, culling and levels of detail, instance batches, where the shadow and seabed maps look |
 | `internal/handles` | What a backend made on the GPU for a scene's thing (a mesh's buffers, a sky image's texture), kept in its `GPU` field once for each renderer that draws it: two windows each have their own graphics context, and each draws with its own names. gles and opengl use it; Metal keeps one handle per thing, and the 3DS its own records |
+| `internal/colourfont` | Reads colour emoji fonts whose emoji are PNG pictures (CBDT and CBLC tables), which `x/image` does not: the overlay draws its emoji with it. `colourfonttest` under it makes small such fonts for tests |
 | `scene/sample` | A made-up island that uses every feature the renderers draw, for tests and comparisons |
 | `gles` | Renderers written once for OpenGL ES (WebGL2 in browsers, Android): a flat `FlatRenderer` and a simple `SceneRenderer`, over a small interface each platform implements ([in a browser](5-web.md)). The desktop's OpenGL implements it too, and draws its overlay and `opengl.FlatRenderer` through it |
 | `browser` | Built only for WebAssembly: a canvas as the window, its events as input, WebGL2, and the loop over `requestAnimationFrame` |
@@ -65,9 +66,9 @@ and the tags that change the overlay's fonts and icons), and writes the diagram 
 3  frameloop · internal/sceneplan · loaders · opengl/overlay · scene/sample · software · vulkan ·
    webgpu
 2  scene · svg · window
-1  camera · draw2d · immediate
-0  android/callmain · android/java · failure · graphics · input · internal/deadkeys ·
-   internal/fitting · internal/grapheme · internal/handles · internal/shading ·
+1  camera · draw2d · immediate · internal/colourfont
+0  android/callmain · android/java · failure · graphics · input · internal/colourfont/colourfonttest ·
+   internal/deadkeys · internal/fitting · internal/grapheme · internal/handles · internal/shading ·
    opengl/overlay/lucide
 ```
 

@@ -1,4 +1,7 @@
-package overlay
+// Package colourfont reads colour emoji fonts whose emoji are PNG pictures (CBDT and CBLC tables,
+// as Android's NotoColorEmoji): which characters a font has a picture of, the picture, and where
+// it sits. golang.org/x/image reads outlines only.
+package colourfont
 
 import (
 	"bytes"
@@ -9,13 +12,12 @@ import (
 	"github.com/akrck02/go-renderer/failure"
 )
 
-// A colour emoji font, as Android's NotoColorEmoji, has no outlines: each emoji is a PNG picture,
-// kept in the font's CBDT table and found through its CBLC table, at a few sizes (strikes). This
-// reads them, so an emoji is drawn as a picture in its own colours. Only what a colour font needs
-// is read: the table directory, the character map (cmap) and the two bitmap tables.
+// A colour emoji font has no outlines: each emoji is a PNG picture, kept in the font's CBDT table
+// and found through its CBLC table, at a few sizes (strikes). Only what a colour font needs is
+// read: the table directory, the character map (cmap) and the two bitmap tables.
 
-// colourFont is a parsed colour emoji font.
-type colourFont struct {
+// Font is a parsed colour emoji font.
+type Font struct {
 	characters   characterMap
 	strike       bitmapStrike // the largest, scaled down to the size drawn
 	bitmapData   []byte       // the CBDT table
@@ -32,22 +34,22 @@ type bitmapStrike struct {
 	indexArrayStart int
 }
 
-// colourPicture is an emoji's PNG and where it sits, in ems: Left from the pen, Top above the
-// baseline, its Width and Height, and how far the pen moves after it.
-type colourPicture struct {
+// Picture is an emoji's PNG and where it sits, in ems: Left from the pen, Top above the baseline,
+// its Width and Height, and how far the pen moves after it (Advance).
+type Picture struct {
 	png                               []byte
-	left, top, width, height, advance float32
+	Left, Top, Width, Height, Advance float32
 }
 
-// parseColourFont reads the tables of a colour emoji font.
-func parseColourFont(data []byte) (*colourFont, error) {
+// Parse reads the tables of a colour emoji font; a font it cannot read gives invalid.
+func Parse(data []byte) (*Font, error) {
 	tables, err := tableDirectory(data)
 	if err != nil {
 		return nil, err
 	}
 	bitmapData, bitmapLookup, characterTable := tables["CBDT"], tables["CBLC"], tables["cmap"]
 	if bitmapData == nil || bitmapLookup == nil {
-		return nil, failure.Wrap(colourFontInvalid, "no colour bitmap tables (CBDT and CBLC)", nil)
+		return nil, failure.Wrap(invalid, "no colour bitmap tables (CBDT and CBLC)", nil)
 	}
 	characters, err := parseCharacterMap(characterTable)
 	if err != nil {
@@ -57,20 +59,20 @@ func parseColourFont(data []byte) (*colourFont, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &colourFont{characters: characters, strike: strike, bitmapData: bitmapData, bitmapLookup: bitmapLookup}, nil
+	return &Font{characters: characters, strike: strike, bitmapData: bitmapData, bitmapLookup: bitmapLookup}, nil
 }
 
 // tableDirectory finds a font's tables by their tags.
 func tableDirectory(data []byte) (map[string][]byte, error) {
 	if len(data) < 12 {
-		return nil, failure.Wrap(colourFontInvalid, "too short for a font", nil)
+		return nil, failure.Wrap(invalid, "too short for a font", nil)
 	}
 	count := int(binary.BigEndian.Uint16(data[4:]))
 	tables := map[string][]byte{}
 	for index := range count {
 		record := 12 + 16*index
 		if record+16 > len(data) {
-			return nil, failure.Wrap(colourFontInvalid, "the table directory runs past the end", nil)
+			return nil, failure.Wrap(invalid, "the table directory runs past the end", nil)
 		}
 		offset, length := int(binary.BigEndian.Uint32(data[record+8:])), int(binary.BigEndian.Uint32(data[record+12:]))
 		if offset < 0 || length < 0 || offset+length > len(data) {
@@ -85,7 +87,7 @@ func tableDirectory(data []byte) (map[string][]byte, error) {
 // best at every size.
 func largestStrike(table []byte) (bitmapStrike, error) {
 	if len(table) < 8 {
-		return bitmapStrike{}, failure.Wrap(colourFontInvalid, "CBLC too short", nil)
+		return bitmapStrike{}, failure.Wrap(invalid, "CBLC too short", nil)
 	}
 	count := int(binary.BigEndian.Uint32(table[4:]))
 	var best bitmapStrike
@@ -111,16 +113,16 @@ func largestStrike(table []byte) (bitmapStrike, error) {
 		}
 	}
 	if best.pixelsPerEm == 0 {
-		return bitmapStrike{}, failure.Wrap(colourFontInvalid, "CBLC has no strike", nil)
+		return bitmapStrike{}, failure.Wrap(invalid, "CBLC has no strike", nil)
 	}
 	return best, nil
 }
 
-// picture finds a character's PNG and metrics, if the font has a picture for it.
-func (font *colourFont) picture(character rune) (colourPicture, bool) {
+// Picture finds a character's PNG and metrics, if the font has a picture for it.
+func (font *Font) Picture(character rune) (Picture, bool) {
 	glyph := font.characters.glyph(character)
 	if glyph == 0 || glyph < font.strike.first || glyph > font.strike.last {
-		return colourPicture{}, false
+		return Picture{}, false
 	}
 	for index := range font.strike.indexCount {
 		entry := font.strike.indexArray[8*index:]
@@ -131,14 +133,14 @@ func (font *colourFont) picture(character rune) (colourPicture, bool) {
 		subtable := font.strike.indexArrayStart + int(binary.BigEndian.Uint32(entry[4:]))
 		return font.pictureIn(subtable, first, glyph)
 	}
-	return colourPicture{}, false
+	return Picture{}, false
 }
 
 // pictureIn reads a glyph's picture through an index subtable, in one of its five formats.
-func (font *colourFont) pictureIn(subtable int, first, glyph uint16) (colourPicture, bool) {
+func (font *Font) pictureIn(subtable int, first, glyph uint16) (Picture, bool) {
 	lookup := font.bitmapLookup
 	if subtable < 0 || subtable+8 > len(lookup) {
-		return colourPicture{}, false
+		return Picture{}, false
 	}
 	indexFormat := binary.BigEndian.Uint16(lookup[subtable:])
 	imageFormat := binary.BigEndian.Uint16(lookup[subtable+2:])
@@ -150,33 +152,33 @@ func (font *colourFont) pictureIn(subtable int, first, glyph uint16) (colourPict
 	switch indexFormat {
 	case 1:
 		if 4*position+4 > len(body) {
-			return colourPicture{}, false
+			return Picture{}, false
 		}
 		offset = int(binary.BigEndian.Uint32(body[4*position:]))
 	case 3:
 		if 2*position+2 > len(body) {
-			return colourPicture{}, false
+			return Picture{}, false
 		}
 		offset = int(binary.BigEndian.Uint16(body[2*position:]))
 	case 2:
 		if len(body) < 12 {
-			return colourPicture{}, false
+			return Picture{}, false
 		}
 		offset, metrics = int(binary.BigEndian.Uint32(body))*position, body[4:12]
 	case 4:
 		found := false
 		offset, found = sparseOffset(body, glyph)
 		if !found {
-			return colourPicture{}, false
+			return Picture{}, false
 		}
 	case 5:
 		found := false
 		offset, metrics, found = sparseConstantOffset(body, glyph)
 		if !found {
-			return colourPicture{}, false
+			return Picture{}, false
 		}
 	default:
-		return colourPicture{}, false
+		return Picture{}, false
 	}
 	return font.readPicture(imageData+offset, imageFormat, metrics)
 }
@@ -220,56 +222,56 @@ func sparseConstantOffset(body []byte, glyph uint16) (int, []byte, bool) {
 }
 
 // readPicture reads a picture in CBDT: small or big metrics, then the PNG's length and the PNG.
-func (font *colourFont) readPicture(offset int, format uint16, shared []byte) (colourPicture, bool) {
+func (font *Font) readPicture(offset int, format uint16, shared []byte) (Picture, bool) {
 	data := font.bitmapData
 	if offset < 0 || offset >= len(data) {
-		return colourPicture{}, false
+		return Picture{}, false
 	}
 	record := data[offset:]
-	var picture colourPicture
+	var picture Picture
 	var rest []byte
 	switch format {
 	case 17: // small metrics: height, width, bearing x, bearing y, advance
 		if len(record) < 9 {
-			return colourPicture{}, false
+			return Picture{}, false
 		}
 		picture = font.inEms(record[1], record[0], int8(record[2]), int8(record[3]), record[4])
 		rest = record[5:]
 	case 18: // big metrics: height, width, then the horizontal bearings and advance
 		if len(record) < 12 {
-			return colourPicture{}, false
+			return Picture{}, false
 		}
 		picture = font.inEms(record[1], record[0], int8(record[2]), int8(record[3]), record[4])
 		rest = record[8:]
 	case 19: // the subtable's metrics
 		if len(shared) < 8 {
-			return colourPicture{}, false
+			return Picture{}, false
 		}
 		picture = font.inEms(shared[1], shared[0], int8(shared[2]), int8(shared[3]), shared[4])
 		rest = record
 	default:
-		return colourPicture{}, false
+		return Picture{}, false
 	}
 	if len(rest) < 4 {
-		return colourPicture{}, false
+		return Picture{}, false
 	}
 	length := int(binary.BigEndian.Uint32(rest))
 	if length <= 0 || length > len(rest)-4 { // 4+length would wrap where int has 32 bits
-		return colourPicture{}, false
+		return Picture{}, false
 	}
 	picture.png = rest[4 : 4+length]
 	return picture, true
 }
 
 // inEms turns a picture's metrics, in the strike's pixels, into ems.
-func (font *colourFont) inEms(width, height uint8, left, top int8, advance uint8) colourPicture {
+func (font *Font) inEms(width, height uint8, left, top int8, advance uint8) Picture {
 	perEm := font.strike.pixelsPerEm
-	return colourPicture{left: float32(left) / perEm, top: float32(top) / perEm, width: float32(width) / perEm,
-		height: float32(height) / perEm, advance: float32(advance) / perEm}
+	return Picture{Left: float32(left) / perEm, Top: float32(top) / perEm, Width: float32(width) / perEm,
+		Height: float32(height) / perEm, Advance: float32(advance) / perEm}
 }
 
-// decode reads a picture's PNG.
-func (picture colourPicture) decode() (image.Image, error) {
+// Decode reads a picture's PNG.
+func (picture Picture) Decode() (image.Image, error) {
 	return png.Decode(bytes.NewReader(picture.png))
 }
 
@@ -282,7 +284,7 @@ type characterMap struct {
 
 func parseCharacterMap(table []byte) (characterMap, error) {
 	if len(table) < 4 {
-		return characterMap{}, failure.Wrap(colourFontInvalid, "no cmap", nil)
+		return characterMap{}, failure.Wrap(invalid, "no cmap", nil)
 	}
 	count := int(binary.BigEndian.Uint16(table[2:]))
 	var found characterMap
@@ -313,7 +315,7 @@ func parseCharacterMap(table []byte) (characterMap, error) {
 		}
 	}
 	if found.groups == nil && found.segments == nil {
-		return characterMap{}, failure.Wrap(colourFontInvalid, "no Unicode cmap of format 12 or 4", nil)
+		return characterMap{}, failure.Wrap(invalid, "no Unicode cmap of format 12 or 4", nil)
 	}
 	return found, nil
 }

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/internal/colourfont/colourfonttest"
 )
 
 // systemEmojiAdvance is how far the fake platform's emoji move the pen, in pixels at size 16.
@@ -32,7 +33,7 @@ func withSystemEmoji(test *testing.T) *int {
 // the cost of asking the platform.
 func TestTheFontFilesEmojiWinsOverTheSystems(test *testing.T) {
 	asked := withSystemEmoji(test)
-	fonts := withFontFolder(test, map[string][]byte{"NotoColorEmojiLegacy.ttf": colourTestFont(test)})
+	fonts := withFontFolder(test, map[string][]byte{"NotoColorEmojiLegacy.ttf": colourfonttest.Font(wave)})
 	_, systemEmoji := systemFontsIn(fonts.Folders)
 	glyph, found := systemEmoji.glyph(wave, 16)
 	if !found || glyph.advance == systemEmojiAdvance {

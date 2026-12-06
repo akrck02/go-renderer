@@ -1,6 +1,7 @@
 package overlay
 
 import (
+	"github.com/akrck02/go-renderer/internal/colourfont/colourfonttest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -11,7 +12,7 @@ import (
 // moment finds a font cut short; once cp has written it whole, the emoji must be drawn, as an
 // emoji asked for at a new size while the file was emptied is (an unread font is asked again).
 func TestAnEmojiFontFoundHalfWrittenIsReadOnceItIsWhole(test *testing.T) {
-	font := colourTestFont(test)
+	font := colourfonttest.Font(wave)
 	fonts := withFontFolder(test, map[string][]byte{"NotoColorEmoji.ttf": font[:len(font)/2]}) // cp is halfway
 	path := filepath.Join(fonts.Folders[0], "NotoColorEmoji.ttf")
 	_, systemEmoji := systemFontsIn(fonts.Folders)

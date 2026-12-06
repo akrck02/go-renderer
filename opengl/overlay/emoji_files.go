@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/internal/colourfont"
 	scaling "golang.org/x/image/draw"
 )
 
@@ -30,8 +31,8 @@ type fontFileEmoji struct {
 // (cp was still writing it, or it is no font) is tried again once its size or time changes.
 type emojiFile struct {
 	path     string
-	font     *colourFont // nil until it could be read
-	size     int64       // the file's size and time when it was last tried
+	font     *colourfont.Font // nil until it could be read
+	size     int64            // the file's size and time when it was last tried
 	modified time.Time
 }
 
@@ -70,7 +71,7 @@ func (file *emojiFile) read() {
 	if err != nil {
 		return
 	}
-	if !readMapped(func() { file.font, err = parseColourFont(data) }) || err != nil {
+	if !readMapped(func() { file.font, err = colourfont.Parse(data) }) || err != nil {
 		file.font = nil
 		release()
 	}
@@ -113,7 +114,7 @@ func emojiFilePenalty(name string) int {
 // The fonts are mapped: they are read through readMapped, and an emoji whose file was cut shorter
 // on disk is not drawn, for now (emojiUnread).
 func (files *fontFileEmoji) make(character rune, size int) (*emojiGlyph, emojiAnswer) {
-	var picture colourPicture
+	var picture colourfont.Picture
 	var decoded image.Image
 	if !readMapped(func() { picture, decoded = files.pictureOf(character) }) {
 		return nil, emojiUnread
@@ -125,33 +126,33 @@ func (files *fontFileEmoji) make(character rune, size int) (*emojiGlyph, emojiAn
 		return nil, emojiMissing
 	}
 	pixels := float32(size)
-	width, height := max(int(picture.width*pixels+0.5), 1), max(int(picture.height*pixels+0.5), 1)
+	width, height := max(int(picture.Width*pixels+0.5), 1), max(int(picture.Height*pixels+0.5), 1)
 	scaled := image.NewNRGBA(image.Rect(0, 0, width, height))
 	scaling.CatmullRom.Scale(scaled, scaled.Bounds(), decoded, decoded.Bounds(), scaling.Src, nil)
-	return &emojiGlyph{picture: draw2d.NewImage(scaled), left: picture.left * pixels, top: picture.top * pixels,
-		advance: picture.advance * pixels, pixelWidth: width, pixelHeight: height}, emojiFound
+	return &emojiGlyph{picture: draw2d.NewImage(scaled), left: picture.Left * pixels, top: picture.Top * pixels,
+		advance: picture.Advance * pixels, pixelWidth: width, pixelHeight: height}, emojiFound
 }
 
 // pictureOf is an emoji's picture in the first font that has it, and its PNG, decoded the first
 // time it is asked for; no PNG when no font has the emoji or its PNG cannot be decoded.
-func (files *fontFileEmoji) pictureOf(character rune) (colourPicture, image.Image) {
+func (files *fontFileEmoji) pictureOf(character rune) (colourfont.Picture, image.Image) {
 	for _, file := range files.files {
 		if file.font == nil {
 			continue
 		}
-		picture, found := file.font.picture(character)
+		picture, found := file.font.Picture(character)
 		if !found {
 			continue
 		}
 		if decoded, known := files.decoded[character]; known {
 			return picture, decoded
 		}
-		decoded, err := picture.decode()
+		decoded, err := picture.Decode()
 		if err != nil {
 			return picture, nil
 		}
 		files.decoded[character] = decoded
 		return picture, decoded
 	}
-	return colourPicture{}, nil
+	return colourfont.Picture{}, nil
 }

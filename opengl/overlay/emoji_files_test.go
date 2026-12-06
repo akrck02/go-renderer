@@ -1,6 +1,7 @@
 package overlay
 
 import (
+	"github.com/akrck02/go-renderer/internal/colourfont/colourfonttest"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -16,7 +17,7 @@ func emptiedLater(test *testing.T) (*fontFileEmoji, func()) {
 	}
 	folder := test.TempDir()
 	path := filepath.Join(folder, "NotoColorEmoji.ttf")
-	if err := os.WriteFile(path, colourTestFont(test), 0o644); err != nil {
+	if err := os.WriteFile(path, colourfonttest.Font(wave), 0o644); err != nil {
 		test.Fatal(err)
 	}
 	empty := func() {
@@ -43,7 +44,7 @@ func TestAnEmojiOfAFontFileEmptiedSinceIsNotDrawn(test *testing.T) {
 // While a colour font file found cannot be read yet, an emoji the others lack is not missing for
 // good (emojiUnread): at the size it was first asked for, it is drawn once the file is whole.
 func TestAnEmojiAskedForBeforeItsFontIsWholeIsDrawnAtThatSizeOnceItIs(test *testing.T) {
-	font := colourTestFont(test)
+	font := colourfonttest.Font(wave)
 	fonts := withFontFolder(test, map[string][]byte{"NotoColorEmoji.ttf": font[:len(font)/2]}) // cp is halfway
 	_, systemEmoji := systemFontsIn(fonts.Folders)
 	if _, found := systemEmoji.glyph(wave, 16); found {

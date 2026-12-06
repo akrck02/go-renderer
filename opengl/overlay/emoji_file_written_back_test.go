@@ -1,6 +1,7 @@
 package overlay
 
 import (
+	"github.com/akrck02/go-renderer/internal/colourfont/colourfonttest"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -15,7 +16,7 @@ func TestAnEmojiAskedForWhileItsFileIsRewrittenIsDrawnOnceTheFileIsWhole(test *t
 	if runtime.GOOS == "windows" || runtime.GOOS == "js" {
 		test.Skip("this system reads fonts whole")
 	}
-	font := colourTestFont(test)
+	font := colourfonttest.Font(wave)
 	fonts := withFontFolder(test, map[string][]byte{"NotoColorEmoji.ttf": font})
 	path := filepath.Join(fonts.Folders[0], "NotoColorEmoji.ttf")
 	_, systemEmoji := systemFontsIn(fonts.Folders)
