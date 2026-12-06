@@ -85,7 +85,7 @@ same image share one picture: it is decoded once.
 
 | Target | What it does |
 |---|---|
-| OpenGL (desktop) | sRGB textures with smaller copies for distance (mipmaps), sampled as each texture asks |
+| OpenGL (desktop) | Textures with smaller copies for distance (mipmaps), sampled as each texture asks; their colours turned linear by the power 2.2, as in gles, so they match the same colour given as a material |
 | OpenGL ES (browser, Android) | The same; a picture whose sides are not powers of two is clamped, without smaller copies, as OpenGL ES 2 requires. A picture wider than the device's largest texture is shrunk to fit as it is uploaded, and `gles.picture-shrunk` is reported once; one that changes every frame is shrunk every frame, so keep such pictures within the device. See [when the device is small](15-when-the-device-is-small.md) |
 | Metal | The same as the desktop; written without a Mac, still to be built and looked at on one |
 | Nintendo 3DS | Sides scaled to powers of two from 8 to 1024; RGBA8, RGB565 or ETC1; the texture multiplies the baked light. Water and moving nodes draw without it. See [the 3DS guide](8-3ds.md#textures) |

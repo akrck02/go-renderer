@@ -229,12 +229,13 @@ func uploadCubeTexture(faces [6]image.Image) uint32 {
 	return texture
 }
 
-// uploadImage sends an image as sRGB, so the shader samples linear colors.
+// uploadImage sends an image as its colours are; the sky's shader turns them into linear light by
+// the power 2.2, as for every picture (pictureColor in the scene's shader).
 func uploadImage(target uint32, source image.Image) {
 	pixels := toRGBA(source)
 	size := pixels.Bounds().Size()
 	gl.PixelStorei(gl.UNPACK_ALIGNMENT, 1)
-	gl.TexImage2D(target, 0, gl.SRGB8_ALPHA8, int32(size.X), int32(size.Y), 0, gl.RGBA, gl.UNSIGNED_BYTE, gl.Ptr(pixels.Pix))
+	gl.TexImage2D(target, 0, gl.RGBA8, int32(size.X), int32(size.Y), 0, gl.RGBA, gl.UNSIGNED_BYTE, gl.Ptr(pixels.Pix))
 }
 
 func toRGBA(source image.Image) *image.RGBA {

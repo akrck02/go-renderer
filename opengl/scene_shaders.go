@@ -256,9 +256,16 @@ float waterfallOpacity(float baseOpacity) {
     return baseOpacity * (0.45 + 0.55 * smoothstep(0.0, 0.5, streak));
 }
 
+// pictureColor turns a picture's colours, stored as the screen shows them, into linear light by
+// the power 2.2 that the frame's end undoes, as gles and the 3DS do, so they come out as they
+// went in and match the same colour given as a material.
+vec4 pictureColor(vec4 texel) {
+    return vec4(pow(texel.rgb, vec3(2.2)), texel.a);
+}
+
 void main() {
     vec4 color = surfaceColor * baseColor;
-    if (textured == 1) color *= texture(surfaceTexture, surfaceUV);
+    if (textured == 1) color *= pictureColor(texture(surfaceTexture, surfaceUV));
     if (alphaCutoff > 0.0) {
         if (color.a < alphaCutoff) discard; // a leaf or fence card: only its picture is drawn
         color.a = 1.0;                      // and what is drawn of it is opaque
@@ -391,7 +398,8 @@ vec3 samplePanorama(sampler2D panorama, vec3 direction) {
     vec2 alongY = vec2(dFdy(coordinates.x), dFdy(shifted));
     float gradientX = abs(alongX.x) < abs(alongX.y) ? alongX.x : alongX.y;
     float gradientY = abs(alongY.x) < abs(alongY.y) ? alongY.x : alongY.y;
-    return textureGrad(panorama, coordinates, vec2(gradientX, dFdx(coordinates.y)), vec2(gradientY, dFdy(coordinates.y))).rgb;
+    vec3 texel = textureGrad(panorama, coordinates, vec2(gradientX, dFdx(coordinates.y)), vec2(gradientY, dFdy(coordinates.y))).rgb;
+    return pow(texel, vec3(2.2)); // to linear light, as the frame's end undoes
 }
 
 vec3 dayGradient(vec3 direction) {
@@ -471,7 +479,7 @@ vec4 cloudLayer(vec3 direction) {
 
 vec3 daySky(vec3 direction) {
     if (dayImageKind == 1) return samplePanorama(dayPanorama, direction);
-    if (dayImageKind == 2) return texture(dayCube, direction).rgb;
+    if (dayImageKind == 2) return pow(texture(dayCube, direction).rgb, vec3(2.2));
     vec3 color = dayGradient(direction);
     float towardsSun = max(dot(direction, normalize(sunDirection)), 0.0);
     color += sunColor * sunVisible * (pow(towardsSun, 900.0) * 3.0 + pow(towardsSun, 12.0) * 0.25);
@@ -481,7 +489,7 @@ vec3 daySky(vec3 direction) {
 vec3 nightSky(vec3 direction) {
     vec3 celestial = mat3(starRotation) * direction;
     if (nightImageKind == 1) return samplePanorama(nightPanorama, celestial);
-    if (nightImageKind == 2) return texture(nightCube, celestial).rgb;
+    if (nightImageKind == 2) return pow(texture(nightCube, celestial).rgb, vec3(2.2));
     return dayGradient(direction);
 }
 

@@ -27,11 +27,10 @@ func plainPicture(grey uint8) *draw2d.Image {
 
 // A picture's grey shows as a material of that grey turned linear does, as gles shows it: both
 // turn the screen's colours linear by the power 2.2 that the frame's end undoes (gles's
-// textureColor). The desktop uploads pictures as sRGB, whose curve is not the power 2.2 the
-// shader writes back with, so a dark picture comes out about twice as light as the same colour
-// given as a material, and lighter than gles draws it: grey 10 shows as 16, beside 8.
+// textureColor). The desktop uploaded pictures as sRGB, whose curve is not the power 2.2 the
+// shader writes back with, so a dark picture came out about twice as light as the same colour
+// given as a material, and lighter than gles draws it: grey 10 showed as 16, beside 8.
 func TestAPicturesGreyShowsAsTheSameGreyGivenAsAColour(test *testing.T) {
-	test.Skip("hunter: opengl decodes pictures with the sRGB curve but encodes with pow(1/2.2): grey 10 in a picture shows as 16 where the same grey as a colour (and on gles) shows as 8 (severity 2, pre-existing)")
 	renderer := newTextureTestRenderer(test)
 	world, lens := twoTintedQuads()
 	pictured, plain := world.Nodes[0].Mesh.Material, world.Nodes[1].Mesh.Material

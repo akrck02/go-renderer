@@ -99,14 +99,16 @@ func (store *textureStore) upload(texture *scene.Texture, uploaded *uploadedText
 }
 
 // uploadPixels fills the bound texture with a picture, and its smaller copies for smooth sampling
-// far away. A picture's colours are sRGB, as a PNG's are; the GPU turns them into linear light as
-// it reads them, so they multiply the linear colours of the scene and come out as they went in.
+// far away. A picture's colours are as the screen shows them, as a PNG's are: they are kept as
+// they are, and the shader turns them into linear light by the power 2.2 the frame's end undoes
+// (pictureColor), so they come out as they went in. The GPU's sRGB decoding would follow another
+// curve, and a dark picture would come out lighter than the same colour given as a material.
 func uploadPixels(picture *draw2d.Image) {
 	width, height := picture.Size()
 	pixels := picture.Pixels
 	gl.PixelStorei(gl.UNPACK_ALIGNMENT, 1)
 	gl.PixelStorei(gl.UNPACK_ROW_LENGTH, int32(pixels.Stride/bytesPerPixel))
-	gl.TexImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, int32(width), int32(height), 0, gl.RGBA, gl.UNSIGNED_BYTE, gl.Ptr(pixels.Pix))
+	gl.TexImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, int32(width), int32(height), 0, gl.RGBA, gl.UNSIGNED_BYTE, gl.Ptr(pixels.Pix))
 	gl.PixelStorei(gl.UNPACK_ROW_LENGTH, 0)
 	gl.GenerateMipmap(gl.TEXTURE_2D)
 }
