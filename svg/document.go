@@ -5,6 +5,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/failure"
@@ -237,6 +238,9 @@ var percentAxes = map[string]int{
 // own width and height are shares of a window the drawing does not know, and are not read.
 func (all attributes) resolvePercents(box rectangle) {
 	sides := [3]float64{box.width, box.height, math.Hypot(box.width, box.height) / math.Sqrt2}
+	if dashes, found := all["stroke-dasharray"]; found && strings.Contains(dashes, "%") {
+		all["stroke-dasharray"] = resolvedList(dashes, sides[2])
+	}
 	for name, value := range all {
 		axis, isLength := percentAxes[name]
 		share, isPercent := strings.CutSuffix(strings.TrimSpace(value), "%")
@@ -247,6 +251,19 @@ func (all attributes) resolvePercents(box rectangle) {
 			all[name] = strconv.FormatFloat(number/100*sides[axis], 'g', -1, 64)
 		}
 	}
+}
+
+// resolvedList is a list of lengths with those in percent written as numbers, shares of a side.
+// One that cannot be read is kept as it was, so the list stops there as it did before.
+func resolvedList(lengths string, side float64) string {
+	items := strings.FieldsFunc(lengths, func(letter rune) bool { return letter == ',' || unicode.IsSpace(letter) })
+	for index, item := range items {
+		share, isPercent := strings.CutSuffix(item, "%")
+		if number, err := strconv.ParseFloat(share, 64); isPercent && err == nil && isFinite(number) {
+			items[index] = strconv.FormatFloat(number/100*side, 'g', -1, 64)
+		}
+	}
+	return strings.Join(items, " ")
 }
 
 // shownPathLength is how much of a path an error shows: enough to find it, not kilobytes of it
