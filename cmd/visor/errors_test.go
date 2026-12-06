@@ -23,6 +23,13 @@ func TestASampleNotBuiltInIsUnknownSample(test *testing.T) {
 	}
 }
 
+func TestAFileBesideASampleIsExtraArguments(test *testing.T) {
+	if _, _, err := openScene("island", []string{"other.glb"}); !errors.Is(err, ExtraArguments) ||
+		!strings.Contains(err.Error(), "other.glb") {
+		test.Fatalf("%v, not %s naming other.glb", err, ExtraArguments.Name())
+	}
+}
+
 func TestAProfileInAMissingFolderIsProfileNotStarted(test *testing.T) {
 	if _, err := startProfile(filepath.Join(test.TempDir(), "missing", "cpu.prof")); !errors.Is(err, ProfileNotStarted) {
 		test.Fatalf("%v, not %s", err, ProfileNotStarted.Name())

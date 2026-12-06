@@ -14,6 +14,10 @@ go run ./cmd/visor -sample island                 # a built-in made-up island, n
 go run ./cmd/visor -benchmark 120 scene.glb       # CPU and GPU times per pass, draw calls, triangles
 ```
 
+Flags go before the scene: Go reads them only up to the first argument that is not one, so
+`visor scene.glb -walk` is refused (`visor.extra-arguments`), as are two scenes, or a file beside
+`-sample`.
+
 <table>
 <tr><th width="50%">Orbit (the default)</th><th width="50%">Walking (<code>-walk</code>, or <code>Tab</code>)</th></tr>
 <tr>
@@ -157,10 +161,10 @@ lifted while a map is shown.
 
 `go run ./cmd/visor -h` lists the options and exits with 0. The visor exits with 2 when the scene
 could not be opened (an unknown option, a width, height or benchmark of 0 or less, a width or height above 16,384, a `-look-at`
-that is not `x,z`, a number flag that is not finite (`NaN`, `Inf`), an unknown `-backend`, no file or sample named, an unknown sample, a file that
+that is not `x,z`, a number flag that is not finite (`NaN`, `Inf`), an unknown `-backend`, no file or sample named, an unknown sample, anything after the scene, a file that
 fails to load) and with 1 when the session itself, or its CPU profile, fails. Each failure but a
 missing scene, which prints only the usage, is printed with its code (`visor.invalid-flag`,
-`visor.unknown-sample`, `visor.scene-not-loaded`, `visor.profile-not-started`, `viewer.not-positive`, `viewer.too-large`,
+`visor.unknown-sample`, `visor.extra-arguments`, `visor.scene-not-loaded`, `visor.profile-not-started`, `viewer.not-positive`, `viewer.too-large`,
 `viewer.invalid-point`, `viewer.not-finite`, `viewer.unknown-backend`, `loaders.…`), to search for. A refused flag
 names its own code after the visor's (`visor.invalid-flag: invalid value "0" for flag -width:
 viewer.not-positive: "0"`): Go's flag package keeps only an error's words, so a program that

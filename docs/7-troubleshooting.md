@@ -109,9 +109,16 @@ exits with code 2. Pick one of them, or give a file instead: `go run ./cmd/visor
 
 ### `visor.no-scene`: the visor prints only its usage
 
-The visor opens one scene file, or a sample named with `-sample`, and was given neither (or more
-than one file). It prints its usage, not the code, and exits with code 2. Name one file:
+The visor opens one scene file, or a sample named with `-sample`, and was given neither. It
+prints its usage, not the code, and exits with code 2. Name one file:
 `go run ./cmd/visor island.glb`, or `go run ./cmd/visor -sample island`.
+
+### `visor.extra-arguments: -walk`
+
+Something came after the scene: a second file, a file beside `-sample`, or a flag after the file.
+Go reads flags only up to the first argument that is not one, so in `visor island.glb -walk` the
+`-walk` is one more file. The words name what was left over; the visor exits with code 2. Put the
+flags first and name one scene: `go run ./cmd/visor -walk island.glb`.
 
 ### `visor.invalid-flag: invalid value "0" for flag -width: viewer.not-positive: "0"`
 

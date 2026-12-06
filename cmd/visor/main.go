@@ -16,6 +16,7 @@ import (
 	"os/signal"
 	"runtime/pprof"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -106,16 +107,21 @@ func printUsage(flags *flag.FlagSet) {
 	flags.SetOutput(io.Discard)
 }
 
-// openScene builds the named sample, or loads the file given as the one argument.
+// openScene builds the named sample, or loads the file given as the one argument. Anything more
+// is refused (ExtraArguments), naming what was left over.
 func openScene(sampleName string, arguments []string) (*scene.Scene, string, error) {
 	switch {
+	case sampleName != "" && len(arguments) > 0:
+		return nil, "", failure.Wrap(ExtraArguments, strings.Join(arguments, " "), nil)
+	case len(arguments) > 1:
+		return nil, "", failure.Wrap(ExtraArguments, strings.Join(arguments[1:], " "), nil)
 	case sampleName == "island":
 		return sample.Island(), "island", nil
 	case sampleName == "night":
 		return sample.Night(), "island at night", nil
 	case sampleName != "":
 		return nil, "", failure.Wrap(UnknownSample, strconv.Quote(sampleName), nil)
-	case len(arguments) != 1:
+	case len(arguments) == 0:
 		return nil, "", NoScene
 	}
 	path := arguments[0]

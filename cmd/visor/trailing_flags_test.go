@@ -12,7 +12,6 @@ import (
 // person who named a scene and put a flag after it, or named two scenes, is told nothing of what
 // was wrong. Such a command line is refused with a code, and the words name what was left over.
 func TestArgumentsAfterTheSceneAreRefusedWithACodeThatNamesThem(test *testing.T) {
-	test.Skip("hunter: a flag after the scene, or a second scene, prints only the usage, without a code (round 212)")
 	scene := filepath.Join(test.TempDir(), "scene.glb")
 	for _, arguments := range [][]string{{scene, "-walk"}, {scene, scene}} {
 		printed := printedBy(test, arguments...)
