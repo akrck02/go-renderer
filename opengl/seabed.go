@@ -56,9 +56,9 @@ func (seabed *seabedMap) render(region sceneplan.SeabedRegion, commands []scenep
 		program.setMatrix("view", graphics.Identity())
 		program.setFloat("verticalScale", 1)
 	})
-	for _, command := range commands {
+	seabed.programs.eachInProgramOrder(commands, func(command sceneplan.Command) {
 		drawWholeMesh(seabed.owner, seabed.programs.forCommand(command, textures), command)
-	}
+	})
 }
 
 // bindForWater gives the lighting program the seabed map (texture unit 2) and the water colors.

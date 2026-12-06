@@ -48,7 +48,9 @@ and fences are drawn as flat cards with a picture on them: where the opacity is 
 and casting shadows as any opaque surface does (`scene.Material.AlphaCutoff`). gles, opengl and
 the 3DS cut it; the software, Vulkan, Metal and WebGPU backends draw such a card whole for now.
 In opengl its shadow, and what the water sees of it as ground, is cut as the card is: the shadow
-and seabed passes read the card's opacity, and only a masked caster binds its texture there.
+and seabed passes read the card's opacity, picture included, and only a masked caster binds its
+texture there. Those passes draw the whole casters first and the masked ones after, so a forest
+that mixes them switches its depth program once a pass, not once a tree.
 
 ## Extras: what glTF cannot say
 

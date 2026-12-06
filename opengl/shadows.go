@@ -92,12 +92,11 @@ func (shadow *shadowMap) renderShadowPass(commands []sceneplan.Command, region s
 		program.setFloat("time", float32(seconds))
 		setWind(program, wind)
 	})
-	for _, command := range commands {
-		if !sceneplan.CastsShadow(command) {
-			continue
+	shadow.programs.eachInProgramOrder(commands, func(command sceneplan.Command) {
+		if sceneplan.CastsShadow(command) {
+			draw(shadow.programs.forCommand(command, textures), command)
 		}
-		draw(shadow.programs.forCommand(command, textures), command)
-	}
+	})
 	gl.Disable(gl.POLYGON_OFFSET_FILL)
 }
 

@@ -72,7 +72,6 @@ func shadowed(without, with [4]byte) bool { return with[0] < without[0] }
 // textureStore.beginFrame sets it, on the scene's program), so it reads texture unit 0, where
 // nothing of the card's is bound, and the card casts its whole square.
 func TestATexturedMaskedCardWhosePictureIsClearCastsNoShadow(test *testing.T) {
-	test.Skip("hunter: the masked depth program samples texture unit 0, not the card's picture, so a textured masked card cut away casts its whole square (severity 2, pre-existing; 49ae35b covers only untextured cards)")
 	card := litCard(1, 0.5)
 	card.Mesh.Material.Texture = &scene.Texture{Picture: evenPicture(0)}
 	if without, with := floorBesideCard(test, card, framesToSettle); shadowed(without, with) {
@@ -192,7 +191,6 @@ func TestTheSeabedMapLeavesOutWhatAMaskedCardCuts(test *testing.T) {
 
 // As TestTheSeabedMapLeavesOutWhatAMaskedCardCuts, for a card cut by its picture.
 func TestTheSeabedMapLeavesOutACardCutByItsPicture(test *testing.T) {
-	test.Skip("hunter: the seabed's masked depth program samples texture unit 0, so a card whose picture is clear makes the water over it shallow (severity 2, pre-existing; same cause as the textured shadow)")
 	card := litCard(1, 0.5)
 	card.Mesh.Material.Texture = &scene.Texture{Picture: evenPicture(0)}
 	if over, deep := waterOverCard(test, card), waterOverCard(test, nil); over != deep {
