@@ -1,4 +1,4 @@
-package android
+package keyreading
 
 import "github.com/akrck02/go-renderer/input"
 
@@ -9,12 +9,12 @@ import "github.com/akrck02/go-renderer/input"
 // given the PLUS key code.
 var keysByCharacter = map[rune]input.Key{'+': input.KeyPlus, '=': input.KeyPlus, '-': input.KeyMinus}
 
-// layoutKey is the input key a key stands for, from the key its code names (placed) and the
+// LayoutKey is the input key a key stands for, from the key its code names (placed) and the
 // character it writes on its keyboard's layout with no modifier held (unshifted, 0 when Android
 // could not tell). A key that writes +, = or - is KeyPlus or KeyMinus wherever it sits, with Shift
 // or Control held too, as the desktop reads a key by its unshifted name. A key whose code names
 // KeyPlus or KeyMinus but that writes something else on this layout stands for neither.
-func layoutKey(placed input.Key, unshifted rune) input.Key {
+func LayoutKey(placed input.Key, unshifted rune) input.Key {
 	if key, found := keysByCharacter[unshifted]; found {
 		return key
 	}

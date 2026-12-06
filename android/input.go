@@ -9,7 +9,10 @@ package android
 */
 import "C"
 
-import "github.com/akrck02/go-renderer/input"
+import (
+	"github.com/akrck02/go-renderer/android/internal/keyreading"
+	"github.com/akrck02/go-renderer/input"
+)
 
 // queueReader turns the input queue's events into an input.State: fingers and a pen as the
 // touch router follows them, a mouse as a mouse, and a hardware keyboard's keys and letters.
@@ -21,7 +24,7 @@ type queueReader struct {
 	scale   float32   // screen pixels per layout pixel
 	env     *C.JNIEnv // the drawing thread's, to ask Android what a key types
 	touched bool      // a finger came down since the on-screen keyboard was last asked for
-	keys    keyReader
+	keys    keyreading.Reader
 }
 
 // letGo lets go of every key, button and finger held when the activity pauses: their releases
@@ -212,28 +215,29 @@ func isPenTool(tool C.int32_t) bool {
 }
 
 // key reads a key event, from a hardware keyboard or the on-screen one, and passes it on
-// (keyReader), with the character Android says it types.
+// (keyreading.Reader), with the character Android says it types.
 func (reader *queueReader) key(event *C.AInputEvent) bool {
 	code := C.AKeyEvent_getKeyCode(event)
 	action, meta := C.AKeyEvent_getAction(event), C.AKeyEvent_getMetaState(event)
 	device := C.AInputEvent_getDeviceId(event)
-	press := keyPress{
-		back:     code == C.AKEYCODE_BACK,
-		pressed:  action == C.AKEY_EVENT_ACTION_DOWN,
-		repeated: C.AKeyEvent_getRepeatCount(event) > 0,
-		shortcut: input.IsShortcut(meta&C.AMETA_CTRL_ON != 0, meta&C.AMETA_ALT_ON != 0, meta&C.AMETA_META_ON != 0),
+	press := keyreading.Press{
+		Back:     code == C.AKEYCODE_BACK,
+		Pressed:  action == C.AKEY_EVENT_ACTION_DOWN,
+		Repeated: C.AKeyEvent_getRepeatCount(event) > 0,
+		Shortcut: input.IsShortcut(meta&C.AMETA_CTRL_ON != 0, meta&C.AMETA_ALT_ON != 0, meta&C.AMETA_META_ON != 0),
 	}
 	key, known := keyFromCode(code, meta&C.AMETA_SHIFT_ON != 0)
-	if !press.back {
-		press.key = layoutKey(key, reader.unshiftedCharacter(code, device))
+	if !press.Back {
+		press.Key = keyreading.LayoutKey(key, reader.unshiftedCharacter(code, device))
 	}
-	return reader.keys.pass(reader.state, press, func() int32 {
+	return reader.keys.Pass(reader.state, press, func() int32 {
 		return reader.characterOf(action, code, meta, device, known)
 	})
 }
 
 // characterOf asks Android what a key types, which knows every layout, as getUnicodeChar tells it:
-// a dead key's accent comes with the combiningAccent bit, for accents to put on the next letter.
+// a dead key's accent comes with keyreading's combining-accent bit, for accents to put on the next
+// letter.
 // What the key code tells is kept when Android cannot be asked or says the key types nothing.
 // device is the keyboard's, whose layout Android answers with.
 func (reader *queueReader) characterOf(action, code, meta, device C.int32_t, known rune) int32 {
@@ -249,7 +253,7 @@ func (reader *queueReader) characterOf(action, code, meta, device C.int32_t, kno
 
 // unshiftedCharacter is the character a key writes on its keyboard's layout with no modifier held,
 // and 0 when Android cannot be asked: what the desktop names a key by (glfw.GetKeyName). A dead
-// key's accent comes with the combiningAccent bit.
+// key's accent comes with keyreading's combining-accent bit.
 func (reader *queueReader) unshiftedCharacter(code, device C.int32_t) rune {
 	if reader.env == nil {
 		return 0
@@ -260,7 +264,7 @@ func (reader *queueReader) unshiftedCharacter(code, device C.int32_t) rune {
 // keysFromCodes maps the Android key codes that type nothing of their own to input keys, as
 // GLFW's key codes and the browser's KeyboardEvent.code do: modifiers, so a hardware keyboard's
 // Ctrl+C is a shortcut, the keys that move or command, and punctuation by its US place, which
-// layoutKey reads again by what the keyboard's layout writes on it.
+// keyreading.LayoutKey reads again by what the keyboard's layout writes on it.
 var keysFromCodes = map[C.int32_t]input.Key{
 	C.AKEYCODE_DEL: input.KeyBackspace, C.AKEYCODE_FORWARD_DEL: input.KeyDelete,
 	C.AKEYCODE_ENTER: input.KeyEnter, C.AKEYCODE_NUMPAD_ENTER: input.KeyEnter,

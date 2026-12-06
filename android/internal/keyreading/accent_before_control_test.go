@@ -1,4 +1,4 @@
-package android
+package keyreading
 
 import (
 	"strings"

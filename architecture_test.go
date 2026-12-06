@@ -133,6 +133,12 @@ func TestNoBackendOrPlatformImportsAnother(test *testing.T) {
 // Android alike. Where it goes is the author's call (plans/structure-c.md, move 7).
 var sharedForNow = map[string]bool{"opengl/overlay": true, "opengl/overlay/lucide": true}
 
+// isInternal tells whether a package sits in an internal folder, the module's own or a package's
+// (android/internal/keyreading): plain Go that serves the packages above it.
+func isInternal(name string) bool {
+	return strings.HasPrefix(name, "internal/") || strings.Contains(name, "/internal/")
+}
+
 // isInside tells whether a package is the given one or one inside its folder.
 func isInside(name, folder string) bool {
 	return name == folder || strings.HasPrefix(name, folder+"/")
@@ -151,11 +157,11 @@ func TestTheSceneAndWhatFillsItImportNothingThatDraws(test *testing.T) {
 
 func TestInternalPackagesImportOnlyTheSceneAndEachOther(test *testing.T) {
 	for name, found := range modulePackages(test) {
-		if !strings.HasPrefix(name, "internal/") {
+		if !isInternal(name) {
 			continue
 		}
 		for imported := range found.imports {
-			if !strings.HasPrefix(imported, "internal/") && !slices.Contains(deviceFree, imported) {
+			if !isInternal(imported) && !slices.Contains(deviceFree, imported) {
 				test.Errorf("%s imports %s: internal packages serve the packages above them", name, imported)
 			}
 		}

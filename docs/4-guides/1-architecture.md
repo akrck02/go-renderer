@@ -67,7 +67,8 @@ and the tags that change the overlay's fonts and icons), and writes the diagram 
 3  frameloop · internal/sceneplan · loaders · opengl/overlay · scene/sample · software · vulkan ·
    webgpu
 2  scene · svg · window
-1  camera · draw2d · immediate · internal/colourfont · internal/fontfiles
+1  android/internal/keyreading · camera · draw2d · immediate · internal/colourfont ·
+   internal/fontfiles
 0  android/callmain · android/java · failure · graphics · input · internal/colourfont/colourfonttest ·
    internal/deadkeys · internal/fitting · internal/grapheme · internal/handles · internal/shading ·
    opengl/overlay/lucide
@@ -86,7 +87,8 @@ It also checks the rules that matter most:
 - The scene and what a program fills it with (`graphics`, `scene`, `loaders`, `svg`, `draw2d`,
   `input`, `camera`, `failure`) import no backend, platform or window: they work in a test, on
   any device.
-- What sits in `internal/` serves the packages above it and imports none of them: only the
+- What sits in an `internal/` folder (the module's, or a package's own, as
+  `android/internal/keyreading`) serves the packages above it and imports none of them: only the
   packages of the rule before and other `internal/` ones.
 
 ## The immediate-mode contract

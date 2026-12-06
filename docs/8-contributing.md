@@ -15,6 +15,7 @@ Each folder is one idea, and dependencies point one way: the scene knows nothing
 | `internal/sceneplan` | What a frame draws, decided once for every backend; internal, as only the module's backends use it | plain Go |
 | `internal/grapheme` | What Unicode says of where a text may be cut (accents, conjuncts, Hangul, flags), for the overlay | plain Go |
 | `internal/deadkeys` | What a keyboard's dead keys type: the accent kept for the next letter, and Unicode's compositions (´ then e is é), for Android's keys | plain Go |
+| `android/internal/keyreading` | Android's key events read as input: a key by what the layout writes on it, Back, shortcuts, dead keys' accents; the `android` package reads the events in cgo and hands each over | plain Go |
 | `input`, `camera`, `draw2d`, `svg`, `frameloop` | Input (what programs read, and the `Feed` backends write), the camera and its controllers, 2D draw lists, SVG pictures, the clock | plain Go |
 | `opengl`, `opengl/overlay` (with its icon font in `opengl/overlay/lucide`), `windowloop` | The desktop backend: GLFW, OpenGL 4.1, the overlay | cgo |
 | `metal` | The Metal backend on macOS (Objective-C) | cgo, macOS |

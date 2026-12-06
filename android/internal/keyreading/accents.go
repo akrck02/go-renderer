@@ -1,4 +1,4 @@
-package android
+package keyreading
 
 import "github.com/akrck02/go-renderer/internal/deadkeys"
 

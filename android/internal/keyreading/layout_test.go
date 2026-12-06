@@ -1,4 +1,4 @@
-package android
+package keyreading
 
 import (
 	"testing"
@@ -23,7 +23,7 @@ func TestAKeyThatWritesPlusOrMinusIsThatKeyWhereverItSits(test *testing.T) {
 		{"the US ] key", input.KeyRightBracket, ']', input.KeyRightBracket},
 	}
 	for _, each := range cases {
-		if got := layoutKey(each.placed, each.unshifted); got != each.want {
+		if got := LayoutKey(each.placed, each.unshifted); got != each.want {
 			test.Errorf("%s: got key %d, want %d", each.name, got, each.want)
 		}
 	}
@@ -31,17 +31,17 @@ func TestAKeyThatWritesPlusOrMinusIsThatKeyWhereverItSits(test *testing.T) {
 
 // The Spanish EQUALS key writes ¡, and its < key is given the PLUS key code: neither zooms.
 func TestAKeyNamedPlusOrMinusThatWritesSomethingElseIsNeither(test *testing.T) {
-	if got := layoutKey(input.KeyPlus, '¡'); got != input.KeyUnknown {
+	if got := LayoutKey(input.KeyPlus, '¡'); got != input.KeyUnknown {
 		test.Errorf("the Spanish ¡ key is key %d, want none", got)
 	}
-	if got := layoutKey(input.KeyPlus, '<'); got != input.KeyUnknown {
+	if got := LayoutKey(input.KeyPlus, '<'); got != input.KeyUnknown {
 		test.Errorf("the Spanish < key is key %d, want none", got)
 	}
 }
 
 // When Android cannot tell what a key writes, its code decides, as before.
 func TestAKeyWhoseCharacterIsUnknownIsReadByItsCode(test *testing.T) {
-	if got := layoutKey(input.KeyPlus, 0); got != input.KeyPlus {
+	if got := LayoutKey(input.KeyPlus, 0); got != input.KeyPlus {
 		test.Errorf("got key %d, want KeyPlus", got)
 	}
 }
