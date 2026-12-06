@@ -107,7 +107,6 @@ func jobsOfState(test *testing.T) [][]string {
 // same type only because both travel to the program together. One job per type: the methods of
 // State and Feed all reach the same fields.
 func TestTheInputStateDoesOneJob(test *testing.T) {
-	test.Skip("hunter: input.State holds, beside the step's input (46 methods), five pairs that share no field with it nor with each other: Fullscreen, CursorShape, LockCursor, ClipboardText and PadLayout, the program's requests to its window and the pad's description (severity 1, pre-existing)")
 	jobs := jobsOfState(test)
 	if len(jobs) <= 1 {
 		return

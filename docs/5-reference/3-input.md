@@ -290,12 +290,40 @@ const (
 | `func PadLayoutFromName(name string) PadLayout` | PadLayoutFromName is the layout of a pad from the name a browser gives it (the Gamepad API's id), which holds the vendor: Chrome writes "… Vendor: 054c Product: 09cc)", Firefox starts with "054c-09cc-…". |
 | `func PadLayoutFromVendor(vendor uint16) PadLayout` | PadLayoutFromVendor is the layout of a pad made by a USB vendor. |
 
+### Requests
+
+Requests are what a program asks of its window, and what the window answers for: the pointer's shape and lock, the whole screen, the clipboard. They are no part of a step's input, and stay until changed. State holds them, so a program asks through the State it is given (state.SetCursorShape), and the backend reads them there after each step.
+
+```go
+type Requests struct {
+	// Clipboard is set by the backend; nil when there is no system clipboard (tests, headless).
+	Clipboard Clipboard
+
+	// Has unexported fields.
+}
+```
+
+| Function or method | |
+|---|---|
+| `func (requests *Requests) ClipboardText() string` | ClipboardText returns the text on the system clipboard, or "" without one. |
+| `func (requests *Requests) CursorLocked() bool` | CursorLocked reports whether the application asked for a captured cursor. |
+| `func (requests *Requests) CursorShape() CursorShape` | CursorShape is the pointer shape the application asked for. |
+| `func (requests *Requests) Fullscreen() bool` | Fullscreen reports whether the window is asked to be on the whole screen. |
+| `func (requests *Requests) LockCursor(lock bool)` | LockCursor asks the backend to hide and capture the cursor (first-person look) or release it. |
+| `func (requests *Requests) SetClipboardText(text string)` | SetClipboardText puts a text on the system clipboard, when there is one. |
+| `func (requests *Requests) SetCursorShape(shape CursorShape)` | SetCursorShape asks the backend to show the pointer with a shape; it stays until changed. |
+| `func (requests *Requests) SetFullscreen(on bool)` | SetFullscreen asks the backend to show the window on the whole screen, or in a window again. |
+
 ### State
 
 State is the input state for the current frame.
 
 ```go
 type State struct {
+	// Requests are what the program asks of its window (requests.go): kept beside the step's
+	// input, as both travel to the program together, but a job of their own.
+	Requests
+
 	CursorX, CursorY float64 // cursor position in window coordinates
 	CursorDeltaX     float64 // cursor movement since the previous frame
 	CursorDeltaY     float64
@@ -306,8 +334,6 @@ type State struct {
 	FramebufferHeight int
 	WindowWidth       int // window size in cursor coordinates
 	WindowHeight      int
-	// Clipboard is set by the backend; nil when there is no system clipboard (tests, headless).
-	Clipboard Clipboard
 	// Now tells the time, for double clicks; nil = time.Now. Tests set it to a fake clock.
 	Now func() time.Time
 
@@ -326,14 +352,9 @@ type State struct {
 | `func (state *State) ClaimMouse()` | ClaimMouse marks the mouse as used by an interface during this step (the pointer is over a panel, or dragging a slider): cameras and shortcuts should leave it alone. |
 | `func (state *State) Clicked(button MouseButton) bool` | Clicked reports whether a mouse button was clicked during this step: let go with the pointer still within ClickDistancePixels of where it went down (TapDistancePixels for a finger). |
 | `func (state *State) Clicks(button MouseButton) int` | Clicks says which click a press during this step was: 1 for a single click, 2 for the second press of a double click, 3 for a triple click; 0 when the button was not pressed. |
-| `func (state *State) ClipboardText() string` | ClipboardText returns the text on the system clipboard, or "" without one. |
-| `func (state *State) CursorLocked() bool` | CursorLocked reports whether the application asked for a captured cursor. |
-| `func (state *State) CursorShape() CursorShape` | CursorShape is the pointer shape the application asked for. |
 | `func (state *State) Down(key Key) bool` | Down reports whether a key is held. |
 | `func (state *State) Feed() Feed` | Feed returns the side of the state that backends write. |
-| `func (state *State) Fullscreen() bool` | Fullscreen reports whether the window is asked to be on the whole screen. |
 | `func (state *State) KeyboardClaimed() bool` | KeyboardClaimed tells whether an interface claimed the keyboard during this step. |
-| `func (state *State) LockCursor(lock bool)` | LockCursor asks the backend to hide and capture the cursor (first-person look) or release it. |
 | `func (state *State) MouseClaimed() bool` | MouseClaimed tells whether an interface claimed the mouse during this step. |
 | `func (state *State) PadDown(button PadButton) bool` | PadDown tells whether a game pad's button is held. |
 | `func (state *State) PadLayout() PadLayout` | PadLayout is the layout of the pad being read; XboxLayout until the backend sets another. |
@@ -342,9 +363,6 @@ type State struct {
 | `func (state *State) PressedTwice(key Key) bool` | PressedTwice tells whether a key went down this frame for the second time in a row: soon after its last press (MultiClickInterval), with no other key pressed between, as IntelliJ's double Shift. |
 | `func (state *State) RequestFrame(delay time.Duration)` | RequestFrame asks the backend for another frame within a delay, even if no input arrives: the next step of an animation, a caret's blink, a tooltip due. |
 | `func (state *State) RightStick() (x, y float64)` | RightStick is a game pad's second stick (a New 3DS's C-stick, a pad's right one), as Stick. |
-| `func (state *State) SetClipboardText(text string)` | SetClipboardText puts a text on the system clipboard, when there is one. |
-| `func (state *State) SetCursorShape(shape CursorShape)` | SetCursorShape asks the backend to show the pointer with a shape; it stays until changed. |
-| `func (state *State) SetFullscreen(on bool)` | SetFullscreen asks the backend to show the window on the whole screen, or in a window again. |
 | `func (state *State) Stick() (x, y float64)` | Stick is a game pad's main stick where there is one (a console's circle pad, a pad's left stick), from -1 to 1 each way, right and up positive; 0 at rest or without one. |
 | `func (state *State) TakeBack() bool` | TakeBack answers the system's back in this step, and tells whether there was one to answer: the part of the program the person is in goes back (a dialog closes, a screen returns to the one before) and returns true; any other part asking after it gets false. |
 | `func (state *State) Time() time.Time` | Time is the time now, by Now when it is set (a test's fake clock). |

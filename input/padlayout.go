@@ -34,10 +34,10 @@ const guidVendorStart = 8
 const browserVendorLabel = "Vendor: "
 
 // PadLayout is the layout of the pad being read; XboxLayout until the backend sets another.
-func (state *State) PadLayout() PadLayout { return state.padLayout }
+func (state *State) PadLayout() PadLayout { return state.pad.layout }
 
 // SetPadLayout records the layout of the pad being read; the backend sets it when a pad connects.
-func (feed Feed) SetPadLayout(layout PadLayout) { feed.state.padLayout = layout }
+func (feed Feed) SetPadLayout(layout PadLayout) { feed.state.pad.layout = layout }
 
 // PadLayoutFromVendor is the layout of a pad made by a USB vendor.
 func PadLayoutFromVendor(vendor uint16) PadLayout {

@@ -152,14 +152,15 @@ const MultiTapDistancePixels = 20.0
 
 // State is the input state for the current frame.
 type State struct {
-	// keys, mouse buttons and a game pad's buttons (pad.go): which are held, and what happened to
-	// each during this step
+	// Requests are what the program asks of its window (requests.go): kept beside the step's
+	// input, as both travel to the program together, but a job of their own.
+	Requests
+	// keys and mouse buttons: which are held, and what happened to each during this step
 	keysHeld     [keyCount]bool
 	keysNow      [keyCount]stepEvents
 	buttonsHeld  [mouseButtonCount]bool
 	buttonsNow   [mouseButtonCount]stepEvents
-	padHeld      [padButtonCount]bool
-	padNow       [padButtonCount]stepEvents
+	pad          padButtons            // a game pad's buttons and the names it prints (pad.go)
 	lastKeyPress keyPressRecord        // the key press before, for PressedTwice
 	clicks       [mouseButtonCount]int // clicks of the last press this step: 1, 2 (double), 3…
 	lastPress    pressRecord
@@ -171,7 +172,6 @@ type State struct {
 	heldFromKnown    [mouseButtonCount]bool
 	reach            [mouseButtonCount]float64
 	wandered         [mouseButtonCount]bool
-	padLayout        PadLayout // which names the pad prints (padlayout.go)
 	characters       []rune
 	oneAtATime       int     // how many of characters came one at a time (AddCharacter, Enter)
 	CursorX, CursorY float64 // cursor position in window coordinates
@@ -187,22 +187,17 @@ type State struct {
 	leaving                  bool // the pointer goes off the window when this frame ends (PointerLeaves)
 	// movedAfterRelease holds a move made after a button was let go in this step, for the next step
 	// to read: the release is read where it happened (MoveCursor).
-	movedAfterRelease   bool
-	movedToX, movedToY  float64
-	backPressed         bool // the system's back, this step (PressBack)
-	backTaken           bool // a part of the program answered it (TakeBack)
-	backUnanswered      bool // the last step had a back nobody answered (BackUnanswered)
-	cursorLockRequested bool
-	fullscreenRequested bool
-	cursorShape         CursorShape
-	mouseClaimed        bool
-	keyboardClaimed     bool
-	FramebufferWidth    int // updated by the backend
-	FramebufferHeight   int
-	WindowWidth         int // window size in cursor coordinates
-	WindowHeight        int
-	// Clipboard is set by the backend; nil when there is no system clipboard (tests, headless).
-	Clipboard Clipboard
+	movedAfterRelease  bool
+	movedToX, movedToY float64
+	backPressed        bool // the system's back, this step (PressBack)
+	backTaken          bool // a part of the program answered it (TakeBack)
+	backUnanswered     bool // the last step had a back nobody answered (BackUnanswered)
+	mouseClaimed       bool
+	keyboardClaimed    bool
+	FramebufferWidth   int // updated by the backend
+	FramebufferHeight  int
+	WindowWidth        int // window size in cursor coordinates
+	WindowHeight       int
 	// Now tells the time, for double clicks; nil = time.Now. Tests set it to a fake clock.
 	Now func() time.Time
 	// frameWanted is the earliest time a frame was asked for (RequestFrame); zero = none.
@@ -627,41 +622,6 @@ func (state *State) Clicks(button MouseButton) int {
 	return state.clicks[button]
 }
 
-// ClipboardText returns the text on the system clipboard, or "" without one.
-func (state *State) ClipboardText() string {
-	if state.Clipboard == nil {
-		return ""
-	}
-	return state.Clipboard.ClipboardText()
-}
-
-// SetClipboardText puts a text on the system clipboard, when there is one.
-func (state *State) SetClipboardText(text string) {
-	if state.Clipboard != nil {
-		state.Clipboard.SetClipboardText(text)
-	}
-}
-
-// SetCursorShape asks the backend to show the pointer with a shape; it stays until changed.
-func (state *State) SetCursorShape(shape CursorShape) { state.cursorShape = shape }
-
-// CursorShape is the pointer shape the application asked for.
-func (state *State) CursorShape() CursorShape { return state.cursorShape }
-
-// LockCursor asks the backend to hide and capture the cursor (first-person look) or release it.
-func (state *State) LockCursor(lock bool) { state.cursorLockRequested = lock }
-
-// CursorLocked reports whether the application asked for a captured cursor.
-func (state *State) CursorLocked() bool { return state.cursorLockRequested }
-
-// SetFullscreen asks the backend to show the window on the whole screen, or in a window again. It
-// stays asked until changed; a browser applies it on the next key or click, as browsers ask, and
-// the backend sets it back when the person leaves the whole screen themselves (Escape).
-func (state *State) SetFullscreen(on bool) { state.fullscreenRequested = on }
-
-// Fullscreen reports whether the window is asked to be on the whole screen.
-func (state *State) Fullscreen() bool { return state.fullscreenRequested }
-
 // ClaimMouse marks the mouse as used by an interface during this step (the pointer is over a
 // panel, or dragging a slider): cameras and shortcuts should leave it alone. See Unclaimed.
 func (state *State) ClaimMouse() { state.mouseClaimed = true }
@@ -729,7 +689,7 @@ func (feed Feed) TakeFrameRequest() (time.Duration, bool) {
 func (feed Feed) HasInput() bool {
 	state := feed.state
 	return state.keysNow != [keyCount]stepEvents{} || len(state.characters) > 0 ||
-		state.buttonsNow != [mouseButtonCount]stepEvents{} || state.padNow != [padButtonCount]stepEvents{} ||
+		state.buttonsNow != [mouseButtonCount]stepEvents{} || state.pad.now != [padButtonCount]stepEvents{} ||
 		state.CursorDeltaX != 0 || state.CursorDeltaY != 0 || state.ScrollDelta != 0 || state.ScrollDeltaX != 0
 }
 
@@ -738,7 +698,7 @@ func (feed Feed) HasInput() bool {
 // (walking forward) sends no events.
 func (state *State) AnyHeld() bool {
 	return state.keysHeld != [keyCount]bool{} || state.buttonsHeld != [mouseButtonCount]bool{} ||
-		state.padHeld != [padButtonCount]bool{} ||
+		state.pad.held != [padButtonCount]bool{} ||
 		state.stickX != 0 || state.stickY != 0 || state.rightStickX != 0 || state.rightStickY != 0
 }
 
@@ -770,7 +730,7 @@ func (feed Feed) EndFrame() {
 	state := feed.state
 	state.CursorDeltaX, state.CursorDeltaY, state.ScrollDelta, state.ScrollDeltaX = 0, 0, 0, 0
 	letGoNow := state.keysNow
-	state.keysNow, state.buttonsNow, state.padNow = [keyCount]stepEvents{}, [mouseButtonCount]stepEvents{}, [padButtonCount]stepEvents{}
+	state.keysNow, state.buttonsNow, state.pad.now = [keyCount]stepEvents{}, [mouseButtonCount]stepEvents{}, [padButtonCount]stepEvents{}
 	state.applyHeldMove() // the move after a release is the next step's
 	for _, modifier := range modifierKeys {
 		if letGoNow[modifier].has(letGoAtStepEnd) {

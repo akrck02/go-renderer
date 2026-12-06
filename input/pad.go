@@ -28,6 +28,14 @@ const (
 	padButtonCount
 )
 
+// padButtons is a game pad's buttons as a State keeps them: which are held, what happened to each
+// during this step, and the names the pad prints on them (padlayout.go).
+type padButtons struct {
+	held   [padButtonCount]bool
+	now    [padButtonCount]stepEvents
+	layout PadLayout
+}
+
 // SetPadButton records a game pad's button as held or let go; going down presses it this frame,
 // and going up releases it.
 func (feed Feed) SetPadButton(button PadButton, isDown bool) {
@@ -35,25 +43,25 @@ func (feed Feed) SetPadButton(button PadButton, isDown bool) {
 	if button < 0 || button >= padButtonCount {
 		return
 	}
-	if isDown == state.padHeld[button] {
+	if isDown == state.pad.held[button] {
 		return
 	}
-	state.padHeld[button] = isDown
+	state.pad.held[button] = isDown
 	if isDown {
-		state.padNow[button] |= pressed
+		state.pad.now[button] |= pressed
 		return
 	}
-	state.padNow[button] |= released // not read by the pad's own queries, but HasInput counts it
+	state.pad.now[button] |= released // not read by the pad's own queries, but HasInput counts it
 }
 
 // PadDown tells whether a game pad's button is held.
 func (state *State) PadDown(button PadButton) bool {
-	return button >= 0 && button < padButtonCount && state.padHeld[button]
+	return button >= 0 && button < padButtonCount && state.pad.held[button]
 }
 
 // PadPressed tells whether a game pad's button went down this frame.
 func (state *State) PadPressed(button PadButton) bool {
-	return button >= 0 && button < padButtonCount && state.padNow[button].has(pressed)
+	return button >= 0 && button < padButtonCount && state.pad.now[button].has(pressed)
 }
 
 // SetStick sets a game pad's main stick (a console's circle pad, a pad's left stick), from -1 to
