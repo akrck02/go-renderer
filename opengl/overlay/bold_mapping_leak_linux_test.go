@@ -34,7 +34,6 @@ func mappingsOf(test *testing.T, path string) int {
 // desktop's variable fonts are) is not handed out: its mapping must be let go, or every call
 // leaves a copy of the desktop's font mapped that nothing reads.
 func TestABoldThatIsTheRegularLeavesNoMappingBehind(test *testing.T) {
-	test.Skip("hunter: desktopFonts maps the bold fontconfig names, finds it is the regular's font, and drops it without letting its mapping go (severity 1, pre-existing)")
 	folder := test.TempDir()
 	fontPath := filepath.Join(folder, "Variable.ttf")
 	if err := os.WriteFile(fontPath, goregular.TTF, 0o600); err != nil {

@@ -21,6 +21,8 @@ func desktopFonts() (Fonts, error) {
 	// a variable font holds every weight in one file: fc-match then names the same one
 	if found := matchedFont(family + ":bold"); found.data != nil && (found.path != regular.path || found.index != regular.index) {
 		bold = found
+	} else {
+		found.release() // the regular's own font, or none: not handed out
 	}
 	mono := matchedFont(desktopFamily("monospace-font-name", "monospace"))
 	return Fonts{Regular: regular.data, Medium: regular.data, Bold: bold.data, Mono: mono.data,
@@ -37,6 +39,9 @@ type matchedFile struct {
 	path  string
 	index int
 	data  []byte
+	// release lets the file's mapping go, for one found and then not handed out; a no-op
+	// for no file
+	release func()
 }
 
 // desktopFamily is the family a GNOME setting names, or fallback where there is no such setting.
@@ -68,7 +73,7 @@ func familyOf(setting string) string {
 func matchedFont(pattern string) matchedFile {
 	output, err := exec.Command("fc-match", "--format=%{index}\n%{file}", pattern).Output()
 	if err != nil {
-		return matchedFile{} // no fontconfig: the fonts are looked for by name instead
+		return matchedFile{release: func() {}} // no fontconfig: the fonts are looked for by name instead
 	}
 	indexText, path, _ := strings.Cut(strings.TrimSpace(string(output)), "\n")
 	matched := matchedFile{path: strings.TrimSpace(path)}
@@ -79,6 +84,6 @@ func matchedFont(pattern string) matchedFile {
 	// the low bits are the font's place in its file; the high ones a variable font's named
 	// instance (Bold), which x/image does not draw: the font's default instance is drawn instead
 	matched.index = index & fontPlaceMask
-	matched.data = readableFontFile(matched.path, matched.index) // nil, as no file, when it cannot be read
+	matched.data, matched.release = readableFontFile(matched.path, matched.index) // nil, as no file, when it cannot be read
 	return matched
 }
