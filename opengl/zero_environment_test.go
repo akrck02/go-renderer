@@ -16,7 +16,6 @@ import (
 // with nothing to say why. The Scene's comment does not send a program to New. A scene whose
 // environment is left zero shows its lit ground.
 func TestAZeroEnvironmentStillShowsLitGround(test *testing.T) {
-	test.Skip("hunter: a scene.Scene literal with a zero environment draws black (round 213)")
 	openTestContext(test, lightTestSide, lightTestSide)
 	desktop, err := NewSceneRenderer(overlay.Fonts{})
 	if err != nil {

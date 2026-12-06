@@ -220,7 +220,7 @@ func (renderer *SceneRenderer) drawArea(world *scene.Scene, camera viewpoint.Len
 	renderer.restoreFramebuffers() // the map passes drew into their own
 	shadowsReady := err == nil && frame.Shadow.Enabled
 	clearFrame(frame.Light, area, over)
-	renderer.setFrameUniforms(world.Environment, frame.Light, camera, frame.Matrices, seconds)
+	renderer.setFrameUniforms(world.Environment.EffectiveLight(), frame.Light, camera, frame.Matrices, seconds)
 	renderer.shadow.bindForLighting(renderer.sceneProgram, frame.Shadow.Region, shadowsReady)
 	renderer.seabed.bindForWater(renderer.sceneProgram, world.Environment.Water)
 	renderer.levelVariation.bind(renderer.sceneProgram, world.Environment.Water)
@@ -228,7 +228,9 @@ func (renderer *SceneRenderer) drawArea(world *scene.Scene, camera viewpoint.Len
 	renderer.frameLights = frame.Lights
 	renderer.measurePass("scene", func() { renderer.executeDrawCommands(frame.Opaque, frame.View) })
 	if !over {
-		renderer.measurePass("sky", func() { renderer.sky.draw(world.Environment, frame.Light, camera, frame.Matrices, seconds) })
+		renderer.measurePass("sky", func() {
+			renderer.sky.draw(world.Environment.EffectiveLight(), frame.Light, camera, frame.Matrices, seconds)
+		})
 		renderer.sky.keepImagesShownBy(world)
 	}
 	renderer.measurePass("transparent", func() { renderer.executeDrawCommands(frame.Transparent, frame.View) })

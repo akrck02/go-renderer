@@ -25,8 +25,10 @@ type Daylight struct {
 	Brightness     float32         // overall light level (1 day, low at night) for materials that are not lit
 }
 
-// Daylight computes the sky and the lighting for the current sun direction.
+// Daylight computes the sky and the lighting for the current sun direction, from the effective
+// light (EffectiveLight).
 func (environment Environment) Daylight() Daylight {
+	environment = environment.EffectiveLight()
 	sky := environment.EffectiveSky()
 	sunHeight := environment.SunDirection.Normalize()[1]
 	light := Daylight{
