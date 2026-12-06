@@ -2,6 +2,8 @@ package loaders
 
 import (
 	"bytes"
+	"math"
+	"slices"
 	"strconv"
 
 	"github.com/akrck02/go-renderer/draw2d"
@@ -13,7 +15,85 @@ import (
 // the texture a picture (an image) and how to read it (a sampler).
 
 type gltfTextureUsage struct {
-	Index int `json:"index"`
+	Index      int `json:"index"`
+	TexCoord   int `json:"texCoord"` // which UV set, TEXCOORD_<n>, lays the texture
+	Extensions struct {
+		Transform *gltfTextureTransform `json:"KHR_texture_transform"`
+	} `json:"extensions"`
+}
+
+// gltfTextureTransform is KHR_texture_transform: the texture is read at the UVs scaled, then
+// turned by rotation (radians), then moved by offset. gltfpack writes one to undo UVs it
+// quantized over the range they span.
+type gltfTextureTransform struct {
+	Offset   [2]float32  `json:"offset"`
+	Rotation float32     `json:"rotation"`
+	Scale    *[2]float32 `json:"scale"`    // none is [1, 1]
+	TexCoord *int        `json:"texCoord"` // a UV set to use instead of the texture's own
+}
+
+// primitiveUVs are the UVs a primitive's base colour texture is laid with: the UV set it names
+// (TEXCOORD_0 unless it or its transform says otherwise), moved by its transform. A transformed
+// set is a copy of its own, since a UV accessor may be shared by meshes whose materials move it
+// differently, or not at all.
+func (file *gltfFile) primitiveUVs(primitive gltfPrimitiveDefinition) ([]float32, error) {
+	usage := file.baseColorUsage(primitive)
+	transform := usage.Extensions.Transform
+	accessor, found := primitive.Attributes["TEXCOORD_"+strconv.Itoa(usage.uvSet())]
+	if !found {
+		return nil, nil
+	}
+	if transform == nil {
+		uvs, _, err := file.ownedAccessor(accessor)
+		return uvs, err
+	}
+	uvs, _, err := file.readAccessor(accessor)
+	if err != nil {
+		return nil, err
+	}
+	if err := file.memory.reserve(int64(len(uvs)), bytesPerFloat, "transformed UVs of accessor "+strconv.Itoa(accessor)); err != nil {
+		return nil, err
+	}
+	moved := slices.Clone(uvs)
+	transform.apply(moved)
+	return moved, nil
+}
+
+// uvSet is the UV set a texture is laid with: its transform's texCoord, which KHR_texture_transform
+// lets override the texture's own, or else the texture's.
+func (usage gltfTextureUsage) uvSet() int {
+	if transform := usage.Extensions.Transform; transform != nil && transform.TexCoord != nil {
+		return *transform.TexCoord
+	}
+	return usage.TexCoord
+}
+
+// baseColorUsage is how a primitive's material lays its base colour texture; with no material or
+// texture, the first UV set as it is.
+func (file *gltfFile) baseColorUsage(primitive gltfPrimitiveDefinition) gltfTextureUsage {
+	if primitive.Material == nil || *primitive.Material < 0 || *primitive.Material >= len(file.document.Materials) {
+		return gltfTextureUsage{}
+	}
+	if usage := file.document.Materials[*primitive.Material].PbrMetallicRoughness.BaseColorTexture; usage != nil {
+		return *usage
+	}
+	return gltfTextureUsage{}
+}
+
+// apply moves UVs (u, v pairs) where a texture transform reads them, in place, as the
+// extension's matrix offset × rotation × scale does. Done at load, it costs nothing per frame,
+// and the material keeps no rotation, which scene.Material cannot hold.
+func (transform *gltfTextureTransform) apply(uvs []float32) {
+	scale := [2]float32{1, 1}
+	if transform.Scale != nil {
+		scale = *transform.Scale
+	}
+	sine, cosine := math.Sincos(float64(transform.Rotation))
+	for index := 0; index+1 < len(uvs); index += 2 {
+		u, v := uvs[index]*scale[0], uvs[index+1]*scale[1]
+		uvs[index] = float32(cosine)*u + float32(sine)*v + transform.Offset[0]
+		uvs[index+1] = -float32(sine)*u + float32(cosine)*v + transform.Offset[1]
+	}
 }
 
 type gltfTextureDefinition struct {

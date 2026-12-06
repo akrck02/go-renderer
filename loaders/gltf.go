@@ -32,6 +32,22 @@ type gltfDocument struct {
 	Textures    []gltfTextureDefinition    `json:"textures"`
 	Images      []gltfImageDefinition      `json:"images"`
 	Samplers    []gltfSamplerDefinition    `json:"samplers"`
+	// ExtensionsRequired are the extensions a loader must read to load the file at all;
+	// ExtensionsUsed are all those the file uses.
+	ExtensionsRequired []string `json:"extensionsRequired"`
+	ExtensionsUsed     []string `json:"extensionsUsed"`
+}
+
+// readExtensions are the extensions the loader reads, which a file may require.
+var readExtensions = map[string]bool{"KHR_mesh_quantization": true, "EXT_mesh_gpu_instancing": true,
+	"KHR_texture_transform": true}
+
+// quantizationExtension stores positions as integers that the nodes' transforms scale back.
+const quantizationExtension = "KHR_mesh_quantization"
+
+// uses tells whether a document uses an extension, as used or as required.
+func (document *gltfDocument) uses(extension string) bool {
+	return slices.Contains(document.ExtensionsUsed, extension) || slices.Contains(document.ExtensionsRequired, extension)
 }
 
 type gltfSceneDefinition struct {
@@ -142,11 +158,13 @@ type gltfFile struct {
 // LoadScene reads a glTF 2.0 file (.glb, or .gltf with its buffers beside it or in data URIs)
 // into a scene.Scene.
 //
-// Supported: triangle primitives with POSITION, NORMAL, COLOR_0, TEXCOORD_0 and indices; node
+// Supported: triangle primitives with POSITION, NORMAL, COLOR_0, TEXCOORD_0 (or the UV set the base
+// colour texture names) and indices; node
 // trees with matrix or TRS; sparse accessors; material base colour, its texture (PNG or JPEG, in
 // the file or beside it; its sampler's wrapping along u, and nearest magnification as sharp),
 // doubleSided, alphaMode and alphaCutoff; EXT_mesh_gpu_instancing (TRANSLATION, ROTATION, SCALE and a custom
-// _COLOR). The extras the renderer reads (sky, water, ground, labels…), and what makes a file
+// _COLOR); KHR_mesh_quantization; KHR_texture_transform on the base colour texture. A file that requires any other extension is refused with
+// ExtensionRequired. The extras the renderer reads (sky, water, ground, labels…), and what makes a file
 // invalid-gltf, are in docs/4-guides/4-gltf-extras.md.
 func LoadScene(path string) (*scene.Scene, error) {
 	file, err := readGLTFFile(path)
@@ -226,6 +244,11 @@ func (file *gltfFile) parseGLBContainer(content []byte) error {
 func readDocument(content []byte, document *gltfDocument) error {
 	if err := json.Unmarshal(content, document); err != nil {
 		return failure.Wrap(InvalidGLTF, "its JSON", err)
+	}
+	for _, extension := range document.ExtensionsRequired {
+		if !readExtensions[extension] { // glTF: "the loader must not load the asset"
+			return failure.Wrap(ExtensionRequired, extension, nil)
+		}
 	}
 	return nil
 }
@@ -635,10 +658,8 @@ func (file *gltfFile) buildPrimitive(mesh gltfMeshDefinition, primitive gltfPrim
 			return nil, err
 		}
 	}
-	if uvAccessor, found := primitive.Attributes["TEXCOORD_0"]; found {
-		if result.UVs, _, err = file.ownedAccessor(uvAccessor); err != nil {
-			return nil, err
-		}
+	if result.UVs, err = file.primitiveUVs(primitive); err != nil {
+		return nil, err
 	}
 	if colorAccessor, found := primitive.Attributes["COLOR_0"]; found {
 		if result.Colors, err = file.readVertexColors(colorAccessor); err != nil {

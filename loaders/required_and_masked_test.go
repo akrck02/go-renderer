@@ -31,7 +31,6 @@ func maskedTriangle() (map[string]any, []byte) {
 // is not supported, the loader must not load the asset". extensionsRequired is not read at all,
 // so such a file loads, its compressed meshes read as accessors of zeros.
 func TestAFileRequiringAnUnknownExtensionIsRefusedWithACode(test *testing.T) {
-	test.Skip("hunter: extensionsRequired is not read: a file requiring KHR_draco_mesh_compression loads with no error (severity 2, pre-existing)")
 	document, data := maskedTriangle()
 	document["extensionsUsed"] = []string{"KHR_draco_mesh_compression"}
 	document["extensionsRequired"] = []string{"KHR_draco_mesh_compression"}
@@ -75,7 +74,6 @@ func TestAMaskedMaterialUnderItsCutoffIsNotDrawn(test *testing.T) {
 // values, is refused as invalid: read as it is, the grid's next column is -3, and the first
 // OffsetAt reads before the grid's start and panics.
 func TestAWaterVariationWithNegativeSidesIsRefused(test *testing.T) {
-	test.Skip("hunter: columns -2 and rows -3 pass the values check (6 = -2 × -3), and OffsetAt then indexes the grid at a negative place and panics (severity 3, pre-existing)")
 	document, _ := maskedTriangle()
 	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
 	heights := littleEndianFloats(1, 2, 3, 4, 5, 6)

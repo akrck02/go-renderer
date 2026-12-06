@@ -66,13 +66,22 @@ func (pad *gamePad) follow(state *input.State, axes [6]float32, buttons [15]glfw
 }
 
 // stickFromAxes is a stick from GLFW's axes, which count down as positive, as -1 to 1 with up
-// positive, and 0 inside the dead zone.
+// positive, and 0 inside the dead zone. An axis that is not a number or is infinite (a worn or
+// badly mapped pad) reads as at rest: NaN differs from itself, so it would look moved every frame.
 func stickFromAxes(axisX, axisY float32) (x, y float64) {
-	x, y = float64(axisX), -float64(axisY)
+	x, y = axisAtRestIfBroken(float64(axisX)), -axisAtRestIfBroken(float64(axisY))
 	if math.Hypot(x, y) < gamePadDeadZone {
 		return 0, 0
 	}
 	return x, y
+}
+
+// axisAtRestIfBroken is an axis's value, or 0 when it is not a number or is infinite.
+func axisAtRestIfBroken(value float64) float64 {
+	if math.IsNaN(value) || math.IsInf(value, 0) {
+		return 0
+	}
+	return value
 }
 
 // buttonsFromPad sets a pad's buttons from GLFW's, which are in the same order as input's.

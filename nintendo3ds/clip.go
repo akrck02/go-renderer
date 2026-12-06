@@ -65,8 +65,9 @@ func EyeViewProjection(camera camera.Lens, eye Eye, separation, focalDistance fl
 	return moveSideways.Multiply(matrices.Projection).Multiply(matrices.View)
 }
 
-// cameraRight is the camera's right, of unit length.
+// cameraRight is the camera's right, of unit length, from the up it looks with (UpDirection): a
+// lens with no Up still has one, so the eyes stand apart along it.
 func cameraRight(camera camera.Lens) graphics.Vector {
 	forward := graphics.Vector{camera.Target[0] - camera.Position[0], camera.Target[1] - camera.Position[1], camera.Target[2] - camera.Position[2], 0}
-	return forward.Cross(camera.Up).Normalize()
+	return forward.Cross(camera.UpDirection()).Normalize()
 }

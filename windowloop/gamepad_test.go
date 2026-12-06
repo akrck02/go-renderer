@@ -1,6 +1,7 @@
 package windowloop
 
 import (
+	"math"
 	"testing"
 
 	"github.com/go-gl/glfw/v3.4/glfw"
@@ -67,5 +68,13 @@ func TestAPadAsksForAFrameOnlyWhenItMovesSomething(test *testing.T) {
 	axes[glfw.AxisLeftX] = 0
 	if !pad.follow(state, axes, buttons) || pad.follow(state, axes, buttons) {
 		test.Fatal("a stick let go asks for the one frame that shows it at rest, then none")
+	}
+}
+
+// An infinite axis is as broken as one that is not a number: the stick reads it as at rest, and the
+// other axis keeps its own reading.
+func TestAnInfiniteAxisReadsAsAtRest(test *testing.T) {
+	if x, y := stickFromAxes(float32(math.Inf(1)), -0.5); x != 0 || y != 0.5 {
+		test.Errorf("an infinite x and an axis of -0.5 read as %v, %v; want 0, 0.5", x, y)
 	}
 }

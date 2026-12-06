@@ -1,6 +1,7 @@
 package loaders
 
 import (
+	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/immediate"
 )
@@ -11,11 +12,15 @@ const positionValues = 3
 // LoadModel reads the meshes of a glTF 2.0 file (.glb, or .gltf with its buffers beside it or in
 // data URIs) into an immediate.Model, for the immediate-mode Renderer: each triangle primitive's positions and
 // indices, in any of glTF's component types. Materials, nodes and extras are left out: LoadScene
-// reads those.
+// reads those. A file using KHR_mesh_quantization is refused with ExtensionRequired: its
+// positions are integers that only its nodes' transforms scale back, so LoadScene reads it.
 func LoadModel(path string) (*immediate.Model, error) {
 	file, err := readGLTFFile(path)
 	if err != nil {
 		return nil, err
+	}
+	if file.document.uses(quantizationExtension) {
+		return nil, failure.Wrap(ExtensionRequired, quantizationExtension+" needs the nodes, which LoadModel does not read", nil)
 	}
 	return file.buildModel()
 }

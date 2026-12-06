@@ -52,6 +52,7 @@ type frame struct {
 	look      look
 	placement transform
 	hidden    bool
+	viewBox   rectangle // what lengths in percent are shares of: the nearest svg's view box
 }
 
 // Read reads an SVG document. A document that is not XML, or not an <svg>, is NotAnSVG. A path

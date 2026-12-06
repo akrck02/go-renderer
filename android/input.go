@@ -19,6 +19,7 @@ type queueReader struct {
 	scale   float32   // screen pixels per layout pixel
 	env     *C.JNIEnv // the drawing thread's, to ask Android what a key types
 	touched bool      // a finger came down since the on-screen keyboard was last asked for
+	accents accentComposer
 }
 
 // letGo lets go of every key, button and finger held when the activity pauses: their releases
@@ -106,34 +107,40 @@ func (reader *queueReader) key(event *C.AInputEvent) bool {
 	}
 	action, meta := C.AKeyEvent_getAction(event), C.AKeyEvent_getMetaState(event)
 	pressed := action == C.AKEY_EVENT_ACTION_DOWN
-	key, character := keyFromCode(int(code), meta&C.AMETA_SHIFT_ON != 0)
+	key, known := keyFromCode(int(code), meta&C.AMETA_SHIFT_ON != 0)
+	repeated := C.AKeyEvent_getRepeatCount(event) > 0
+	types := false
 	if pressed {
-		character = reader.characterOf(action, code, meta, character)
+		unicode := reader.characterOf(action, code, meta, known)
+		types = unicode != 0
+		if !repeated || uint32(unicode)&combiningAccent == 0 { // a dead key held waits once
+			for _, character := range reader.accents.typed(unicode) {
+				reader.state.Feed().AddCharacter(character)
+			}
+		}
 	}
 	if key != input.KeyUnknown {
-		if pressed && C.AKeyEvent_getRepeatCount(event) > 0 {
+		if pressed && repeated {
 			reader.state.Feed().RepeatKey(key)
 		} else {
 			reader.state.Feed().SetKey(key, pressed)
 		}
 	}
-	if pressed && character != 0 {
-		reader.state.Feed().AddCharacter(character)
-	}
-	return key != input.KeyUnknown || character != 0
+	return key != input.KeyUnknown || types
 }
 
-// characterOf asks Android what a key types, which knows every layout; what the key code tells is
-// kept when it cannot be asked. Control characters (Enter's new line, Tab) are keys, not text.
-func (reader *queueReader) characterOf(action, code, meta C.int32_t, known rune) rune {
+// characterOf asks Android what a key types, which knows every layout, as getUnicodeChar tells it:
+// a dead key's accent comes with the combiningAccent bit, for accents to put on the next letter.
+// What the key code tells is kept when Android cannot be asked or says the key types nothing.
+func (reader *queueReader) characterOf(action, code, meta C.int32_t, known rune) int32 {
 	if reader.env == nil {
-		return known
+		return int32(known)
 	}
-	character := rune(C.key_character(reader.env, C.int(action), C.int(code), C.int(meta)))
-	if character < ' ' || character == 0x7f {
-		return known
+	unicode := int32(C.key_character(reader.env, C.int(action), C.int(code), C.int(meta)))
+	if unicode == 0 {
+		return int32(known)
 	}
-	return character
+	return unicode
 }
 
 // keyFromCode maps an Android key code to an input key and the character it types (letters and

@@ -28,6 +28,9 @@ type Canvas struct {
 	cursorLocked    bool
 	lockRefusalTold bool               // a refused lock was reported (CursorLockRefused), once
 	fingers         input.TouchPointer // a phone's or a tablet's fingers, as the pointer and as touches
+	// heldKeys are the keys held, by KeyboardEvent.code: what each was read as when pressed, so
+	// its release lets go of the same key whatever it prints by then.
+	heldKeys map[string]heldKey
 	// changed is called after every event, so the loop can schedule a frame.
 	changed func()
 }
@@ -189,12 +192,14 @@ func (canvas *Canvas) wheelTurned(event js.Value) {
 func (canvas *Canvas) keyPressed(event js.Value) {
 	canvas.applyFullscreen(true) // a key lets a page take the whole screen, and lock the pointer
 	canvas.applyCursorLock(true)
-	shortcut := event.Get("ctrlKey").Bool() || event.Get("metaKey").Bool()
-	if key, known := keysFromCodes[event.Get("code").String()]; known {
+	shortcut := isShortcut(event.Get("ctrlKey").Bool(), event.Get("altKey").Bool(), event.Get("metaKey").Bool())
+	code := event.Get("code").String()
+	if key, known := keyOf(code, event.Get("key").String()); known {
 		if event.Get("repeat").Bool() {
 			canvas.state.Feed().RepeatKey(key)
 		} else {
 			canvas.state.Feed().SetKey(key, true)
+			canvas.holdKey(code, heldKey{key: key, duringCommand: event.Get("metaKey").Bool()})
 		}
 	}
 	if character, typed := typedCharacter(event.Get("key").String(), shortcut); typed {
@@ -218,10 +223,43 @@ func keepsDefault(event js.Value, shortcut bool) bool {
 	return false
 }
 
+// keyReleased lets go of the key pressed at the event's place. When the last Command is let go,
+// it also lets go of the keys pressed while it was held: on a Mac, browsers send no keyup for
+// a key let go while Command is down, so those keys would stay held until the page lost the focus.
 func (canvas *Canvas) keyReleased(event js.Value) {
-	if key, known := keysFromCodes[event.Get("code").String()]; known {
-		canvas.state.Feed().SetKey(key, false)
+	canvas.releaseKey(event.Get("code").String())
+	if event.Get("metaKey").Bool() {
+		return // a Command is still held: the keys pressed with it may still be down
 	}
+	for code, held := range canvas.heldKeys {
+		if held.duringCommand {
+			canvas.releaseKey(code)
+		}
+	}
+}
+
+// heldKey is a key held: the input key it was read as, and whether Command was held as it was pressed.
+type heldKey struct {
+	key           input.Key
+	duringCommand bool
+}
+
+// holdKey remembers a key pressed at a place, for its release.
+func (canvas *Canvas) holdKey(code string, held heldKey) {
+	if canvas.heldKeys == nil {
+		canvas.heldKeys = map[string]heldKey{}
+	}
+	canvas.heldKeys[code] = held
+}
+
+// releaseKey lets go of the key held at a place, as it was read when pressed.
+func (canvas *Canvas) releaseKey(code string) {
+	held, found := canvas.heldKeys[code]
+	if !found {
+		return
+	}
+	delete(canvas.heldKeys, code)
+	canvas.state.Feed().SetKey(held.key, false)
 }
 
 // lostFocus lets go of everything held when the canvas loses the focus: the releases and the
@@ -229,6 +267,7 @@ func (canvas *Canvas) keyReleased(event js.Value) {
 // count as a second finger and never become the pointer.
 func (canvas *Canvas) lostFocus() {
 	canvas.state.Feed().ReleaseEverything()
+	clear(canvas.heldKeys)
 	canvas.buttons = 0 // released above
 	canvas.fingers.Cancel(canvas.state)
 }

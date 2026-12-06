@@ -237,3 +237,28 @@ func TestLengthsInPercentAreSharesOfTheViewBox(test *testing.T) {
 		test.Errorf("a circle of radius 10%% starts at %v, want (-%.3f,0), its left end", start, want)
 	}
 }
+
+// An svg inside another places what it holds at its x and y, and lengths in percent inside it are
+// shares of its own view box, not the root's.
+func TestAnSVGInsideAnotherIsAViewportOfItsOwn(test *testing.T) {
+	drawing := mustRead(test, document(`<svg x="4" y="2" width="10" height="10" viewBox="0 0 100 100">`+
+		`<line x1="0" y1="0" x2="50%" y2="100%"/></svg>`))
+	line := drawing.shapes[0]
+	if start := placedEnd(line, 0); !near(start, point{4, 2}) {
+		test.Errorf("the inner svg's line starts at %v, want its corner (4,2)", start)
+	}
+	if end := placedEnd(line, 1); !near(end, point{9, 12}) {
+		test.Errorf("a line to (50%%, 100%%) of the inner view box ends at %v, want (9,12)", end)
+	}
+}
+
+// Dashes written in percent are shares of the view box's diagonal over √2, as a stroke's width
+// is: on a box 30 by 40, whose diagonal over √2 is 25√2, "10% 20%" is dashes 2.5√2 and gaps 5√2.
+func TestDashesInPercentAreSharesOfTheViewBox(test *testing.T) {
+	drawing := mustRead(test, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 40">`+
+		`<path d="M0 0 H30" stroke="#000" stroke-dasharray="10%, 20%"/></svg>`)
+	got, side := drawing.shapes[0].dashes, 25*math.Sqrt2
+	if len(got) != 2 || math.Abs(got[0]-0.1*side) > 1e-9 || math.Abs(got[1]-0.2*side) > 1e-9 {
+		test.Errorf("dashes of 10%% and 20%% read as %v, want [%.3f %.3f]", got, 0.1*side, 0.2*side)
+	}
+}

@@ -34,10 +34,15 @@ func (drawing *Drawing) Picture(width, height int) *draw2d.Image {
 
 // fitting is the transform from the view box to a picture's pixels: scaled to fit, centred.
 func (drawing *Drawing) fitting(width, height int) transform {
-	box := drawing.viewBox
-	scale := min(float64(width)/box.width, float64(height)/box.height)
-	left := (float64(width)-box.width*scale)/2 - box.x*scale
-	top := (float64(height)-box.height*scale)/2 - box.y*scale
+	return fitted(drawing.viewBox, float64(width), float64(height))
+}
+
+// fitted is the transform from a view box to an area of a width and height at the origin: scaled
+// to fit, centred, as SVG fits a view box when told nothing else.
+func fitted(box rectangle, width, height float64) transform {
+	scale := min(width/box.width, height/box.height)
+	left := (width-box.width*scale)/2 - box.x*scale
+	top := (height-box.height*scale)/2 - box.y*scale
 	return transform{scale, 0, 0, scale, left, top}
 }
 

@@ -52,6 +52,18 @@ breaks its rules instead of drawing something half broken:
   indices and values lie inside their buffer views.
 * **Indices** are unsigned bytes, shorts or integers, one per element, and each names a vertex of
   its primitive.
+* **A water variation** has at least one column and one row, and one value per cell in each grid.
+  Two negative sides could multiply to the right count, so each side is checked on its own.
+
+A file that lists in `extensionsRequired` an extension the loader does not read (Draco compression,
+for one) is refused with `loaders.extension-required`, as glTF asks: its meshes could not be read.
+The three it reads are `KHR_mesh_quantization`, `EXT_mesh_gpu_instancing` and
+`KHR_texture_transform`. A base colour texture's transform (offset, rotation and scale; gltfpack
+writes one to undo the UVs it quantized) is applied at load to a copy of the UVs for each mesh,
+so meshes sharing a UV accessor are each moved once. The UV set laid is the one the texture names
+(`texCoord`), or its transform's, `TEXCOORD_0` unless either says otherwise. `LoadModel` reads no
+nodes, and a quantized file's positions only come right through its nodes' transforms, so it
+refuses such a file with `loaders.extension-required`: `LoadScene` reads it.
 
 A file is also read with an eye on what it asks for, since a stranger may hand it in:
 

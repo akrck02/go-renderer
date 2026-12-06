@@ -28,6 +28,9 @@ func (file *gltfFile) applyLevelVariation(environment *scene.Environment, extras
 		Columns: int(extraNumber(definition, "columns", 0)), Rows: int(extraNumber(definition, "rows", 0)),
 		Angle: extraNumber(definition, "angle", 0),
 	}
+	if variation.Columns <= 0 || variation.Rows <= 0 { // negative sides could still multiply to the values' count
+		return failure.Wrap(InvalidGLTF, fmt.Sprintf("water variation: %d×%d cells", variation.Columns, variation.Rows), nil)
+	}
 	var err error
 	if variation.InPhase, err = file.readGrid(definition, "inPhase", variation); err != nil {
 		return err

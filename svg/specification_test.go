@@ -155,12 +155,10 @@ func TestASharpCornersSpikeFollowsTheMiterLimit(test *testing.T) {
 // Hunter q, round 66: an svg inside an svg (after 0ba6faa).
 
 // An svg inside another is a viewport of its own: its view box is fitted into its width and
-// height, and one of no size draws nothing, as the root's does since 0ba6faa. The inner svg is
-// read as a plain group instead, so its view box is left out: a square 160 units a side in an
-// inner svg 8 units wide, which should cover a quarter of a 16-unit icon, covers all of it, and an
-// inner svg with a view box of no width still draws.
+// height, and one of no size draws nothing, as the root's does since 0ba6faa. Read as a plain
+// group, a square 160 units a side in an inner svg 8 units wide would cover all of a 16-unit icon
+// instead of a quarter of it.
 func TestAnSVGInsideAnSVGFitsItsViewBox(test *testing.T) {
-	test.Skip("hunter: a nested svg's viewBox, width and height are not read: viewBox 0 0 160 160 at 8 × 8 draws its 160-unit square over the whole 16-unit icon, and viewBox 0 0 0 16 still draws (severity 2, pre-existing)")
 	scaled := sixteenUnits(`<svg viewBox="0 0 160 160" width="8" height="8"><rect width="160" height="160"/></svg>`)
 	if area, _ := coveredArea(test, scaled, 16); math.Abs(area-64) > 1 {
 		test.Errorf("an inner svg 8 units a side covers %.1f pixels of 256; want 64", area)
