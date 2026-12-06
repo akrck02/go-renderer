@@ -49,12 +49,6 @@ var (
 
 Codes of what a renderer changes to fit its device.
 
-```go
-var Unlimited = Limits{LargestTextureSide: 1 << 30, ReadsLargeIndices: true}
-```
-
-Unlimited is a device that takes anything, so nothing is fitted: what a backend answers until it asks its device.
-
 ### Buffer
 
 Handles name objects the graphics driver keeps. 0 is never a valid one.

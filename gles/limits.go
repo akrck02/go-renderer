@@ -11,7 +11,3 @@ type Limits struct {
 	// OpenGL, OpenGL ES 3 and WebGL2; on OpenGL ES 2 only with OES_element_index_uint.
 	ReadsLargeIndices bool
 }
-
-// Unlimited is a device that takes anything, so nothing is fitted: what a backend answers until it
-// asks its device.
-var Unlimited = Limits{LargestTextureSide: 1 << 30, ReadsLargeIndices: true}

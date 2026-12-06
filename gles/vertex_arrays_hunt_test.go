@@ -141,7 +141,7 @@ func TestTwoSceneRenderersAndAFlatOneOnOneContextReadTheirOwnVertices(test *test
 func TestAMeshCutIntoPiecesAndSentAgainReadsEachPiecesBuffers(test *testing.T) {
 	const manyTriangles = 30000 // 90,000 vertices: more than 16-bit indices number
 	compareVertexReads(test, func(test *testing.T, functions Functions, model *vertexModel) {
-		model.recorder.limits = Limits{LargestTextureSide: Unlimited.LargestTextureSide}
+		model.recorder.limits = Limits{LargestTextureSide: unlimited.LargestTextureSide}
 		renderer, err := NewSceneRenderer(functions, overlay.Fonts{})
 		if err != nil {
 			test.Fatal(err)

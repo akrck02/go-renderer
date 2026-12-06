@@ -141,7 +141,7 @@ func TestASplitTranslucentMeshKeepsItsTrianglesOrder(test *testing.T) {
 
 // A device that reads 32-bit indices draws the same mesh whole, in one call.
 func TestAMeshPastSixteenBitsIsDrawnWholeWhereTheDeviceReadsLargeIndices(test *testing.T) {
-	fake, renderer, reported := newFittedScene(test, Unlimited)
+	fake, renderer, reported := newFittedScene(test, unlimited)
 	_, _, lens := newTexturedScene(test)
 	world := scene.New()
 	world.Nodes = []*scene.Node{largeGrid(&scene.Material{BaseColor: graphics.Vector{1, 1, 1, 1}})}

@@ -27,7 +27,7 @@ type recorder struct {
 	clears             []Framebuffer   // the framebuffer bound at each clear
 	clearColors        [][4]float32    // the clear colour at each SetClearColor
 	attributesOn       map[uint32]bool // the vertex attributes switched on
-	limits             Limits          // what the pretend device takes: Unlimited unless a test sets it
+	limits             Limits          // what the pretend device takes: unlimited unless a test sets it
 	pictureSides       [2]int          // the width and height of the last RGBA texture image
 }
 
@@ -43,9 +43,13 @@ type recordedDraw struct {
 	positionsOn bool        // attribute 0, where every program reads its positions, was on
 }
 
+// unlimited is a pretend device that takes anything, so nothing is fitted: what the recorder
+// answers unless a test sets its limits.
+var unlimited = Limits{LargestTextureSide: 1 << 30, ReadsLargeIndices: true}
+
 func newRecorder() *recorder {
 	return &recorder{uniforms: map[string]Uniform{}, bufferUploads: map[Enum]int{}, parameters: map[Enum]int32{},
-		floats: map[Uniform]float32{}, attributesOn: map[uint32]bool{}, limits: Unlimited}
+		floats: map[Uniform]float32{}, attributesOn: map[uint32]bool{}, limits: unlimited}
 }
 
 func (fake *recorder) handle() uint32 {

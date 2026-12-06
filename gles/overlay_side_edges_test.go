@@ -61,7 +61,7 @@ func TestALightWithNoSideIsAtHalfResolution(test *testing.T) {
 	}
 }
 
-// Unlimited (a side of 1 << 30) must not overflow the light's search for a scale where int has 32
+// unlimited (a side of 1 << 30) must not overflow the light's search for a scale where int has 32
 // bits (Android on 32-bit ARM, GOARCH=386): 2 × (1 << 30) wraps negative and the loop never ends.
 func TestTheLightOfAnUnlimitedDeviceEndsWhereIntHasThirtyTwoBits(test *testing.T) {
 	layer, err := newLightLayer(newRecorder())
@@ -70,13 +70,13 @@ func TestTheLightOfAnUnlimitedDeviceEndsWhereIntHasThirtyTwoBits(test *testing.T
 	}
 	done := make(chan bool)
 	go func() {
-		layer.prepare(800, 600, Unlimited.LargestTextureSide)
+		layer.prepare(800, 600, unlimited.LargestTextureSide)
 		close(done)
 	}()
 	select {
 	case <-done:
 	case <-time.After(2 * time.Second):
-		test.Fatal("preparing the light for an Unlimited device never ended")
+		test.Fatal("preparing the light for an unlimited device never ended")
 	}
 	if layer.target.width != 400 {
 		test.Errorf("the light is %d wide, want 400", layer.target.width)

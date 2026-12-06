@@ -55,8 +55,8 @@ func TestSixteenBitIndicesEndAtSixtyFiveThousandFiveHundredAndThirtyFiveVertices
 		kinds    []Enum
 		told     int
 	}{
-		{"65,535 on a large device", 65535, Unlimited, []Enum{UnsignedShort}, 0},
-		{"65,536 on a large device", 65536, Unlimited, []Enum{UnsignedInt}, 0},
+		{"65,535 on a large device", 65535, unlimited, []Enum{UnsignedShort}, 0},
+		{"65,536 on a large device", 65536, unlimited, []Enum{UnsignedInt}, 0},
 		{"65,535 on a small device", 65535, smallDevice, []Enum{UnsignedShort}, 0},
 		{"65,536 on a small device", 65536, smallDevice, []Enum{UnsignedShort, UnsignedShort}, 1},
 	}
@@ -115,7 +115,7 @@ func TestAMeshThatGrowsAndShrinksIsFittedAgainIntoTheBuffersItHad(test *testing.
 // On a device that reads large indices, a mesh grown past 16 bits switches to 32-bit indices,
 // and back to 16 bits when it shrinks.
 func TestAMeshGrownPastSixteenBitsSwitchesItsIndexType(test *testing.T) {
-	fake, renderer, _ := newFittedScene(test, Unlimited)
+	fake, renderer, _ := newFittedScene(test, unlimited)
 	mesh := gridOfVertices(65535)
 	drawOneMesh(fake, renderer, mesh)
 	for _, change := range []struct {
