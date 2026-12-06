@@ -466,9 +466,10 @@ func (painter *Painter) measureContent(content pillContent, style pillStyle, sca
 		textSize: pixels(style.textSize, scale), iconSize: pixels(style.iconSize, scale)}
 	measured.icon = painter.iconCharacter(content.icon)
 	start := len(painter.fittedTexts)
-	painter.fittedTexts = painter.fonts.fitText(painter.fittedTexts, content.text, style.face, measured.textSize, pixels(style.maximumTextWidth, scale))
+	var width float32
+	painter.fittedTexts, width = painter.fonts.fitText(painter.fittedTexts, content.text, style.face, measured.textSize, pixels(style.maximumTextWidth, scale))
 	measured.text = painter.fittedTexts[start:len(painter.fittedTexts):len(painter.fittedTexts)]
-	measured.textWidth = painter.fonts.textWidth(measured.text, style.face, measured.textSize)
+	measured.textWidth = int(math.Ceil(float64(width))) // whole pixels, rounded up as fits does
 	measured.iconColour = iconColour(content.tint)
 	if measured.icon == 0 {
 		measured.iconSize = 0

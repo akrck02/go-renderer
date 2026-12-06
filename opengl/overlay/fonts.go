@@ -358,29 +358,34 @@ func (loaded *fonts) hasOwnGlyph(face font.Face, character rune) bool {
 // roundPixel is a length rounded to the nearest whole pixel.
 func roundPixel(value fixed.Int26_6) float32 { return float32(math.Round(float64(toPixels(value)))) }
 
-// textWidth is a line's width in whole pixels.
-func (loaded *fonts) textWidth(text []rune, name faceName, size int) int {
-	return int(math.Ceil(float64(loaded.lineWidth(text, name, size))))
-}
-
 // ellipsis ends a text cut to fit.
 const ellipsis = '…'
 
 // fitText cuts a text so it fits a width, ending it with an ellipsis, and appends it to into,
-// which it returns: the fitted text is what follows into's old length. Text is laid out every
+// which it returns with the fitted text's width in pixels: the fitted text is what follows into's
+// old length. Text is laid out every
 // frame, so the caller passes the same slice back and fitting allocates nothing once it is large
-// enough. It walks the text once, keeping a running width and the last place a cut with an
-// ellipsis still fits; it cuts only between grapheme clusters, so a flag, a letter and its
-// accents or an emoji sequence stay whole.
-func (loaded *fonts) fitText(into []rune, text string, name faceName, size, maximumWidth int) []rune {
+// enough. Most texts fit whole, so it measures the line first and returns it as it is when it
+// fits; only a text too long is walked again, keeping a running width and the last place a cut
+// with an ellipsis still fits. It cuts only between grapheme clusters, so a flag, a letter and
+// its accents or an emoji sequence stay whole.
+func (loaded *fonts) fitText(into []rune, text string, name faceName, size, maximumWidth int) ([]rune, float32) {
 	start := len(into)
 	for _, character := range text {
 		into = append(into, character)
 	}
-	characters := into[start:]
-	if maximumWidth <= 0 {
-		return into
+	width := loaded.lineWidth(into[start:], name, size)
+	if maximumWidth <= 0 || fits(width, maximumWidth) {
+		return into, width
 	}
+	into = loaded.cutToFit(into, start, name, size, maximumWidth)
+	return into, loaded.lineWidth(into[start:], name, size)
+}
+
+// cutToFit cuts the text that follows into[:start] at the last cluster where it still fits
+// maximumWidth with an ellipsis after it, and puts the ellipsis there.
+func (loaded *fonts) cutToFit(into []rune, start int, name faceName, size, maximumWidth int) []rune {
+	characters := into[start:]
 	width, previous := float32(0), noLetter
 	cut, regionalRun := 0, 0
 	for index := range characters {
@@ -444,7 +449,7 @@ func isMark(character rune) bool {
 	return character >= firstCombiningMark && unicode.In(character, unicode.Mn, unicode.Me)
 }
 
-// fits tells whether a width, rounded up to whole pixels as textWidth does, fits a maximum.
+// fits tells whether a width, rounded up to whole pixels as a pill is sized, fits a maximum.
 func fits(width float32, maximumWidth int) bool {
 	return int(math.Ceil(float64(width))) <= maximumWidth
 }

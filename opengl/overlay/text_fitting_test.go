@@ -1,6 +1,7 @@
 package overlay
 
 import (
+	"math"
 	"strings"
 	"testing"
 	"unicode"
@@ -41,7 +42,7 @@ func TestADecomposedAccentIsDrawnOverItsLetter(test *testing.T) {
 func TestFittingATextNeverCutsAFlagInHalf(test *testing.T) {
 	painter := newTestPainter(test)
 	flags := strings.Repeat("\U0001F1EA\U0001F1F8", 7)
-	fitted := painter.fonts.fitText(nil, flags, textFace, 13, 30)
+	fitted, _ := painter.fonts.fitText(nil, flags, textFace, 13, 30)
 	if regional := len(fitted) - 1; regional%2 != 0 {
 		test.Fatalf("the fitted text %q holds %d regional indicators, half a flag", string(fitted), regional)
 	}
@@ -78,7 +79,7 @@ func TestAnEmptyTextDrawsNothing(test *testing.T) {
 func TestAWordLongerThanItsBoxEndsInAnEllipsisThatFits(test *testing.T) {
 	painter := newTestPainter(test)
 	const box = 60
-	fitted := painter.fonts.fitText(nil, strings.Repeat("w", 40), textFace, 13, box)
+	fitted, _ := painter.fonts.fitText(nil, strings.Repeat("w", 40), textFace, 13, box)
 	if fitted[len(fitted)-1] != '…' || painter.fonts.textWidth(fitted, textFace, 13) > box {
 		test.Fatalf("%q does not end in an ellipsis within %d pixels", string(fitted), box)
 	}
@@ -90,7 +91,8 @@ func TestFittingATextKeepsAJoinedEmojiWhole(test *testing.T) {
 	painter := newTestPainter(test)
 	family := "👩‍👩‍👧"
 	for _, box := range []int{30, 60, 70, 120} {
-		fitted := string(painter.fonts.fitText(nil, strings.Repeat(family, 3), textFace, 13, box))
+		cut, _ := painter.fonts.fitText(nil, strings.Repeat(family, 3), textFace, 13, box)
+		fitted := string(cut)
 		kept := strings.TrimSuffix(fitted, "…")
 		if strings.ReplaceAll(kept, family, "") != "" {
 			test.Errorf("in %d pixels: %q cuts a family", box, fitted)
@@ -103,7 +105,7 @@ func TestFittingATextKeepsALetterWithItsAccent(test *testing.T) {
 	painter := newTestPainter(test)
 	text := strings.Repeat("é", 30)
 	for box := 20; box <= 80; box += 3 {
-		fitted := painter.fonts.fitText(nil, text, textFace, 13, box)
+		fitted, _ := painter.fonts.fitText(nil, text, textFace, 13, box)
 		kept := fitted[:len(fitted)-1]
 		if len(kept)%2 != 0 {
 			test.Errorf("in %d pixels the cut left %q", box, string(fitted))
@@ -116,8 +118,8 @@ func TestFittingATextKeepsALetterWithItsAccent(test *testing.T) {
 func TestFittingATextAgainIntoTheSameSliceAllocatesNothing(test *testing.T) {
 	painter := newTestPainter(test)
 	text := strings.Repeat("abcdefghij ", 100)
-	fitted := painter.fonts.fitText(nil, text, textFace, 13, 420)
-	if allocations := testing.AllocsPerRun(10, func() { fitted = painter.fonts.fitText(fitted[:0], text, textFace, 13, 420) }); allocations != 0 {
+	fitted, _ := painter.fonts.fitText(nil, text, textFace, 13, 420)
+	if allocations := testing.AllocsPerRun(10, func() { fitted, _ = painter.fonts.fitText(fitted[:0], text, textFace, 13, 420) }); allocations != 0 {
 		test.Fatalf("fitting a long text again allocated %v times", allocations)
 	}
 }
@@ -136,4 +138,21 @@ func TestNoMarkOrInvisibleCharacterLiesBeforeTheFastPaths(test *testing.T) {
 			test.Fatalf("U+%04X draws nothing, before firstVariationSelector", character)
 		}
 	}
+}
+
+// The width fitText gives back is the width the fitted text is drawn at, whether it was cut or
+// not: a pill is sized by it without measuring the text again.
+func TestFittingATextGivesTheWidthOfWhatItKept(test *testing.T) {
+	painter := newTestPainter(test)
+	for _, text := range []string{"North Point", strings.Repeat("w", 40), "AVATAR To"} {
+		fitted, width := painter.fonts.fitText(nil, text, textFace, 13, 60)
+		if drawn := painter.fonts.lineWidth(fitted, textFace, 13); width != drawn {
+			test.Errorf("%q: fitting gave %v pixels, the line is %v", string(fitted), width, drawn)
+		}
+	}
+}
+
+// textWidth is a line's width in whole pixels, rounded up as a pill is sized.
+func (loaded *fonts) textWidth(text []rune, name faceName, size int) int {
+	return int(math.Ceil(float64(loaded.lineWidth(text, name, size))))
 }

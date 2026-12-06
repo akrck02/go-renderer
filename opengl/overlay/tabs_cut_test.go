@@ -13,8 +13,8 @@ func TestATextIsCutAtItsTabsAsAtItsSpaces(test *testing.T) {
 	withSpaces := "Total" + strings.Repeat(" ", tabs)
 	withTabs := "Total" + strings.Repeat("\t", tabs)
 	box := painter.fonts.textWidth([]rune("Total      …"), textFace, 13) // pixels: the name and room after it
-	spaced := painter.fonts.fitText(nil, withSpaces, textFace, 13, box)
-	tabbed := painter.fonts.fitText(nil, withTabs, textFace, 13, box)
+	spaced, _ := painter.fonts.fitText(nil, withSpaces, textFace, 13, box)
+	tabbed, _ := painter.fonts.fitText(nil, withTabs, textFace, 13, box)
 	if len(tabbed) != len(spaced) {
 		test.Fatalf("cut to %d pixels, the text with spaces keeps %q, the text with tabs %q", box, string(spaced), string(tabbed))
 	}
