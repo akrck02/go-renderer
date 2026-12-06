@@ -22,7 +22,7 @@ var MaterialNeeds = []MaterialNeed{
 	{Field: "AlphaCutoff", Asks: "nothing drawn where the opacity is under it"},
 	{Field: "Additive", Asks: "its light added to what is behind", AnsweredBy: "BlendingOf"},
 	{Field: "Sway", Asks: "the mesh bent by the wind"},
-	{Field: "DepthBias", Asks: "the surface pulled towards the camera, over the ground's far versions"},
+	{Field: "DepthBias", Asks: "the surface pulled towards the camera along its line of sight, over the ground's far versions, in the camera's view only"},
 	{Field: "Foliage", Asks: "the environment's foliage tint"},
 	{Field: "Texture", Asks: "a picture laid over the surface", AnsweredBy: "IsTextured"},
 	{Field: "TextureScale", Asks: "the texture repeated so many times for each unit of UV", AnsweredBy: "TexturePlacement"},

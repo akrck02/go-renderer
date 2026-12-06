@@ -37,6 +37,15 @@ func ComputeCameraMatrices(lens viewpoint.Lens, width, height int) CameraMatrice
 	return CameraMatrices{Projection: projection, View: view, ViewProjection: projection.Multiply(view)}
 }
 
+// DepthBiasAxis is what a scene shader pulls a depth-biased surface (scene.Material.DepthBias)
+// along: the direction the camera looks (xyz, from the view matrix) and whether its projection is
+// orthographic (w: 1) or a perspective (w: 0). A perspective camera sees a point along the line to
+// its eye, so the surface is pulled towards the eye; an orthographic one sees along parallel
+// lines, so it is pulled along the axis, and stays where it is on screen.
+func DepthBiasAxis(view, projection graphics.Matrix) graphics.Vector {
+	return graphics.Vector{-view[2], -view[6], -view[10], projection[15]}
+}
+
 // IsTransparent tells whether a material is blended over what is behind it.
 func IsTransparent(material *scene.Material) bool {
 	return material.Transparent || material.Additive || material.Kind == scene.WaterKind || material.Kind == scene.WaterfallKind

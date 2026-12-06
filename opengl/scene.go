@@ -325,6 +325,7 @@ func (renderer *SceneRenderer) setFrameUniforms(environment scene.Environment, l
 	gl.UseProgram(program.handle)
 	program.setMatrix("projection", matrices.Projection)
 	program.setMatrix("view", matrices.View)
+	program.setVector4("depthBiasAxis", sceneplan.DepthBiasAxis(matrices.View, matrices.Projection))
 	program.setFloat("verticalScale", environment.EffectiveVerticalScale())
 	program.setVector3("sunDirection", light.LightDirection)
 	program.setVector3("sunColor", light.LightColor)

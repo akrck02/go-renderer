@@ -23,7 +23,6 @@ func liftedCard(bias float32) *scene.Node {
 // programs are never given the camera's position: there it is (0, 0, 0), the world's origin, and
 // a biased caster is pulled towards it, so its shadow shrinks and slides off where it belongs.
 func TestADepthBiasLeavesACastersShadowWhereItFalls(test *testing.T) {
-	test.Skip("hunter: the shadow pass pulls a biased caster towards the world's origin (round 210)")
 	openTestContext(test, lightTestSide, lightTestSide)
 	renderer, err := NewSceneRenderer(overlay.Fonts{})
 	if err != nil {

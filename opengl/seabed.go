@@ -85,6 +85,7 @@ func (seabed *seabedMap) bindForWater(program *shaderProgram, water *scene.Water
 func drawWholeMesh(owner contextOwner, program *shaderProgram, command sceneplan.Command) {
 	program.setModel(command.World)
 	program.setFloat("sway", command.Material.Sway)
+	program.setFloat("depthBias", 0) // the depth program keeps the last shadow caster's otherwise
 	buffers := uploadMesh(owner, command.Node.Mesh)
 	if command.Node.Instances != nil {
 		drawInstanced(program, wholeInstances(owner, command.Node.Instances, buffers), len(command.Node.Instances.Transforms))

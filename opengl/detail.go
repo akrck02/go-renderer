@@ -11,7 +11,7 @@ import (
 func (renderer *SceneRenderer) drawGeometry(program *shaderProgram, command sceneplan.Command, view sceneplan.Viewpoint, which sceneplan.Pass) {
 	program.setModel(command.World)
 	program.setFloat("sway", command.Material.Sway)
-	program.setFloat("depthBias", command.Material.DepthBias)
+	program.setFloat("depthBias", passBias(command.Material, which))
 	if command.Node.Instances != nil {
 		renderer.drawVisibleInstances(program, command, view, which)
 		return
@@ -26,6 +26,16 @@ func (renderer *SceneRenderer) drawGeometry(program *shaderProgram, command scen
 	}
 	drawSingle(program, buffers)
 	renderer.planner.Count(which, mesh, 0)
+}
+
+// passBias is the depth bias a pass draws a material with: its own in the main pass, which the
+// bias is for, and none in the depth-only ones (the sun's shadow map, the seabed), which see the
+// world from elsewhere and are never given the camera's position.
+func passBias(material *scene.Material, which sceneplan.Pass) float32 {
+	if which != sceneplan.MainPass {
+		return 0
+	}
+	return material.DepthBias
 }
 
 // drawVisibleInstances draws the visible cells of an instanced node, one call per level of detail.

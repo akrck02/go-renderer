@@ -32,6 +32,7 @@ uniform sampler2D levelVariation;    // r: in phase, g: in quadrature (world uni
 uniform vec4 levelVariationArea;     // minimum x, minimum z, maximum x, maximum z
 uniform float levelVariationAngle;
 uniform float depthBias;             // share of the distance the surface is pulled towards the camera
+uniform vec4 depthBiasAxis;          // the way the camera looks, and 1 for an orthographic one (sceneplan.DepthBiasAxis)
 uniform vec3 cameraPosition;
 uniform vec4 texturePlacement;       // scale along u and v, then offset along u and v
 out vec3 worldPosition;
@@ -82,6 +83,13 @@ mat3 cofactors(mat3 matrix, out float mirror) {
     return turned * mirror;
 }
 
+// biasRay is the line a depth bias pulls a surface along, given the way to the eye: that way for
+// a perspective camera, which sees along it; its share along the camera's axis for an
+// orthographic one, which sees along parallel lines (sceneplan.DepthBiasAxis).
+vec3 biasRay(vec3 towardsEye) {
+    return mix(towardsEye, depthBiasAxis.xyz * dot(towardsEye, depthBiasAxis.xyz), depthBiasAxis.w);
+}
+
 void main() {
     mat4 modelMatrix = model;
     vec4 color = vertexColor;
@@ -105,7 +113,7 @@ void main() {
     surfaceColor = color;
     surfaceUV = vertexUV * texturePlacement.xy + texturePlacement.zw;
     // thin surfaces on the terrain (rivers) are drawn a little closer, so its simpler far versions do not hide them
-    if (depthBias > 0.0) world.xyz += (cameraPosition - world.xyz) * depthBias;
+    if (depthBias > 0.0) world.xyz += biasRay(cameraPosition - world.xyz) * depthBias;
     gl_Position = projection * view * world;
 }
 ` + "\x00"

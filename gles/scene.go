@@ -76,7 +76,7 @@ func (renderer *SceneRenderer) Draw(world *scene.Scene, camera viewpoint.Lens, w
 	frame := renderer.plan(world, camera, width, height)
 	renderer.functions.SetViewport(0, 0, width, height)
 	renderer.clear(frame.Light)
-	renderer.setFrameUniforms(world.Environment, frame.Light, camera.Position, frame.Matrices.ViewProjection)
+	renderer.setFrameUniforms(world.Environment, frame.Light, camera.Position, frame.Matrices)
 	renderer.drawFrame(frame)
 	scale := renderer.OverlayScale
 	if scale <= 0 {
@@ -120,7 +120,9 @@ func (renderer *SceneRenderer) DrawViews(world *scene.Scene, covering viewpoint.
 		if !targetDrawnBefore(views[:index], view.Target) {
 			renderer.clear(frame.Light) // a clear fills the whole target, so only before its first view
 		}
-		renderer.setFrameUniforms(world.Environment, frame.Light, view.Eye, view.Projection.Multiply(view.View))
+		matrices := sceneplan.CameraMatrices{Projection: view.Projection, View: view.View,
+			ViewProjection: view.Projection.Multiply(view.View)}
+		renderer.setFrameUniforms(world.Environment, frame.Light, view.Eye, matrices)
 		renderer.drawFrame(frame)
 	}
 }
@@ -181,10 +183,11 @@ func (renderer *SceneRenderer) outputExponent() float32 {
 	return 1 / screenGamma
 }
 
-func (renderer *SceneRenderer) setFrameUniforms(environment scene.Environment, light scene.Daylight, eye graphics.Vector, viewProjection graphics.Matrix) {
+func (renderer *SceneRenderer) setFrameUniforms(environment scene.Environment, light scene.Daylight, eye graphics.Vector, matrices sceneplan.CameraMatrices) {
 	program := renderer.program
 	program.use()
-	program.setMatrix("viewProjection", viewProjection)
+	program.setMatrix("viewProjection", matrices.ViewProjection)
+	program.setVector4("depthBiasAxis", sceneplan.DepthBiasAxis(matrices.View, matrices.Projection))
 	program.setFloat("verticalScale", environment.EffectiveVerticalScale())
 	program.setFloat("outputExponent", renderer.outputExponent())
 	program.setVector3("cameraPosition", eye)

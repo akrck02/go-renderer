@@ -51,7 +51,6 @@ func biasLenses() map[string]viewpoint.Lens {
 // shrinks it: a river on a map drifts off its banks, more the farther it lies from the middle. A
 // depth bias changes no surface's place or size on screen, whatever the camera.
 func TestADepthBiasMovesNothingAcrossTheScreen(test *testing.T) {
-	test.Skip("hunter: an orthographic camera slides a depth-biased surface towards its middle (round 209)")
 	openTestContext(test, lightTestSide, lightTestSide)
 	desktop, err := NewSceneRenderer(overlay.Fonts{})
 	if err != nil {

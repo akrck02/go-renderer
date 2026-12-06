@@ -278,7 +278,7 @@ or stops honouring a field changes this table too.
 | `AlphaCutoff` | nothing drawn where the opacity is under it | each renderer | yes | yes | no | yes |
 | `Additive` | its light added to what is behind | `sceneplan.BlendingOf` | yes | yes | yes | yes |
 | `Sway` | the mesh bent by the wind | each renderer | yes | no | yes | no |
-| `DepthBias` | the surface pulled towards the camera, over the ground's far versions | each renderer | yes | yes | yes | no |
+| `DepthBias` | the surface pulled towards the camera along its line of sight, over the ground's far versions, in the camera's view only | each renderer | yes | yes | yes | no |
 | `Foliage` | the environment's foliage tint | each renderer | yes | no | yes | no |
 | `Texture` | a picture laid over the surface | `sceneplan.IsTextured` | yes | yes | yes | yes |
 | `TextureScale` | the texture repeated so many times for each unit of UV | `sceneplan.TexturePlacement` | yes | yes | yes | yes |

@@ -127,11 +127,19 @@ uniform float depthBias;        // share of the distance the surface is pulled t
 // viewerPosition is the camera's position, as the fragment shader's cameraPosition: a uniform of
 // both stages must have one precision, which a GPU without highp fragments cannot give it.
 uniform vec3 viewerPosition;
+uniform vec4 depthBiasAxis;     // the way the camera looks, and 1 for an orthographic one (sceneplan.DepthBiasAxis)
 varying vec3 worldPosition;
 varying vec3 worldNormal;
 varying float handedness; // -1 for a mirrored model (sceneplan.Handedness), whose front faces are wound clockwise
 varying vec4 surfaceColor;
 varying vec2 surfaceUV;
+
+// biasRay is the line a depth bias pulls a surface along, given the way to the eye: that way for
+// a perspective camera, which sees along it; its share along the camera's axis for an
+// orthographic one, which sees along parallel lines (sceneplan.DepthBiasAxis).
+vec3 biasRay(vec3 towardsEye) {
+    return mix(towardsEye, depthBiasAxis.xyz * dot(towardsEye, depthBiasAxis.xyz), depthBiasAxis.w);
+}
 
 void main() {
     vec4 world = model * vec4(vertexPosition, 1.0);
@@ -144,7 +152,7 @@ void main() {
     surfaceColor = vertexColor * tint;
     surfaceUV = vertexUV * texturePlacement.xy + texturePlacement.zw;
     // thin surfaces on the terrain (rivers) are drawn a little closer, so its simpler far versions do not hide them
-    if (depthBias > 0.0) world.xyz += (viewerPosition - world.xyz) * depthBias;
+    if (depthBias > 0.0) world.xyz += biasRay(viewerPosition - world.xyz) * depthBias;
     gl_Position = viewProjection * world;
 }
 `
