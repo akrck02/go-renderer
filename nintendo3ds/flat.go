@@ -250,14 +250,12 @@ type FlatRenderer struct {
 
 // paintedList is a list's corners in linear memory, and what they were made for.
 type paintedList struct {
-	fingerprint               uint64
-	width, height             int
-	textureSize, picturesSize int // texture positions are fractions of them
-	memory                    linearBuffer
-	vertices                  linearBuffer // memory, once it holds the corners; empty when it does not
-	runs                      []quadRun
-	quadCount                 int
-	sharp                     bool // a picture of the list is read at the nearest pixel
+	made      listLayout // what the corners were made for
+	memory    linearBuffer
+	vertices  linearBuffer // memory, once it holds the corners; empty when it does not
+	runs      []quadRun
+	quadCount int
+	sharp     bool // a picture of the list is read at the nearest pixel
 	// the list's lights (lights.go): their corners, then a rectangle for each lighting's area, in
 	// their own memory; how they run; and where the list is lit
 	lightMemory   linearBuffer
@@ -293,7 +291,7 @@ func NewFlatRenderer(screen *SecondScreen, fonts overlay.Fonts) (*FlatRenderer, 
 	if err != nil {
 		return nil, err
 	}
-	painter, err := overlay.NewPainter(fonts)
+	painter, err := newFlatPainter(fonts)
 	if err != nil {
 		shader.Free()
 		return nil, err
@@ -332,12 +330,13 @@ func (renderer *FlatRenderer) PaintOver(surface Surface, list *draw2d.List) {
 	painted := &renderer.lists[renderer.nextList]
 	renderer.nextList++
 	fingerprint := quickFingerprint(list)
-	same := painted.vertices.data != nil && painted.fingerprint == fingerprint && painted.width == width && painted.height == height &&
-		painted.textureSize == renderer.textureSize && painted.picturesSize == renderer.picturesSize
-	if !same && !renderer.paintList(painted, width, height) {
-		return
+	same := painted.vertices.data != nil && painted.made == layoutOf(fingerprint, width, height, renderer.painter, renderer.picturesSize)
+	if !same {
+		if !renderer.paintList(painted, width, height) {
+			return
+		}
+		painted.made = layoutOf(fingerprint, width, height, renderer.painter, renderer.picturesSize) // after the glyphs it added
 	}
-	painted.fingerprint = fingerprint
 	renderer.shader.Use()
 	if renderer.pictures != nil {
 		// one filter for the whole texture: a list with a sharp picture reads all of them sharp
@@ -421,8 +420,6 @@ func (renderer *FlatRenderer) paintList(painted *paintedList, width, height int)
 		return false
 	}
 	painted.vertices = painted.memory
-	painted.width, painted.height = width, height
-	painted.textureSize, painted.picturesSize = renderer.textureSize, renderer.picturesSize
 	return true
 }
 
