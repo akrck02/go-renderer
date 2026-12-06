@@ -206,13 +206,15 @@ func (reader *queueReader) key(event *C.AInputEvent) bool {
 	}
 	action, meta := C.AKeyEvent_getAction(event), C.AKeyEvent_getMetaState(event)
 	pressed := action == C.AKEY_EVENT_ACTION_DOWN
-	key, known := keyFromCode(int(code), meta&C.AMETA_SHIFT_ON != 0)
+	key, known := keyFromCode(code, meta&C.AMETA_SHIFT_ON != 0)
 	repeated := C.AKeyEvent_getRepeatCount(event) > 0
 	if reader.swallowsBackspace(key, pressed, repeated) {
 		return true
 	}
 	types := false
-	if pressed {
+	// a shortcut types nothing, as on a desktop: Android would give Ctrl+C its letter
+	shortcut := isShortcut(meta&C.AMETA_CTRL_ON != 0, meta&C.AMETA_ALT_ON != 0, meta&C.AMETA_META_ON != 0)
+	if pressed && !shortcut {
 		unicode := reader.characterOf(action, code, meta, C.AInputEvent_getDeviceId(event), known)
 		types = unicode != 0
 		if !repeated || uint32(unicode)&combiningAccent == 0 { // a dead key held waits once
@@ -261,9 +263,30 @@ func (reader *queueReader) characterOf(action, code, meta, device C.int32_t, kno
 	return unicode
 }
 
+// keysFromCodes maps the Android key codes that type nothing of their own to input keys, as
+// GLFW's key codes and the browser's KeyboardEvent.code do: modifiers, so a hardware keyboard's
+// Ctrl+C is a shortcut, and the keys that move or command.
+var keysFromCodes = map[C.int32_t]input.Key{
+	C.AKEYCODE_DEL: input.KeyBackspace, C.AKEYCODE_FORWARD_DEL: input.KeyDelete,
+	C.AKEYCODE_ENTER: input.KeyEnter, C.AKEYCODE_NUMPAD_ENTER: input.KeyEnter,
+	C.AKEYCODE_TAB: input.KeyTab, C.AKEYCODE_ESCAPE: input.KeyEscape,
+	C.AKEYCODE_DPAD_UP: input.KeyUp, C.AKEYCODE_DPAD_DOWN: input.KeyDown,
+	C.AKEYCODE_DPAD_LEFT: input.KeyLeft, C.AKEYCODE_DPAD_RIGHT: input.KeyRight,
+	C.AKEYCODE_MOVE_HOME: input.KeyHome, C.AKEYCODE_MOVE_END: input.KeyEnd,
+	C.AKEYCODE_PAGE_UP: input.KeyPageUp, C.AKEYCODE_PAGE_DOWN: input.KeyPageDown,
+	C.AKEYCODE_SHIFT_LEFT: input.KeyShift, C.AKEYCODE_SHIFT_RIGHT: input.KeyShift,
+	C.AKEYCODE_CTRL_LEFT: input.KeyControl, C.AKEYCODE_CTRL_RIGHT: input.KeyControl,
+	C.AKEYCODE_ALT_LEFT: input.KeyAlt, C.AKEYCODE_ALT_RIGHT: input.KeyAlt,
+	C.AKEYCODE_META_LEFT: input.KeySuper, C.AKEYCODE_META_RIGHT: input.KeySuper,
+	C.AKEYCODE_EQUALS: input.KeyPlus, C.AKEYCODE_PLUS: input.KeyPlus, C.AKEYCODE_NUMPAD_ADD: input.KeyPlus,
+	C.AKEYCODE_MINUS: input.KeyMinus, C.AKEYCODE_NUMPAD_SUBTRACT: input.KeyMinus,
+	C.AKEYCODE_LEFT_BRACKET: input.KeyLeftBracket, C.AKEYCODE_RIGHT_BRACKET: input.KeyRightBracket,
+	C.AKEYCODE_COMMA: input.KeyComma, C.AKEYCODE_PERIOD: input.KeyPeriod,
+}
+
 // keyFromCode maps an Android key code to an input key and the character it types (letters and
 // digits, and a space), with Shift for capitals.
-func keyFromCode(code int, shift bool) (input.Key, rune) {
+func keyFromCode(code C.int32_t, shift bool) (input.Key, rune) {
 	switch {
 	case code >= C.AKEYCODE_A && code <= C.AKEYCODE_Z:
 		letter := rune('a' + code - C.AKEYCODE_A)
@@ -273,17 +296,10 @@ func keyFromCode(code int, shift bool) (input.Key, rune) {
 		return input.KeyA + input.Key(code-C.AKEYCODE_A), letter
 	case code >= C.AKEYCODE_0 && code <= C.AKEYCODE_9:
 		return input.Key0 + input.Key(code-C.AKEYCODE_0), rune('0' + code - C.AKEYCODE_0)
-	}
-	keys := map[int]input.Key{
-		C.AKEYCODE_DEL: input.KeyBackspace, C.AKEYCODE_FORWARD_DEL: input.KeyDelete,
-		C.AKEYCODE_ENTER: input.KeyEnter, C.AKEYCODE_TAB: input.KeyTab, C.AKEYCODE_ESCAPE: input.KeyEscape,
-		C.AKEYCODE_DPAD_UP: input.KeyUp, C.AKEYCODE_DPAD_DOWN: input.KeyDown,
-		C.AKEYCODE_DPAD_LEFT: input.KeyLeft, C.AKEYCODE_DPAD_RIGHT: input.KeyRight,
-		C.AKEYCODE_MOVE_HOME: input.KeyHome, C.AKEYCODE_MOVE_END: input.KeyEnd,
-		C.AKEYCODE_SHIFT_LEFT: input.KeyShift, C.AKEYCODE_SHIFT_RIGHT: input.KeyShift,
-	}
-	if code == C.AKEYCODE_SPACE {
+	case code >= C.AKEYCODE_F1 && code <= C.AKEYCODE_F12:
+		return input.KeyF1 + input.Key(code-C.AKEYCODE_F1), 0
+	case code == C.AKEYCODE_SPACE:
 		return input.KeySpace, ' '
 	}
-	return keys[code], 0
+	return keysFromCodes[code], 0
 }

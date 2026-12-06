@@ -8,27 +8,33 @@ without them. How the package fits together is in [on Android](6-android.md).
 
 ## Typing and notifications
 
-**The on-screen keyboard.** `ShowKeyboard(typing)` brings the keyboard up while a text field is typed
-in and puts it away after (Go UI's window calls it with `Context.Typing`). NativeActivity's own call
-for it does nothing on recent Androids, so the window's `InputMethodManager` is asked through JNI,
-with the NDK's call as a fallback. A finger coming down while typing asks again, for a person who
-put the keyboard away and touched the field to have it back. Every key, from either keyboard, is
-given the character Android's own `KeyEvent.getUnicodeChar` says it types: any layout's letters,
-accented ones, digits and symbols. The key event asked about carries the keyboard's device id, so
-Android answers with the layout that keyboard was given in the settings (German, French, English
-(US) International); without it, Android answers with its virtual keyboard's map, a US one. A
-hardware keyboard's dead key (´ then e for «é») waits for the next letter, as in Android's own
-fields: Enter or Tab write the accent before themselves, and Backspace takes it back without
-deleting anything else. Android names a dead key by an accent of its own table (`KeyCharacterMap`'s
-`sAccentToCombining`, copied whole into `androidAccents`), which may be plain punctuation: US
-International's dead apostrophe comes as `'` and means an acute, so `'` then `e` is «é», and `'`
-then a space writes the `'` itself. Before a letter the accent cannot go on, the `'` stays too:
-`n`, `'`, `t` is «n't», and Shift with `'` then `T` is «"T», as Android's Contacts app writes them.
-Tried on the Android 14 emulator with a keyboard made through Linux's `uinput` and given that
-layout's apostrophe key. A package whose activity has
-`windowSoftInputMode="adjustResize"`
-keeps what is typed in sight: the window keeps its size, and Android tells how much of its bottom
-the keyboard covers through `onContentRectChanged`, when the insets are read again.
+**The on-screen keyboard.** `ShowKeyboard(typing)` brings the keyboard up while a text field is
+typed in and puts it away after (Go UI's window calls it with `Context.Typing`). NativeActivity's
+own call for it does nothing on recent Androids, so the window's `InputMethodManager` is asked
+through JNI, with the NDK's call as a fallback. A finger coming down while typing asks again, for a
+person who put the keyboard away and touched the field to have it back. A package whose activity has
+`windowSoftInputMode="adjustResize"` keeps what is typed in sight: the window keeps its size, and
+Android tells how much of its bottom the keyboard covers through `onContentRectChanged`, when the
+insets are read again.
+
+**Keys and letters.** Every key, from either keyboard, is given the character Android's own
+`KeyEvent.getUnicodeChar` says it types: any layout's letters, accented ones, digits and symbols. A
+key pressed with Control (without Alt) or Meta held types nothing, as on a desktop: it is a
+shortcut, so Go UI's fields copy, paste and undo with a hardware keyboard's Ctrl+C, Ctrl+V and
+Ctrl+Z, where Android would give the letter. Control, Alt and Meta are keys of their own
+(`KeyControl`, `KeyAlt`, `KeySuper`), and so are Page Up and Down, F1 to F12, the brackets, comma,
+period, plus and minus, as GLFW and the browser give them. The key event asked about carries the
+keyboard's device id, so Android answers with the layout that keyboard was given in the settings
+(German, French, English (US) International); without it, Android answers with its virtual
+keyboard's map, a US one. A hardware keyboard's dead key (´ then e for «é») waits for the next
+letter, as in Android's own fields: Enter or Tab write the accent before themselves, and Backspace
+takes it back without deleting anything else. Android names a dead key by an accent of its own table
+(`KeyCharacterMap`'s `sAccentToCombining`, copied whole into `androidAccents`), which may be plain
+punctuation: US International's dead apostrophe comes as `'` and means an acute, so `'` then `e` is
+«é», and `'` then a space writes the `'` itself. Before a letter the accent cannot go on, the `'`
+stays too: `n`, `'`, `t` is «n't», and Shift with `'` then `T` is «"T», as Android's Contacts app
+writes them. Tried on the Android 14 emulator with keyboards made through Linux's `uinput`: one
+given that layout's apostrophe key, and one pressing Ctrl+C, Ctrl+A, F5 and Page Down.
 
 **What the keyboard edits.** A phone's keyboard does not type key by key: it edits the focused
 view's text through an `InputConnection`. It suggests words from the text around the caret, keeps
