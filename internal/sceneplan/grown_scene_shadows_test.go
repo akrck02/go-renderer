@@ -16,7 +16,6 @@ func shadowHalfSize(frame Frame) float32 { return 1 / frame.Shadow.Region.LightP
 // scene's size, so it must follow the scene as it grows; sized once from a lone 2-unit cube, a
 // 1,000-unit valley added later is shadowed only in the cube's 1.5 units.
 func TestTheShadowRegionGrowsWithNodesAddedToTheScene(test *testing.T) {
-	test.Skip("hunter: measureScene keeps a scene's size by its pointer, so nodes added to the same scene never widen the shadow region (severity 2, pre-existing)")
 	const valleySide = 1000
 	farAbove := camera.Lens{Position: graphics.Vector{0, 300, 300, 1}, Target: graphics.Vector{0, 0, 0, 1},
 		Up: graphics.Vector{0, 1, 0, 0}, Near: 0.5, Far: 5000}

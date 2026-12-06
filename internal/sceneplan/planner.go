@@ -27,7 +27,7 @@ type Planner struct {
 	waterFloorSize   float32     // the Water.Size waterFloor was made for
 	verticalScale    float32     // of the frame being planned
 	counters         [passCount]counter
-	measured         *scene.Scene
+	sceneMeasure     sceneMeasure
 	sceneSize        float32 // horizontal size of the measured scene
 	sceneHeight      float32 // vertical span of the measured scene (before vertical scaling)
 	seabed           seabedPlanner
@@ -135,7 +135,7 @@ func (planner *Planner) newSelection(which Pass) *instanceSelection {
 
 // planShadows fits the shadow map's region to the camera and the scene.
 func (planner *Planner) planShadows(world *scene.Scene, camera camera.Lens, frame Frame, settings ShadowSettings) ShadowPlan {
-	planner.measureScene(world)
+	planner.measureScene(frame.Commands)
 	verticalScale := world.Environment.EffectiveVerticalScale()
 	extent := shadowExtent(camera, planner.sceneSize)
 	depthRange := extent*2 + planner.sceneHeight*verticalScale*2
@@ -146,16 +146,21 @@ func (planner *Planner) planShadows(world *scene.Scene, camera camera.Lens, fram
 	return ShadowPlan{Enabled: true, Region: region, View: view}
 }
 
-// measureScene caches the size of the scene, used to size the shadow region.
-func (planner *Planner) measureScene(world *scene.Scene) {
-	if planner.measured == world {
+// measureScene keeps the size of the scene, used to size the shadow region, measured again
+// whenever a node is added, removed, moved or changed (sceneMeasure).
+func (planner *Planner) measureScene(commands []Command) {
+	if !planner.sceneMeasure.refresh(commands, planner.isOwnNode) {
 		return
 	}
-	minimum, maximum := world.Bounds()
+	minimum, maximum := planner.sceneMeasure.minimum, planner.sceneMeasure.maximum
 	_, planner.sceneSize = scene.Footprint(minimum, maximum)
 	planner.sceneHeight = maximum[1] - minimum[1]
 	if planner.sceneSize == 0 {
 		planner.sceneSize, planner.sceneHeight = 1, 1
 	}
-	planner.measured = world
+}
+
+// isOwnNode tells whether a node is one the planner made (the water's), not the scene's.
+func (planner *Planner) isOwnNode(node *scene.Node) bool {
+	return node == planner.waterPlane || node == planner.waterFloor
 }
