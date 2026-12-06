@@ -12,7 +12,6 @@ import (
 // A pad that reports a broken axis (NaN, as a worn or badly mapped pad can) must not keep the
 // loop drawing forever: NaN differs from itself, so a stick that reads it looks moved every frame.
 func TestABrokenAxisNeitherReachesTheStickNorKeepsAskingForFrames(test *testing.T) {
-	test.Skip("hunter: a NaN axis reaches Stick and asks for a frame every frame (severity 1, pre-existing)")
 	state := input.NewState()
 	pad := new(gamePad)
 	var axes [6]float32
