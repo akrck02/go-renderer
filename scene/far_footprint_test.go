@@ -11,7 +11,6 @@ import (
 // that overflows when its two ends are added: the viewer and the web island centre their cameras
 // on it, and a camera at +Inf draws nothing but NaN.
 func TestTheFootprintOfAFarSceneHasAFiniteMiddle(test *testing.T) {
-	test.Skip("hunter: Footprint adds a scene's two ends before halving them, so a scene near float32's end has an infinite middle (severity 1, pre-existing)")
 	minimum := graphics.Vector{2e38, 0, 2e38, 1}
 	maximum := graphics.Vector{3e38, 0, 3e38, 1}
 	middle, side := Footprint(minimum, maximum)
