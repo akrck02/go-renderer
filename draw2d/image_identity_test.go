@@ -10,7 +10,6 @@ import (
 // Image's fields are exported, so a program may make one without NewImage, as a literal holding
 // its pixels; it is still an image of its own.
 func TestImagesMadeWithoutNewImageAreToldApart(test *testing.T) {
-	test.Skip("hunter: an Image made as a literal (&Image{Pixels: ...}, which its exported fields allow) has the ID 0, so two of them share the texture every backend keeps by ID and draw one another's pixels (severity 1, pre-existing)")
 	first := &Image{Pixels: image.NewNRGBA(image.Rect(0, 0, 2, 2))}
 	second := &Image{Pixels: image.NewNRGBA(image.Rect(0, 0, 4, 4))}
 	if first.ID() == second.ID() {

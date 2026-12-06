@@ -20,12 +20,14 @@ import (
 // show other pixels in it (the next frame of a video), the program writes them into Pixels and
 // calls Changed.
 type Image struct {
+	// id is first so that it is 64-bit aligned on 32-bit machines, where sync/atomic needs it: the
+	// first word of an allocated structure always is. 0 until ID first gives it a number.
+	id uint64
 	// Pixels are the picture's colours, not premultiplied by their opacity.
 	Pixels *image.NRGBA
 	// Sharp draws the picture scaled to the nearest pixel, as pixel art wants, instead of blended
 	// between pixels. On the 3DS it holds for every picture of a frame that shows a sharp one.
 	Sharp   bool
-	id      uint64
 	version uint64
 }
 
@@ -196,8 +198,16 @@ func NewBlankImage(width, height int) *Image {
 // Changed tells the backend that Pixels hold another picture of the same size, to upload again.
 func (picture *Image) Changed() { picture.version++ }
 
-// ID tells images apart for the life of the program.
-func (picture *Image) ID() uint64 { return picture.id }
+// ID tells images apart for the life of the program, however the image was made: one made as a
+// literal, without NewImage, takes its number the first time it is asked. Reading a number
+// already given is one atomic load, as the backends ask it of every picture at every frame.
+func (picture *Image) ID() uint64 {
+	if id := atomic.LoadUint64(&picture.id); id != 0 {
+		return id
+	}
+	atomic.CompareAndSwapUint64(&picture.id, 0, nextImage.Add(1)) // losing a race wastes a number, nothing else
+	return atomic.LoadUint64(&picture.id)
+}
 
 // Version counts the times the picture changed (Changed).
 func (picture *Image) Version() uint64 { return picture.version }

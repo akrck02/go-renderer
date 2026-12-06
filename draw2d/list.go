@@ -134,7 +134,7 @@ func (list *List) Fingerprint(seed maphash.Seed) uint64 {
 		hash.WriteByte(0) // so "ab"+"c" and "a"+"bc" differ
 		if command.Picture != nil {
 			// the picture and its version: a video's next frame is a new picture to draw
-			binary.LittleEndian.PutUint64(buffer[0:], command.Picture.id)
+			binary.LittleEndian.PutUint64(buffer[0:], command.Picture.ID())
 			binary.LittleEndian.PutUint64(buffer[8:], command.Picture.version)
 			hash.Write(buffer[:16])
 		}

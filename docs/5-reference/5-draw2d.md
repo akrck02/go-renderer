@@ -96,12 +96,12 @@ Image is a picture a list draws: a photo, a map tile, a video's frame. A program
 
 ```go
 type Image struct {
+
 	// Pixels are the picture's colours, not premultiplied by their opacity.
 	Pixels *image.NRGBA
 	// Sharp draws the picture scaled to the nearest pixel, as pixel art wants, instead of blended
 	// between pixels. On the 3DS it holds for every picture of a frame that shows a sharp one.
 	Sharp bool
-
 	// Has unexported fields.
 }
 ```
@@ -112,7 +112,7 @@ type Image struct {
 | `func NewBlankImage(width, height int) *Image` | NewBlankImage makes an Image of a size, transparent, for pixels the program writes itself (a video's frames). |
 | `func NewImage(picture image.Image) *Image` | NewImage makes an Image of a decoded picture (image.Decode's PNG, JPEG or GIF), turning its colours into straight RGBA. |
 | `func (picture *Image) Changed()` | Changed tells the backend that Pixels hold another picture of the same size, to upload again. |
-| `func (picture *Image) ID() uint64` | ID tells images apart for the life of the program. |
+| `func (picture *Image) ID() uint64` | ID tells images apart for the life of the program, however the image was made: one made as a literal, without NewImage, takes its number the first time it is asked. |
 | `func (picture *Image) Size() (width, height int)` | Size is the picture's width and height in pixels. |
 | `func (picture *Image) Version() uint64` | Version counts the times the picture changed (Changed). |
 
