@@ -92,11 +92,13 @@ The overlay is the last pass of the OpenGL scene renderer, after the scene, the 
    disc as nine pieces: four corners that keep their size and stretched edges. A corner rounder
    than 256 pixels (a map's pin zoomed in) stretches the 256-pixel disc's quarter, a little softer
    at the edge, so zooming costs no memory and no new disc for every radius. Borders and soft
-   shadows do the same, except a border up to 74 pixels thick: stretched, a thin line would fade into
-   a haze, so its corners are cut into strips 12 pixels across, each copied pixel for pixel from the
-   256-pixel ring of the same width, at the same angle. The line stays crisp and strong, only the
-   strips the frame shows are drawn, and the ring is found by its width alone, so a zoom adds no
-   picture.
+   shadows do the same, except a border up to 74 pixels thick, or up to 200 while it is under 15%
+   of its radius: stretched, it would fade into a soft haze, so its corners are cut into strips 12
+   pixels across, each copied pixel for pixel from a 256-pixel ring at the same angle, the band's
+   outer half lined up on its outer edge and its inner half on its inner edge, a whole number of
+   pixels from the screen so the GPU's smooth sampling adds no blur. The line stays crisp and
+   strong, each edge within a pixel of its place, only the strips the frame shows are drawn, and a
+   zoom adds no picture (a border that thickens with the zoom adds one for every 25 pixels).
 
 **Fonts.** Each painter, measurer and renderer that draws text is given an `overlay.Fonts` when it
 is made: a font file for each weight, and the folders of the system's fonts. Its zero value,
