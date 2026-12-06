@@ -45,13 +45,23 @@ func TestNodesNestedTooDeepAreRefused(test *testing.T) {
 	}
 }
 
-// Nodes count against the file's allowance: a million written {} in 3 MB are over 300 MB once
-// read and built, past what 3 MB may take, and are refused before they are built. The child that
+// Nodes count against the file's allowance: a million written {} in 3 MB are 296 MB once read and
+// built on a 64-bit machine, past what 3 MB may take, and are refused before they are built. On a
+// 32-bit machine a node takes about half as much, the million fit, and they load. The child that
 // loads them may use 2 GB, so the test cannot take the machine's memory.
 func TestAMillionEmptyNodesCountAgainstTheFilesAllowance(test *testing.T) {
 	const count = 1_000_000
-	printed, err := loadInChild(test, nodesGLB(test, count, false))
-	if err != nil || !strings.Contains(printed, "loaded: loaders.declares-too-much: the nodes") {
-		test.Errorf("%d empty nodes: the child ended with %v and printed:\n%.300s", count, err, printed)
+	path := nodesGLB(test, count, false)
+	information, err := os.Stat(path)
+	if err != nil {
+		test.Fatal(err)
+	}
+	want := "loaded: <nil>"
+	if count*bytesPerNode > max(smallestAllowance, information.Size()*allowancePerFileByte) {
+		want = "loaded: loaders.declares-too-much: the nodes"
+	}
+	printed, err := loadInChild(test, path)
+	if err != nil || !strings.Contains(printed, want) {
+		test.Errorf("%d empty nodes: the child ended with %v and printed:\n%.300s\nwant %q", count, err, printed, want)
 	}
 }
