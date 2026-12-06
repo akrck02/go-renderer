@@ -65,7 +65,8 @@ type Callbacks struct {
 	// Update runs at a fixed time step (Options.FixedStepSeconds) before drawing: where
 	// simulations and camera controllers advance. stepSeconds is always that step.
 	Update func(app *Application, stepSeconds float64) error
-	// Draw draws a frame.
+	// Draw draws a frame. Ask for the next frame (Input.RequestFrame) from Update, not here: the
+	// update steps decide how much time the next frame is owed (see Options.DrawOnDemand).
 	Draw func(app *Application) error
 	// Unchanged, when set, is asked before each frame is drawn: true means the frame would look
 	// exactly like the last one shown, and the backend skips drawing and presenting it. An
@@ -117,7 +118,10 @@ type Options struct {
 	// DrawOnDemand draws only when something happens (input, a resize, a frame asked for with
 	// Input.RequestFrame, or opengl.Wake from another goroutine) instead of every frame: the
 	// program sleeps in between, which an interface that is mostly still needs for the battery.
-	// Each frame runs exactly one update step. Needs Application.Input.
+	// A frame the program asked for runs the steps its time holds, so an animation keeps its
+	// pace; a frame that answers input after a wait runs one step. Ask for frames from Update:
+	// one asked for only from Draw comes, but counts as answering input, so its animation runs a
+	// step a frame and follows the frame rate. Needs Application.Input.
 	DrawOnDemand bool
 	// FlatOnly asks for a window with no depth or stencil buffer: a program that only draws flat
 	// shapes (an interface, see opengl.FlatRenderer) saves a buffer the size of the window, about

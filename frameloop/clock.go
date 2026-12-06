@@ -108,6 +108,8 @@ type Stepper interface {
 //     every next frame, keeps the clock's pace too, where one step a frame ran it at a third of
 //     its pace at 20 frames a second and 2.4 times too fast at 144. A frame after a wait for
 //     input, when the program asked for no frame, is owed no time: it runs the one step borrowed.
+//     The request is looked for when the steps end, before the frame is drawn: one made only in
+//     Draw is not seen, so such a program runs one step a frame.
 func StepFrame(clock Stepper, app *window.Application, resized bool) (bool, error) {
 	if !resized {
 		clock.ForgiveDebtLongerThanAStep()

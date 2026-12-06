@@ -67,7 +67,11 @@ depend on the frame rate.
 An application that is mostly still (a window of controls) sets `DrawOnDemand`: the loop then
 sleeps in `glfw.WaitEvents` and draws only when input arrives, when the program asked for a frame
 with `input.State.RequestFrame` (a caret's next blink), or when another goroutine calls
-`opengl.Wake` (or `windowloop.Wake`). A frame with input is followed by one more, so hover looks
+`opengl.Wake` (or `windowloop.Wake`). Ask for frames from `Update`, not from `Draw`: the loop
+looks for a request when the update steps end, to know whether the program is moving (owed the
+time that passed) or was idle (owed one step). One asked for only from `Draw` still comes, but the
+animation runs one step a frame, faster or slower than its clock.
+A frame with input is followed by one more, so hover looks
 catch up with a layout that just changed. Idle, it uses no processor while no
 pad is connected; with one, it looks at the pad about 60 times a second, since GLFW raises no
 event for pads (see [pads and keys](11-pads-keys-and-the-whole-screen.md)). `Application.Unchanged` lets an application say a frame would repeat
