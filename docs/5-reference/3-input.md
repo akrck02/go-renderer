@@ -365,6 +365,7 @@ type State struct {
 | `func (state *State) Clicks(button MouseButton) int` | Clicks says which click a press during this step was: 1 for a single click, 2 for the second press of a double click, 3 for a triple click; 0 when the button was not pressed. |
 | `func (state *State) Down(key Key) bool` | Down reports whether a key is held. |
 | `func (state *State) Feed() Feed` | Feed returns the side of the state that backends write. |
+| `func (state *State) KeyAxis(negative, positive Key) float64` | KeyAxis reads two opposite keys as one axis, as a stick's: -1 while negative is held, 1 while positive is, 0 with neither or both (Left and Right for turning, Minus and Plus for zoom). |
 | `func (state *State) KeyboardClaimed() bool` | KeyboardClaimed tells whether an interface claimed the keyboard during this step. |
 | `func (state *State) MouseClaimed() bool` | MouseClaimed tells whether an interface claimed the mouse during this step. |
 | `func (state *State) PadDown(button PadButton) bool` | PadDown tells whether a game pad's button is held. |

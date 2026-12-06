@@ -73,3 +73,21 @@ func ExampleState_SetFullscreen() {
 	fmt.Println(app.Input.Fullscreen())
 	// Output: true
 }
+
+// ExampleState_KeyAxis turns a camera with the arrow keys: Left and Right make one axis, and
+// holding both turns nowhere.
+func ExampleState_KeyAxis() {
+	state := input.NewState()
+	state.Feed().SetKey(input.KeyRight, true) // the backend: Right went down
+	fmt.Println(state.KeyAxis(input.KeyLeft, input.KeyRight))
+
+	state.Feed().SetKey(input.KeyLeft, true) // and Left too
+	fmt.Println(state.KeyAxis(input.KeyLeft, input.KeyRight))
+
+	state.Feed().SetKey(input.KeyRight, false) // Right let go: Left alone
+	fmt.Println(state.KeyAxis(input.KeyLeft, input.KeyRight))
+	// Output:
+	// 1
+	// 0
+	// -1
+}

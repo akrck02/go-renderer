@@ -230,6 +230,19 @@ func (state *State) isSecondPress(key Key) bool {
 // shortcut; let go before that key went down, it is up.
 func (state *State) Down(key Key) bool { return isValidKey(key) && state.keysHeld[key] }
 
+// KeyAxis reads two opposite keys as one axis, as a stick's: -1 while negative is held, 1 while
+// positive is, 0 with neither or both (Left and Right for turning, Minus and Plus for zoom).
+func (state *State) KeyAxis(negative, positive Key) float64 {
+	axis := 0.0
+	if state.Down(negative) {
+		axis--
+	}
+	if state.Down(positive) {
+		axis++
+	}
+	return axis
+}
+
 // Pressed reports whether a key went down during this frame.
 func (state *State) Pressed(key Key) bool { return isValidKey(key) && state.keysNow[key].has(pressed) }
 
