@@ -91,16 +91,17 @@ func writeLightVertices(vertices []float32, runs []quadRun, lights []overlay.Lig
 			runs = append(runs, quadRun{first: index, pictured: light.Pictured})
 		}
 		runs[len(runs)-1].count++
+		screen, part, shownPicture := clippedLight(light)
 		var disc, picture [4]float32
 		if light.Pictured {
 			for side := range picture {
-				picture[side] = light.Picture[side] * toPictures
+				picture[side] = shownPicture[side] * toPictures
 			}
 		} else {
-			disc = discArea(discFor(light.Inner))
+			disc = partOfDisc(discArea(discFor(light.Inner)), part)
 		}
 		colour := halfLight(light.Color)
-		writeRectangle(vertices[index*4*floatsPerQuadVertex:], light.Screen, disc, &colour, picture)
+		writeRectangle(vertices[index*4*floatsPerQuadVertex:], screen, disc, &colour, picture)
 	}
 	white := [4]float32{1, 1, 1, 1}
 	canvas := [4]float32{0, 0, lightCanvasWidth, lightCanvasHeight}
@@ -111,6 +112,46 @@ func writeLightVertices(vertices []float32, runs []quadRun, lights []overlay.Lig
 		writeRectangle(vertices[(len(lights)+1+index)*4*floatsPerQuadVertex:], area, lit, &white, [4]float32{})
 	}
 	return runs
+}
+
+// Where the overlay's light corner (overlay.FloatsPerVertex floats) keeps its screen position, its
+// place on the disc (from -1 to 1 across the whole square) and its place on its picture.
+const (
+	cornerScreen  = 0
+	cornerDisc    = 2
+	cornerPicture = 8
+)
+
+// clippedLight is the part of a light's square drawn on screen, where that part lies on its disc
+// (from -1 to 1 across the whole square) and on its picture: all of it, or what is within its
+// clip when it has one. The overlay works it out for opengl and gles (AppendLightVertices); its
+// corners are read back here, the smallest and largest of each.
+func clippedLight(light *overlay.LightQuad) (screen, disc, picture [4]float32) {
+	var corners [overlay.CornersPerQuad * overlay.FloatsPerVertex]float32
+	written := overlay.AppendLightVertices(corners[:0], []overlay.LightQuad{*light})
+	return cornersSpan(written, cornerScreen), cornersSpan(written, cornerDisc), cornersSpan(written, cornerPicture)
+}
+
+// cornersSpan is the rectangle (left, top, right, bottom) the corners' pair of floats at offset
+// spans.
+func cornersSpan(corners []float32, offset int) [4]float32 {
+	span := [4]float32{corners[offset], corners[offset+1], corners[offset], corners[offset+1]}
+	for first := overlay.FloatsPerVertex; first < len(corners); first += overlay.FloatsPerVertex {
+		x, y := corners[first+offset], corners[first+offset+1]
+		span = [4]float32{min(span[0], x), min(span[1], y), max(span[2], x), max(span[3], y)}
+	}
+	return span
+}
+
+// partOfDisc is the part of a disc's area in the texture that a part of the disc's coordinates
+// (from -1 to 1 across the whole disc) covers.
+func partOfDisc(area, part [4]float32) [4]float32 {
+	var shown [4]float32
+	for edge := range 4 {
+		axis := edge % 2
+		shown[edge] = area[axis] + (part[edge]+1)/2*(area[axis+2]-area[axis])
+	}
+	return shown
 }
 
 // The screen pixels the picture of light covers.

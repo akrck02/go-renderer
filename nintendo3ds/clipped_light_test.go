@@ -8,11 +8,10 @@ import (
 
 // draw2d promises that what is drawn inside a clip stays inside it, and the overlay's painter now
 // gives every light added inside a clip its Clip (overlay.LightQuad.Clipped): opengl and gles draw
-// only the part of the square within it (overlay.AppendLightVertices). The 3DS writes each light's
-// whole square, a disc's or a picture's alike, so a lamp in a scrolled panel on the 3DS still
-// shines over the interface around it.
+// only the part of the square within it (overlay.AppendLightVertices), and so does the 3DS, a
+// disc's or a picture's alike, so a lamp in a scrolled panel does not shine over the interface
+// around it.
 func TestAClippedLightIsWrittenOnlyInsideItsClip(test *testing.T) {
-	test.Skip("hunter: the 3DS writes a clipped light's whole square, past its clip (round 216)")
 	clip := [4]float32{0, 0, 60, 25}
 	lights := []overlay.LightQuad{
 		{Screen: [4]float32{10, 10, 50, 50}, Color: [4]float32{1, 1, 1, 1}, Clip: clip, Clipped: true},
