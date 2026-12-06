@@ -52,7 +52,8 @@ type viewer struct {
 	lowest         float32 // the scene's lowest and highest true heights, for finding the ground
 	highest        float32
 	fixedTime      float64     // seconds every frame is drawn at; NaN = the real time
-	shown          *drawnFrame // what the window shows, when drawing on demand
+	shown          drawnFrame  // what the window shows, when drawing on demand
+	anyShown       bool        // whether a frame was shown yet: shown means nothing before
 	framing        *[4]float32 // a rectangle of ground the program asked to show (View.FrameGround)
 	zooming        float64     // how much nearer the program asked the cameras to come (View.ZoomBy); 0 = no change
 }
@@ -293,10 +294,11 @@ type drawnFrame struct {
 // for a scene nothing else changes: the water and clouds stand still between the frames drawn.
 func (session *viewer) unchanged(app *window.Application) bool {
 	current := drawnFrame{view: session.snapshot(app), width: app.Input.FramebufferWidth, height: app.Input.FramebufferHeight}
-	if session.shown != nil && *session.shown == current && len(session.world.Overlay.Notices) == 0 {
+	if session.anyShown && session.shown == current && len(session.world.Overlay.Notices) == 0 {
 		return true
 	}
-	session.shown = &current
+	// kept by value: a pointer to it made every frame allocate
+	session.shown, session.anyShown = current, true
 	return false
 }
 
