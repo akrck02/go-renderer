@@ -103,8 +103,8 @@ func isFiniteGesture(gesture input.Gesture) bool {
 // middle in layout pixels: right is the camera's right, down is towards the camera.
 func (orbit *Orbit) groundOffset(screenX, screenY float64, windowHeight int) (x, z float64) {
 	worldPerCursorUnit := orbit.Distance / math.Max(float64(windowHeight), 1) * 0.9
-	rightX, rightZ := math.Cos(orbit.Yaw), -math.Sin(orbit.Yaw)
-	forwardX, forwardZ := -math.Sin(orbit.Yaw), -math.Cos(orbit.Yaw)
+	forwardX, forwardZ := HeadingDirection(orbit.Heading())
+	rightX, rightZ := -forwardZ, forwardX
 	return (screenX*rightX - screenY*forwardX) * worldPerCursorUnit, (screenX*rightZ - screenY*forwardZ) * worldPerCursorUnit
 }
 

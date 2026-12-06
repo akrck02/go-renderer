@@ -86,7 +86,7 @@ func (view *Map) elevation() float64 {
 // groundAxes returns, on the ground, the directions of the screen's top and of its right.
 func (view *Map) groundAxes() (upX, upZ, rightX, rightZ float64) {
 	heading := view.heading()
-	upX, upZ = math.Sin(heading), -math.Cos(heading)
+	upX, upZ = HeadingDirection(heading)
 	return upX, upZ, -upZ, upX
 }
 

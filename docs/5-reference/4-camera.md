@@ -11,13 +11,16 @@ Controllers are independent of the graphics backend: they read an input.State
 and write a viewpoint.Lens (or move a viewpoint.Rig). A GroundFunc lets them
 follow a terrain without knowing about it. The Lens itself, and the maths of
 rays and rigs, are in package viewpoint, so what only draws from a Lens needs no
-input.
+input. Each controller turns in an angle of its own; heading.go says which way
+each one faces, in the one rule the sun and the map use too.
 
 ### Functions
 
 | Function | |
 |---|---|
 | `func Aspect(width, height int) float64` | Aspect is viewpoint.Aspect. |
+| `func DirectionHeading(x, z float64) float64` | DirectionHeading is the heading that faces a direction along the ground; the direction need not be of unit length. |
+| `func HeadingDirection(heading float64) (x, z float64)` | HeadingDirection is the direction along the ground, x and z of unit length, a heading faces. |
 
 ### Constants and variables
 
@@ -109,7 +112,9 @@ type Orbit struct {
 | Function or method | |
 |---|---|
 | `func NewOrbit(target graphics.Vector, sceneSize float32) *Orbit` | NewOrbit returns an orbit controller with sensible defaults for a scene of the given size (in world units). |
+| `func (orbit *Orbit) Face(heading float64)` | Face turns the orbit round its target so that its camera faces heading. |
 | `func (orbit *Orbit) Gesture(gesture input.Gesture, windowWidth, windowHeight int)` | Gesture applies what two fingers did (input.TwoFingers), as a map does: the ground that was between the fingers stays between them while they spread (closer), turn (the view turns with them) and move together. |
+| `func (orbit *Orbit) Heading() float64` | Heading is the way the orbit's camera faces along the ground. |
 | `func (orbit *Orbit) Update(state *input.State, seconds float64, camera *viewpoint.Lens)` | Update applies this frame's input and places the camera. |
 
 ### Ray
@@ -176,6 +181,8 @@ type Walk struct {
 | Function or method | |
 |---|---|
 | `func NewWalk(x, z, eyeHeight, speed float32) *Walk` | NewWalk returns a walker at (x, z) with defaults for the given eye height and walking speed. |
+| `func (walk *Walk) Face(heading float64)` | Face turns the walker to face heading, keeping how far it looks up or down. |
+| `func (walk *Walk) Heading() float64` | Heading is the way the walker faces along the ground: its Yaw is already a heading. |
 | `func (walk *Walk) Steer(forward, sideways float32, seconds float64)` | Steer walks as a stick on a phone's screen says: forward and sideways from -1 to 1 (right and ahead positive), at the walking speed. |
 | `func (walk *Walk) Turn(deltaX, deltaY float64)` | Turn looks around by a finger's movement, in layout pixels: right turns right, down looks down. |
 | `func (walk *Walk) Update(state *input.State, seconds float64, camera *viewpoint.Lens)` | Update applies this frame's input and places the camera at eye height. |

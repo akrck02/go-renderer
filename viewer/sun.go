@@ -3,6 +3,7 @@ package viewer
 import (
 	"math"
 
+	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/scene"
@@ -22,7 +23,7 @@ const (
 // the direction so that turning the sun does not drift, and the day's elevation so that N can go
 // back to it after the night.
 type sunControl struct {
-	azimuth      float64 // radians from north, clockwise
+	azimuth      float64 // radians: a heading, as camera.HeadingDirection reads it
 	elevation    float64 // radians above the horizon
 	dayElevation float64 // elevation to return to when leaving the night
 }
@@ -92,18 +93,19 @@ func anyDown(state *input.State, keys ...input.Key) bool {
 	return false
 }
 
-// sunDirectionFromAngles converts azimuth (from north, clockwise, radians) and elevation to a
-// direction towards the sun, with -Z as north and +X as east.
+// sunDirectionFromAngles converts an azimuth, a heading in camera's sense, and an elevation to a
+// direction towards the sun.
 func sunDirectionFromAngles(azimuth, elevation float64) graphics.Vector {
+	towardsX, towardsZ := camera.HeadingDirection(azimuth)
 	return graphics.Vector{
-		float32(math.Sin(azimuth) * math.Cos(elevation)),
+		float32(towardsX * math.Cos(elevation)),
 		float32(math.Sin(elevation)),
-		float32(-math.Cos(azimuth) * math.Cos(elevation)),
+		float32(towardsZ * math.Cos(elevation)),
 		0,
 	}
 }
 
 func sunAnglesFromDirection(direction graphics.Vector) (azimuth, elevation float64) {
 	unit := direction.Normalize()
-	return math.Atan2(float64(unit[0]), float64(-unit[2])), math.Asin(float64(unit[1]))
+	return camera.DirectionHeading(float64(unit[0]), float64(unit[2])), math.Asin(float64(unit[1]))
 }

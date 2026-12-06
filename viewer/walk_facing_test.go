@@ -31,7 +31,6 @@ func flatGround() *scene.Scene {
 // rule the camera package does not hold: and the walker then faces the way the orbit's camera
 // had its back to. Switching to walking keeps the way the view looks, and switching back too.
 func TestWalkingStartsFacingTheWayTheOrbitLooked(test *testing.T) {
-	test.Skip("hunter: switching from the orbit to walking turns the view round (round 212)")
 	world := flatGround()
 	for _, yaw := range []float64{0, 0.5, 2} {
 		modes := newCameraModes(world, graphics.Vector{0, 0, 0, 1}, 100)

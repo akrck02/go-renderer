@@ -78,7 +78,8 @@ func TestTabBackLooksAtTheWalkerTheWayItFaced(test *testing.T) {
 	press(test, session, app, input.KeyTab)
 	session.cameras.walk.X, session.cameras.walk.Z, session.cameras.walk.Yaw = 25, 15, 0.5
 	press(test, session, app, input.KeyTab)
-	if session.cameras.orbit.Target[0] != 25 || session.cameras.orbit.Target[2] != 15 || session.cameras.orbit.Yaw != math.Pi-0.5 {
-		test.Fatalf("the orbit looks at %v with yaw %v; want (25, 15) and %v", session.cameras.orbit.Target, session.cameras.orbit.Yaw, math.Pi-0.5)
+	orbit := session.cameras.orbit
+	if orbit.Target[0] != 25 || orbit.Target[2] != 15 || math.Abs(orbit.Heading()-0.5) > 1e-9 {
+		test.Fatalf("the orbit looks at %v facing %v; want (25, 15) and 0.5, the walker's heading", orbit.Target, orbit.Heading())
 	}
 }

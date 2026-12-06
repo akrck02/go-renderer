@@ -4,7 +4,8 @@
 // Controllers are independent of the graphics backend: they read an input.State and write a
 // viewpoint.Lens (or move a viewpoint.Rig). A GroundFunc lets them follow a terrain without
 // knowing about it. The Lens itself, and the maths of rays and rigs, are in package viewpoint,
-// so what only draws from a Lens needs no input.
+// so what only draws from a Lens needs no input. Each controller turns in an angle of its own;
+// heading.go says which way each one faces, in the one rule the sun and the map use too.
 package camera
 
 import (

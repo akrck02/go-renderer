@@ -91,13 +91,13 @@ func (modes *cameraModes) toggleWalking(environment *scene.Environment) {
 		// orbit's own to find on the ground, never below zero
 		environment.VerticalScale = modes.savedScale
 		modes.orbit.Target[0], modes.orbit.Target[2] = modes.walk.X, modes.walk.Z
-		modes.orbit.Yaw = math.Pi - modes.walk.Yaw
+		modes.orbit.Face(modes.walk.Heading())
 		return
 	}
 	modes.savedScale = environment.EffectiveVerticalScale()
 	environment.VerticalScale = 1
 	modes.walk.X, modes.walk.Z = modes.orbit.Target[0], modes.orbit.Target[2]
-	modes.walk.Yaw = math.Pi - modes.orbit.Yaw
+	modes.walk.Face(modes.orbit.Heading())
 }
 
 // enterMap shows the map centred where the orbit looks, seen from above or isometric; it tells
@@ -125,7 +125,7 @@ func (modes *cameraModes) leaveMap() bool {
 // placeWalker applies the walking options: where the walker faces, looks and how tall it is.
 func (modes *cameraModes) placeWalker(options Start) {
 	if !math.IsNaN(options.HeadingDegrees) {
-		modes.walk.Yaw = options.HeadingDegrees * math.Pi / 180
+		modes.walk.Face(options.HeadingDegrees * math.Pi / 180)
 	}
 	modes.walk.Pitch = options.PitchDegrees * math.Pi / 180
 	if options.EyeHeight > 0 {

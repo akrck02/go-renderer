@@ -109,9 +109,10 @@ func (walk *Walk) step(forward, sideways, distance float32) {
 	if length := float32(math.Hypot(float64(forward), float64(sideways))); length > 1 {
 		forward, sideways = forward/length, sideways/length
 	}
-	sineYaw, cosineYaw := float32(math.Sin(walk.Yaw)), float32(math.Cos(walk.Yaw))
-	nextX := walk.X + (sineYaw*forward+cosineYaw*sideways)*distance
-	nextZ := walk.Z + (-cosineYaw*forward+sineYaw*sideways)*distance
+	aheadX, aheadZ := HeadingDirection(walk.Yaw)
+	rightX, rightZ := float32(-aheadZ), float32(aheadX)
+	nextX := walk.X + (float32(aheadX)*forward+rightX*sideways)*distance
+	nextZ := walk.Z + (float32(aheadZ)*forward+rightZ*sideways)*distance
 	if walk.Blocked == nil || !walk.Blocked(nextX, nextZ) {
 		walk.X, walk.Z = nextX, nextZ
 	}
@@ -134,10 +135,6 @@ func (walk *Walk) groundUnderFeet() float32 {
 
 func (walk *Walk) viewDirection() graphics.Vector {
 	cosinePitch := math.Cos(walk.Pitch)
-	return graphics.Vector{
-		float32(math.Sin(walk.Yaw) * cosinePitch),
-		float32(math.Sin(walk.Pitch)),
-		float32(-math.Cos(walk.Yaw) * cosinePitch),
-		0,
-	}
+	aheadX, aheadZ := HeadingDirection(walk.Yaw)
+	return graphics.Vector{float32(aheadX * cosinePitch), float32(math.Sin(walk.Pitch)), float32(aheadZ * cosinePitch), 0}
 }
