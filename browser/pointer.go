@@ -97,8 +97,9 @@ func (canvas *Canvas) pointerCancelled(event js.Value) {
 
 func (canvas *Canvas) wheelTurned(event js.Value) {
 	mode := event.Get("deltaMode").Int()
-	canvas.state.Feed().AddScroll(wheelLines(event.Get("deltaY").Float(), mode))
-	canvas.state.Feed().AddHorizontalScroll(wheelLines(event.Get("deltaX").Float(), mode))
+	pageHeight := float64(canvas.state.WindowHeight)
+	canvas.state.Feed().AddScroll(wheelLines(event.Get("deltaY").Float(), mode, pageHeight))
+	canvas.state.Feed().AddHorizontalScroll(wheelLines(event.Get("deltaX").Float(), mode, pageHeight))
 	event.Call("preventDefault")
 }
 
@@ -123,17 +124,20 @@ const (
 	wheelInPages = 2
 )
 
-// linesPerPage is how many lines a wheel's page of scroll counts for.
-const linesPerPage = 10
+// domLinesPerNotch is how many lines of text a browser that counts in lines (Firefox) reports for
+// one notch of the wheel: the systems' usual three.
+const domLinesPerNotch = 3
 
-// wheelLines turns a WheelEvent's delta into lines scrolled, the unit GLFW reports, with up
-// positive as there. Pixels are counted input.PixelsPerScrollLine to a line.
-func wheelLines(delta float64, deltaMode int) float64 {
+// wheelLines turns a WheelEvent's delta into the input's lines, a wheel's notches, with up positive
+// as GLFW reports them; every unit of the event comes out the same for the same turn. Pixels are
+// counted input.PixelsPerScrollLine to a notch, lines of text domLinesPerNotch to one, and a page
+// is the canvas's height, pageHeight layout pixels, as a browser counting in pixels reports it.
+func wheelLines(delta float64, deltaMode int, pageHeight float64) float64 {
 	switch deltaMode {
 	case wheelInLines:
-		return -delta
+		return -delta / domLinesPerNotch
 	case wheelInPages:
-		return -delta * linesPerPage
+		return -delta * pageHeight / input.PixelsPerScrollLine
 	}
 	return -delta / input.PixelsPerScrollLine
 }

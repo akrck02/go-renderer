@@ -43,8 +43,8 @@ type State struct {
 	CursorX, CursorY float64
 	CursorDeltaX     float64
 	CursorDeltaY     float64
-	ScrollDelta      float64 // vertical scroll since the previous frame
-	ScrollDeltaX     float64 // horizontal scroll since the previous frame (trackpads, tilting wheels)
+	ScrollDelta      float64 // vertical scroll since the previous frame, in lines: a wheel's notches, up positive
+	ScrollDeltaX     float64 // horizontal scroll since the previous frame, in lines (trackpads, tilting wheels)
 	// stickX, stickY, rightStickX and rightStickY are a game pad's sticks (Stick, RightStick),
 	// set by the backend every frame (Feed.SetStick).
 	stickX, stickY           float64

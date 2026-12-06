@@ -38,12 +38,10 @@ const sameScrollTolerance = 1.5
 // The input's line of scroll is a mouse wheel's notch (input.PixelsPerScrollLine, 100 layout
 // pixels), and a program reads ScrollDelta in it whatever the browser. Browsers report the same
 // notch in different units: Chrome in pixels (deltaY 100), Firefox in lines of text (deltaY 3,
-// the system's three lines a notch). wheelLines takes a DOM line for an input line, so the same
-// notch scrolls one line in Chrome and three in Firefox. A page, with the system set to scroll a
-// screen at a time, is the same: Chrome reports the screen's height in pixels (here 3 lines),
-// Firefox one page, which wheelLines counts as ten lines whatever the canvas's height.
+// the system's three lines a notch). A page, with the system set to scroll a screen at a time, is
+// the same: Chrome reports the screen's height in pixels (here 3 lines), Firefox one page. Each
+// unit must come out as the same notches, a page by the canvas's height.
 func TestTheSameTurnOfTheWheelScrollsTheSameInEveryBrowsersUnit(test *testing.T) {
-	test.Skip("hunter: a wheel reported in lines or pages scrolls three times what it does in pixels (round 214)")
 	for _, example := range []struct {
 		name            string
 		inPixels, other js.Value
