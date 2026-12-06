@@ -3,6 +3,7 @@ package opengl
 import (
 	"image"
 	"image/draw"
+	"slices"
 
 	"github.com/go-gl/gl/v4.1-core/gl"
 
@@ -21,6 +22,9 @@ type skyRenderer struct {
 	constellations       *constellationBuffers
 	placeholders         placeholderTextures
 	owner                contextOwner // the renderer whose context the sky images are uploaded in
+	// drawn are the day and night images the last frame drew, whose textures are deleted once
+	// a frame draws neither
+	drawn [2]*scene.SkyImage
 }
 
 // placeholderTextures fill the image units of the sky when there is no image: some drivers check
@@ -91,6 +95,7 @@ func (renderer *skyRenderer) drawDome(environment scene.Environment, light scene
 	renderer.placeholders.bind(dayPanoramaUnit, nightPanoramaUnit, dayCubeUnit, nightCubeUnit)
 	renderer.bindSkyImage(program, sky.DayImage, "dayImageKind", "dayPanorama", "dayCube", dayPanoramaUnit, dayCubeUnit)
 	renderer.bindSkyImage(program, sky.NightImage, "nightImageKind", "nightPanorama", "nightCube", nightPanoramaUnit, nightCubeUnit)
+	renderer.deleteReplaced([2]*scene.SkyImage{sky.DayImage, sky.NightImage})
 	gl.BindVertexArray(renderer.emptyArray)
 	gl.DrawArrays(gl.TRIANGLES, 0, 3)
 }
@@ -197,6 +202,30 @@ func uploadSkyImage(owner contextOwner, skyImage *scene.SkyImage) uint32 {
 	}
 	contexts.Set(owner, texture, 0) // a sky image never changes
 	return texture
+}
+
+// deleteReplaced deletes, in this renderer's context, the textures of the images the last frame
+// drew and this one does not: a sky image is kept by the scene, not by the renderer, so a texture
+// left with a replaced image would stay on the GPU for as long as the renderer lives. The image
+// forgets it too, so drawn again it is uploaded again.
+func (renderer *skyRenderer) deleteReplaced(drawn [2]*scene.SkyImage) {
+	for _, previous := range renderer.drawn {
+		if previous != nil && previous != drawn[0] && previous != drawn[1] {
+			forgetSkyImage(renderer.owner, previous)
+		}
+	}
+	renderer.drawn = drawn
+}
+
+// forgetSkyImage deletes the image's texture in the owner's context and drops it from the image.
+func forgetSkyImage(owner contextOwner, skyImage *scene.SkyImage) {
+	contexts := handles.In[SceneRenderer, uint32](&skyImage.GPU)
+	texture, _, uploaded := contexts.Of(owner)
+	if !uploaded {
+		return
+	}
+	gl.DeleteTextures(1, &texture)
+	*contexts = slices.DeleteFunc(*contexts, func(entry handles.Entry[SceneRenderer, uint32]) bool { return entry.Owner == owner })
 }
 
 func uploadPanoramaTexture(panorama image.Image) uint32 {
