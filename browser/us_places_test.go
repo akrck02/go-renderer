@@ -48,3 +48,16 @@ func TestAKeyAtTheUSMinusPlaceWritingSomethingElseIsNoKey(test *testing.T) {
 		test.Error("the Spanish ' key holds KeyMinus")
 	}
 }
+
+// A press with a modifier is read as the desktop reads it, by what its place writes alone, but
+// teaches nothing: Option with the US = key (≠ on a Mac) still zooms in, and Control with the
+// Spanish - key still zooms out, as it wrote "-" there.
+func TestAPressWithAModifierIsReadByItsPlaceAndTeachesNothing(test *testing.T) {
+	canvas, state := keyboardCanvas(test)
+	canvas.keyPressed(keyEvent("Equal", "≠", false, true, false))
+	canvas.keyPressed(keyEvent("Slash", "-", true, false, false))
+	if !state.Down(input.KeyPlus) || !state.Down(input.KeyMinus) {
+		test.Errorf("Option with = holds KeyPlus %v, Control with the Spanish - holds KeyMinus %v, want both",
+			state.Down(input.KeyPlus), state.Down(input.KeyMinus))
+	}
+}

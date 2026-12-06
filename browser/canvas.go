@@ -228,7 +228,8 @@ func (canvas *Canvas) keyPressed(event js.Value) {
 	canvas.applyCursorLock(true)
 	shortcut := isShortcut(event.Get("ctrlKey").Bool(), event.Get("altKey").Bool(), event.Get("metaKey").Bool())
 	code := event.Get("code").String()
-	if key, known := canvas.readKey(code, event.Get("key").String(), event.Get("shiftKey").Truthy()); known {
+	modified := event.Get("altKey").Truthy() || event.Get("ctrlKey").Truthy() || event.Get("metaKey").Truthy()
+	if key, known := canvas.readKey(code, event.Get("key").String(), event.Get("shiftKey").Truthy(), modified); known {
 		if event.Get("repeat").Bool() {
 			canvas.state.Feed().RepeatKey(key)
 		} else {
@@ -275,16 +276,23 @@ func (canvas *Canvas) keyReleased(event js.Value) {
 // readKey is the input key a press stands for (keyOf), Shift held either by the event's word or
 // by a Shift key the canvas holds. A place read by its character without Shift is read so with
 // Shift too, as on the desktop: the Spanish + key stays KeyPlus when Shift makes it write "*".
-// A US = or - place seen writing something else without Shift is no key (placesKnownByCharacter).
-func (canvas *Canvas) readKey(code, key string, shiftKey bool) (input.Key, bool) {
+// A US = or - place seen writing something else with no modifier is no key
+// (placesKnownByCharacter). Only a press with no modifier at all (modified: Alt or Option,
+// Control or Command held) teaches what a place writes: on a Mac, Option with = writes "≠".
+func (canvas *Canvas) readKey(code, key string, shiftKey, modified bool) (input.Key, bool) {
 	if shiftKey || canvas.holds(input.KeyShift) {
-		return canvas.readShiftedKey(code, key)
+		return canvas.readPlace(code, key)
 	}
 	mapped, known := keyOf(code, key, false)
 	if _, byCharacter := keysByCharacter[key]; known && byCharacter {
-		canvas.rememberReading(code, mapped)
-		delete(canvas.writesOther, code)
+		if !modified {
+			canvas.rememberReading(code, mapped)
+			delete(canvas.writesOther, code)
+		}
 		return mapped, true
+	}
+	if modified {
+		return canvas.readPlace(code, key)
 	}
 	if placesKnownByCharacter[code] {
 		canvas.rememberWritingOther(code)
@@ -293,9 +301,10 @@ func (canvas *Canvas) readKey(code, key string, shiftKey bool) (input.Key, bool)
 	return mapped, known
 }
 
-// readShiftedKey is the input key a press with Shift stands for: what its place was read as
-// without Shift, by a press or by the layout, or else what keyOf makes of it.
-func (canvas *Canvas) readShiftedKey(code, key string) (input.Key, bool) {
+// readPlace is the input key a press stands for when what it writes is not what its place writes
+// alone (Shift or another modifier is held): what the place was read as with no modifier, by a
+// press or by the layout, or else what keyOf makes of it.
+func (canvas *Canvas) readPlace(code, key string) (input.Key, bool) {
 	if canvas.writesOther[code] {
 		return input.KeyUnknown, false
 	}
