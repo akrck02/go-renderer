@@ -1,58 +1,29 @@
 package sceneplan
 
-import (
-	"github.com/akrck02/go-renderer/graphics"
-	"github.com/akrck02/go-renderer/scene"
-)
+import "github.com/akrck02/go-renderer/graphics"
 
 // sceneMeasure keeps the scene's bounds, as scene.Scene.Bounds measures them, from frame to frame:
-// each node's share of them, with what it was measured from (fittedCaster), so a frame measures
+// each node's share of them, with what it was measured from (fittedCasters), so a frame measures
 // again only the nodes that changed or moved, and a scene that grows is measured as it grows.
 // Measuring the whole sample island costs about 0.6 ms, too much for every frame.
 type sceneMeasure struct {
-	nodes            []fittedCaster // each node's share, in the order of the frame's commands
+	nodes            fittedCasters
 	minimum, maximum graphics.Vector
 	measured         bool // false until a first frame was measured
 }
 
-// refresh measures again the commands' nodes that changed, leaving out the planner's own (the
-// water's), and tells whether the bounds may have changed.
-func (measure *sceneMeasure) refresh(commands []Command, isOwn func(*scene.Node) bool) bool {
-	changed, count := !measure.measured, 0
-	for _, command := range commands {
-		if isOwn(command.Node) {
-			continue
-		}
-		if count < len(measure.nodes) && measure.nodes[count].node == command.Node && measure.nodes[count].holds(command) {
-			count++
-			continue
-		}
-		fitted := fittedFor(command)
-		fitted.bounds = nodeBounds(command)
-		if count < len(measure.nodes) {
-			measure.nodes[count] = fitted
-		} else {
-			measure.nodes = append(measure.nodes, fitted)
-		}
-		count, changed = count+1, true
+// refresh measures again the walked nodes' commands that changed, and tells whether the bounds
+// may have changed.
+func (measure *sceneMeasure) refresh(walked []Command) bool {
+	bounds, changed := measure.nodes.refit(walked, nodeBounds)
+	if !changed && measure.measured {
+		return false
 	}
-	if count != len(measure.nodes) {
-		clear(measure.nodes[count:])
-		measure.nodes, changed = measure.nodes[:count], true
-	}
-	if changed {
-		measure.unite()
-	}
-	return changed
-}
-
-// unite makes the scene's bounds of its nodes' shares.
-func (measure *sceneMeasure) unite() {
-	bounds := emptyBox()
-	for _, node := range measure.nodes {
-		bounds.merge(node.bounds)
+	if !changed { // a first frame with nothing to measure
+		bounds = emptyBox()
 	}
 	measure.minimum, measure.maximum, measure.measured = bounds.minimum, bounds.maximum, true
+	return true
 }
 
 // nodeBounds is a node's share of the scene's bounds, as Scene.Bounds counts it: its instances by

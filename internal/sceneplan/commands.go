@@ -107,6 +107,7 @@ func (planner *Planner) collectCommands(world *scene.Scene, camera camera.Lens) 
 		planner.collectOne = planner.collectNode
 	}
 	world.Walk(planner.collectOne)
+	planner.walked = len(planner.commands)
 	if world.Environment.Water != nil {
 		planner.commands = append(planner.commands, planner.waterFloorCommand(world.Environment.Water, camera))
 		planner.commands = append(planner.commands, planner.waterCommand(world.Environment.Water, camera))

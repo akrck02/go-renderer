@@ -41,6 +41,7 @@ type Planner struct {
 	commands   []Command
 	lights     []FrameLight
 	walkCamera camera.Lens
+	walked     int                                               // how many of the commands are the scene's nodes, ahead of the water's
 	collectOne func(node *scene.Node, transform graphics.Matrix) // made once: a closure made every frame is garbage
 }
 
@@ -80,6 +81,9 @@ func (planner *Planner) Plan(world *scene.Scene, camera camera.Lens, width, heig
 	frame.View = newViewpoint(frame.Matrices.ViewProjection, camera)
 	frame.Lights = planner.prepareLights(world)
 	frame.Commands = planner.collectCommands(world, camera)
+	if shadows.Enabled {
+		planner.measureScene(frame.Commands[:planner.walked]) // in the walk's order, before they are sorted
+	}
 	sortOpaqueBeforeTransparent(frame.Commands)
 	frame.Opaque, frame.Transparent = splitOpaqueAndTransparent(frame.Commands)
 	frame.Seabed = planner.seabed.planFor(world, frame.Commands, &planner.meshBoxes)
@@ -135,7 +139,6 @@ func (planner *Planner) newSelection(which Pass) *instanceSelection {
 
 // planShadows fits the shadow map's region to the camera and the scene.
 func (planner *Planner) planShadows(world *scene.Scene, camera camera.Lens, frame Frame, settings ShadowSettings) ShadowPlan {
-	planner.measureScene(frame.Commands)
 	verticalScale := world.Environment.EffectiveVerticalScale()
 	extent := shadowExtent(camera, planner.sceneSize)
 	depthRange := extent*2 + planner.sceneHeight*verticalScale*2
@@ -148,8 +151,8 @@ func (planner *Planner) planShadows(world *scene.Scene, camera camera.Lens, fram
 
 // measureScene keeps the size of the scene, used to size the shadow region, measured again
 // whenever a node is added, removed, moved or changed (sceneMeasure).
-func (planner *Planner) measureScene(commands []Command) {
-	if !planner.sceneMeasure.refresh(commands, planner.isOwnNode) {
+func (planner *Planner) measureScene(walked []Command) {
+	if !planner.sceneMeasure.refresh(walked) {
 		return
 	}
 	minimum, maximum := planner.sceneMeasure.minimum, planner.sceneMeasure.maximum
@@ -158,9 +161,4 @@ func (planner *Planner) measureScene(commands []Command) {
 	if planner.sceneSize == 0 {
 		planner.sceneSize, planner.sceneHeight = 1, 1
 	}
-}
-
-// isOwnNode tells whether a node is one the planner made (the water's), not the scene's.
-func (planner *Planner) isOwnNode(node *scene.Node) bool {
-	return node == planner.waterPlane || node == planner.waterFloor
 }
