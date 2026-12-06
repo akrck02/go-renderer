@@ -36,6 +36,7 @@ func (limit *frameCap) wait(now time.Time) time.Duration {
 type stepper interface {
 	StepOnce(app *window.Application) error
 	Advance(app *window.Application) error
+	BorrowStep(app *window.Application) error
 	Steps() int
 }
 
@@ -45,12 +46,30 @@ var _ stepper = (*frameloop.Clock)(nil)
 // runs one step a frame, as on every platform. One that draws continuously runs as many as the
 // time since the last frame requires, as the desktop and the browser do, so its pace follows the
 // clock: at one step a frame, a game ran twice as fast at 120 frames a second and slowed down on a
-// phone that could not keep 60.
-func stepFrame(clock stepper, app *window.Application) (bool, error) {
+// phone that could not keep 60. When the frame's size changed (resized) and no step was due, it
+// borrows one from the next frame's time, as the desktop does, so a layout made in Update is made
+// for the size the frame is drawn at.
+func stepFrame(clock stepper, app *window.Application, resized bool) (bool, error) {
 	if app.DrawOnDemand {
 		return true, clock.StepOnce(app)
 	}
 	before := clock.Steps()
-	err := clock.Advance(app)
-	return clock.Steps() > before, err
+	if err := clock.Advance(app); err != nil {
+		return false, err
+	}
+	if clock.Steps() == before && resized {
+		if err := clock.BorrowStep(app); err != nil {
+			return false, err
+		}
+	}
+	return clock.Steps() > before, nil
+}
+
+// paintWanted tells whether a frame is painted. A new surface (fresh: back from the background) is
+// empty, and a surface behind its window's new size (a rotation) takes that size only once a frame
+// is shown: both are painted even if the frame looks the same as the one shown before. Otherwise a
+// frame that ran no step shows nothing new, and one whose picture repeats the last
+// (Application.Unchanged) is not painted either.
+func paintWanted(app *window.Application, fresh, behind, stepped bool) bool {
+	return fresh || behind || stepped && (app.Unchanged == nil || !app.Unchanged(app))
 }

@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/window"
 )
 
@@ -75,6 +76,16 @@ func (clock *fakeClock) Advance(app *window.Application) error {
 	return nil
 }
 
+// BorrowStep runs a step taken from the next one's time, one at a time, as frameloop.Clock's does.
+func (clock *fakeClock) BorrowStep(app *window.Application) error {
+	if clock.accumulated < 0 {
+		return nil
+	}
+	clock.accumulated -= fakeStep
+	clock.steps++
+	return app.Update(app, fakeStep.Seconds())
+}
+
 // runFrames runs the drawing thread's frames for a while of the fake clock's time, as its loop
 // does: a frame begins when the cap lets it, and runs its update steps; between frames, the loop
 // sleeps until the cap lets the next one. It returns the updates and the frames.
@@ -91,7 +102,7 @@ func runFrames(test *testing.T, framesPerSecond int, onDemand bool, length time.
 			continue
 		}
 		frames++
-		if _, err := stepFrame(clock, app); err != nil {
+		if _, err := stepFrame(clock, app, false); err != nil {
 			test.Fatal(err)
 		}
 	}
@@ -114,5 +125,49 @@ func TestAProgramThatDrawsOnDemandStepsOnceAFrame(test *testing.T) {
 	updates, frames := runFrames(test, 120, true, 100*time.Millisecond)
 	if updates != frames {
 		test.Errorf("%d update steps in %d frames, want one a frame", updates, frames)
+	}
+}
+
+// size is a width and a height in pixels.
+type size struct{ width, height int }
+
+// A frame is painted with a layout made for its size. Android's surface takes its window's new
+// size only once a frame is shown, so a frame behind the window is painted whether a step ran or
+// not. After a single rotation that frame still has the old size, the one the last Update saw. But
+// when the window changes again before the surface caught up (a window dragged in split screen),
+// the painted frame has the size of the first change, which no Update saw if no step was due: the
+// frame borrows one, as on the desktop. So does the first frame, when it comes before a step is
+// due: it was painted before any Update. The loop is played at 120 frames a second, where every
+// other frame runs no step, with a window that changes size on consecutive frames.
+func TestAFramePaintedAfterAResizeIsLaidOutForItsSize(test *testing.T) {
+	sizes := []size{{1080, 2400}, {2400, 1080}, {1200, 1080}, {1200, 2000}}
+	for start := range 2 { // the first change on a frame that steps, and on one that does not
+		app := &window.Application{Input: input.NewState()}
+		var laidOut size
+		app.Update = func(app *window.Application, _ float64) error {
+			laidOut = size{app.Input.FramebufferWidth, app.Input.FramebufferHeight}
+			return nil
+		}
+		clock := &fakeClock{now: time.Unix(0, 0), previous: time.Unix(0, 0)}
+		surface, window := sizes[0], sizes[0]
+		for frame := range 20 {
+			clock.now = clock.now.Add(time.Second / 120)
+			if change := frame - 4 - start; change >= 0 && change < len(sizes) {
+				window = sizes[change]
+			}
+			before := size{app.Input.FramebufferWidth, app.Input.FramebufferHeight}
+			app.Input.FramebufferWidth, app.Input.FramebufferHeight = surface.width, surface.height
+			stepped, err := stepFrame(clock, app, surface != before)
+			if err != nil {
+				test.Fatal(err)
+			}
+			if !paintWanted(app, frame == 0, surface != window, stepped) {
+				continue
+			}
+			if laidOut != surface {
+				test.Errorf("start %d, frame %d: painted at %v with a layout for %v", start, frame, surface, laidOut)
+			}
+			surface = window // the surface takes the window's size once a frame is shown
+		}
 	}
 }

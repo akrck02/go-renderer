@@ -286,21 +286,20 @@ func (current *activityWindow) paintWhenDue() error {
 	}
 	current.asked = false
 	current.readInsets()
-	current.updateSizes()
 	state := current.app.Input
+	width, height := state.FramebufferWidth, state.FramebufferHeight
+	current.updateSizes()
+	resized := state.FramebufferWidth != width || state.FramebufferHeight != height
 	hadInput := state.Feed().HasInput()
-	stepped, err := stepFrame(current.clock, current.app)
+	stepped, err := stepFrame(current.clock, current.app, resized)
 	if err != nil {
 		return err
 	}
 	if state.Feed().BackUnanswered() {
 		C.leave_program() // nothing in the program went back: it leaves, as phones' own do
 	}
-	// a new surface (back from the background) is empty, and a surface behind its window's new size
-	// (a rotation) takes that size only once a frame is shown: both are painted even if the frame
-	// looks the same as the one shown before; otherwise a frame that ran no step shows nothing new
 	behind := C.surface_behind(&current.surface) != 0
-	if current.fresh || behind || stepped && (current.app.Unchanged == nil || !current.app.Unchanged(current.app)) {
+	if paintWanted(current.app, current.fresh, behind, stepped) {
 		current.paint()
 	}
 	current.asked = !current.app.DrawOnDemand || hadInput // a frame with input is followed by one more

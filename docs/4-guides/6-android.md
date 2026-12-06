@@ -68,7 +68,9 @@ phone refreshes at 90 or 120 Hz, and a finger dragging a 3D view sends touch eve
 The update steps follow the clock, as on the desktop and in the browser: a program that draws
 continuously runs as many fixed steps as the time since the last frame requires, so a game keeps
 its pace at 30, 60 or 120 frames a second, and a frame that comes before a step is due shows
-nothing new. One that draws on demand runs one step a frame. When the context is new (the first
+nothing new. A frame whose size changed borrows a step from the next one's time when none is due,
+as the desktop does, so what Update lays out is made for the size it is painted at: a frame behind
+its window is painted whether a step ran or not. One that draws on demand runs one step a frame. When the context is new (the first
 frame, or back from the background), the drawing function is told, and makes its renderers again.
 The context is OpenGL ES 3 when the phone has it, else 2; `gles` keeps to what OpenGL ES 2 (and
 WebGL2) accepts, and fits its uploads to what the context says it takes (`GL.Limits`: its largest
