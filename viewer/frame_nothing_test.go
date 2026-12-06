@@ -16,7 +16,6 @@ import (
 // that is not a number. The cameras then stay where they were: a target that is not a number
 // would leave every later frame without a camera, and no drag could bring it back.
 func TestFramingTheBoundsOfNothingLeavesTheCamerasWhereTheyWere(test *testing.T) {
-	test.Skip("hunter: applyFraming takes the middle of +Inf and -Inf, NaN, as the orbit's and the map's target, and the camera stays at NaN for good, since pan refuses a target that is not finite (severity 2, pre-existing)")
 	session := newViewer(sample.Island())
 	framed := false
 	session.edit = func(_ *scene.Scene, _ *input.State, _ float64, view View) {
