@@ -148,7 +148,8 @@ func (loop *frameLoop) frame() {
 		loop.finish(err)
 		return
 	}
-	if stepped && !(loop.app.Unchanged != nil && loop.app.Unchanged(loop.app)) {
+	// a canvas is never fresh nor behind its size: the browser keeps its picture and resizes it
+	if frameloop.PaintWanted(loop.app, false, false, stepped) {
 		if err := loop.drawFrame(); err != nil {
 			loop.finish(err)
 			return
