@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"image"
+	"image/color"
 	"image/draw"
 	_ "image/gif" // the formats DecodePicture reads
 	_ "image/jpeg"
@@ -141,6 +142,48 @@ func PictureSize(content []byte) (width, height int, err error) {
 		return 0, 0, failure.Wrap(PictureTooLarge, fmt.Sprintf("%d × %d pixels", header.Width, header.Height), nil)
 	}
 	return header.Width, header.Height, nil
+}
+
+// straightBytesPerPixel is a pixel of the straight RGBA copy NewImage keeps: a byte a channel.
+const straightBytesPerPixel = 4
+
+// DecodingBytes is the most bytes decoding a PNG, JPEG or GIF picture into an Image takes, from
+// what its header declares: its pixels as decoded (8 bytes each for 16-bit colour, 3 for a JPEG's
+// YCbCr, 1 for a palette) and, unless they are straight RGBA already, the straight RGBA copy
+// kept. A program counting what a picture will take counts this, not 4 bytes a pixel: a 16-bit
+// PNG takes three times that while it is turned. It refuses what PictureSize refuses.
+func DecodingBytes(content []byte) (int64, error) {
+	width, height, err := PictureSize(content)
+	if err != nil {
+		return 0, err
+	}
+	header, _, err := image.DecodeConfig(bytes.NewReader(content))
+	if err != nil {
+		return 0, failure.Wrap(ImageNotDecoded, "its header", err)
+	}
+	perPixel := decodedBytesPerPixel(header.ColorModel)
+	if header.ColorModel != color.NRGBAModel {
+		perPixel += straightBytesPerPixel
+	}
+	return int64(width) * int64(height) * int64(perPixel), nil
+}
+
+// decodedBytesPerPixel is how many bytes image.Decode keeps a pixel of a colour model in.
+func decodedBytesPerPixel(model color.Model) int {
+	switch model {
+	case color.RGBA64Model, color.NRGBA64Model:
+		return 8
+	case color.Gray16Model:
+		return 2
+	case color.GrayModel, color.AlphaModel:
+		return 1
+	case color.YCbCrModel:
+		return 3 // at most: 4:4:4, where each pixel keeps its own two colour bytes
+	}
+	if _, paletted := model.(color.Palette); paletted {
+		return 1
+	}
+	return 4 // RGBA, NRGBA, CMYK
 }
 
 // NewBlankImage makes an Image of a size, transparent, for pixels the program writes itself (a

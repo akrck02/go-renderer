@@ -195,15 +195,16 @@ func (file *gltfFile) picture(number int) (*draw2d.Image, error) {
 	return picture, nil
 }
 
-// reservePixels counts a picture's pixels against the file's allowance, from the size its header
-// declares, before it is decoded: a picture of a few kilobytes may declare 12,000 × 12,000
-// pixels, hundreds of megabytes once decoded.
+// reservePixels counts what decoding a picture takes against the file's allowance, from what its
+// header declares, before it is decoded: a picture of a few kilobytes may declare 12,000 × 12,000
+// pixels, hundreds of megabytes once decoded, and a 16-bit PNG takes three times what 4 bytes a
+// pixel would count (draw2d.DecodingBytes).
 func (file *gltfFile) reservePixels(content []byte, name string) error {
-	width, height, err := draw2d.PictureSize(content)
+	decodingBytes, err := draw2d.DecodingBytes(content)
 	if err != nil {
 		return failure.Wrap(ImageNotDecoded, name, err)
 	}
-	return file.memory.reserve(int64(width)*int64(height), bytesPerPixel, "the pixels of "+name)
+	return file.memory.reserve(decodingBytes, bytesPerByte, "the pixels of "+name)
 }
 
 // imageContent is an image's encoded bytes, and a name for it in errors.

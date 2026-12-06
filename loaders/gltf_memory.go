@@ -24,7 +24,9 @@ const (
 	// and an instance quantized in 10 bytes a 64-byte matrix and its floats; 64 leaves room.
 	allowancePerFileByte = 64
 	bytesPerFloat        = 4
-	bytesPerIndex        = 4
+	// bytesPerByte counts what is already counted in bytes (draw2d.DecodingBytes).
+	bytesPerByte  = 1
+	bytesPerIndex = 4
 	// bytesPerInstance is an instance's transform (16 floats) and colour (4 floats).
 	bytesPerInstance = (16 + 4) * bytesPerFloat
 	// bytesPerNode is a node: its definition as read from the file and the scene's node made of it.
@@ -33,8 +35,6 @@ const (
 	bytesPerNode = int64(unsafe.Sizeof(gltfNodeDefinition{}) + unsafe.Sizeof(scene.Node{}))
 	// bytesPerDetailLevel is a simpler mesh a primitive is drawn with from afar.
 	bytesPerDetailLevel = int64(unsafe.Sizeof(scene.DetailLevel{}))
-	// bytesPerPixel is a decoded picture's pixel, kept as straight RGBA, a byte for each channel.
-	bytesPerPixel = 4
 )
 
 // memoryAllowance counts what reading one file allocates, against what its size allows.
