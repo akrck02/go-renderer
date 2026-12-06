@@ -309,21 +309,28 @@ func (scene *Scene) Bounds() (minimum, maximum graphics.Vector) {
 	return box.minimum, box.maximum
 }
 
-// Footprint is where bounds (from Scene.Bounds) sit on the ground, to fit a camera or a shadow to
-// a scene: the middle of their x and z, at a height of 0, and the longer of those two sides, in
-// scene units. Side is 0 when there is nothing to measure: the bounds of nothing (whose middle is
-// then the origin, not the NaN halfway from +Inf to −Inf), a single point, or a side past
-// float32's range.
+// Footprint is where bounds (from Scene.Bounds, or any box) sit on the ground, to fit a camera,
+// a shadow or a framed rectangle to them: the middle of their x and z, at a height of 0, and the
+// longer of those two sides, in scene units. The middle is a number for any finite bounds, even
+// two corners near float32's largest. Side is 0 when there is nothing to measure: the bounds of
+// nothing (whose middle is then the origin, not the NaN halfway from +Inf to −Inf), a single
+// point, or a side past float32's range.
 func Footprint(minimum, maximum graphics.Vector) (middle graphics.Vector, side float32) {
 	if minimum[0] > maximum[0] {
 		return graphics.Vector{0, 0, 0, 1}, 0
 	}
-	middle = graphics.Vector{(minimum[0] + maximum[0]) / 2, 0, (minimum[2] + maximum[2]) / 2, 1}
+	middle = graphics.Vector{halfway(minimum[0], maximum[0]), 0, halfway(minimum[2], maximum[2]), 1}
 	side = max(maximum[0]-minimum[0], maximum[2]-minimum[2])
 	if math.IsInf(float64(side), 0) {
 		return middle, 0
 	}
 	return middle, side
+}
+
+// halfway is the number between two others, added in float64: two finite float32 values near
+// float32's largest add up to infinity in float32.
+func halfway(first, second float32) float32 {
+	return float32((float64(first) + float64(second)) / 2)
 }
 
 type boundingBox struct{ minimum, maximum graphics.Vector }

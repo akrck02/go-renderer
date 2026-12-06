@@ -238,9 +238,10 @@ const smallestSeabedMargin = 0.01
 func fitSeabedRegion(minimum, maximum graphics.Vector) SeabedRegion {
 	// casters with no width (a pole, ground scaled to 0 as it pops in) would make a box with no
 	// sides, and its projection NaN
-	margin := max(max(maximum[0]-minimum[0], maximum[2]-minimum[2])*seabedMarginShare, smallestSeabedMargin)
+	middle, side := scene.Footprint(minimum, maximum)
+	margin := max(side*seabedMarginShare, smallestSeabedMargin)
 	top, bottom := maximum[1]+margin, minimum[1]-margin
-	centerX, centerZ := (minimum[0]+maximum[0])/2, (minimum[2]+maximum[2])/2
+	centerX, centerZ := middle[0], middle[2]
 	halfWidth := (maximum[0]-minimum[0])/2 + margin
 	halfDepth := (maximum[2]-minimum[2])/2 + margin
 	view := graphics.LookAt(graphics.Vector{centerX, top, centerZ, 1}, graphics.Vector{centerX, bottom, centerZ, 1}, graphics.Vector{0, 0, -1, 0})

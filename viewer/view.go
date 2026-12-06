@@ -82,11 +82,9 @@ func (session *viewer) applyFraming(app *window.Application) {
 		return
 	}
 	width, depth := float64(framing[2])-float64(framing[0]), float64(framing[3])-float64(framing[1])
-	// the middle in float64: two finite corners near float32's largest add up to infinity in float32
-	centerX := float32((float64(framing[0]) + float64(framing[2])) / 2)
-	centerZ := float32((float64(framing[1]) + float64(framing[3])) / 2)
-	session.orbit.Target[0], session.orbit.Target[2] = centerX, centerZ
-	session.mapView.Target[0], session.mapView.Target[2] = centerX, centerZ
+	middle, _ := scene.Footprint(graphics.Vector{framing[0], 0, framing[1], 1}, graphics.Vector{framing[2], 0, framing[3], 1})
+	session.orbit.Target[0], session.orbit.Target[2] = middle[0], middle[2]
+	session.mapView.Target[0], session.mapView.Target[2] = middle[0], middle[2]
 	window := session.view(app)
 	pixelsWide, pixelsHigh := window.Width, window.Height
 	span := depth

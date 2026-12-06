@@ -17,7 +17,7 @@ again.
 | Function | |
 |---|---|
 | `func BuiltInTextureNames() []string` | BuiltInTextureNames lists the textures BuiltInTexture makes. |
-| `func Footprint(minimum, maximum graphics.Vector) (middle graphics.Vector, side float32)` | Footprint is where bounds (from Scene.Bounds) sit on the ground, to fit a camera or a shadow to a scene: the middle of their x and z, at a height of 0, and the longer of those two sides, in scene units. |
+| `func Footprint(minimum, maximum graphics.Vector) (middle graphics.Vector, side float32)` | Footprint is where bounds (from Scene.Bounds, or any box) sit on the ground, to fit a camera, a shadow or a framed rectangle to them: the middle of their x and z, at a height of 0, and the longer of those two sides, in scene units. |
 
 ### Constants and variables
 
