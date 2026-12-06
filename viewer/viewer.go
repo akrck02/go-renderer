@@ -182,6 +182,10 @@ func newApplication(session *viewer, options Options, title string) *window.Appl
 	return app
 }
 
+// unmeasuredSceneSize is the size, in scene units, the cameras are fitted to when the scene has
+// none to measure (scene.Footprint): an empty scene, a single point, or one past float32's range.
+const unmeasuredSceneSize = 10
+
 // newViewer opens a session on a scene, its cameras fitted to the scene's size; Start options,
 // walking among them, are applied later by configure.
 func newViewer(world *scene.Scene) *viewer {
@@ -189,11 +193,10 @@ func newViewer(world *scene.Scene) *viewer {
 	if minimum[0] > maximum[0] { // an empty scene has no bounds: look at the origin
 		minimum, maximum = graphics.Vector{}, graphics.Vector{}
 	}
-	size := float32(math.Max(float64(maximum[0]-minimum[0]), float64(maximum[2]-minimum[2])))
-	if size <= 0 || math.IsInf(float64(size), 0) {
-		size = 10
+	center, size := scene.Footprint(minimum, maximum)
+	if size == 0 {
+		size = unmeasuredSceneSize
 	}
-	center := graphics.Vector{(minimum[0] + maximum[0]) / 2, 0, (minimum[2] + maximum[2]) / 2, 1}
 	session := &viewer{world: world, sceneSize: size, started: time.Now(), fixedTime: math.NaN(),
 		lowest: minimum[1], highest: maximum[1],
 		fog: newFogControl(&world.Environment), sun: newSunControl(&world.Environment)}

@@ -309,6 +309,23 @@ func (scene *Scene) Bounds() (minimum, maximum graphics.Vector) {
 	return box.minimum, box.maximum
 }
 
+// Footprint is where bounds (from Scene.Bounds) sit on the ground, to fit a camera or a shadow to
+// a scene: the middle of their x and z, at a height of 0, and the longer of those two sides, in
+// scene units. Side is 0 when there is nothing to measure: the bounds of nothing (whose middle is
+// then the origin, not the NaN halfway from +Inf to −Inf), a single point, or a side past
+// float32's range.
+func Footprint(minimum, maximum graphics.Vector) (middle graphics.Vector, side float32) {
+	if minimum[0] > maximum[0] {
+		return graphics.Vector{0, 0, 0, 1}, 0
+	}
+	middle = graphics.Vector{(minimum[0] + maximum[0]) / 2, 0, (minimum[2] + maximum[2]) / 2, 1}
+	side = max(maximum[0]-minimum[0], maximum[2]-minimum[2])
+	if math.IsInf(float64(side), 0) {
+		return middle, 0
+	}
+	return middle, side
+}
+
 type boundingBox struct{ minimum, maximum graphics.Vector }
 
 func newBoundingBox() *boundingBox {

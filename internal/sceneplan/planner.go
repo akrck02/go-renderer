@@ -5,8 +5,6 @@
 package sceneplan
 
 import (
-	"math"
-
 	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
@@ -154,9 +152,9 @@ func (planner *Planner) measureScene(world *scene.Scene) {
 		return
 	}
 	minimum, maximum := world.Bounds()
-	planner.sceneSize = max(maximum[0]-minimum[0], maximum[2]-minimum[2])
+	_, planner.sceneSize = scene.Footprint(minimum, maximum)
 	planner.sceneHeight = maximum[1] - minimum[1]
-	if planner.sceneSize <= 0 || math.IsInf(float64(planner.sceneSize), 0) {
+	if planner.sceneSize == 0 {
 		planner.sceneSize, planner.sceneHeight = 1, 1
 	}
 	planner.measured = world

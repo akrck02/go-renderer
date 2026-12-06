@@ -13,12 +13,10 @@ package main
 
 import (
 	"log"
-	"math"
 
 	"github.com/akrck02/go-renderer/browser"
 	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/gles"
-	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
@@ -90,14 +88,17 @@ func run() error {
 	return browser.Run(canvas, app, draw)
 }
 
+// unmeasuredSceneSize is the size, in scene units, the orbit is fitted to when the scene has none
+// to measure (scene.Footprint), as in the desktop viewer.
+const unmeasuredSceneSize = 10
+
 // orbitAround places an orbit camera over the middle of the scene, as the desktop viewer does.
 func orbitAround(world *scene.Scene) (*camera.Orbit, float32) {
 	minimum, maximum := world.Bounds()
-	size := float32(math.Max(float64(maximum[0]-minimum[0]), float64(maximum[2]-minimum[2])))
-	if size <= 0 || math.IsInf(float64(size), 0) {
-		size = 10
+	center, size := scene.Footprint(minimum, maximum)
+	if size == 0 {
+		size = unmeasuredSceneSize
 	}
-	center := graphics.Vector{(minimum[0] + maximum[0]) / 2, 0, (minimum[2] + maximum[2]) / 2, 1}
 	orbit := camera.NewOrbit(center, size*1.1)
 	orbit.MaximumDistance = float64(size) * 3
 	orbit.Ground = world.GroundHeight
