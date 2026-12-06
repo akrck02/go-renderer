@@ -97,7 +97,7 @@ func (canvas *Canvas) pointerCancelled(event js.Value) {
 
 func (canvas *Canvas) wheelTurned(event js.Value) {
 	mode := event.Get("deltaMode").Int()
-	pageHeight := float64(canvas.state.WindowHeight)
+	pageHeight := canvas.pageHeight()
 	canvas.state.Feed().AddScroll(wheelLines(event.Get("deltaY").Float(), mode, pageHeight))
 	canvas.state.Feed().AddHorizontalScroll(wheelLines(event.Get("deltaX").Float(), mode, pageHeight))
 	event.Call("preventDefault")
@@ -124,6 +124,23 @@ const (
 	wheelInPages = 2
 )
 
+// fallbackPageHeight is a page of scroll, in layout pixels, when neither the window nor the
+// canvas has a height yet: a small laptop's viewport, so a page turned then is not lost.
+const fallbackPageHeight = 600
+
+// pageHeight is what a wheel's page scrolls, in layout pixels: one screen, the window's viewport
+// (innerHeight) as UI Events defines DOM_DELTA_PAGE, whatever element the pointer is over; the
+// canvas's height when the window does not tell.
+func (canvas *Canvas) pageHeight() float64 {
+	if inner := js.Global().Get("innerHeight"); inner.Type() == js.TypeNumber && inner.Float() > 0 {
+		return inner.Float()
+	}
+	if canvas.state.WindowHeight > 0 {
+		return float64(canvas.state.WindowHeight)
+	}
+	return fallbackPageHeight
+}
+
 // domLinesPerNotch is how many lines of text a browser that counts in lines (Firefox) reports for
 // one notch of the wheel: the systems' usual three.
 const domLinesPerNotch = 3
@@ -131,7 +148,7 @@ const domLinesPerNotch = 3
 // wheelLines turns a WheelEvent's delta into the input's lines, a wheel's notches, with up positive
 // as GLFW reports them; every unit of the event comes out the same for the same turn. Pixels are
 // counted input.PixelsPerScrollLine to a notch, lines of text domLinesPerNotch to one, and a page
-// is the canvas's height, pageHeight layout pixels, as a browser counting in pixels reports it.
+// is pageHeight layout pixels, the window's height, as a browser counting in pixels reports it.
 func wheelLines(delta float64, deltaMode int, pageHeight float64) float64 {
 	switch deltaMode {
 	case wheelInLines:

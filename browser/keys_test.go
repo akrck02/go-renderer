@@ -39,7 +39,7 @@ func TestPrintableKeysTypeTheirCharacter(test *testing.T) {
 }
 
 // A wheel scrolls in the input's lines, its notches, up positive as in GLFW, whatever unit the
-// browser counts in: pixels, lines of text (three a notch) or pages (the canvas's height).
+// browser counts in: pixels, lines of text (three a notch) or pages (a window's height).
 func TestTheWheelScrollsInLinesUpPositive(test *testing.T) {
 	const pageHeight = 300
 	if lines := wheelLines(100, 0, pageHeight); lines != -1 {

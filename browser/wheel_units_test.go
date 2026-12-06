@@ -40,7 +40,8 @@ const sameScrollTolerance = 1.5
 // notch in different units: Chrome in pixels (deltaY 100), Firefox in lines of text (deltaY 3,
 // the system's three lines a notch). A page, with the system set to scroll a screen at a time, is
 // the same: Chrome reports the screen's height in pixels (here 3 lines), Firefox one page. Each
-// unit must come out as the same notches, a page by the canvas's height.
+// unit must come out as the same notches, a page by the window's height (here none is set, so
+// the canvas's).
 func TestTheSameTurnOfTheWheelScrollsTheSameInEveryBrowsersUnit(test *testing.T) {
 	for _, example := range []struct {
 		name            string
