@@ -98,6 +98,7 @@ in vec3 worldNormal;
 in vec4 surfaceColor;
 in vec2 surfaceUV;
 uniform vec4 baseColor;
+uniform float alphaCutoff;         // under it the surface is cut away (scene.Material.AlphaCutoff)
 uniform int textured;              // 1: the material's texture multiplies its colour
 uniform sampler2D surfaceTexture;
 uniform int kind;
@@ -258,6 +259,10 @@ float waterfallOpacity(float baseOpacity) {
 void main() {
     vec4 color = surfaceColor * baseColor;
     if (textured == 1) color *= texture(surfaceTexture, surfaceUV);
+    if (alphaCutoff > 0.0) {
+        if (color.a < alphaCutoff) discard; // a leaf or fence card: only its picture is drawn
+        color.a = 1.0;                      // and what is drawn of it is opaque
+    }
     vec3 towardsCamera = normalize(cameraPosition - worldPosition);
     if (kind == 0 || kind == 4) {
         vec3 normal = normalize(worldNormal);

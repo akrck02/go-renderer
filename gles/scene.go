@@ -233,6 +233,7 @@ func (renderer *SceneRenderer) blendFor(blending sceneplan.Blending) {
 func (renderer *SceneRenderer) drawCommand(command sceneplan.Command, view sceneplan.Viewpoint) {
 	program := renderer.program
 	program.setVector4("baseColor", sceneplan.BaseColorOf(command.Material))
+	program.setFloat("alphaCutoff", command.Material.AlphaCutoff)
 	program.setInteger("kind", int32(command.Material.Kind))
 	renderer.textures.setTexture(program, command.Material)
 	renderer.setDrawLights(command.Lights)

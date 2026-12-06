@@ -54,15 +54,19 @@ func TestAFileRequiringAKnownExtensionLoads(test *testing.T) {
 // triangle at 0.2 under a cutoff of 0.5 is not drawn (leaves and fences are cut so). MASK is read
 // as OPAQUE, the cutoff is dropped, and the triangle is drawn whole, opaque red.
 func TestAMaskedMaterialUnderItsCutoffIsNotDrawn(test *testing.T) {
-	test.Skip("hunter: alphaMode MASK is read as OPAQUE and alphaCutoff is dropped: a triangle at 0.2 under a cutoff of 0.5 is drawn opaque (severity 2, pre-existing)")
 	document, data := maskedTriangle()
 	loaded, err := LoadScene(writeGLB(test, document, data))
 	if err != nil {
 		test.Fatal(err)
 	}
+	// (producer a: an opaque material now shows only where its opacity reaches its AlphaCutoff;
+	// gles and opengl test that it is cut on screen)
 	material := loaded.Nodes[0].Mesh.Material
-	if !material.Transparent && material.BaseColor[3] > 0 {
+	if !material.Transparent && material.BaseColor[3] >= material.AlphaCutoff {
 		test.Errorf("the masked triangle is drawn opaque: %+v", *material)
+	}
+	if material.Transparent || material.AlphaCutoff != 0.5 {
+		test.Errorf("the masked material is read as transparent %v, cut under %v; want opaque, cut under 0.5", material.Transparent, material.AlphaCutoff)
 	}
 }
 

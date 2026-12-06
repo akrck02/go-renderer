@@ -143,3 +143,33 @@ func TestASceneIsReadFromTheBytesOfAGLB(test *testing.T) {
 		test.Fatal("a JSON glTF was taken for a .glb")
 	}
 }
+
+// A masked material is cut under its alphaCutoff, or under 0.5 when it gives none, as glTF says;
+// an opaque or blended one is cut nowhere, whatever alphaCutoff it carries.
+func TestOnlyAMaskedMaterialIsCutUnderItsOpacity(test *testing.T) {
+	for _, material := range []struct {
+		mode    string
+		cutoff  any
+		wantCut float32
+	}{
+		{"MASK", 0.3, 0.3},
+		{"MASK", nil, 0.5},
+		{"OPAQUE", 0.3, 0},
+		{"BLEND", 0.3, 0},
+	} {
+		document, data := maskedTriangle()
+		definition := document["materials"].([]any)[0].(map[string]any)
+		definition["alphaMode"] = material.mode
+		delete(definition, "alphaCutoff")
+		if material.cutoff != nil {
+			definition["alphaCutoff"] = material.cutoff
+		}
+		loaded, err := LoadScene(writeGLB(test, document, data))
+		if err != nil {
+			test.Fatal(err)
+		}
+		if cut := loaded.Nodes[0].Mesh.Material.AlphaCutoff; cut != material.wantCut {
+			test.Errorf("alphaMode %s with alphaCutoff %v is cut under %v; want %v", material.mode, material.cutoff, cut, material.wantCut)
+		}
+	}
+}

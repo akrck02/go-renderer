@@ -95,6 +95,7 @@ type gltfMaterialDefinition struct {
 	} `json:"pbrMetallicRoughness"`
 	DoubleSided bool           `json:"doubleSided"`
 	AlphaMode   string         `json:"alphaMode"`
+	AlphaCutoff *float32       `json:"alphaCutoff"`
 	Extras      map[string]any `json:"extras"`
 }
 
@@ -161,7 +162,7 @@ type gltfFile struct {
 // colour texture names) and indices; node
 // trees with matrix or TRS; sparse accessors; material base colour, its texture (PNG or JPEG, in
 // the file or beside it; its sampler's wrapping along u, and nearest magnification as sharp),
-// doubleSided and alphaMode; EXT_mesh_gpu_instancing (TRANSLATION, ROTATION, SCALE and a custom
+// doubleSided, alphaMode and alphaCutoff; EXT_mesh_gpu_instancing (TRANSLATION, ROTATION, SCALE and a custom
 // _COLOR); KHR_mesh_quantization; KHR_texture_transform on the base colour texture. A file that requires any other extension is refused with
 // ExtensionRequired. The extras the renderer reads (sky, water, ground, labels…), and what makes a file
 // invalid-gltf, are in docs/4-guides/4-gltf-extras.md.
@@ -514,6 +515,22 @@ func parentlessNodes(nodes []gltfNodeDefinition) []int {
 	return roots
 }
 
+// defaultAlphaCutoff is the opacity a material of alphaMode MASK is cut under when it gives none,
+// as glTF says.
+const defaultAlphaCutoff = 0.5
+
+// alphaCutoffOf is the opacity a material is cut under: its alphaCutoff for alphaMode MASK, or 0,
+// which cuts nothing, for the others (glTF ignores alphaCutoff there).
+func alphaCutoffOf(definition gltfMaterialDefinition) float32 {
+	if definition.AlphaMode != "MASK" {
+		return 0
+	}
+	if definition.AlphaCutoff == nil {
+		return defaultAlphaCutoff
+	}
+	return *definition.AlphaCutoff
+}
+
 func (file *gltfFile) buildMaterials() ([]*scene.Material, error) {
 	materials := make([]*scene.Material, len(file.document.Materials))
 	for materialNumber, definition := range file.document.Materials {
@@ -523,6 +540,7 @@ func (file *gltfFile) buildMaterials() ([]*scene.Material, error) {
 			BaseColor:   vectorOrDefault(definition.PbrMetallicRoughness.BaseColorFactor, graphics.Vector{1, 1, 1, 1}),
 			DoubleSided: definition.DoubleSided,
 			Transparent: definition.AlphaMode == "BLEND",
+			AlphaCutoff: alphaCutoffOf(definition),
 			Sway:        extraNumber(definition.Extras, "sway", 0),
 			DepthBias:   extraNumber(definition.Extras, "depthBias", 0),
 		}
