@@ -23,6 +23,8 @@ func newDepthPrograms() (*depthPrograms, error) {
 	if err != nil {
 		return nil, err
 	}
+	gl.UseProgram(masked.handle)
+	masked.setInteger("surfaceTexture", surfaceTextureUnit) // a sampler reads unit 0 until told
 	return &depthPrograms{plain: plain, masked: masked}, nil
 }
 
@@ -33,6 +35,19 @@ func (programs *depthPrograms) start(setUp func(program *shaderProgram)) {
 		setUp(program)
 	}
 	programs.current = programs.plain
+}
+
+// eachInProgramOrder calls draw for every command, the plain casters first and the masked ones
+// after, so a pass puts each program in use once however the scene interleaves them. Depth alone
+// is drawn, so the order changes no pixel.
+func (programs *depthPrograms) eachInProgramOrder(commands []sceneplan.Command, draw func(command sceneplan.Command)) {
+	for _, masked := range [2]bool{false, true} {
+		for _, command := range commands {
+			if (command.Material.AlphaCutoff > 0) == masked {
+				draw(command)
+			}
+		}
+	}
 }
 
 // forCommand is the program a caster is drawn with, in use, with a masked caster's colour, cutoff
