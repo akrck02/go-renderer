@@ -23,10 +23,12 @@ import (
 // unicodeVersion is the version of the Unicode Character Database the table is made from.
 const unicodeVersion = "15.1.0"
 
-// deadKeyAccents are the combining accents Android's KeyCharacterMap gives dead keys
-// (ACCENT_GRAVE to ACCENT_OGONEK), the ones the table composes.
+// deadKeyAccents are the combining accents a dead key may stand for, the ones the table composes:
+// Android's KeyCharacterMap's own (ACCENT_GRAVE to ACCENT_OGONEK), the horn, and every other its
+// sAccentToCombining takes (a turned comma, the Greek breathings, a comma above right, a vertical
+// line below, a macron below, a short stroke). Those Unicode composes nothing with add no row.
 var deadKeyAccents = []rune{0x300, 0x301, 0x302, 0x303, 0x304, 0x306, 0x307, 0x308, 0x309, 0x30a, 0x30b,
-	0x30c, 0x31b, 0x323, 0x327, 0x328}
+	0x30c, 0x312, 0x313, 0x314, 0x315, 0x31b, 0x323, 0x327, 0x328, 0x329, 0x331, 0x335}
 
 func main() {
 	exclusions, err := excludedCompositions()
