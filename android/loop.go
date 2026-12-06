@@ -85,12 +85,11 @@ type activityWindow struct {
 	clock    *frameloop.Clock
 	reader   queueReader
 	surface  C.surface
-	open     bool      // the surface is there to draw on
-	fresh    bool      // the graphics context is new: the renderers are made again
-	limit    frameCap  // at most MaxFramesPerSecond
-	frameAt  time.Time // when a frame asked for with RequestFrame is due; zero = none
-	asked    bool      // a frame is wanted as soon as the cap lets it
-	insetsOK bool      // the window's own insets were read, not the bars' standard heights
+	open     bool          // the surface is there to draw on
+	fresh    bool          // the graphics context is new: the renderers are made again
+	limit    frameCap      // at most MaxFramesPerSecond
+	next     frameSchedule // when the next frame is due
+	insetsOK bool          // the window's own insets were read, not the bars' standard heights
 }
 
 // Run draws the application in the activity's window until the program ends (Android ends it).
@@ -105,19 +104,29 @@ func Run(app *window.Application, options Options, draw func(functions GL, fresh
 	}
 	rate := options.MaxFramesPerSecond
 	if rate <= 0 {
-		rate = 60
+		rate = defaultFramesPerSecond
 	}
 	if app.Input.Clipboard == nil {
 		app.Input.Clipboard = systemClipboard{}
 	}
-	current := &activityWindow{app: app, draw: draw, clock: frameloop.NewClock(app.FixedStepSeconds), asked: true,
-		limit: frameCap{interval: time.Second / time.Duration(rate)}, activityThread: activityThread{hidden: options.Hidden, shown: options.Shown}}
+	current := &activityWindow{
+		app:            app,
+		draw:           draw,
+		clock:          frameloop.NewClock(app.FixedStepSeconds),
+		limit:          frameCap{interval: time.Second / time.Duration(rate)},
+		next:           frameSchedule{asked: true},
+		activityThread: activityThread{hidden: options.Hidden, shown: options.Shown},
+	}
 	current.reader.state = app.Input
 	drawing = current
 	done := make(chan error, 1)
 	go func() { done <- current.run() }()
 	return <-done
 }
+
+// defaultFramesPerSecond is the cap when Options.MaxFramesPerSecond gives none: most phones' screens
+// refresh 60 times a second.
+const defaultFramesPerSecond = 60
 
 // drawing is the window being run: the program's steps, which run on its thread, reach it.
 var drawing *activityWindow
@@ -134,14 +143,12 @@ func (current *activityWindow) run() error {
 		C.ALooper_pollOnce(current.timeout(), nil, nil, nil)
 		takeNews(current.act)
 		if current.reader.readQueue(current.queue) {
-			current.asked = true
+			current.next.asked = true
 		}
 		if wanted.Swap(false) {
-			current.asked = true
+			current.next.asked = true
 		}
-		if !current.frameAt.IsZero() && !time.Now().Before(current.frameAt) {
-			current.frameAt, current.asked = time.Time{}, true
-		}
+		current.next.arrive(time.Now())
 		if err := current.paintWhenDue(); err != nil {
 			return err
 		}
@@ -161,14 +168,11 @@ func (current *activityWindow) timeout() C.int {
 	if !current.open {
 		return -1
 	}
-	now := time.Now()
-	if current.asked {
-		return milliseconds(current.limit.wait(now))
+	wait, due := current.next.wait(time.Now(), &current.limit)
+	if !due {
+		return -1
 	}
-	if !current.frameAt.IsZero() {
-		return milliseconds(current.frameAt.Sub(now))
-	}
-	return -1
+	return milliseconds(wait)
 }
 
 func milliseconds(wait time.Duration) C.int {
@@ -196,7 +200,7 @@ func (current *activityWindow) act(news event) {
 		if news.change == changeContent {
 			current.insetsOK = false // the keyboard came or went: what covers the window's bottom changed
 		}
-		current.asked = true
+		current.next.asked = true
 	default:
 		current.follow(news)
 	}
@@ -209,7 +213,7 @@ func (current *activityWindow) openSurface(native *C.ANativeWindow) {
 		logError(failure)
 		return
 	}
-	current.open, current.fresh, current.asked, current.insetsOK = true, true, true, false
+	current.open, current.fresh, current.next.asked, current.insetsOK = true, true, true, false
 	current.showPlainBackground()
 }
 
@@ -241,7 +245,7 @@ func (current *activityWindow) readSystem() {
 	density := float32(C.screen_density())
 	current.reader.scale = 1
 	if density > 0 {
-		current.reader.scale = density / 160 // layout pixels are Android's dp, 1/160 inch
+		current.reader.scale = density / baselineDensity
 	}
 	if current.env != nil {
 		systemDark.Store(C.night_mode(current.env) != 0)
@@ -251,6 +255,10 @@ func (current *activityWindow) readSystem() {
 	}
 	current.insetsOK = false
 }
+
+// baselineDensity is the screen density, in dots per inch, at which a layout pixel is a screen
+// pixel: layout pixels are Android's dp, 1/160 inch (DisplayMetrics.DENSITY_DEFAULT).
+const baselineDensity = 160
 
 // readInsets reads what the system's bars cover until the window's own insets are known; before the
 // window is shown Android only knows the bars' standard heights.
@@ -278,10 +286,10 @@ func barHeight(env *C.JNIEnv, name string) int {
 // paintWhenDue runs the frame's update steps and draws, when a frame is wanted and the cap allows
 // one.
 func (current *activityWindow) paintWhenDue() error {
-	if !current.open || !current.asked || !current.limit.begin(time.Now()) {
+	if !current.open || !current.next.asked || !current.limit.begin(time.Now()) {
 		return nil
 	}
-	current.asked = false
+	current.next.asked = false
 	current.readInsets()
 	state := current.app.Input
 	width, height := state.FramebufferWidth, state.FramebufferHeight
@@ -300,15 +308,11 @@ func (current *activityWindow) paintWhenDue() error {
 		current.paint()
 		frameloop.NoteFrameRequest(current.clock, current.app) // a frame asked for from Draw
 	}
-	current.asked = !current.app.DrawOnDemand || hadInput // a frame with input is followed by one more
-	if behind {
-		current.asked = true // drawn at the size before a rotation: again, now the surface has the new one
-	}
-	if delay, wantedFrame := state.Feed().TakeFrameRequest(); wantedFrame {
-		at := time.Now().Add(delay)
-		if current.frameAt.IsZero() || at.Before(current.frameAt) {
-			current.frameAt = at
-		}
+	// a frame with input is followed by one more, and one drawn at the size before a rotation is
+	// drawn again, now the surface has the new one
+	current.next.asked = !current.app.DrawOnDemand || hadInput || behind
+	if delay, requested := state.Feed().TakeFrameRequest(); requested {
+		current.next.requestAt(time.Now().Add(delay))
 	}
 	return nil
 }
