@@ -19,7 +19,7 @@ func LoadModel(path string) (*immediate.Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	if file.document.uses(quantizationExtension) {
+	if file.content.document.uses(quantizationExtension) {
 		return nil, failure.Wrap(ExtensionRequired, quantizationExtension+" needs the nodes, which LoadModel does not read", nil)
 	}
 	return file.buildModel()
@@ -28,7 +28,7 @@ func LoadModel(path string) (*immediate.Model, error) {
 // buildModel makes a mesh of every triangle primitive that has positions.
 func (file *gltfFile) buildModel() (*immediate.Model, error) {
 	model := &immediate.Model{}
-	for _, mesh := range file.document.Meshes {
+	for _, mesh := range file.content.document.Meshes {
 		for _, primitive := range mesh.Primitives {
 			built, found, err := file.buildModelMesh(primitive)
 			if err != nil {
@@ -49,13 +49,13 @@ func (file *gltfFile) buildModelMesh(primitive gltfPrimitiveDefinition) (immedia
 	if !hasPositions || (primitive.Mode != nil && *primitive.Mode != trianglesMode) {
 		return immediate.Mesh{}, false, nil
 	}
-	positions, _, err := file.readAccessor(positionAccessor)
+	positions, _, err := file.content.readAccessor(positionAccessor)
 	if err != nil {
 		return immediate.Mesh{}, false, err
 	}
 	mesh := immediate.Mesh{Vertices: pointsFromPositions(positions)}
 	if primitive.Indices != nil {
-		if mesh.Indices, err = file.readIndices(*primitive.Indices, len(positions)/positionValues); err != nil {
+		if mesh.Indices, err = file.content.readIndices(*primitive.Indices, len(positions)/positionValues); err != nil {
 			return immediate.Mesh{}, false, err
 		}
 	}

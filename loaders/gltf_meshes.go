@@ -8,8 +8,8 @@ import (
 
 // buildMeshes returns, for every glTF mesh, one scene.Mesh per triangle primitive.
 func (file *gltfFile) buildMeshes(materials []*scene.Material) ([][]*scene.Mesh, error) {
-	meshes := make([][]*scene.Mesh, len(file.document.Meshes))
-	for meshNumber, definition := range file.document.Meshes {
+	meshes := make([][]*scene.Mesh, len(file.content.document.Meshes))
+	for meshNumber, definition := range file.content.document.Meshes {
 		for _, primitive := range definition.Primitives {
 			mesh, err := file.buildPrimitive(definition, primitive, materials)
 			if err != nil {
@@ -29,13 +29,13 @@ func (file *gltfFile) buildMeshes(materials []*scene.Material) ([][]*scene.Mesh,
 // Every primitive gets the whole list, so a file of many primitives and a long list multiplies
 // them: they count against the file's memory (DeclaresTooMuch), as nodes and instances do.
 func (file *gltfFile) attachDetailLevels(meshes [][]*scene.Mesh) error {
-	for meshNumber, definition := range file.document.Meshes {
+	for meshNumber, definition := range file.content.document.Meshes {
 		levels := detailLevels(definition, meshes)
 		if len(levels) == 0 {
 			continue
 		}
 		count := int64(len(levels)) * int64(len(meshes[meshNumber]))
-		if err := file.memory.reserve(count, bytesPerDetailLevel, "the detail levels of mesh "+strconv.Itoa(meshNumber)); err != nil {
+		if err := file.content.memory.reserve(count, bytesPerDetailLevel, "the detail levels of mesh "+strconv.Itoa(meshNumber)); err != nil {
 			return err
 		}
 		for _, mesh := range meshes[meshNumber] {
@@ -66,14 +66,14 @@ func (file *gltfFile) buildPrimitive(mesh gltfMeshDefinition, primitive gltfPrim
 	if !hasPositions || (primitive.Mode != nil && *primitive.Mode != trianglesMode) {
 		return nil, nil
 	}
-	positions, _, err := file.ownedAccessor(positionAccessor)
+	positions, _, err := file.content.ownedAccessor(positionAccessor)
 	if err != nil {
 		return nil, err
 	}
 	file.reportNotFinite(positions)
 	result := &scene.Mesh{Name: mesh.Name, Positions: positions, Ground: isGround(mesh.Extras) || isGround(primitive.Extras)}
 	if normalAccessor, found := primitive.Attributes["NORMAL"]; found {
-		if result.Normals, _, err = file.ownedAccessor(normalAccessor); err != nil {
+		if result.Normals, _, err = file.content.ownedAccessor(normalAccessor); err != nil {
 			return nil, err
 		}
 	}
@@ -81,12 +81,12 @@ func (file *gltfFile) buildPrimitive(mesh gltfMeshDefinition, primitive gltfPrim
 		return nil, err
 	}
 	if colorAccessor, found := primitive.Attributes["COLOR_0"]; found {
-		if result.Colors, err = file.readVertexColors(colorAccessor); err != nil {
+		if result.Colors, err = file.content.readVertexColors(colorAccessor); err != nil {
 			return nil, err
 		}
 	}
 	if primitive.Indices != nil {
-		if result.Indices, err = file.readIndices(*primitive.Indices, len(positions)/positionValues); err != nil {
+		if result.Indices, err = file.content.readIndices(*primitive.Indices, len(positions)/positionValues); err != nil {
 			return nil, err
 		}
 	}
@@ -97,22 +97,6 @@ func (file *gltfFile) buildPrimitive(mesh gltfMeshDefinition, primitive gltfPrim
 }
 
 func isGround(extras map[string]any) bool { return extras["ground"] == true }
-
-// readVertexColors reads COLOR_0 as RGBA, adding opaque alpha to RGB colors.
-func (file *gltfFile) readVertexColors(accessorNumber int) ([]float32, error) {
-	colors, components, err := file.readAccessor(accessorNumber)
-	if err != nil {
-		return nil, err
-	}
-	if components == 4 {
-		colors, _, err = file.ownedAccessor(accessorNumber)
-		return colors, err
-	}
-	if err := file.memory.reserve(int64(len(colors)/3)*4, bytesPerFloat, "accessor "+strconv.Itoa(accessorNumber)); err != nil {
-		return nil, err
-	}
-	return expandRGBToRGBA(colors), nil
-}
 
 func expandRGBToRGBA(rgb []float32) []float32 {
 	vertexCount := len(rgb) / 3

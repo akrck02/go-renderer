@@ -36,12 +36,12 @@ func (values *accessorBytes) at(element, component int) []byte {
 
 // findAccessor checks that an accessor exists, is of a type the loader reads and lies inside its
 // buffer view, so its values can then be read without checking each one.
-func (file *gltfFile) findAccessor(accessorNumber int) (accessorBytes, error) {
+func (content *gltfContent) findAccessor(accessorNumber int) (accessorBytes, error) {
 	name := "accessor " + strconv.Itoa(accessorNumber)
-	if accessorNumber < 0 || accessorNumber >= len(file.document.Accessors) {
+	if accessorNumber < 0 || accessorNumber >= len(content.document.Accessors) {
 		return accessorBytes{}, failure.Wrap(InvalidGLTF, name+" does not exist", nil)
 	}
-	accessor := file.document.Accessors[accessorNumber]
+	accessor := content.document.Accessors[accessorNumber]
 	found := accessorBytes{gltfAccessorDefinition: accessor, start: accessor.ByteOffset,
 		components: componentsPerElement[accessor.Type], valueSize: bytesPerComponent[accessor.ComponentType]}
 	if found.components == 0 || found.valueSize == 0 {
@@ -56,13 +56,13 @@ func (file *gltfFile) findAccessor(accessorNumber int) (accessorBytes, error) {
 		}
 		return found, nil
 	}
-	data, err := file.bufferViewBytes(*accessor.BufferView)
+	data, err := content.bufferViewBytes(*accessor.BufferView)
 	if err != nil {
 		return accessorBytes{}, err
 	}
 	found.data = data
 	element := found.valueSize * found.components
-	found.stride = cmp.Or(file.document.BufferViews[*accessor.BufferView].ByteStride, element)
+	found.stride = cmp.Or(content.document.BufferViews[*accessor.BufferView].ByteStride, element)
 	if found.stride < element { // glTF's ACCESSOR_SMALL_BYTESTRIDE: elements would overlap
 		return accessorBytes{}, failure.Wrap(InvalidGLTF, fmt.Sprintf("%s: a stride of %d is shorter than its elements of %d bytes", name, found.stride, element), nil)
 	}
@@ -84,13 +84,13 @@ func fitsAfter(length, offset, size, stride, count int) bool {
 }
 
 // decodeAccessor returns an accessor's values as floats and the number of components per element.
-func (file *gltfFile) decodeAccessor(accessorNumber int) ([]float32, int, error) {
-	accessor, err := file.findAccessor(accessorNumber)
+func (content *gltfContent) decodeAccessor(accessorNumber int) ([]float32, int, error) {
+	accessor, err := content.findAccessor(accessorNumber)
 	if err != nil {
 		return nil, 0, err
 	}
 	name := "accessor " + strconv.Itoa(accessorNumber)
-	if err := file.memory.reserve(int64(accessor.Count)*int64(accessor.components), bytesPerFloat, name); err != nil {
+	if err := content.memory.reserve(int64(accessor.Count)*int64(accessor.components), bytesPerFloat, name); err != nil {
 		return nil, 0, err
 	}
 	values := make([]float32, accessor.Count*accessor.components)
@@ -99,7 +99,7 @@ func (file *gltfFile) decodeAccessor(accessorNumber int) ([]float32, int, error)
 			accessor.readElement(element, values[element*accessor.components:])
 		}
 	}
-	substitutes, err := file.findSparse(accessorNumber, accessor)
+	substitutes, err := content.findSparse(accessorNumber, accessor)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -160,15 +160,15 @@ func normalizeSigned(value, maximum float32, normalized bool) float32 {
 
 // readIndices reads a primitive's indices, each of which must name one of its vertices. They are
 // read as whole numbers, not through readAccessor's floats, which lose them past 2²⁴.
-func (file *gltfFile) readIndices(accessorNumber, vertexCount int) ([]uint32, error) {
-	accessor, err := file.findAccessor(accessorNumber)
+func (content *gltfContent) readIndices(accessorNumber, vertexCount int) ([]uint32, error) {
+	accessor, err := content.findAccessor(accessorNumber)
 	if err != nil {
 		return nil, err
 	}
 	if accessor.components != 1 {
 		return nil, failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" holds indices that are not single numbers", nil)
 	}
-	if err := file.memory.reserve(int64(accessor.Count), bytesPerIndex, "accessor "+strconv.Itoa(accessorNumber)); err != nil {
+	if err := content.memory.reserve(int64(accessor.Count), bytesPerIndex, "accessor "+strconv.Itoa(accessorNumber)); err != nil {
 		return nil, err
 	}
 	if vertexCount == 0 && accessor.Count > 0 {
@@ -177,7 +177,7 @@ func (file *gltfFile) readIndices(accessorNumber, vertexCount int) ([]uint32, er
 		return nil, failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" holds indices of a primitive with no vertices", nil)
 	}
 	indices := make([]uint32, accessor.Count)
-	substitutes, err := file.findSparse(accessorNumber, accessor)
+	substitutes, err := content.findSparse(accessorNumber, accessor)
 	if err != nil {
 		return nil, err
 	}
@@ -216,4 +216,33 @@ func readIndex(data []byte, componentType int) (uint32, bool) {
 		return binary.LittleEndian.Uint32(data), true
 	}
 	return 0, false
+}
+
+// readVertexColors reads COLOR_0 as RGBA, adding opaque alpha to RGB colors.
+func (content *gltfContent) readVertexColors(accessorNumber int) ([]float32, error) {
+	colors, components, err := content.readAccessor(accessorNumber)
+	if err != nil {
+		return nil, err
+	}
+	if components == 4 {
+		colors, _, err = content.ownedAccessor(accessorNumber)
+		return colors, err
+	}
+	if err := content.memory.reserve(int64(len(colors)/3)*4, bytesPerFloat, "accessor "+strconv.Itoa(accessorNumber)); err != nil {
+		return nil, err
+	}
+	return expandRGBToRGBA(colors), nil
+}
+
+// bufferViewBytes are the bytes of a buffer view.
+func (content *gltfContent) bufferViewBytes(number int) ([]byte, error) {
+	if number < 0 || number >= len(content.document.BufferViews) {
+		return nil, failure.Wrap(InvalidGLTF, "buffer view "+strconv.Itoa(number)+" does not exist", nil)
+	}
+	view := content.document.BufferViews[number]
+	if view.Buffer < 0 || view.Buffer >= len(content.buffers) || view.ByteOffset < 0 || view.ByteLength < 0 ||
+		view.ByteLength > len(content.buffers[view.Buffer])-view.ByteOffset {
+		return nil, failure.Wrap(InvalidGLTF, "buffer view "+strconv.Itoa(number)+" lies past its buffer", nil)
+	}
+	return content.buffers[view.Buffer][view.ByteOffset : view.ByteOffset+view.ByteLength], nil
 }

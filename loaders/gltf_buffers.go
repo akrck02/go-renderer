@@ -71,7 +71,7 @@ func (substitutes sparseSubstitutes) element(substitute int) int {
 
 // findSparse checks an accessor's sparse substitutions: their views hold them all, and each names
 // an element of the accessor. An accessor with none gives none.
-func (file *gltfFile) findSparse(accessorNumber int, accessor accessorBytes) (sparseSubstitutes, error) {
+func (content *gltfContent) findSparse(accessorNumber int, accessor accessorBytes) (sparseSubstitutes, error) {
 	sparse := accessor.Sparse
 	if sparse == nil {
 		return sparseSubstitutes{}, nil
@@ -80,12 +80,12 @@ func (file *gltfFile) findSparse(accessorNumber int, accessor accessorBytes) (sp
 	if sparse.Count < 0 || sparse.Count > accessor.Count {
 		return sparseSubstitutes{}, failure.Wrap(InvalidGLTF, name+"count is out of range", nil)
 	}
-	indices, err := file.packedValues(sparse.Indices.BufferView, sparse.Indices.ByteOffset, sparse.Count,
+	indices, err := content.packedValues(sparse.Indices.BufferView, sparse.Indices.ByteOffset, sparse.Count,
 		gltfAccessorDefinition{ComponentType: sparse.Indices.ComponentType}, 1, name+"indices")
 	if err != nil {
 		return sparseSubstitutes{}, err
 	}
-	values, err := file.packedValues(sparse.Values.BufferView, sparse.Values.ByteOffset, sparse.Count,
+	values, err := content.packedValues(sparse.Values.BufferView, sparse.Values.ByteOffset, sparse.Count,
 		accessor.gltfAccessorDefinition, accessor.components, name+"values")
 	if err != nil {
 		return sparseSubstitutes{}, err
@@ -100,8 +100,8 @@ func (file *gltfFile) findSparse(accessorNumber int, accessor accessorBytes) (sp
 }
 
 // packedValues finds count elements packed one after another in a buffer view, from an offset.
-func (file *gltfFile) packedValues(view, offset, count int, definition gltfAccessorDefinition, components int, name string) (accessorBytes, error) {
-	data, err := file.bufferViewBytes(view)
+func (content *gltfContent) packedValues(view, offset, count int, definition gltfAccessorDefinition, components int, name string) (accessorBytes, error) {
+	data, err := content.bufferViewBytes(view)
 	if err != nil {
 		return accessorBytes{}, err
 	}

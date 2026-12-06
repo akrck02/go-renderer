@@ -18,8 +18,8 @@ func alphaCutoffOf(definition gltfMaterialDefinition) float32 {
 }
 
 func (file *gltfFile) buildMaterials() ([]*scene.Material, error) {
-	materials := make([]*scene.Material, len(file.document.Materials))
-	for materialNumber, definition := range file.document.Materials {
+	materials := make([]*scene.Material, len(file.content.document.Materials))
+	for materialNumber, definition := range file.content.document.Materials {
 		materials[materialNumber] = &scene.Material{
 			Name:        definition.Name,
 			Kind:        materialKindFromExtras(definition.Extras),

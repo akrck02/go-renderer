@@ -16,7 +16,7 @@ func (file *gltfFile) buildTree(rootNumber int, built []bool, meshes [][]*scene.
 	if err != nil {
 		return nil, err
 	}
-	levels := []buildLevel{{parent: root, children: file.document.Nodes[rootNumber].Children, depth: 2}}
+	levels := []buildLevel{{parent: root, children: file.content.document.Nodes[rootNumber].Children, depth: 2}}
 	for len(levels) > 0 {
 		level := &levels[len(levels)-1]
 		if len(level.children) == 0 {
@@ -30,7 +30,7 @@ func (file *gltfFile) buildTree(rootNumber int, built []bool, meshes [][]*scene.
 			return nil, err
 		}
 		level.parent.Children = append(level.parent.Children, child)
-		levels = append(levels, buildLevel{parent: child, children: file.document.Nodes[number].Children, depth: depth + 1})
+		levels = append(levels, buildLevel{parent: child, children: file.content.document.Nodes[number].Children, depth: depth + 1})
 	}
 	return root, nil
 }
@@ -39,7 +39,7 @@ func (file *gltfFile) buildTree(rootNumber int, built []bool, meshes [][]*scene.
 // glTF's nodes form trees, so a node met a second time has two parents, or is its own ancestor:
 // both are invalid, and building either would copy it once per listing, or forever.
 func (file *gltfFile) buildNode(nodeNumber, depth int, built []bool, meshes [][]*scene.Mesh) (*scene.Node, error) {
-	if nodeNumber < 0 || nodeNumber >= len(file.document.Nodes) {
+	if nodeNumber < 0 || nodeNumber >= len(file.content.document.Nodes) {
 		return nil, failure.Wrap(InvalidGLTF, "node "+strconv.Itoa(nodeNumber)+" does not exist", nil)
 	}
 	if depth > largestNodeDepth {
@@ -49,7 +49,7 @@ func (file *gltfFile) buildNode(nodeNumber, depth int, built []bool, meshes [][]
 		return nil, failure.Wrap(InvalidGLTF, "node "+strconv.Itoa(nodeNumber)+" is listed twice in the tree", nil)
 	}
 	built[nodeNumber] = true
-	definition := file.document.Nodes[nodeNumber]
+	definition := file.content.document.Nodes[nodeNumber]
 	node := &scene.Node{Name: definition.Name, Transform: nodeTransform(definition), Tags: definition.Extras}
 	instances, err := file.readInstances(definition.Extensions.Instancing)
 	if err != nil {
@@ -98,7 +98,7 @@ func (file *gltfFile) readInstances(extension *gltfInstancingExtension) (*scene.
 		if !found {
 			return nil, 0, nil
 		}
-		return file.readAccessor(accessorNumber)
+		return file.content.readAccessor(accessorNumber)
 	}
 	translations, _, err := attribute("TRANSLATION")
 	if err != nil {
@@ -117,7 +117,7 @@ func (file *gltfFile) readInstances(extension *gltfInstancingExtension) (*scene.
 		return nil, err
 	}
 	count := max(len(translations)/3, len(rotations)/4, len(scales)/3)
-	if err := file.memory.reserve(int64(count), bytesPerInstance, "the instances of a node"); err != nil {
+	if err := file.content.memory.reserve(int64(count), bytesPerInstance, "the instances of a node"); err != nil {
 		return nil, err
 	}
 	return &scene.Instances{

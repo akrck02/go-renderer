@@ -7,11 +7,11 @@ import (
 )
 
 func TestMaterialExtrasGiveBuiltInTexturesAndGlow(test *testing.T) {
-	file := &gltfFile{document: gltfDocument{Materials: []gltfMaterialDefinition{
+	file := &gltfFile{content: gltfContent{document: gltfDocument{Materials: []gltfMaterialDefinition{
 		{Name: "street", Extras: map[string]any{"kind": "lit", "texture": "cobbles", "textureScale": 0.5}},
 		{Name: "flowers", Extras: map[string]any{"kind": "glow"}},
 		{Name: "odd", Extras: map[string]any{"texture": "marble"}},
-	}}}
+	}}}}
 	materials, err := file.buildMaterials()
 	if err != nil {
 		test.Fatal(err)
@@ -29,9 +29,9 @@ func TestMaterialExtrasGiveBuiltInTexturesAndGlow(test *testing.T) {
 }
 
 func TestTheOldPatternExtrasStillGiveTheirTextureWithCellsOfTheirSize(test *testing.T) {
-	file := &gltfFile{document: gltfDocument{Materials: []gltfMaterialDefinition{
+	file := &gltfFile{content: gltfContent{document: gltfDocument{Materials: []gltfMaterialDefinition{
 		{Name: "street", Extras: map[string]any{"pattern": "cobbles", "patternScale": 0.5}},
-	}}}
+	}}}}
 	materials, err := file.buildMaterials()
 	if err != nil {
 		test.Fatal(err)

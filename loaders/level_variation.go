@@ -50,7 +50,7 @@ func (file *gltfFile) readGrid(definition map[string]any, key string, variation 
 	if !isNumber {
 		return nil, failure.Wrap(InvalidGLTF, "water variation: "+key+" needs an accessor", nil)
 	}
-	values, _, err := file.ownedAccessor(int(accessor))
+	values, _, err := file.content.ownedAccessor(int(accessor))
 	if err != nil {
 		return nil, failure.Wrap(InvalidGLTF, "water variation "+key, err)
 	}

@@ -12,10 +12,10 @@ import (
 func TestLargeUnsignedIndicesAreReadExactly(test *testing.T) {
 	const index = 1<<24 + 1 // the first whole number a float32 cannot hold
 	view := 0
-	file := &gltfFile{buffers: [][]byte{binary.LittleEndian.AppendUint32(nil, index)}}
-	file.document.BufferViews = []gltfBufferViewDefinition{{ByteLength: 4}}
-	file.document.Accessors = []gltfAccessorDefinition{{BufferView: &view, ComponentType: 5125, Count: 1, Type: "SCALAR"}}
-	indices, err := file.readIndices(0, index+1)
+	file := &gltfFile{content: gltfContent{buffers: [][]byte{binary.LittleEndian.AppendUint32(nil, index)}}}
+	file.content.document.BufferViews = []gltfBufferViewDefinition{{ByteLength: 4}}
+	file.content.document.Accessors = []gltfAccessorDefinition{{BufferView: &view, ComponentType: 5125, Count: 1, Type: "SCALAR"}}
+	indices, err := file.content.readIndices(0, index+1)
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -66,10 +66,10 @@ func TestTwoNodesThatAreEachOthersChildAreInvalidGLTF(test *testing.T) {
 
 func TestIndicesStoredAsFloatsAreInvalidGLTF(test *testing.T) {
 	view := 0
-	file := &gltfFile{buffers: [][]byte{littleEndianFloats(0, 1, 2)}}
-	file.document.BufferViews = []gltfBufferViewDefinition{{ByteLength: 12}}
-	file.document.Accessors = []gltfAccessorDefinition{{BufferView: &view, ComponentType: 5126, Count: 3, Type: "SCALAR"}}
-	if _, err := file.readIndices(0, 3); !errors.Is(err, InvalidGLTF) {
+	file := &gltfFile{content: gltfContent{buffers: [][]byte{littleEndianFloats(0, 1, 2)}}}
+	file.content.document.BufferViews = []gltfBufferViewDefinition{{ByteLength: 12}}
+	file.content.document.Accessors = []gltfAccessorDefinition{{BufferView: &view, ComponentType: 5126, Count: 3, Type: "SCALAR"}}
+	if _, err := file.content.readIndices(0, 3); !errors.Is(err, InvalidGLTF) {
 		test.Fatalf("%v, not %s", err, InvalidGLTF.Name())
 	}
 }

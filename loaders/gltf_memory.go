@@ -63,34 +63,34 @@ type decodedAccessor struct {
 
 // readAccessor returns an accessor's values as floats and the number of components per element,
 // decoded the first time: every later reader gets the same values, which it must not change.
-func (file *gltfFile) readAccessor(accessorNumber int) ([]float32, int, error) {
-	if decoded, found := file.decoded[accessorNumber]; found {
+func (content *gltfContent) readAccessor(accessorNumber int) ([]float32, int, error) {
+	if decoded, found := content.decoded[accessorNumber]; found {
 		return decoded.values, decoded.components, nil
 	}
-	values, components, err := file.decodeAccessor(accessorNumber)
+	values, components, err := content.decodeAccessor(accessorNumber)
 	if err != nil {
 		return nil, 0, err
 	}
-	if file.decoded == nil {
-		file.decoded = map[int]*decodedAccessor{}
+	if content.decoded == nil {
+		content.decoded = map[int]*decodedAccessor{}
 	}
-	file.decoded[accessorNumber] = &decodedAccessor{values: values, components: components}
+	content.decoded[accessorNumber] = &decodedAccessor{values: values, components: components}
 	return values, components, nil
 }
 
 // ownedAccessor returns an accessor's values for the scene to keep: the decoded ones the first
 // time, a copy after, so two meshes made from one accessor can each be changed on their own.
-func (file *gltfFile) ownedAccessor(accessorNumber int) ([]float32, int, error) {
-	values, components, err := file.readAccessor(accessorNumber)
+func (content *gltfContent) ownedAccessor(accessorNumber int) ([]float32, int, error) {
+	values, components, err := content.readAccessor(accessorNumber)
 	if err != nil {
 		return nil, 0, err
 	}
-	decoded := file.decoded[accessorNumber]
+	decoded := content.decoded[accessorNumber]
 	if !decoded.handedOut {
 		decoded.handedOut = true
 		return values, components, nil
 	}
-	if err := file.memory.reserve(int64(len(values)), bytesPerFloat, "a copy of accessor "+strconv.Itoa(accessorNumber)); err != nil {
+	if err := content.memory.reserve(int64(len(values)), bytesPerFloat, "a copy of accessor "+strconv.Itoa(accessorNumber)); err != nil {
 		return nil, 0, err
 	}
 	return slices.Clone(values), components, nil

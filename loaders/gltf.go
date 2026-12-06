@@ -131,15 +131,22 @@ const (
 
 // gltfFile is a parsed document with its binary buffers.
 type gltfFile struct {
-	document  gltfDocument
-	buffers   [][]byte
+	content   gltfContent
 	directory string                 // folder of the file, for external buffers and sky images; "" when it has none (ReadScene)
 	textures  map[int]*scene.Texture // made so far, by the document's texture number: materials share them
 	pictures  map[int]*draw2d.Image  // decoded so far, by the document's image number: textures share them
-	memory    memoryAllowance        // what reading the file may allocate, and has
-	decoded   map[int]*decodedAccessor
 	// toldNotFinite is true once the file was reported for a vertex that is not finite
 	toldNotFinite bool
+}
+
+// gltfContent is what a glTF file holds, read but not yet built into anything: its document, its
+// binary buffers, and the accessors and buffer views read out of them, within what reading the
+// file may allocate. The scene and the immediate model are both built from it.
+type gltfContent struct {
+	document gltfDocument
+	buffers  [][]byte
+	memory   memoryAllowance // what reading the file may allocate, and has
+	decoded  map[int]*decodedAccessor
 }
 
 // LoadScene reads a glTF 2.0 file (.glb, or .gltf with its buffers beside it or in data URIs)
@@ -172,8 +179,8 @@ func ReadScene(reader io.Reader) (*scene.Scene, error) {
 	if !isGLBContainer(content) {
 		return nil, failure.Wrap(InvalidGLTF, "not a .glb file", nil)
 	}
-	file := &gltfFile{memory: memoryAllowance{fileBytes: int64(len(content))}}
-	if err := file.parseGLBContainer(content); err != nil {
+	file := &gltfFile{content: gltfContent{memory: memoryAllowance{fileBytes: int64(len(content))}}}
+	if err := file.content.parseGLBContainer(content); err != nil {
 		return nil, err
 	}
 	if err := file.loadBuffers(); err != nil {
@@ -187,11 +194,11 @@ func readGLTFFile(path string) (*gltfFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	file := &gltfFile{directory: filepath.Dir(path), memory: memoryAllowance{fileBytes: int64(len(content))}} // "." for a bare file name, never ""
+	file := &gltfFile{directory: filepath.Dir(path), content: gltfContent{memory: memoryAllowance{fileBytes: int64(len(content))}}} // "." for a bare file name, never ""
 	if isGLBContainer(content) {
-		err = file.parseGLBContainer(content)
+		err = file.content.parseGLBContainer(content)
 	} else {
-		err = readDocument(content, &file.document)
+		err = readDocument(content, &file.content.document)
 	}
 	if err != nil {
 		return nil, err
@@ -204,17 +211,17 @@ func isGLBContainer(content []byte) bool {
 }
 
 // parseGLBContainer reads the JSON chunk and the embedded binary chunk of a .glb file.
-func (file *gltfFile) parseGLBContainer(content []byte) error {
+func (content *gltfContent) parseGLBContainer(container []byte) error {
 	var jsonChunk, binaryChunk []byte
-	for offset := 12; offset+8 <= len(content); {
-		length := binary.LittleEndian.Uint32(content[offset:])
-		chunkType := binary.LittleEndian.Uint32(content[offset+4:])
+	for offset := 12; offset+8 <= len(container); {
+		length := binary.LittleEndian.Uint32(container[offset:])
+		chunkType := binary.LittleEndian.Uint32(container[offset+4:])
 		// compared before it is added to anything: on a 32-bit machine a length past 2 GiB read
 		// as an int is negative, and would pass
-		if uint64(length) > uint64(len(content)-offset-8) {
+		if uint64(length) > uint64(len(container)-offset-8) {
 			return failure.Wrap(InvalidGLTF, "a .glb chunk is cut short", nil)
 		}
-		data := content[offset+8 : offset+8+int(length)]
+		data := container[offset+8 : offset+8+int(length)]
 		switch chunkType {
 		case glbJSONChunk:
 			jsonChunk = data
@@ -223,8 +230,8 @@ func (file *gltfFile) parseGLBContainer(content []byte) error {
 		}
 		offset += 8 + int(length)
 	}
-	file.buffers = [][]byte{binaryChunk}
-	return readDocument(jsonChunk, &file.document)
+	content.buffers = [][]byte{binaryChunk}
+	return readDocument(jsonChunk, &content.document)
 }
 
 // readDocument reads a glTF document's JSON.
@@ -243,7 +250,7 @@ func readDocument(content []byte, document *gltfDocument) error {
 // loadBuffers reads the buffers a document names by URI: in a data URI, or in a file beside it.
 // A buffer without a URI is a .glb's own binary chunk, already read.
 func (file *gltfFile) loadBuffers() error {
-	for bufferNumber, buffer := range file.document.Buffers {
+	for bufferNumber, buffer := range file.content.document.Buffers {
 		if buffer.URI == "" {
 			continue
 		}
@@ -251,11 +258,11 @@ func (file *gltfFile) loadBuffers() error {
 		if err != nil {
 			return err
 		}
-		for len(file.buffers) <= bufferNumber {
-			file.buffers = append(file.buffers, nil)
+		for len(file.content.buffers) <= bufferNumber {
+			file.content.buffers = append(file.content.buffers, nil)
 		}
-		file.buffers[bufferNumber] = data
-		file.memory.fileBytes += int64(len(data))
+		file.content.buffers[bufferNumber] = data
+		file.content.memory.fileBytes += int64(len(data))
 	}
 	return nil
 }
@@ -274,10 +281,10 @@ func (file *gltfFile) buildScene() (*scene.Scene, error) {
 		return nil, err
 	}
 	rootNodes, sceneExtras, holdsEveryNode := file.rootNodesAndExtras()
-	if err := file.memory.reserve(int64(len(file.document.Nodes)), bytesPerNode, "the nodes"); err != nil {
+	if err := file.content.memory.reserve(int64(len(file.content.document.Nodes)), bytesPerNode, "the nodes"); err != nil {
 		return nil, err
 	}
-	built := make([]bool, len(file.document.Nodes))
+	built := make([]bool, len(file.content.document.Nodes))
 	for _, nodeNumber := range rootNodes {
 		node, err := file.buildTree(nodeNumber, built, meshes)
 		if err != nil {
@@ -305,7 +312,7 @@ func (file *gltfFile) buildScene() (*scene.Scene, error) {
 // rootNodesAndExtras are the chosen scene's roots and extras. A file without one shows every
 // node, from its parentless nodes: holdsEveryNode says so, and that the tree must reach them all.
 func (file *gltfFile) rootNodesAndExtras() (roots []int, extras map[string]any, holdsEveryNode bool) {
-	document := file.document
+	document := file.content.document
 	if document.Scene >= 0 && document.Scene < len(document.Scenes) {
 		chosen := document.Scenes[document.Scene]
 		return chosen.Nodes, chosen.Extras, false

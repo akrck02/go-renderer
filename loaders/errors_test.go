@@ -42,11 +42,11 @@ func TestBrokenFilesAreInvalidGLTF(test *testing.T) {
 
 func TestAnAccessorOfAnUnknownTypeIsUnsupportedAccessor(test *testing.T) {
 	file := &gltfFile{}
-	file.document.Accessors = append(file.document.Accessors, gltfAccessorDefinition{Type: "MAT9", ComponentType: 5126, Count: 1})
-	if _, _, err := file.readAccessor(0); !errors.Is(err, UnsupportedAccessor) {
+	file.content.document.Accessors = append(file.content.document.Accessors, gltfAccessorDefinition{Type: "MAT9", ComponentType: 5126, Count: 1})
+	if _, _, err := file.content.readAccessor(0); !errors.Is(err, UnsupportedAccessor) {
 		test.Fatalf("%v, not %s", err, UnsupportedAccessor.Name())
 	}
-	if _, _, err := file.readAccessor(1); !errors.Is(err, InvalidGLTF) {
+	if _, _, err := file.content.readAccessor(1); !errors.Is(err, InvalidGLTF) {
 		test.Fatalf("an accessor that does not exist: %v, not %s", err, InvalidGLTF.Name())
 	}
 }

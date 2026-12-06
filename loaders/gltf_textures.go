@@ -44,14 +44,14 @@ func (file *gltfFile) primitiveUVs(primitive gltfPrimitiveDefinition) ([]float32
 		return nil, nil
 	}
 	if transform == nil {
-		uvs, _, err := file.ownedAccessor(accessor)
+		uvs, _, err := file.content.ownedAccessor(accessor)
 		return uvs, err
 	}
-	uvs, _, err := file.readAccessor(accessor)
+	uvs, _, err := file.content.readAccessor(accessor)
 	if err != nil {
 		return nil, err
 	}
-	if err := file.memory.reserve(int64(len(uvs)), bytesPerFloat, "transformed UVs of accessor "+strconv.Itoa(accessor)); err != nil {
+	if err := file.content.memory.reserve(int64(len(uvs)), bytesPerFloat, "transformed UVs of accessor "+strconv.Itoa(accessor)); err != nil {
 		return nil, err
 	}
 	moved := slices.Clone(uvs)
@@ -71,10 +71,10 @@ func (usage gltfTextureUsage) uvSet() int {
 // baseColorUsage is how a primitive's material lays its base colour texture; with no material or
 // texture, the first UV set as it is.
 func (file *gltfFile) baseColorUsage(primitive gltfPrimitiveDefinition) gltfTextureUsage {
-	if primitive.Material == nil || *primitive.Material < 0 || *primitive.Material >= len(file.document.Materials) {
+	if primitive.Material == nil || *primitive.Material < 0 || *primitive.Material >= len(file.content.document.Materials) {
 		return gltfTextureUsage{}
 	}
-	if usage := file.document.Materials[*primitive.Material].PbrMetallicRoughness.BaseColorTexture; usage != nil {
+	if usage := file.content.document.Materials[*primitive.Material].PbrMetallicRoughness.BaseColorTexture; usage != nil {
 		return *usage
 	}
 	return gltfTextureUsage{}
@@ -133,11 +133,11 @@ func (file *gltfFile) texture(number int) (*scene.Texture, error) {
 	if texture, made := file.textures[number]; made {
 		return texture, nil
 	}
-	if number < 0 || number >= len(file.document.Textures) {
+	if number < 0 || number >= len(file.content.document.Textures) {
 		return nil, failure.Wrap(InvalidGLTF, "texture "+strconv.Itoa(number)+" does not exist", nil)
 	}
-	definition := file.document.Textures[number]
-	if definition.Source == nil || *definition.Source < 0 || *definition.Source >= len(file.document.Images) {
+	definition := file.content.document.Textures[number]
+	if definition.Source == nil || *definition.Source < 0 || *definition.Source >= len(file.content.document.Images) {
 		return nil, failure.Wrap(InvalidGLTF, "texture "+strconv.Itoa(number)+" has no picture", nil)
 	}
 	picture, err := file.picture(*definition.Source)
@@ -156,10 +156,10 @@ func (file *gltfFile) texture(number int) (*scene.Texture, error) {
 // applySampler reads how a texture wraps (along u: scene.Texture has one wrap) and whether it is
 // sharp (magnified to the nearest pixel). Without a sampler a texture repeats, smooth.
 func (file *gltfFile) applySampler(texture *scene.Texture, number *int) {
-	if number == nil || *number < 0 || *number >= len(file.document.Samplers) {
+	if number == nil || *number < 0 || *number >= len(file.content.document.Samplers) {
 		return
 	}
-	sampler := file.document.Samplers[*number]
+	sampler := file.content.document.Samplers[*number]
 	texture.Sharp = sampler.MagFilter == nearestFilter
 	switch sampler.WrapS {
 	case clampToEdge:
@@ -177,7 +177,7 @@ func (file *gltfFile) picture(number int) (*draw2d.Image, error) {
 	if picture, decoded := file.pictures[number]; decoded {
 		return picture, nil
 	}
-	content, name, err := file.imageContent(file.document.Images[number])
+	content, name, err := file.imageContent(file.content.document.Images[number])
 	if err != nil {
 		return nil, err
 	}
@@ -204,13 +204,13 @@ func (file *gltfFile) reservePixels(content []byte, name string) error {
 	if err != nil {
 		return failure.Wrap(ImageNotDecoded, name, err)
 	}
-	return file.memory.reserve(decodingBytes, bytesPerByte, "the pixels of "+name)
+	return file.content.memory.reserve(decodingBytes, bytesPerByte, "the pixels of "+name)
 }
 
 // imageContent is an image's encoded bytes, and a name for it in errors.
 func (file *gltfFile) imageContent(definition gltfImageDefinition) ([]byte, string, error) {
 	if definition.BufferView != nil {
-		content, err := file.bufferViewBytes(*definition.BufferView)
+		content, err := file.content.bufferViewBytes(*definition.BufferView)
 		return content, "in buffer view " + strconv.Itoa(*definition.BufferView), err
 	}
 	content, err := file.uriContent(definition.URI, "a texture's picture")
@@ -218,17 +218,4 @@ func (file *gltfFile) imageContent(definition gltfImageDefinition) ([]byte, stri
 		return content, "in a data URI", err
 	}
 	return content, definition.URI, err
-}
-
-// bufferViewBytes are the bytes of a buffer view.
-func (file *gltfFile) bufferViewBytes(number int) ([]byte, error) {
-	if number < 0 || number >= len(file.document.BufferViews) {
-		return nil, failure.Wrap(InvalidGLTF, "buffer view "+strconv.Itoa(number)+" does not exist", nil)
-	}
-	view := file.document.BufferViews[number]
-	if view.Buffer < 0 || view.Buffer >= len(file.buffers) || view.ByteOffset < 0 || view.ByteLength < 0 ||
-		view.ByteLength > len(file.buffers[view.Buffer])-view.ByteOffset {
-		return nil, failure.Wrap(InvalidGLTF, "buffer view "+strconv.Itoa(number)+" lies past its buffer", nil)
-	}
-	return file.buffers[view.Buffer][view.ByteOffset : view.ByteOffset+view.ByteLength], nil
 }
