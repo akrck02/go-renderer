@@ -2,6 +2,7 @@ package opengl
 
 import (
 	"github.com/akrck02/go-renderer/internal/sceneplan"
+	"github.com/akrck02/go-renderer/scene"
 	"github.com/go-gl/gl/v4.1-core/gl"
 )
 
@@ -57,10 +58,9 @@ func (programs *depthPrograms) eachInProgramOrder(commands []sceneplan.Command, 
 	}
 }
 
-// forCommand is the program a caster is drawn with, in use, with a masked caster's colour, cutoff
-// and texture set.
-func (programs *depthPrograms) forCommand(command sceneplan.Command, textures *textureStore) *shaderProgram {
-	material := command.Material
+// forMaterial is the program a caster in a material is drawn with, in use, with a masked
+// caster's colour, cutoff and texture set.
+func (programs *depthPrograms) forMaterial(material *scene.Material, textures *textureStore) *shaderProgram {
 	if material.AlphaCutoff <= 0 {
 		return programs.use(programs.plain)
 	}

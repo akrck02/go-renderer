@@ -21,7 +21,6 @@ func highCard(material *scene.Material) *scene.Mesh {
 // here a card cut away entirely, so nothing is drawn of it, darkens the floor beside it as an
 // opaque square would. A batch casts the shadow of its own level's material.
 func TestAnInstancedLevelCastsTheShadowOfItsOwnMaterial(test *testing.T) {
-	test.Skip("hunter: the shadow pass draws an instanced level in the finer version's material (round 220)")
 	openTestContext(test, lightTestSide, lightTestSide)
 	renderer, err := NewSceneRenderer(overlay.Fonts{})
 	if err != nil {

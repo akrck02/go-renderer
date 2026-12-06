@@ -105,7 +105,7 @@ func (shadow *shadowMap) renderShadowPass(commands []sceneplan.Command, region s
 	})
 	shadow.programs.eachInProgramOrder(commands, func(command sceneplan.Command) {
 		if sceneplan.CastsShadow(command) {
-			draw(shadow.programs.forCommand(command, textures), command)
+			draw(shadow.programs.forMaterial(command.Material, textures), command)
 		}
 	})
 	gl.Disable(gl.POLYGON_OFFSET_FILL)

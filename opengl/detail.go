@@ -38,7 +38,9 @@ func passBias(material *scene.Material, which sceneplan.Pass) float32 {
 	return material.DepthBias
 }
 
-// drawVisibleInstances draws the visible cells of an instanced node, one call per level of detail.
+// drawVisibleInstances draws the visible cells of an instanced node, one call per level of detail,
+// each level in its own material: in the shadow pass too, so a level cut out as a card casts the
+// shadow of its picture, not of the finer version's.
 func (renderer *SceneRenderer) drawVisibleInstances(program *shaderProgram, command sceneplan.Command, view sceneplan.Viewpoint, which sceneplan.Pass) {
 	drawn := command.Material // the material set for the command
 	for _, batch := range renderer.planner.InstanceBatches(command, view, which) {
@@ -46,16 +48,31 @@ func (renderer *SceneRenderer) drawVisibleInstances(program *shaderProgram, comm
 		if buffers == nil || batch.Count == 0 {
 			continue
 		}
-		if which == sceneplan.MainPass { // each batch's level in its own material
-			if material := sceneplan.LevelMaterial(batch.Mesh, command.Material); material != drawn {
-				renderer.setMaterial(material)
-				drawn = material
-			}
-			buffers.ensureUVs(batch.Mesh, drawn)
+		if material := sceneplan.LevelMaterial(batch.Mesh, command.Material); material != drawn {
+			program = renderer.switchMaterial(program, command, material, which)
+			drawn = material
 		}
+		buffers.ensureUVs(batch.Mesh, drawn)
 		drawInstanced(program, buffers, batch.Count)
 		renderer.planner.Count(which, batch.Mesh, batch.Count)
 	}
+}
+
+// switchMaterial sets a level's material for the rest of a command's batches and gives back the
+// program to draw them with: the scene's in the main pass; in the shadow pass the depth program
+// the material asks for (plain or masked), which then needs the command's own uniforms too.
+func (renderer *SceneRenderer) switchMaterial(program *shaderProgram, command sceneplan.Command, material *scene.Material, which sceneplan.Pass) *shaderProgram {
+	if which == sceneplan.MainPass {
+		renderer.setMaterial(material)
+		return program
+	}
+	depth := renderer.shadow.programs.forMaterial(material, renderer.textures)
+	if depth != program {
+		depth.setModel(command.World)
+		depth.setFloat("sway", command.Material.Sway)
+		depth.setFloat("depthBias", passBias(material, which))
+	}
+	return depth
 }
 
 // instanceBatch is an instance buffer drawn with one version of the mesh.

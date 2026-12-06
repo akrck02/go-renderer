@@ -57,7 +57,7 @@ func (seabed *seabedMap) render(region sceneplan.SeabedRegion, commands []scenep
 		program.setFloat("verticalScale", 1)
 	})
 	seabed.programs.eachInProgramOrder(commands, func(command sceneplan.Command) {
-		drawWholeMesh(seabed.owner, seabed.programs.forCommand(command, textures), command)
+		drawWholeMesh(seabed.owner, seabed.programs.forMaterial(command.Material, textures), command)
 	})
 }
 
