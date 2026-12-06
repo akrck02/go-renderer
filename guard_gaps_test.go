@@ -17,9 +17,6 @@ import (
 // The tests in this file hold the structure's rules where the root tests above leave a gap: each
 // names the smallest edit that breaks the rule and that the rule's own test lets through.
 
-// gapSkip is the reason every test here is skipped until the rule's owner takes it up.
-const gapSkip = "hunter: a plausible break the rule's own test lets through (round 195); this test catches it and passes on today's code"
-
 // moduleSources are the module's Go files, tests left out, in what Go builds (no hidden folder,
 // no testdata).
 func moduleSources(test *testing.T) []string {
@@ -46,7 +43,6 @@ func moduleSources(test *testing.T) []string {
 // backend that the backend does not import (android/java) may import another backend unseen:
 // android/java importing opengl passes every root test.
 func TestNoPackageInsideABackendImportsAnotherBackend(test *testing.T) {
-	test.Skip(gapSkip)
 	for name, found := range modulePackages(test) {
 		for _, backend := range backendsAndPlatforms {
 			if !isInside(name, backend) {
@@ -67,7 +63,6 @@ func TestNoPackageInsideABackendImportsAnotherBackend(test *testing.T) {
 // them (scene/sample) may import what draws: scene/sample importing gles, with floors.py run as
 // the floors test asks, passes every root test.
 func TestNothingInsideTheDeviceFreePackagesImportsWhatDraws(test *testing.T) {
-	test.Skip(gapSkip)
 	for name, found := range modulePackages(test) {
 		for _, free := range deviceFree {
 			if !isInside(name, free) {
@@ -87,7 +82,6 @@ func TestNothingInsideTheDeviceFreePackagesImportsWhatDraws(test *testing.T) {
 // (smallfonts && ownicons), or for a system no build reads (windows, or a _windows.go name), is
 // in no build: svg importing gles in such a file passes every root test.
 func TestEveryFileOfTheModuleIsInABuildTheFloorsRead(test *testing.T) {
-	test.Skip(gapSkip)
 	for _, path := range moduleSources(test) {
 		if isToolRunByHand(test, path) || inSomeBuild(test, path) {
 			continue
@@ -139,7 +133,6 @@ func inSomeBuild(test *testing.T, path string) bool {
 // package variable (var parse = func() ..., as bake.go's gammaTable is) may be any length: one of
 // 48 lines passes every root test.
 func TestEveryFunctionHeldByAPackageVariableIsShort(test *testing.T) {
-	test.Skip(gapSkip)
 	files := token.NewFileSet()
 	for _, path := range moduleSources(test) {
 		if isAuthors(path) {
@@ -188,7 +181,6 @@ func packageFunctionValues(file *ast.File) []*ast.FuncLit {
 // constant or variable (an error code, a limit) may have any comment: "// the most pictures a
 // cache keeps" over const MostPictures passes every root test.
 func TestEveryPublicConstantsAndVariablesCommentStartsWithItsName(test *testing.T) {
-	test.Skip(gapSkip)
 	for _, path := range moduleSources(test) {
 		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ParseComments)
 		if err != nil {
@@ -247,7 +239,6 @@ func startsWithAnExportedName(comment string, names []*ast.Ident) bool {
 // written in the external test package (package gles_test) that uses only graphics passes every
 // root test, where the same test in package gles fails.
 func TestEveryExternalTestOfAPackagesBehaviourLivesInThatPackage(test *testing.T) {
-	test.Skip(gapSkip)
 	externals := map[string][]*ast.File{}
 	files := token.NewFileSet()
 	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
@@ -306,7 +297,6 @@ func ownImportName(file *ast.File, folder string) string {
 // returning one passes every root test. A type that wraps another error (Unwrap) keeps the code
 // of what it wraps, as browser's stoppedAfterDrawing does.
 func TestEveryErrorTypeOfACodedPackageWrapsAnError(test *testing.T) {
-	test.Skip(gapSkip)
 	for _, folder := range foldersThatDeclareCodes(test) {
 		methods := map[string]map[string]bool{} // each type's methods, by the type's name
 		for _, path := range packageFiles(test, folder) {
@@ -347,7 +337,6 @@ var bareFileName = regexp.MustCompile(`(?:^|[^/\w.-])([A-Za-z][A-Za-z0-9_-]*\.(?
 // names a file alone, the way most comments do ("as glb_reader.go reads a mesh"), may name one that
 // moved or never was: it passes every root test.
 func TestEveryFileACommentNamesAloneIsInTheRepository(test *testing.T) {
-	test.Skip(gapSkip)
 	names := map[string]bool{}
 	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -410,7 +399,6 @@ func cgoPreamble(file *ast.File) *ast.CommentGroup {
 // package's entry, comments included. A page taken out with a # before its entry is still
 // counted: camera's entry commented out passes every root test.
 func TestEveryPublicPackageHasAPageThatGenerateWrites(test *testing.T) {
-	test.Skip(gapSkip)
 	script, err := os.ReadFile("docs/5-reference/generate.py")
 	if err != nil {
 		test.Fatal(err)
