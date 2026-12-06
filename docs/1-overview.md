@@ -112,6 +112,7 @@ The menu on the left (or the files in `docs/`) follows this order.
 - [Drawing an SVG icon](4-guides/13-svg-icons.md): reading icon sets, and how a path becomes pixels
 - [Drawing for a headset](4-guides/14-headsets.md): OpenXR on Android, each eye's picture, the controllers
 - [When the device is small](4-guides/15-when-the-device-is-small.md): what is shrunk, split and said when a GPU takes less
+- [Text, notifications and access on Android](4-guides/16-android-text-and-access.md): the keyboard's text, notifications, TalkBack, emoji, choosing files
 
 **Reference**
 
