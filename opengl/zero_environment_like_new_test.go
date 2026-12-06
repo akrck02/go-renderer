@@ -13,7 +13,6 @@ import (
 // reads world.Environment.Ambient, which is 0 in a literal, so its ground is lit by the sun alone
 // and comes out darker than the same ground in a scene made by New.
 func TestALiteralSceneIsDrawnAsNewsScene(test *testing.T) {
-	test.Skip("hunter: gles reads the zero environment's own ambient, not the effective light's (round 216)")
 	openTestContext(test, lightTestSide, lightTestSide)
 	desktop, err := NewSceneRenderer(overlay.Fonts{})
 	if err != nil {
