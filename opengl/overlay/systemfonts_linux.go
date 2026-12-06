@@ -27,6 +27,10 @@ func desktopFonts() (Fonts, error) {
 		regularIndex: regular.index, mediumIndex: regular.index, boldIndex: bold.index, monoIndex: mono.index}, nil
 }
 
+// fontPlaceMask keeps the part of fontconfig's index that is a font's place in its file, the
+// lower 16 bits; above them it writes a variable font's named instance.
+const fontPlaceMask = 1<<16 - 1
+
 // matchedFile is a font file fontconfig names, and which font of it is meant: its place in a
 // collection (.ttc), 0 for a file of one font.
 type matchedFile struct {
@@ -84,10 +88,13 @@ func matchedFont(pattern string) matchedFile {
 	}
 	indexText, path, _ := strings.Cut(strings.TrimSpace(string(output)), "\n")
 	matched := matchedFile{path: strings.TrimSpace(path)}
-	matched.index, err = strconv.Atoi(strings.TrimSpace(indexText))
+	index, err := strconv.Atoi(strings.TrimSpace(indexText))
 	if err != nil {
-		matched.index = 0 // an older fontconfig without the index: the file's first font
+		index = 0 // an older fontconfig without the index: the file's first font
 	}
+	// the low bits are the font's place in its file; the high ones a variable font's named
+	// instance (Bold), which x/image does not draw: the font's default instance is drawn instead
+	matched.index = index & fontPlaceMask
 	matched.data = readableFontFile(matched.path, matched.index) // nil, as no file, when it cannot be read
 	return matched
 }

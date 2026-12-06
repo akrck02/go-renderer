@@ -23,7 +23,6 @@ const namedInstanceIndex = 2 << 16
 // first: desktopFonts must hand it out, as it did before it read the index, not lose the
 // desktop's font because the index is not a place in a collection.
 func TestAVariableFontsNamedInstanceIsReadAsItsFont(test *testing.T) {
-	test.Skip("hunter: fontconfig's index of a variable font's named instance (instance << 16) is taken as a place in a collection, and the desktop's font is not read (severity 2, regression 4a63e8c)")
 	folder := test.TempDir()
 	fontPath := filepath.Join(folder, "Variable.ttf")
 	if err := os.WriteFile(fontPath, goregular.TTF, 0o600); err != nil {
@@ -40,5 +39,32 @@ func TestAVariableFontsNamedInstanceIsReadAsItsFont(test *testing.T) {
 	}
 	if matched.data == nil {
 		test.Fatalf("fc-match's font at index %d (a named instance of the file's first font) is not read", namedInstanceIndex)
+	}
+}
+
+// The desktop's bold, a named instance of the same variable font, is the same font to x/image
+// (which draws only the default instance), so it is drawn as a made-up bold, as before the index
+// was read.
+func TestAVariableFontsBoldInstanceIsAMadeUpBold(test *testing.T) {
+	folder := test.TempDir()
+	fontPath := filepath.Join(folder, "Variable.ttf")
+	if err := os.WriteFile(fontPath, goregular.TTF, 0o600); err != nil {
+		test.Fatal(err)
+	}
+	script := "#!/bin/sh\nprintf '%s\\n%s' " + strconv.Itoa(namedInstanceIndex) + " " + fontPath + "\n"
+	if err := os.WriteFile(filepath.Join(folder, "fc-match"), []byte(script), 0o700); err != nil {
+		test.Fatal(err)
+	}
+	test.Setenv("PATH", folder) // no gsettings: fontconfig's own families
+	fonts, err := desktopFonts()
+	if err != nil {
+		test.Fatal(err)
+	}
+	loaded, err := loadFonts(fonts)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if !loaded.boldMadeUp {
+		test.Fatal("the bold instance of the regular's variable font is not drawn as a made-up bold")
 	}
 }
