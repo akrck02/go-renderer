@@ -142,7 +142,7 @@ func (reader *queueReader) key(event *C.AInputEvent) bool {
 	}
 	types := false
 	if pressed {
-		unicode := reader.characterOf(action, code, meta, known)
+		unicode := reader.characterOf(action, code, meta, C.AInputEvent_getDeviceId(event), known)
 		types = unicode != 0
 		if !repeated || uint32(unicode)&combiningAccent == 0 { // a dead key held waits once
 			for _, character := range reader.accents.typed(unicode) {
@@ -178,11 +178,12 @@ func (reader *queueReader) swallowsBackspace(key input.Key, pressed, repeated bo
 // characterOf asks Android what a key types, which knows every layout, as getUnicodeChar tells it:
 // a dead key's accent comes with the combiningAccent bit, for accents to put on the next letter.
 // What the key code tells is kept when Android cannot be asked or says the key types nothing.
-func (reader *queueReader) characterOf(action, code, meta C.int32_t, known rune) int32 {
+// device is the keyboard's, whose layout Android answers with.
+func (reader *queueReader) characterOf(action, code, meta, device C.int32_t, known rune) int32 {
 	if reader.env == nil {
 		return int32(known)
 	}
-	unicode := int32(C.key_character(reader.env, C.int(action), C.int(code), C.int(meta)))
+	unicode := int32(C.key_character(reader.env, C.int(action), C.int(code), C.int(meta), C.int(device)))
 	if unicode == 0 {
 		return int32(known)
 	}
