@@ -8,7 +8,6 @@ import "testing"
 // what came meanwhile), must still be read where the click was, or the tree goes where the
 // pointer went after it: read as a shortcut's modifier is, the move belongs to the next step.
 func TestAClickFollowedByAMoveInOneStepIsReadWhereItWasClicked(test *testing.T) {
-	test.Skip("hunter: a move after a click in the same step moves CursorX and CursorY before the step is read, so a program acting where Clicked happened (the guides' PointOnGround(state.CursorX, state.CursorY)) acts where the pointer went after it (severity 2, pre-existing)")
 	state := NewState()
 	feed := state.Feed()
 	feed.MoveCursor(100, 100)

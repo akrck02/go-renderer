@@ -185,18 +185,22 @@ type State struct {
 	rightStickX, rightStickY float64
 	hasCursorPosition        bool
 	leaving                  bool // the pointer goes off the window when this frame ends (PointerLeaves)
-	backPressed              bool // the system's back, this step (PressBack)
-	backTaken                bool // a part of the program answered it (TakeBack)
-	backUnanswered           bool // the last step had a back nobody answered (BackUnanswered)
-	cursorLockRequested      bool
-	fullscreenRequested      bool
-	cursorShape              CursorShape
-	mouseClaimed             bool
-	keyboardClaimed          bool
-	FramebufferWidth         int // updated by the backend
-	FramebufferHeight        int
-	WindowWidth              int // window size in cursor coordinates
-	WindowHeight             int
+	// movedAfterRelease holds a move made after a button was let go in this step, for the next step
+	// to read: the release is read where it happened (MoveCursor).
+	movedAfterRelease   bool
+	movedToX, movedToY  float64
+	backPressed         bool // the system's back, this step (PressBack)
+	backTaken           bool // a part of the program answered it (TakeBack)
+	backUnanswered      bool // the last step had a back nobody answered (BackUnanswered)
+	cursorLockRequested bool
+	fullscreenRequested bool
+	cursorShape         CursorShape
+	mouseClaimed        bool
+	keyboardClaimed     bool
+	FramebufferWidth    int // updated by the backend
+	FramebufferHeight   int
+	WindowWidth         int // window size in cursor coordinates
+	WindowHeight        int
 	// Clipboard is set by the backend; nil when there is no system clipboard (tests, headless).
 	Clipboard Clipboard
 	// Now tells the time, for double clicks; nil = time.Now. Tests set it to a fake clock.
@@ -385,6 +389,7 @@ func (feed Feed) setButton(button MouseButton, isDown bool, reach pointerReach) 
 		return
 	}
 	if isDown && !state.buttonsHeld[button] {
+		state.applyHeldMove() // pressed where the pointer went after the release
 		state.buttonsNow[button] |= pressed
 		state.clicks[button] = state.countClicks(button, reach.multiClick)
 		state.heldFrom[button], state.wandered[button] = [2]float64{state.CursorX, state.CursorY}, false
@@ -476,15 +481,45 @@ func abs(value float64) float64 {
 	return value
 }
 
-// MoveCursor records a new cursor position (called by the backend).
+// MoveCursor records a new cursor position (called by the backend). A move after a button was let
+// go in this step waits for the step's end, so a click is read where it happened: a program acts on
+// Clicked at CursorX and CursorY, and a hand that clicks and goes on within one step (a frame that
+// took long to draw) would act where the pointer went.
 func (feed Feed) MoveCursor(x, y float64) {
 	state := feed.state
+	state.leaving = false // a new position: the pointer is back
+	if state.letGoThisStep() {
+		state.movedToX, state.movedToY, state.movedAfterRelease = x, y, true
+		return
+	}
+	state.moveCursorNow(x, y)
+}
+
+// letGoThisStep tells whether a mouse button was let go during this step.
+func (state *State) letGoThisStep() bool {
+	for _, events := range state.buttonsNow {
+		if events.has(released) {
+			return true
+		}
+	}
+	return false
+}
+
+// applyHeldMove makes the move held for the step's end now (MoveCursor).
+func (state *State) applyHeldMove() {
+	if state.movedAfterRelease {
+		state.movedAfterRelease = false
+		state.moveCursorNow(state.movedToX, state.movedToY)
+	}
+}
+
+// moveCursorNow puts the cursor at a new position.
+func (state *State) moveCursorNow(x, y float64) {
 	if state.hasCursorPosition {
 		state.CursorDeltaX += x - state.CursorX
 		state.CursorDeltaY += y - state.CursorY
 	}
 	state.CursorX, state.CursorY, state.hasCursorPosition = x, y, true
-	state.leaving = false // a new position: the pointer is back
 	state.noteWandering()
 }
 
@@ -735,6 +770,7 @@ func (feed Feed) EndFrame() {
 	state.CursorDeltaX, state.CursorDeltaY, state.ScrollDelta, state.ScrollDeltaX = 0, 0, 0, 0
 	letGoNow := state.keysNow
 	state.keysNow, state.buttonsNow, state.padNow = [keyCount]stepEvents{}, [mouseButtonCount]stepEvents{}, [padButtonCount]stepEvents{}
+	state.applyHeldMove() // the move after a release is the next step's
 	for _, modifier := range modifierKeys {
 		if letGoNow[modifier].has(letGoAtStepEnd) {
 			state.keysHeld[modifier] = false
