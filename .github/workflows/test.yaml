@@ -1,4 +1,5 @@
-# Checks every push and pull request: the formatter, the linter and the tests.
+# Checks every push and pull request: the formatter, the linter and the tests, on every platform
+# the renderer builds for. The jobs run side by side, so the run takes as long as the slowest.
 name: Test
 on:
   push:
@@ -7,27 +8,48 @@ permissions:
   contents: read
 jobs:
   test:
+    # The desktop: every package, with the tests that draw (OpenGL through Mesa's software
+    # driver) and the ones that take the screen, on a virtual X display.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - name: OpenGL's, X11's and Wayland's headers, which the GLFW window builds against
-        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev
+      - name: OpenGL's, X11's and Wayland's headers, which the GLFW window builds against, and a virtual display
+        # xvfb gives the tests a display, Mesa's DRI drivers draw on it, and xdotool types into a
+        # window for the input tests
+        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev xvfb libgl1-mesa-dri xdotool
       - name: Formatted
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - name: Vet
         run: go vet ./...
-      - name: Test
-        run: go test ./...
+      - name: Test, drawing and taking the screen on a virtual display
+        env:
+          GO_RENDERER_SCREEN_TESTS: "1"
+        run: xvfb-run -a go test ./...
+  tutorial:
+    # The tutorial's lessons, Get started's first scene and every bonus, put together from the
+    # pages and built as a newcomer builds them.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: OpenGL's, X11's and Wayland's headers, which the viewer builds against
+        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev
+      - name: Build every lesson
+        env:
+          GO_RENDERER_TUTORIAL_TESTS: "1"
+        run: go test -count=1 -run Tutorial ./viewer
   browser:
     # The packages a web page uses, vetted and tested as WebAssembly: the desktop window (GLFW)
     # does not build there. The tests run under the runner's Node through Go's go_js_wasm_exec.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
       - name: Vet for the browser
@@ -41,13 +63,59 @@ jobs:
           GOARCH: wasm
         # loaders is left out: one of its tests runs a child process, which WebAssembly cannot start
         run: go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" -count=2 ./browser ./gles ./input ./draw2d ./frameloop ./graphics ./camera ./scene/... ./internal/... ./opengl/overlay/... ./svg ./failure
+  android:
+    # The Android and headset packages, vetted with cgo through the runner's NDK: they build only
+    # for Android, so the desktop job never compiles them.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Vet for Android (arm64, API 29)
+        env:
+          GOOS: android
+          GOARCH: arm64
+          CGO_ENABLED: "1"
+        run: CC="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang" go vet ./android/... ./openxr/...
+  nintendo3ds:
+    # The 3DS programs, built with the author's TinyGo, which has the nintendo3ds target, in
+    # devkitPro's image, which has libctru and citro3d. TinyGo is downloaded at a pinned version
+    # and checked against its release's checksum.
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkitarm
+    env:
+      TINYGO_VERSION: 0.42.0-3ds.1
+      TINYGO_SHA256: e5ec2276b30fdae1ced2b36e0b507a7d2fe733fc046ce03860b1efa9998d626a
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: The 3DS libraries (already in the image; installed if not)
+        run: dkp-pacman -S --noconfirm --needed 3ds-dev
+      - name: Download TinyGo for the 3DS
+        run: |
+          archive="tinygo$TINYGO_VERSION.linux-amd64.tar.gz"
+          curl -sSfL -o "/tmp/$archive" "https://github.com/akrck02/tinygo-3ds/releases/download/v$TINYGO_VERSION/$archive"
+          echo "$TINYGO_SHA256  /tmp/$archive" | sha256sum -c
+          tar -xzf "/tmp/$archive" -C /tmp
+          echo /tmp/tinygo/bin >> "$GITHUB_PATH"
+      - name: Build every 3DS program
+        env:
+          GOFLAGS: -buildvcs=false
+        run: |
+          for program in $(grep -l '^//go:build nintendo3ds' cmd/*/main.go | xargs -n1 dirname); do
+            tinygo build -target=nintendo3ds -o /tmp/program.3dsx "./$program"
+          done
   thirty-two-bit:
     # The plain-Go packages with a 32-bit int, as on the 3DS and older phones: sizes and lengths
     # that wrap there do not wrap on a 64-bit computer.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
       - name: Test with GOARCH=386

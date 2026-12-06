@@ -36,9 +36,9 @@ go test ./...
 ```
 
 Tests that need OpenGL open a hidden window, and skip themselves without a display. To run them
-on a computer with no screen, use Xvfb (`xvfb-run go test ./opengl`); the CI has no display, so
-it skips them. Tests that take the screen (a window put on the whole screen and back, the visor
-run as a person runs it) run only when asked, on a desktop or under Xvfb:
+on a computer with no screen, use Xvfb (`xvfb-run go test ./opengl`), as the CI does. Tests that
+take the screen (a window put on the whole screen and back, the visor run as a person runs it)
+run only when asked, on a desktop or under Xvfb:
 
 ```sh
 GO_RENDERER_SCREEN_TESTS=1 xvfb-run -a go test ./windowloop ./cmd/visor
@@ -76,12 +76,16 @@ python3 docs/5-reference/generate.py
 
 | Job | Checks |
 |---|---|
-| `test` | `gofmt`, `go vet ./...` and `go test ./...` on Ubuntu, with the OpenGL, X11 and Wayland headers |
+| `test` | `gofmt`, `go vet ./...` and `go test ./...` on Ubuntu, with the OpenGL, X11 and Wayland headers, under Xvfb with Mesa's software driver and `GO_RENDERER_SCREEN_TESTS=1`, so the tests that draw and those that take the screen run |
+| `tutorial` | the tutorial's build test (`GO_RENDERER_TUTORIAL_TESTS=1`): every lesson, bonus and Get started's first scene, built from the pages |
 | `browser` | `go vet` with `GOOS=js GOARCH=wasm` of every package a web page uses, then their tests under Node, twice (`-count=2`), so a test that leaves the page changed fails; `loaders` is left out, as one of its tests starts a child process |
+| `android` | `go vet` of `android` and `openxr` for arm64, with the runner's NDK (`$ANDROID_NDK_LATEST_HOME`) |
+| `nintendo3ds` | the five 3DS programs built with the author's TinyGo (`0.42.0-3ds.1`, downloaded and checked against its checksum) in devkitPro's image |
 | `thirty-two-bit` | `go test` with `GOARCH=386` of the plain-Go packages, where `int` has 32 bits as on the 3DS and older phones |
 
-It does not build Metal (macOS), Android or the 3DS yet, and it does not draw frames. A change to
-those parts is tried by hand: say what you tried.
+It does not build Metal (macOS), and nothing runs on a phone, a headset or a 3DS: a vet or a
+build proves the code compiles there, not that it draws. A change to those parts is tried by
+hand: say what you tried.
 
 ### Checking the other platforms
 
@@ -96,10 +100,10 @@ GOOS=js GOARCH=wasm go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" -c
   ./input ./draw2d ./frameloop ./graphics ./camera ./scene/... ./internal/... ./opengl/overlay/... ./svg ./failure
 # 32-bit: the 3DS and old phones have a 32-bit int (the CI runs this too)
 GOARCH=386 go test ./gles ./internal/... ./opengl/overlay ./loaders ./input ./scene/... ./failure
-# Android and headsets: vet with the NDK's compiler for 64-bit ARM (API level 29 here)
+# Android and headsets: vet with the NDK's compiler for 64-bit ARM (API level 29 here; the CI does too)
 CC=<ndk>/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang \
   GOOS=android GOARCH=arm64 CGO_ENABLED=1 go vet ./android/... ./openxr/...
-# the Nintendo 3DS: build a program with TinyGo's nintendo3ds target
+# the Nintendo 3DS: build a program with TinyGo's nintendo3ds target (the CI builds all five)
 tinygo build -target=nintendo3ds -o triangle.3dsx ./cmd/triangle3ds
 ```
 
