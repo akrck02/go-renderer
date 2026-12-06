@@ -293,20 +293,31 @@ func (feed Feed) AddCharacter(character rune) {
 // TypeText records a whole text typed in one step, as a paste is: a program, a script or a test
 // that types for a person, where AddCharacter is for a backend's events one at a time. It is kept
 // whole, however long, as its length is the caller's choice and not a flood's. A '\n' in it is a
-// line break, as an Enter is (TypedTextWithLineBreaks).
+// line break, as an Enter is (TypedTextWithLineBreaks), and so are a Windows "\r\n" and a lone '\r'.
 func (feed Feed) TypeText(text string) {
 	state := feed.state
+	afterCarriageReturn := false
 	for _, character := range text {
+		if character == '\n' && afterCarriageReturn {
+			afterCarriageReturn = false
+			continue // the second half of a "\r\n", already a line break
+		}
+		afterCarriageReturn = character == '\r'
+		if afterCarriageReturn {
+			character = '\n'
+		}
 		state.characters = append(state.characters, character)
 	}
 }
 
-// addCharacter keeps a character typed this step, unless the step already holds
-// mostCharactersPerStep: the rest of a flood is dropped, not an error the backend could act on.
+// addCharacter keeps a character typed one at a time this step, unless the step already holds
+// mostCharactersPerStep of them: the rest of a flood is dropped, not an error the backend could
+// act on. A text given whole (TypeText) is not counted.
 func (state *State) addCharacter(character rune) {
-	if len(state.characters) >= mostCharactersPerStep {
+	if state.oneAtATime >= mostCharactersPerStep {
 		return
 	}
+	state.oneAtATime++
 	state.characters = append(state.characters, character)
 }
 
@@ -671,7 +682,7 @@ func (feed Feed) EndFrame() {
 	state := feed.state
 	state.CursorDeltaX, state.CursorDeltaY, state.ScrollDelta, state.ScrollDeltaX = 0, 0, 0, 0
 	state.keysNow, state.buttonsNow, state.padNow = [keyCount]stepEvents{}, [mouseButtonCount]stepEvents{}, [padButtonCount]stepEvents{}
-	state.characters = state.characters[:0]
+	state.characters, state.oneAtATime = state.characters[:0], 0
 	state.mouseClaimed, state.keyboardClaimed = false, false
 	state.backUnanswered = state.backUnanswered || (state.backPressed && !state.backTaken)
 	state.backPressed, state.backTaken = false, false

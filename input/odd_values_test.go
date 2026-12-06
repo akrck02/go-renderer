@@ -66,3 +66,12 @@ func TestATextTypedAtOnceIsKeptWholePastTheEventsBound(test *testing.T) {
 		test.Errorf("after a flood a text typed at once reached the step as %q…, %d characters", typed[len(typed)-10:], len(typed))
 	}
 }
+
+// A lone carriage return, the line break of old Mac files, breaks a line typed at once too.
+func TestALoneCarriageReturnTypedAtOnceIsALineBreak(test *testing.T) {
+	state := NewState()
+	state.Feed().TypeText("one\rtwo\r\r")
+	if typed := state.TypedTextWithLineBreaks(); typed != "one\ntwo\n\n" {
+		test.Errorf("typed %q, want %q", typed, "one\ntwo\n\n")
+	}
+}

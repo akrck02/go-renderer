@@ -12,7 +12,6 @@ import (
 // Enter and the character a person types after a long text a script typed in the same step
 // (a test that types a document, then presses Enter) are kept, in order.
 func TestCharactersTypedAfterAWholeTextAreKept(test *testing.T) {
-	test.Skip("hunter: a whole text typed at once (TypeText) fills the bound on characters typed one at a time, so an Enter or a character that follows it in the same step is dropped once the text is 4096 characters or longer (severity 2, regression 27ef330)")
 	state := NewState()
 	feed := state.Feed()
 	text := strings.Repeat("a", mostCharactersPerStep)
@@ -48,7 +47,6 @@ func TestTextsAndKeysTypedInOneStepKeepTheirOrder(test *testing.T) {
 // A text typed at once with the line breaks of a Windows file ("\r\n") breaks its lines as one
 // with '\n' does, and leaves no carriage return among the characters for a field to show.
 func TestATextWithWindowsLineBreaksTypesNoCarriageReturn(test *testing.T) {
-	test.Skip("hunter: TypeText keeps a '\\r' of a \"\\r\\n\" line break as a character, so a field of one line receives \"one\\rtwo\" and one of many \"one\\r\\ntwo\" (severity 1, regression 27ef330)")
 	state := NewState()
 	state.Feed().TypeText("one\r\ntwo")
 	if typed := state.TypedTextWithLineBreaks(); typed != "one\ntwo" {
