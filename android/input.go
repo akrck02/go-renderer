@@ -11,6 +11,7 @@ import "C"
 
 import (
 	"github.com/akrck02/go-renderer/android/internal/keyreading"
+	"github.com/akrck02/go-renderer/android/internal/pointerreading"
 	"github.com/akrck02/go-renderer/input"
 )
 
@@ -18,9 +19,9 @@ import (
 // touch router follows them, a mouse as a mouse, and a hardware keyboard's keys and letters.
 type queueReader struct {
 	state   *input.State
-	touches touchRouter
-	points  []touchPoint // a motion event's pointers, read again into the same room each time
-	mouse   mouseReader
+	touches pointerreading.Router
+	points  []pointerreading.Point // a motion event's pointers, read again into the same room each time
+	mouse   pointerreading.MouseReader
 	scale   float32   // screen pixels per layout pixel
 	env     *C.JNIEnv // the drawing thread's, to ask Android what a key types
 	touched bool      // a finger came down since the on-screen keyboard was last asked for
@@ -32,8 +33,8 @@ type queueReader struct {
 // finger and never become the pointer.
 func (reader *queueReader) letGo() {
 	reader.state.Feed().ReleaseEverything()
-	reader.touches.letGo(reader.state)
-	reader.mouse = mouseReader{}
+	reader.touches.LetGo(reader.state)
+	reader.mouse = pointerreading.MouseReader{}
 }
 
 // readQueue takes every waiting event from the queue, and tells whether any reached the program.
@@ -73,88 +74,89 @@ func (reader *queueReader) handle(event *C.AInputEvent) bool {
 	return false
 }
 
-// motion follows a touch screen's fingers and pen (touchRouter); a mouse goes its own way.
+// motion follows a touch screen's fingers and pen (pointerreading.Router); a mouse goes its own way.
 func (reader *queueReader) motion(event *C.AInputEvent) {
 	if C.AInputEvent_getSource(event)&C.AINPUT_SOURCE_MOUSE == C.AINPUT_SOURCE_MOUSE {
 		reader.mouseMotion(event)
 		return
 	}
 	read := reader.readMotion(event)
-	cameDown, explored := reader.touches.follow(reader.state, read, reader.scale)
+	cameDown, explored := reader.touches.Follow(reader.state, read, reader.scale)
 	reader.touched = reader.touched || cameDown
 	if explored {
 		// a finger exploring the screen while a screen reader is on: it reads what is under it, and
 		// a double tap then presses it (screenreader.go)
-		point := read.pointers[read.actionPointer]
-		hoverForReader(C.AMotionEvent_getAction(event)&C.AMOTION_EVENT_ACTION_MASK, point.x, point.y)
+		point := read.Pointers[read.ActionPointer]
+		hoverForReader(C.AMotionEvent_getAction(event)&C.AMOTION_EVENT_ACTION_MASK, point.X, point.Y)
 	}
 }
 
 // readMotion reads a motion event into plain Go, its pointers into the reader's own room.
-func (reader *queueReader) readMotion(event *C.AInputEvent) motionEvent {
+func (reader *queueReader) readMotion(event *C.AInputEvent) pointerreading.Motion {
 	reader.points = reader.points[:0]
 	for each := C.size_t(0); each < C.AMotionEvent_getPointerCount(event); each++ {
 		x, y := pointerPosition(event, each)
-		reader.points = append(reader.points, touchPoint{finger: pointerFinger(event, each), x: x, y: y,
-			pen: isPenTool(C.AMotionEvent_getToolType(event, each))})
+		reader.points = append(reader.points, pointerreading.Point{Finger: pointerFinger(event, each), X: x, Y: y,
+			Pen: isPenTool(C.AMotionEvent_getToolType(event, each))})
 	}
-	return motionEvent{
-		action:        actionOf(C.AMotionEvent_getAction(event) & C.AMOTION_EVENT_ACTION_MASK),
-		actionPointer: int(actionPointer(event)),
-		pointers:      reader.points,
-		buttons:       int(C.AMotionEvent_getButtonState(event)),
+	return pointerreading.Motion{
+		Action:        actionOf(C.AMotionEvent_getAction(event) & C.AMOTION_EVENT_ACTION_MASK),
+		ActionPointer: int(actionPointer(event)),
+		Pointers:      reader.points,
+		Buttons:       int(C.AMotionEvent_getButtonState(event)),
 	}
 }
 
 // actionOf names an Android motion action (AMOTION_EVENT_ACTION_*, masked) in plain Go.
-func actionOf(kind C.int32_t) motionAction {
+func actionOf(kind C.int32_t) pointerreading.Action {
 	switch kind {
 	case C.AMOTION_EVENT_ACTION_DOWN:
-		return actionDown
+		return pointerreading.ActionDown
 	case C.AMOTION_EVENT_ACTION_MOVE:
-		return actionMove
+		return pointerreading.ActionMove
 	case C.AMOTION_EVENT_ACTION_UP:
-		return actionUp
+		return pointerreading.ActionUp
 	case C.AMOTION_EVENT_ACTION_CANCEL:
-		return actionCancel
+		return pointerreading.ActionCancel
 	case C.AMOTION_EVENT_ACTION_POINTER_DOWN:
-		return actionPointerDown
+		return pointerreading.ActionPointerDown
 	case C.AMOTION_EVENT_ACTION_POINTER_UP:
-		return actionPointerUp
+		return pointerreading.ActionPointerUp
 	case C.AMOTION_EVENT_ACTION_HOVER_ENTER:
-		return actionHoverEnter
+		return pointerreading.ActionHoverEnter
 	case C.AMOTION_EVENT_ACTION_HOVER_MOVE:
-		return actionHoverMove
+		return pointerreading.ActionHoverMove
 	case C.AMOTION_EVENT_ACTION_HOVER_EXIT:
-		return actionHoverExit
+		return pointerreading.ActionHoverExit
 	case C.AMOTION_EVENT_ACTION_SCROLL:
-		return actionScroll
+		return pointerreading.ActionScroll
 	}
-	return actionOther
+	return pointerreading.ActionOther
 }
 
 // mouseMotion follows a mouse, or a touchpad's pointer: where it hovers, its buttons and its wheel.
 func (reader *queueReader) mouseMotion(event *C.AInputEvent) {
 	kind := C.AMotionEvent_getAction(event) & C.AMOTION_EVENT_ACTION_MASK
 	fingerTool := C.AMotionEvent_getToolType(event, 0) == C.AMOTION_EVENT_TOOL_TYPE_FINGER
-	if isTouchpadGesture(fingerTool, actionOf(kind).inTouchStream(), int(C.AMotionEvent_getButtonState(event)), reader.mouse.buttons) {
+	if pointerreading.IsTouchpadGesture(fingerTool, actionOf(kind).InTouchStream(), int(C.AMotionEvent_getButtonState(event)),
+		reader.mouse.Buttons()) {
 		reader.touchpadGesture(event, kind)
 		return
 	}
 	x, y := pointerPosition(event, 0)
 	switch kind {
 	case C.AMOTION_EVENT_ACTION_SCROLL:
-		reader.mouse.scroll(reader.state, float32(C.AMotionEvent_getAxisValue(event, C.AMOTION_EVENT_AXIS_VSCROLL, 0)),
+		reader.mouse.Scroll(reader.state, float32(C.AMotionEvent_getAxisValue(event, C.AMOTION_EVENT_AXIS_VSCROLL, 0)),
 			float32(C.AMotionEvent_getAxisValue(event, C.AMOTION_EVENT_AXIS_HSCROLL, 0)))
 	case C.AMOTION_EVENT_ACTION_HOVER_EXIT:
-		reader.mouse.leave(reader.state)
+		reader.mouse.Leave(reader.state)
 	case C.AMOTION_EVENT_ACTION_CANCEL:
-		reader.mouse.cancel(reader.state)
+		reader.mouse.Cancel(reader.state)
 	case C.AMOTION_EVENT_ACTION_DOWN:
 		reader.touched = true // a click in a field asks for the on-screen keyboard again, as a finger does
 		fallthrough
 	default:
-		reader.mouse.follow(reader.state, x, y, reader.scale, int(C.AMotionEvent_getButtonState(event)))
+		reader.mouse.Follow(reader.state, x, y, reader.scale, int(C.AMotionEvent_getButtonState(event)))
 	}
 }
 
@@ -164,19 +166,19 @@ func (reader *queueReader) touchpadGesture(event *C.AInputEvent, kind C.int32_t)
 	distanceX := axisTotal(event, C.AMOTION_EVENT_AXIS_GESTURE_SCROLL_X_DISTANCE)
 	distanceY := axisTotal(event, C.AMOTION_EVENT_AXIS_GESTURE_SCROLL_Y_DISTANCE)
 	if kind == C.AMOTION_EVENT_ACTION_DOWN {
-		reader.mouse.gestureBegins(reader.state)
+		reader.mouse.GestureBegins(reader.state)
 	}
-	reader.mouse.swipe(reader.state, distanceX, distanceY, reader.scale)
+	reader.mouse.Swipe(reader.state, distanceX, distanceY, reader.scale)
 	count := C.AMotionEvent_getPointerCount(event)
 	switch {
 	case kind == C.AMOTION_EVENT_ACTION_UP || kind == C.AMOTION_EVENT_ACTION_CANCEL:
-		reader.mouse.liftGestureFingers(reader.state)
+		reader.mouse.LiftGestureFingers(reader.state)
 	case kind == C.AMOTION_EVENT_ACTION_POINTER_UP:
-		reader.mouse.liftGestureFinger(reader.state, pointerFinger(event, actionPointer(event)))
+		reader.mouse.LiftGestureFinger(reader.state, pointerFinger(event, actionPointer(event)))
 	case count >= 2: // a swipe's one finger is no touch; a pinch's two are
 		for each := C.size_t(0); each < count; each++ {
 			x, y := pointerPosition(event, each)
-			reader.mouse.putGestureFinger(reader.state, pointerFinger(event, each), x, y, reader.scale)
+			reader.mouse.PutGestureFinger(reader.state, pointerFinger(event, each), x, y, reader.scale)
 		}
 	}
 }

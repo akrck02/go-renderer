@@ -75,8 +75,8 @@ mouse, the control under the pointer is lit, and a touch screen would otherwise 
 control touched lit.
 
 **A mouse is a mouse.** A Chromebook, Samsung DeX, or a Bluetooth mouse on a tablet sends events
-whose source is the mouse (`AINPUT_SOURCE_MOUSE`), and they go their own way (`android/mouse.go`):
-hovering moves the cursor, so the control under it is lit as on a desktop; each button is its own
+whose source is the mouse (`AINPUT_SOURCE_MOUSE`), and they go their own way
+(`android/internal/pointerreading`): hovering moves the cursor, so the control under it is lit as on a desktop; each button is its own
 (the right one is `MouseRight`, not a finger), followed from the buttons Android says are held in
 every event, since a second button pressed while one is held arrives only as a move; and the wheel
 scrolls, `ScrollDelta` up and `ScrollDeltaX` to the left, as GLFW and the browser give them. A mouse

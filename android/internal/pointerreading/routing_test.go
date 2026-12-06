@@ -1,4 +1,4 @@
-package android
+package pointerreading
 
 import (
 	"testing"
@@ -9,14 +9,14 @@ import (
 // Pointers of a touch screen that takes a pen, as Android reports them: a finger and a pen, each
 // with the id it keeps while down, in screen pixels.
 var (
-	restingHand = touchPoint{finger: 0, x: 400, y: 600}
-	penTip      = touchPoint{finger: 1, x: 200, y: 100, pen: true}
+	restingHand = Point{Finger: 0, X: 400, Y: 600}
+	penTip      = Point{Finger: 1, X: 200, Y: 100, Pen: true}
 )
 
 // routerStep is one motion event sent through a touch router, and what a program must see after it.
 type routerStep struct {
 	name          string
-	event         motionEvent
+	event         Motion
 	wantLeft      bool // the left button held
 	wantTouches   int
 	wantCameDown  bool
@@ -26,9 +26,9 @@ type routerStep struct {
 // runRouter sends each step's event through one router and checks what follows it.
 func runRouter(test *testing.T, steps []routerStep) {
 	test.Helper()
-	state, router := input.NewState(), touchRouter{}
+	state, router := input.NewState(), Router{}
 	for _, step := range steps {
-		cameDown, explored := router.follow(state, step.event, screenScale)
+		cameDown, explored := router.Follow(state, step.event, screenScale)
 		if held := state.Button(input.MouseLeft); held != step.wantLeft {
 			test.Errorf("%s: the left button is held %v, want %v", step.name, held, step.wantLeft)
 		}
@@ -46,12 +46,12 @@ func runRouter(test *testing.T, steps []routerStep) {
 // included, and asks programs to tell a stylus by each pointer's tool. Fingers are touches: two
 // make a pinch, which a pen-only route would lose.
 func TestAFingerOnAScreenThatTakesAPenIsStillAFinger(test *testing.T) {
-	second := touchPoint{finger: 2, x: 500, y: 700}
+	second := Point{Finger: 2, X: 500, Y: 700}
 	runRouter(test, []routerStep{
-		{name: "a finger comes down", event: motionEvent{action: actionDown, pointers: []touchPoint{restingHand}},
+		{name: "a finger comes down", event: Motion{Action: ActionDown, Pointers: []Point{restingHand}},
 			wantLeft: true, wantTouches: 1, wantCameDown: true},
-		{name: "a second finger comes down", event: motionEvent{action: actionPointerDown, actionPointer: 1,
-			pointers: []touchPoint{restingHand, second}}, wantLeft: false, wantTouches: 2, wantCameDown: true},
+		{name: "a second finger comes down", event: Motion{Action: ActionPointerDown, ActionPointer: 1,
+			Pointers: []Point{restingHand, second}}, wantLeft: false, wantTouches: 2, wantCameDown: true},
 	})
 }
 
@@ -62,19 +62,19 @@ func TestAFingerOnAScreenThatTakesAPenIsStillAFinger(test *testing.T) {
 // that does not move clicks nothing.
 func TestAPenBesideARestingHandPressesAndLetsGoAsItTouchesAndLifts(test *testing.T) {
 	runRouter(test, []routerStep{
-		{name: "the pen touches", event: motionEvent{action: actionDown, pointers: []touchPoint{penTip}},
+		{name: "the pen touches", event: Motion{Action: ActionDown, Pointers: []Point{penTip}},
 			wantLeft: true, wantCameDown: true},
-		{name: "a palm comes down beside it", event: motionEvent{action: actionPointerDown, actionPointer: 1,
-			pointers: []touchPoint{penTip, restingHand}}, wantLeft: true},
-		{name: "the pen lifts, the palm stays", event: motionEvent{action: actionPointerUp, actionPointer: 0,
-			pointers: []touchPoint{penTip, restingHand}}, wantLeft: false},
-		{name: "the palm moves alone", event: motionEvent{action: actionMove, pointers: []touchPoint{restingHand}},
+		{name: "a palm comes down beside it", event: Motion{Action: ActionPointerDown, ActionPointer: 1,
+			Pointers: []Point{penTip, restingHand}}, wantLeft: true},
+		{name: "the pen lifts, the palm stays", event: Motion{Action: ActionPointerUp, ActionPointer: 0,
+			Pointers: []Point{penTip, restingHand}}, wantLeft: false},
+		{name: "the palm moves alone", event: Motion{Action: ActionMove, Pointers: []Point{restingHand}},
 			wantLeft: false},
-		{name: "the pen touches again", event: motionEvent{action: actionPointerDown, actionPointer: 1,
-			pointers: []touchPoint{restingHand, penTip}}, wantLeft: true, wantCameDown: true},
-		{name: "the pen lifts again", event: motionEvent{action: actionPointerUp, actionPointer: 1,
-			pointers: []touchPoint{restingHand, penTip}}, wantLeft: false},
-		{name: "the palm lifts", event: motionEvent{action: actionUp, pointers: []touchPoint{restingHand}},
+		{name: "the pen touches again", event: Motion{Action: ActionPointerDown, ActionPointer: 1,
+			Pointers: []Point{restingHand, penTip}}, wantLeft: true, wantCameDown: true},
+		{name: "the pen lifts again", event: Motion{Action: ActionPointerUp, ActionPointer: 1,
+			Pointers: []Point{restingHand, penTip}}, wantLeft: false},
+		{name: "the palm lifts", event: Motion{Action: ActionUp, Pointers: []Point{restingHand}},
 			wantLeft: false},
 	})
 }
@@ -84,25 +84,25 @@ func TestAPenBesideARestingHandPressesAndLetsGoAsItTouchesAndLifts(test *testing
 // down for good.
 func TestAPenThatJoinsAFingersTouchIsOneMoreFinger(test *testing.T) {
 	runRouter(test, []routerStep{
-		{name: "a finger comes down", event: motionEvent{action: actionDown, pointers: []touchPoint{restingHand}},
+		{name: "a finger comes down", event: Motion{Action: ActionDown, Pointers: []Point{restingHand}},
 			wantLeft: true, wantTouches: 1, wantCameDown: true},
-		{name: "the pen comes down beside it", event: motionEvent{action: actionPointerDown, actionPointer: 1,
-			pointers: []touchPoint{restingHand, penTip}}, wantTouches: 2, wantCameDown: true},
-		{name: "the finger lifts, the pen stays", event: motionEvent{action: actionPointerUp, actionPointer: 0,
-			pointers: []touchPoint{restingHand, penTip}}, wantTouches: 1},
-		{name: "the pen lifts", event: motionEvent{action: actionUp, pointers: []touchPoint{penTip}}},
+		{name: "the pen comes down beside it", event: Motion{Action: ActionPointerDown, ActionPointer: 1,
+			Pointers: []Point{restingHand, penTip}}, wantTouches: 2, wantCameDown: true},
+		{name: "the finger lifts, the pen stays", event: Motion{Action: ActionPointerUp, ActionPointer: 0,
+			Pointers: []Point{restingHand, penTip}}, wantTouches: 1},
+		{name: "the pen lifts", event: Motion{Action: ActionUp, Pointers: []Point{penTip}}},
 	})
 }
 
 // A hover belongs to no touch: a pen above the screen moves the cursor, and a finger exploring it
 // (a screen reader is on) is handed to the screen reader, not taken for a touch.
 func TestAHoveringPenMovesTheCursorAndAnExploringFingerIsTheReaders(test *testing.T) {
-	state, router := input.NewState(), touchRouter{}
-	router.follow(state, motionEvent{action: actionHoverMove, pointers: []touchPoint{penTip}}, screenScale)
-	if state.CursorX != float64(penTip.x/screenScale) || state.CursorY != float64(penTip.y/screenScale) {
+	state, router := input.NewState(), Router{}
+	router.Follow(state, Motion{Action: ActionHoverMove, Pointers: []Point{penTip}}, screenScale)
+	if state.CursorX != float64(penTip.X/screenScale) || state.CursorY != float64(penTip.Y/screenScale) {
 		test.Errorf("a hovering pen left the cursor at %v,%v", state.CursorX, state.CursorY)
 	}
-	if _, explored := router.follow(state, motionEvent{action: actionHoverMove, pointers: []touchPoint{restingHand}},
+	if _, explored := router.Follow(state, Motion{Action: ActionHoverMove, Pointers: []Point{restingHand}},
 		screenScale); !explored || len(state.Touches()) != 0 {
 		test.Errorf("an exploring finger was not the screen reader's (explored %v), or left a touch", explored)
 	}
@@ -111,8 +111,8 @@ func TestAHoveringPenMovesTheCursorAndAnExploringFingerIsTheReaders(test *testin
 // A pen's side button held as it touches presses the right button, as Android's views open a
 // context menu for it.
 func TestAPenTouchingWithItsSideButtonPressesTheRightButton(test *testing.T) {
-	state, router := input.NewState(), touchRouter{}
-	router.follow(state, motionEvent{action: actionDown, pointers: []touchPoint{penTip}, buttons: buttonStylusPrimary},
+	state, router := input.NewState(), Router{}
+	router.Follow(state, Motion{Action: ActionDown, Pointers: []Point{penTip}, Buttons: buttonStylusPrimary},
 		screenScale)
 	if !state.Button(input.MouseRight) || state.Button(input.MouseLeft) {
 		test.Error("a pen touching with its side button did not press the right button alone")

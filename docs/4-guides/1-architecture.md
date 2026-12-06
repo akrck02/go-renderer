@@ -67,8 +67,8 @@ and the tags that change the overlay's fonts and icons), and writes the diagram 
 3  frameloop · internal/sceneplan · loaders · opengl/overlay · scene/sample · software · vulkan ·
    webgpu
 2  scene · svg · window
-1  android/internal/keyreading · camera · draw2d · immediate · internal/colourfont ·
-   internal/fontfiles
+1  android/internal/keyreading · android/internal/pointerreading · camera · draw2d · immediate ·
+   internal/colourfont · internal/fontfiles
 0  android/callmain · android/java · failure · graphics · input · internal/colourfont/colourfonttest ·
    internal/deadkeys · internal/fitting · internal/grapheme · internal/handles · internal/shading ·
    opengl/overlay/lucide
