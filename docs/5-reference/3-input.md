@@ -325,9 +325,10 @@ type State struct {
 	Requests
 
 	// CursorX and CursorY are the cursor's position in window coordinates, where the pointer last
-	// was. A program may write them, but that moves no pointer: CursorDeltaX and CursorDeltaY are
-	// what the pointer did since the previous frame, whatever a program wrote (LockCursor is the way
-	// to turn a camera by the mouse without the cursor leaving the window).
+	// was. A program may write them, but that moves no pointer: CursorDeltaX and CursorDeltaY, and
+	// whether a press and release make a click or a double click, are what the pointer did,
+	// whatever a program wrote (LockCursor is the way to turn a camera by the mouse without the
+	// cursor leaving the window).
 	CursorX, CursorY float64
 	CursorDeltaX     float64
 	CursorDeltaY     float64

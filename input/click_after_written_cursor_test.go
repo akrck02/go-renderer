@@ -8,7 +8,6 @@ import "testing"
 // one pixel on read as a drag from the written place, and the click is lost. A click is where the
 // pointer pressed and let go, whatever a program wrote.
 func TestAClickIsWhereThePointerPressedWhateverAProgramWrote(test *testing.T) {
-	test.Skip("hunter: a press measures its wandering from CursorX, which a program may write, so its click is lost (round 204)")
 	state := NewState()
 	state.Feed().MoveCursor(400, 300)
 	state.Feed().EndFrame()

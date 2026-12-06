@@ -76,7 +76,7 @@ func (feed Feed) setButton(button MouseButton, isDown bool, reach pointerReach) 
 		state.applyHeldMove() // pressed where the pointer went after the release
 		state.buttonsNow[button] |= pressed
 		state.clicks[button] = state.countClicks(button, reach.multiClick)
-		state.heldFrom[button], state.wandered[button] = [2]float64{state.CursorX, state.CursorY}, false
+		state.heldFrom[button], state.wandered[button] = [2]float64{state.pointerX, state.pointerY}, false
 		state.heldFromKnown[button] = state.hasCursorPosition
 		state.reach[button] = reach.click
 	}
@@ -106,11 +106,11 @@ func (feed Feed) CancelButton(button MouseButton) {
 func (state *State) noteWandering() {
 	for button, held := range state.buttonsHeld {
 		if held && !state.heldFromKnown[button] { // pressed before the pointer was anywhere known
-			state.heldFrom[button], state.heldFromKnown[button] = [2]float64{state.CursorX, state.CursorY}, true
+			state.heldFrom[button], state.heldFromKnown[button] = [2]float64{state.pointerX, state.pointerY}, true
 			continue
 		}
 		from := state.heldFrom[button]
-		if held && (abs(state.CursorX-from[0]) > state.reach[button] || abs(state.CursorY-from[1]) > state.reach[button]) {
+		if held && (abs(state.pointerX-from[0]) > state.reach[button] || abs(state.pointerY-from[1]) > state.reach[button]) {
 			state.wandered[button] = true
 		}
 	}
@@ -123,12 +123,12 @@ func (state *State) countClicks(button MouseButton, distance float64) int {
 	previous := state.lastPress
 	isRepeat := previous.count > 0 && previous.button == button && !state.wandered[button] &&
 		now.Sub(previous.at) <= MultiClickInterval &&
-		abs(state.CursorX-previous.x) <= distance && abs(state.CursorY-previous.y) <= distance
+		abs(state.pointerX-previous.x) <= distance && abs(state.pointerY-previous.y) <= distance
 	count := 1
 	if isRepeat {
 		count = previous.count + 1
 	}
-	state.lastPress = pressRecord{button: button, at: now, x: state.CursorX, y: state.CursorY, count: count}
+	state.lastPress = pressRecord{button: button, at: now, x: state.pointerX, y: state.pointerY, count: count}
 	return count
 }
 

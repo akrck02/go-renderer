@@ -36,9 +36,10 @@ type State struct {
 	characters    []rune
 	oneAtATime    int // how many of characters came one at a time (AddCharacter, Enter)
 	// CursorX and CursorY are the cursor's position in window coordinates, where the pointer last
-	// was. A program may write them, but that moves no pointer: CursorDeltaX and CursorDeltaY are
-	// what the pointer did since the previous frame, whatever a program wrote (LockCursor is the way
-	// to turn a camera by the mouse without the cursor leaving the window).
+	// was. A program may write them, but that moves no pointer: CursorDeltaX and CursorDeltaY, and
+	// whether a press and release make a click or a double click, are what the pointer did,
+	// whatever a program wrote (LockCursor is the way to turn a camera by the mouse without the
+	// cursor leaving the window).
 	CursorX, CursorY float64
 	CursorDeltaX     float64
 	CursorDeltaY     float64
@@ -49,8 +50,9 @@ type State struct {
 	stickX, stickY           float64
 	rightStickX, rightStickY float64
 	hasCursorPosition        bool
-	// pointerX and pointerY are where the pointer last reported it was, which the movement counts
-	// from: CursorX and CursorY may have been written by the program since
+	// pointerX and pointerY are where the pointer last reported it was, which the movement, a
+	// press's wandering and a double click's distance count from: CursorX and CursorY may have been
+	// written by the program since
 	pointerX, pointerY float64
 	leaving            bool // the pointer goes off the window when this frame ends (PointerLeaves)
 	// movedAfterRelease holds a move made after a button was let go in this step, for the next step
@@ -210,5 +212,6 @@ func (feed Feed) EndFrame() {
 	if state.leaving {
 		// far outside the window, with no movement from there to the next touch
 		state.CursorX, state.CursorY, state.hasCursorPosition, state.leaving = -1e6, -1e6, false, false
+		state.pointerX, state.pointerY = state.CursorX, state.CursorY
 	}
 }
