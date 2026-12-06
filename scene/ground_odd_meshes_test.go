@@ -57,3 +57,20 @@ func TestAnInfiniteCornerDoesNotHideTheGround(test *testing.T) {
 		test.Errorf("beside an infinite corner the ground is at %v (found: %v, panicked: %q), want 1", height, found, panicked)
 	}
 }
+
+// A walkable triangle with an index past its mesh's positions (a mesh a program built, or one a
+// loader let through) is left out, and the good ground beside it is still found: reading the
+// corner it names panicked.
+func TestAnIndexPastTheVerticesDoesNotHideTheGround(test *testing.T) {
+	stray := &Node{Mesh: &Mesh{Ground: true, Positions: []float32{0, 5, 0, 10, 5, 0, 0, 5, 10}, Indices: []uint32{0, 1, 7}}}
+	world := New()
+	world.Nodes = []*Node{stray, goodGround()}
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			test.Fatalf("GroundHeight panicked: %v", recovered)
+		}
+	}()
+	if height, found := world.GroundHeight(1, 1); !found || height != 1 {
+		test.Errorf("beside a stray index the ground is at %v (found: %v), want 1", height, found)
+	}
+}
