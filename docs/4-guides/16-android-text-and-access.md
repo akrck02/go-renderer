@@ -14,7 +14,10 @@ for it does nothing on recent Androids, so the window's `InputMethodManager` is 
 with the NDK's call as a fallback. A finger coming down while typing asks again, for a person who
 put the keyboard away and touched the field to have it back. Every key, from either keyboard, is
 given the character Android's own `KeyEvent.getUnicodeChar` says it types: any layout's letters,
-accented ones, digits and symbols. A package whose activity has `windowSoftInputMode="adjustResize"`
+accented ones, digits and symbols. A hardware keyboard's dead key (´ then e for «é») waits for
+the next letter, as in Android's own fields: Enter or Tab write the accent before themselves, and
+Backspace takes it back without deleting anything else. A package whose activity has
+`windowSoftInputMode="adjustResize"`
 keeps what is typed in sight: the window keeps its size, and Android tells how much of its bottom
 the keyboard covers through `onContentRectChanged`, when the insets are read again.
 

@@ -20,6 +20,9 @@ type queueReader struct {
 	env     *C.JNIEnv // the drawing thread's, to ask Android what a key types
 	touched bool      // a finger came down since the on-screen keyboard was last asked for
 	accents accentComposer
+	// swallowed is a key whose press took a waiting accent back (Backspace), so its release is not
+	// passed on either; input.KeyUnknown when none
+	swallowed input.Key
 }
 
 // letGo lets go of every key, button and finger held when the activity pauses: their releases
@@ -109,6 +112,9 @@ func (reader *queueReader) key(event *C.AInputEvent) bool {
 	pressed := action == C.AKEY_EVENT_ACTION_DOWN
 	key, known := keyFromCode(int(code), meta&C.AMETA_SHIFT_ON != 0)
 	repeated := C.AKeyEvent_getRepeatCount(event) > 0
+	if reader.swallowsBackspace(key, pressed, repeated) {
+		return true
+	}
 	types := false
 	if pressed {
 		unicode := reader.characterOf(action, code, meta, known)
@@ -127,6 +133,21 @@ func (reader *queueReader) key(event *C.AInputEvent) bool {
 		}
 	}
 	return key != input.KeyUnknown || types
+}
+
+// swallowsBackspace tells whether a key is a Backspace that takes a waiting accent back, as
+// Android's own fields do, or its release: the text field deletes nothing then. Android gives a
+// Backspace no character, so the composer cannot see it among the characters typed.
+func (reader *queueReader) swallowsBackspace(key input.Key, pressed, repeated bool) bool {
+	if !pressed && key == reader.swallowed && key != input.KeyUnknown {
+		reader.swallowed = input.KeyUnknown
+		return true
+	}
+	if pressed && !repeated && key == input.KeyBackspace && reader.accents.takeBack() {
+		reader.swallowed = key
+		return true
+	}
+	return false
 }
 
 // characterOf asks Android what a key types, which knows every layout, as getUnicodeChar tells it:
