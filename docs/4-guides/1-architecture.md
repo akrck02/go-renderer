@@ -266,7 +266,10 @@ drawn as if it were not set, and nothing says so, so the asks are written down o
 named below), and a renderer honours them by calling it; the others each renderer reads itself.
 This table says which renderer honours which, and a test
 (`internal/sceneplan/material_needs_test.go`) checks it against their code: a renderer that starts
-or stops honouring a field changes this table too.
+or stops honouring a field changes this table too. Only a use that can change what is drawn
+counts: a field read into `_` honours nothing, and an answer only compared with some of its values
+honours only the fields they stand for (`BlendingOf(command) == BlendAdditive` says nothing of
+`Transparent`).
 
 | Field | What it asks | Worked out by | opengl | gles | metal | nintendo3ds |
 |---|---|---|---|---|---|---|
@@ -274,7 +277,7 @@ or stops honouring a field changes this table too.
 | `Kind` | a shading model: lit, unlit, water, a waterfall or a glow | each renderer | yes | yes | yes | yes |
 | `BaseColor` | a colour multiplied with the vertex colours | `sceneplan.BaseColorOf` | yes | yes | yes | yes |
 | `DoubleSided` | both faces drawn; when false, the back is left out | each renderer | yes | yes | no | no |
-| `Transparent` | blending over what is behind, drawn after what is opaque | `sceneplan.BlendingOf` | yes | yes | yes | yes |
+| `Transparent` | blending over what is behind, drawn after what is opaque | `sceneplan.BlendingOf` | yes | yes | no | yes |
 | `AlphaCutoff` | nothing drawn where the opacity is under it | each renderer | yes | yes | no | yes |
 | `Additive` | its light added to what is behind | `sceneplan.BlendingOf` | yes | yes | yes | yes |
 | `Sway` | the mesh bent by the wind | each renderer | yes | no | yes | no |

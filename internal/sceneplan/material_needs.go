@@ -7,6 +7,10 @@ type MaterialNeed struct {
 	// AnsweredBy is the planner's function that works the field out for every renderer, which a
 	// renderer honours the field by calling; empty when each renderer reads the field itself.
 	AnsweredBy string
+	// Values are the answer's values that stand for the field, when the answer stands for more
+	// than one field: a renderer that only compares the answer with some values honours only
+	// their fields (asking BlendingOf whether to blend at all tells nothing of Additive).
+	Values []string
 }
 
 // MaterialNeeds are what a material asks of a renderer, one for each field of scene.Material.
@@ -18,9 +22,11 @@ var MaterialNeeds = []MaterialNeed{
 	{Field: "Kind", Asks: "a shading model: lit, unlit, water, a waterfall or a glow"},
 	{Field: "BaseColor", Asks: "a colour multiplied with the vertex colours", AnsweredBy: "BaseColorOf"},
 	{Field: "DoubleSided", Asks: "both faces drawn; when false, the back is left out"},
-	{Field: "Transparent", Asks: "blending over what is behind, drawn after what is opaque", AnsweredBy: "BlendingOf"},
+	{Field: "Transparent", Asks: "blending over what is behind, drawn after what is opaque", AnsweredBy: "BlendingOf",
+		Values: []string{"BlendNone", "BlendAlpha"}},
 	{Field: "AlphaCutoff", Asks: "nothing drawn where the opacity is under it"},
-	{Field: "Additive", Asks: "its light added to what is behind", AnsweredBy: "BlendingOf"},
+	{Field: "Additive", Asks: "its light added to what is behind", AnsweredBy: "BlendingOf",
+		Values: []string{"BlendAdditive"}},
 	{Field: "Sway", Asks: "the mesh bent by the wind"},
 	{Field: "DepthBias", Asks: "the surface pulled towards the camera along its line of sight, over the ground's far versions, in the camera's view only"},
 	{Field: "Foliage", Asks: "the environment's foliage tint"},

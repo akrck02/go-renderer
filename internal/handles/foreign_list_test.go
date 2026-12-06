@@ -19,7 +19,6 @@ const foreignListVariable = "HANDLES_FOREIGN_LIST"
 // converted pointer straddles multiple allocations". CI never runs them, so the convention is all
 // that keeps In from reading another object's memory. In reads only memory a slot's list owns.
 func TestInReadsOnlyMemoryItsSlotsListOwns(test *testing.T) {
-	test.Skip("hunter: In converts any *List in a slot to a slotList, reading past one it did not make (round 211)")
 	if os.Getenv(foreignListVariable) != "" {
 		var slot any = &List[renderer, int]{}
 		if list := In[renderer, int](&slot); list == nil {

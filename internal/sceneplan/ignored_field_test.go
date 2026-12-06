@@ -45,7 +45,6 @@ func folderOf(test *testing.T, source string) string {
 // BlendingOf marks Transparent and Additive at once. A field read only to be dropped is not
 // counted as honoured.
 func TestAFieldReadOnlyToBeIgnoredIsNotCountedAsHonoured(test *testing.T) {
-	test.Skip("hunter: the guide's table counts any read of a field, or any call answering it, as honouring it (round 211)")
 	honoured := honouredNeeds(test, folderOf(test, ignoringRenderer))
 	for _, field := range []string{"Sway", "Additive"} {
 		if honoured[field] {
