@@ -18,24 +18,20 @@ type Planner struct {
 	// suit GPUs that draw few triangles and no waves, such as the 3DS's.
 	WaterGridDivisions int
 
-	batches          BatchStore
-	meshBoxes        meshBoxes
-	instancedDetails map[instancedKey]*instancedDetail
-	waterPlane       *scene.Node // the water surface's node, made with its mesh on first use
-	waterFloor       *scene.Node // the dark floor under the water, likewise
-	waterPlaneSize   float32     // the Water.Size waterPlane was made for
-	waterFloorSize   float32     // the Water.Size waterFloor was made for
-	verticalScale    float32     // of the frame being planned
-	counters         [passCount]counter
-	sceneMeasure     sceneMeasure
-	sceneSize        float32 // horizontal size of the measured scene
-	sceneHeight      float32 // vertical span of the measured scene (before vertical scaling)
-	seabed           seabedPlanner
-	framesToSweep    int    // frames left before the meshes and instances not met are forgotten
-	frameNumber      uint64 // counts the frames planned, to tell what a frame has asked for
-	// spareSelections are the selections of swept groups, by pass, with their batches' handles:
-	// the store has no way to free a handle, so the next new group takes them over instead
-	spareSelections [passCount][]*instanceSelection
+	meshBoxes      meshBoxes
+	instanced      instancedGroups
+	waterPlane     *scene.Node // the water surface's node, made with its mesh on first use
+	waterFloor     *scene.Node // the dark floor under the water, likewise
+	waterPlaneSize float32     // the Water.Size waterPlane was made for
+	waterFloorSize float32     // the Water.Size waterFloor was made for
+	verticalScale  float32     // of the frame being planned
+	counters       [passCount]counter
+	sceneMeasure   sceneMeasure
+	sceneSize      float32 // horizontal size of the measured scene
+	sceneHeight    float32 // vertical span of the measured scene (before vertical scaling)
+	seabed         seabedPlanner
+	framesToSweep  int    // frames left before the meshes and instances not met are forgotten
+	frameNumber    uint64 // counts the frames planned, to tell what a frame has asked for
 
 	// reused from frame to frame, so planning makes no garbage: a frame's commands hold until
 	// the next Plan
@@ -48,8 +44,8 @@ type Planner struct {
 
 // NewPlanner makes a planner whose instance batches live in batches.
 func NewPlanner(batches BatchStore) *Planner {
-	return &Planner{batches: batches,
-		meshBoxes: meshBoxes{boxes: map[*scene.Mesh]seenBox{}}, instancedDetails: map[instancedKey]*instancedDetail{}}
+	return &Planner{meshBoxes: meshBoxes{boxes: map[*scene.Mesh]seenBox{}},
+		instanced: instancedGroups{batches: batches, details: map[instancedKey]*instancedDetail{}}}
 }
 
 // Frame is the plan of one frame.
@@ -108,35 +104,8 @@ func (planner *Planner) forgetWhatFramesNoLongerMeet() {
 		return
 	}
 	planner.framesToSweep = framesBetweenSweeps
-	for key, detail := range planner.instancedDetails {
-		if detail.seen != planner.meshBoxes.generation {
-			planner.keepSpareSelections(detail)
-			delete(planner.instancedDetails, key)
-		}
-	}
+	planner.instanced.forgetUnseen(planner.meshBoxes.generation)
 	planner.meshBoxes.forgetUnseen()
-}
-
-// keepSpareSelections keeps a swept group's selections, with their batches' handles, for the next
-// new group: without them, a group that leaves the view for a while and comes back would make
-// new GPU buffers each time, and the old ones would never be freed.
-func (planner *Planner) keepSpareSelections(detail *instancedDetail) {
-	for which, selection := range detail.selections {
-		selection.forgetBatchMeshes()
-		planner.spareSelections[which] = append(planner.spareSelections[which], selection)
-	}
-}
-
-// newSelection is a selection for a new group in a pass: a spare one when a group was swept.
-func (planner *Planner) newSelection(which Pass) *instanceSelection {
-	spares := planner.spareSelections[which]
-	if len(spares) == 0 {
-		return &instanceSelection{}
-	}
-	selection := spares[len(spares)-1]
-	spares[len(spares)-1] = nil
-	planner.spareSelections[which] = spares[:len(spares)-1]
-	return selection
 }
 
 // planShadows fits the shadow map's region to the camera and the scene.
