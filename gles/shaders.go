@@ -3,8 +3,9 @@ package gles
 // The shaders are GLSL ES 1.00, which OpenGL ES 2 and 3 and WebGL2 all read; the desktop's OpenGL
 // reads the overlay's too, rewritten as GLSL 4.10 when they are compiled (opengl's
 // desktopShaderSource). The scene's translate opengl's scene_shaders.go in its simplest form
-// (sun and sky light, textures, fog, translucent water; no shadows, waves or wind). Attributes get their indices from the program (attributeNames), since GLSL ES 1.00 has
-// no layout qualifiers.
+// (sun and sky light, textures, fog, translucent water; no shadows, waves or wind). Attributes get
+// their indices from the program, in the order of their lists (quadAttributes, sceneAttributes and
+// the others), since GLSL ES 1.00 has no layout qualifiers.
 
 // glslVersion opens every shader: GLSL ES 1.00.
 const glslVersion = "#version 100"
