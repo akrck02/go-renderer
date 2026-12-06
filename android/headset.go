@@ -46,7 +46,7 @@ type headsetThread struct {
 // still read, and its windows and input queue let go of as Android requires. When frame returns
 // false the context is let go and the activity finished. It must be called from main.
 func RunHeadset(options HeadsetOptions, frame func(headset Headset, functions GL) bool) error {
-	crashes.keep()
+	crashes.Keep()
 	current := &headsetThread{activityThread: activityThread{hidden: options.Hidden, shown: options.Shown}, frame: frame}
 	done := make(chan error, 1)
 	go func() { done <- current.run() }()

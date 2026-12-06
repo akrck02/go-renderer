@@ -35,10 +35,10 @@ was tested.
 | Buzzes | `android/feeling.go`, `android/feedback.go` |
 | What a screen reader (TalkBack) reads, and what it asks | `android/screenreader.go`, `screenreader.c`, `android/java/ScreenReader.java` |
 | The text the on-screen keyboard edits: words, suggestions, the word being composed | `android/keyboard.go`, `android/textinput.go`, `textinput.c`, `android/java/TextInput.java` |
-| The emoji no font file has, drawn by Android | `android/emoji.go`, `emoji_picture.go`, `emoji.c`, `android/java/EmojiPicture.java` |
+| The emoji no font file has, drawn by Android | `android/emoji.go`, `emoji.c`, `android/internal/emojipicture`, `android/java/EmojiPicture.java` |
 | Choosing files | `android/files.go`, `files_chosen.go`, `files.c`, `android/java/FileChooser.java` |
-| The rotation sensor | `android/rotation_sensor.go`, `rotation.go`, `rotation.c` |
-| Films | `android/video.go`, `video.c`, `android/yuv.go` |
+| The rotation sensor | `android/rotation_sensor.go`, `rotation.c`, `android/internal/orientation` |
+| Films | `android/video.go`, `video.c`, `android/internal/videoframe` |
 | Android's log | `android/log.go` |
 
 **Starting.** Android loads the library and calls `ANativeActivity_onCreate`. Go does not run

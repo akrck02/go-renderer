@@ -1,4 +1,4 @@
-package android
+package crashreport
 
 import (
 	"os"
@@ -21,14 +21,14 @@ func TestALastCrashAskedBeforeTheFolderIsKnownIsNotLost(test *testing.T) {
 		test.Fatal(err)
 	}
 	folder := before
-	reports := &crashReports{folder: func() string { return folder }}
-	if early := reports.lastReport(); early != "" {
+	reports := &Reports{folder: func() string { return folder }}
+	if early := reports.LastReport(); early != "" {
 		test.Fatalf("the folder before goStartMain holds a report: %q", early)
 	}
 	folder = application // goStartMain sets TMPDIR
-	reports.keep()       // Run
+	reports.Keep()       // Run
 	test.Cleanup(func() { _ = debug.SetCrashOutput(nil, debug.CrashOptions{}) })
-	if last := reports.lastReport(); last != report {
+	if last := reports.LastReport(); last != report {
 		test.Errorf("after Run the last crash is %q, want the report the application's folder held", last)
 	}
 }

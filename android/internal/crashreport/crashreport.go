@@ -1,4 +1,8 @@
-package android
+// Package crashreport keeps what an Android program's last crash left, in plain Go so its rules
+// are tested on any computer: the Go runtime writes a crash's report to a file in the
+// application's folder, and the next run reads it (android.LastCrash) before emptying it for its
+// own.
+package crashreport
 
 import (
 	"os"
@@ -12,12 +16,12 @@ import (
 // report to.
 const crashFileName = "last-crash.txt"
 
-// crashReports keeps the report of the last run's crash. Reading it before Run empties the file for
+// Reports keeps the report of the last run's crash. Reading it before Run empties the file for
 // this run lets LastCrash answer from main's first line as well as from a frame. The answer is
 // kept with the folder it was read from: one asked before goStartMain names the application's
 // folder (from a package's init) came from another, and is read again from the right one. Once
 // Run has read the application's folder, the answer is kept whatever the folder says later.
-type crashReports struct {
+type Reports struct {
 	folder   func() string // the application's own folder, known only once the activity has said it
 	mutex    sync.Mutex
 	readFrom string // the folder last read from, "" before any read
@@ -25,11 +29,12 @@ type crashReports struct {
 	kept     bool // Run has read the application's folder: the answer stands, wherever TMPDIR goes
 }
 
-// crashes are the program's, in os.TempDir, which goStartMain sets to the application's folder.
-var crashes = &crashReports{folder: os.TempDir}
+// New keeps the crash reports of the folder that folder names when asked: the application's own,
+// known only once the activity has said it.
+func New(folder func() string) *Reports { return &Reports{folder: folder} }
 
-// lastReport is what the last run's crash left, or "" when it ended well.
-func (reports *crashReports) lastReport() string {
+// LastReport is what the last run's crash left, or "" when it ended well.
+func (reports *Reports) LastReport() string {
 	reports.mutex.Lock()
 	defer reports.mutex.Unlock()
 	folder := reports.folder()
@@ -45,11 +50,11 @@ func (reports *crashReports) lastReport() string {
 	return reports.last
 }
 
-// keep reads the last report, then makes the Go runtime write this run's crash, if any, to the
+// Keep reads the last report, then makes the Go runtime write this run's crash, if any, to the
 // file in its place (with the failing goroutine's stack: a shared library starts with no
 // traceback). A phone shows a person nothing when an application closes.
-func (reports *crashReports) keep() {
-	reports.lastReport()
+func (reports *Reports) Keep() {
+	reports.LastReport()
 	reports.mutex.Lock()
 	reports.kept = true // the program may point TMPDIR elsewhere later: the report is this one
 	folder := reports.readFrom

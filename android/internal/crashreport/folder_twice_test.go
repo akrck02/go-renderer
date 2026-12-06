@@ -1,4 +1,4 @@
-package android
+package crashreport
 
 import (
 	"os"
@@ -28,12 +28,12 @@ func applicationWithReport(test *testing.T) (folder, report string) {
 func TestTheLastCrashStaysAfterTheProgramMovesItsTemporaryFolder(test *testing.T) {
 	application, report := applicationWithReport(test)
 	folder := test.TempDir() // os.TempDir before goStartMain
-	reports := &crashReports{folder: func() string { return folder }}
-	reports.lastReport()
+	reports := &Reports{folder: func() string { return folder }}
+	reports.LastReport()
 	folder = application    // goStartMain
-	reports.keep()          // Run
+	reports.Keep()          // Run
 	folder = test.TempDir() // the program's own TMPDIR
-	if last := reports.lastReport(); last != report {
+	if last := reports.LastReport(); last != report {
 		test.Errorf("after the program moved TMPDIR the last crash is %q, want the report", last)
 	}
 }
@@ -42,14 +42,14 @@ func TestTheLastCrashStaysAfterTheProgramMovesItsTemporaryFolder(test *testing.T
 // them the report: none reads the file Run has just emptied.
 func TestTheLastCrashAskedWhileRunEmptiesTheFileIsTheReport(test *testing.T) {
 	application, report := applicationWithReport(test)
-	reports := &crashReports{folder: func() string { return application }}
+	reports := &Reports{folder: func() string { return application }}
 	const askers = 16
 	answers := make([]string, askers)
 	var waiting sync.WaitGroup
 	for index := range askers {
-		waiting.Go(func() { answers[index] = reports.lastReport() })
+		waiting.Go(func() { answers[index] = reports.LastReport() })
 	}
-	reports.keep()
+	reports.Keep()
 	waiting.Wait()
 	for index, answer := range answers {
 		if answer != report {

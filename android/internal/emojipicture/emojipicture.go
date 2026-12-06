@@ -1,4 +1,7 @@
-package android
+// Package emojipicture reads the phone's own emoji pictures as Java hands them over
+// (EmojiPicture.java): a header of sizes and placement, then the pixels. Plain Go, so it is
+// tested on any computer.
+package emojipicture
 
 import (
 	"image"
@@ -16,9 +19,9 @@ const (
 	emojiHeader
 )
 
-// emojiFromJava reads EmojiPicture.draw's answer: the picture, not premultiplied, as Java's
+// FromJava reads EmojiPicture.draw's answer: the picture, not premultiplied, as Java's
 // getPixels gives it, and where it sits; false when the answer is not a whole picture.
-func emojiFromJava(answer []int32) (picture *image.NRGBA, left, top, advance float32, found bool) {
+func FromJava(answer []int32) (picture *image.NRGBA, left, top, advance float32, found bool) {
 	if len(answer) < emojiHeader {
 		return nil, 0, 0, 0, false
 	}

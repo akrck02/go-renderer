@@ -10,6 +10,7 @@ import "C"
 import (
 	"sync/atomic"
 
+	"github.com/akrck02/go-renderer/android/internal/orientation"
 	space "github.com/akrck02/go-renderer/graphics"
 )
 
@@ -36,5 +37,5 @@ func Rotation() (space.Quaternion, bool) {
 		return space.IdentityQuaternion(), false
 	}
 	device := space.Quaternion{X: float32(values[0]), Y: float32(values[1]), Z: float32(values[2]), W: float32(values[3])}
-	return screenTurned(device, int(displayQuarterTurns.Load())), true
+	return orientation.ScreenTurned(device, int(displayQuarterTurns.Load())), true
 }

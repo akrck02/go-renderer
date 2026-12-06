@@ -1,4 +1,4 @@
-package android
+package crashreport
 
 import (
 	"os"
@@ -15,13 +15,13 @@ func TestTheLastCrashIsKnownBeforeAndAfterRunEmptiesItsFile(test *testing.T) {
 	if err := os.WriteFile(filepath.Join(folder, crashFileName), []byte(report+"\n"), 0o600); err != nil {
 		test.Fatal(err)
 	}
-	reports := &crashReports{folder: func() string { return folder }}
-	if before := reports.lastReport(); before != report {
+	reports := &Reports{folder: func() string { return folder }}
+	if before := reports.LastReport(); before != report {
 		test.Errorf("before Run the last crash is %q, want %q", before, report)
 	}
-	reports.keep()
+	reports.Keep()
 	test.Cleanup(func() { _ = debug.SetCrashOutput(nil, debug.CrashOptions{}) })
-	if after := reports.lastReport(); after != report {
+	if after := reports.LastReport(); after != report {
 		test.Errorf("after Run the last crash is %q, want %q", after, report)
 	}
 	if written, _ := os.ReadFile(filepath.Join(folder, crashFileName)); len(written) != 0 {
@@ -35,10 +35,10 @@ func TestRunReadsTheLastCrashBeforeEmptyingItsFile(test *testing.T) {
 	if err := os.WriteFile(filepath.Join(folder, crashFileName), []byte("panic: out of range"), 0o600); err != nil {
 		test.Fatal(err)
 	}
-	reports := &crashReports{folder: func() string { return folder }}
-	reports.keep()
+	reports := &Reports{folder: func() string { return folder }}
+	reports.Keep()
 	test.Cleanup(func() { _ = debug.SetCrashOutput(nil, debug.CrashOptions{}) })
-	if last := reports.lastReport(); last != "panic: out of range" {
+	if last := reports.LastReport(); last != "panic: out of range" {
 		test.Errorf("the last crash is %q after Run, want the report the file held", last)
 	}
 }

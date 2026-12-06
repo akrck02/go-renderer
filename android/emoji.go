@@ -12,6 +12,7 @@ import (
 	"image"
 	"unsafe"
 
+	"github.com/akrck02/go-renderer/android/internal/emojipicture"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 )
 
@@ -32,7 +33,7 @@ func drawEmoji(character rune, pixels int) (image.Image, float32, float32, float
 		return nil, 0, 0, 0, false
 	}
 	defer C.free(unsafe.Pointer(answer))
-	picture, left, top, advance, found := emojiFromJava(unsafe.Slice((*int32)(unsafe.Pointer(answer)), int(length)))
+	picture, left, top, advance, found := emojipicture.FromJava(unsafe.Slice((*int32)(unsafe.Pointer(answer)), int(length)))
 	if !found {
 		return nil, 0, 0, 0, false
 	}

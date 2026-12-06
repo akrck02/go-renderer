@@ -40,6 +40,7 @@ scene, and it shows the result.
 | `nintendo3ds` | Draws through the Nintendo 3DS's graphics chip with citro3d, built only for the `nintendo3ds` target (TinyGo); its matrix conversions are plain Go, tested on any computer ([on the 3DS](8-3ds.md)) |
 | `android` | Built only for Android: the program as a NativeActivity's shared library, its window, touches and drawing thread, direct OpenGL ES calls ([on Android](6-android.md)) |
 | `android/internal/keyreading`, `android/internal/pointerreading`, `android/internal/framepacing` | Android's keys, pointers and frame pacing in plain Go, so their rules are tested on any computer: a key by what the keyboard's layout writes on it, shortcuts and dead keys; a touch screen's fingers and pen, a mouse, and a touchpad's swipe and pinch; at most one frame per interval, and when the next is due. The android package reads the events in cgo and hands each over |
+| `android/internal/crashreport`, `android/internal/emojipicture`, `android/internal/orientation`, `android/internal/videoframe` | What the android package gets from the system, read in plain Go so it is tested on any computer: the last run's crash report (`LastCrash`), an emoji picture as Java hands it over, the rotation sensor's reading turned into the screen's orientation, and a film's decoded frame turned into RGBA |
 | `android/callmain` | Starts a program's `main` inside the shared library Android loads, which Go does not do there by itself; a package of its own because it holds Go assembly, which a package using cgo cannot |
 | `android/java` | The little Java an Android program carries, as source for the tool that packages it: what Android only offers to Java (a screen reader's view of the window, the view the on-screen keyboard types in, the phone's own emoji) |
 | `openxr` | Shows a scene in a headset through OpenXR, the standard headsets' runtimes speak (a Meta Quest's): a session over the OpenGL ES context `android.RunHeadset` holds, each eye's view every frame, and flat panels in the room ([headsets](14-headsets.md)) |
@@ -80,11 +81,12 @@ and the tags that change the overlay's fonts and icons), and writes the diagram 
 4  frameloop · gles · nintendo3ds · software · vulkan · webgpu
 3  internal/sceneplan · loaders · opengl/overlay · scene/sample · window
 2  camera · scene · svg
-1  android/internal/keyreading · android/internal/pointerreading · draw2d · immediate ·
-   internal/colourfont · internal/fontfiles · viewpoint
-0  android/callmain · android/internal/framepacing · android/java · failure · graphics · input ·
-   internal/colourfont/colourfonttest · internal/deadkeys · internal/fitting · internal/grapheme ·
-   internal/handles · internal/shading · opengl/overlay/lucide
+1  android/internal/keyreading · android/internal/orientation · android/internal/pointerreading ·
+   draw2d · immediate · internal/colourfont · internal/fontfiles · viewpoint
+0  android/callmain · android/internal/crashreport · android/internal/emojipicture ·
+   android/internal/framepacing · android/internal/videoframe · android/java · failure · graphics ·
+   input · internal/colourfont/colourfonttest · internal/deadkeys · internal/fitting ·
+   internal/grapheme · internal/handles · internal/shading · opengl/overlay/lucide
 ```
 
 <!-- end of floors -->

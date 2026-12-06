@@ -10,12 +10,14 @@ import "C"
 
 import (
 	"math"
+	"os"
 	"runtime"
 	"sync"
 	"sync/atomic"
 	"time"
 	"unsafe"
 
+	"github.com/akrck02/go-renderer/android/internal/crashreport"
 	"github.com/akrck02/go-renderer/android/internal/framepacing"
 	"github.com/akrck02/go-renderer/frameloop"
 	"github.com/akrck02/go-renderer/gles"
@@ -67,9 +69,12 @@ func Graphics() string {
 	return ""
 }
 
+// crashes are the program's, in os.TempDir, which goStartMain sets to the application's folder.
+var crashes = crashreport.New(os.TempDir)
+
 // LastCrash is the report of the last run's crash, or "" when it ended well. It can be asked from
 // main's first line, before Run.
-func LastCrash() string { return crashes.lastReport() }
+func LastCrash() string { return crashes.LastReport() }
 
 // Wake makes the window draw a frame now: for a program whose data changes on another goroutine.
 // Safe from any goroutine.
@@ -99,7 +104,7 @@ type activityWindow struct {
 // application sets Stop, or its Update returns an error, the activity is finished and Run returns
 // that error; when draw fails, the window stays and Graphics says why. It must be called from main.
 func Run(app *window.Application, options Options, draw func(functions GL, fresh bool) error) error {
-	crashes.keep()
+	crashes.Keep()
 	if app.Input == nil {
 		app.Input = input.NewState()
 	}
