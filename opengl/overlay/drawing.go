@@ -7,6 +7,7 @@ import (
 	"sort"
 
 	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/internal/grapheme"
 	"github.com/akrck02/go-renderer/opengl/overlay/lucide"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -619,9 +620,17 @@ func (painter *listPainter) runesOf(text string) []rune {
 }
 
 // appendRunes appends a text's characters to a slice, which, kept and filled again, makes a text
-// cost no allocation once a longer one has been seen.
+// cost no allocation once a longer one has been seen. A letter and an accent written apart are
+// appended as one character when Unicode has it (grapheme.Composed): the fonts hold «é» whole
+// more often than a combining acute, and measuring and painting both read the text through here.
 func appendRunes(into []rune, text string) []rune {
 	for _, character := range text {
+		if last := len(into) - 1; last >= 0 {
+			if composed, found := grapheme.Composed(into[last], character); found {
+				into[last] = composed
+				continue
+			}
+		}
 		into = append(into, character)
 	}
 	return into

@@ -30,9 +30,9 @@ scene, and it shows the result.
 | `internal/sceneplan` | Decides what a frame of a scene draws, for any backend: the draw commands in order, culling and levels of detail, instance batches, where the shadow and seabed maps look |
 | `internal/handles` | What a backend made on the GPU for a scene's thing (a mesh's buffers, a sky image's texture), kept in its `GPU` field once for each renderer that draws it: two windows each have their own graphics context, and each draws with its own names. gles and opengl use it; Metal keeps one handle per thing, and the 3DS its own records |
 | `internal/colourfont`, `internal/colourfont/colourfonttest` | Reads colour emoji fonts whose emoji are PNG pictures (CBDT and CBLC tables), which `x/image` does not: the overlay draws its emoji with it. `colourfonttest` makes small such fonts for tests |
-| `internal/deadkeys` | What a keyboard's dead keys type: the accent goes on the next character, as Unicode composes them (´ then e is é), from a table generated from Unicode's data. Plain Go, so Android's keys and any other platform's are tested on any computer |
+| `internal/deadkeys` | What a keyboard's dead keys type: the accent goes on the next character, as Unicode composes them (´ then e is é, through `internal/grapheme`). Plain Go, so Android's keys and any other platform's are tested on any computer |
 | `internal/fitting` | Fits what a program hands a device to what it can take, when a backend uploads: a picture larger than the largest texture is shrunk, a mesh with more vertices than its indices can number is split |
-| `internal/grapheme` | What Unicode says of a character's place in a grapheme cluster, the stretch a reader sees as one character (an accent and its letter, a flag, a skin tone and its emoji), for whoever cuts a text to fit |
+| `internal/grapheme` | What Unicode says of a character's place in a grapheme cluster, the stretch a reader sees as one character (an accent and its letter, a flag, a skin tone and its emoji), for whoever cuts a text to fit; and Unicode's compositions of a letter and an accent (e and ´ are é), from a table generated from Unicode's data, which the overlay draws whole and dead keys type |
 | `internal/collectortest` | Helps tests wait for the garbage collector: until what they expect is freed, up to a deadline long enough for a loaded machine, after the cleanups earlier tests left have run |
 | `internal/fontfiles` | Finds and reads the system's font files: the interface fonts `overlay.SystemFonts` hands out (named by the desktop through fontconfig, or found by name), the fallback fonts for the characters a program's fonts lack, mapped rather than copied, and read through a guard so a file another program writes over costs a glyph, not the program |
 | `scene/sample` | A made-up island that uses every feature the renderers draw, for tests and comparisons |
@@ -81,14 +81,13 @@ and the tags that change the overlay's fonts and icons), and writes the diagram 
 5  android · browser · cmd/lamps3ds · cmd/lights3ds · cmd/triangle3ds · windowloop
 4  frameloop · gles · nintendo3ds · software · vulkan · webgpu
 3  internal/sceneplan · loaders · opengl/overlay · scene/sample · window
-2  camera · scene · svg
-1  android/internal/keyreading · android/internal/orientation · android/internal/pointerreading ·
-   draw2d · immediate · internal/colourfont · internal/fontfiles · viewpoint
+2  android/internal/keyreading · camera · scene · svg
+1  android/internal/orientation · android/internal/pointerreading · draw2d · immediate ·
+   internal/colourfont · internal/deadkeys · internal/fontfiles · viewpoint
 0  android/callmain · android/internal/crashreport · android/internal/emojipicture ·
    android/internal/framepacing · android/internal/videoframe · android/java · failure · graphics ·
-   input · internal/collectortest · internal/colourfont/colourfonttest · internal/deadkeys ·
-   internal/fitting · internal/grapheme · internal/handles · internal/shading ·
-   opengl/overlay/lucide
+   input · internal/collectortest · internal/colourfont/colourfonttest · internal/fitting ·
+   internal/grapheme · internal/handles · internal/shading · opengl/overlay/lucide
 ```
 
 <!-- end of floors -->

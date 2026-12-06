@@ -22,14 +22,20 @@ func TestADecomposedAccentIsAsWideAsTheLetterWrittenWhole(test *testing.T) {
 	}
 }
 
-// The accent written apart is drawn over its letter, not beside it.
+// An accent written apart from a letter Unicode has no character for with it («x» and an acute)
+// is drawn over its letter, not beside it. The Go fonts have no combining acute, so this needs a
+// system font that has one; a letter that has a character with its accent («é») is drawn whole
+// (TestADecomposedAccentIsDrawnWithoutSystemFonts).
 func TestADecomposedAccentIsDrawnOverItsLetter(test *testing.T) {
 	painter := newTestPainter(test)
+	if !painter.fonts.hasGlyph(textFace, 13, combiningAcute) {
+		test.Skip("no installed font has a combining acute to draw over a letter")
+	}
 	list := &draw2d.List{}
-	list.Text("e\u0301", 10, 20, 13, draw2d.Regular, white)
+	list.Text("x\u0301", 10, 20, 13, draw2d.Regular, white)
 	quads := paintFrame(painter, list)
 	if len(quads) != 2 {
-		test.Fatalf("\"e\" and its accent drew %d quads, want 2", len(quads))
+		test.Fatalf("\"x\" and its accent drew %d quads, want 2", len(quads))
 	}
 	letter, accent := quads[0].Screen, quads[1].Screen
 	const slack = 1 // pixels: the accent's ink is rounded to whole pixels on its own
@@ -37,6 +43,9 @@ func TestADecomposedAccentIsDrawnOverItsLetter(test *testing.T) {
 		test.Fatalf("the accent spans %v..%v, outside its letter's %v..%v", accent[0], accent[2], letter[0], letter[2])
 	}
 }
+
+// combiningAcute is U+0301, an acute accent written apart from its letter.
+const combiningAcute = 0x0301
 
 // A text cut to fit keeps a flag whole or leaves it out: half a flag is a lone letter.
 func TestFittingATextNeverCutsAFlagInHalf(test *testing.T) {

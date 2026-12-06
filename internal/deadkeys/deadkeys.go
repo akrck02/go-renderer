@@ -1,12 +1,14 @@
 // Package deadkeys writes what a keyboard's dead keys type: a dead key types nothing, and its
-// accent goes on the next character, as Unicode composes them (´ then e is é). It is plain Go,
+// accent goes on the next character, as Unicode composes them (´ then e is é, grapheme.Composed). It is plain Go,
 // with no device behind it, so the rules are tested on any computer; a platform reads its own
 // keys and tells the Composer which are dead and which type.
 package deadkeys
 
-import "unicode/utf8"
+import (
+	"unicode/utf8"
 
-//go:generate go run generate_compositions.go
+	"github.com/akrck02/go-renderer/internal/grapheme"
+)
 
 // spacingAccents are the characters that stand for a dead key's accent on nothing, by its
 // combining accent, where Unicode has one. An accent with none (a hook above, a dot below) is
@@ -45,7 +47,7 @@ func (composer *Composer) Type(character rune) []rune {
 	}
 	named := composer.named
 	composer.pending, composer.named = 0, 0
-	if accented, found := compositions[[2]rune{character, pending}]; found {
+	if accented, found := grapheme.Composed(character, pending); found {
 		return []rune{accented}
 	}
 	if named != 0 {
