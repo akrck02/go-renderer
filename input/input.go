@@ -145,6 +145,11 @@ const (
 	TapDistancePixels   = 8.0
 )
 
+// MultiTapDistancePixels is MultiClickDistancePixels for a finger: how far, in layout pixels, a
+// double tap's second tap may land from its first. A finger cannot hit one pixel twice; Chromium
+// allows 20 DIP, Android 100 dp, and 20 keeps two taps on neighbouring buttons apart.
+const MultiTapDistancePixels = 20.0
+
 // State is the input state for the current frame.
 type State struct {
 	// keys, mouse buttons and a game pad's buttons (pad.go): which are held, and what happened to
@@ -278,15 +283,33 @@ func (feed Feed) AddCharacter(character rune) {
 
 // SetButton records a mouse button transition (called by the backend).
 func (feed Feed) SetButton(button MouseButton, isDown bool) {
+	feed.setButton(button, isDown, mouseReach)
+}
+
+// pressWithFinger presses a mouse button for a finger put down, which may wander farther than a
+// mouse and still click, and land farther off for a double tap.
+func (feed Feed) pressWithFinger(button MouseButton) { feed.setButton(button, true, fingerReach) }
+
+// pointerReach is how far a pointer may stray and still click: from its press to its release,
+// and from one press to the next of a double click.
+type pointerReach struct{ click, multiClick float64 }
+
+var (
+	mouseReach  = pointerReach{click: ClickDistancePixels, multiClick: MultiClickDistancePixels}
+	fingerReach = pointerReach{click: TapDistancePixels, multiClick: MultiTapDistancePixels}
+)
+
+// setButton records a mouse button transition made by a pointer of the given reach.
+func (feed Feed) setButton(button MouseButton, isDown bool, reach pointerReach) {
 	state := feed.state
 	if !isValidButton(button) {
 		return
 	}
 	if isDown && !state.buttonsHeld[button] {
 		state.buttonsNow[button] |= pressed
-		state.clicks[button] = state.countClicks(button)
+		state.clicks[button] = state.countClicks(button, reach.multiClick)
 		state.heldFrom[button], state.wandered[button] = [2]float64{state.CursorX, state.CursorY}, false
-		state.reach[button] = ClickDistancePixels
+		state.reach[button] = reach.click
 	}
 	if !isDown && state.buttonsHeld[button] {
 		state.buttonsNow[button] |= released
@@ -295,13 +318,6 @@ func (feed Feed) SetButton(button MouseButton, isDown bool) {
 		}
 	}
 	state.buttonsHeld[button] = isDown
-}
-
-// pressWithFinger presses a mouse button for a finger put down, which may wander as far as
-// TapDistancePixels and still click.
-func (feed Feed) pressWithFinger(button MouseButton) {
-	feed.SetButton(button, true)
-	feed.state.reach[button] = TapDistancePixels
 }
 
 // cancelButton lets go of a held mouse button without a click: the system took the pointer away
@@ -322,13 +338,13 @@ func (state *State) noteWandering() {
 }
 
 // countClicks numbers a press: one more than the previous press when it was the same button,
-// soon enough and close enough, and itself a click, not a drag; else 1.
-func (state *State) countClicks(button MouseButton) int {
+// soon enough, within distance of it, and itself a click, not a drag; else 1.
+func (state *State) countClicks(button MouseButton, distance float64) int {
 	now := state.now()
 	previous := state.lastPress
 	isRepeat := previous.count > 0 && previous.button == button && !state.wandered[button] &&
 		now.Sub(previous.at) <= MultiClickInterval &&
-		abs(state.CursorX-previous.x) <= MultiClickDistancePixels && abs(state.CursorY-previous.y) <= MultiClickDistancePixels
+		abs(state.CursorX-previous.x) <= distance && abs(state.CursorY-previous.y) <= distance
 	count := 1
 	if isRepeat {
 		count = previous.count + 1

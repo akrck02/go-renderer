@@ -35,6 +35,12 @@ const (
 
 ClickDistancePixels is how far, in window coordinates, a mouse may wander between a button's press and its release for the release to be a click (Clicked): a hand never holds perfectly still, and anything farther is a drag.
 
+```go
+const MultiTapDistancePixels = 20.0
+```
+
+MultiTapDistancePixels is MultiClickDistancePixels for a finger: how far, in layout pixels, a double tap's second tap may land from its first.
+
 ### Clipboard
 
 Clipboard is the system clipboard, given by the backend.

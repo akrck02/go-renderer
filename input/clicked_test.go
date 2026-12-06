@@ -123,3 +123,34 @@ func TestAFingerMayWanderFartherThanAMouseOnAnyScreen(test *testing.T) {
 		test.Error("a mouse that wandered 6 pixels clicked; a finger may, a mouse may not")
 	}
 }
+
+// Two quick taps are a double tap even when the second lands a little off the first: a finger
+// cannot hit the same pixel twice (Chromium allows 20 DIP between them, Android 100 dp). A mouse
+// keeps its tighter 4 pixels.
+func TestTwoQuickTapsAFewPixelsApartAreADoubleTap(test *testing.T) {
+	now := time.Unix(0, 0)
+	state := NewState()
+	state.Now = func() time.Time { return now }
+	var pointer TouchPointer
+	pointer.Begin(state, 1, 300, 300, 3)
+	pointer.End(state, 1, 300, 300, 3)
+	state.Feed().EndFrame()
+	now = now.Add(150 * time.Millisecond)
+	pointer.Begin(state, 2, 330, 315, 3) // 10 and 5 layout pixels off
+	if clicks := state.Clicks(MouseLeft); clicks != 2 {
+		test.Errorf("a second tap 10 layout pixels off, 0.15 s later, is click %d, want 2", clicks)
+	}
+	state.Feed().EndFrame()
+	feed := state.Feed()
+	feed.SetButton(MouseLeft, false)
+	feed.MoveCursor(500, 500)
+	feed.SetButton(MouseLeft, true)
+	feed.SetButton(MouseLeft, false)
+	feed.EndFrame()
+	now = now.Add(150 * time.Millisecond)
+	feed.MoveCursor(510, 505)
+	feed.SetButton(MouseLeft, true)
+	if clicks := state.Clicks(MouseLeft); clicks != 1 {
+		test.Errorf("a mouse's second press 10 pixels off is click %d, want 1", clicks)
+	}
+}
