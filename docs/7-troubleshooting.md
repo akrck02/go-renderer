@@ -107,6 +107,12 @@ func init() { runtime.LockOSThread() }
 `-sample` names a scene built into the visor, and there are two: `island` and `night`. The visor
 exits with code 2. Pick one of them, or give a file instead: `go run ./cmd/visor island.glb`.
 
+### `visor.no-scene`: the visor prints only its usage
+
+The visor opens one scene file, or a sample named with `-sample`, and was given neither (or more
+than one file). It prints its usage, not the code, and exits with code 2. Name one file:
+`go run ./cmd/visor island.glb`, or `go run ./cmd/visor -sample island`.
+
 ### `visor.invalid-flag: invalid value "0" for flag -width: viewer.not-positive: "0"`
 
 `-width`, `-height` and `-benchmark` count pixels or frames, so they take a whole number above

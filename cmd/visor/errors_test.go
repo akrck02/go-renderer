@@ -28,3 +28,16 @@ func TestAProfileInAMissingFolderIsProfileNotStarted(test *testing.T) {
 		test.Fatalf("%v, not %s", err, ProfileNotStarted.Name())
 	}
 }
+
+func TestACommandLineWithNoSceneIsNoScene(test *testing.T) {
+	if _, _, err := openScene("", nil); !errors.Is(err, NoScene) {
+		test.Fatalf("%v, not %s", err, NoScene.Name())
+	}
+}
+
+func TestAFileThatCannotBeLoadedIsSceneNotLoaded(test *testing.T) {
+	missing := filepath.Join(test.TempDir(), "missing.glb")
+	if _, _, err := openScene("", []string{missing}); !errors.Is(err, SceneNotLoaded) {
+		test.Fatalf("%v, not %s", err, SceneNotLoaded.Name())
+	}
+}
