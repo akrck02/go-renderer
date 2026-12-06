@@ -145,42 +145,41 @@ func (font *Font) pictureIn(subtable int, first, glyph uint16) (Picture, bool) {
 	indexFormat := binary.BigEndian.Uint16(lookup[subtable:])
 	imageFormat := binary.BigEndian.Uint16(lookup[subtable+2:])
 	imageData := int(binary.BigEndian.Uint32(lookup[subtable+4:]))
-	body := lookup[subtable+8:]
-	position := int(glyph - first)
-	var offset int
-	var metrics []byte // big metrics shared by every glyph of the subtable (formats 2 and 5)
-	switch indexFormat {
-	case 1:
-		if 4*position+4 > len(body) {
-			return Picture{}, false
-		}
-		offset = int(binary.BigEndian.Uint32(body[4*position:]))
-	case 3:
-		if 2*position+2 > len(body) {
-			return Picture{}, false
-		}
-		offset = int(binary.BigEndian.Uint16(body[2*position:]))
-	case 2:
-		if len(body) < 12 {
-			return Picture{}, false
-		}
-		offset, metrics = int(binary.BigEndian.Uint32(body))*position, body[4:12]
-	case 4:
-		found := false
-		offset, found = sparseOffset(body, glyph)
-		if !found {
-			return Picture{}, false
-		}
-	case 5:
-		found := false
-		offset, metrics, found = sparseConstantOffset(body, glyph)
-		if !found {
-			return Picture{}, false
-		}
-	default:
+	offset, metrics, found := glyphOffset(indexFormat, lookup[subtable+8:], first, glyph)
+	if !found {
 		return Picture{}, false
 	}
 	return font.readPicture(imageData+offset, imageFormat, metrics)
+}
+
+// glyphOffset finds where a glyph's picture starts in its subtable's image data, from the body of
+// an index subtable of a format (1 to 5) whose first glyph is first; metrics are the big metrics
+// every glyph of the subtable shares (formats 2 and 5), nil where each picture has its own.
+func glyphOffset(indexFormat uint16, body []byte, first, glyph uint16) (offset int, metrics []byte, found bool) {
+	position := int(glyph - first)
+	switch indexFormat {
+	case 1:
+		if 4*position+4 > len(body) {
+			return 0, nil, false
+		}
+		return int(binary.BigEndian.Uint32(body[4*position:])), nil, true
+	case 3:
+		if 2*position+2 > len(body) {
+			return 0, nil, false
+		}
+		return int(binary.BigEndian.Uint16(body[2*position:])), nil, true
+	case 2:
+		if len(body) < 12 {
+			return 0, nil, false
+		}
+		return int(binary.BigEndian.Uint32(body)) * position, body[4:12], true
+	case 4:
+		offset, found = sparseOffset(body, glyph)
+		return offset, nil, found
+	case 5:
+		return sparseConstantOffset(body, glyph)
+	}
+	return 0, nil, false
 }
 
 // sparseOffset finds a glyph in an index subtable of format 4: pairs of a glyph and its offset.

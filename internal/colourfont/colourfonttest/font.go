@@ -15,6 +15,16 @@ import (
 // format 1), and its picture in CBDT (image format 17): a 4 × 4 red PNG with small metrics, an em
 // square from 7/8 above the baseline that moves the pen 9/8 of an em.
 func Font(character rune) []byte {
+	record := pictureRecord(redPicture())
+	return FileOf(map[string][]byte{
+		"CBDT": append([]byte{0, 3, 0, 0}, record...), // its version, then the picture
+		"CBLC": bitmapLookup(len(record)),
+		"cmap": characterMapOf(character),
+	})
+}
+
+// redPicture is a 4 × 4 red PNG.
+func redPicture() []byte {
 	picture := image.NewNRGBA(image.Rect(0, 0, 4, 4))
 	for y := range 4 {
 		for x := range 4 {
@@ -25,8 +35,13 @@ func Font(character rune) []byte {
 	if err := png.Encode(&encoded, picture); err != nil {
 		panic(err) // encoding a picture in memory into a buffer cannot fail
 	}
+	return encoded.Bytes()
+}
+
+// characterMapOf is a cmap with one record for Unicode's full repertoire, of format 12, with one
+// group: the character, as glyph 1.
+func characterMapOf(character rune) []byte {
 	big := binary.BigEndian
-	// cmap: one record for Unicode's full repertoire, one group
 	characterMap := []byte{0, 0, 0, 1, 0, 3, 0, 10, 0, 0, 0, 12}
 	group := make([]byte, 28)
 	big.PutUint16(group, 12)
@@ -35,13 +50,21 @@ func Font(character rune) []byte {
 	big.PutUint32(group[16:], uint32(character))
 	big.PutUint32(group[20:], uint32(character))
 	big.PutUint32(group[24:], 1)
-	characterMap = append(characterMap, group...)
-	// CBDT: its version, then the picture: height, width, bearing x, bearing y, advance, length
+	return append(characterMap, group...)
+}
+
+// pictureRecord is a CBDT picture of image format 17: its small metrics (height, width, bearing x,
+// bearing y, advance), its PNG's length, and the PNG.
+func pictureRecord(encoded []byte) []byte {
 	record := []byte{8, 8, 0, 7, 9, 0, 0, 0, 0}
-	big.PutUint32(record[5:], uint32(encoded.Len()))
-	record = append(record, encoded.Bytes()...)
-	bitmapData := append([]byte{0, 3, 0, 0}, record...)
-	// CBLC: its version and one strike, then the strike's index array and its one subtable
+	binary.BigEndian.PutUint32(record[5:], uint32(len(encoded)))
+	return append(record, encoded...)
+}
+
+// bitmapLookup is a CBLC table: its version and one strike of 8 pixels per em, then the strike's
+// index array and its one subtable (index format 1), pointing at one record of recordLength bytes.
+func bitmapLookup(recordLength int) []byte {
+	big := binary.BigEndian
 	lookup := make([]byte, 8+48+8+16)
 	big.PutUint16(lookup, 3)
 	big.PutUint32(lookup[4:], 1)
@@ -61,8 +84,8 @@ func Font(character rune) []byte {
 	big.PutUint16(subtable[2:], 17)
 	big.PutUint32(subtable[4:], 4)
 	big.PutUint32(subtable[8:], 0)
-	big.PutUint32(subtable[12:], uint32(len(record)))
-	return FileOf(map[string][]byte{"CBDT": bitmapData, "CBLC": lookup, "cmap": characterMap})
+	big.PutUint32(subtable[12:], uint32(recordLength))
+	return lookup
 }
 
 // FileOf puts tables (CBDT, CBLC and cmap, those given) in a font file, after its directory.
