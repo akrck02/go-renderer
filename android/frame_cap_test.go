@@ -75,9 +75,10 @@ func (clock *fakeClock) Advance(app *window.Application) error {
 	return nil
 }
 
-// BorrowStep runs a step taken from the next one's time, one at a time, as frameloop.Clock's does.
-func (clock *fakeClock) BorrowStep(app *window.Application) error {
-	if clock.accumulated < 0 {
+// BorrowStepOwingAtMost runs a step taken from the next ones' time, unless more than mostOwedSeconds
+// is owed already, as frameloop.Clock's does.
+func (clock *fakeClock) BorrowStepOwingAtMost(app *window.Application, mostOwedSeconds float64) error {
+	if -clock.accumulated.Seconds() > mostOwedSeconds {
 		return nil
 	}
 	clock.accumulated -= fakeStep

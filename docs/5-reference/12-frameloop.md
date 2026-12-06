@@ -33,6 +33,7 @@ type Clock struct {
 | `func NewClock(step float64) *Clock` | NewClock makes a clock of step seconds (1/60 when 0). |
 | `func (clock *Clock) Advance(app *window.Application) error` | Advance runs as many update steps as the elapsed time requires (at most mostSecondsCaughtUp worth, so a stall does not trigger a long catch-up). |
 | `func (clock *Clock) BorrowStep(app *window.Application) error` | BorrowStep runs one update step now, taken from the time of the next one: for a frame that has to be laid out again (the window changed size) before a step is due. |
+| `func (clock *Clock) BorrowStepOwingAtMost(app *window.Application, mostOwedSeconds float64) error` | BorrowStepOwingAtMost runs one update step now, taken from the time of the next ones, unless more than mostOwedSeconds of borrowed steps is owed already: then it does nothing. |
 | `func (clock *Clock) SleepUntilNextStep()` | SleepUntilNextStep waits until the next update step is due. |
 | `func (clock *Clock) Step() float64` | Step is the clock's time step in seconds. |
 | `func (clock *Clock) StepOnce(app *window.Application) error` | StepOnce runs exactly one update step and restarts the clock from now, forgetting the time that passed. |
@@ -46,7 +47,7 @@ Stepper is a clock a loop steps a program with: a Clock, or a test's that keeps 
 ```go
 type Stepper interface {
 	Advance(app *window.Application) error
-	BorrowStep(app *window.Application) error
+	BorrowStepOwingAtMost(app *window.Application, mostOwedSeconds float64) error
 	UntilNextStep() time.Duration
 	Steps() int
 }

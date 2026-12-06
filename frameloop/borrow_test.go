@@ -71,3 +71,39 @@ func TestResizingFasterThanTheStepsDoesNotRunAheadOfTime(test *testing.T) {
 		test.Fatalf("%v seconds of resizing ran %d steps, at most %d fit in that time", elapsed, updates, most)
 	}
 }
+
+// A window dragged in split screen changes size on frame after frame, faster than steps come at
+// 120 frames a second. Each such frame gets a step while less than a quarter of a second is owed,
+// so none is painted at a size no step has seen; the program is then never further ahead of its
+// clock than that, and once the drag ends it pays the time back: two seconds are 120 steps.
+func TestADragRunsAtMostAQuarterOfASecondAheadAndPaysItBack(test *testing.T) {
+	const testRunningSeconds = 0.01
+	updates := 0
+	app := countingApplication(&updates)
+	const step = 1.0 / 60
+	clock := NewClock(step)
+	const frame = time.Second / 120
+	clock.previous = time.Now()
+	stale := 0
+	for index := range 240 {
+		clock.previous = clock.previous.Add(-frame)
+		resized := index < 120 // the first second is a drag
+		stepped, err := StepFrame(clock, app, resized)
+		if err != nil {
+			test.Fatal(err)
+		}
+		if resized && !stepped && index < 30 { // a quarter of a second of borrowing at half a step a frame
+			stale++
+		}
+		// the clock also counts the test's own running time, so the lead is measured with room for it
+		if ahead := float64(updates)*step - float64(index+1)*frame.Seconds(); ahead > mostSecondsCaughtUp+step+testRunningSeconds {
+			test.Fatalf("at frame %d the program is %.3f s ahead of its clock, more than %v and a step", index, ahead, mostSecondsCaughtUp)
+		}
+	}
+	if stale > 0 {
+		test.Errorf("%d of the drag's first 30 frames ran no step", stale)
+	}
+	if updates < 119 || updates > 121 {
+		test.Errorf("two seconds ran %d steps, want 120 once the drag's lead is paid back", updates)
+	}
+}

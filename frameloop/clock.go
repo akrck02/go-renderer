@@ -70,27 +70,35 @@ func (clock *Clock) StepOnce(app *window.Application) error {
 // waiting for it.
 type Stepper interface {
 	Advance(app *window.Application) error
-	BorrowStep(app *window.Application) error
+	BorrowStepOwingAtMost(app *window.Application, mostOwedSeconds float64) error
 	UntilNextStep() time.Duration
 	Steps() int
 }
 
 // StepFrame runs a frame's update steps and tells whether any ran: as many as the time since the
 // last frame requires, so a program's pace follows the clock and not the frame rate. When none is
-// due it borrows one from the next step's time, one at a time, for a frame that needs one now: a
-// frame of a new size (resized), so a layout made in Update is made for the size it is drawn at,
-// and any frame of a program that draws on demand, which comes only when input or the program
-// asked for it. A frame on demand that finds a step still owed runs none, and asks for the frame
-// again when the next step is due. So an animating program on demand, which asks for every next
-// frame, keeps the clock's pace too: one step a frame ran it at a third of its pace at 20 frames
-// a second, and 2.4 times too fast at 144.
+// due, a frame that needs one now borrows it from the next steps' time:
+//
+//   - A frame of a new size (resized), so a layout made in Update is made for the size it is drawn
+//     at. A window dragged in split screen changes size on frame after frame, faster than steps
+//     come at 120 frames a second, so these borrow while less than mostSecondsCaughtUp is owed:
+//     the program runs at most that far ahead of its clock, and pays it back once the drag ends.
+//   - Any frame of a program that draws on demand, which comes only when input or the program
+//     asked for it, one step at a time. One that finds a step still owed runs none, and asks for
+//     the frame again when the next step is due: an animating program on demand, which asks for
+//     every next frame, keeps the clock's pace too, where one step a frame ran it at a third of
+//     its pace at 20 frames a second and 2.4 times too fast at 144.
 func StepFrame(clock Stepper, app *window.Application, resized bool) (bool, error) {
 	before := clock.Steps()
 	if err := clock.Advance(app); err != nil {
 		return false, err
 	}
 	if clock.Steps() == before && (resized || app.DrawOnDemand) {
-		if err := clock.BorrowStep(app); err != nil {
+		mostOwed := 0.0
+		if resized {
+			mostOwed = mostSecondsCaughtUp
+		}
+		if err := clock.BorrowStepOwingAtMost(app, mostOwed); err != nil {
 			return false, err
 		}
 	}
@@ -106,7 +114,15 @@ func StepFrame(clock Stepper, app *window.Application, resized bool) (bool, erro
 // time: while a borrowed step is still owed it does nothing, so a window resized faster than the
 // steps come never runs the world ahead of the time that passed.
 func (clock *Clock) BorrowStep(app *window.Application) error {
-	if clock.accumulated < 0 { // the last borrowed step is not paid back yet
+	return clock.BorrowStepOwingAtMost(app, 0)
+}
+
+// BorrowStepOwingAtMost runs one update step now, taken from the time of the next ones, unless more
+// than mostOwedSeconds of borrowed steps is owed already: then it does nothing. Advance runs no
+// step until what is owed is paid back, so the program is never further ahead of its clock than
+// that and one step.
+func (clock *Clock) BorrowStepOwingAtMost(app *window.Application, mostOwedSeconds float64) error {
+	if -clock.accumulated > mostOwedSeconds {
 		return nil
 	}
 	if err := RunUpdateStep(app, clock.step); err != nil {

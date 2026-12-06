@@ -50,7 +50,6 @@ func staleFrames(framesPerSecond int, sizes []size) []int {
 // while it moves is laid out for its own size, at a cap of 60 and of 120: the borrowed step is
 // what makes a frame with no step due lay itself out again.
 func TestEveryFramePaintedWhileAWindowIsDraggedIsLaidOutForItsSize(test *testing.T) {
-	test.Skip("hunter: at a cap of 120, a window that changes size on frame after frame (a split-screen drag) paints frames 8 and 10 laid out for the previous size: frameloop.StepFrame borrows only one owed step at a time, and half a step a frame repays it only every other frame; 97ddc42 and b50 cover two changes in a row, not a drag (severity 2, pre-existing)")
 	dragged := []size{{1080, 2400}, {1100, 2300}, {1120, 2200}, {1140, 2100}, {1160, 2000}, {1180, 1900}, {1200, 1800}}
 	for _, framesPerSecond := range []int{60, 120} {
 		if stale := staleFrames(framesPerSecond, dragged); len(stale) > 0 {
