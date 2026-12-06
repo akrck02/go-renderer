@@ -26,7 +26,7 @@ can use them.
 * material `extras.kind`: `lit` | `unlit` | `water` | `waterfall` | `glow` (lit by day, shining with its own colour in the dark); `extras.foliage: true` takes the environment's `foliageTint`; `extras.depthBias`: share of its distance the surface is pulled towards the camera, so rivers and roads lying on the terrain stay visible over its simpler far versions; `extras.sway`: how much the wind bends it (plants modelled with height 1 and the base at the origin)
 * material `extras.texture`: a built-in texture (`cobbles`, `planks`, `panels`…, see [textures on meshes](12-textures-on-meshes.md)) for a material without a texture of its own, repeated `extras.textureScale` times a unit of UV. *Deprecated:* `extras.pattern` and `extras.patternScale` (the size of one stone, course or board in model units) still give the same texture, at the scale that keeps cells of that size
 * mesh `extras.detail`: `[{"mesh": index, "screenSize": fraction of the screen height}, ...]`, simpler versions from finer to coarser; the renderer culls instanced nodes by cells and picks a level per cell
-* mesh, primitive or node `extras.ground: true`: walkable surface
+* mesh, primitive or node `extras.ground: true`: walkable surface (on a node, only that node: other nodes showing the same mesh stay as they are)
 * node `extras.label`, `icon`, `badge`, `label_color`, `pinned`: the [overlay](3-overlay.md). A node with a `label` (text), an `icon` (a [Lucide](https://lucide.dev/icons) name) or a `badge` (a short text) gets a label above it, as high as its mesh; `label_color` (`"#rrggbb"`) tints the icon and the badge. With `pinned` (a number) it becomes that line of the header instead: `{"label": "12:00", "icon": "clock", "pinned": 1}`
 
 ## 🧱 What a file may hold

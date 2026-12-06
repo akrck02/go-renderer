@@ -27,7 +27,6 @@ func sharedMeshTwice() (map[string]any, []byte) {
 
 // The node marked walkable is ground; the other node that shows the same mesh is not.
 func TestANodesGroundMarkDoesNotReachAnotherNodeOfItsMesh(test *testing.T) {
-	test.Skip("hunter: a node's \"ground\": true is written on its mesh (attachPrimitives sets Mesh.Ground), and the mesh is shared, so every other node that shows it becomes walkable too (severity 2, pre-existing)")
 	document, data := sharedMeshTwice()
 	world, err := LoadScene(writeGLB(test, document, data))
 	if err != nil {

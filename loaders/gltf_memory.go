@@ -31,6 +31,8 @@ const (
 	// A node may be written in three bytes ({},), so nodes alone could take a hundred times their
 	// file.
 	bytesPerNode = int64(unsafe.Sizeof(gltfNodeDefinition{}) + unsafe.Sizeof(scene.Node{}))
+	// bytesPerDetailLevel is a simpler mesh a primitive is drawn with from afar.
+	bytesPerDetailLevel = int64(unsafe.Sizeof(scene.DetailLevel{}))
 	// bytesPerPixel is a decoded picture's pixel, kept as straight RGBA, a byte for each channel.
 	bytesPerPixel = 4
 )

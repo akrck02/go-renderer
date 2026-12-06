@@ -128,7 +128,8 @@ the folder first, or name a file in one you can write to.
 The file asks for more memory than its size makes sense of: what the loader builds from it may
 take 64 bytes for each byte of the file and its buffers, and at least 256 MiB. The message names
 what asked for too much: `the instances of a node`, `accessor 3`, `a copy of accessor 3`,
-`transformed UVs of accessor 3`, `the pixels of texture picture in buffer view 2` (a picture
+`transformed UVs of accessor 3`, `the detail levels of mesh 0` (every primitive of a mesh gets
+its whole `detail` list), `the pixels of texture picture in buffer view 2` (a picture
 counts 4 bytes for each pixel its header declares, before it is decoded) or `the nodes` (each
 node counts what the loader keeps for it, about 300 bytes, though `{},` writes one in three bytes). A real model never
 grows that much; a broken export or a hostile file (a kilobyte declaring millions of instances of

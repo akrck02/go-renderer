@@ -152,6 +152,9 @@ type gltfFile struct {
 	decoded   map[int]*decodedAccessor
 	// toldNotFinite is true once the file was reported for a vertex that is not finite
 	toldNotFinite bool
+	// walkable holds the walkable copy of each primitive a node marked as ground shows, which
+	// every such node shares (walkableCopy)
+	walkable map[*scene.Mesh]*scene.Mesh
 }
 
 // LoadScene reads a glTF 2.0 file (.glb, or .gltf with its buffers beside it or in data URIs)
@@ -466,7 +469,9 @@ func (file *gltfFile) buildScene() (*scene.Scene, error) {
 	if err != nil {
 		return nil, err
 	}
-	file.attachDetailLevels(meshes)
+	if err := file.attachDetailLevels(meshes); err != nil {
+		return nil, err
+	}
 	rootNodes, sceneExtras, holdsEveryNode := file.rootNodesAndExtras()
 	if err := file.memory.reserve(int64(len(file.document.Nodes)), bytesPerNode, "the nodes"); err != nil {
 		return nil, err
@@ -634,23 +639,40 @@ func (file *gltfFile) buildMeshes(materials []*scene.Material) ([][]*scene.Mesh,
 
 // attachDetailLevels links the simpler versions a mesh names in its extras:
 // "detail": [{"mesh": index, "screenSize": fraction of the screen height}, ...], finer first.
-func (file *gltfFile) attachDetailLevels(meshes [][]*scene.Mesh) {
+// attachDetailLevels gives each primitive of a mesh the simpler meshes its "detail" extras list.
+// Every primitive gets the whole list, so a file of many primitives and a long list multiplies
+// them: they count against the file's memory (DeclaresTooMuch), as nodes and instances do.
+func (file *gltfFile) attachDetailLevels(meshes [][]*scene.Mesh) error {
 	for meshNumber, definition := range file.document.Meshes {
-		levels, _ := definition.Extras["detail"].([]any)
-		for _, entry := range levels {
-			level, isObject := entry.(map[string]any)
-			simplerNumber, hasMesh := level["mesh"].(float64)
-			if !isObject || !hasMesh || simplerNumber < 0 || int(simplerNumber) >= len(meshes) || len(meshes[int(simplerNumber)]) == 0 {
-				continue
-			}
-			for _, mesh := range meshes[meshNumber] {
-				mesh.Details = append(mesh.Details, scene.DetailLevel{
-					Mesh:       meshes[int(simplerNumber)][0],
-					ScreenSize: extraNumber(level, "screenSize", 0),
-				})
-			}
+		levels := detailLevels(definition, meshes)
+		if len(levels) == 0 {
+			continue
+		}
+		count := int64(len(levels)) * int64(len(meshes[meshNumber]))
+		if err := file.memory.reserve(count, bytesPerDetailLevel, "the detail levels of mesh "+strconv.Itoa(meshNumber)); err != nil {
+			return err
+		}
+		for _, mesh := range meshes[meshNumber] {
+			mesh.Details = append(mesh.Details, levels...)
 		}
 	}
+	return nil
+}
+
+// detailLevels reads the simpler meshes a mesh's "detail" extras list, leaving out entries that
+// name no built mesh.
+func detailLevels(definition gltfMeshDefinition, meshes [][]*scene.Mesh) []scene.DetailLevel {
+	entries, _ := definition.Extras["detail"].([]any)
+	var levels []scene.DetailLevel
+	for _, entry := range entries {
+		level, isObject := entry.(map[string]any)
+		simplerNumber, hasMesh := level["mesh"].(float64)
+		if !isObject || !hasMesh || simplerNumber < 0 || int(simplerNumber) >= len(meshes) || len(meshes[int(simplerNumber)]) == 0 {
+			continue
+		}
+		levels = append(levels, scene.DetailLevel{Mesh: meshes[int(simplerNumber)][0], ScreenSize: extraNumber(level, "screenSize", 0)})
+	}
+	return levels
 }
 
 func (file *gltfFile) buildPrimitive(mesh gltfMeshDefinition, primitive gltfPrimitiveDefinition, materials []*scene.Material) (*scene.Mesh, error) {
@@ -742,7 +764,7 @@ func (file *gltfFile) buildNode(nodeNumber, depth int, built []bool, meshes [][]
 		return nil, err
 	}
 	if definition.Mesh != nil && *definition.Mesh >= 0 && *definition.Mesh < len(meshes) {
-		attachPrimitives(node, meshes[*definition.Mesh], instances, isGround(definition.Extras))
+		file.attachPrimitives(node, meshes[*definition.Mesh], instances, isGround(definition.Extras))
 	}
 	for _, childNumber := range definition.Children {
 		child, err := file.buildNode(childNumber, depth+1, built, meshes)
@@ -767,16 +789,41 @@ func nodeTransform(definition gltfNodeDefinition) graphics.Matrix {
 	)
 }
 
-// attachPrimitives puts the first primitive on the node and the others on child nodes.
-func attachPrimitives(node *scene.Node, primitives []*scene.Mesh, instances *scene.Instances, ground bool) {
+// attachPrimitives puts the first primitive on the node and the others on child nodes. A node
+// marked as ground shows walkable copies of them (walkableCopy).
+func (file *gltfFile) attachPrimitives(node *scene.Node, primitives []*scene.Mesh, instances *scene.Instances, ground bool) {
 	for primitiveNumber, mesh := range primitives {
-		mesh.Ground = mesh.Ground || ground
+		if ground {
+			mesh = file.walkableCopy(mesh)
+		}
 		if primitiveNumber == 0 {
 			node.Mesh, node.Instances = mesh, instances
 			continue
 		}
 		node.Children = append(node.Children, &scene.Node{Name: node.Name, Transform: graphics.Identity(), Mesh: mesh, Instances: instances})
 	}
+}
+
+// walkableCopy is a primitive as a node marked as ground shows it. Walkable is a mesh's mark in a
+// scene, and meshes are shared: marking the primitive itself made every other node that shows it
+// walkable too (a roof of the same mesh as a path). The copy shares the primitive's vertices, and
+// every node marked as ground that shows the primitive shares the one copy, so the file's memory
+// grows by at most a mesh's description for each of its primitives.
+func (file *gltfFile) walkableCopy(mesh *scene.Mesh) *scene.Mesh {
+	if mesh.Ground {
+		return mesh
+	}
+	if walkable, made := file.walkable[mesh]; made {
+		return walkable
+	}
+	if file.walkable == nil {
+		file.walkable = map[*scene.Mesh]*scene.Mesh{}
+	}
+	walkable := *mesh
+	walkable.Ground = true
+	walkable.Details = slices.Clip(walkable.Details) // a level added to one is not written into the other's
+	file.walkable[mesh] = &walkable
+	return &walkable
 }
 
 // readInstances builds the instance transforms and colors of EXT_mesh_gpu_instancing.

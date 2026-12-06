@@ -54,7 +54,6 @@ func detailBomb(test *testing.T) string {
 // declaring too many instances or nodes is (DeclaresTooMuch), in a child process given 2 GB: the
 // loader must not die there with "fatal error: out of memory", which no program can recover.
 func TestManyPrimitivesTimesManyDetailLevelsAreRefused(test *testing.T) {
-	test.Skip("hunter: attachDetailLevels gives every primitive the whole detail list without counting it against the allowance: a 500 KB file makes 144 million levels and the child dies out of memory (severity 3, pre-existing)")
 	printed, err := loadInChild(test, detailBomb(test))
 	if err != nil || !strings.Contains(printed, "loaded: loaders.") {
 		test.Errorf("the child ended with %v and printed:\n%.600s", err, printed)
