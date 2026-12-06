@@ -76,13 +76,15 @@ through Linux's `uinput`: hovering, the wheel both ways and tilted, a click, a d
 and a finger's tap during a drag. A touchpad's own gestures (two fingers swiping) are not followed
 yet.
 
-**A pen is a precise mouse.** A stylus (`AINPUT_SOURCE_STYLUS`: a Samsung S Pen, a Chromebook's
-pen) hovering above the screen moves the cursor, as a mouse does; its touch presses the left
-button, and a touch with its side button held the right one, as Android's views open a context
-menu for it. The button is chosen when the pen touches and kept until it lifts. A pen leaves no
-finger in `Touches`, so it never starts a pinch, and its hover does not go to the screen reader.
+**A pen is a precise mouse.** A stylus (a Samsung S Pen, a Chromebook's pen), told by its pointer's
+tool type (`AMOTION_EVENT_TOOL_TYPE_STYLUS` or `_ERASER`), not by the event's source: a screen that
+takes a pen marks its fingers' events with `AINPUT_SOURCE_STYLUS` too, and they stay fingers, with
+their pinch. A pen hovering above the screen moves the cursor, as a mouse does; its touch presses
+the left button, and a touch with its side button held the right one, as Android's views open a
+context menu for it. The button is chosen when the pen touches and kept until it lifts. A pen leaves
+no finger in `Touches`, so it never starts a pinch, and its hover does not go to the screen reader.
 Tried on the emulator with a pen made through `uinput`: hovering, a tap, and a tap with the side
-button.
+button; and two fingers pinching on a screen made to take a pen too.
 
 **Notifications.** `Notify(channel, id, title, text)` puts a notification in the phone's shade, as
 other applications' are, on a `Channel` the application's settings list (`MessagesChannel` is one

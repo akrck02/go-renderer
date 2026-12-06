@@ -362,9 +362,15 @@ func (feed Feed) setButton(button MouseButton, isDown bool, reach pointerReach) 
 	state.buttonsHeld[button] = isDown
 }
 
-// cancelButton lets go of a held mouse button without a click: the system took the pointer away
-// (the window lost the focus, a second finger made a gesture), the person did not let go.
+// CancelButton lets go of a held mouse button without a click: the system took the pointer away
+// (the window lost the focus, a second finger made a gesture, Android or the browser cancelled a
+// press), the person did not let go (called by the backend). A button not held, or one the
+// state does not know, is left as it is, as SetButton ignores a button it does not know:
+// cancelling whatever a device may hold is safe.
 func (feed Feed) CancelButton(button MouseButton) {
+	if !isValidButton(button) || !feed.state.buttonsHeld[button] {
+		return
+	}
 	feed.state.wandered[button] = true
 	feed.SetButton(button, false)
 }

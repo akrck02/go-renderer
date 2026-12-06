@@ -75,12 +75,13 @@ func (reader *queueReader) handle(event *C.AInputEvent) bool {
 
 // motion follows fingers: the first one down is the pointer. A mouse and a pen go their own way.
 func (reader *queueReader) motion(event *C.AInputEvent) {
-	source := C.AInputEvent_getSource(event)
-	if source&C.AINPUT_SOURCE_MOUSE == C.AINPUT_SOURCE_MOUSE {
+	if C.AInputEvent_getSource(event)&C.AINPUT_SOURCE_MOUSE == C.AINPUT_SOURCE_MOUSE {
 		reader.mouseMotion(event)
 		return
 	}
-	if source&C.AINPUT_SOURCE_STYLUS == C.AINPUT_SOURCE_STYLUS {
+	// a screen that takes a pen marks its fingers' events with SOURCE_STYLUS too: the pointer's tool
+	// tells a pen
+	if tool := C.AMotionEvent_getToolType(event, 0); tool == C.AMOTION_EVENT_TOOL_TYPE_STYLUS || tool == C.AMOTION_EVENT_TOOL_TYPE_ERASER {
 		reader.penMotion(event)
 		return
 	}

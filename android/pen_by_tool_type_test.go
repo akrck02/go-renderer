@@ -15,7 +15,6 @@ import (
 // obtaining input from a stylus". On a tablet with a pen, routing by the source alone sends every
 // finger the pen's way: no touches, so no pinch and no two-finger pan.
 func TestAFingerOnAScreenThatTakesAPenIsStillAFinger(test *testing.T) {
-	test.Skip("hunter: motion routes by SOURCE_STYLUS, which a pen-capable touch screen sets on finger events too, so fingers there become a pen and pinch no more; unproven on a device (severity 2, regression 49c6124)")
 	source, err := os.ReadFile("input.go")
 	if err != nil {
 		test.Fatal(err)
