@@ -96,8 +96,10 @@ func fileLines(test *testing.T, path string) (lines int, generated bool) {
 }
 
 // shortNamesAllowed are the names of one or two letters the guidelines keep: the axes, Go's err,
-// the blank name, and short English words.
-var shortNamesAllowed = map[string]bool{"x": true, "y": true, "z": true, "X": true, "Y": true, "Z": true,
+// the blank name, and short English words. A quaternion's fourth component, w, counts as an axis:
+// it is named so wherever quaternions are written (graphics.Quaternion's X, Y, Z, W), and a
+// longer name would hide that it sits beside x, y and z.
+var shortNamesAllowed = map[string]bool{"x": true, "y": true, "z": true, "w": true, "X": true, "Y": true, "Z": true, "W": true,
 	"err": true, "_": true, "at": true, "to": true, "on": true, "up": true, "of": true, "by": true, "in": true,
 	"is": true, "At": true, "To": true, "On": true, "Up": true, "Of": true, "By": true, "In": true, "Is": true}
 
