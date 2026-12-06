@@ -69,7 +69,7 @@ func TestFramesOnDemandFasterThanStepsWaitForTheNextStep(test *testing.T) {
 	updates := 0
 	app := countingApplication(&updates)
 	app.DrawOnDemand = true
-	clock := NewClock(1) // one step a second: none is due during the test
+	clock := stoppedClock(1) // one step a second: none is due during the test
 	if stepped, err := StepFrame(clock, app, false); err != nil || !stepped || updates != 1 {
 		test.Fatalf("the first frame ran %d steps (stepped %v, %v), want one borrowed", updates, stepped, err)
 	}

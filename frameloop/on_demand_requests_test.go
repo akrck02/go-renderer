@@ -51,7 +51,7 @@ func TestAnAnimationAskingForFramesFromDrawKeepsTheClocksPace(test *testing.T) {
 		app.Input.RequestFrame(0) // the lamp never stops
 		return nil
 	}
-	clock := NewClock(1.0 / 60)
+	clock := stoppedClock(1.0 / 60)
 	onDemandFrame(test, clock, app, 0)
 	updates = 0
 	for range frames {
@@ -76,7 +76,7 @@ func TestAProgramThatAsksOnceIsOwedThatFrameAndThenWaits(test *testing.T) {
 		}
 		return nil
 	}
-	clock := NewClock(1.0 / 60)
+	clock := stoppedClock(1.0 / 60)
 	if !onDemandFrame(test, clock, app, 0) {
 		test.Fatal("the program's request was lost")
 	}
@@ -101,15 +101,15 @@ func TestInputDuringALongUpdateIsAnsweredByOneStep(test *testing.T) {
 	updates := 0
 	app := onDemandApplication(&updates)
 	slow := true
+	clock := stoppedClock(1.0 / 60)
 	app.Update = func(*window.Application, float64) error {
 		updates++
 		if slow {
-			time.Sleep(longUpdate)
+			clock.previous = clock.previous.Add(-longUpdate) // the step's time passes, without sleeping through it
 			slow = false
 		}
 		return nil
 	}
-	clock := NewClock(1.0 / 60)
 	onDemandFrame(test, clock, app, idle) // the press that starts the long step
 	updates = 0
 	onDemandFrame(test, clock, app, 0) // the press that came during it
@@ -131,7 +131,7 @@ func TestAfterAnAnimationEndsAnIdleIsNotOwed(test *testing.T) {
 		}
 		return nil
 	}
-	clock := NewClock(1.0 / 60)
+	clock := stoppedClock(1.0 / 60)
 	for frame := 0; onDemandFrame(test, clock, app, 20*time.Millisecond); frame++ {
 		if frame > 4*animationSteps {
 			test.Fatal("the animation never stopped asking")
@@ -158,7 +158,7 @@ func TestAFrameAskedForLaterIsNotOwedTheWait(test *testing.T) {
 		app.Input.RequestFrame(caretBlink)
 		return nil
 	}
-	clock := NewClock(1.0 / 60)
+	clock := stoppedClock(1.0 / 60)
 	onDemandFrame(test, clock, app, 0)
 	updates = 0
 	onDemandFrame(test, clock, app, caretBlink)
@@ -179,7 +179,7 @@ func TestAWaitAskedForAgainAndAgainRunsOneStepEachTime(test *testing.T) {
 		app.Input.RequestFrame(caretBlink)
 		return nil
 	}
-	clock := NewClock(1.0 / 60)
+	clock := stoppedClock(1.0 / 60)
 	onDemandFrame(test, clock, app, 0)
 	for blink := range blinks {
 		updates = 0

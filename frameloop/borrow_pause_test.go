@@ -5,20 +5,18 @@ import (
 	"time"
 )
 
-// TestABorrowedStepIsTakenFromTheNextOnesTime sets the clock's last frame from time.Now and then
-// reads how long until the next step against the real clock, wanting 40 to 50 ms: a window of
-// 10 ms of the machine's own time. A machine that stops the test once between the two, for
-// machinePause, fails it though the clock is right.
+// TestABorrowedStepIsTakenFromTheNextOnesTime wants the next step due in 40 to 50 ms: a window of
+// 10 ms, which the machine's own time used to fill when the clock read time.Now. With the time
+// stopped, a machine that stops the test between the two, for machinePause, changes nothing.
 func TestTheWaitForAnOwedStepDoesNotDependOnTheMachinesPauses(test *testing.T) {
-	test.Skip("hunter: the borrow test reads the wait against the real clock with 10 ms of room, so a loaded runner fails it (round 222)")
 	updates := 0
 	app := countingApplication(&updates)
-	clock := NewClock(0.1)
-	clock.previous = time.Now()
+	clock := stoppedClock(0.1)
+	clock.previous = clock.now()
 	if err := clock.BorrowStepOwingAtMost(app, 0); err != nil {
 		test.Fatal(err)
 	}
-	clock.previous = time.Now().Add(-150 * time.Millisecond) // one and a half steps later
+	clock.previous = clock.now().Add(-150 * time.Millisecond) // one and a half steps later
 	if err := clock.Advance(app); err != nil {
 		test.Fatal(err)
 	}

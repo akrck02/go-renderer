@@ -48,7 +48,7 @@ func TestAFrameAskedForJustUnderAWaitIsOwedItsTimeAndJustOverIsNot(test *testing
 		updates := 0
 		fromUpdate, fromDraw := check.delay, noRequest
 		app := askingApplication(&updates, &fromUpdate, &fromDraw)
-		clock := NewClock(1.0 / 60)
+		clock := stoppedClock(1.0 / 60)
 		onDemandFrame(test, clock, app, 0)
 		updates = 0
 		onDemandFrame(test, clock, app, check.delay)
@@ -71,7 +71,7 @@ func TestRequestsFromUpdateAndDrawCountByTheNearer(test *testing.T) {
 		updates := 0
 		fromUpdate, fromDraw := check.fromUpdate, check.fromDraw
 		app := askingApplication(&updates, &fromUpdate, &fromDraw)
-		clock := NewClock(1.0 / 60)
+		clock := stoppedClock(1.0 / 60)
 		onDemandFrame(test, clock, app, 0)
 		updates = 0
 		onDemandFrame(test, clock, app, framesTwentyASecond)

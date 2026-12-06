@@ -17,7 +17,7 @@ func TestTheFirstFrameAfterAnIdleOnDemandRunsOneStep(test *testing.T) {
 	updates := 0
 	app := countingApplication(&updates)
 	app.DrawOnDemand = true
-	clock := NewClock(1.0 / 60)
+	clock := stoppedClock(1.0 / 60)
 	if _, err := StepFrame(clock, app, false); err != nil {
 		test.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestAFrameOnDemandThatWasAskedForIsOwedTheTimeThatPassed(test *testing.T) {
 		app.Input.RequestFrame(0) // something eases into place
 		return nil
 	}
-	clock := NewClock(1.0 / 60)
+	clock := stoppedClock(1.0 / 60)
 	if _, err := StepFrame(clock, app, false); err != nil {
 		test.Fatal(err)
 	}
