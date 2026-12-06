@@ -123,43 +123,43 @@ func (file *gltfFile) applyBaseColorTexture(material *scene.Material, usage *glt
 	if usage == nil {
 		return nil
 	}
-	texture, err := file.texture(usage.Index)
+	texture, err := file.textures.texture(&file.content, usage.Index)
 	material.Texture = texture
 	return err
 }
 
 // texture makes the document's texture of a number, once: every material that names it shares it.
-func (file *gltfFile) texture(number int) (*scene.Texture, error) {
-	if texture, made := file.textures[number]; made {
+func (textures *gltfTextures) texture(content *gltfContent, number int) (*scene.Texture, error) {
+	if texture, made := textures.made[number]; made {
 		return texture, nil
 	}
-	if number < 0 || number >= len(file.content.document.Textures) {
+	if number < 0 || number >= len(content.document.Textures) {
 		return nil, failure.Wrap(InvalidGLTF, "texture "+strconv.Itoa(number)+" does not exist", nil)
 	}
-	definition := file.content.document.Textures[number]
-	if definition.Source == nil || *definition.Source < 0 || *definition.Source >= len(file.content.document.Images) {
+	definition := content.document.Textures[number]
+	if definition.Source == nil || *definition.Source < 0 || *definition.Source >= len(content.document.Images) {
 		return nil, failure.Wrap(InvalidGLTF, "texture "+strconv.Itoa(number)+" has no picture", nil)
 	}
-	picture, err := file.picture(*definition.Source)
+	picture, err := textures.picture(content, *definition.Source)
 	if err != nil {
 		return nil, err
 	}
 	texture := &scene.Texture{Picture: picture}
-	file.applySampler(texture, definition.Sampler)
-	if file.textures == nil {
-		file.textures = map[int]*scene.Texture{}
+	textures.applySampler(content, texture, definition.Sampler)
+	if textures.made == nil {
+		textures.made = map[int]*scene.Texture{}
 	}
-	file.textures[number] = texture
+	textures.made[number] = texture
 	return texture, nil
 }
 
 // applySampler reads how a texture wraps (along u: scene.Texture has one wrap) and whether it is
 // sharp (magnified to the nearest pixel). Without a sampler a texture repeats, smooth.
-func (file *gltfFile) applySampler(texture *scene.Texture, number *int) {
-	if number == nil || *number < 0 || *number >= len(file.content.document.Samplers) {
+func (textures *gltfTextures) applySampler(content *gltfContent, texture *scene.Texture, number *int) {
+	if number == nil || *number < 0 || *number >= len(content.document.Samplers) {
 		return
 	}
-	sampler := file.content.document.Samplers[*number]
+	sampler := content.document.Samplers[*number]
 	texture.Sharp = sampler.MagFilter == nearestFilter
 	switch sampler.WrapS {
 	case clampToEdge:
@@ -173,25 +173,25 @@ func (file *gltfFile) applySampler(texture *scene.Texture, number *int) {
 // URI, or a file beside the scene's. Textures that name one image with other samplers share its
 // picture, so the scene holds its pixels once, under one ID; a renderer without sampler objects
 // may still upload it once for each sampling.
-func (file *gltfFile) picture(number int) (*draw2d.Image, error) {
-	if picture, decoded := file.pictures[number]; decoded {
+func (textures *gltfTextures) picture(content *gltfContent, number int) (*draw2d.Image, error) {
+	if picture, decoded := textures.pictures[number]; decoded {
 		return picture, nil
 	}
-	content, name, err := file.imageContent(file.content.document.Images[number])
+	encoded, name, err := content.imageContent(content.document.Images[number])
 	if err != nil {
 		return nil, err
 	}
-	if err := file.reservePixels(content, "texture picture "+name); err != nil {
+	if err := content.reservePixels(encoded, "texture picture "+name); err != nil {
 		return nil, err
 	}
-	picture, err := draw2d.DecodeImage(bytes.NewReader(content))
+	picture, err := draw2d.DecodeImage(bytes.NewReader(encoded))
 	if err != nil {
 		return nil, failure.Wrap(ImageNotDecoded, "texture picture "+name, err)
 	}
-	if file.pictures == nil {
-		file.pictures = map[int]*draw2d.Image{}
+	if textures.pictures == nil {
+		textures.pictures = map[int]*draw2d.Image{}
 	}
-	file.pictures[number] = picture
+	textures.pictures[number] = picture
 	return picture, nil
 }
 
@@ -199,23 +199,23 @@ func (file *gltfFile) picture(number int) (*draw2d.Image, error) {
 // header declares, before it is decoded: a picture of a few kilobytes may declare 12,000 × 12,000
 // pixels, hundreds of megabytes once decoded, and a 16-bit PNG takes three times what 4 bytes a
 // pixel would count (draw2d.DecodingBytes).
-func (file *gltfFile) reservePixels(content []byte, name string) error {
-	decodingBytes, err := draw2d.DecodingBytes(content)
+func (content *gltfContent) reservePixels(encoded []byte, name string) error {
+	decodingBytes, err := draw2d.DecodingBytes(encoded)
 	if err != nil {
 		return failure.Wrap(ImageNotDecoded, name, err)
 	}
-	return file.content.memory.reserve(decodingBytes, bytesPerByte, "the pixels of "+name)
+	return content.memory.reserve(decodingBytes, bytesPerByte, "the pixels of "+name)
 }
 
 // imageContent is an image's encoded bytes, and a name for it in errors.
-func (file *gltfFile) imageContent(definition gltfImageDefinition) ([]byte, string, error) {
+func (content *gltfContent) imageContent(definition gltfImageDefinition) ([]byte, string, error) {
 	if definition.BufferView != nil {
-		content, err := file.content.bufferViewBytes(*definition.BufferView)
-		return content, "in buffer view " + strconv.Itoa(*definition.BufferView), err
+		encoded, err := content.bufferViewBytes(*definition.BufferView)
+		return encoded, "in buffer view " + strconv.Itoa(*definition.BufferView), err
 	}
-	content, err := file.uriContent(definition.URI, "a texture's picture")
+	encoded, err := content.uriContent(definition.URI, "a texture's picture")
 	if isDataURI(definition.URI) {
-		return content, "in a data URI", err
+		return encoded, "in a data URI", err
 	}
-	return content, definition.URI, err
+	return encoded, definition.URI, err
 }

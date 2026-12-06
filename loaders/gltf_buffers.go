@@ -18,26 +18,26 @@ func isDataURI(uri string) bool { return strings.HasPrefix(uri, "data:") }
 // uriContent is what a buffer's or a picture's URI holds: the bytes of a base64 data URI, or of
 // the file it names beside the document. A file's URI is percent-encoded, as glTF's URIs are: a
 // file named "my plan.bin" is written my%20plan.bin. what names the URI's owner in errors.
-func (file *gltfFile) uriContent(uri, what string) ([]byte, error) {
+func (content *gltfContent) uriContent(uri, what string) ([]byte, error) {
 	if isDataURI(uri) {
 		start := strings.Index(uri, dataURIBase64Start)
 		if start < 0 {
 			return nil, failure.Wrap(InvalidGLTF, what+": a data URI that is not base64", nil)
 		}
-		content, err := base64.StdEncoding.DecodeString(uri[start+len(dataURIBase64Start):])
+		decoded, err := base64.StdEncoding.DecodeString(uri[start+len(dataURIBase64Start):])
 		if err != nil {
 			return nil, failure.Wrap(InvalidGLTF, what+"'s data URI", err)
 		}
-		return content, nil
+		return decoded, nil
 	}
-	if file.directory == "" {
+	if content.directory == "" {
 		return nil, failure.Wrap(InvalidGLTF, what+" lies in a file beside the .glb ("+uri+"), which needs its folder: use LoadScene", nil)
 	}
 	name, err := url.PathUnescape(uri)
 	if err != nil {
 		return nil, failure.Wrap(InvalidGLTF, what+": a URI that is not percent-encoded ("+uri+")", err)
 	}
-	return readWholeFile(filepath.Join(file.directory, filepath.FromSlash(name)), what+" ("+uri+")")
+	return readWholeFile(filepath.Join(content.directory, filepath.FromSlash(name)), what+" ("+uri+")")
 }
 
 // gltfSparseDefinition is an accessor's sparse substitutions: count of its elements, each named

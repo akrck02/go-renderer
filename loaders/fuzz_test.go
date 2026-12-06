@@ -145,7 +145,7 @@ func FuzzReadingAGLB(f *testing.F) {
 		runtime.ReadMemStats(&before)
 		ReadScene(bytes.NewReader(content)) // an error is a refusal, which is what a broken file should get
 		file := &gltfFile{content: gltfContent{memory: memoryAllowance{fileBytes: int64(len(content))}}}
-		if file.content.parseGLBContainer(content) == nil && file.loadBuffers() == nil {
+		if file.content.parseGLBContainer(content) == nil && file.content.loadBuffers() == nil {
 			file.buildModel() // as LoadModel does, from the same content; an error is a refusal
 		}
 		runtime.ReadMemStats(&after)

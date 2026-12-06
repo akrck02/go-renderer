@@ -139,7 +139,7 @@ func linesFromExtras(value any) [][2]int {
 func (file *gltfFile) skyImageFromExtras(value any) (*scene.SkyImage, error) {
 	switch definition := value.(type) {
 	case string:
-		panorama, err := file.readImage(definition)
+		panorama, err := file.content.readImage(definition)
 		return &scene.SkyImage{Equirectangular: panorama}, err
 	case map[string]any:
 		return file.cubeFromExtras(definition)
@@ -155,7 +155,7 @@ func (file *gltfFile) cubeFromExtras(definition map[string]any) (*scene.SkyImage
 	skyImage := &scene.SkyImage{}
 	for faceNumber, path := range paths {
 		name, _ := path.(string)
-		face, err := file.readImage(name)
+		face, err := file.content.readImage(name)
 		if err != nil {
 			return nil, err
 		}
@@ -164,19 +164,19 @@ func (file *gltfFile) cubeFromExtras(definition map[string]any) (*scene.SkyImage
 	return skyImage, nil
 }
 
-func (file *gltfFile) readImage(name string) (image.Image, error) {
+func (content *gltfContent) readImage(name string) (image.Image, error) {
 	path := name
 	if !filepath.IsAbs(path) {
-		path = filepath.Join(file.directory, name)
+		path = filepath.Join(content.directory, name)
 	}
-	content, err := readWholeFile(path, "sky image "+path)
+	encoded, err := readWholeFile(path, "sky image "+path)
 	if err != nil {
 		return nil, err
 	}
-	if err := file.reservePixels(content, "sky image "+name); err != nil {
+	if err := content.reservePixels(encoded, "sky image "+name); err != nil {
 		return nil, err
 	}
-	decoded, err := draw2d.DecodePicture(bytes.NewReader(content))
+	decoded, err := draw2d.DecodePicture(bytes.NewReader(encoded))
 	if err != nil {
 		return nil, failure.Wrap(ImageNotDecoded, "sky image "+name, err)
 	}

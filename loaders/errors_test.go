@@ -56,11 +56,11 @@ func TestASkyImageThatIsNotAPictureIsImageNotDecoded(test *testing.T) {
 	if err := os.WriteFile(filepath.Join(directory, "sky.png"), []byte("not a picture"), 0o600); err != nil {
 		test.Fatal(err)
 	}
-	file := &gltfFile{directory: directory}
-	if _, err := file.readImage("sky.png"); !errors.Is(err, ImageNotDecoded) {
+	file := &gltfFile{content: gltfContent{directory: directory}}
+	if _, err := file.content.readImage("sky.png"); !errors.Is(err, ImageNotDecoded) {
 		test.Fatalf("%v, not %s", err, ImageNotDecoded.Name())
 	}
-	if _, err := file.readImage("missing.png"); failure.CodeOf(err) != FileNotRead {
+	if _, err := file.content.readImage("missing.png"); failure.CodeOf(err) != FileNotRead {
 		test.Fatalf("a missing image: %v, not %s", err, FileNotRead.Name())
 	}
 }

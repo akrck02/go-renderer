@@ -125,8 +125,8 @@ func TestASkyPictureDeclaringTooManyPixelsIsRefused(test *testing.T) {
 	if err := os.WriteFile(filepath.Join(directory, "sky.gif"), content, 0o600); err != nil {
 		test.Fatal(err)
 	}
-	file := &gltfFile{directory: directory}
-	if _, err := file.readImage("sky.gif"); !errors.Is(err, ImageNotDecoded) || !errors.Is(err, draw2d.PictureTooLarge) {
+	file := &gltfFile{content: gltfContent{directory: directory}}
+	if _, err := file.content.readImage("sky.gif"); !errors.Is(err, ImageNotDecoded) || !errors.Is(err, draw2d.PictureTooLarge) {
 		test.Errorf("%v, not %s over %s", err, ImageNotDecoded.Name(), draw2d.PictureTooLarge.Name())
 	}
 }

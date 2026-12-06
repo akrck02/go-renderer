@@ -131,22 +131,29 @@ const (
 
 // gltfFile is a parsed document with its binary buffers.
 type gltfFile struct {
-	content   gltfContent
-	directory string                 // folder of the file, for external buffers and sky images; "" when it has none (ReadScene)
-	textures  map[int]*scene.Texture // made so far, by the document's texture number: materials share them
-	pictures  map[int]*draw2d.Image  // decoded so far, by the document's image number: textures share them
+	content  gltfContent
+	textures gltfTextures
 	// toldNotFinite is true once the file was reported for a vertex that is not finite
 	toldNotFinite bool
 }
 
 // gltfContent is what a glTF file holds, read but not yet built into anything: its document, its
-// binary buffers, and the accessors and buffer views read out of them, within what reading the
-// file may allocate. The scene and the immediate model are both built from it.
+// binary buffers, the files and data URIs they name, and the accessors, buffer views and images
+// read out of them, within what reading the file may allocate. The scene and the immediate model
+// are both built from it.
 type gltfContent struct {
-	document gltfDocument
-	buffers  [][]byte
-	memory   memoryAllowance // what reading the file may allocate, and has
-	decoded  map[int]*decodedAccessor
+	directory string // folder of the file, for external buffers and pictures; "" when it has none (ReadScene)
+	document  gltfDocument
+	buffers   [][]byte
+	memory    memoryAllowance // what reading the file may allocate, and has
+	decoded   map[int]*decodedAccessor
+}
+
+// gltfTextures are the textures a file's materials share, each made once, and the pictures they
+// share, each decoded once, by the document's texture and image numbers.
+type gltfTextures struct {
+	made     map[int]*scene.Texture
+	pictures map[int]*draw2d.Image
 }
 
 // LoadScene reads a glTF 2.0 file (.glb, or .gltf with its buffers beside it or in data URIs)
@@ -183,7 +190,7 @@ func ReadScene(reader io.Reader) (*scene.Scene, error) {
 	if err := file.content.parseGLBContainer(content); err != nil {
 		return nil, err
 	}
-	if err := file.loadBuffers(); err != nil {
+	if err := file.content.loadBuffers(); err != nil {
 		return nil, err
 	}
 	return file.buildScene()
@@ -194,7 +201,7 @@ func readGLTFFile(path string) (*gltfFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	file := &gltfFile{directory: filepath.Dir(path), content: gltfContent{memory: memoryAllowance{fileBytes: int64(len(content))}}} // "." for a bare file name, never ""
+	file := &gltfFile{content: gltfContent{directory: filepath.Dir(path), memory: memoryAllowance{fileBytes: int64(len(content))}}} // "." for a bare file name, never ""
 	if isGLBContainer(content) {
 		err = file.content.parseGLBContainer(content)
 	} else {
@@ -203,7 +210,7 @@ func readGLTFFile(path string) (*gltfFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	return file, file.loadBuffers()
+	return file, file.content.loadBuffers()
 }
 
 func isGLBContainer(content []byte) bool {
@@ -249,20 +256,20 @@ func readDocument(content []byte, document *gltfDocument) error {
 
 // loadBuffers reads the buffers a document names by URI: in a data URI, or in a file beside it.
 // A buffer without a URI is a .glb's own binary chunk, already read.
-func (file *gltfFile) loadBuffers() error {
-	for bufferNumber, buffer := range file.content.document.Buffers {
+func (content *gltfContent) loadBuffers() error {
+	for bufferNumber, buffer := range content.document.Buffers {
 		if buffer.URI == "" {
 			continue
 		}
-		data, err := file.uriContent(buffer.URI, "buffer "+strconv.Itoa(bufferNumber))
+		data, err := content.uriContent(buffer.URI, "buffer "+strconv.Itoa(bufferNumber))
 		if err != nil {
 			return err
 		}
-		for len(file.content.buffers) <= bufferNumber {
-			file.content.buffers = append(file.content.buffers, nil)
+		for len(content.buffers) <= bufferNumber {
+			content.buffers = append(content.buffers, nil)
 		}
-		file.content.buffers[bufferNumber] = data
-		file.content.memory.fileBytes += int64(len(data))
+		content.buffers[bufferNumber] = data
+		content.memory.fileBytes += int64(len(data))
 	}
 	return nil
 }
