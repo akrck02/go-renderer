@@ -8,7 +8,6 @@ import "testing"
 // come out negative. Picture then gives a picture, as draw2d.NewBlankImage takes the same size,
 // instead of stopping the program.
 func TestAPictureOfANegativeSideIsEmpty(test *testing.T) {
-	test.Skip("hunter: Picture makes width·height·4 floats unchecked, so a negative side panics in makeslice where draw2d.NewBlankImage takes it (severity 1, pre-existing)")
 	drawing, err := Read([]byte(`<svg viewBox="0 0 10 10"><rect width="10" height="10" fill="red"/></svg>`))
 	if err != nil {
 		test.Fatal(err)

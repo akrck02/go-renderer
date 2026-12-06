@@ -9,8 +9,13 @@ import (
 
 // Picture draws the drawing into a picture of a size in pixels, in its own colours. Its view box
 // is scaled to fit and centred, as SVG draws a picture by default. It is drawn anew on each call:
-// keep the picture for as long as the size stays.
+// keep the picture for as long as the size stays. A side of zero or less gives an empty picture.
 func (drawing *Drawing) Picture(width, height int) *draw2d.Image {
+	if width <= 0 || height <= 0 {
+		// a size worked out by a layout can come out below zero (a window made very small): no
+		// pixels, as a side of zero gives, where making them panicked
+		return draw2d.NewBlankImage(max(width, 0), max(height, 0))
+	}
 	canvas := newCanvas(width, height)
 	if drawing.viewBox.width == 0 || drawing.viewBox.height == 0 {
 		return draw2d.NewImage(canvas.straight()) // a view box of no size turns the drawing off
