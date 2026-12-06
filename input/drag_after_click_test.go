@@ -7,7 +7,6 @@ import "testing"
 // the pointer moves far, and the left button is let go there. That release ends a drag, not a
 // click: a program would otherwise act at once on what it meant to drag.
 func TestALeftDragRightAfterARightClickInOneStepIsNoClick(test *testing.T) {
-	test.Skip("hunter: MoveCursor holds every move after any button's release in the step, even one made while another button is held (a drag), so the drag's wandering is never noted and its release reads as a click where the drag began (severity 2, regression 94dc1bd)")
 	state := NewState()
 	feed := state.Feed()
 	feed.MoveCursor(100, 100)

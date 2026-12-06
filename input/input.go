@@ -484,11 +484,12 @@ func abs(value float64) float64 {
 // MoveCursor records a new cursor position (called by the backend). A move after a button was let
 // go in this step waits for the step's end, so a click is read where it happened: a program acts on
 // Clicked at CursorX and CursorY, and a hand that clicks and goes on within one step (a frame that
-// took long to draw) would act where the pointer went.
+// took long to draw) would act where the pointer went. A move while another button is held is a
+// drag, and moves at once.
 func (feed Feed) MoveCursor(x, y float64) {
 	state := feed.state
 	state.leaving = false // a new position: the pointer is back
-	if state.letGoThisStep() {
+	if state.letGoThisStep() && state.buttonsHeld == [mouseButtonCount]bool{} {
 		state.movedToX, state.movedToY, state.movedAfterRelease = x, y, true
 		return
 	}
