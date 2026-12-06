@@ -22,14 +22,12 @@ type Canvas struct {
 	element  js.Value
 	state    *input.State
 	detaches []func() // each listener and observer the canvas added, taken off again
-	cursor   input.CursorShape
-	buttons  int // the mouse buttons held, as PointerEvent.buttons' bits
-	// cursorLocked is the browser's pointer lock on the canvas, as its last pointerlockchange said
-	cursorLocked    bool
-	lockRefusalTold bool               // a refused lock was reported (CursorLockRefused), once
-	lockAsked       bool               // a lock was asked of the browser, which has not answered yet
-	fingers         input.TouchPointer // a phone's or a tablet's fingers, as the pointer and as touches
-	keys            keyboard           // the keys held, and what each place writes (keyboard.go)
+	buttons  int      // the mouse buttons held, as PointerEvent.buttons' bits
+	// window carries out what the program asks of its window: the pointer's shape and lock, the
+	// whole screen (window_requests.go)
+	window  windowRequests
+	fingers input.TouchPointer // a phone's or a tablet's fingers, as the pointer and as touches
+	keys    keyboard           // the keys held, and what each place writes (keyboard.go)
 	// changed is called after every event, so the loop can schedule a frame.
 	changed func()
 }
@@ -72,12 +70,11 @@ func (canvas *Canvas) Attach(state *input.State) {
 	canvas.listen(canvas.element, "focus", func(js.Value) { canvas.readLayout(nil) }) // the layout may have changed meanwhile
 	canvas.readLayout(nil)
 	canvas.listen(js.Global().Get("document"), "paste", canvas.pasted)
-	canvas.listen(js.Global().Get("document"), "fullscreenchange", canvas.fullscreenChanged)
-	canvas.listen(js.Global().Get("document"), "pointerlockchange", canvas.cursorLockChanged)
-	canvas.listen(js.Global().Get("document"), "pointerlockerror", func(js.Value) {
-		canvas.lockAsked = false
-		canvas.cursorLockRefused()
+	canvas.listen(js.Global().Get("document"), "fullscreenchange", func(js.Value) { canvas.window.fullscreenChanged(canvas.asked()) })
+	canvas.listen(js.Global().Get("document"), "pointerlockchange", func(js.Value) {
+		canvas.window.cursorLockChanged(canvas.element, canvas.asked())
 	})
+	canvas.listen(js.Global().Get("document"), "pointerlockerror", func(js.Value) { canvas.window.lockRefused() })
 	canvas.listen(js.Global(), "gamepadconnected", canvas.padConnected)
 	canvas.observeSize()
 	canvas.watchDensity()
@@ -102,12 +99,7 @@ func (canvas *Canvas) listen(target js.Value, event string, handle func(event js
 // Detach takes off what Attach added: a program that stops, while the page goes on, leaves no
 // listener behind (the document's would call into a program that has exited).
 func (canvas *Canvas) Detach() {
-	if canvas.cursorLocked || canvas.lockAsked {
-		js.Global().Get("document").Call("exitPointerLock")
-	}
-	if canvas.lockAsked {
-		leaveLateLock(canvas.element)
-	}
+	canvas.window.leave(canvas.element)
 	for _, detach := range canvas.detaches {
 		detach()
 	}
@@ -133,7 +125,7 @@ func (canvas *Canvas) pointerMoved(event js.Value) {
 		canvas.fingers.Move(canvas.state, finger, x, y, 1)
 		return
 	}
-	if canvas.cursorLocked {
+	if canvas.window.cursorLocked {
 		canvas.lockedPointerMoved(event)
 	} else {
 		canvas.state.Feed().MoveCursor(event.Get("offsetX").Float(), event.Get("offsetY").Float())
@@ -157,8 +149,7 @@ func (canvas *Canvas) followButtons(held int) {
 
 func (canvas *Canvas) pointerPressed(event js.Value) {
 	canvas.element.Call("focus")
-	canvas.applyFullscreen(true) // a press lets a page take the whole screen, and lock the pointer
-	canvas.applyCursorLock(true)
+	canvas.answerRequests(true) // a press lets a page take the whole screen, and lock the pointer
 	// keep receiving the pointer's events while it is held, even outside the canvas (a drag)
 	canvas.element.Call("setPointerCapture", event.Get("pointerId"))
 	event.Call("preventDefault")
@@ -215,8 +206,7 @@ func (canvas *Canvas) wheelTurned(event js.Value) {
 }
 
 func (canvas *Canvas) keyPressed(event js.Value) {
-	canvas.applyFullscreen(true) // a key lets a page take the whole screen, and lock the pointer
-	canvas.applyCursorLock(true)
+	canvas.answerRequests(true) // a key lets a page take the whole screen, and lock the pointer
 	shortcut := input.IsShortcut(event.Get("ctrlKey").Bool(), event.Get("altKey").Bool(), event.Get("metaKey").Bool())
 	code := event.Get("code").String()
 	modified := event.Get("altKey").Truthy() || event.Get("ctrlKey").Truthy() || event.Get("metaKey").Truthy()
@@ -350,44 +340,6 @@ func (canvas *Canvas) updateSize() {
 	canvas.state.FramebufferWidth, canvas.state.FramebufferHeight = framebufferWidth, framebufferHeight
 }
 
-// applyCursor shows the pointer shape the program asked for.
-func (canvas *Canvas) applyCursor() {
-	shape := canvas.state.CursorShape()
-	if shape == canvas.cursor {
-		return
-	}
-	canvas.cursor = shape
-	canvas.element.Get("style").Set("cursor", cursorStyles[shape])
-}
-
-// applyFullscreen puts the canvas on the whole screen when the program asks, or takes it off. A
-// browser lets a page take the whole screen only while it answers a key or a click, so the
-// program's request waits for the next one (answering is true then); leaving it needs no such
-// moment.
-func (canvas *Canvas) applyFullscreen(answering bool) {
-	document := js.Global().Get("document")
-	shown := document.Get("fullscreenElement")
-	on := !shown.IsNull() && !shown.IsUndefined()
-	wanted := canvas.state.Fullscreen()
-	if wanted == on || wanted && (!answering || !canvas.element.Get("requestFullscreen").Truthy()) {
-		return
-	}
-	if wanted {
-		canvas.element.Call("requestFullscreen")
-		return
-	}
-	document.Call("exitFullscreen")
-}
-
-// fullscreenChanged follows the person leaving the whole screen themselves (Escape): the program
-// no longer asks for it.
-func (canvas *Canvas) fullscreenChanged(js.Value) {
-	shown := js.Global().Get("document").Get("fullscreenElement")
-	if shown.IsNull() || shown.IsUndefined() {
-		canvas.state.SetFullscreen(false)
-	}
-}
-
 // pageClipboard keeps copied text for the page. Copying also offers it to the system clipboard;
 // reading the system's needs a permission, so pasting takes the text the browser's paste event
 // brings (Control or Command and V).
@@ -402,4 +354,23 @@ func (clipboard *pageClipboard) SetClipboardText(text string) {
 		return
 	}
 	system.Call("writeText", text) // a promise; failing (no permission) leaves the page's copy
+}
+
+// asked is what the program asks of its window, which the page carries out (windowRequests).
+func (canvas *Canvas) asked() *input.Requests { return &canvas.state.Requests }
+
+// answerRequests puts the canvas on the whole screen and locks the pointer as the program asks.
+// answering is true while the page answers a press or a key, the only moments a browser grants
+// either.
+func (canvas *Canvas) answerRequests(answering bool) {
+	canvas.window.applyFullscreen(canvas.element, canvas.asked(), answering)
+	canvas.window.applyCursorLock(canvas.element, canvas.asked(), answering)
+}
+
+// lockedPointerMoved moves the cursor by the pointer's movement: a locked pointer stays where it
+// was on the page, and the browser tells only how far it moved. The cursor goes on past the
+// canvas's edges, as GLFW's does with the cursor disabled, so a camera reads the same deltas.
+func (canvas *Canvas) lockedPointerMoved(event js.Value) {
+	state := canvas.state
+	state.Feed().MoveCursor(state.CursorX+event.Get("movementX").Float(), state.CursorY+event.Get("movementY").Float())
 }

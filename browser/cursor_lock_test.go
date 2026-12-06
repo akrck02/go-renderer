@@ -26,7 +26,7 @@ func lockedCanvas(test *testing.T) (*Canvas, *input.State, js.Value) {
 // pointer now (or not, given null).
 func browserLocks(canvas *Canvas, element js.Value) {
 	js.Global().Get("document").Set("pointerLockElement", element)
-	canvas.cursorLockChanged(js.Null())
+	canvas.window.cursorLockChanged(canvas.element, canvas.asked())
 }
 
 // A browser locks the pointer only while the page answers a press or a key: a program that asks
@@ -34,7 +34,7 @@ func browserLocks(canvas *Canvas, element js.Value) {
 func TestALockAskedBetweenPressesIsAskedOfTheBrowserAtTheNextPress(test *testing.T) {
 	canvas, state, element := lockedCanvas(test)
 	state.LockCursor(true)
-	canvas.applyCursorLock(false) // the end of a frame: no press to answer
+	canvas.window.applyCursorLock(canvas.element, canvas.asked(), false) // the end of a frame: no press to answer
 	if requests := element.Get("lockRequests").Int(); requests != 0 {
 		test.Fatalf("the lock was asked %d times outside a press", requests)
 	}
@@ -79,7 +79,7 @@ func TestALockTheProgramLetsGoIsLeft(test *testing.T) {
 	state.LockCursor(true)
 	browserLocks(canvas, element)
 	state.LockCursor(false)
-	canvas.applyCursorLock(false)
+	canvas.window.applyCursorLock(canvas.element, canvas.asked(), false)
 	if exits := js.Global().Get("document").Get("lockExits").Int(); exits != 1 {
 		test.Errorf("the page asked to leave the lock %d times, want 1", exits)
 	}

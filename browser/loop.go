@@ -156,9 +156,8 @@ func (loop *frameLoop) frame() {
 		loop.drew = true
 		frameloop.NoteFrameRequest(loop.clock, loop.app) // a frame asked for from Draw
 	}
-	loop.canvas.applyCursor()
-	loop.canvas.applyFullscreen(false)
-	loop.canvas.applyCursorLock(false)
+	loop.canvas.window.showCursor(loop.canvas.element, loop.canvas.asked())
+	loop.canvas.answerRequests(false)
 	if loop.app.Stop {
 		loop.finish(nil)
 		return
