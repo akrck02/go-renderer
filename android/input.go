@@ -21,10 +21,7 @@ type queueReader struct {
 	scale   float32   // screen pixels per layout pixel
 	env     *C.JNIEnv // the drawing thread's, to ask Android what a key types
 	touched bool      // a finger came down since the on-screen keyboard was last asked for
-	accents accentComposer
-	// swallowed is a key whose press took a waiting accent back (Backspace), so its release is not
-	// passed on either; input.KeyUnknown when none
-	swallowed input.Key
+	keys    keyReader
 }
 
 // letGo lets go of every key, button and finger held when the activity pauses: their releases
@@ -214,60 +211,25 @@ func isPenTool(tool C.int32_t) bool {
 	return tool == C.AMOTION_EVENT_TOOL_TYPE_STYLUS || tool == C.AMOTION_EVENT_TOOL_TYPE_ERASER
 }
 
-// key passes a key on, from a hardware keyboard or the on-screen one, with the character it types.
+// key reads a key event, from a hardware keyboard or the on-screen one, and passes it on
+// (keyReader), with the character Android says it types.
 func (reader *queueReader) key(event *C.AInputEvent) bool {
 	code := C.AKeyEvent_getKeyCode(event)
-	if code == C.AKEYCODE_BACK {
-		// the program answers it (a dialog closes); one it leaves unanswered leaves the program
-		if C.AKeyEvent_getAction(event) == C.AKEY_EVENT_ACTION_DOWN && C.AKeyEvent_getRepeatCount(event) == 0 {
-			reader.state.Feed().PressBack()
-		}
-		return true
-	}
 	action, meta := C.AKeyEvent_getAction(event), C.AKeyEvent_getMetaState(event)
-	pressed := action == C.AKEY_EVENT_ACTION_DOWN
 	device := C.AInputEvent_getDeviceId(event)
+	press := keyPress{
+		back:     code == C.AKEYCODE_BACK,
+		pressed:  action == C.AKEY_EVENT_ACTION_DOWN,
+		repeated: C.AKeyEvent_getRepeatCount(event) > 0,
+		shortcut: isShortcut(meta&C.AMETA_CTRL_ON != 0, meta&C.AMETA_ALT_ON != 0, meta&C.AMETA_META_ON != 0),
+	}
 	key, known := keyFromCode(code, meta&C.AMETA_SHIFT_ON != 0)
-	key = layoutKey(key, reader.unshiftedCharacter(code, device))
-	repeated := C.AKeyEvent_getRepeatCount(event) > 0
-	if reader.swallowsBackspace(key, pressed, repeated) {
-		return true
+	if !press.back {
+		press.key = layoutKey(key, reader.unshiftedCharacter(code, device))
 	}
-	types := false
-	// a shortcut types nothing, as on a desktop: Android would give Ctrl+C its letter
-	shortcut := isShortcut(meta&C.AMETA_CTRL_ON != 0, meta&C.AMETA_ALT_ON != 0, meta&C.AMETA_META_ON != 0)
-	if pressed && !shortcut {
-		unicode := reader.characterOf(action, code, meta, device, known)
-		types = unicode != 0
-		if !repeated || uint32(unicode)&combiningAccent == 0 { // a dead key held waits once
-			for _, character := range reader.accents.typed(unicode) {
-				reader.state.Feed().AddCharacter(character)
-			}
-		}
-	}
-	if key != input.KeyUnknown {
-		if pressed && repeated {
-			reader.state.Feed().RepeatKey(key)
-		} else {
-			reader.state.Feed().SetKey(key, pressed)
-		}
-	}
-	return key != input.KeyUnknown || types
-}
-
-// swallowsBackspace tells whether a key is a Backspace that takes a waiting accent back, as
-// Android's own fields do, or its release: the text field deletes nothing then. Android gives a
-// Backspace no character, so the composer cannot see it among the characters typed.
-func (reader *queueReader) swallowsBackspace(key input.Key, pressed, repeated bool) bool {
-	if !pressed && key == reader.swallowed && key != input.KeyUnknown {
-		reader.swallowed = input.KeyUnknown
-		return true
-	}
-	if pressed && !repeated && key == input.KeyBackspace && reader.accents.takeBack() {
-		reader.swallowed = key
-		return true
-	}
-	return false
+	return reader.keys.pass(reader.state, press, func() int32 {
+		return reader.characterOf(action, code, meta, device, known)
+	})
 }
 
 // characterOf asks Android what a key types, which knows every layout, as getUnicodeChar tells it:
