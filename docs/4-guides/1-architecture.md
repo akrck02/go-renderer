@@ -140,7 +140,9 @@ second.
 about as wide as a typical triangle, and only the cells that hold ground are kept, as a sorted
 list: ground far apart (an island and a rock far out at sea) costs no cells in between, and no
 cell holds the whole island. Triangles too wide for those cells, when there are many (wide fields
-beside a detailed path), get a coarser grid of their own.
+beside a detailed path), get a coarser grid of their own. A walkable node that moves (a raft) gets
+its own small index the first time it moves, built again each time it moves after that: a frame
+pays for the raft's triangles, not the island's.
 
 ## Loading
 

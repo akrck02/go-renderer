@@ -34,7 +34,7 @@ func TestTheGroundIndexFindsTheHeightEveryTriangleGives(test *testing.T) {
 	const side = 30
 	world := New()
 	world.Nodes = []*Node{{Mesh: bumpyGround(side)}}
-	triangles := collectGroundTriangles(placedGrounds(world))
+	triangles := collectGroundTriangles(placedGrounds(world), false)
 	random := rand.New(rand.NewPCG(3, 4))
 	for range 2000 {
 		x, z := random.Float32()*(side+2)-1, random.Float32()*(side+2)-1

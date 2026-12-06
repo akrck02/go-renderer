@@ -28,90 +28,23 @@ type groundIndex struct {
 	large []int32
 	// coarser indexes the large triangles instead, when they are many (coarserIndex)
 	coarser *groundIndex
-	// placed are the walkable nodes the index was built from, where they were then
+	// placed are the walkable nodes the index was built from, where they were then, and moving
+	// those of them that have moved since, each with its own part: the index's own lists hold
+	// the triangles of the others
 	placed []placedGround
+	moving []int32
+	// regroup is set when a node moved for the first time: the index is built again without it
+	regroup bool
 }
 
-// placedGround is a walkable node and where the index found it: its mesh and its world matrix.
-type placedGround struct {
-	node  *Node
-	mesh  *Mesh
-	world graphics.Matrix
-}
-
-// InvalidateGround drops the ground index; call it after changing walkable meshes' vertices.
-// Walkable nodes moved, hidden, shown, added or removed are noticed without it.
-func (scene *Scene) InvalidateGround() { scene.ground = nil }
-
-// GroundHeight returns the highest walkable surface at (x, z), before vertical scaling. The index
-// it keeps is built again when the walkable nodes are not where it found them: one moved (a
-// raft), was hidden (a drawbridge raised) or added, or a node became walkable or stopped being.
-func (scene *Scene) GroundHeight(x, z float32) (float32, bool) {
-	if scene.ground == nil || !scene.ground.stillPlaced(scene) {
-		placed := placedGrounds(scene)
-		scene.ground = buildGroundIndex(collectGroundTriangles(placed))
-		scene.ground.placed = placed
-	}
-	return scene.ground.heightAt(x, z)
-}
-
-// isGroundSource tells whether the index takes the node's triangles: walkable, and not drawn as
-// instances, which are many and move.
-func isGroundSource(node *Node) bool { return node.Walkable() && node.Instances == nil }
-
-// placedGrounds lists the scene's visible walkable nodes, in the order Walk visits them.
-func placedGrounds(scene *Scene) []placedGround {
-	var placed []placedGround
-	scene.Walk(func(node *Node, world graphics.Matrix) {
-		if isGroundSource(node) {
-			placed = append(placed, placedGround{node: node, mesh: node.Mesh, world: world})
-		}
-	})
-	return placed
-}
-
-// stillPlaced tells whether the scene's visible walkable nodes are those the index was built
-// from, in the same order, with the same meshes, where they were. It walks the scene as Walk
-// does, without allocating: GroundHeight asks it at every question.
-func (index *groundIndex) stillPlaced(scene *Scene) bool {
-	matched := 0
-	for _, node := range scene.Nodes {
-		if !index.nodeStillPlaced(node, graphics.Identity(), &matched) {
-			return false
-		}
-	}
-	return matched == len(index.placed)
-}
-
-// nodeStillPlaced checks a visible node and its children against the next placed grounds,
-// counting those it matched.
-func (index *groundIndex) nodeStillPlaced(node *Node, parentWorld graphics.Matrix, matched *int) bool {
-	source := isGroundSource(node)
-	if node.Hidden || !source && len(node.Children) == 0 {
-		return true // most nodes: nothing walkable here, and no matrix to work out
-	}
-	world := parentWorld.Multiply(localTransform(node))
-	if source {
-		if *matched >= len(index.placed) {
-			return false // walkable nodes were added
-		}
-		placed := index.placed[*matched]
-		if placed.node != node || placed.mesh != node.Mesh || placed.world != world {
-			return false
-		}
-		*matched++
-	}
-	for _, child := range node.Children {
-		if !index.nodeStillPlaced(child, world, matched) {
-			return false
-		}
-	}
-	return true
-}
-
-func collectGroundTriangles(placed []placedGround) []groundTriangle {
-	triangles := make([]groundTriangle, 0, groundTriangleCount(placed))
+// collectGroundTriangles gathers the triangles of the placed nodes that are moving, or of those
+// that are not, in world space.
+func collectGroundTriangles(placed []placedGround, moving bool) []groundTriangle {
+	triangles := make([]groundTriangle, 0, groundTriangleCount(placed, moving))
 	for _, ground := range placed {
+		if ground.moving != moving {
+			continue
+		}
 		mesh, world := ground.mesh, ground.world
 		mesh.ForEachTriangle(func(first, second, third uint32) {
 			triangle := groundTriangle{world.Apply(mesh.Vertex(first)), world.Apply(mesh.Vertex(second)), world.Apply(mesh.Vertex(third))}
@@ -133,9 +66,12 @@ func cornersAreFinite(triangle groundTriangle) bool {
 
 // groundTriangleCount counts the triangles collectGroundTriangles collects, so their list is made
 // once at its size.
-func groundTriangleCount(placed []placedGround) int {
+func groundTriangleCount(placed []placedGround, moving bool) int {
 	count := 0
 	for _, ground := range placed {
+		if ground.moving != moving {
+			continue
+		}
 		if len(ground.mesh.Indices) > 0 {
 			count += len(ground.mesh.Indices) / 3
 			continue
