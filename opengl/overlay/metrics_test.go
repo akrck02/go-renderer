@@ -79,3 +79,25 @@ func TestALineIsAsWideAsItsAdvancesAndKerningsAddUp(t *testing.T) {
 		t.Fatalf("the line is %v pixels wide, its advances and kernings add up to %v", width, toPixels(expected))
 	}
 }
+
+// A line's face keeps its ASCII advances per size: each is the face's own, asked once, and a
+// size's are never another's.
+func TestALinesFaceKeepsEachSizesOwnAdvances(t *testing.T) {
+	loaded, err := loadFonts(Fonts{Folders: []string{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, size := range []int{13, 26, 13} {
+		line := loaded.lineFace(regularFace, size)
+		for character := rune(0); character < asciiCharacters; character++ {
+			advance, own := line.ownAdvance(character)
+			wantAdvance, wantOwn := ownAdvance(loaded.face(regularFace, size), character)
+			if advance != wantAdvance || own != wantOwn {
+				t.Fatalf("at %d pixels %q is kept as %v (%v), the face says %v (%v)", size, character, advance, own, wantAdvance, wantOwn)
+			}
+		}
+	}
+	if len(loaded.ownAdvances) != 2 {
+		t.Fatalf("two sizes keep %d sets of advances", len(loaded.ownAdvances))
+	}
+}

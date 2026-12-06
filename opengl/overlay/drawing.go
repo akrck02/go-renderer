@@ -404,12 +404,12 @@ func (painter *Painter) paintLine(text []rune, face faceName, size int, pen floa
 	previous := noLetter
 	var letterPen, letterAdvance float32 // where the last letter or emoji was drawn, for the marks over it
 	lastPen := float32(painter.frame.right) + float32(size)*glyphReachInSizes
-	glyphs := painter.lineGlyphs.glyphsFor(face, size)
+	glyphs, line := painter.lineGlyphs.glyphsFor(face, size), painter.fonts.lineFace(face, size)
 	for index := range text {
 		if pen > lastPen {
 			return
 		}
-		drawn := painter.fonts.characterAt(text, index, face, size, previous)
+		drawn := painter.fonts.characterAt(text, index, line, previous)
 		if !drawn.visible {
 			continue
 		}

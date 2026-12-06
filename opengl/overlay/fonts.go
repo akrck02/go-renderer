@@ -99,6 +99,9 @@ type fonts struct {
 	faces  map[faceKey]font.Face
 	// measures are each face's vertical measures, worked out once
 	measures map[faceKey]faceMetrics
+	// ownAdvances are, for each face and size a line was written in, its own ASCII glyphs'
+	// advances, asked of the font once each
+	ownAdvances map[faceKey]*asciiAdvances
 	// fallbackFaces are faces of the system's fonts, for characters the program's fonts lack
 	fallbackFaces map[fallbackKey]font.Face
 	// system and emoji are the system's fonts and colour emoji in the chosen folders, shared with
@@ -188,7 +191,7 @@ func loadFonts(chosen Fonts) (*fonts, error) {
 		monoFace:    firstGiven(fontSource{chosen.Mono, chosen.monoIndex}, fontSource{data: defaultFonts.mono}, regular),
 		displayFace: firstGiven(fontSource{data: chosen.Display}, medium)}
 	system, emoji := systemFontsIn(chosen.folders())
-	loaded := &fonts{parsed: map[faceName]*opentype.Font{}, faces: map[faceKey]font.Face{}, measures: map[faceKey]faceMetrics{}, fallbackFaces: map[fallbackKey]font.Face{},
+	loaded := &fonts{parsed: map[faceName]*opentype.Font{}, faces: map[faceKey]font.Face{}, measures: map[faceKey]faceMetrics{}, ownAdvances: map[faceKey]*asciiAdvances{}, fallbackFaces: map[fallbackKey]font.Face{},
 		system: system, emoji: emoji, boldMadeUp: bytes.Equal(bold.data, regular.data) && bold.index == regular.index, iconsDrawn: map[rune]bool{}}
 	for name, source := range sources {
 		if source.data == nil {
@@ -343,9 +346,49 @@ type lineCharacter struct {
 	mark      bool    // a combining mark (an accent written apart): no width, drawn over the letter before
 }
 
-// characterAt is what text[index] draws after the letter previous (noLetter for none). Measuring
-// and drawing both walk a line with it, so a line is as wide as it is drawn.
-func (loaded *fonts) characterAt(text []rune, index int, name faceName, size int, previous rune) lineCharacter {
+// lineFace is a face as a line of text is written in it, looked up once for the line: its name and
+// size, the face, and its own ASCII glyphs' advances.
+type lineFace struct {
+	name     faceName
+	size     int
+	face     font.Face
+	advances *asciiAdvances
+}
+
+// asciiAdvances are a face's own ASCII glyphs' advances in pixels, and whether the face has each,
+// for the characters asked about (known): most of what an interface writes, asked of the font once.
+type asciiAdvances struct {
+	known, own [asciiCharacters]bool
+	advance    [asciiCharacters]float32
+}
+
+// lineFace looks a face up for a line of text written in it.
+func (loaded *fonts) lineFace(name faceName, size int) lineFace {
+	key := faceKey{name, size}
+	advances, found := loaded.ownAdvances[key]
+	if !found {
+		advances = &asciiAdvances{}
+		loaded.ownAdvances[key] = advances
+	}
+	return lineFace{name: name, size: size, face: loaded.face(name, size), advances: advances}
+}
+
+// ownAdvance is ownAdvance in the line's face, kept for an ASCII character.
+func (line lineFace) ownAdvance(character rune) (float32, bool) {
+	if character < 0 || character >= asciiCharacters {
+		return ownAdvance(line.face, character)
+	}
+	if !line.advances.known[character] {
+		line.advances.advance[character], line.advances.own[character] = ownAdvance(line.face, character)
+		line.advances.known[character] = true
+	}
+	return line.advances.advance[character], line.advances.own[character]
+}
+
+// characterAt is what text[index] draws after the letter previous (noLetter for none), in a line's
+// face. Measuring and drawing both walk a line with it, so a line is as wide as it is drawn.
+func (loaded *fonts) characterAt(text []rune, index int, line lineFace, previous rune) lineCharacter {
+	name, size := line.name, line.size
 	character := asSpace(text[index])
 	if invisible(character) {
 		return lineCharacter{}
@@ -359,13 +402,12 @@ func (loaded *fonts) characterAt(text []rune, index int, name faceName, size int
 	if emoji, coloured := loaded.colourFor(name, size, character, askedAsEmoji(text, index)); coloured {
 		return lineCharacter{emoji: emoji, visible: true}
 	}
-	face := loaded.face(name, size) // looked up once, for the glyph, its advance and its kerning
-	advance, own := ownAdvance(face, character)
+	advance, own := line.ownAdvance(character)
 	if !own && !loaded.hasGlyph(name, size, character) {
 		character = '?'
-		advance, own = ownAdvance(face, character)
+		advance, own = line.ownAdvance(character)
 	}
-	return lineCharacter{character: character, kerning: loaded.kerningIn(face, name, previous, character, own),
+	return lineCharacter{character: character, kerning: loaded.kerningIn(line.face, name, previous, character, own),
 		own: own, advance: advance, visible: true}
 }
 
@@ -380,9 +422,9 @@ func (drawn lineCharacter) letter() rune {
 
 // lineWidth is a line's width in pixels, as Painter.paintLine draws it.
 func (loaded *fonts) lineWidth(text []rune, name faceName, size int) float32 {
-	width, previous := float32(0), noLetter
+	width, previous, line := float32(0), noLetter, loaded.lineFace(name, size)
 	for index := range text {
-		drawn := loaded.characterAt(text, index, name, size, previous)
+		drawn := loaded.characterAt(text, index, line, previous)
 		width += loaded.widthOf(drawn, name, size)
 		previous = drawn.letterAfter(previous)
 	}
@@ -483,14 +525,14 @@ func (loaded *fonts) fitText(into []rune, text string, name faceName, size, maxi
 // maximumWidth with an ellipsis after it, and puts the ellipsis there.
 func (loaded *fonts) cutToFit(into []rune, start int, name faceName, size, maximumWidth int) []rune {
 	characters := into[start:]
-	width, previous := float32(0), noLetter
+	width, previous, line := float32(0), noLetter, loaded.lineFace(name, size)
 	cut, regionalRun := 0, 0
 	for index := range characters {
 		if startsCluster(characters, index, regionalRun) && fits(width+loaded.ellipsisWidth(name, size, previous), maximumWidth) {
 			cut = index
 		}
 		regionalRun = regionalRunAfter(characters[index], regionalRun)
-		drawn := loaded.characterAt(characters, index, name, size, previous)
+		drawn := loaded.characterAt(characters, index, line, previous)
 		width += loaded.widthOf(drawn, name, size)
 		previous = drawn.letterAfter(previous)
 		if !fits(width, maximumWidth) {
