@@ -21,6 +21,7 @@ each one faces, in the one rule the sun and the map use too.
 | `func Aspect(width, height int) float64` | Aspect is viewpoint.Aspect. |
 | `func DirectionHeading(x, z float64) float64` | DirectionHeading is the heading that faces a direction along the ground; the direction need not be of unit length. |
 | `func HeadingDirection(heading float64) (x, z float64)` | HeadingDirection is the direction along the ground, x and z of unit length, a heading faces. |
+| `func LensHeading(lens viewpoint.Lens) float64` | LensHeading is the way a lens looks along the ground, whichever controller placed it: from its position towards its target, its height left out. |
 
 ### Constants and variables
 

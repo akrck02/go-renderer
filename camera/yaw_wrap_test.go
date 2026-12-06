@@ -12,31 +12,27 @@ import (
 // Hunter q, round 116: c51 wraps the orbit's and the walk's yaw into -π…π at every update. A
 // person who keeps turning carries the yaw across π, where the wrap takes it to -π.
 
-// largestStep holds a turning key for a second and gives the largest change of the camera's
-// look direction (from its position to its target, made of length 1) between two frames.
+// largestStep holds a turning key for a second and gives the largest turn of the camera's look
+// along the ground (LensHeading), in radians, between two frames.
 func largestStep(view controller, key input.Key) float64 {
 	state := input.NewState()
 	state.WindowWidth, state.WindowHeight = 800, 600
 	state.Feed().SetKey(key, true)
 	var lens viewpoint.Lens
 	view.Update(state, 1.0/60, &lens)
-	largest, previous := 0.0, lookOf(lens)
+	largest, previous := 0.0, LensHeading(lens)
 	for range 120 {
 		view.Update(state, 1.0/60, &lens)
 		state.Feed().EndFrame()
-		look := lookOf(lens)
-		largest, previous = math.Max(largest, math.Hypot(float64(look[0]-previous[0]), float64(look[2]-previous[2]))), look
+		look := LensHeading(lens)
+		largest, previous = math.Max(largest, math.Abs(wrapAngle(look-previous))), look
 	}
 	return largest
 }
 
-func lookOf(lens viewpoint.Lens) graphics.Vector {
-	return graphics.Vector{lens.Target[0] - lens.Position[0], 0, lens.Target[2] - lens.Position[2], 0}.Normalize()
-}
-
 // Turning across π, where the yaw wraps to -π, the view turns on smoothly: no frame jumps.
 func TestTurningAcrossTheWrapOfTheYawDoesNotJump(test *testing.T) {
-	const mostPerFrame = 0.2 // a look direction of length 1: about 11 degrees a frame
+	const mostPerFrame = 0.2 // radians: about 11 degrees a frame
 	for _, key := range []input.Key{input.KeyLeft, input.KeyRight} {
 		orbit := NewOrbit(graphics.Vector{0, 0, 0, 1}, 100)
 		orbit.Yaw = math.Pi - 0.3

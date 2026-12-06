@@ -1,19 +1,17 @@
 package viewer
 
 import (
-	"math"
 	"testing"
 
+	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/viewpoint"
 )
 
-// facingOnGround is the way a lens looks, along the ground: x and z of unit length.
+// facingOnGround is the way a lens looks along the ground, x and z of unit length.
 func facingOnGround(lens viewpoint.Lens) (x, z float64) {
-	x, z = float64(lens.Target[0]-lens.Position[0]), float64(lens.Target[2]-lens.Position[2])
-	length := math.Hypot(x, z)
-	return x / length, z / length
+	return camera.HeadingDirection(camera.LensHeading(lens))
 }
 
 // flatGround is a scene of one wide floor at height 0, which both cameras stand on.

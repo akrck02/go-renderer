@@ -63,7 +63,6 @@ func helperBodies(test *testing.T) map[string][]string {
 // words; heading.go has the rule for a heading, and nothing gives a lens's. A test helper's body
 // is written once in the module.
 func TestNoTestHelperIsWrittenTwice(test *testing.T) {
-	test.Skip("hunter: camera's and the viewer's tests each work out a lens's way along the ground, the same body twice (round 218)")
 	for _, places := range helperBodies(test) {
 		if len(places) > 1 {
 			test.Errorf("the same helper is written %d times: %s", len(places), strings.Join(places, ", "))

@@ -9,13 +9,6 @@ import (
 	"github.com/akrck02/go-renderer/viewpoint"
 )
 
-// facedAlongGround is the way a lens looks along the ground, of unit length.
-func facedAlongGround(lens viewpoint.Lens) (x, z float64) {
-	x, z = float64(lens.Target[0]-lens.Position[0]), float64(lens.Target[2]-lens.Position[2])
-	length := math.Hypot(x, z)
-	return x / length, z / length
-}
-
 // Code that hands the way one controller faces to another (the viewer's Tab, from the orbit to
 // walking and back) relies on Heading and Face meaning the same for both: what the lens shows.
 func TestEveryControllerFacesTheHeadingItIsGiven(test *testing.T) {
@@ -32,9 +25,8 @@ func TestEveryControllerFacesTheHeadingItIsGiven(test *testing.T) {
 			controller.Face(heading)
 			var lens viewpoint.Lens
 			controller.Update(input.NewState(), 0, &lens)
-			wantX, wantZ := HeadingDirection(heading)
-			if x, z := facedAlongGround(lens); math.Abs(x-wantX) > 1e-4 || math.Abs(z-wantZ) > 1e-4 {
-				test.Errorf("%s facing %v looks along (%.3f, %.3f); want (%.3f, %.3f)", name, heading, x, z, wantX, wantZ)
+			if looks := LensHeading(lens); math.Abs(wrapAngle(looks-heading)) > 1e-4 {
+				test.Errorf("%s facing %v looks along %v", name, heading, looks)
 			}
 			if got := controller.Heading(); math.Abs(got-heading) > 1e-9 {
 				test.Errorf("%s faced %v says it faces %v", name, heading, got)
@@ -86,5 +78,13 @@ func TestAHeadsetsWalkFacesAHeadingAroundTheHead(test *testing.T) {
 	}
 	if after := rig.EyePosition(head); math.Hypot(float64(after[0]-before[0]), float64(after[2]-before[2])) > 1e-5 {
 		test.Errorf("the eye moved from %v to %v", before, after)
+	}
+}
+
+// A lens's heading is where it looks from its position towards its target, its height left out.
+func TestALensHeadsWhereItLooksAlongTheGround(test *testing.T) {
+	lens := viewpoint.Lens{Position: graphics.Vector{1, 5, 1, 1}, Target: graphics.Vector{4, 0, 1, 1}}
+	if heading := LensHeading(lens); math.Abs(heading-math.Pi/2) > 1e-9 {
+		test.Fatalf("a lens looking east, down a slope, heads %v; want %v", heading, math.Pi/2)
 	}
 }
