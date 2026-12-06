@@ -104,3 +104,28 @@ func TestAReaderLongerThanTheLargestFileIsRefusedUnread(test *testing.T) {
 		test.Errorf("a reader of %d bytes: %v, not %s", largestFileBytes+extra, err, FileTooLarge.Name())
 	}
 }
+
+// saysItIsLong is a reader whose Len claims far more than it holds.
+type saysItIsLong struct {
+	*bytes.Reader
+	claimed int
+}
+
+func (reader saysItIsLong) Len() int { return reader.claimed }
+
+// A Len is only a first guess: a reader that claims a gigabyte and holds a scene of a few hundred
+// bytes sets aside no more than trustedLengthBytes for it, and the scene loads.
+func TestAReaderThatClaimsMoreThanItHoldsCostsNoMoreThanTheTrustedLength(test *testing.T) {
+	document, data := sharedMeshTwice()
+	content := readFileForTest(test, writeGLB(test, document, data))
+	var err error
+	allocated := bytesAllocatedBy(func() {
+		_, err = ReadScene(saysItIsLong{Reader: bytes.NewReader(content), claimed: 1 << 30})
+	})
+	if err != nil {
+		test.Fatal(err)
+	}
+	if allocated > 2*trustedLengthBytes {
+		test.Errorf("a reader claiming a gigabyte made the loader allocate %d bytes", allocated)
+	}
+}

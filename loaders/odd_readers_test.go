@@ -52,7 +52,6 @@ func (saysNegativeLength) Len() int { return -1 }
 // A Len that is no length is refused with a code, as a Len past the largest file is, not with a
 // panic from making a list of that length.
 func TestAReaderWhoseLenIsNegativeIsRefusedWithACode(test *testing.T) {
-	test.Skip("hunter: readAllOf makes a list of whatever Len says, so a Len below zero panics with makeslice: len out of range (severity 1, regression c391961)")
 	var err error
 	panicked := func() (message string) {
 		defer func() {

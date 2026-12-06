@@ -40,24 +40,27 @@ func readWholeFile(path, what string) ([]byte, error) {
 }
 
 // readAllOf reads a reader's whole content, named by what in errors, up to largestFileBytes, as
-// readWholeFile does a file's. A reader that knows its length (bytes.Reader, strings.Reader,
-// bytes.Buffer: a scene the program embeds) is read at that length, in one piece: io.ReadAll
-// doubled its list as it went, and read a 15 MB scene into 36 MB and half again the time. A
-// reader that does not is read until it ends or passes the largest, so one that never ends is
-// refused instead of taking the machine's memory.
+// readWholeFile does a file's: one that never ends is refused (FileTooLarge) instead of taking
+// the machine's memory. A reader that knows its length (bytes.Reader, strings.Reader: a scene the
+// program embeds) is read into a list made at that length, up to trustedLengthBytes, so it is
+// read in one piece: io.ReadAll doubled its list as it went, and read a 15 MB scene into 36 MB
+// and half again the time. The length is only a first guess: past it the list grows as the
+// content comes, so a Len that lies costs no more than trustedLengthBytes, and one below zero is
+// refused (FileNotRead).
 func readAllOf(reader io.Reader, what string) ([]byte, error) {
+	firstGuess := unknownLengthGuess
 	if sized, known := reader.(interface{ Len() int }); known {
 		length := sized.Len()
-		if length > largestFileBytes {
+		switch {
+		case length < 0:
+			return nil, failure.Wrap(FileNotRead, what+": its reader says it holds "+strconv.Itoa(length)+" bytes", nil)
+		case length > largestFileBytes:
 			return nil, failure.Wrap(FileTooLarge, what+" ("+strconv.Itoa(length)+" bytes)", nil)
 		}
-		content := make([]byte, length)
-		if _, err := io.ReadFull(reader, content); err != nil {
-			return nil, failure.Wrap(FileNotRead, what, err)
-		}
-		return content, nil
+		firstGuess = min(length, trustedLengthBytes)
 	}
-	content, err := io.ReadAll(io.LimitReader(reader, largestFileBytes+1))
+	// one more byte than the guess, so the read that finds the end needs no larger list
+	content, err := readGrowing(io.LimitReader(reader, largestFileBytes+1), make([]byte, 0, firstGuess+1))
 	if err != nil {
 		return nil, failure.Wrap(FileNotRead, what, err)
 	}
@@ -65,6 +68,33 @@ func readAllOf(reader io.Reader, what string) ([]byte, error) {
 		return nil, failure.Wrap(FileTooLarge, what+" (more than "+strconv.Itoa(largestFileBytes)+" bytes)", nil)
 	}
 	return content, nil
+}
+
+const (
+	// trustedLengthBytes is the most a reader's Len makes the loader set aside before its bytes
+	// come: larger content still loads, its list growing as it comes.
+	trustedLengthBytes = 64 << 20
+	// unknownLengthGuess is the list a reader that does not say its length is first read into,
+	// as io.ReadAll starts with.
+	unknownLengthGuess = 512
+)
+
+// readGrowing appends what reader gives to content until it ends, growing the list only when it
+// is full, as io.ReadAll does.
+func readGrowing(reader io.Reader, content []byte) ([]byte, error) {
+	for {
+		if len(content) == cap(content) {
+			content = append(content, 0)[:len(content)]
+		}
+		count, err := reader.Read(content[len(content):cap(content)])
+		content = content[:len(content)+count]
+		if err == io.EOF {
+			return content, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
 }
 
 // checkRegularFile refuses what a stat of a file named what found, unless it is a regular file
