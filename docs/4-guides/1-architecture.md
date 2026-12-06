@@ -273,12 +273,12 @@ or stops honouring a field changes this table too.
 | `Name` | nothing: it names the material for people and files | — | — | — | — | — |
 | `Kind` | a shading model: lit, unlit, water, a waterfall or a glow | each renderer | yes | yes | yes | yes |
 | `BaseColor` | a colour multiplied with the vertex colours | `sceneplan.BaseColorOf` | yes | yes | yes | yes |
-| `DoubleSided` | both faces drawn; when false, the back is left out | each renderer | no | no | no | no |
+| `DoubleSided` | both faces drawn; when false, the back is left out | each renderer | yes | yes | no | no |
 | `Transparent` | blending over what is behind, drawn after what is opaque | `sceneplan.BlendingOf` | yes | yes | yes | yes |
 | `AlphaCutoff` | nothing drawn where the opacity is under it | each renderer | yes | yes | no | yes |
 | `Additive` | its light added to what is behind | `sceneplan.BlendingOf` | yes | yes | yes | yes |
 | `Sway` | the mesh bent by the wind | each renderer | yes | no | yes | no |
-| `DepthBias` | the surface pulled towards the camera, over the ground's far versions | each renderer | yes | no | yes | no |
+| `DepthBias` | the surface pulled towards the camera, over the ground's far versions | each renderer | yes | yes | yes | no |
 | `Foliage` | the environment's foliage tint | each renderer | yes | no | yes | no |
 | `Texture` | a picture laid over the surface | `sceneplan.IsTextured` | yes | yes | yes | yes |
 | `TextureScale` | the texture repeated so many times for each unit of UV | `sceneplan.TexturePlacement` | yes | yes | yes | yes |
