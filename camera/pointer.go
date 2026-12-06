@@ -71,6 +71,12 @@ func (ray Ray) PointAtHeight(height float32) (graphics.Vector, bool) {
 // narrows down a crossing: enough not to step over a hill in a scene's relief.
 const groundSamples = 512
 
+// groundMargin is how far, as a share of the relief's size (at least 1 scene unit), the search
+// for the ground reaches past the lowest and highest heights. Without it a ground lying at the
+// lowest height (a flat plain, the common floor of a scene) sat exactly at the search's last
+// point, and rounding put that point a hair above it as often as not: a click on it missed.
+const groundMargin = 1e-3
+
 // PointOnGround returns the first point where the ray meets a relief: ground gives the height of
 // the ground at a point (in true heights, as scene.Scene.GroundHeight does, false where there is
 // none), verticalScale is the exaggeration it is drawn with, and lowest and highest bound the
@@ -80,7 +86,8 @@ func (ray Ray) PointOnGround(ground func(x, z float32) (float32, bool), vertical
 	if verticalScale <= 0 {
 		verticalScale = 1
 	}
-	start, end, crosses := ray.slab(lowest*verticalScale, highest*verticalScale)
+	margin := groundMargin * max(1, highest-lowest, abs32(lowest), abs32(highest)) * verticalScale
+	start, end, crosses := ray.slab(lowest*verticalScale-margin, highest*verticalScale+margin)
 	if !crosses {
 		return graphics.Vector{}, false
 	}
