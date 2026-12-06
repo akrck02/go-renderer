@@ -18,7 +18,6 @@ var devices = regexp.MustCompile(`\b(3DS|Nintendo|Android|[Bb]rowsers?|GLFW|Meta
 // one device: a backend reads the scene its own way, and a name defined by one device is that
 // device's detail leaking through a generic name. A device may still be an example further on.
 func TestTheSceneDefinesNoNameByADevice(test *testing.T) {
-	test.Skip("hunter: scene.TextureFormat is \"how the 3DS keeps a texture's pixels\" and Texture.Format \"how the 3DS keeps it\", read only by nintendo3ds: a platform's detail leaking through the generic scene (severity 1, pre-existing)")
 	files := token.NewFileSet()
 	packages, err := parser.ParseDir(files, ".", func(info fs.FileInfo) bool { return !strings.HasSuffix(info.Name(), "_test.go") }, parser.ParseComments)
 	if err != nil {

@@ -506,8 +506,10 @@ type Texture struct {
 	Wrap    Wrap          // what the surface shows past the picture's edges
 	// Sharp shows the nearest pixel, as pixel art wants, instead of blending between pixels (and
 	// between smaller copies of the picture far away).
-	Sharp  bool
-	Format TextureFormat // how the 3DS keeps it in its memory; other targets keep RGBA8
+	Sharp bool
+	// Format is the pixel layout the texture asks to be kept in, which a backend short of memory
+	// may honour. The 3DS does; the others keep RGBA8 whatever it says.
+	Format TextureFormat
 	// Gain multiplies the texture's colour (0 = 1): a picture darker on average than white, as a
 	// pattern with dark joints is, would darken every surface that wears it. The built-in
 	// textures set it so that, on average, they keep the material's brightness.
@@ -522,7 +524,7 @@ type Texture struct {
 
 ### TextureFormat
 
-TextureFormat is how the 3DS keeps a texture's pixels: in full, in half the memory, or in an eighth. Other targets keep every texture in RGBA8.
+TextureFormat is a pixel layout a texture may ask a backend to keep it in: in full, in half the memory, or in an eighth. A backend short of memory honours it, as the 3DS's does; one that keeps every texture in RGBA8 reads none of them.
 
 ```go
 type TextureFormat int
