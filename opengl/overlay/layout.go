@@ -94,6 +94,8 @@ type Painter struct {
 	placedLabels []placedLabel // the labels on screen this frame, reused
 	shown        []*draw2d.Image
 	runes        []rune               // a text's characters, reused: converting every text every frame is garbage
+	fittedTexts  []rune               // the frame's pill and header texts, fitted, one after another, reused
+	headerRows   []measuredContent    // the header's lines, measured, reused
 	anchored     map[*scene.Node]bool // the nodes PaintScene's labels follow, reused
 }
 
@@ -137,7 +139,7 @@ func (painter *Painter) Pictures() *Pictures { return painter.pictures }
 // labels are anchored to (scene.WorldTransforms); labels whose node is missing are not drawn.
 // The returned slice is reused by the next call.
 func (painter *Painter) Paint(overlay *scene.Overlay, anchors map[*scene.Node]graphics.Matrix, frame Frame) []Quad {
-	painter.quads, painter.occupied = painter.quads[:0], painter.occupied[:0]
+	painter.quads, painter.occupied, painter.fittedTexts = painter.quads[:0], painter.occupied[:0], painter.fittedTexts[:0]
 	painter.snapshots.reset()
 	painter.lights.reset(frame.Width, frame.Height)
 	painter.frame = rectangle{right: frame.Width, bottom: frame.Height}
@@ -358,12 +360,13 @@ func (painter *Painter) paintHeader(lines []scene.HeaderLine, scale float32) int
 	if len(lines) == 0 {
 		return margin - pixels(noticeGap, scale)
 	}
-	rows := make([]measuredContent, len(lines))
+	rows := painter.headerRows[:0]
 	widest := 0
 	for index, line := range lines {
-		rows[index] = painter.measureContent(pillContent{icon: line.Icon, text: line.Text, tint: line.Tint}, headerStyleOf(index), scale)
+		rows = append(rows, painter.measureContent(pillContent{icon: line.Icon, text: line.Text, tint: line.Tint}, headerStyleOf(index), scale))
 		widest = max(widest, rows[index].width)
 	}
+	painter.headerRows = rows
 	padding, rowHeight := pixels(headerPadding, scale), pixels(headerRowHeight, scale)
 	card := rectangle{margin, margin, margin + widest + 2*padding, margin + len(rows)*rowHeight + 2*padding}
 	painter.paintRoundedBox(card, pixels(headerRadius, scale), panelFill, panelBorder, 1, scale)
@@ -432,7 +435,9 @@ func (painter *Painter) measureContent(content pillContent, style pillStyle, sca
 		textSize: pixels(style.textSize, scale), iconSize: pixels(style.iconSize, scale)}
 	measured.icon = painter.iconCharacter(content.icon)
 	painter.atlas.prebuild(painter.fonts, style.face, measured.textSize)
-	measured.text = painter.fonts.fitText(content.text, style.face, measured.textSize, pixels(style.maximumTextWidth, scale))
+	start := len(painter.fittedTexts)
+	painter.fittedTexts = painter.fonts.fitText(painter.fittedTexts, content.text, style.face, measured.textSize, pixels(style.maximumTextWidth, scale))
+	measured.text = painter.fittedTexts[start:len(painter.fittedTexts):len(painter.fittedTexts)]
 	measured.textWidth = painter.fonts.textWidth(measured.text, style.face, measured.textSize)
 	measured.iconColour = iconColour(content.tint)
 	if measured.icon == 0 {

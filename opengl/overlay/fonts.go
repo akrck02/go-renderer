@@ -346,14 +346,20 @@ func (loaded *fonts) textWidth(text []rune, name faceName, size int) int {
 // ellipsis ends a text cut to fit.
 const ellipsis = '…'
 
-// fitText cuts a text so it fits a width, ending it with an ellipsis. It walks the text once,
-// keeping a running width and the last place a cut with an ellipsis still fits; it cuts only
-// between grapheme clusters, so a flag, a letter and its accents or an emoji sequence stay whole.
-// A cut text ends in place, in the text's own copy: only the conversion to runes allocates.
-func (loaded *fonts) fitText(text string, name faceName, size, maximumWidth int) []rune {
-	characters := []rune(text)
+// fitText cuts a text so it fits a width, ending it with an ellipsis, and appends it to into,
+// which it returns: the fitted text is what follows into's old length. Text is laid out every
+// frame, so the caller passes the same slice back and fitting allocates nothing once it is large
+// enough. It walks the text once, keeping a running width and the last place a cut with an
+// ellipsis still fits; it cuts only between grapheme clusters, so a flag, a letter and its
+// accents or an emoji sequence stay whole.
+func (loaded *fonts) fitText(into []rune, text string, name faceName, size, maximumWidth int) []rune {
+	start := len(into)
+	for _, character := range text {
+		into = append(into, character)
+	}
+	characters := into[start:]
 	if maximumWidth <= 0 {
-		return characters
+		return into
 	}
 	width, previous := float32(0), noLetter
 	cut, regionalRun := 0, 0
@@ -367,10 +373,10 @@ func (loaded *fonts) fitText(text string, name faceName, size, maximumWidth int)
 		previous = drawn.letterAfter(previous)
 		if !fits(width, maximumWidth) {
 			characters[cut] = ellipsis // no later cut can fit: the width only grows
-			return characters[:cut+1]
+			return into[:start+cut+1]
 		}
 	}
-	return characters
+	return into
 }
 
 // zeroWidthJoiner joins the emoji on either side of it into one (a family, a profession).
