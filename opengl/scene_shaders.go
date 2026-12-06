@@ -35,6 +35,7 @@ uniform vec3 cameraPosition;
 uniform vec4 texturePlacement;       // scale along u and v, then offset along u and v
 out vec3 worldPosition;
 out vec3 worldNormal;
+out float handedness;         // -1 for a mirrored model (a negative determinant), whose front faces are wound clockwise
 out vec4 surfaceColor;
 out vec2 surfaceUV;
 // windBend moves a vertex along the wind, growing with the square of its height in the model, with
@@ -82,6 +83,7 @@ void main() {
     normal.y /= verticalScale;
     worldPosition = world.xyz;
     worldNormal = normal;
+    handedness = determinant(mat3(modelMatrix)) < 0.0 ? -1.0 : 1.0;
     surfaceColor = color;
     surfaceUV = vertexUV * texturePlacement.xy + texturePlacement.zw;
     // thin surfaces on the terrain (rivers) are drawn a little closer, so its simpler far versions do not hide them
@@ -95,6 +97,7 @@ const sceneFragmentShader = `
 #version 410
 in vec3 worldPosition;
 in vec3 worldNormal;
+in float handedness;
 in vec4 surfaceColor;
 in vec2 surfaceUV;
 uniform vec4 baseColor;
@@ -177,9 +180,16 @@ vec3 lampLight(vec3 surface) {
     return total;
 }
 
+// seenFromBehind tells whether the fragment's triangle is seen from its back, whose normal is
+// turned round: a mirrored model's triangles are wound clockwise, so OpenGL takes its front for
+// its back.
+bool seenFromBehind() {
+    return gl_FrontFacing == (handedness < 0.0);
+}
+
 vec3 shadeLit(vec3 color) {
     vec3 normal = normalize(worldNormal);
-    if (!gl_FrontFacing) normal = -normal;
+    if (seenFromBehind()) normal = -normal;
     float sunlight = max(dot(normal, normalize(sunDirection)), 0.0) * sunVisibility(normal);
     vec3 skylight = mix(groundColor, skyColor, normal.y * 0.5 + 0.5) * ambient;
     return color * (skylight + sunColor * sunlight + lampLight(normal));
@@ -273,7 +283,7 @@ void main() {
     vec3 towardsCamera = normalize(cameraPosition - worldPosition);
     if (kind == 0 || kind == 4) {
         vec3 normal = normalize(worldNormal);
-        if (!gl_FrontFacing) normal = -normal;
+        if (seenFromBehind()) normal = -normal;
         if (foliage == 1 && foliageTint.a > 0.0) {
             float lightness = 0.6 + 0.8 * dot(color.rgb, vec3(0.333));
             color.rgb = mix(color.rgb, foliageTint.rgb * lightness, foliageTint.a);

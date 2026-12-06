@@ -124,6 +124,7 @@ uniform float verticalScale;
 uniform vec4 texturePlacement; // scale along u and v, then offset along u and v
 varying vec3 worldPosition;
 varying vec3 worldNormal;
+varying float handedness; // -1 for a mirrored model (a negative determinant), whose front faces are wound clockwise
 varying vec4 surfaceColor;
 varying vec2 surfaceUV;
 
@@ -134,6 +135,8 @@ void main() {
     vec3 normal = normalMatrix * vertexNormal;
     normal.y /= verticalScale;
     worldNormal = normal;
+    // the determinant of the model's turn and scale: GLSL ES 1.00 has no determinant(), nor mat3(mat4)
+    handedness = dot(model[0].xyz, cross(model[1].xyz, model[2].xyz)) < 0.0 ? -1.0 : 1.0;
     surfaceColor = vertexColor * tint;
     surfaceUV = vertexUV * texturePlacement.xy + texturePlacement.zw;
     gl_Position = viewProjection * world;
@@ -155,6 +158,7 @@ precision mediump float;
 #endif
 varying vec3 worldPosition;
 varying vec3 worldNormal;
+varying float handedness;
 varying vec4 surfaceColor;
 varying vec2 surfaceUV;
 uniform vec4 baseColor;
@@ -189,9 +193,15 @@ vec3 lampLight(vec3 normal) {
     return total;
 }
 
+// seenFromBehind tells whether the fragment's triangle is seen from its back, as opengl's does: a
+// mirrored model's front faces are wound clockwise.
+bool seenFromBehind() {
+    return gl_FrontFacing == (handedness < 0.0);
+}
+
 vec3 shadeLit(vec3 color) {
     vec3 normal = normalize(worldNormal);
-    if (!gl_FrontFacing) normal = -normal;
+    if (seenFromBehind()) normal = -normal;
     float sunlight = max(dot(normal, normalize(sunDirection)), 0.0);
     vec3 skylight = mix(groundColor, skyColor, normal.y * 0.5 + 0.5) * ambient;
     return color * (skylight + sunColor * sunlight + lampLight(normal));

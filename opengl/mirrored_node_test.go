@@ -14,7 +14,6 @@ import (
 // a mirrored triangle's front is now its back to OpenGL: lit from the other side, the sunlit
 // floor comes out dark. A floor mirrored left for right is the same floor and must look the same.
 func TestAFloorMirroredLeftForRightIsLitAsItWas(test *testing.T) {
-	test.Skip("hunter: the fragment shader turns the normal of every triangle seen from its back, and a mirrored node's front faces are its back to OpenGL, so a mirrored mesh is lit inside out (severity 2, pre-existing)")
 	openTestContext(test, lightTestSide, lightTestSide)
 	renderer, err := NewSceneRenderer(overlay.Fonts{})
 	if err != nil {
