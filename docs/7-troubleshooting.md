@@ -196,8 +196,9 @@ The visor prints these after `cannot load scene:`, and exits with code 2.
 - **`loaders.nodes-too-deep`:** the file's nodes are nested more than 1,024 levels deep, each
   the child of the one before. A skeleton is a few dozen joints deep; a deeper tree is a broken
   export, or a file made to take the program's memory. Export it again with fewer levels.
-- **`loaders.file-too-large`:** a file is over 2 GiB, more than the loader reads whole. No real
-  scene is that big; check that the path names the file you meant.
+- **`loaders.file-too-large`:** a file, or the content given to `ReadScene`, is over 2 GiB, more
+  than the loader reads whole. No real scene is that big; check that the path names the file you
+  meant, or that the reader ends.
 - **`loaders.invalid-gltf`:** the file is not glTF 2.0, or breaks one of its rules (a chunk cut
   short, an index past the vertices, a node in a loop); the message says which. Export it again,
   as a binary `.glb`. The rules are listed in [glTF extras](4-guides/4-gltf-extras.md).

@@ -39,6 +39,34 @@ func readWholeFile(path, what string) ([]byte, error) {
 	return content, nil
 }
 
+// readAllOf reads a reader's whole content, named by what in errors, up to largestFileBytes, as
+// readWholeFile does a file's. A reader that knows its length (bytes.Reader, strings.Reader,
+// bytes.Buffer: a scene the program embeds) is read at that length, in one piece: io.ReadAll
+// doubled its list as it went, and read a 15 MB scene into 36 MB and half again the time. A
+// reader that does not is read until it ends or passes the largest, so one that never ends is
+// refused instead of taking the machine's memory.
+func readAllOf(reader io.Reader, what string) ([]byte, error) {
+	if sized, known := reader.(interface{ Len() int }); known {
+		length := sized.Len()
+		if length > largestFileBytes {
+			return nil, failure.Wrap(FileTooLarge, what+" ("+strconv.Itoa(length)+" bytes)", nil)
+		}
+		content := make([]byte, length)
+		if _, err := io.ReadFull(reader, content); err != nil {
+			return nil, failure.Wrap(FileNotRead, what, err)
+		}
+		return content, nil
+	}
+	content, err := io.ReadAll(io.LimitReader(reader, largestFileBytes+1))
+	if err != nil {
+		return nil, failure.Wrap(FileNotRead, what, err)
+	}
+	if len(content) > largestFileBytes {
+		return nil, failure.Wrap(FileTooLarge, what+" (more than "+strconv.Itoa(largestFileBytes)+" bytes)", nil)
+	}
+	return content, nil
+}
+
 // checkRegularFile refuses what a stat of a file named what found, unless it is a regular file
 // the loader may read.
 func checkRegularFile(information os.FileInfo, err error, what string) error {

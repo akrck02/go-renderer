@@ -177,9 +177,9 @@ func LoadScene(path string) (*scene.Scene, error) {
 // programs with no file system (a web page) or that carry their scene inside them. Its buffers
 // and pictures must be in the file, or in data URIs.
 func ReadScene(reader io.Reader) (*scene.Scene, error) {
-	content, err := io.ReadAll(reader)
+	content, err := readAllOf(reader, "the .glb's content")
 	if err != nil {
-		return nil, failure.Wrap(FileNotRead, "the .glb's content", err)
+		return nil, err
 	}
 	if !isGLBContainer(content) {
 		return nil, failure.Wrap(InvalidGLTF, "not a .glb file", nil)
