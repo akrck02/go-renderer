@@ -15,7 +15,6 @@ import (
 // method alive proves only the method. Each exported method of Clock is called by the module's
 // code.
 func TestEveryMethodOfTheLoopsClockIsCalledByTheModulesCode(test *testing.T) {
-	test.Skip("hunter: Clock.StepOnce (deprecated) and Clock.BorrowStep are called only by their tests (round 202)")
 	called := map[string]bool{}
 	files := token.NewFileSet()
 	for _, path := range moduleSources(test) {

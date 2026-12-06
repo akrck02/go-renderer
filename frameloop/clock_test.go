@@ -17,19 +17,6 @@ func countingApplication(updates *int) *window.Application {
 	}}
 }
 
-func TestStepOnceRunsExactlyOneStep(test *testing.T) {
-	updates := 0
-	app := countingApplication(&updates)
-	clock := NewClock(0)
-	clock.previous = time.Now().Add(-time.Second) // a long sleep must not be caught up
-	if err := clock.StepOnce(app); err != nil {
-		test.Fatal(err)
-	}
-	if updates != 1 || clock.Steps() != 1 {
-		test.Fatalf("updates %d, steps %d, want 1 and 1", updates, clock.Steps())
-	}
-}
-
 func TestAdvanceCatchesUpAtMostAQuarterOfASecond(test *testing.T) {
 	updates := 0
 	app := countingApplication(&updates)

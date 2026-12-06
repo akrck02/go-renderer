@@ -70,17 +70,6 @@ func (clock *Clock) Advance(app *window.Application) error {
 	return nil
 }
 
-// StepOnce runs exactly one update step and restarts the clock from now, forgetting the time
-// that passed.
-//
-// Deprecated: the loops step by StepFrame, whose pace follows the clock; one step a frame made a
-// program's pace follow the frame rate instead.
-func (clock *Clock) StepOnce(app *window.Application) error {
-	clock.previous, clock.accumulated = time.Now(), 0
-	clock.steps++
-	return RunUpdateStep(app, clock.step)
-}
-
 // stepper is a clock a loop steps a program with: a Clock, or a test's that keeps time without
 // waiting for it.
 type stepper interface {
@@ -168,16 +157,11 @@ func animating(state *input.State) bool {
 // draws on demand and asked for none. Advance then counts the time until it as waited, not owed.
 func (clock *Clock) NextFrameAnswersInput(answersInput bool) { clock.waitedForInput = answersInput }
 
-// BorrowStep runs one update step now, taken from the time of the next one: for a frame that has
-// to be laid out again (the window changed size) before a step is due. It borrows one step at a
-// time: while a borrowed step is still owed it does nothing, so a window resized faster than the
-// steps come never runs the world ahead of the time that passed.
-func (clock *Clock) BorrowStep(app *window.Application) error {
-	return clock.BorrowStepOwingAtMost(app, 0)
-}
-
 // BorrowStepOwingAtMost runs one update step now, taken from the time of the next ones, unless more
-// than mostOwedSeconds of borrowed steps is owed already: then it does nothing. A debt forgiven
+// than mostOwedSeconds of borrowed steps is owed already: then it does nothing. It is for a frame
+// that has to be laid out again (the window changed size) before a step is due; with 0 it borrows
+// one step at a time, so a window resized faster than the steps come never runs the world ahead
+// of the time that passed. A debt forgiven
 // after a drag (ForgiveDebtLongerThanAStep) still counts as owed here, unless mostOwedSeconds is
 // 0, a frame on demand's one step. Advance runs no step until what is owed is paid back, so the
 // program is never further ahead of its clock than mostOwedSeconds and one step, however many

@@ -8,7 +8,7 @@ import (
 func TestABorrowedStepIsCountedAmongTheSteps(test *testing.T) {
 	updates := 0
 	clock := NewClock(0)
-	if err := clock.BorrowStep(countingApplication(&updates)); err != nil {
+	if err := clock.BorrowStepOwingAtMost(countingApplication(&updates), 0); err != nil {
 		test.Fatal(err)
 	}
 	if updates != 1 || clock.Steps() != 1 {
@@ -21,7 +21,7 @@ func TestABorrowedStepIsTakenFromTheNextOnesTime(test *testing.T) {
 	app := countingApplication(&updates)
 	clock := NewClock(0.1)
 	clock.previous = time.Now()
-	if err := clock.BorrowStep(app); err != nil {
+	if err := clock.BorrowStepOwingAtMost(app, 0); err != nil {
 		test.Fatal(err)
 	}
 	clock.previous = time.Now().Add(-150 * time.Millisecond) // one and a half steps later
@@ -61,7 +61,7 @@ func TestResizingFasterThanTheStepsDoesNotRunAheadOfTime(test *testing.T) {
 			test.Fatal(err)
 		}
 		if clock.Steps() == before { // what the window loop does for a frame at a new size
-			if err := clock.BorrowStep(app); err != nil {
+			if err := clock.BorrowStepOwingAtMost(app, 0); err != nil {
 				test.Fatal(err)
 			}
 		}
