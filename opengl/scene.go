@@ -220,6 +220,7 @@ func (renderer *SceneRenderer) drawArea(world *scene.Scene, camera camera.Lens, 
 	renderer.measurePass("scene", func() { renderer.executeDrawCommands(frame.Opaque, frame.View) })
 	if !over {
 		renderer.measurePass("sky", func() { renderer.sky.draw(world.Environment, frame.Light, camera, frame.Matrices, seconds) })
+		renderer.sky.keepImagesShownBy(world)
 	}
 	renderer.measurePass("transparent", func() { renderer.executeDrawCommands(frame.Transparent, frame.View) })
 	renderer.matrices = frame.Matrices

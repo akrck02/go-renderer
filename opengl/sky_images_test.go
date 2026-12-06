@@ -2,6 +2,7 @@ package opengl
 
 import (
 	"image"
+	"runtime"
 	"testing"
 
 	"github.com/go-gl/gl/v4.1-core/gl"
@@ -58,5 +59,29 @@ func TestASkyImageReplacedIsDeletedFromTheGPU(test *testing.T) {
 	}
 	if !gl.IsTexture(dayTexture) || !gl.IsTexture(nightTexture) {
 		test.Error("the textures of the images still drawn were deleted")
+	}
+}
+
+// A scene the program let go of stops keeping its sky image: once it is collected, the next draw
+// of another scene deletes the image's texture, so a program that opens and closes views, each
+// under its own sky, does not fill the GPU with skies nobody shows.
+func TestTheSkyImageOfASceneLetGoOfIsDeletedFromTheGPU(test *testing.T) {
+	renderer := newTextureTestRenderer(test)
+	_, lens := twoTintedQuads()
+	kept, _ := skyWorld()
+	closed, closedImage := skyWorld()
+	renderer.DrawIn(closed, lens, Area{Width: texturedWidth, Height: texturedHeight}, 0)
+	texture, found := skyTexture(renderer, closedImage)
+	if !found {
+		test.Fatal("the closed view's sky image was not uploaded")
+	}
+	closed = nil
+	runtime.GC()
+	renderer.DrawIn(kept, lens, Area{Width: texturedWidth, Height: texturedHeight}, 0)
+	if _, found := skyTexture(renderer, closedImage); found {
+		test.Error("the sky image of a scene let go of still names its texture")
+	}
+	if keptTexture, _ := skyTexture(renderer, kept.Environment.EffectiveSky().DayImage); gl.IsTexture(texture) && texture != keptTexture {
+		test.Error("the texture of a scene let go of is still on the GPU")
 	}
 }

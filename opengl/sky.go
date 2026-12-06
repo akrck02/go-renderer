@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/draw"
 	"slices"
+	"weak"
 
 	"github.com/go-gl/gl/v4.1-core/gl"
 
@@ -22,9 +23,18 @@ type skyRenderer struct {
 	constellations       *constellationBuffers
 	placeholders         placeholderTextures
 	owner                contextOwner // the renderer whose context the sky images are uploaded in
-	// drawn are the day and night images the last frame drew, whose textures are deleted once
-	// a frame draws neither
-	drawn [2]*scene.SkyImage
+	// uses are the day and night images each scene's last draw showed: an image's texture is
+	// deleted once no scene still alive shows it. unused is the list of images a draw stopped
+	// showing, reused.
+	uses   []skyUse
+	unused []*scene.SkyImage
+}
+
+// skyUse is the day and night images a scene's last draw showed. The scene is held weakly: a scene
+// the program let go of stops keeping its images.
+type skyUse struct {
+	world  weak.Pointer[scene.Scene]
+	images [2]*scene.SkyImage
 }
 
 // placeholderTextures fill the image units of the sky when there is no image: some drivers check
@@ -95,7 +105,6 @@ func (renderer *skyRenderer) drawDome(environment scene.Environment, light scene
 	renderer.placeholders.bind(dayPanoramaUnit, nightPanoramaUnit, dayCubeUnit, nightCubeUnit)
 	renderer.bindSkyImage(program, sky.DayImage, "dayImageKind", "dayPanorama", "dayCube", dayPanoramaUnit, dayCubeUnit)
 	renderer.bindSkyImage(program, sky.NightImage, "nightImageKind", "nightPanorama", "nightCube", nightPanoramaUnit, nightCubeUnit)
-	renderer.deleteReplaced([2]*scene.SkyImage{sky.DayImage, sky.NightImage})
 	gl.BindVertexArray(renderer.emptyArray)
 	gl.DrawArrays(gl.TRIANGLES, 0, 3)
 }
@@ -204,17 +213,57 @@ func uploadSkyImage(owner contextOwner, skyImage *scene.SkyImage) uint32 {
 	return texture
 }
 
-// deleteReplaced deletes, in this renderer's context, the textures of the images the last frame
-// drew and this one does not: a sky image is kept by the scene, not by the renderer, so a texture
-// left with a replaced image would stay on the GPU for as long as the renderer lives. The image
-// forgets it too, so drawn again it is uploaded again.
-func (renderer *skyRenderer) deleteReplaced(drawn [2]*scene.SkyImage) {
-	for _, previous := range renderer.drawn {
-		if previous != nil && previous != drawn[0] && previous != drawn[1] {
-			forgetSkyImage(renderer.owner, previous)
+// keepImagesShownBy records the sky images the scene was just drawn with, and deletes, in this
+// renderer's context, the textures of the images no scene shows any more: those its last draw
+// showed and this one does not, and those of scenes the program let go of. A sky image is kept
+// by the scene, not by the renderer, so a texture left with a replaced image would stay on the GPU
+// for as long as the renderer lives. Counting per scene keeps the images of several scenes drawn
+// into one frame (DrawIn), each with its own sky, where keeping only the last draw's deleted
+// and uploaded them all again in every frame. The image forgets its texture too, so drawn again
+// it is uploaded again.
+func (renderer *skyRenderer) keepImagesShownBy(world *scene.Scene) {
+	sky := world.Environment.EffectiveSky()
+	shown := [2]*scene.SkyImage{sky.DayImage, sky.NightImage}
+	renderer.unused = renderer.unused[:0]
+	renderer.forgetCollectedScenes()
+	key := weak.Make(world)
+	index := slices.IndexFunc(renderer.uses, func(use skyUse) bool { return use.world == key })
+	if index < 0 {
+		renderer.uses = append(renderer.uses, skyUse{world: key, images: shown})
+	} else {
+		renderer.unused = append(renderer.unused, renderer.uses[index].images[:]...)
+		renderer.uses[index].images = shown
+	}
+	for _, image := range renderer.unused {
+		if image != nil && !renderer.shown(image) {
+			forgetSkyImage(renderer.owner, image)
 		}
 	}
-	renderer.drawn = drawn
+}
+
+// forgetCollectedScenes drops the uses of scenes the program let go of, adding their images to
+// the unused ones.
+func (renderer *skyRenderer) forgetCollectedScenes() {
+	kept := renderer.uses[:0]
+	for _, use := range renderer.uses {
+		if use.world.Value() == nil {
+			renderer.unused = append(renderer.unused, use.images[:]...)
+			continue
+		}
+		kept = append(kept, use)
+	}
+	clear(renderer.uses[len(kept):]) // the dropped uses' images may be collected
+	renderer.uses = kept
+}
+
+// shown tells whether a scene's last draw showed the image.
+func (renderer *skyRenderer) shown(image *scene.SkyImage) bool {
+	for _, use := range renderer.uses {
+		if use.images[0] == image || use.images[1] == image {
+			return true
+		}
+	}
+	return false
 }
 
 // forgetSkyImage deletes the image's texture in the owner's context and drops it from the image.

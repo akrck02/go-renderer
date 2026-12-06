@@ -25,7 +25,6 @@ func skyWorld() (*scene.Scene, *scene.SkyImage) {
 // each under its own sky image, keeps both images' textures from frame to frame: drawing one scene
 // does not delete the other's sky, to upload it again in the next frame.
 func TestTwoScenesInOneFrameKeepTheirSkyImagesUploaded(test *testing.T) {
-	test.Skip("hunter: one renderer drawing two scenes with different sky images (DrawIn) deletes and uploads both images again in every frame, each scene's draw taking the other's sky for a replaced one (severity 2, regression b5120cb)")
 	const frames = 5
 	renderer := newTextureTestRenderer(test)
 	_, lens := twoTintedQuads()
