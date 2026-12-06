@@ -29,7 +29,7 @@ func newMeshesOnGPU() meshesOnGPU {
 }
 
 // wholeForest is all of a node's instances merged into one mesh, made again only when the
-// instances change. sceneplan's batches hold only the visible cells, at their level of detail, so
+// instances or their mesh change. sceneplan's batches hold only the visible cells, at their level of detail, so
 // they change as the camera turns, and merging and baking a forest of 30 000 vertices again took
 // a quarter of a second on a New 3DS XL. The whole node at its finest level is a few thousand
 // triangles more for the GPU, which has room for them.
@@ -39,15 +39,15 @@ func (meshes *meshesOnGPU) wholeForest(node *scene.Node) *scene.Mesh {
 	if forest != nil {
 		forest.lastDrawn = meshes.frames
 	}
-	version := instances.TakeChanges()
-	if forest != nil && forest.source == node.Mesh && forest.version == version {
+	source := forestSourceOf(node)
+	if forest != nil && forest.source == source {
 		return forest.merged
 	}
 	if forest == nil {
 		forest = &mergedForest{merged: &scene.Mesh{Name: node.Mesh.Name + " (all instances)"}, lastDrawn: meshes.frames}
 		meshes.forests[instances] = forest
 	}
-	forest.source, forest.version = node.Mesh, version
+	forest.source = source
 	sceneplan.MergeInstances(forest.merged, node.Mesh, sceneplan.PackInstances(instances), len(instances.Transforms))
 	forest.merged.Dirty = true // bake and upload it again
 	return forest.merged
@@ -55,8 +55,7 @@ func (meshes *meshesOnGPU) wholeForest(node *scene.Node) *scene.Mesh {
 
 // mergedForest is a node's instances as one mesh.
 type mergedForest struct {
-	source    *scene.Mesh // the instanced mesh it was made from
-	version   uint64      // the instances' version it was merged at (TakeChanges)
+	source    forestSource // what it was merged from
 	merged    *scene.Mesh
 	lastDrawn int
 }
