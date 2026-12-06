@@ -7,7 +7,7 @@ import "github.com/akrck02/go-renderer/failure"
 var FontNotRead = failure.Define("overlay.font-not-read", "a font could not be read")
 
 // FontMissing is returned by NewPainter and NewMeasurer built with the ownfonts tag, which builds
-// in no font, when Fonts gives no Regular to draw text with.
+// in no text font, when Fonts gives no Regular to draw text with.
 var FontMissing = failure.Define("overlay.font-missing", "built with the ownfonts tag, the overlay needs Fonts.Regular")
 
 // colourFontInvalid is a system's colour emoji font that cannot be read; the painter then draws

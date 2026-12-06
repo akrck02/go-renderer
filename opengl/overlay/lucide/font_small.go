@@ -1,4 +1,4 @@
-//go:build smallfonts && !ownfonts
+//go:build smallfonts && !ownicons
 
 package lucide
 

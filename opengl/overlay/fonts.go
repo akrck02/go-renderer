@@ -31,7 +31,7 @@ const (
 // Fonts are what a Painter or a Measurer draws text with: the TrueType or OpenType fonts, one per
 // weight, and where the system's fonts are, for the characters they lack. The zero value is the
 // default: the Go fonts and the system's usual folders. Built with the ownfonts tag, which embeds
-// no font, Regular must be given, and each other weight left empty is drawn with it.
+// no text font, Regular must be given, and each other weight left empty is drawn with it.
 type Fonts struct {
 	// Regular, Medium, Bold and Mono are a font file's bytes each; an empty one keeps the Go font
 	// of that weight. A Bold that is the Regular's own file (a variable font, which holds every
@@ -39,7 +39,7 @@ type Fonts struct {
 	// (scene.Label.Display); an empty one writes them in the labels' own font (Medium).
 	Regular, Medium, Bold, Mono, Display []byte
 	// Icons is an icon font with Lucide's characters (lucide.ttf, or a part of it); an empty one
-	// keeps the built-in Lucide.
+	// keeps the built-in Lucide, or, built with the ownicons tag, draws no icons.
 	Icons []byte
 	// Folders are where the system's fonts and colour emoji are looked for, for characters the
 	// fonts lack. nil is DefaultFontFolders(); an empty, non-nil list looks nowhere, and such
@@ -129,7 +129,7 @@ func loadFonts(chosen Fonts) (*fonts, error) {
 		system: system, emoji: emoji, boldMadeUp: bytes.Equal(bold, regular)}
 	for name, data := range sources {
 		if data == nil {
-			continue // no icon font: built with the ownfonts tag, and none given
+			continue // no icon font: built with the ownicons tag, and none given
 		}
 		parsed, err := opentype.Parse(data)
 		if err != nil {

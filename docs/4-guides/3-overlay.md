@@ -129,14 +129,18 @@ either way. `opengl/overlay/smallfonts/cut.go` cuts them again (with fontTools' 
 after the fonts or `SmallIcons` change. The sample island in a page goes from 2.37 MB compressed
 to 1.72 MB.
 
-**A program's own fonts.** A program that always brings its fonts (an Android app drawing with
-the phone's Roboto) need not carry the Go fonts and Lucide at all: built with the `ownfonts` tag,
-the overlay embeds no font. `Fonts.Regular` must then be given, or `NewPainter` and `NewMeasurer`
-return `overlay.font-missing`; each other weight left empty is drawn with the Regular, a bold as a
-made-up one. Icons come only from `Fonts.Icons`, Lucide's own font or a part of it
-(`lucide-small.ttf` is 20 KB); with none given, an icon draws nothing and one warning says why.
-`Fonts.Icons` replaces the built-in Lucide in any build. Go UI's Android library, stripped, goes
-from 6.41 MB to 4.87 MB (2.60 MB to 1.89 MB compressed).
+**A program's own fonts.** A program that always brings its text fonts (an Android app drawing
+with the phone's Roboto) need not carry the Go fonts: built with the `ownfonts` tag, the overlay
+embeds none. `Fonts.Regular` must then be given, or `NewPainter` and `NewMeasurer` return
+`overlay.font-missing`; each other weight left empty is drawn with the Regular, a bold as a
+made-up one. Lucide stays, so icons draw as before, with nothing more to give. A program that
+brings its own icon font too, or draws no icons, adds the `ownicons` tag, which leaves Lucide
+out: icons then come only from `Fonts.Icons`, Lucide's own font or a part of it
+(`lucide-small.ttf` is 20 KB), and with none given an icon draws nothing and one warning says
+why. `Fonts.Icons` replaces the built-in Lucide in any build. The tags go together with
+`smallfonts` too: `ownfonts` with `smallfonts` keeps only `SmallIcons`. Go UI's Android library,
+stripped, is 6.41 MB (2.60 MB compressed); 5.77 MB (2.31 MB) with `ownfonts`, and 4.87 MB
+(1.89 MB) with both tags.
 
 **Other scripts.** The Go fonts (or a program's own) have Latin, Greek and Cyrillic.
 A character they lack (Chinese, Arabic, Devanagari, a symbol) is drawn with one of the system's
@@ -196,7 +200,7 @@ npm package into `opengl/overlay/lucide`: the font `lucide.ttf`, its licence and
 from names to characters. `opengl/overlay/lucide/generate.go` explains how to update them. An
 unknown icon name draws nothing and is reported once in the log; so does one outside
 `lucide.SmallIcons` in a program built with the `smallfonts` tag (see *Smaller fonts* above),
-and every icon, once, in a program built with the `ownfonts` tag that gives no `Fonts.Icons`.
+and every icon, once, in a program built with the `ownicons` tag that gives no `Fonts.Icons`.
 
 ## Free drawing: `Overlay.Drawing`
 

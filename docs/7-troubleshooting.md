@@ -237,7 +237,7 @@ first, give a `.ttf` or `.otf`.
 
 ### `overlay.font-missing`
 
-The program was built with the `ownfonts` tag, which builds in no font, and gave no
+The program was built with the `ownfonts` tag, which builds in no text font, and gave no
 `overlay.Fonts.Regular` to draw text with. Give one (the system's, through `SystemFonts`, or a
 file of the program's), or build without the tag.
 

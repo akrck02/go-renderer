@@ -511,7 +511,7 @@ func (painter *Painter) iconCharacter(name string) rune {
 		return character
 	}
 	if found {
-		painter.reportOnce(noIconFont, "overlay: no icon font: built with the ownfonts tag, icons come only from Fonts.Icons")
+		painter.reportOnce(noIconFont, "overlay: no icon font: built with the ownicons tag, icons come only from Fonts.Icons")
 		return 0
 	}
 	painter.reportOnce(name, "overlay: no icon named "+quote(name)+" (see https://lucide.dev/icons)")

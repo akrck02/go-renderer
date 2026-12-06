@@ -30,8 +30,11 @@ jobs:
         run: xvfb-run -a go test ./...
       - name: Test the overlay built with its small fonts
         run: go vet -tags smallfonts ./opengl/overlay/... && go test -tags smallfonts -count=1 -run Small ./opengl/overlay/...
-      - name: Test the overlay built with no fonts of its own
-        run: go vet -tags ownfonts ./opengl/overlay/... && go test -tags ownfonts -count=1 -run OwnFontsBuild ./opengl/overlay/...
+      - name: Test the overlay built with no text fonts or no icons of its own
+        run: |
+          for tags in ownfonts ownicons "ownfonts ownicons" "ownfonts smallfonts"; do
+            go vet -tags "$tags" ./opengl/overlay/... && go test -tags "$tags" -count=1 -run 'OwnFontsBuild|OwnIconsBuild' ./opengl/overlay/... || exit 1
+          done
   tutorial:
     # The tutorial's lessons, Get started's first scene, every bonus and the guides' whole
     # programs, put together from the pages and built as a newcomer builds them.
