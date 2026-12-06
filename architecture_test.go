@@ -130,7 +130,7 @@ func TestNoBackendOrPlatformImportsAnother(test *testing.T) {
 
 // sharedForNow are packages inside a backend that the others may import until they have a home of
 // their own: opengl/overlay lays out the overlay with no OpenGL, for gles, metal, the 3DS and
-// Android alike. Where it goes is the author's call (plans/structure-c.md, move 7).
+// Android alike. Where it goes is the author's call.
 var sharedForNow = map[string]bool{"opengl/overlay": true, "opengl/overlay/lucide": true}
 
 // isInternal tells whether a package sits in an internal folder, the module's own or a package's

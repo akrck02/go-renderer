@@ -12,7 +12,7 @@ import (
 	"github.com/akrck02/go-renderer/scene"
 )
 
-// The tests of the device-limits plan (plans/device-limits/final.md) that need no Limits yet.
+// The tests of the device limits that need no Limits yet.
 
 // elementRecorder keeps every index buffer sent and the index type of every indexed draw.
 type elementRecorder struct {

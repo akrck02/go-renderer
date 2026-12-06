@@ -12,8 +12,8 @@ import (
 	"github.com/akrck02/go-renderer/scene"
 )
 
-// The device-limits plan's step 4 (plans/device-limits/final.md): what a renderer uploads is
-// fitted to the Limits its device answered when the renderer was made.
+// What a renderer uploads is fitted to the Limits its device answered when the renderer was
+// made.
 
 // smallDevice is an OpenGL ES 2 GPU without OES_element_index_uint and with small textures.
 var smallDevice = Limits{LargestTextureSide: 64, ReadsLargeIndices: false}

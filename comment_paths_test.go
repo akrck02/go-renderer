@@ -24,7 +24,6 @@ var handWritten = map[string]bool{"metal": true, "software": true, "vulkan": tru
 // reader at a dead end. Paths in another module (github.com/...) are not the repository's. The
 // author's hand-written backends are left to the author.
 func TestEveryFileACommentNamesIsInTheRepository(test *testing.T) {
-	test.Skip("hunter: architecture_test.go and three gles tests name structure-c.md and final.md of a plans folder the repository does not hold (severity 1, pre-existing)")
 	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err

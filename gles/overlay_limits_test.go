@@ -8,8 +8,7 @@ import (
 	"github.com/akrck02/go-renderer/opengl/overlay"
 )
 
-// The device-limits plan's step 6 (plans/device-limits/final.md): the overlay keeps what it
-// draws into within the device's largest texture.
+// The overlay keeps what it draws into within the device's largest texture.
 
 // black is the background the frames are drawn on.
 var black = draw2d.MustHex("#000000")
