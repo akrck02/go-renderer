@@ -20,7 +20,7 @@ can use them.
   * `moon {direction, size (degrees), color, phase (0 new, 0.5 full), light}` or `false`
   * `clouds {coverage, color, speed, scale}`
   * `constellations [{name, stars: [[x, y, z], ...] as seen at midnight, lines: [[first, second], ...], color}]`
-  * `dayImage`, `nightImage`: `"panorama.png"` or `{faces: [+X, -X, +Y, -Y, +Z, -Z]}`, paths relative to the glTF file (PNG or JPEG); the night image turns with the stars
+  * `dayImage`, `nightImage`: `"panorama.png"` or `{faces: [+X, -X, +Y, -Y, +Z, -Z]}`, paths relative to the glTF file (PNG or JPEG), as a texture's are: a scene read from bytes (`ReadScene`) has no folder, so it can name none; the night image turns with the stars
 * `water.variation`: a surface that rises and falls with one harmonic that differs from place to place (tides): `{minimum: [x, z], maximum: [x, z], columns, rows, inPhase: accessor, inQuadrature: accessor, angle}`; the offset at a point is `inPhase·cos(angle) + inQuadrature·sin(angle)`. A simulation moves the angle (`Water.Variation.Angle`); walking uses `Water.LevelAt(x, z)`
 * scene `extras.environment` also: `snow {level, blend, color}` (lit surfaces facing up above `level` turn white, fading in over `blend`), `foliageTint [r, g, b, amount]` (the colour foliage materials take, a season's)
 * material `extras.kind`: `lit` | `unlit` | `water` | `waterfall` | `glow` (lit by day, shining with its own colour in the dark); `extras.foliage: true` takes the environment's `foliageTint`; `extras.depthBias`: share of its distance the surface is pulled towards the camera, so rivers and roads lying on the terrain stay visible over its simpler far versions; `extras.sway`: how much the wind bends it (plants modelled with height 1 and the base at the origin)

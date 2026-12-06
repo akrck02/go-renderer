@@ -13,7 +13,6 @@ import (
 // and so opens it in whatever folder the program runs in: a scene that came over the network
 // reads the program's own files. Both pictures beside a file are refused alike.
 func TestASkyImageBesideAFileReadFromAReaderIsRefusedAsATexturesIs(test *testing.T) {
-	test.Skip("hunter: a sky image read through ReadScene opens a file in the program's working folder (round 207)")
 	folder := test.TempDir()
 	writeTestPanorama(test, filepath.Join(folder, "night.png"))
 	test.Chdir(folder)
