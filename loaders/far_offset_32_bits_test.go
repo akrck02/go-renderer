@@ -37,7 +37,6 @@ func farOffsetScene(test *testing.T) []byte {
 // below a 32-bit int's least and wrapped to a large number, the check passed, and reading the
 // element panicked (slice bounds out of range [2147483647:4]).
 func TestAnAccessorFarPastItsViewIsRefusedOn32Bits(test *testing.T) {
-	test.Skip("hunter: on a 32-bit int, findAccessor's room (len(data) - byteOffset - element size) wraps past the least int to a large number for a byteOffset near 2^31, the bounds check passes, and ReadScene panics on a 100-byte file instead of returning invalid-gltf (severity 3, regression 59387b9)")
 	_, err := ReadScene(bytes.NewReader(farOffsetScene(test)))
 	if !failure.Is(err, InvalidGLTF) {
 		test.Errorf("an accessor past its view gave %v, want %v", err, InvalidGLTF)

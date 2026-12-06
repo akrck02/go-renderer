@@ -3,6 +3,7 @@
 package loaders
 
 import (
+	"cmp"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -314,16 +315,26 @@ func (file *gltfFile) findAccessor(accessorNumber int) (accessorBytes, error) {
 		return accessorBytes{}, err
 	}
 	found.data = data
-	found.stride = file.document.BufferViews[*accessor.BufferView].ByteStride
-	if found.stride == 0 {
-		found.stride = found.valueSize * found.components
+	element := found.valueSize * found.components
+	found.stride = cmp.Or(file.document.BufferViews[*accessor.BufferView].ByteStride, element)
+	if found.stride < element { // glTF's ACCESSOR_SMALL_BYTESTRIDE: elements would overlap
+		return accessorBytes{}, failure.Wrap(InvalidGLTF, fmt.Sprintf("%s: a stride of %d is shorter than its elements of %d bytes", name, found.stride, element), nil)
 	}
-	// the room left after the first element, counted so that no product can overflow
-	room := len(data) - found.start - found.components*found.valueSize
-	if accessor.Count > 0 && (found.start < 0 || found.stride < 0 || room < 0 || accessor.Count-1 > room/found.stride) {
+	if accessor.Count > 0 && !fitsAfter(len(data), found.start, element, found.stride, accessor.Count) {
 		return accessorBytes{}, failure.Wrap(InvalidGLTF, name+" runs past its buffer view", nil)
 	}
 	return found, nil
+}
+
+// fitsAfter tells whether count elements of a size, a stride apart, fit in length bytes from an
+// offset. It compares before it subtracts and divides rather than multiplies, so no step can
+// overflow an int of 32 bits (the 3DS's), whatever numbers a file gives.
+func fitsAfter(length, offset, size, stride, count int) bool {
+	if offset < 0 || offset > length || length-offset < size {
+		return false
+	}
+	room := length - offset - size // after the first element
+	return count-1 <= room/stride
 }
 
 // decodeAccessor returns an accessor's values as floats and the number of components per element.
