@@ -2,6 +2,7 @@ package svg
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -45,4 +46,19 @@ func TestElementsNestedTooDeepAreRefused(test *testing.T) {
 	if _, err := Read(nested(largestNesting - 2)); err != nil {
 		test.Errorf("%d groups in the root were refused: %v", largestNesting-2, err)
 	}
+}
+
+// usedPath is an SVG whose one path of points lines is used uses times.
+func usedPath(points, uses int) string {
+	var text strings.Builder
+	text.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><defs><path id="long" d="M0 0`)
+	for index := range points {
+		fmt.Fprintf(&text, " L%d %d", index%10, index%7)
+	}
+	text.WriteString(`"/></defs>`)
+	for range uses {
+		text.WriteString(`<use href="#long"/>`)
+	}
+	text.WriteString(`</svg>`)
+	return text.String()
 }

@@ -1,3 +1,7 @@
+// A web page cannot start a child process, so these tests run everywhere but WebAssembly.
+
+//go:build !js
+
 package svg
 
 import (
@@ -38,21 +42,6 @@ func TestSVGChild(test *testing.T) {
 		drawing.Picture(32, 32)
 	}
 	fmt.Printf("read: %v\n", err)
-}
-
-// usedPath is an SVG whose one path of points lines is used uses times.
-func usedPath(points, uses int) string {
-	var text strings.Builder
-	text.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><defs><path id="long" d="M0 0`)
-	for index := range points {
-		fmt.Fprintf(&text, " L%d %d", index%10, index%7)
-	}
-	text.WriteString(`"/></defs>`)
-	for range uses {
-		text.WriteString(`<use href="#long"/>`)
-	}
-	text.WriteString(`</svg>`)
-	return text.String()
 }
 
 // A file of 420 KB, one path of 20,000 lines used 20,000 times, is refused or drawn within a
