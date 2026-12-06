@@ -353,6 +353,10 @@ func (painter *Painter) paintText(command *draw2d.Command, scale float32) {
 		painter.atlas.prebuild(painter.fonts, face, size)
 	}
 	first, pen, baseline := len(painter.quads), command.Area.X*scale, pixels(command.Baseline, scale)
+	reach := float32(size) * stretch * glyphReachInSizes
+	if float32(baseline)+reach < float32(painter.frame.top) || float32(baseline)-reach > float32(painter.frame.bottom) || pen > float32(painter.frame.right) {
+		return // a line above, below or right of the frame shows nothing
+	}
 	painter.paintLine(painter.runesOf(command.Text), face, size, pen, baseline, colourOf(command.Fill))
 	painter.stretchQuads(first, pen, float32(baseline), stretch)
 }
@@ -389,13 +393,24 @@ func (painter *Painter) stretchQuads(first int, x, y, stretch float32) {
 	}
 }
 
+// glyphReachInSizes is how far, in text sizes, a glyph may reach from its pen on the baseline: no
+// letter of the faces drawn rises, falls or leans out further. Text further than this outside the
+// frame shows nothing.
+const glyphReachInSizes = 2
+
 // paintLine draws a line of text from pen on the baseline: its glyphs in colour, its emoji in their
-// own colours, faded as the text is.
+// own colours, faded as the text is. It stops where the line leaves the frame on the right: a line
+// far longer than the frame (a pasted file) would otherwise make a quad for every letter. Stretched
+// text only moves further right, so stopping before stretching is safe.
 func (painter *Painter) paintLine(text []rune, face faceName, size int, pen float32, baseline int, colour [4]float32) {
 	emojiColour := [4]float32{1, 1, 1, colour[3]}
 	previous := noLetter
 	var letterPen, letterAdvance float32 // where the last letter or emoji was drawn, for the marks over it
+	lastPen := float32(painter.frame.right) + float32(size)*glyphReachInSizes
 	for index := range text {
+		if pen > lastPen {
+			return
+		}
 		drawn := painter.fonts.characterAt(text, index, face, size, previous)
 		if !drawn.visible {
 			continue
