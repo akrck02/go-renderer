@@ -33,6 +33,9 @@ var (
 	// DeclaresTooMuch is a file whose accessors and instances would take more memory than its
 	// size allows: 64 bytes for each of its bytes, and at least 256 MiB.
 	DeclaresTooMuch = failure.Define("loaders.declares-too-much", "the file declares more than the loader makes for its size")
+	// ExtensionRequired is a file that requires an extension the loader does not read (Draco
+	// compression, for one): glTF says such a file must not be loaded. Its detail names it.
+	ExtensionRequired = failure.Define("loaders.extension-required", "the file requires an extension the loader does not read")
 )
 ```
 

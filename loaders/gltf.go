@@ -32,7 +32,12 @@ type gltfDocument struct {
 	Textures    []gltfTextureDefinition    `json:"textures"`
 	Images      []gltfImageDefinition      `json:"images"`
 	Samplers    []gltfSamplerDefinition    `json:"samplers"`
+	// ExtensionsRequired are the extensions a loader must read to load the file at all.
+	ExtensionsRequired []string `json:"extensionsRequired"`
 }
+
+// readExtensions are the extensions the loader reads, which a file may require.
+var readExtensions = map[string]bool{"KHR_mesh_quantization": true, "EXT_mesh_gpu_instancing": true}
 
 type gltfSceneDefinition struct {
 	Nodes  []int          `json:"nodes"`
@@ -145,7 +150,8 @@ type gltfFile struct {
 // trees with matrix or TRS; sparse accessors; material base colour, its texture (PNG or JPEG, in
 // the file or beside it; its sampler's wrapping along u, and nearest magnification as sharp),
 // doubleSided and alphaMode; EXT_mesh_gpu_instancing (TRANSLATION, ROTATION, SCALE and a custom
-// _COLOR). The extras the renderer reads (sky, water, ground, labels…), and what makes a file
+// _COLOR); KHR_mesh_quantization. A file that requires any other extension is refused with
+// ExtensionRequired. The extras the renderer reads (sky, water, ground, labels…), and what makes a file
 // invalid-gltf, are in docs/4-guides/4-gltf-extras.md.
 func LoadScene(path string) (*scene.Scene, error) {
 	file, err := readGLTFFile(path)
@@ -225,6 +231,11 @@ func (file *gltfFile) parseGLBContainer(content []byte) error {
 func readDocument(content []byte, document *gltfDocument) error {
 	if err := json.Unmarshal(content, document); err != nil {
 		return failure.Wrap(InvalidGLTF, "its JSON", err)
+	}
+	for _, extension := range document.ExtensionsRequired {
+		if !readExtensions[extension] { // glTF: "the loader must not load the asset"
+			return failure.Wrap(ExtensionRequired, extension, nil)
+		}
 	}
 	return nil
 }

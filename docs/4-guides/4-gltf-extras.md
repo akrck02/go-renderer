@@ -52,6 +52,12 @@ breaks its rules instead of drawing something half broken:
   indices and values lie inside their buffer views.
 * **Indices** are unsigned bytes, shorts or integers, one per element, and each names a vertex of
   its primitive.
+* **A water variation** has at least one column and one row, and one value per cell in each grid.
+  Two negative sides could multiply to the right count, so each side is checked on its own.
+
+A file that lists in `extensionsRequired` an extension the loader does not read (Draco compression,
+for one) is refused with `loaders.extension-required`, as glTF asks: its meshes could not be read.
+The two it reads are `KHR_mesh_quantization` and `EXT_mesh_gpu_instancing`.
 
 A file is also read with an eye on what it asks for, since a stranger may hand it in:
 
