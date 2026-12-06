@@ -120,6 +120,12 @@ Go reads flags only up to the first argument that is not one, so in `visor islan
 `-walk` is one more file. The words name what was left over; the visor exits with code 2. Put the
 flags first and name one scene: `go run ./cmd/visor -walk island.glb`.
 
+### `visor.invalid-flag: flag provided but not defined: -scene.glb`
+
+A file whose name starts with `-` is read as a flag. When the file is there, the visor says so
+under the error; put `--` before it, which ends the flags: `go run ./cmd/visor -- -scene.glb`
+(or name it `./-scene.glb`).
+
 ### `visor.invalid-flag: invalid value "0" for flag -width: viewer.not-positive: "0"`
 
 `-width`, `-height` and `-benchmark` count pixels or frames, so they take a whole number above

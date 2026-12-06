@@ -16,7 +16,8 @@ go run ./cmd/visor -benchmark 120 scene.glb       # CPU and GPU times per pass, 
 
 Flags go before the scene: Go reads them only up to the first argument that is not one, so
 `visor scene.glb -walk` is refused (`visor.extra-arguments`), as are two scenes, or a file beside
-`-sample`.
+`-sample`; only `-h` after the scene still lists the options. A scene whose name starts with `-`
+goes after `--`, which ends the flags: `visor -walk -- -scene.glb`.
 
 <table>
 <tr><th width="50%">Orbit (the default)</th><th width="50%">Walking (<code>-walk</code>, or <code>Tab</code>)</th></tr>
@@ -159,7 +160,7 @@ lifted while a map is shown.
 | `-sample S` | Open a built-in scene instead of a file: `island` (package `scene/sample`) or `night`, the island at night |
 | `-time S` | Draw every frame as if S seconds had passed: water and clouds stand still, so captures can be compared |
 
-`go run ./cmd/visor -h` lists the options and exits with 0. The visor exits with 2 when the scene
+`go run ./cmd/visor -h` (or `-h` after the scene) lists the options and exits with 0. The visor exits with 2 when the scene
 could not be opened (an unknown option, a width, height or benchmark of 0 or less, a width or height above 16,384, a `-look-at`
 that is not `x,z`, a number flag that is not finite (`NaN`, `Inf`), an unknown `-backend`, no file or sample named, an unknown sample, anything after the scene, a file that
 fails to load) and with 1 when the session itself, or its CPU profile, fails. Each failure but a

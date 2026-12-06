@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime/pprof"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -55,7 +56,7 @@ func run(arguments []string) int {
 	cpuProfile := flags.String("cpu-profile", "", "write a CPU profile of the session to this file (go tool pprof)")
 	sampleName := flags.String("sample", "", "open a built-in scene instead of a file: island or night")
 	err := flags.Parse(arguments)
-	if errors.Is(err, flag.ErrHelp) {
+	if errors.Is(err, flag.ErrHelp) || err == nil && asksForHelpAfterTheScene(flags.Args()) {
 		printUsage(flags)
 		return 0 // the flags were listed, as asked
 	}
@@ -64,6 +65,9 @@ func run(arguments []string) int {
 		// as viewer.not-positive is in the message but not in err's chain: the visor's own code
 		// says that a flag was refused, and the words say which and why.
 		fmt.Fprintln(os.Stderr, failure.Wrap(InvalidFlag, "", err))
+		if name, found := fileNamedLikeAFlag(flags, arguments); found {
+			fmt.Fprintf(os.Stderr, "%s is a file: to open it, put -- before it: visor -- %s\n", name, name)
+		}
 		printUsage(flags)
 		return usageFailed
 	}
@@ -105,6 +109,43 @@ func printUsage(flags *flag.FlagSet) {
 	flags.SetOutput(os.Stderr)
 	flags.PrintDefaults()
 	flags.SetOutput(io.Discard)
+}
+
+// helpFlags are the words with which Go's flag package lists the flags.
+var helpFlags = []string{"-h", "-help", "--h", "--help"}
+
+// asksForHelpAfterTheScene reports whether a help flag came after the scene, among the arguments
+// Parse left: a person who typed the scene and then asked how to go on wants the flags listed,
+// not refused as an extra argument. The first left over is the scene, which after "--" may be a
+// file named -h.
+func asksForHelpAfterTheScene(leftOver []string) bool {
+	if len(leftOver) < 2 {
+		return false
+	}
+	for _, argument := range leftOver[1:] {
+		if slices.Contains(helpFlags, argument) {
+			return true
+		}
+	}
+	return false
+}
+
+// fileNamedLikeAFlag finds, before any "--", an argument that names no flag but a file that is
+// there, such as -scene.glb: Go reads it as a flag, and only "--" before it opens it.
+func fileNamedLikeAFlag(flags *flag.FlagSet, arguments []string) (string, bool) {
+	for _, argument := range arguments {
+		if argument == "--" {
+			return "", false
+		}
+		name, _, _ := strings.Cut(strings.TrimLeft(argument, "-"), "=")
+		if !strings.HasPrefix(argument, "-") || flags.Lookup(name) != nil {
+			continue
+		}
+		if _, err := os.Stat(argument); err == nil {
+			return argument, true
+		}
+	}
+	return "", false
 }
 
 // openScene builds the named sample, or loads the file given as the one argument. Anything more
