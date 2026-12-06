@@ -40,13 +40,17 @@ func (canvas *Canvas) readLayout(finished func()) {
 	keyboard.Call("getLayoutMap").Call("then", read, refused)
 }
 
-// rememberLayout reads a layout map's places that write + or - without Shift by that character.
+// rememberLayout reads a layout map's places that write + or - without Shift by that character,
+// and forgets what an earlier layout said of the places that now write something else: after a
+// switch from Spanish to US, the key that wrote + writes ] again.
 func (canvas *Canvas) rememberLayout(layout js.Value) {
 	each := js.FuncOf(func(_ js.Value, arguments []js.Value) any {
 		character, code := arguments[0].String(), arguments[1].String()
 		if key, found := keysByCharacter[character]; found {
 			canvas.rememberReading(code, key)
+			return nil
 		}
+		delete(canvas.readByCharacter, code)
 		return nil
 	})
 	defer each.Release()

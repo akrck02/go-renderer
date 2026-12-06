@@ -54,10 +54,11 @@ var keysByCharacter = map[string]input.Key{"+": input.KeyPlus, "=": input.KeyPlu
 var shiftedPartners = map[string]string{
 	"BracketRight *": "+", // Spanish, German, Italian: + with * above it, where the US layout has ]
 	"BracketLeft *":  "+", // Portuguese: + with * above it, where the US layout has [
-	"Minus ?":        "+", // Swedish, Norwegian, Danish, Finnish: + with ? above it
 	"Slash _":        "-", // Spanish, German, Italian, Portuguese, the Nordic layouts: - with _ above it
-	// Digit keys are left out: Shift+6 writes "6" on French (- without Shift) and on Czech (ž), so
-	// the shifted character cannot tell them apart; readLayout and an earlier press can.
+	// Left out, because another layout writes the same with Shift at that place and something
+	// else without it: Minus "?" is the Nordic +, but the Swiss ' and the Turkish Q *; Shift+6
+	// writes "6" on French (- without Shift) and on Czech (ž). readLayout and an earlier press
+	// tell those apart.
 }
 
 // unshiftedCharacter is the character a key writes without Shift, from the character it writes

@@ -55,7 +55,6 @@ func TestAShiftedKeyIsReadByWhatItWritesWithoutShift(test *testing.T) {
 		code, key string
 		want      input.Key
 	}{
-		{"the Nordic + key", "Minus", "?", input.KeyPlus},
 		{"the Spanish - key", "Slash", "_", input.KeyMinus},
 		{"the Portuguese + key", "BracketLeft", "*", input.KeyPlus},
 		{"the US ] key", "BracketRight", "}", input.KeyRightBracket},

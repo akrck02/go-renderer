@@ -27,7 +27,6 @@ func useLayout(test *testing.T, canvas *Canvas, entries string) {
 // must go with it: on the US layout the key where the Spanish one has + is ], and Shift with it
 // writes "}", which is ], not KeyPlus as on the Spanish layout.
 func TestALayoutReadAgainForgetsWhatTheOldOneSaid(test *testing.T) {
-	test.Skip("hunter: reading the layout again on focus only adds places, so after a switch from Spanish to US, Shift+] still holds KeyPlus (severity 2, regression 1850fb6)")
 	saved := js.Global().Call("eval", `Object.getOwnPropertyDescriptor(globalThis, "navigator")`)
 	test.Cleanup(func() {
 		js.Global().Get("Object").Call("defineProperty", js.Global(), "navigator", saved)

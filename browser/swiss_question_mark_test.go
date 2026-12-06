@@ -15,7 +15,6 @@ import (
 // "+" there, and the desktop reads that key by place, as KeyMinus. Typing a question mark must
 // not zoom the camera in: "Minus ?" is not the Nordic layouts' alone.
 func TestAQuestionMarkOnASwissKeyboardIsNotPlus(test *testing.T) {
-	test.Skip("hunter: on Swiss and Turkish Q layouts Shift with the key at Minus writes \"?\", which shiftedPartners reads as the Nordic +, so typing ? zooms in (severity 2, regression 1850fb6)")
 	canvas, state := keyboardCanvas(test)
 	canvas.keyPressed(keyEvent("ShiftLeft", "Shift", false, false, false))
 	canvas.keyPressed(keyEvent("Minus", "?", false, false, false))
