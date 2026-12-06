@@ -20,9 +20,10 @@ import (
 // show other pixels in it (the next frame of a video), the program writes them into Pixels and
 // calls Changed.
 type Image struct {
-	// id is first so that it is 64-bit aligned on 32-bit machines, where sync/atomic needs it: the
-	// first word of an allocated structure always is. 0 until ID first gives it a number.
-	id uint64
+	// id is 0 until ID first gives the image a number. atomic.Uint64 is 64-bit aligned wherever
+	// the image is kept, even held by value inside another structure on a 32-bit machine, where
+	// a plain uint64 may not be and sync/atomic's functions would panic on it.
+	id atomic.Uint64
 	// Pixels are the picture's colours, not premultiplied by their opacity.
 	Pixels *image.NRGBA
 	// Sharp draws the picture scaled to the nearest pixel, as pixel art wants, instead of blended
@@ -36,7 +37,9 @@ var nextImage atomic.Uint64
 // NewImage makes an Image of a decoded picture (image.Decode's PNG, JPEG or GIF), turning its
 // colours into straight RGBA.
 func NewImage(picture image.Image) *Image {
-	return &Image{Pixels: straightPixels(picture), id: nextImage.Add(1)}
+	made := &Image{Pixels: straightPixels(picture)}
+	made.id.Store(nextImage.Add(1))
+	return made
 }
 
 // straightPixels are a picture's pixels as straight RGBA from the origin. image/draw converts
@@ -192,7 +195,9 @@ func decodedBytesPerPixel(model color.Model) int {
 // NewBlankImage makes an Image of a size, transparent, for pixels the program writes itself (a
 // video's frames).
 func NewBlankImage(width, height int) *Image {
-	return &Image{Pixels: image.NewNRGBA(image.Rect(0, 0, width, height)), id: nextImage.Add(1)}
+	made := &Image{Pixels: image.NewNRGBA(image.Rect(0, 0, width, height))}
+	made.id.Store(nextImage.Add(1))
+	return made
 }
 
 // Changed tells the backend that Pixels hold another picture of the same size, to upload again.
@@ -202,11 +207,11 @@ func (picture *Image) Changed() { picture.version++ }
 // literal, without NewImage, takes its number the first time it is asked. Reading a number
 // already given is one atomic load, as the backends ask it of every picture at every frame.
 func (picture *Image) ID() uint64 {
-	if id := atomic.LoadUint64(&picture.id); id != 0 {
+	if id := picture.id.Load(); id != 0 {
 		return id
 	}
-	atomic.CompareAndSwapUint64(&picture.id, 0, nextImage.Add(1)) // losing a race wastes a number, nothing else
-	return atomic.LoadUint64(&picture.id)
+	picture.id.CompareAndSwap(0, nextImage.Add(1)) // losing a race wastes a number, nothing else
+	return picture.id.Load()
 }
 
 // Version counts the times the picture changed (Changed).
