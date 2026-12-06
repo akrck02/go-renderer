@@ -86,6 +86,8 @@ type Map struct {
 | Function or method | |
 |---|---|
 | `func NewMap(target graphics.Vector, sceneSize float32) *Map` | NewMap returns a map of a scene of the given size (in world units), showing all of it. |
+| `func (view *Map) Face(heading float64)` | Face turns the map by quarter turns so that the screen's top faces as near heading as it can. |
+| `func (view *Map) Heading() float64` | Heading is the way the screen's top faces along the ground: north in the top view, north-east in the isometric one, a quarter turn further for each of Turns. |
 | `func (view *Map) Update(state *input.State, seconds float64, camera *viewpoint.Lens)` | Update applies this frame's input and places the camera. |
 
 ### Orbit
@@ -157,6 +159,8 @@ type RigWalk struct {
 
 | Function or method | |
 |---|---|
+| `func (walk *RigWalk) Face(heading float64, head graphics.Pose, rig *viewpoint.Rig)` | Face turns the room around the head, as a stick's step does, so that the head looks along heading; the player stays where they stand. |
+| `func (walk *RigWalk) Heading(head graphics.Pose, rig *viewpoint.Rig) float64` | Heading is the way the head looks along the ground, in the world: the rig's turn and the head's own together (heading.go). |
 | `func (walk *RigWalk) Update(state *input.State, seconds float64, head graphics.Pose, rig *viewpoint.Rig)` | Update walks and turns the rig from the input's sticks, seconds after the last update. |
 
 ### Walk

@@ -7,6 +7,8 @@ import "math"
 // angle of its own (an orbit's Yaw places its camera round the target, so the camera faces the
 // other way); this file is the one place that says how each one's angle is a heading, so that
 // code switching between controllers, or pointing the sun, asks here instead of working it out.
+// The orbit, the walker and the map say theirs here; a headset's RigWalk says its own beside it,
+// as the way the head looks depends on the head too.
 
 // HeadingDirection is the direction along the ground, x and z of unit length, a heading faces.
 func HeadingDirection(heading float64) (x, z float64) {

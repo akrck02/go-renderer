@@ -83,3 +83,15 @@ func TestTabBackLooksAtTheWalkerTheWayItFaced(test *testing.T) {
 		test.Fatalf("the orbit looks at %v facing %v; want (25, 15) and 0.5, the walker's heading", orbit.Target, orbit.Heading())
 	}
 }
+
+// A map turned a quarter (E) has east at the screen's top; leaving it for walking (Tab) keeps
+// that way, so the walker faces east, not wherever the orbit faced before the map was opened.
+func TestLeavingATurnedMapKeepsTheWayItFaced(test *testing.T) {
+	session, app := openViewer(test, sample.Island())
+	press(test, session, app, input.KeyM)
+	session.cameras.mapView.Turns = 1
+	press(test, session, app, input.KeyTab)
+	if heading := session.cameras.walk.Heading(); math.Abs(heading-math.Pi/2) > 1e-9 {
+		test.Fatalf("the walker faces %v after leaving a map with east up; want %v", heading, math.Pi/2)
+	}
+}

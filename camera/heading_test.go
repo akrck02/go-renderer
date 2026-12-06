@@ -57,3 +57,34 @@ func TestAHeadingIsMeasuredClockwiseFromNorth(test *testing.T) {
 		}
 	}
 }
+
+// The map turns only by quarter turns, so it faces the quarter nearest the heading it is given,
+// and says the heading it faces, in its top view and in its isometric one alike.
+func TestTheMapFacesTheNearestQuarterTurn(test *testing.T) {
+	view := NewMap(graphics.Vector{0, 0, 0, 1}, 100)
+	for _, way := range []struct {
+		isometric       bool
+		heading, facing float64
+	}{{false, 0.2, 0}, {false, 1.4, math.Pi / 2}, {false, -1.4, -math.Pi / 2}, {true, 0.9, math.Pi / 4}, {true, 2.2, 3 * math.Pi / 4}} {
+		view.Isometric = way.isometric
+		view.Face(way.heading)
+		if got := view.Heading(); math.Abs(math.Remainder(got-way.facing, 2*math.Pi)) > 1e-9 {
+			test.Errorf("isometric %v, asked to face %v: it faces %v; want %v", way.isometric, way.heading, got, way.facing)
+		}
+	}
+}
+
+// A headset's walk turns to a heading as a stick's step turns: around the head, which stays put.
+func TestAHeadsetsWalkFacesAHeadingAroundTheHead(test *testing.T) {
+	head := graphics.Pose{Position: graphics.Vector{0.5, 1.6, 0.3, 1}, Orientation: graphics.QuaternionAroundY(0.4)}
+	rig := viewpoint.Rig{Scale: 1}
+	var walk RigWalk
+	before := rig.EyePosition(head)
+	walk.Face(2, head, &rig)
+	if got := walk.Heading(head, &rig); math.Abs(got-2) > 1e-5 {
+		test.Errorf("the head looks along %v; want 2", got)
+	}
+	if after := rig.EyePosition(head); math.Hypot(float64(after[0]-before[0]), float64(after[2]-before[2])) > 1e-5 {
+		test.Errorf("the eye moved from %v to %v", before, after)
+	}
+}

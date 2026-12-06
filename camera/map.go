@@ -66,14 +66,27 @@ func (view *Map) Update(state *input.State, seconds float64, camera *viewpoint.L
 	view.place(camera)
 }
 
-// heading is the direction the screen's top looks towards on the ground, in radians from north
-// (−z), clockwise: north in the top view, north-east in the isometric one.
-func (view *Map) heading() float64 {
+// isometricHeading is how far the isometric view is turned from the top view's: its top faces
+// north-east when the top view's faces north.
+const isometricHeading = math.Pi / 4
+
+// Heading is the way the screen's top faces along the ground: north in the top view, north-east
+// in the isometric one, a quarter turn further for each of Turns.
+func (view *Map) Heading() float64 {
 	heading := float64(view.Turns) * math.Pi / 2
 	if view.Isometric {
-		heading += math.Pi / 4
+		heading += isometricHeading
 	}
-	return heading
+	return wrapAngle(heading)
+}
+
+// Face turns the map by quarter turns so that the screen's top faces as near heading as it can.
+func (view *Map) Face(heading float64) {
+	if view.Isometric {
+		heading -= isometricHeading
+	}
+	turns := int(math.Round(heading/(math.Pi/2))) % quarterTurnsInATurn
+	view.Turns = (turns + quarterTurnsInATurn) % quarterTurnsInATurn
 }
 
 func (view *Map) elevation() float64 {
@@ -85,7 +98,7 @@ func (view *Map) elevation() float64 {
 
 // groundAxes returns, on the ground, the directions of the screen's top and of its right.
 func (view *Map) groundAxes() (upX, upZ, rightX, rightZ float64) {
-	heading := view.heading()
+	heading := view.Heading()
 	upX, upZ = HeadingDirection(heading)
 	return upX, upZ, -upZ, upX
 }

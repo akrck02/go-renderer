@@ -23,7 +23,6 @@ type headed interface {
 // (the viewer's M, then Tab) cannot keep the way the map was turned. The map should say its
 // heading, the way the top of the screen faces, and turn to one.
 func TestTheMapSaysTheWayItFacesAsTheOtherControllersDo(test *testing.T) {
-	test.Skip("hunter: the map has no Heading or Face, unlike the orbit and the walker (round 216)")
 	view := NewMap(graphics.Vector{0, 0, 0, 1}, 100)
 	view.Turns = 1 // east up
 	controller, says := any(view).(headed)

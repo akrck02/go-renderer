@@ -111,7 +111,7 @@ lifted while a map is shown.
 | `←` `→` `↑` `↓` | Move the map |
 | Scroll, `+` `-` | Zoom |
 | `Q` `E` | Turn a quarter (north is up until you turn it; the map keeps its turn when you leave and come back) |
-| `Tab` | Leave the map and walk |
+| `Tab` | Leave the map and walk, facing the way the map's top faced |
 
 ## Sun, sky and scene (all modes)
 

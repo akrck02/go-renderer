@@ -74,15 +74,35 @@ func (walk *RigWalk) turn(sideways float32, head graphics.Pose, rig *viewpoint.R
 		return
 	}
 	walk.turnReady = false
-	before := rig.EyePosition(head)
 	step := cmp.Or(walk.TurnRadians, DefaultRigTurnRadians)
 	if sideways > 0 {
 		step = -step // counter-clockwise is positive: pushing right turns clockwise, seen from above
 	}
-	rig.YawRadians += step
+	turnAroundHead(step, head, rig)
+}
+
+// turnAroundHead turns the room by radians, counter-clockwise seen from above, around the head:
+// the player stays where they stand.
+func turnAroundHead(radians float32, head graphics.Pose, rig *viewpoint.Rig) {
+	before := rig.EyePosition(head)
+	rig.YawRadians += radians
 	after := rig.EyePosition(head)
 	rig.Position[0] += before[0] - after[0]
 	rig.Position[2] += before[2] - after[2]
+}
+
+// Heading is the way the head looks along the ground, in the world: the rig's turn and the head's
+// own together (heading.go).
+func (walk *RigWalk) Heading(head graphics.Pose, rig *viewpoint.Rig) float64 {
+	ahead := flatForward(head, rig)
+	return DirectionHeading(float64(ahead[0]), float64(ahead[2]))
+}
+
+// Face turns the room around the head, as a stick's step does, so that the head looks along
+// heading; the player stays where they stand.
+func (walk *RigWalk) Face(heading float64, head graphics.Pose, rig *viewpoint.Rig) {
+	// the rig turns counter-clockwise seen from above, a heading clockwise
+	turnAroundHead(-float32(wrapAngle(heading-walk.Heading(head, rig))), head, rig)
 }
 
 // followGround puts the room's floor on the ground under the head, where there is ground.

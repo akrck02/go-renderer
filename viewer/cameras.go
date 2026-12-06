@@ -112,13 +112,15 @@ func (modes *cameraModes) enterMap(isometric bool) bool {
 	return true
 }
 
-// leaveMap goes back to the orbit, centred where the map was; it tells whether the map was shown.
+// leaveMap goes back to the orbit, centred where the map was and facing the way the screen's top
+// faced on it; it tells whether the map was shown.
 func (modes *cameraModes) leaveMap() bool {
 	if !modes.onMap {
 		return false
 	}
 	modes.onMap = false
 	modes.orbit.Target[0], modes.orbit.Target[2] = modes.mapView.Target[0], modes.mapView.Target[2]
+	modes.orbit.Face(modes.mapView.Heading())
 	return true
 }
 
