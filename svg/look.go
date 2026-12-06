@@ -265,7 +265,7 @@ func userUnits(value string) (float64, bool) {
 	if len(value) < len("px") {
 		return 0, false
 	}
-	unit, found := absoluteUnits[value[len(value)-len("px"):]]
+	unit, found := absoluteUnits[strings.ToLower(value[len(value)-len("px"):])] // CSS units ignore case: 10MM
 	if !found {
 		return 0, false
 	}
