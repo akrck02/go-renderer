@@ -133,6 +133,9 @@ func TestACopiedThingIsGivenAListOfItsOwn(test *testing.T) {
 	original := &thing{}
 	In[int, string](&original.GPU).Set(weak.Make(owner), "original's", 1)
 	copied := *original
+	if Kept[int, string](&copied.GPU) != nil {
+		test.Error("the copy's slot gives the original's list as its own")
+	}
 	if _, _, found := In[int, string](&copied.GPU).Of(weak.Make(owner)); found {
 		test.Error("the copy found the original's handle")
 	}

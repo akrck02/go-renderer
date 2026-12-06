@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -106,7 +107,7 @@ func TestAGoneRenderersBuffersAreDroppedFromTheMesh(test *testing.T) {
 		renderer.Draw(world, lens, 640, 480)
 		runtime.GC() // the renderer is no longer reachable: its store's weak pointer clears
 	}
-	if contexts := mesh.GPU.(*meshOnContexts); len(*contexts) != 1 {
+	if contexts := handles.Kept[meshStore, *meshBuffers](&mesh.GPU); len(*contexts) != 1 {
 		test.Errorf("the mesh keeps buffers for %d contexts, want only the last one", len(*contexts))
 	}
 }
@@ -114,7 +115,7 @@ func TestAGoneRenderersBuffersAreDroppedFromTheMesh(test *testing.T) {
 // onlyBuffersOf is a mesh's buffers in the one context that drew it.
 func onlyBuffersOf(test *testing.T, mesh *scene.Mesh) *meshBuffers {
 	test.Helper()
-	contexts, _ := mesh.GPU.(*meshOnContexts)
+	contexts := handles.Kept[meshStore, *meshBuffers](&mesh.GPU)
 	if contexts == nil || len(*contexts) != 1 {
 		test.Fatalf("the mesh is on %v contexts, want one", contexts)
 	}

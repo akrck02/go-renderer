@@ -14,7 +14,6 @@ package handles
 
 import (
 	"slices"
-	"unsafe"
 	"weak"
 )
 
@@ -28,26 +27,33 @@ type Entry[Owner, Handle any] struct {
 	Version uint64
 }
 
-// slotList is a thing's list with the slot it was made in. A thing copied by value (variant :=
-// *mesh, night := *day) carries the same list in a slot of its own: its handles hold the
-// original's shape or picture, and freeing them would free the original's. The list is the first
-// field, so the *List a slot holds points at the start of its slotList.
-type slotList[Owner, Handle any] struct {
+// kept is what In stores in a slot: a thing's list, and the slot it was made in. A thing copied by
+// value (variant := *mesh, night := *day) carries the same kept in a slot of its own; its handles
+// hold the original's shape or picture, and freeing them would free the original's.
+type kept[Owner, Handle any] struct {
 	list List[Owner, Handle]
 	slot *any
 }
 
 // In is the list kept in slot (a scene's GPU field), made there the first time, and made again
-// in a copy's slot, which carries the list of the thing it was copied from. A slot holds a *List
-// that In made, and only In puts one there, so the list it finds is the start of a slotList.
+// in a copy's slot, which carries the list of the thing it was copied from.
 func In[Owner, Handle any](slot *any) *List[Owner, Handle] {
-	list, _ := (*slot).(*List[Owner, Handle])
-	if list != nil && (*slotList[Owner, Handle])(unsafe.Pointer(list)).slot == slot {
+	if list := Kept[Owner, Handle](slot); list != nil {
 		return list
 	}
-	kept := &slotList[Owner, Handle]{slot: slot}
-	*slot = &kept.list
-	return &kept.list
+	made := &kept[Owner, Handle]{slot: slot}
+	*slot = made
+	return &made.list
+}
+
+// Kept is the list In made in slot, or nil when it made none there: the slot is empty, or it is a
+// copy's, carrying the list made for the thing it was copied from. It makes nothing.
+func Kept[Owner, Handle any](slot *any) *List[Owner, Handle] {
+	found, _ := (*slot).(*kept[Owner, Handle])
+	if found == nil || found.slot != slot {
+		return nil
+	}
+	return &found.list
 }
 
 // Of is the owner's handle, the version of the thing it holds, and whether it has one. It

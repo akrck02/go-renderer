@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -90,7 +91,7 @@ func TestAReplacedRenderersBuffersLeaveTheMeshOnceItIsCollected(test *testing.T)
 		runtime.GC()
 		replacement.Draw(world, lens, 640, 480)
 	}
-	if contexts := mesh.GPU.(*meshOnContexts); len(*contexts) != 1 {
+	if contexts := handles.Kept[meshStore, *meshBuffers](&mesh.GPU); len(*contexts) != 1 {
 		test.Errorf("the mesh keeps buffers for %d contexts after the old renderer was collected, want 1", len(*contexts))
 	}
 }
