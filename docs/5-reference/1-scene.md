@@ -113,7 +113,7 @@ type DetailLevel struct {
 
 ### Environment
 
-Environment holds the lighting and atmosphere. Its zero value is daylight, as DefaultEnvironment gives: a light left wholly unset (no sun, sky, ambient or fog colour) means the default one (EffectiveLight), and every other field says what its zero means, so a Scene literal is lit.
+Environment holds the lighting and atmosphere. Its zero value is daylight, as DefaultEnvironment gives: each light field left zero means the default one (EffectiveLight), and every other field says what its zero means, so a Scene literal is lit.
 
 ```go
 type Environment struct {
@@ -139,7 +139,7 @@ type Environment struct {
 |---|---|
 | `func DefaultEnvironment() Environment` | DefaultEnvironment returns a daylight environment. |
 | `func (environment Environment) Daylight() Daylight` | Daylight computes the sky and the lighting for the current sun direction, from the effective light (EffectiveLight). |
-| `func (environment Environment) EffectiveLight() Environment` | EffectiveLight returns the environment with the default light when its own is wholly unset: the sun's direction and colour, the sky's and the ground's ambient colours, the ambient amount and the fog's colour all zero. |
+| `func (environment Environment) EffectiveLight() Environment` | EffectiveLight returns the environment with each light field left zero set to the default one: the sun's direction and colour, the sky's and the ground's ambient colours, the ambient amount and the fog's colour, one by one, as Material's Effective fields are. |
 | `func (environment Environment) EffectiveSky() *Sky` | EffectiveSky returns the sky, or the default sky when unset. |
 | `func (environment Environment) EffectiveVerticalScale() float32` | EffectiveVerticalScale returns the vertical scale, treating 0 as 1. |
 

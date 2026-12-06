@@ -60,8 +60,8 @@ func (water *Water) EffectiveColorDepth() float32 {
 }
 
 // Environment holds the lighting and atmosphere. Its zero value is daylight, as DefaultEnvironment
-// gives: a light left wholly unset (no sun, sky, ambient or fog colour) means the default one
-// (EffectiveLight), and every other field says what its zero means, so a Scene literal is lit.
+// gives: each light field left zero means the default one (EffectiveLight), and every other field
+// says what its zero means, so a Scene literal is lit.
 type Environment struct {
 	SunDirection  graphics.Vector // towards the sun, normalized
 	SunColor      graphics.Vector
@@ -119,27 +119,29 @@ func (environment Environment) EffectiveSky() *Sky {
 	return cmp.Or(environment.Sky, fallbackSky)
 }
 
-// EffectiveLight returns the environment with the default light when its own is wholly unset:
-// the sun's direction and colour, the sky's and the ground's ambient colours, the ambient amount
-// and the fog's colour all zero. A light with any of them set is kept as it is, however dark.
+// EffectiveLight returns the environment with each light field left zero set to the default
+// one: the sun's direction and colour, the sky's and the ground's ambient colours, the ambient
+// amount and the fog's colour, one by one, as Material's Effective fields are. A program that sets
+// only the sun's direction keeps the default colours; a dim moon set dim stays dim. A field cannot
+// ask for nothing with 0: a light of none at all is a small amount, such as 1e-6.
 func (environment Environment) EffectiveLight() Environment {
-	if !environment.lightUnset() {
-		return environment
-	}
 	defaults := fallbackLight
-	environment.SunDirection, environment.SunColor = defaults.SunDirection, defaults.SunColor
-	environment.SkyZenith, environment.SkyHorizon = defaults.SkyZenith, defaults.SkyHorizon
-	environment.GroundAmbient, environment.Ambient = defaults.GroundAmbient, defaults.Ambient
-	environment.FogColor = defaults.FogColor
+	environment.SunDirection = orDefault(environment.SunDirection, defaults.SunDirection)
+	environment.SunColor = orDefault(environment.SunColor, defaults.SunColor)
+	environment.SkyZenith = orDefault(environment.SkyZenith, defaults.SkyZenith)
+	environment.SkyHorizon = orDefault(environment.SkyHorizon, defaults.SkyHorizon)
+	environment.GroundAmbient = orDefault(environment.GroundAmbient, defaults.GroundAmbient)
+	environment.FogColor = orDefault(environment.FogColor, defaults.FogColor)
+	environment.Ambient = cmp.Or(environment.Ambient, defaults.Ambient)
 	return environment
 }
 
-// lightUnset tells whether none of the light's fields is set.
-func (environment Environment) lightUnset() bool {
-	var unset graphics.Vector
-	return environment.SunDirection == unset && environment.SunColor == unset &&
-		environment.SkyZenith == unset && environment.SkyHorizon == unset &&
-		environment.GroundAmbient == unset && environment.Ambient == 0 && environment.FogColor == unset
+// orDefault is value, or fallback when value is zero.
+func orDefault(value, fallback graphics.Vector) graphics.Vector {
+	if value == (graphics.Vector{}) {
+		return fallback
+	}
+	return value
 }
 
 // EffectiveVerticalScale returns the vertical scale, treating 0 as 1.

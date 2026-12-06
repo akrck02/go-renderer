@@ -14,12 +14,26 @@ func TestAZeroEnvironmentIsLitAsTheDefaultOne(test *testing.T) {
 	}
 }
 
-// A light a program set, however dark (a night with only a dim moon-blue ambient), is its own:
-// only a light left wholly unset takes the defaults.
-func TestALightWithAnyFieldSetIsKeptAsItIs(test *testing.T) {
-	dark := Environment{GroundAmbient: graphics.Vector{0.01, 0.01, 0.02, 1}}
-	if kept := dark.EffectiveLight(); kept != dark {
-		test.Fatalf("a dark light became %+v", kept)
+// A light a program set, however dark, is its own: a dim moon over a night scene stays dim.
+func TestADimLightIsKeptAsItIs(test *testing.T) {
+	dim := graphics.Vector{0.02, 0.02, 0.04, 1}
+	moonlit := Environment{SunDirection: graphics.Vector{0, -1, 0, 0}, SunColor: dim, SkyZenith: dim,
+		SkyHorizon: dim, GroundAmbient: dim, Ambient: 0.01, FogColor: dim}
+	if kept := moonlit.EffectiveLight(); kept != moonlit {
+		test.Fatalf("a dim moon became %+v", kept)
+	}
+}
+
+// A literal that sets only some of the light (the sun's direction, as the viewer's sun control
+// does at start) still has the default colours for the rest, not black.
+func TestALightSetInPartTakesTheDefaultsForTheRest(test *testing.T) {
+	sunDirection := graphics.Vector{0, 1, 0, 0}
+	light, defaults := Environment{SunDirection: sunDirection}.EffectiveLight(), DefaultEnvironment()
+	want := Environment{SunDirection: sunDirection, SunColor: defaults.SunColor, SkyZenith: defaults.SkyZenith,
+		SkyHorizon: defaults.SkyHorizon, GroundAmbient: defaults.GroundAmbient, Ambient: defaults.Ambient,
+		FogColor: defaults.FogColor}
+	if light != want {
+		test.Fatalf("a light with only its sun's direction set is %+v", light)
 	}
 }
 

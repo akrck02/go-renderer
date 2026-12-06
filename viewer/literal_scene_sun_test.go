@@ -13,7 +13,6 @@ import (
 // it keeps its zero sun colour and ambient, and the scene the program handed the viewer is dark
 // again from the first frame, the sun on the horizon with no colour.
 func TestTheViewerKeepsALiteralScenesDaylight(test *testing.T) {
-	test.Skip("hunter: the viewer's sun writes SunDirection on a literal scene, and EffectiveLight then keeps a black light (round 216)")
 	world := &scene.Scene{}
 	session := newViewer(world)
 	session.start(DefaultOptions().Start)
