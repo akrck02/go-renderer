@@ -231,6 +231,19 @@ func (webgl *WebGL) SetBufferData(target gles.Enum, data []byte, usage gles.Enum
 	webgl.call("bufferData", uint32(target), webgl.bytes(data), uint32(usage))
 }
 
+// WebGL2 has vertex array objects, which the scene renderer binds a mesh with in one call.
+var _ gles.VertexArrays = (*WebGL)(nil)
+
+// CreateVertexArray implements gles.VertexArrays.
+func (webgl *WebGL) CreateVertexArray() gles.VertexArray {
+	return gles.VertexArray(webgl.keep(webgl.call("createVertexArray")))
+}
+
+// BindVertexArray implements gles.VertexArrays.
+func (webgl *WebGL) BindVertexArray(array gles.VertexArray) {
+	webgl.call("bindVertexArray", webgl.object(uint32(array)))
+}
+
 // EnableVertexAttribute implements gles.Functions.
 func (webgl *WebGL) EnableVertexAttribute(index uint32) {
 	webgl.call("enableVertexAttribArray", index)

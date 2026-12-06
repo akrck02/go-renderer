@@ -83,9 +83,11 @@ translucent water and, over everything, the overlay. What a frame draws is still
 `internal/sceneplan`, so culling and levels of detail work as on the desktop.
 
 They use **only what OpenGL ES 2.0 has**, so the same code runs on any phone and in WebGL2. So
-the shaders are GLSL ES 1.00, there are no
-vertex array objects (each draw describes its vertices, a handful of calls), the atlas is a
-`LUMINANCE` texture, and the normal matrix is worked out on the processor (GLSL ES 1.00 has no
+the shaders are GLSL ES 1.00 and the atlas is a `LUMINANCE` texture. Where they are
+offered, vertex array objects are used too (`gles.VertexArrays`, which WebGL2 has): each mesh's
+vertices are described once and bound in one call a draw, so an unchanged frame of the island
+makes 132 calls into the page instead of 194. Without them, each draw describes its vertices,
+a handful of calls. The normal matrix is worked out on the processor (GLSL ES 1.00 has no
 `inverse`). The fragment shaders ask for high precision only where the GPU has it
 (`GL_FRAGMENT_PRECISION_HIGH`), and a texture keeps its sampling, so a picture drawn both smooth
 and sharp is two textures: a frame that only draws uploads and sets nothing.

@@ -72,6 +72,7 @@ type WebGL struct {
 | `func (webgl *WebGL) BindBuffer(target gles.Enum, buffer gles.Buffer)` | BindBuffer implements gles.Functions. |
 | `func (webgl *WebGL) BindFramebuffer(target gles.Enum, framebuffer gles.Framebuffer)` | BindFramebuffer implements gles.Functions. |
 | `func (webgl *WebGL) BindTexture(target gles.Enum, texture gles.Texture)` | BindTexture implements gles.Functions. |
+| `func (webgl *WebGL) BindVertexArray(array gles.VertexArray)` | BindVertexArray implements gles.VertexArrays. |
 | `func (webgl *WebGL) Clear(mask gles.Enum)` | Clear implements gles.Functions. |
 | `func (webgl *WebGL) CompileShader(shader gles.Shader)` | CompileShader implements gles.Functions. |
 | `func (webgl *WebGL) CopyFramebufferToTexture(target gles.Enum, level, xOffset, yOffset, x, y, width, height int)` | CopyFramebufferToTexture implements gles.Functions. |
@@ -80,6 +81,7 @@ type WebGL struct {
 | `func (webgl *WebGL) CreateProgram() gles.Program` | CreateProgram implements gles.Functions. |
 | `func (webgl *WebGL) CreateShader(stage gles.Enum) gles.Shader` | CreateShader implements gles.Functions. |
 | `func (webgl *WebGL) CreateTexture() gles.Texture` | CreateTexture implements gles.Functions. |
+| `func (webgl *WebGL) CreateVertexArray() gles.VertexArray` | CreateVertexArray implements gles.VertexArrays. |
 | `func (webgl *WebGL) DeleteFramebuffer(framebuffer gles.Framebuffer)` | DeleteFramebuffer implements gles.Functions. |
 | `func (webgl *WebGL) DeleteShader(shader gles.Shader)` | DeleteShader implements gles.Functions. |
 | `func (webgl *WebGL) DeleteTexture(texture gles.Texture)` | DeleteTexture implements gles.Functions. |

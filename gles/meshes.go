@@ -19,13 +19,18 @@ const largestShortIndex = 0xFFFF
 // every vertex, in several. It belongs to one renderer, in one graphics context.
 type meshStore struct {
 	functions Functions
-	limits    Limits   // what the device takes, as the renderer's overlay pass asked it
-	notices   *notices // which tell, once, that a mesh was split
-	self      weak.Pointer[meshStore]
+	// arrays is functions' vertex array objects, nil where the context has none; boundArray is
+	// the one bound, 0 for the context's own.
+	arrays     VertexArrays
+	boundArray VertexArray
+	limits     Limits   // what the device takes, as the renderer's overlay pass asked it
+	notices    *notices // which tell, once, that a mesh was split
+	self       weak.Pointer[meshStore]
 }
 
 func newMeshStore(functions Functions, limits Limits, told *notices) *meshStore {
 	store := &meshStore{functions: functions, limits: limits, notices: told}
+	store.arrays, _ = functions.(VertexArrays) // nil without them: each draw describes its vertices
 	store.self = weak.Make(store)
 	return store
 }
@@ -52,7 +57,11 @@ type meshPiece struct {
 	indexBuffer  Buffer
 	uvBuffer     Buffer // 0 until the mesh is drawn with a texture or has UVs
 	count        int    // indices, or vertices when the mesh has no indices
-	indexKind    Enum   // UnsignedShort, or UnsignedInt for a mesh whose indices need it
+	// vertexArray holds the piece's layout where the context has vertex array objects; 0 until
+	// first drawn. uvsOn says whether its UV attribute is on, which only textured draws want.
+	vertexArray VertexArray
+	uvsOn       bool
+	indexKind   Enum // UnsignedShort, or UnsignedInt for a mesh whose indices need it
 	// vertices are the mesh's vertices the piece holds, in its order; nil when it holds them all
 	vertices []uint32
 }
@@ -60,6 +69,10 @@ type meshPiece struct {
 // drawMesh draws a mesh with a material, reading its UVs when the material is textured.
 func (renderer *SceneRenderer) drawMesh(mesh *scene.Mesh, material *scene.Material) {
 	buffers := renderer.meshes.upload(mesh, material)
+	if renderer.meshes.arrays != nil {
+		renderer.meshes.drawPieces(buffers, sceneplan.IsTextured(material))
+		return
+	}
 	functions := renderer.functions
 	if !renderer.attributesOn {
 		switchAttributesOn(functions)
@@ -84,6 +97,70 @@ func (renderer *SceneRenderer) drawMesh(mesh *scene.Mesh, material *scene.Materi
 	}
 }
 
+// drawPieces draws a mesh's pieces through their vertex array objects, describing each the first
+// time it is drawn and its UVs when a draw first wants them or no longer does.
+func (store *meshStore) drawPieces(buffers *meshBuffers, textured bool) {
+	functions := store.functions
+	for index := range buffers.pieces {
+		piece := &buffers.pieces[index]
+		store.bindVertexArray(piece)
+		if textured != piece.uvsOn {
+			switchPieceUVs(functions, piece, textured)
+		}
+		if !buffers.indexed {
+			functions.DrawArrays(Triangles, 0, piece.count)
+			continue
+		}
+		functions.DrawElements(Triangles, piece.count, piece.indexKind, 0)
+	}
+}
+
+// bindVertexArray binds a piece's vertex array object, making and describing it the first time:
+// its vertices, their layout and its index buffer, which the object keeps.
+func (store *meshStore) bindVertexArray(piece *meshPiece) {
+	if piece.vertexArray != 0 {
+		store.bindArray(piece.vertexArray)
+		return
+	}
+	functions := store.functions
+	piece.vertexArray = store.arrays.CreateVertexArray()
+	store.bindArray(piece.vertexArray)
+	switchAttributesOn(functions)
+	functions.BindBuffer(ArrayBuffer, piece.vertexBuffer)
+	describeSceneVertexLayout(functions)
+	functions.BindBuffer(ElementArrayBuffer, piece.indexBuffer)
+}
+
+// switchPieceUVs turns the bound piece's UV attribute on, reading its UV buffer, or off: an
+// untextured draw must not read a UV buffer its mesh's new vertices left short.
+func switchPieceUVs(functions Functions, piece *meshPiece, on bool) {
+	piece.uvsOn = on
+	if !on {
+		functions.DisableVertexAttribute(uvAttribute)
+		return
+	}
+	functions.EnableVertexAttribute(uvAttribute)
+	functions.BindBuffer(ArrayBuffer, piece.uvBuffer)
+	functions.DescribeVertexAttribute(uvAttribute, 2, Float, false, 2*4, 0)
+}
+
+// bindArray binds a vertex array object unless it is bound already.
+func (store *meshStore) bindArray(array VertexArray) {
+	if array == store.boundArray {
+		return
+	}
+	store.arrays.BindVertexArray(array)
+	store.boundArray = array
+}
+
+// unbindArray binds the context's own vertex array object again, where the context has others:
+// binding an index buffer, or describing vertices, would otherwise change the last mesh drawn.
+func (store *meshStore) unbindArray() {
+	if store.arrays != nil {
+		store.bindArray(0)
+	}
+}
+
 // upload sends a mesh to the GPU the first time it is drawn in the store's context, and again when
 // it changed (Dirty, or a version other than the one its buffers hold: another context's store
 // cleared the mark); its UVs go too when it has them or is drawn with a texture.
@@ -96,6 +173,7 @@ func (store *meshStore) upload(mesh *scene.Mesh, material *scene.Material) *mesh
 	buffers, version, found := contexts.Of(store.self)
 	if found && version == mesh.Version() {
 		if !buffers.hasUVs && sceneplan.IsTextured(material) {
+			store.unbindArray()
 			store.uploadUVs(buffers, sceneplan.UVsToDraw(mesh, material))
 		}
 		return buffers
@@ -103,6 +181,7 @@ func (store *meshStore) upload(mesh *scene.Mesh, material *scene.Material) *mesh
 	if !found {
 		buffers = &meshBuffers{}
 	}
+	store.unbindArray() // filling binds index buffers, which a bound vertex array object would keep
 	contexts.Set(store.self, buffers, mesh.Version())
 	buffers.indexed = len(mesh.Indices) > 0
 	store.uploadPieces(buffers, mesh, store.fitIndices(mesh, material))

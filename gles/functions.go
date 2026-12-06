@@ -6,8 +6,8 @@
 //
 // It uses only what OpenGL ES 2.0 has, plus 32-bit indices (an extension every current phone
 // has): every Android phone has it, and WebGL2 accepts it all. So the
-// shaders are GLSL ES 1.00, there are no vertex array objects (each draw describes its vertices)
-// and the atlas is a LUMINANCE texture.
+// shaders are GLSL ES 1.00 and the atlas is a LUMINANCE texture. Vertex array objects are used
+// where the context has them (VertexArrays); without them, each draw describes its vertices.
 //
 // On the desktop, the opengl package draws its overlay and its FlatRenderer through this package,
 // with an OpenGL 4.1 implementation of Functions; its 3D scene renderer is its own, as is metal's.
@@ -215,6 +215,22 @@ type Functions interface {
 	// version and the extensions). It is required, so a fork that forgets it does not compile
 	// rather than fitting nothing on a small GPU or everything on a large one.
 	Limits() Limits
+}
+
+// VertexArray names a vertex array object: a mesh's vertex layout, its buffers and its index
+// buffer, kept by the driver and bound in one call. 0 is the context's own, which the overlay's
+// passes describe before each draw.
+type VertexArray uint32
+
+// VertexArrays is what a context with vertex array objects (WebGL2, OpenGL ES 3) adds to
+// Functions. A Functions that also has these methods lets the scene renderer describe each mesh's
+// vertices once and bind them in one call a draw, instead of four to six; one without them (an
+// OpenGL ES 2 phone) describes them before every draw.
+type VertexArrays interface {
+	// CreateVertexArray is glGenVertexArrays.
+	CreateVertexArray() VertexArray
+	// BindVertexArray is glBindVertexArray; 0 binds the context's own.
+	BindVertexArray(array VertexArray)
 }
 
 // floatBytes views float32 values as the bytes the GPU reads, without copying. Every platform this

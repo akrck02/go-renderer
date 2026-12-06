@@ -147,6 +147,7 @@ func (renderer *SceneRenderer) drawFrame(frame sceneplan.Frame) {
 	renderer.drawCommands(frame.Opaque, frame.View)
 	renderer.drawCommands(frame.Transparent, frame.View)
 	renderer.switchUVs(false)
+	renderer.meshes.unbindArray() // the overlay's passes describe the context's own
 }
 
 // clear fills the bound framebuffer with the colour of the horizon, which stands in for the sky;
