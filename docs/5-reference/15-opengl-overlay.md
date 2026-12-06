@@ -127,7 +127,7 @@ type Frame struct {
 
 ### LightQuad
 
-LightQuad is a light laid out: a square of the screen it shines on, its colour (alpha: its intensity) and either a picture it shines through (Pictured), or a disc that is full inside Inner (a share of the square's half side) and fades to nothing at its edge.
+LightQuad is a light laid out: a square of the screen it shines on, its colour (alpha: its intensity) and either a picture it shines through (Pictured), or a disc that is full inside Inner (a share of the square's half side) and fades to nothing at its edge. A light added inside a draw2d clip shines only inside it (Clip, when Clipped): its square stays whole, so its disc or picture keeps its shape, and the backend draws only the part of it within the clip (AppendLightVertices does).
 
 ```go
 type LightQuad struct {
@@ -136,6 +136,8 @@ type LightQuad struct {
 	Picture  [4]float32 // where it reads its picture in the Pictures, when Pictured
 	Pictured bool
 	Inner    float32
+	Clip     [4]float32 // left, top, right, bottom on screen: where it may shine, when Clipped
+	Clipped  bool
 }
 ```
 

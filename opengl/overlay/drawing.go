@@ -86,9 +86,11 @@ func (painter *listPainter) paintCommand(command *draw2d.Command, scale float32)
 		painter.paintBackdrop(command, scale)
 	case draw2d.PointLightKind:
 		painter.lights.addPoint(command, scale)
+		painter.lights.clipLast(command, scale)
 	case draw2d.SpriteLightKind:
 		if bounds, found := painter.pictures.bounds(command.Picture); found {
 			painter.lights.addPicture(command, scale, bounds)
+			painter.lights.clipLast(command, scale)
 		}
 	case draw2d.LightingKind:
 		painter.lights.light(command, scale, len(painter.quads))
@@ -123,6 +125,16 @@ func (lights *frameLights) addPicture(command *draw2d.Command, scale float32, bo
 	lights.quads = append(lights.quads, LightQuad{
 		Screen: lightArea(command.Area, scale), Color: colourOf(command.Fill), Picture: rectangleOf(bounds), Pictured: true,
 	})
+}
+
+// clipLast keeps the light just added inside its command's clip, as draw2d promises of everything
+// drawn inside one.
+func (lights *frameLights) clipLast(command *draw2d.Command, scale float32) {
+	if !command.HasClip {
+		return
+	}
+	last := &lights.quads[len(lights.quads)-1]
+	last.Clip, last.Clipped = lightArea(command.Clip, scale), true
 }
 
 // lightArea is a light's square on screen, in pixels that are not rounded.
