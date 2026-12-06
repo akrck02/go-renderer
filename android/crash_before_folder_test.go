@@ -15,7 +15,6 @@ import (
 // application's folder before emptying it, still gives it to LastCrash. Read once from the wrong
 // folder and kept, "" would stand for the whole run, and Run would empty the real report unread.
 func TestALastCrashAskedBeforeTheFolderIsKnownIsNotLost(test *testing.T) {
-	test.Skip("hunter: lastReport reads once, so a LastCrash asked in an init or a package-level variable (before goStartMain sets TMPDIR) reads the wrong folder and keeps \"\"; Run then empties the real report without reading it, and the crash is lost (severity 2, regression ca3ef2d)")
 	before, application := test.TempDir(), test.TempDir() // os.TempDir before goStartMain, and after
 	report := "panic: the drawing fell over"
 	if err := os.WriteFile(filepath.Join(application, crashFileName), []byte(report), 0o600); err != nil {

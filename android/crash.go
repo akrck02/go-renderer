@@ -12,12 +12,15 @@ import (
 // report to.
 const crashFileName = "last-crash.txt"
 
-// crashReports keeps the report of the last run's crash. Reading it once, before Run empties the
-// file for this run, lets LastCrash answer from main's first line as well as from a frame.
+// crashReports keeps the report of the last run's crash. Reading it before Run empties the file for
+// this run lets LastCrash answer from main's first line as well as from a frame. The answer is
+// kept with the folder it was read from: one asked before goStartMain names the application's
+// folder (from a package's init) came from another, and is read again from the right one.
 type crashReports struct {
-	folder func() string // the application's own folder, known only once the activity has said it
-	once   sync.Once
-	last   string
+	folder   func() string // the application's own folder, known only once the activity has said it
+	mutex    sync.Mutex
+	readFrom string // the folder last read from, "" before any read
+	last     string
 }
 
 // crashes are the program's, in os.TempDir, which goStartMain sets to the application's folder.
@@ -25,13 +28,18 @@ var crashes = &crashReports{folder: os.TempDir}
 
 // lastReport is what the last run's crash left, or "" when it ended well.
 func (reports *crashReports) lastReport() string {
-	reports.once.Do(func() {
-		previous, err := os.ReadFile(filepath.Join(reports.folder(), crashFileName))
-		if err != nil {
-			return // no file: no run has crashed, or none has run
-		}
-		reports.last = strings.TrimSpace(string(previous))
-	})
+	reports.mutex.Lock()
+	defer reports.mutex.Unlock()
+	folder := reports.folder()
+	if folder == reports.readFrom {
+		return reports.last
+	}
+	reports.readFrom, reports.last = folder, ""
+	previous, err := os.ReadFile(filepath.Join(folder, crashFileName))
+	if err != nil {
+		return "" // no file: no run has crashed, or none has run
+	}
+	reports.last = strings.TrimSpace(string(previous))
 	return reports.last
 }
 
