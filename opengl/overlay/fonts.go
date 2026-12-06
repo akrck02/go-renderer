@@ -87,11 +87,7 @@ func firstGiven(sources ...fontSource) fontSource {
 // parseFont reads the font a source names: the file's only font, or the one at its index in a
 // collection.
 func parseFont(source fontSource) (*opentype.Font, error) {
-	collection, err := opentype.ParseCollection(source.data)
-	if err != nil {
-		return nil, err
-	}
-	return collection.Font(source.index)
+	return fontfiles.Parse(source.data, source.index) // the check SystemFonts's files pass
 }
 
 // fonts parses the embedded fonts once and keeps a face for every size asked for.

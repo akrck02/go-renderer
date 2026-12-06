@@ -1,6 +1,6 @@
 //go:build linux && !android
 
-package overlay
+package fontfiles
 
 import (
 	"os/exec"
@@ -8,14 +8,15 @@ import (
 	"strings"
 )
 
-// desktopFonts are the fonts the desktop is set to: the families GNOME's settings name (which
+// DesktopFonts are the fonts the desktop is set to: the families GNOME's settings name (which
 // most desktops keep), or else fontconfig's sans-serif and monospace, found with fc-match. Without
-// fc-match, or a file it names, it returns SystemFontNotFound and the fonts are looked for by name.
-func desktopFonts() (Fonts, error) {
+// fc-match, or a file it names, found is false and the fonts are looked for by name
+// (InterfaceFontsIn).
+func DesktopFonts() (fonts InterfaceFonts, found bool) {
 	family := desktopFamily("font-name", "sans-serif")
 	regular := matchedFont(family)
 	if regular.data == nil {
-		return Fonts{}, SystemFontNotFound
+		return InterfaceFonts{}, false
 	}
 	bold := regular
 	// a variable font holds every weight in one file: fc-match then names the same one
@@ -23,8 +24,7 @@ func desktopFonts() (Fonts, error) {
 		bold = found
 	}
 	mono := matchedFont(desktopFamily("monospace-font-name", "monospace"))
-	return Fonts{Regular: regular.data, Medium: regular.data, Bold: bold.data, Mono: mono.data,
-		regularIndex: regular.index, mediumIndex: regular.index, boldIndex: bold.index, monoIndex: mono.index}, nil
+	return InterfaceFonts{Regular: regular.font(), Bold: bold.font(), Mono: mono.font()}, true
 }
 
 // fontPlaceMask keeps the part of fontconfig's index that is a font's place in its file, the
@@ -38,6 +38,9 @@ type matchedFile struct {
 	index int
 	data  []byte
 }
+
+// font is the file's bytes and the font of it meant.
+func (matched matchedFile) font() Font { return Font{Data: matched.data, Index: matched.index} }
 
 // desktopFamily is the family a GNOME setting names, or fallback where there is no such setting.
 func desktopFamily(setting, fallback string) string {

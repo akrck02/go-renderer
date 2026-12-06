@@ -1,5 +1,7 @@
-// Package fontfiles finds and reads the system's font files: the fallback fonts for characters a
-// program's fonts lack, mapped rather than copied and read safely while other programs write them.
+// Package fontfiles finds and reads the system's font files: the fonts it draws its own interface
+// with (InterfaceFontsIn, DesktopFonts), read whole, and the fallback fonts for characters a
+// program's fonts lack (Fallbacks), mapped rather than copied and read safely while other programs
+// write them.
 //
 // The fonts a program draws with (the Go fonts, or its own) have Latin, Greek and Cyrillic. A
 // character they lack (Chinese, Arabic, Devanagari, a symbol) is drawn with one of the system's

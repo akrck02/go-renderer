@@ -1,6 +1,6 @@
 //go:build linux && !android
 
-package overlay
+package fontfiles
 
 import "testing"
 

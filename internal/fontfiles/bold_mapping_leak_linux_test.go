@@ -1,6 +1,6 @@
 //go:build linux && !android
 
-package overlay
+package fontfiles
 
 import (
 	"os"
@@ -11,7 +11,7 @@ import (
 	"golang.org/x/image/font/gofont/goregular"
 )
 
-// Hunter q, round 137: the mappings desktopFonts makes and hands out.
+// Hunter q, round 137: the mappings DesktopFonts makes and hands out.
 
 // mappingsOf counts this process's memory mappings of a file, as /proc/self/maps lists them.
 func mappingsOf(test *testing.T, path string) int {
@@ -29,7 +29,7 @@ func mappingsOf(test *testing.T, path string) int {
 	return count
 }
 
-// desktopFonts maps each font fontconfig names and keeps the mapping for as long as the program
+// DesktopFonts maps each font fontconfig names and keeps the mapping for as long as the program
 // draws text. A bold that is the regular's own font (one file of every weight, as a GNOME
 // desktop's variable fonts are) is not handed out: its mapping must be let go, or every call
 // leaves a copy of the desktop's font mapped that nothing reads.
@@ -44,17 +44,17 @@ func TestABoldThatIsTheRegularLeavesNoMappingBehind(test *testing.T) {
 		test.Fatal(err)
 	}
 	test.Setenv("PATH", folder) // no gsettings: fontconfig's own families
-	fonts, err := desktopFonts()
-	if err != nil {
-		test.Fatal(err)
+	fonts, found := DesktopFonts()
+	if !found {
+		test.Fatal("the fake fc-match's font is not found")
 	}
 	handedOut := map[*byte]bool{}
-	for _, data := range [][]byte{fonts.Regular, fonts.Medium, fonts.Bold, fonts.Mono} {
+	for _, data := range [][]byte{fonts.Regular.Data, fonts.Bold.Data, fonts.Mono.Data} {
 		if len(data) > 0 {
 			handedOut[&data[0]] = true
 		}
 	}
 	if mapped := mappingsOf(test, fontPath); mapped > len(handedOut) {
-		test.Errorf("the font file is mapped %d times, and desktopFonts handed out %d of them", mapped, len(handedOut))
+		test.Errorf("the font file is mapped %d times, and DesktopFonts handed out %d of them", mapped, len(handedOut))
 	}
 }
