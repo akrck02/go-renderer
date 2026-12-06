@@ -47,7 +47,8 @@ and fences are drawn as flat cards with a picture on them: where the opacity is 
 `alphaCutoff` (0.5 if the file gives none) nothing is drawn, and the rest is drawn solid, sorted
 and casting shadows as any opaque surface does (`scene.Material.AlphaCutoff`). gles, opengl and
 the 3DS cut it; the software, Vulkan, Metal and WebGPU backends draw such a card whole for now.
-Its shadow is the whole card's on every backend.
+In opengl its shadow, and what the water sees of it as ground, is cut as the card is: the shadow
+and seabed passes read the card's opacity, and only a masked caster binds its texture there.
 
 ## Extras: what glTF cannot say
 

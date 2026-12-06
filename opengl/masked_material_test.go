@@ -55,3 +55,28 @@ func TestAMaskedCardIsCutWhereItsOpacityIsUnderItsCutoff(test *testing.T) {
 		}
 	}
 }
+
+// A masked card over its cutoff casts its shadow as an opaque one does: the shadow pass cuts what
+// is under the cutoff, not every masked caster. (Beside TestAMaskedCardCutAwayCastsNoShadow.)
+func TestAMaskedCardOverItsCutoffCastsItsShadow(test *testing.T) {
+	openTestContext(test, lightTestSide, lightTestSide)
+	renderer, err := NewSceneRenderer(overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	renderer.Shadows.Enabled = true
+	world, lens := nightGround()
+	world.Environment.SunDirection = graphics.Vector{-0.5, 1, 0, 0}
+	world.Environment.Ambient = 0.3
+	renderer.Draw(world, lens, lightTestSide, lightTestSide, 0)
+	const shadowX, shadowY = 52, 32 // where the card's shadow falls, as in q's test
+	floor := floorPixel(shadowX, shadowY)
+	card := maskedCard(0.8)
+	card.Mesh.Material.Kind = scene.LitKind
+	card.Mesh.Positions = []float32{-2, 6, -2, -2, 6, 2, 2, 6, 2, 2, 6, -2}
+	world.Nodes = append(world.Nodes, card)
+	renderer.Draw(world, lens, lightTestSide, lightTestSide, 0)
+	if under := floorPixel(shadowX, shadowY); under[0] >= floor[0] {
+		test.Errorf("beside a card over its cutoff the floor shows %v, without the card %v; want it shaded", under, floor)
+	}
+}

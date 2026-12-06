@@ -199,7 +199,7 @@ func (renderer *SceneRenderer) drawArea(world *scene.Scene, camera camera.Lens, 
 	started := time.Now()
 	frame := renderer.planner.Plan(world, camera, area.Width, area.Height, renderer.Shadows)
 	renderer.rememberFramebuffers()
-	renderer.measurePass("seabed", func() { renderer.seabed.update(frame.Seabed) })
+	renderer.measurePass("seabed", func() { renderer.seabed.update(frame.Seabed, renderer.textures) })
 	var err error
 	renderer.measurePass("shadows", func() { err = renderer.renderShadows(world, frame, seconds) })
 	renderer.restoreFramebuffers() // the map passes drew into their own
@@ -273,7 +273,7 @@ func (renderer *SceneRenderer) renderShadows(world *scene.Scene, frame sceneplan
 	drawCaster := func(program *shaderProgram, command sceneplan.Command) {
 		renderer.drawGeometry(program, command, frame.Shadow.View, sceneplan.ShadowPass)
 	}
-	renderer.shadow.renderShadowPass(frame.Commands, frame.Shadow.Region, world.Environment.EffectiveVerticalScale(), world.Environment.Wind, seconds, drawCaster)
+	renderer.shadow.renderShadowPass(frame.Commands, frame.Shadow.Region, world.Environment.EffectiveVerticalScale(), world.Environment.Wind, seconds, renderer.textures, drawCaster)
 	return nil
 }
 

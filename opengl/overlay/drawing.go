@@ -217,7 +217,10 @@ func (painter *Painter) emojiPictures(text string, style pillStyle, scale float3
 	if isASCII(text) {
 		return shown // no emoji in it: most texts
 	}
-	size := max(pixels(style.textSize, scale), 1)
+	size, _ := textSize(style.textSize, scale) // the size it is drawn at, stretched from there
+	if size == 0 {
+		return shown
+	}
 	characters := painter.runesOf(text)
 	for index, character := range characters {
 		if emoji, coloured := painter.fonts.colourFor(style.face, size, character, askedAsEmoji(characters, index)); coloured {

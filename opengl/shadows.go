@@ -13,15 +13,15 @@ import (
 type shadowMap struct {
 	framebuffer, depthTexture uint32
 	resolution                int32
-	program                   *shaderProgram
+	programs                  *depthPrograms
 }
 
 func newShadowMap(resolution int32) (*shadowMap, error) {
-	program, err := newShaderProgram(sceneVertexShader, depthOnlyFragmentShader)
+	programs, err := newDepthPrograms()
 	if err != nil {
 		return nil, err
 	}
-	shadow := &shadowMap{resolution: resolution, program: program}
+	shadow := &shadowMap{resolution: resolution, programs: programs}
 	shadow.depthTexture = newDepthTexture(resolution)
 	enableDepthComparison(shadow.depthTexture)
 	if shadow.framebuffer, err = newDepthFramebuffer(shadow.depthTexture); err != nil {
@@ -76,7 +76,7 @@ type drawCaster func(program *shaderProgram, command sceneplan.Command)
 
 // renderShadowPass draws the depth of every opaque command as seen from the sun. It leaves the
 // shadow map's framebuffer bound: the scene renderer binds the caller's again.
-func (shadow *shadowMap) renderShadowPass(commands []sceneplan.Command, region sceneplan.ShadowRegion, verticalScale float32, wind scene.Wind, seconds float64, draw drawCaster) {
+func (shadow *shadowMap) renderShadowPass(commands []sceneplan.Command, region sceneplan.ShadowRegion, verticalScale float32, wind scene.Wind, seconds float64, textures *textureStore, draw drawCaster) {
 	gl.BindFramebuffer(gl.FRAMEBUFFER, shadow.framebuffer)
 	gl.Viewport(0, 0, shadow.resolution, shadow.resolution)
 	gl.Clear(gl.DEPTH_BUFFER_BIT)
@@ -85,18 +85,18 @@ func (shadow *shadowMap) renderShadowPass(commands []sceneplan.Command, region s
 	gl.DepthMask(true)
 	gl.Enable(gl.POLYGON_OFFSET_FILL)
 	gl.PolygonOffset(2, 4)
-	program := shadow.program
-	gl.UseProgram(program.handle)
-	program.setMatrix("projection", region.LightProjection)
-	program.setMatrix("view", region.LightView)
-	program.setFloat("verticalScale", verticalScale)
-	program.setFloat("time", float32(seconds))
-	setWind(program, wind)
+	shadow.programs.start(func(program *shaderProgram) {
+		program.setMatrix("projection", region.LightProjection)
+		program.setMatrix("view", region.LightView)
+		program.setFloat("verticalScale", verticalScale)
+		program.setFloat("time", float32(seconds))
+		setWind(program, wind)
+	})
 	for _, command := range commands {
 		if !sceneplan.CastsShadow(command) {
 			continue
 		}
-		draw(program, command)
+		draw(shadow.programs.forCommand(command, textures), command)
 	}
 	gl.Disable(gl.POLYGON_OFFSET_FILL)
 }

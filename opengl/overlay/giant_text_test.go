@@ -25,7 +25,6 @@ func paintedHeadline(test *testing.T, text string, size float32) []Quad {
 // measured: a 512-pixel 😀 is about 639 pixels wide. It was drawn before huge text was stretched;
 // now it measures its width and draws nothing.
 func TestAnEmojiAboveTheLargestGlyphSizeIsDrawn(test *testing.T) {
-	test.Skip("hunter: an emoji above 256 px draws nothing, though it measures its width (severity 2, regression 493c567)")
 	measurer, err := NewMeasurer(Fonts{})
 	if err != nil {
 		test.Fatal(err)

@@ -14,7 +14,7 @@ import (
 type seabedMap struct {
 	framebuffer, depthTexture uint32
 	resolution                int32
-	program                   *shaderProgram
+	programs                  *depthPrograms
 	plan                      sceneplan.SeabedPlan
 	owner                     contextOwner // the renderer whose context the ground is drawn in
 }
@@ -22,11 +22,11 @@ type seabedMap struct {
 const seabedResolution = 2048
 
 func newSeabedMap(resolution int32, owner contextOwner) (*seabedMap, error) {
-	program, err := newShaderProgram(sceneVertexShader, depthOnlyFragmentShader)
+	programs, err := newDepthPrograms()
 	if err != nil {
 		return nil, err
 	}
-	seabed := &seabedMap{resolution: resolution, program: program, owner: owner}
+	seabed := &seabedMap{resolution: resolution, programs: programs, owner: owner}
 	seabed.depthTexture = newDepthTexture(resolution)
 	if seabed.framebuffer, err = newDepthFramebuffer(seabed.depthTexture); err != nil {
 		return nil, err
@@ -35,29 +35,29 @@ func newSeabedMap(resolution int32, owner contextOwner) (*seabedMap, error) {
 }
 
 // update renders the seabed map when the plan says the ground changed.
-func (seabed *seabedMap) update(plan sceneplan.SeabedPlan) {
+func (seabed *seabedMap) update(plan sceneplan.SeabedPlan, textures *textureStore) {
 	seabed.plan = plan
 	if plan.Redraw && plan.Available {
-		seabed.render(plan.Region, plan.Casters)
+		seabed.render(plan.Region, plan.Casters, textures)
 	}
 }
 
 // render draws the ground depth from above, without vertical exaggeration. It leaves the seabed
 // map's framebuffer bound: the scene renderer binds the caller's again.
-func (seabed *seabedMap) render(region sceneplan.SeabedRegion, commands []sceneplan.Command) {
+func (seabed *seabedMap) render(region sceneplan.SeabedRegion, commands []sceneplan.Command, textures *textureStore) {
 	gl.BindFramebuffer(gl.FRAMEBUFFER, seabed.framebuffer)
 	gl.Viewport(0, 0, seabed.resolution, seabed.resolution)
 	gl.Clear(gl.DEPTH_BUFFER_BIT)
 	gl.Enable(gl.DEPTH_TEST)
 	gl.DepthFunc(gl.LESS)
 	gl.DepthMask(true)
-	program := seabed.program
-	gl.UseProgram(program.handle)
-	program.setMatrix("projection", region.ViewProjection)
-	program.setMatrix("view", graphics.Identity())
-	program.setFloat("verticalScale", 1)
+	seabed.programs.start(func(program *shaderProgram) {
+		program.setMatrix("projection", region.ViewProjection)
+		program.setMatrix("view", graphics.Identity())
+		program.setFloat("verticalScale", 1)
+	})
 	for _, command := range commands {
-		drawWholeMesh(seabed.owner, program, command)
+		drawWholeMesh(seabed.owner, seabed.programs.forCommand(command, textures), command)
 	}
 }
 

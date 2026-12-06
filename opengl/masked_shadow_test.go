@@ -24,7 +24,6 @@ func floorPixel(x, y int) [4]byte {
 // where a low sun throws its shadow. The shadow pass writes the card's depth with no cut
 // (depthOnlyFragmentShader), so a cut card still casts its whole square, as a leaf card would.
 func TestAMaskedCardCutAwayCastsNoShadow(test *testing.T) {
-	test.Skip("hunter: a masked card casts the shadow of its whole quad, cut parts too: the shadow pass does not cut (severity 2, pre-existing; a779d51 cuts the card but not its shadow)")
 	openTestContext(test, lightTestSide, lightTestSide)
 	renderer, err := NewSceneRenderer(overlay.Fonts{})
 	if err != nil {

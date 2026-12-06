@@ -545,3 +545,20 @@ const depthOnlyFragmentShader = `
 void main() {
 }
 ` + "\x00"
+
+// maskedDepthFragmentShader writes only depth, and none where a masked material is cut (see
+// scene.Material.AlphaCutoff): its opacity is reckoned as sceneFragmentShader reckons it.
+const maskedDepthFragmentShader = `
+#version 410
+in vec4 surfaceColor;
+in vec2 surfaceUV;
+uniform vec4 baseColor;
+uniform float alphaCutoff;
+uniform int textured;
+uniform sampler2D surfaceTexture;
+void main() {
+    float opacity = surfaceColor.a * baseColor.a;
+    if (textured == 1) opacity *= texture(surfaceTexture, surfaceUV).a;
+    if (opacity < alphaCutoff) discard;
+}
+` + "\x00"
