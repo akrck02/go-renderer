@@ -507,14 +507,28 @@ func (painter *Painter) iconCharacter(name string) rune {
 		return 0
 	}
 	character, found := lucide.Codepoint(name)
-	if found {
+	if found && painter.fonts.parsed[iconFace] != nil {
 		return character
 	}
-	if !painter.warned[name] {
-		painter.warned[name] = true
-		painter.Report("overlay: no icon named " + quote(name) + " (see https://lucide.dev/icons)")
+	if found {
+		painter.reportOnce(noIconFont, "overlay: no icon font: built with the ownfonts tag, icons come only from Fonts.Icons")
+		return 0
 	}
+	painter.reportOnce(name, "overlay: no icon named "+quote(name)+" (see https://lucide.dev/icons)")
 	return 0
+}
+
+// noIconFont is the warned key of the missing icon font: one warning for every icon, since the
+// font is what is missing. No icon name is empty, so it cannot clash with one.
+const noIconFont = ""
+
+// reportOnce reports message the first time key is warned about.
+func (painter *Painter) reportOnce(key, message string) {
+	if painter.warned[key] {
+		return
+	}
+	painter.warned[key] = true
+	painter.Report(message)
 }
 
 // Report tells the program of a problem a frame works around: through Warn when the program set

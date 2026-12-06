@@ -5,11 +5,12 @@
 //
 // The whole font is about 900 KB (416 KB compressed). A program that must download little (a web
 // page) can be built with the smallfonts tag, which embeds only SmallIcons, cut from it by
-// ../smallfonts/cut.go: every other name is then unknown.
+// ../smallfonts/cut.go: every other name is then unknown. A program that brings its own fonts can
+// be built with the ownfonts tag, which embeds none: it gives the font itself, if it draws icons.
 package lucide
 
-// Font returns the TrueType data of the icon font: the whole of it, or SmallIcons with the
-// smallfonts tag.
+// Font returns the TrueType data of the icon font: the whole of it, SmallIcons with the
+// smallfonts tag, or nil with the ownfonts tag.
 func Font() []byte { return font }
 
 // Codepoint returns the character of an icon in the font, and false for an unknown name, or one

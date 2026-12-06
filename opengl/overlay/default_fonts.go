@@ -1,4 +1,4 @@
-//go:build !smallfonts
+//go:build !smallfonts && !ownfonts
 
 package overlay
 

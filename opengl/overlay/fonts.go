@@ -30,13 +30,17 @@ const (
 
 // Fonts are what a Painter or a Measurer draws text with: the TrueType or OpenType fonts, one per
 // weight, and where the system's fonts are, for the characters they lack. The zero value is the
-// default: the Go fonts and the system's usual folders.
+// default: the Go fonts and the system's usual folders. Built with the ownfonts tag, which embeds
+// no font, Regular must be given, and each other weight left empty is drawn with it.
 type Fonts struct {
 	// Regular, Medium, Bold and Mono are a font file's bytes each; an empty one keeps the Go font
 	// of that weight. A Bold that is the Regular's own file (a variable font, which holds every
 	// weight) is drawn as a made-up bold, its strokes widened. Display is a decorative font for the labels that ask for it
 	// (scene.Label.Display); an empty one writes them in the labels' own font (Medium).
 	Regular, Medium, Bold, Mono, Display []byte
+	// Icons is an icon font with Lucide's characters (lucide.ttf, or a part of it); an empty one
+	// keeps the built-in Lucide.
+	Icons []byte
 	// Folders are where the system's fonts and colour emoji are looked for, for characters the
 	// fonts lack. nil is DefaultFontFolders(); an empty, non-nil list looks nowhere, and such
 	// characters are drawn as a question mark, unless UseSystemEmoji has a drawer for them. In
@@ -53,14 +57,19 @@ func (chosen Fonts) folders() []string {
 }
 
 // fontFiles are the files of the fonts a Fonts left empty draws with (defaultFonts): the whole Go
-// fonts, or, built with the smallfonts tag, their Latin-1 part (see smallfonts/cut.go).
+// fonts; built with the smallfonts tag, their Latin-1 part (see smallfonts/cut.go); built with the
+// ownfonts tag, none, for a program that brings its own and should not carry these.
 type fontFiles struct{ regular, medium, bold, mono []byte }
 
-func orDefault(chosen, fallback []byte) []byte {
-	if len(chosen) > 0 {
-		return chosen
+// firstGiven is the first font file of the list that is not empty: the one a program chose, else
+// the built-in one, else, built with the ownfonts tag, the program's Regular.
+func firstGiven(files ...[]byte) []byte {
+	for _, file := range files {
+		if len(file) > 0 {
+			return file
+		}
 	}
-	return fallback
+	return nil
 }
 
 // prebuiltCharacters are drawn into the atlas as soon as a face is first used, so the first frames
@@ -107,13 +116,21 @@ type faceKey struct {
 }
 
 func loadFonts(chosen Fonts) (*fonts, error) {
-	sources := map[faceName][]byte{textFace: orDefault(chosen.Medium, defaultFonts.medium), strongFace: orDefault(chosen.Bold, defaultFonts.bold),
-		iconFace: lucide.Font(), regularFace: orDefault(chosen.Regular, defaultFonts.regular), monoFace: orDefault(chosen.Mono, defaultFonts.mono),
-		displayFace: orDefault(chosen.Display, orDefault(chosen.Medium, defaultFonts.medium))}
+	regular := firstGiven(chosen.Regular, defaultFonts.regular)
+	if regular == nil {
+		return nil, FontMissing
+	}
+	medium := firstGiven(chosen.Medium, defaultFonts.medium, regular)
+	bold := firstGiven(chosen.Bold, defaultFonts.bold, regular)
+	sources := map[faceName][]byte{textFace: medium, strongFace: bold, iconFace: firstGiven(chosen.Icons, lucide.Font()),
+		regularFace: regular, monoFace: firstGiven(chosen.Mono, defaultFonts.mono, regular), displayFace: firstGiven(chosen.Display, medium)}
 	system, emoji := systemFontsIn(chosen.folders())
 	loaded := &fonts{parsed: map[faceName]*opentype.Font{}, faces: map[faceKey]font.Face{}, measures: map[faceKey]faceMetrics{}, fallbackFaces: map[fallbackKey]font.Face{},
-		system: system, emoji: emoji, boldMadeUp: len(chosen.Bold) > 0 && bytes.Equal(chosen.Bold, chosen.Regular)}
+		system: system, emoji: emoji, boldMadeUp: bytes.Equal(bold, regular)}
 	for name, data := range sources {
+		if data == nil {
+			continue // no icon font: built with the ownfonts tag, and none given
+		}
 		parsed, err := opentype.Parse(data)
 		if err != nil {
 			return nil, failure.Wrap(FontNotRead, "face "+strconv.Itoa(int(name)), err)
@@ -131,6 +148,9 @@ func (loaded *fonts) face(name faceName, size int) font.Face {
 	key := faceKey{name, size}
 	if face, found := loaded.faces[key]; found {
 		return face
+	}
+	if loaded.parsed[name] == nil { // the icon font, when there is none
+		return nil
 	}
 	hinting := font.HintingVertical
 	if name == iconFace {

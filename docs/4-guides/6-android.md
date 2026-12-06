@@ -123,6 +123,10 @@ a download. A panic's report and `LastCrash` still name every function and line:
 keeps its own table for that. Leave them out of the command only to step through the program
 with a debugger.
 
+A program that draws with the phone's fonts (Roboto, in `/system/fonts`) can add `-tags ownfonts`,
+which leaves the built-in Go fonts and Lucide out: 1.5 MB less for Go UI's library (see *A
+program's own fonts* in the overlay guide). It then gives its icon font in `overlay.Fonts.Icons`.
+
 On a Mac the NDK's folder is `prebuilt/darwin-x86_64`. A package then holds
 `lib/arm64-v8a/libprogram.so` and a manifest whose activity is `android.app.NativeActivity`, with
 `android.app.lib_name` set to `program`; go-renderer's `Activity` takes its place to know which
