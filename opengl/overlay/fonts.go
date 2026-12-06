@@ -2,6 +2,7 @@ package overlay
 
 import (
 	"bytes"
+	"encoding/binary"
 	"image"
 	"image/draw"
 	"math"
@@ -89,6 +90,39 @@ type fonts struct {
 	// iconsDrawn tells, for each icon character asked about, whether the icon font has it: the
 	// cut Lucide of the smallfonts tag, or a part of it a program gave, lacks the others
 	iconsDrawn map[rune]bool
+	// kerningFaces are the faces whose font has kerning pairs; the Go fonts have none, so a line
+	// in them never asks the font about a pair of letters
+	kerningFaces faceSet
+}
+
+// faceSet is a set of faces, one bit for each.
+type faceSet uint
+
+// with is the set with a face added.
+func (set faceSet) with(name faceName) faceSet { return set | 1<<name }
+
+// has tells whether a face is in the set.
+func (set faceSet) has(name faceName) bool { return set&(1<<name) != 0 }
+
+// hasKerning tells whether a font file has a table of kerning pairs (kern) or of glyph positions
+// (GPOS, where newer fonts keep them), from its table directory: a list of four-letter tags after
+// a twelve-byte header. A file whose directory cannot be read is taken to have one.
+func hasKerning(data []byte) bool {
+	const headerSize, recordSize, tagSize = 12, 16, 4
+	if len(data) < headerSize {
+		return true
+	}
+	tables := int(binary.BigEndian.Uint16(data[4:6]))
+	if len(data) < headerSize+tables*recordSize {
+		return true
+	}
+	for index := range tables {
+		start := headerSize + index*recordSize
+		if tag := string(data[start : start+tagSize]); tag == "kern" || tag == "GPOS" {
+			return true
+		}
+	}
+	return false
 }
 
 type fallbackKey struct {
@@ -122,6 +156,9 @@ func loadFonts(chosen Fonts) (*fonts, error) {
 			return nil, failure.Wrap(FontNotRead, "face "+strconv.Itoa(int(name)), err)
 		}
 		loaded.parsed[name] = parsed
+		if hasKerning(data) {
+			loaded.kerningFaces = loaded.kerningFaces.with(name)
+		}
 	}
 	return loaded, nil
 }
@@ -245,7 +282,7 @@ func (loaded *fonts) kerning(name faceName, size int, previous, character rune) 
 // kerningIn is kerning with the face already looked up and whether it draws character itself
 // (own) already known, as a line drawing each character has them.
 func (loaded *fonts) kerningIn(face font.Face, name faceName, previous, character rune, own bool) float32 {
-	if previous == noLetter || name == iconFace || !own {
+	if previous == noLetter || name == iconFace || !own || !loaded.kerningFaces.has(name) {
 		return 0
 	}
 	return toPixels(face.Kern(previous, character))
