@@ -47,6 +47,23 @@ GO_RENDERER_SCREEN_TESTS=1 xvfb-run -a go test ./windowloop ./cmd/visor
 The examples in `*_test.go` (`ExampleFlatRenderer`, `ExampleState_Pressed`…) are the guides' code:
 if a guide's code changes, change its example.
 
+The tutorial's code is checked the same way. A test puts each lesson's program together from its
+page, bonus and final challenge included, and builds it in a module of its own. It builds the
+viewer's cgo, so it runs only when asked:
+
+```sh
+GO_RENDERER_TUTORIAL_TESTS=1 go test ./viewer -run Tutorial
+```
+
+Some tests keep a file they made, and write it again when asked, after a change on purpose. Look
+at what they wrote before committing it:
+
+| Flag | Writes |
+|---|---|
+| `go test ./opengl -run Texture -update` | the reference pictures in `opengl/testdata` |
+| `go test ./loaders -run TutorialsIsland -update-island` | lesson 6's `docs/3-the-quest/island.glb` |
+| `GO_RENDERER_TUTORIAL_TESTS=1 xvfb-run -a go test ./viewer -run Tutorial -update-tutorial-pictures` | lessons 3 and 4's pictures, drawn from their code |
+
 After changing a public name or its comment, regenerate the reference:
 
 ```sh

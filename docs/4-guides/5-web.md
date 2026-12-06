@@ -148,7 +148,10 @@ once.
 - **The loop.** `browser.Run` is `windowloop.Run`'s twin: the same fixed-step clock
   (`frameloop`, shared by both), the same drawing on demand. It asks for an animation frame only
   when something happens (an event, a size change, `RequestFrame`, `browser.Wake`), so a page left
-  alone draws no frames at all.
+  alone draws no frames at all. Each frame steps with `frameloop.StepFrame`, so a program's pace
+  follows the clock whatever the screen's rate. When the mouse leaves the canvas with no button
+  held, the pointer goes off it, so nothing stays hovered; a drag, which the canvas captured, goes
+  on.
 - **Inside a page's own application.** A program can be one screen of a larger web application,
   drawing in a canvas the page gives it (`Options.Canvas` in Go UI). When the page takes that screen
   away, it asks the program to stop (`browser.Stop`): `Run` returns after one more frame, and every

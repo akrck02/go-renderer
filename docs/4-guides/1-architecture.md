@@ -181,7 +181,9 @@ viewer gives its cameras and shortcuts `State.Unclaimed()`, a copy without what 
 slider being dragged does not turn the camera. `State.Clicked(button)` tells a click from the end
 of a drag: the button was let go within `ClickDistancePixels` of where it went down
 (`TapDistancePixels` for a finger), however it paused on the way, so a drag that turned the camera
-plants nothing. `camera.Orbit`
+plants nothing. When the mouse leaves the window with no button held, or a finger is lifted, the
+pointer goes off the window (`CursorX` and `CursorY` far outside it), so nothing stays hovered; a
+drag goes on past the edge. `camera.Orbit`
 (drag, pan, zoom), `camera.Walk` (first person on the ground) and `camera.Map` (a flat map, from
 above or isometric) turn it into a camera placement.
 

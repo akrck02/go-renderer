@@ -46,9 +46,9 @@ suggestions, and a text area's new line. A keyboard that sends Enter as a key ev
 do) is not tried yet.
 
 **A finger lifted leaves nothing under it.** After the frame where a finger is lifted
-(`input.TouchPointer`), the pointer goes off the window (`State.PointerLeaves`): with a mouse, the
-control under the pointer is lit, and a touch screen would otherwise keep the last control touched
-lit.
+(`input.TouchPointer`), the pointer goes off the window, as a mouse's does when it leaves it: with a
+mouse, the control under the pointer is lit, and a touch screen would otherwise keep the last
+control touched lit.
 
 **Notifications.** `Notify(channel, id, title, text)` puts a notification in the phone's shade, as
 other applications' are, on a `Channel` the application's settings list (`MessagesChannel` is one

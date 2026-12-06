@@ -172,7 +172,9 @@ texture, so the backdrop is drawn clear instead. Draw a smaller frame, or accept
 ### `WARN overlay.atlas-full: the overlay's images are full at the device's largest texture, …`
 
 The overlay keeps its letters and pictures in one image, and it has grown as large as the chip
-allows. Some text or pictures are not drawn. Use fewer or smaller pictures, or fewer text sizes.
+allows, and letting go of what earlier frames drew did not make room: what is on screen needs
+more than it holds, so some text or pictures are not drawn. Show fewer or smaller pictures, or
+fewer text sizes, at once.
 
 Why each one happens, and what it costs, is in [when the device is
 small](4-guides/15-when-the-device-is-small.md).
