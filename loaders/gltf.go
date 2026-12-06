@@ -425,6 +425,11 @@ func (file *gltfFile) readIndices(accessorNumber, vertexCount int) ([]uint32, er
 	if err := file.memory.reserve(int64(accessor.Count), bytesPerIndex, "accessor "+strconv.Itoa(accessorNumber)); err != nil {
 		return nil, err
 	}
+	if vertexCount == 0 && accessor.Count > 0 {
+		// no index names a vertex of none, the zeros of an accessor with no buffer view too,
+		// which are not read below
+		return nil, failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" holds indices of a primitive with no vertices", nil)
+	}
 	indices := make([]uint32, accessor.Count)
 	substitutes, err := file.findSparse(accessorNumber, accessor)
 	if err != nil {

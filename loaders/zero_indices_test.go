@@ -8,7 +8,6 @@ import "testing"
 // still name a vertex: a primitive of no vertices whose three indices are such zeros is refused,
 // or a triangle points past the mesh's positions and the first question about the ground panics.
 func TestZeroIndicesOfAMeshWithNoVerticesAreRefused(test *testing.T) {
-	test.Skip("hunter: readIndices does not check indices stored as zeros (no buffer view) against the vertex count, so a primitive of no vertices loads with triangles past its positions and GroundHeight panics (severity 3, pre-existing)")
 	document := map[string]any{
 		"asset":  map[string]any{"version": "2.0"},
 		"scene":  0,
