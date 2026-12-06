@@ -117,19 +117,30 @@ func DecodePicture(reader io.Reader) (image.Image, error) {
 	if err != nil {
 		return nil, failure.Wrap(ImageNotDecoded, "its content", err)
 	}
-	header, _, err := image.DecodeConfig(bytes.NewReader(content))
-	if err != nil {
-		return nil, failure.Wrap(ImageNotDecoded, "its header", err)
-	}
-	// counted in 64 bits: two sides of 65,535 overflow a 32-bit int
-	if int64(header.Width)*int64(header.Height) > largestDecodedPixels {
-		return nil, failure.Wrap(PictureTooLarge, fmt.Sprintf("%d × %d pixels", header.Width, header.Height), nil)
+	if _, _, err := PictureSize(content); err != nil {
+		return nil, err
 	}
 	picture, _, err := image.Decode(bytes.NewReader(content))
 	if err != nil {
 		return nil, failure.Wrap(ImageNotDecoded, "", err)
 	}
 	return picture, nil
+}
+
+// PictureSize reads the width and height, in pixels, a PNG, JPEG or GIF picture's header declares,
+// without decoding its pixels, so a program can count what decoding will take first. A picture
+// declaring more than 16,384 × 16,384 pixels is refused (PictureTooLarge), as DecodePicture
+// refuses it.
+func PictureSize(content []byte) (width, height int, err error) {
+	header, _, err := image.DecodeConfig(bytes.NewReader(content))
+	if err != nil {
+		return 0, 0, failure.Wrap(ImageNotDecoded, "its header", err)
+	}
+	// counted in 64 bits: two sides of 65,535 overflow a 32-bit int
+	if int64(header.Width)*int64(header.Height) > largestDecodedPixels {
+		return 0, 0, failure.Wrap(PictureTooLarge, fmt.Sprintf("%d × %d pixels", header.Width, header.Height), nil)
+	}
+	return header.Width, header.Height, nil
 }
 
 // NewBlankImage makes an Image of a size, transparent, for pixels the program writes itself (a

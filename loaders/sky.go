@@ -173,6 +173,9 @@ func (file *gltfFile) readImage(name string) (image.Image, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := file.reservePixels(content, "sky image "+name); err != nil {
+		return nil, err
+	}
 	decoded, err := draw2d.DecodePicture(bytes.NewReader(content))
 	if err != nil {
 		return nil, failure.Wrap(ImageNotDecoded, "sky image "+name, err)

@@ -25,6 +25,8 @@ const (
 	bytesPerIndex        = 4
 	// bytesPerInstance is an instance's transform (16 floats) and colour (4 floats).
 	bytesPerInstance = (16 + 4) * bytesPerFloat
+	// bytesPerPixel is a decoded picture's pixel, kept as straight RGBA, a byte for each channel.
+	bytesPerPixel = 4
 )
 
 // memoryAllowance counts what reading one file allocates, against what its size allows.

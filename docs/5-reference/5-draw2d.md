@@ -23,6 +23,7 @@ easy to build and to check in tests.
 | Function | |
 |---|---|
 | `func DecodePicture(reader io.Reader) (image.Image, error)` | DecodePicture reads a PNG, JPEG or GIF picture as it is stored, for a program that reads its pixels itself (a sky's panorama). |
+| `func PictureSize(content []byte) (width, height int, err error)` | PictureSize reads the width and height, in pixels, a PNG, JPEG or GIF picture's header declares, without decoding its pixels, so a program can count what decoding will take first. |
 
 ### Constants and variables
 

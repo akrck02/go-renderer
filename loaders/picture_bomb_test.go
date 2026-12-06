@@ -84,7 +84,6 @@ func texturedTriangleWith(test *testing.T, picture []byte) string {
 // (576 MB more): over 700 MB from 140 KB, and a few such pictures in one file take gigabytes.
 // The child that opens it may use 2 GB, so the test cannot take the machine's memory.
 func TestAPicturesPixelsCountAgainstTheFilesAllowance(test *testing.T) {
-	test.Skip("hunter: picture() decodes a texture through draw2d.DecodeImage, whose only bound is 16,384² pixels, without reserving its pixels against the file's memory allowance: a 140 KB .glb with a 12,000² grey PNG asks for 144 MB and then 579 MB more, past the 256 MiB a file that size may; in a child with 2 GB of address space it dies with fatal error: out of memory (severity 3, pre-existing)")
 	const side = 12000
 	path := texturedTriangleWith(test, blackSquarePNG(test, side))
 	printed, err := loadInChild(test, path)

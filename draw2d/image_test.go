@@ -2,6 +2,7 @@ package draw2d
 
 import (
 	"bytes"
+	"errors"
 	"hash/maphash"
 	"image"
 	"image/color"
@@ -100,5 +101,20 @@ func TestEveryKindOfPictureBecomesTheStraightPixelsDrawWouldGive(test *testing.T
 		if got := NewImage(picture).Pixels; !bytes.Equal(got.Pix, want.Pix) || got.Rect != want.Rect {
 			test.Errorf("%s: %v\nwant %v", name, got.Pix, want.Pix)
 		}
+	}
+}
+
+// A picture's size is read from its header alone, so a program can count its pixels before it
+// decodes them.
+func TestAPicturesSizeIsReadFromItsHeader(test *testing.T) {
+	var encoded bytes.Buffer
+	if err := png.Encode(&encoded, image.NewNRGBA(image.Rect(0, 0, 30, 20))); err != nil {
+		test.Fatal(err)
+	}
+	if width, height, err := PictureSize(encoded.Bytes()); err != nil || width != 30 || height != 20 {
+		test.Errorf("read %d × %d, %v; want 30 × 20", width, height, err)
+	}
+	if _, _, err := PictureSize([]byte("not a picture")); !errors.Is(err, ImageNotDecoded) {
+		test.Errorf("%v, not %s", err, ImageNotDecoded.Name())
 	}
 }

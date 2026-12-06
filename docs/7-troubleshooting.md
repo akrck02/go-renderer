@@ -127,8 +127,9 @@ the folder first, or name a file in one you can write to.
 
 The file asks for more memory than its size makes sense of: what the loader builds from it may
 take 64 bytes for each byte of the file and its buffers, and at least 256 MiB. The message names
-what asked for too much: `the instances of a node`, `accessor 3`, `a copy of accessor 3` or
-`transformed UVs of accessor 3`. A real model never
+what asked for too much: `the instances of a node`, `accessor 3`, `a copy of accessor 3`,
+`transformed UVs of accessor 3` or `the pixels of texture picture in buffer view 2` (a picture
+counts 4 bytes for each pixel its header declares, before it is decoded). A real model never
 grows that much; a broken export or a hostile file (a kilobyte declaring millions of instances of
 zeros) does. Export the file again; if it is real and still refused, open an issue with it.
 

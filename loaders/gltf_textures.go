@@ -181,6 +181,9 @@ func (file *gltfFile) picture(number int) (*draw2d.Image, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := file.reservePixels(content, "texture picture "+name); err != nil {
+		return nil, err
+	}
 	picture, err := draw2d.DecodeImage(bytes.NewReader(content))
 	if err != nil {
 		return nil, failure.Wrap(ImageNotDecoded, "texture picture "+name, err)
@@ -190,6 +193,17 @@ func (file *gltfFile) picture(number int) (*draw2d.Image, error) {
 	}
 	file.pictures[number] = picture
 	return picture, nil
+}
+
+// reservePixels counts a picture's pixels against the file's allowance, from the size its header
+// declares, before it is decoded: a picture of a few kilobytes may declare 12,000 × 12,000
+// pixels, hundreds of megabytes once decoded.
+func (file *gltfFile) reservePixels(content []byte, name string) error {
+	width, height, err := draw2d.PictureSize(content)
+	if err != nil {
+		return failure.Wrap(ImageNotDecoded, name, err)
+	}
+	return file.memory.reserve(int64(width)*int64(height), bytesPerPixel, "the pixels of "+name)
 }
 
 // imageContent is an image's encoded bytes, and a name for it in errors.
