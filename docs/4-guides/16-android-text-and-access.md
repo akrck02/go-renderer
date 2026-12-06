@@ -14,9 +14,16 @@ for it does nothing on recent Androids, so the window's `InputMethodManager` is 
 with the NDK's call as a fallback. A finger coming down while typing asks again, for a person who
 put the keyboard away and touched the field to have it back. Every key, from either keyboard, is
 given the character Android's own `KeyEvent.getUnicodeChar` says it types: any layout's letters,
-accented ones, digits and symbols. A hardware keyboard's dead key (´ then e for «é») waits for
-the next letter, as in Android's own fields: Enter or Tab write the accent before themselves, and
-Backspace takes it back without deleting anything else. A package whose activity has
+accented ones, digits and symbols. The key event asked about carries the keyboard's device id, so
+Android answers with the layout that keyboard was given in the settings (German, French, English
+(US) International); without it, Android answers with its virtual keyboard's map, a US one. A
+hardware keyboard's dead key (´ then e for «é») waits for the next letter, as in Android's own
+fields: Enter or Tab write the accent before themselves, and Backspace takes it back without
+deleting anything else. Android names a dead key by an accent of its own table (`KeyCharacterMap`'s
+`sAccentToCombining`, copied whole into `androidAccents`), which may be plain punctuation: US
+International's dead apostrophe comes as `'` and means an acute, so `'` then `e` is «é», and `'`
+then a space writes the `'` itself. Tried on the Android 14 emulator with a keyboard made through
+Linux's `uinput` and given that layout's apostrophe key. A package whose activity has
 `windowSoftInputMode="adjustResize"`
 keeps what is typed in sight: the window keeps its size, and Android tells how much of its bottom
 the keyboard covers through `onContentRectChanged`, when the insets are read again.
