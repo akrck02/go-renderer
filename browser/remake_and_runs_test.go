@@ -36,9 +36,6 @@ func TestARunEndedByARemakesPanicLeavesNoFrameOrListener(test *testing.T) {
 // could not be made again, the page offering to start over) and fails to set it up this time has
 // not started it either: "Could not start", as after a first run that stopped well.
 func TestARunAfterOneThatFailedThenCannotStartSaysItCouldNotStart(test *testing.T) {
-	test.Skip("hunter: drewAFrame is reset only by a Run that ends without an error, so after a run that drew and then failed, a later setup failure before Run reads \"Stopped:\" (severity 1, regression b5194ef)")
-	drew := drewAFrame.Load()
-	test.Cleanup(func() { drewAFrame.Store(drew) })
 	webgl, returned := runWithWebGL(test, func() {}, func() {})
 	js.Global().Call("deliverFrames") // the first run draws
 	webgl.OnRestored(func() { panic("the new renderer fell over") })

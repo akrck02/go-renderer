@@ -3,24 +3,28 @@
 package browser
 
 import (
+	"errors"
 	"fmt"
-	"sync/atomic"
 	"syscall/js"
 )
 
-// drewAFrame is whether the current run has drawn a frame, so ShowWhyItStopped can tell a program
-// that could not start from one that stopped later. Each Run starts it false, and a Run that ends
-// without an error sets it false again: a page that runs its program a second time and fails
-// before Run has not started it.
-var drewAFrame atomic.Bool
+// stoppedAfterDrawing is an error Run ended with after it had drawn a frame. It reads and matches
+// as the error it holds; ShowWhyItStopped reads from it that the program had started. Carrying
+// this in the error, not in a flag of the package, ties it to the run the error came from: a page
+// that runs its program again and fails before Run gets an error without it.
+type stoppedAfterDrawing struct{ err error }
+
+func (stopped stoppedAfterDrawing) Error() string { return stopped.err.Error() }
+func (stopped stoppedAfterDrawing) Unwrap() error { return stopped.err }
 
 // ShowWhyItStopped replaces the page's content with why the program stopped: an error Run or the
-// program's setup returned, or a value it panicked with. It reads "Could not start: …" until Run
-// has drawn a frame, and "Stopped: …" after. A program that ends on its own prints the reason
-// only to the browser's console, and the visitor would see a blank canvas.
+// program's setup returned, or a value it panicked with. It reads "Stopped: …" for an error Run
+// returned after drawing a frame, and "Could not start: …" for anything else. A program that ends
+// on its own prints the reason only to the browser's console, and the visitor would see a blank
+// canvas.
 func ShowWhyItStopped(reason any) {
 	prefix := "Could not start: "
-	if drewAFrame.Load() {
+	if err, isError := reason.(error); isError && errors.As(err, new(stoppedAfterDrawing)) {
 		prefix = "Stopped: "
 	}
 	js.Global().Get("document").Get("body").Set("textContent", prefix+fmt.Sprint(reason))

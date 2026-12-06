@@ -8,25 +8,32 @@ import (
 	"testing"
 )
 
-// The visitor reads whether the program never started or stopped after drawing, and why.
+// The visitor reads whether the program never started or stopped after drawing, and why: only an
+// error Run returned after drawing reads "Stopped".
 func TestThePageSaysWhetherTheProgramCouldNotStartOrStopped(test *testing.T) {
 	fakePage(test)
 	body := js.Global().Get("Object").New()
 	js.Global().Get("document").Set("body", body)
-	drew := drewAFrame.Load()
-	test.Cleanup(func() { drewAFrame.Store(drew) })
+	lost := errors.New("the context is gone")
 	for _, each := range []struct {
-		drewAFrame bool
-		reason     any
-		want       string
+		reason any
+		want   string
 	}{
-		{false, errors.New("no WebGL2"), "Could not start: no WebGL2"},
-		{true, "index out of range", "Stopped: index out of range"},
+		{errors.New("no WebGL2"), "Could not start: no WebGL2"},
+		{"index out of range", "Could not start: index out of range"},
+		{stoppedAfterDrawing{lost}, "Stopped: the context is gone"},
 	} {
-		drewAFrame.Store(each.drewAFrame)
 		ShowWhyItStopped(each.reason)
 		if shown := body.Get("textContent").String(); shown != each.want {
 			test.Errorf("the page shows %q, want %q", shown, each.want)
 		}
+	}
+}
+
+// An error Run returned after drawing still is, and reads as, the error that ended it.
+func TestAnErrorAfterDrawingIsTheErrorThatEndedRun(test *testing.T) {
+	stopped := error(stoppedAfterDrawing{WebGL2Missing})
+	if !errors.Is(stopped, WebGL2Missing) || stopped.Error() != WebGL2Missing.Error() {
+		test.Errorf("%v does not match or read as %v", stopped, WebGL2Missing)
 	}
 }

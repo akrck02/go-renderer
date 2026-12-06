@@ -80,8 +80,6 @@ func TestARemakeThatPanicsEndsRunWithAnError(test *testing.T) {
 // program again once the first run stopped (Stop, the page's screen shown again) and fails to set
 // it up this time has not started it: the first run's frames must not make it read "Stopped".
 func TestASecondRunThatCannotStartSaysItCouldNotStart(test *testing.T) {
-	drew := drewAFrame.Load()
-	test.Cleanup(func() { drewAFrame.Store(drew) })
 	_, returned := runWithWebGL(test, func() { Stop() }, func() {})
 	js.Global().Call("deliverFrames")
 	if err, ended := runReturned(returned); !ended || err != nil {

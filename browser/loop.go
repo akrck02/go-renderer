@@ -29,7 +29,6 @@ func Run(canvas *Canvas, app *window.Application, drawFrame func() error) error 
 	}
 	loop := &frameLoop{canvas: canvas, app: app, drawFrame: drawFrame, clock: frameloop.NewClock(app.FixedStepSeconds),
 		onDemand: app.DrawOnDemand, done: make(chan error, 1)}
-	drewAFrame.Store(false)
 	canvas.Attach(app.Input)
 	canvas.changed = loop.request
 	loop.frameCallback = js.FuncOf(func(js.Value, []js.Value) any {
@@ -108,6 +107,7 @@ type frameLoop struct {
 	frameCallback js.Func
 	timerCallback js.Func
 	done          chan error
+	drew          bool // a frame was drawn: an error Run ends with is one of a program that had started
 
 	mutex         sync.Mutex
 	scheduled     bool     // an animation frame is already asked for
@@ -153,7 +153,7 @@ func (loop *frameLoop) frame() {
 			loop.finish(err)
 			return
 		}
-		drewAFrame.Store(true)
+		loop.drew = true
 		frameloop.NoteFrameRequest(loop.clock, loop.app) // a frame asked for from Draw
 	}
 	loop.canvas.applyCursor()
@@ -254,8 +254,8 @@ func (loop *frameLoop) finish(err error) {
 		loop.scheduled = false
 	}
 	loop.mutex.Unlock()
-	if err == nil {
-		drewAFrame.Store(false) // a run that ended well is over: what fails next has not started
+	if err != nil && loop.drew {
+		err = stoppedAfterDrawing{err}
 	}
 	if loop.timerPending {
 		js.Global().Call("clearTimeout", loop.timer)
