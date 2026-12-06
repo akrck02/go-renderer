@@ -13,6 +13,8 @@ The scene's **weather report**: one struct says where the sun is, how far the fo
 
 ## The environment
 
+This lesson needs no new imports: each snippet goes in `main`, before `viewer.Run`.
+
 Everything that is not a node lives in `world.Environment`: the sun, the sky, fog, water, wind,
 snow and the season's tint on leaves. `scene.New()` starts from `scene.DefaultEnvironment()`, a
 clear afternoon; you change only what you need.
@@ -39,11 +41,14 @@ world.Environment.FogNear, world.Environment.FogFar = 80, 400 // FogFar 0 means 
 world.Environment.Wind = scene.Wind{Direction: graphics.Vector{1, 0, 0.3, 0}, Strength: 0.5}
 ```
 
-The wind moves the clouds and bends every material with a `Sway`. Plants are modelled with their
-base at the origin and a height of one; the higher a vertex, the more it bends:
+The wind moves the clouds and bends every material with a `Sway`. `Sway` is set for plants
+modelled with their base at the origin and a height of one. The bend grows with the square of a
+vertex's height in the model, times the size its node or instance gives it. Lesson 2's cone is
+three metres tall in the model, so its tip would bend nine times as far as a plant of one: a sway
+of a third, 0.1, makes it bend as a one-metre plant of 0.3 grown to three metres would:
 
 ```go
-forest.Mesh.Material.Sway = 0.3
+forest.Mesh.Material.Sway = 0.1 // 0.3 for a plant one unit tall; the cone is three
 ```
 
 ### Clouds

@@ -71,6 +71,7 @@ edit := func(world *scene.Scene, state *input.State, step float64, view viewer.V
 	angle += step * 1.5
 	lamp.Transform = graphics.Translate(graphics.Vector{0, 8, 0, 1}).Multiply(graphics.RotateY(angle))
 	state.RequestFrame(0) // the lamp never stops, so ask for the next frame now
+	drawWindCard(card, world.Environment.Wind.Strength, float32(state.WindowHeight))
 
 	if !clicked(state) {
 		return
@@ -203,9 +204,9 @@ func main() {
 	world.Nodes = append(world.Nodes, forest)
 	plantForest(world, forest.Instances, 300)
 
-	// Lesson 3: the sea, fog, wind and clouds; the lamp glows and the trees sway.
+	// Lesson 3: the sea, fog, wind and clouds; the lamp glows and lights around it, the trees sway.
 	lamp.Mesh.Material.Kind = scene.GlowKind
-	forest.Mesh.Material.Sway = 0.3
+	forest.Mesh.Material.Sway = 0.1 // 0.3 for a plant one unit tall; the cone is three
 	world.Environment.Water = &scene.Water{
 		Level:   1,
 		Size:    2000,
@@ -218,6 +219,12 @@ func main() {
 	sky := scene.DefaultSky()
 	sky.Clouds = scene.Clouds{Coverage: 0.4, Color: graphics.Vector{1, 1, 1, 1}, Speed: 0.01, Scale: 1}
 	world.Environment.Sky = sky
+	world.Lights = []scene.PointLight{{
+		Position: graphics.Vector{0, 12, 0, 1},
+		Color:    graphics.Vector{1, 0.85, 0.5, 1.5},
+		Inner:    0.5,
+		Outer:    12,
+	}}
 
 	// Lesson 4: a label over the lighthouse, a header, a notice and a card of our own.
 	world.Overlay.AddLabel(&scene.Label{Node: tower, Height: 9, Icon: "lightbulb", Text: "North Point", Badge: "lit"})
@@ -225,7 +232,6 @@ func main() {
 	world.Overlay.AddNotice("anchor", "A boat came in", graphics.Vector{})
 	card := &draw2d.List{}
 	world.Overlay.Drawing = card
-	drawWindCard(card, world.Environment.Wind.Strength)
 
 	// Lesson 5: the lamp turns, and a click on the ground plants a tree.
 	angle := 0.0
@@ -233,6 +239,7 @@ func main() {
 		angle += step * 1.5
 		lamp.Transform = graphics.Translate(graphics.Vector{0, 8, 0, 1}).Multiply(graphics.RotateY(angle))
 		state.RequestFrame(0) // the lamp never stops, so ask for the next frame now
+		drawWindCard(card, world.Environment.Wind.Strength, float32(state.WindowHeight))
 
 		if !clicked(state) {
 			return
@@ -276,17 +283,22 @@ func plant(forest *scene.Instances, x, y, z, size float32) {
 	)
 	forest.Transforms = append(forest.Transforms, placement)
 	forest.Colors = append(forest.Colors, graphics.Vector{1, 1, 1, 1}) // white keeps the mesh's colour
-	forest.Dirty = true                                              // added one: upload them all again
+	forest.Dirty = true                                                // added one: upload them all again
 }
 
 func treeCount(forest *scene.Instances) string {
 	return fmt.Sprintf("%d trees", len(forest.Transforms))
 }
 
-// drawWindCard paints a card in the bottom-left corner with the wind's strength.
-func drawWindCard(drawing *draw2d.List, strength float32) {
+// windCardMargin is the gap between the wind card and the window's edges, in layout pixels.
+const windCardMargin = 16
+
+// drawWindCard paints a card in the bottom-left corner of a window windowHeight layout pixels
+// high, with the wind's strength.
+func drawWindCard(drawing *draw2d.List, strength, windowHeight float32) {
 	drawing.Reset()
-	card := draw2d.Rectangle{X: 16, Y: 380, Width: 180, Height: 52}
+	const width, height = 180, 52
+	card := draw2d.Rectangle{X: windCardMargin, Y: windowHeight - windCardMargin - height, Width: width, Height: height}
 	drawing.Shadow(card, 12, 10, 3, draw2d.MustHex("#00000040"))
 	drawing.Rectangle(card, 12, draw2d.MustHex("#ffffff"), draw2d.Transparent, 0)
 	drawing.Icon("wind", card.X+14, card.Y+14, 24, draw2d.MustHex("#3b6ea5"))

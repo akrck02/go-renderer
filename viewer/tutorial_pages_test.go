@@ -1,7 +1,7 @@
 package viewer
 
 import (
-	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -28,7 +28,6 @@ func readLesson(test *testing.T, name string) string {
 // Lesson 5's whole program is "everything from the five lessons, in one file", so lesson 3's lamp
 // that lights around it is in it: world.Lights with a point light over the tower.
 func TestTheWholeProgramHoldsLessonThreesPointLight(test *testing.T) {
-	test.Skip("hunter: lesson 5's whole program, \"everything from the five lessons\", leaves out lesson 3's point light (world.Lights) (severity 1, pre-existing)")
 	lessonFive := readLesson(test, "5-editing-with-the-pointer.md")
 	_, whole, found := strings.Cut(lessonFive, "## The whole program")
 	if !found {
@@ -43,44 +42,66 @@ func TestTheWholeProgramHoldsLessonThreesPointLight(test *testing.T) {
 }
 
 // cornerMargin is how far from the window's edge a card may sit and still be in its corner, in
-// layout pixels: the card's own gap from the left edge is 16.
+// layout pixels.
 const cornerMargin = 32
 
-// Lesson 4's checkpoint says the wind card sits in the bottom-left corner. It is drawn at a fixed
-// height, Y 380 and 52 high, which is the bottom of a window 450 high, as the lesson's pictures
-// are; the window the viewer opens is 800 high, so the card floats halfway up its left side.
-func TestTheWindCardSitsInTheBottomLeftCornerOfTheDefaultWindow(test *testing.T) {
-	test.Skip("hunter: lesson 4's wind card is drawn at Y 380, halfway up the viewer's 800-pixel window, not in its bottom-left corner as the checkpoint says (severity 2, pre-existing)")
-	card := regexp.MustCompile(`card := draw2d.Rectangle\{X: (\d+), Y: (\d+), Width: \d+, Height: (\d+)\}`).
-		FindStringSubmatch(readLesson(test, "4-labels-and-the-overlay.md"))
-	if card == nil {
-		test.Fatal("lesson 4 no longer draws its card with a fixed rectangle: this test has nothing to check")
+// Lesson 4's checkpoint says the wind card sits in the bottom-left corner. It was drawn at a fixed
+// height, Y 380, the bottom of a window 450 high, as the lesson's pictures are; the window the
+// viewer opens is 800 high, so the card floated halfway up its left side. It is now measured up
+// from the window's height, which the update function passes at every step: in the default
+// window, and in any other, it ends its margin above the bottom.
+func TestTheWindCardSitsInTheBottomLeftCornerOfAnyWindow(test *testing.T) {
+	lessonFour := readLesson(test, "4-labels-and-the-overlay.md")
+	margin := regexp.MustCompile(`const windCardMargin = (\d+)`).FindStringSubmatch(lessonFour)
+	if margin == nil || !strings.Contains(lessonFour, "Y: windowHeight - windCardMargin - height") {
+		test.Fatal("lesson 4 no longer measures its card up from the window's height: this test has nothing to check")
 	}
-	top, _ := strconv.Atoi(card[2])
-	height, _ := strconv.Atoi(card[3])
-	if bottom, window := top+height, DefaultOptions().Height; window-bottom > cornerMargin {
-		test.Errorf("the card ends %d pixels down a window %d high, %d above its bottom", bottom, window, window-bottom)
+	if !strings.Contains(lessonFour, "drawWindCard(card, world.Environment.Wind.Strength, float32(state.WindowHeight))") {
+		test.Error("lesson 4's update function does not draw the card for the window's height")
+	}
+	if gap, _ := strconv.Atoi(margin[1]); gap > cornerMargin {
+		test.Errorf("the card ends %d pixels above the window's bottom, more than %d", gap, cornerMargin)
 	}
 }
 
-// Lesson 6 opens island.glb and its checkpoint runs the visor on it, but no step makes that file
-// and the repository holds none: a newcomer cannot follow the lesson as written.
+// tutorialIsland is the file lesson 6 opens, from the repository's root.
+const tutorialIsland = "docs/3-the-quest/island.glb"
+
+// Lesson 6 opens island.glb and its checkpoint runs the visor on it. No step made that file and
+// the repository held none; now the lesson names the one beside its pages, which the loaders'
+// tests write and check.
 func TestLessonSixsFileIsOneANewcomerHas(test *testing.T) {
-	test.Skip("hunter: lesson 6 and its checkpoint open island.glb, which no step makes and the repository does not hold (severity 1, pre-existing)")
-	if !strings.Contains(readLesson(test, "6-scenes-from-files.md"), `go run ./cmd/visor island.glb`) {
-		test.Fatal("lesson 6's checkpoint no longer opens island.glb: this test has nothing to check")
+	if !strings.Contains(readLesson(test, "6-scenes-from-files.md"), "go run ./cmd/visor "+tutorialIsland) {
+		test.Fatal("lesson 6's checkpoint no longer opens " + tutorialIsland + ": this test has nothing to check")
 	}
-	found := false
-	err := filepath.WalkDir("..", func(path string, entry fs.DirEntry, err error) error {
-		if err == nil && entry.Name() == "island.glb" {
-			found = true
+	if _, err := os.Stat(filepath.Join("..", tutorialIsland)); err != nil {
+		test.Error(err)
+	}
+}
+
+// swayOfAUnitPlant is the sway lesson 3 gives the forest, said for a plant one unit tall.
+const swayOfAUnitPlant = 0.3
+
+// Sway is set for plants one unit tall, and the bend grows with the square of a vertex's height in
+// the model. Lesson 2's cone is taller, so lesson 3, and the whole program, divide the sway by its
+// height: the trees bend as a plant of one unit grown to that size would, not that many times
+// further.
+func TestTheForestSwaysForItsConesHeight(test *testing.T) {
+	cone := regexp.MustCompile(`Mesh:\s+cone\(1, (\d+),`).FindStringSubmatch(readLesson(test, "2-making-things-move.md"))
+	if cone == nil {
+		test.Fatal("lesson 2 no longer makes its forest of cone(1, height, …): this test has nothing to check")
+	}
+	height, _ := strconv.ParseFloat(cone[1], 64)
+	_, whole, _ := strings.Cut(readLesson(test, "5-editing-with-the-pointer.md"), "## The whole program")
+	pages := map[string]string{"lesson 3": readLesson(test, "3-light-sky-and-water.md"), "the whole program": whole}
+	for name, page := range pages {
+		sway := regexp.MustCompile(`forest\.Mesh\.Material\.Sway = ([\d.]+)`).FindStringSubmatch(page)
+		if sway == nil {
+			test.Errorf("%s sets no sway on the forest", name)
+			continue
 		}
-		return err
-	})
-	if err != nil {
-		test.Fatal(err)
-	}
-	if !found {
-		test.Error("the repository has no island.glb for lesson 6 to open")
+		if value, _ := strconv.ParseFloat(sway[1], 64); math.Abs(value*height-swayOfAUnitPlant) > 0.001 {
+			test.Errorf("%s sways a cone %v tall by %v, want %v", name, height, value, swayOfAUnitPlant/height)
+		}
 	}
 }

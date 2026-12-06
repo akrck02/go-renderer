@@ -17,6 +17,27 @@ Go Renderer's world has **y up**. The ground lies in the x–z plane, and north 
 viewer's map shows it at the top). Units are whatever you decide: in this tutorial one unit is a
 metre, so the tower is eight metres tall.
 
+## The file
+
+The whole lesson goes in one file, `main.go`, in a module of your own (see
+[Get started](../2-get-started.md)). It begins with its package and what it imports:
+
+```go
+package main
+
+import (
+	"flag"
+	"log"
+	"math"
+
+	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewer"
+)
+```
+
+The functions below follow it, in any order: Go does not mind.
+
 ## A mesh is a list of triangles
 
 A `scene.Mesh` keeps its numbers in flat slices, the way the graphics card wants them:

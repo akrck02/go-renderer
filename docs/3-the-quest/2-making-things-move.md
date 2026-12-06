@@ -12,6 +12,30 @@ hundred trees for the price of one.
 
 A **clockmaker** sets the hands on the dial, and the dial on the clock: move the clock and the hands go with it. A child node is a hand on its parent's dial. And a forest is a **rubber stamp**: one tree, stamped three hundred times, each copy in its own place.
 
+## Two more imports
+
+This lesson's code adds to lesson 1's file. The update function takes the input state, and the
+forest is planted at random, so the file now begins:
+
+```go
+package main
+
+import (
+	"flag"
+	"log"
+	"math"
+	"math/rand/v2"
+
+	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/input"
+	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewer"
+)
+```
+
+The snippets that start with `func` go beside `hill` and `box`; the others go in `main`, after the
+tower, and the last `viewer.Run` takes the place of lesson 1's.
+
 ## The update function
 
 `viewer.Run`'s fourth argument is a function the viewer calls at a **fixed step**, sixty times a
@@ -108,7 +132,7 @@ func plant(forest *scene.Instances, x, y, z, size float32) {
 	)
 	forest.Transforms = append(forest.Transforms, placement)
 	forest.Colors = append(forest.Colors, graphics.Vector{1, 1, 1, 1}) // white keeps the mesh's colour
-	forest.Dirty = true                                              // added one: upload them all again
+	forest.Dirty = true                                                // added one: upload them all again
 }
 ```
 
