@@ -49,7 +49,6 @@ func alternatingUploads(test *testing.T, overlay *scene.Overlay, scales [2]float
 // again at every frame instead of growing: every frame draws all its text again and the backend
 // uploads the whole atlas again.
 func TestTwoSizesInTurnSettleInTheAtlas(test *testing.T) {
-	test.Skip("hunter: restartIfFull empties the atlas whenever a frame's text finds no room, and grows it only when one frame alone does not fit: four lines of text at scales 1 and 1.5 in turn (or one line at 3 and 4) restart it at every frame, each frame drawing all its glyphs twice and uploading the atlas again (severity 2, regression 84e5b4d)")
 	examples := []struct {
 		lines  int
 		scales [2]float32

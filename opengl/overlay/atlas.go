@@ -28,6 +28,15 @@ type Atlas struct {
 	// restartable says the atlas may start again, empty, rather than grow, for a picture that
 	// finds no room (the painter's first pass over a frame); restarted says it did
 	restartable, restarted bool
+	// dropped holds the entries the last start again let go, and cameBackLastTime says whether
+	// the picture that caused that start was among those of the start before: two such starts
+	// running grow the atlas instead, so pictures it keeps coming back to settle in it
+	dropped          map[entryKey]Entry
+	cameBackLastTime bool
+	// whole says the whole image is to be uploaded (new, grown, emptied); else changed is the
+	// area pictures were copied into since the last upload (Pending)
+	whole   bool
+	changed image.Rectangle
 }
 
 // Entry is a picture in the atlas: where its pixels are, and where to draw them relative to a
@@ -72,7 +81,7 @@ const maximumAtlasSize = 8192
 // NewAtlas returns an empty atlas.
 func NewAtlas() *Atlas {
 	atlas := &Atlas{Image: image.NewAlpha(image.Rect(0, 0, initialAtlasSize, initialAtlasSize)), entries: map[entryKey]Entry{},
-		prebuilt: map[faceKey]bool{}, Version: 1, shelves: shelves{side: initialAtlasSize, margin: entryPadding}}
+		dropped: map[entryKey]Entry{}, prebuilt: map[faceKey]bool{}, Version: 1, whole: true, shelves: shelves{side: initialAtlasSize, margin: entryPadding}}
 	atlas.shelves.limit(initialAtlasSize, maximumAtlasSize, maximumAtlasSize)
 	return atlas
 }
@@ -156,15 +165,27 @@ func (atlas *Atlas) limitSide(largest int) {
 	atlas.shelves.empty()
 	clear(atlas.entries)
 	clear(atlas.prebuilt)
+	atlas.whole = true
 	atlas.Version++
 }
+
+// beginFrame lets the atlas start again during the frame about to be painted.
+func (atlas *Atlas) beginFrame() { atlas.restartable = true }
+
+// Pending tells what to upload: the whole image, or only the area pictures were copied into since
+// the last upload (empty when nothing changed). A frame that draws a few new characters sends
+// those, not the whole image again.
+func (atlas *Atlas) Pending() (whole bool, area image.Rectangle) { return atlas.whole, atlas.changed }
+
+// Uploaded forgets what Pending told.
+func (atlas *Atlas) Uploaded() { atlas.whole, atlas.changed = false, image.Rectangle{} }
 
 // store keeps a picture just drawn under its key: its mask copied into free space, and the entry
 // that says how to place it. Each picture's method looks its key up first and draws only on a
 // miss, so a frame that asks for pictures it has drawn draws and allocates nothing.
 func (atlas *Atlas) store(key entryKey, mask *image.Alpha, entry Entry) Entry {
 	if mask != nil && !mask.Bounds().Empty() {
-		entry.Bounds = atlas.place(mask)
+		entry.Bounds = atlas.place(key, mask)
 	}
 	atlas.entries[key] = entry
 	return entry
@@ -172,30 +193,41 @@ func (atlas *Atlas) store(key entryKey, mask *image.Alpha, entry Entry) Entry {
 
 // place copies a mask into free space and returns where it went: an empty rectangle when the
 // atlas is full at its largest.
-func (atlas *Atlas) place(mask *image.Alpha) image.Rectangle {
-	atlas.restartIfFull(mask)
+func (atlas *Atlas) place(key entryKey, mask *image.Alpha) image.Rectangle {
+	atlas.restartIfFull(key, mask)
 	bounds, placed := atlas.shelves.place(mask.Bounds().Dx(), mask.Bounds().Dy(), atlas.resize)
 	if !placed {
 		atlas.full = true
 		return image.Rectangle{}
 	}
 	draw.Draw(atlas.Image, bounds, mask, mask.Bounds().Min, draw.Src)
+	atlas.changed = atlas.changed.Union(bounds)
 	atlas.Version++
 	return bounds
 }
 
 // restartIfFull empties the atlas, keeping its side, when a mask finds no room in it and it may
 // start again: the painter paints the frame again on the empty atlas, and the atlas grows only if
-// one frame's pictures do not fit.
-func (atlas *Atlas) restartIfFull(mask *image.Alpha) {
+// one frame's pictures do not fit. When the picture that finds no room is one the last start
+// again let go, twice running, the atlas grows instead: text that keeps coming back (two sizes in
+// turn, a pinch rocking between them) would otherwise empty it at every frame, while a zoom passing
+// through sizes it rarely comes back to keeps it small.
+func (atlas *Atlas) restartIfFull(key entryKey, mask *image.Alpha) {
 	outerWidth, outerHeight := mask.Bounds().Dx()+2*atlas.shelves.margin, mask.Bounds().Dy()+2*atlas.shelves.margin
 	if !atlas.restartable || atlas.restarted || atlas.shelves.usedArea() == 0 || atlas.shelves.fits(outerWidth, outerHeight) {
 		return
 	}
+	_, cameBack := atlas.dropped[key]
+	if cameBack && atlas.cameBackLastTime {
+		return
+	}
+	atlas.cameBackLastTime = cameBack
 	atlas.shelves.empty()
+	atlas.dropped, atlas.entries = atlas.entries, atlas.dropped // kept to tell what comes back
 	clear(atlas.entries)
 	clear(atlas.prebuilt)
-	atlas.restarted = true
+	clear(atlas.Image.Pix) // a picture's empty margin must not show what was there before
+	atlas.restarted, atlas.whole = true, true
 	atlas.Version++
 }
 
@@ -204,6 +236,7 @@ func (atlas *Atlas) resize(side int) {
 	larger := image.NewAlpha(image.Rect(0, 0, side, side))
 	draw.Draw(larger, atlas.Image.Bounds(), atlas.Image, image.Point{}, draw.Src)
 	atlas.Image = larger
+	atlas.whole = true
 	atlas.Version++
 }
 

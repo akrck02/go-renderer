@@ -43,7 +43,7 @@ type quadPass struct {
 	// context, and both programs read the same three
 	attributesOn bool
 	atlasTexture Texture
-	atlasVersion int // the version of the atlas on the GPU; -1 before the first upload
+	atlasSize    int // the side of the atlas on the GPU; 0 before the first upload
 	// picturesTexture holds the images' colours; picturesSize is its side on the GPU
 	picturesTexture Texture
 	picturesSize    int
@@ -83,7 +83,7 @@ func newQuadPass(functions Functions, fonts overlay.Fonts) (*quadPass, error) {
 	limits := functions.Limits()
 	painter.SetLargestTextureSide(limits.LargestTextureSide)
 	pass := &quadPass{functions: functions, painter: painter, limits: limits, notices: &notices{painter: painter},
-		program: shaders, linearProgram: linearShaders, atlasVersion: -1}
+		program: shaders, linearProgram: linearShaders}
 	pass.vertexBuffer = functions.CreateBuffer()
 	pass.atlasTexture = functions.CreateTexture()
 	pass.picturesTexture = functions.CreateTexture()
@@ -208,21 +208,38 @@ func (pass *quadPass) takeSnapshot(width, height int, deviation float32) bool {
 	return true
 }
 
-// uploadAtlas sends the atlas to the GPU when glyphs, icons or corners were added to it.
+// uploadAtlas sends the atlas to the GPU when glyphs, icons or corners were added to it: the whole
+// image when it is new, grew or was emptied, else only the area they were drawn into.
 func (pass *quadPass) uploadAtlas() {
 	functions := pass.functions
 	atlas := pass.painter.Atlas()
 	functions.SelectTextureUnit(TextureUnit0 + atlasTextureUnit)
 	functions.BindTexture(Texture2D, pass.atlasTexture)
-	if atlas.Version == pass.atlasVersion {
+	whole, area := atlas.Pending()
+	size := atlas.Size()
+	if !whole && area.Empty() && size == pass.atlasSize {
 		return
 	}
-	size := atlas.Size()
 	functions.SetPixelStorage(UnpackAlignment, 1) // rows of a one-byte-per-pixel image are not padded
-	functions.SetTextureImage(Texture2D, 0, Luminance, size, size, Luminance, UnsignedByte, atlas.Image.Pix)
+	if whole || size != pass.atlasSize {
+		functions.SetTextureImage(Texture2D, 0, Luminance, size, size, Luminance, UnsignedByte, atlas.Image.Pix)
+		setSmoothSampling(functions)
+		pass.atlasSize = size
+	} else {
+		pass.areaPixels = greyRows(pass.areaPixels[:0], atlas.Image, area)
+		functions.ReplaceTexturePart(Texture2D, 0, area.Min.X, area.Min.Y, area.Dx(), area.Dy(), Luminance, UnsignedByte, pass.areaPixels)
+	}
 	functions.SetPixelStorage(UnpackAlignment, 4)
-	setSmoothSampling(functions)
-	pass.atlasVersion = atlas.Version
+	atlas.Uploaded()
+}
+
+// greyRows copies an area of a grey image's pixels row after row, as OpenGL ES 2 reads them.
+func greyRows(into []byte, picture *image.Alpha, area image.Rectangle) []byte {
+	for y := area.Min.Y; y < area.Max.Y; y++ {
+		start := picture.PixOffset(area.Min.X, y)
+		into = append(into, picture.Pix[start:start+area.Dx()]...)
+	}
+	return into
 }
 
 // uploadPictures sends the images' colours to the GPU: the whole picture atlas when it is new,

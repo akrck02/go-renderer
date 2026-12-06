@@ -62,7 +62,9 @@ type Atlas struct {
 | Function or method | |
 |---|---|
 | `func NewAtlas() *Atlas` | NewAtlas returns an empty atlas. |
+| `func (atlas *Atlas) Pending() (whole bool, area image.Rectangle)` | Pending tells what to upload: the whole image, or only the area pictures were copied into since the last upload (empty when nothing changed). |
 | `func (atlas *Atlas) Size() int` | Size returns the side of the square image, in pixels. |
+| `func (atlas *Atlas) Uploaded()` | Uploaded forgets what Pending told. |
 
 ### Entry
 

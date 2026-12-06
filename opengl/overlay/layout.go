@@ -142,7 +142,7 @@ func (painter *Painter) Pictures() *Pictures { return painter.pictures }
 // labels are anchored to (scene.WorldTransforms); labels whose node is missing are not drawn.
 // The returned slice is reused by the next call.
 func (painter *Painter) Paint(overlay *scene.Overlay, anchors map[*scene.Node]graphics.Matrix, frame Frame) []Quad {
-	painter.atlas.restartable = true
+	painter.atlas.beginFrame()
 	painter.paintFrame(overlay, anchors, frame)
 	if painter.atlas.restarted { // what the frame placed before the atlas started again is gone
 		painter.atlas.restartable, painter.atlas.restarted = false, false

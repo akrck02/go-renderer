@@ -1,6 +1,9 @@
 package overlay
 
 import (
+	"image"
+	"image/color"
+	"image/draw"
 	"math"
 	"slices"
 	"testing"
@@ -67,4 +70,29 @@ func drawnQuads(painter *Painter, quads []Quad) []drawnQuad {
 		drawn[index] = drawnQuad{screen: quad.Screen, coverage: total}
 	}
 	return drawn
+}
+
+// An atlas that started again holds nothing outside its pictures: the empty margin each picture
+// keeps (entryPadding), which smooth sampling reads at its edges, shows nothing of what was there
+// before. A zoom from 1x to 3x starts the atlas again many times.
+func TestAnAtlasThatStartsAgainHoldsNothingOutsideItsPictures(test *testing.T) {
+	painter := newTestPainter(test)
+	overlay, frame := zoomedOverlay(), testFrame()
+	for step := 0; step <= 200; step++ {
+		frame.Scale = 1 + float32(step)/100
+		painter.Paint(overlay, nil, frame)
+	}
+	inside := image.NewAlpha(painter.atlas.Image.Bounds())
+	for _, entry := range painter.atlas.entries {
+		draw.Draw(inside, entry.Bounds, image.NewUniform(color.Alpha{A: 255}), image.Point{}, draw.Src)
+	}
+	stray := 0
+	for index, coverage := range painter.atlas.Image.Pix {
+		if coverage != 0 && inside.Pix[index] == 0 {
+			stray++
+		}
+	}
+	if stray != 0 {
+		test.Errorf("%d pixels outside every picture still hold coverage", stray)
+	}
 }

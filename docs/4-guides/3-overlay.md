@@ -91,10 +91,14 @@ The overlay is the last pass of the OpenGL scene renderer, after the scene, the 
    finds the atlas full, it first empties it and paints that frame again, so it holds what the
    frame shows; it doubles only when one frame's pictures do not fit. A zoom from 1× to 3× passes
    through some two hundred text sizes: kept, they would grow the atlas to 8192 pixels a side;
-   emptied, it stays at 1024. Colours (pictures and emoji) live in a second atlas.
-3. **Drawing**: the atlases are uploaded when they changed, and every rectangle becomes two
-   triangles, in screen pixels, with alpha blending and no depth test. It is one draw call, cut in
-   two at each frosted backdrop and each 2D light (below). Pills of any width are built from the
+   emptied, it stays at 1024. Emptying is for sizes left behind, though: when what it let go
+   comes back twice running (two sizes shown in turn, a pinch rocking back and forth), the atlas
+   doubles instead, so they settle in it rather than being drawn again at every frame. Colours
+   (pictures and emoji) live in a second atlas.
+3. **Drawing**: the atlases are uploaded when they changed, only the area that changed when the
+   atlas kept its size (typing sends its new letters, not the whole atlas), and every rectangle
+   becomes two triangles, in screen pixels, with alpha blending and no depth test. It is one draw
+   call, cut in two at each frosted backdrop and each 2D light (below). Pills of any width are built from the
    disc as nine pieces: four corners that keep their size and stretched edges. A corner rounder
    than 256 pixels (a map's pin zoomed in) stretches the 256-pixel disc's quarter, a little softer
    at the edge, so zooming costs no memory and no new disc for every radius. Borders and soft
