@@ -88,11 +88,6 @@ func Aspect(width, height int) float64 {
 // GroundFunc returns the ground height at (x, z) in world units, and false when there is no ground there.
 type GroundFunc func(x, z float32) (float32, bool)
 
-// Controller moves a camera from input.
-type Controller interface {
-	Update(state *input.State, seconds float64, camera *Lens)
-}
-
 // targetOnGround is where a controller looks at: the target kept inside its limits (minimum x,
 // maximum x, minimum z, maximum z; all zero for none) and set on the ground under it, its height
 // scaled and never below zero.

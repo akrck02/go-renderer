@@ -15,10 +15,9 @@ const moduleRoot = ".."
 
 // usesOfController counts the places in the module's code, tests left out, that name the
 // Controller contract: as camera.Controller from another package, or as Controller inside this
-// one, its own declaration left out.
-func usesOfController(test *testing.T) int {
+// one, its own declaration left out. declared tells whether camera declares it at all.
+func usesOfController(test *testing.T) (uses int, declared bool) {
 	test.Helper()
-	uses := 0
 	files := token.NewFileSet()
 	err := filepath.WalkDir(moduleRoot, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -39,6 +38,7 @@ func usesOfController(test *testing.T) int {
 			switch named := node.(type) {
 			case *ast.TypeSpec:
 				if inCamera && named.Name.Name == "Controller" {
+					declared = true
 					return false // the declaration itself is no use
 				}
 			case *ast.SelectorExpr:
@@ -57,15 +57,15 @@ func usesOfController(test *testing.T) int {
 	if err != nil {
 		test.Fatal(err)
 	}
-	return uses
+	return uses, declared
 }
 
 // A contract is for its callers: a function or a field that takes any controller. Orbit, Walk and
 // Map each move a camera, but nothing in the renderer (nor in the stack's programs, searched)
-// takes a Controller, so the interface promises a choice no one makes and only grows the API.
-func TestTheControllerContractHasACaller(test *testing.T) {
-	test.Skip("hunter: camera.Controller is declared beside its three implementations (Orbit, Walk, Map) and nothing in the module or in ~/projects/dev-* takes one: a contract with no caller (severity 1, pre-existing)")
-	if uses := usesOfController(test); uses == 0 {
+// took a Controller: the viewer moves each with its own near plane, so one caller would have been
+// forced. The interface went; if it comes back, it comes back with what takes it.
+func TestACameraControllerContractIsDeclaredOnlyWithACaller(test *testing.T) {
+	if uses, declared := usesOfController(test); declared && uses == 0 {
 		test.Error("nothing takes a camera.Controller: the contract has no caller")
 	}
 }

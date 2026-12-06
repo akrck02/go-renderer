@@ -38,16 +38,6 @@ const (
 
 Defaults of a RigWalk, used where its fields are zero.
 
-### Controller
-
-Controller moves a camera from input.
-
-```go
-type Controller interface {
-	Update(state *input.State, seconds float64, camera *Lens)
-}
-```
-
 ### GroundFunc
 
 GroundFunc returns the ground height at (x, z) in world units, and false when there is no ground there.
