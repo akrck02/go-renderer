@@ -66,6 +66,19 @@ func run() error {
 		renderer = remade
 	})
 	world := sample.Island()
+	app := orbitingApplication(world)
+	draw := func() error {
+		state := app.Input
+		renderer.OverlayScale = float32(state.FramebufferWidth) / float32(max(state.WindowWidth, 1))
+		renderer.Draw(world, app.Camera, state.FramebufferWidth, state.FramebufferHeight)
+		return nil
+	}
+	return browser.Run(canvas, app, draw)
+}
+
+// orbitingApplication is an application whose camera orbits the scene, drawing only while the
+// camera moves.
+func orbitingApplication(world *scene.Scene) *window.Application {
 	orbit, size := orbitAround(world)
 	app := &window.Application{Input: input.NewState(), Options: window.Options{DrawOnDemand: true},
 		Camera: camera.Lens{Near: size * 0.001, Far: size * 10}}
@@ -79,13 +92,7 @@ func run() error {
 		}
 		return nil
 	}
-	draw := func() error {
-		state := app.Input
-		renderer.OverlayScale = float32(state.FramebufferWidth) / float32(max(state.WindowWidth, 1))
-		renderer.Draw(world, app.Camera, state.FramebufferWidth, state.FramebufferHeight)
-		return nil
-	}
-	return browser.Run(canvas, app, draw)
+	return app
 }
 
 // unmeasuredSceneSize is the size, in scene units, the orbit is fitted to when the scene has none
