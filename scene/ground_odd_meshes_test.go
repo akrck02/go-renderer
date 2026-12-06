@@ -51,7 +51,6 @@ func TestOddMeshesBesideTheGroundDoNotHideIt(test *testing.T) {
 // An infinite corner is as odd as one that is not a number: it must not make asking for the
 // ground panic, and the good ground beside it is still found.
 func TestAnInfiniteCornerDoesNotHideTheGround(test *testing.T) {
-	test.Skip("hunter: an infinite corner makes the grid's size infinite, and GroundHeight panics with makeslice: len out of range where it answered (0, false) before (severity 3, regression 71ee780)")
 	infinity := float32(math.Inf(1))
 	height, found, panicked := groundHeightBeside([]float32{infinity, 5, 0, 10, 5, 0, 0, 5, 10})
 	if panicked != "" || !found || height != 1 {

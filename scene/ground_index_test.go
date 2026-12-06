@@ -68,3 +68,19 @@ func TestBuildingTheGroundIndexTakesAFewAllocations(test *testing.T) {
 		test.Errorf("building the index of %d triangles allocated %v times, want at most %d", 2*60*60+1, allocations, mostGroundAllocations)
 	}
 }
+
+// mostCellsATriangle is the most cells the ground's grid may have for each of its triangles, in
+// any shape: about four for ground on a line, a quarter for ground spread over a square.
+const mostCellsATriangle = 8
+
+// Walkable ground with no depth at all (an upright wall along a line, marked as ground) has no
+// area to share among cells: its grid is still a few cells a triangle, where sizing them by the
+// area made them a thousandth of a unit and asked for a trillion.
+func TestGroundAlongALineMakesAFewCells(test *testing.T) {
+	world := New()
+	world.Nodes = []*Node{{Mesh: &Mesh{Ground: true, Positions: []float32{0, 0, 0, 1e9, 0, 0, 0, 10, 0}}}}
+	world.GroundHeight(1, 0)
+	if cells := world.ground.columns * world.ground.rows; cells > mostCellsATriangle*len(world.ground.triangles) {
+		test.Errorf("ground along a line has %d cells for %d triangles", cells, len(world.ground.triangles))
+	}
+}

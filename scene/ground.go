@@ -43,12 +43,21 @@ func collectGroundTriangles(scene *Scene) []groundTriangle {
 		}
 		mesh := node.Mesh
 		mesh.ForEachTriangle(func(first, second, third uint32) {
-			triangles = append(triangles, groundTriangle{
-				world.Apply(mesh.Vertex(first)), world.Apply(mesh.Vertex(second)), world.Apply(mesh.Vertex(third)),
-			})
+			triangle := groundTriangle{world.Apply(mesh.Vertex(first)), world.Apply(mesh.Vertex(second)), world.Apply(mesh.Vertex(third))}
+			if cornersAreFinite(triangle) { // a corner no surface has would size the grid to nothing or forever
+				triangles = append(triangles, triangle)
+			}
 		})
 	})
 	return triangles
+}
+
+// smallestGroundCell is the side of the smallest cell of the ground's grid, in scene units.
+const smallestGroundCell = 1e-3
+
+// cornersAreFinite tells whether every corner of the triangle is a finite point.
+func cornersAreFinite(triangle groundTriangle) bool {
+	return isFinite(triangle[0]) && isFinite(triangle[1]) && isFinite(triangle[2])
 }
 
 // groundTriangleCount counts the triangles collectGroundTriangles collects, so their list is made
@@ -106,8 +115,13 @@ func horizontalExtent(triangles []groundTriangle) (minimum, maximum [2]float32) 
 
 // chooseGridLayout sizes the cells so that each holds about four triangles on average.
 func (index *groundIndex) chooseGridLayout(minimum, maximum [2]float32, triangleCount int) {
-	area := float64((maximum[0] - minimum[0]) * (maximum[1] - minimum[1]))
-	index.cellSize = float32(math.Max(math.Sqrt(area*4/float64(triangleCount)), 1e-3))
+	width, depth := float64(maximum[0]-minimum[0]), float64(maximum[1]-minimum[1])
+	cellSize := math.Max(math.Sqrt(width*depth*4/float64(triangleCount)), smallestGroundCell)
+	// ground with almost no width or depth (a long road on a line) has almost no area: its cells
+	// are made at least so large that each side holds about twice the square root of the
+	// triangles, so the grid has a few cells a triangle, not millions
+	mostCellsASide := 2*math.Sqrt(float64(triangleCount)) + 1
+	index.cellSize = float32(max(cellSize, width/mostCellsASide, depth/mostCellsASide))
 	index.originX, index.originZ = minimum[0], minimum[1]
 	index.columns = int((maximum[0]-minimum[0])/index.cellSize) + 1
 	index.rows = int((maximum[1]-minimum[1])/index.cellSize) + 1
