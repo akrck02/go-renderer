@@ -59,3 +59,20 @@ func TestALightInReachWithANaNInnerRadiusOrIntensityLightsNothing(test *testing.
 		}
 	}
 }
+
+// A light whose colour is NaN, or whose colour times its intensity overflows to an infinity,
+// lights nothing, and the lamp after it keeps its index and still lights the crate.
+func TestALightWithANaNOrOverflowingColourLightsNothingAndKeepsTheOthers(test *testing.T) {
+	notANumber := float32(math.NaN())
+	for name, change := range map[string]func(*scene.PointLight){
+		"a NaN red":           func(light *scene.PointLight) { light.Color[0] = notANumber },
+		"an overflowing blue": func(light *scene.PointLight) { light.Color[2], light.Color[3] = math.MaxFloat32, 10 },
+	} {
+		odd := lamp(1.5, 0, 0, 2)
+		change(&odd)
+		crate := planWithLights([]scene.PointLight{odd, lamp(0, 1.5, 0, 2)}).Commands[0].Lights
+		if crate.Count != 1 || crate.Indices[0] != 1 {
+			test.Errorf("with %s, the crate takes %+v; want only the second lamp, at index 1", name, crate)
+		}
+	}
+}
