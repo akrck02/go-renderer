@@ -2,6 +2,7 @@ package scene
 
 import (
 	"math"
+	"slices"
 
 	"github.com/akrck02/go-renderer/graphics"
 )
@@ -16,7 +17,11 @@ type groundIndex struct {
 	cellSize         float32
 	columns, rows    int
 	triangles        []groundTriangle
-	cells            [][]int32
+	// cellTriangles holds the triangles each cell touches, cell after cell, and cellStarts where
+	// each cell's begin in it (one more entry than the cells, for the last one's end): two lists
+	// instead of one per cell, which cost an island thousands of allocations at the first look.
+	cellStarts    []int32
+	cellTriangles []int32
 }
 
 // InvalidateGround drops the ground index; call it after changing walkable meshes.
@@ -31,7 +36,7 @@ func (scene *Scene) GroundHeight(x, z float32) (float32, bool) {
 }
 
 func collectGroundTriangles(scene *Scene) []groundTriangle {
-	var triangles []groundTriangle
+	triangles := make([]groundTriangle, 0, groundTriangleCount(scene))
 	scene.Walk(func(node *Node, world graphics.Matrix) {
 		if node.Mesh == nil || !node.Mesh.Ground || node.Instances != nil {
 			return
@@ -44,6 +49,23 @@ func collectGroundTriangles(scene *Scene) []groundTriangle {
 		})
 	})
 	return triangles
+}
+
+// groundTriangleCount counts the triangles collectGroundTriangles collects, so their list is made
+// once at its size.
+func groundTriangleCount(scene *Scene) int {
+	count := 0
+	scene.Walk(func(node *Node, _ graphics.Matrix) {
+		if node.Mesh == nil || !node.Mesh.Ground || node.Instances != nil {
+			return
+		}
+		if len(node.Mesh.Indices) > 0 {
+			count += len(node.Mesh.Indices) / 3
+			return
+		}
+		count += node.Mesh.VertexCount() / 3
+	})
+	return count
 }
 
 func buildGroundIndex(triangles []groundTriangle) *groundIndex {
@@ -63,8 +85,20 @@ func horizontalExtent(triangles []groundTriangle) (minimum, maximum [2]float32) 
 	minimum, maximum = [2]float32{infinity, infinity}, [2]float32{-infinity, -infinity}
 	for _, triangle := range triangles {
 		for _, corner := range triangle {
-			minimum = [2]float32{min(minimum[0], corner[0]), min(minimum[1], corner[2])}
-			maximum = [2]float32{max(maximum[0], corner[0]), max(maximum[1], corner[2])}
+			// plain comparisons: Go's min and max also order NaNs and zeros' signs, which cost a
+			// quarter of building an island's index
+			if corner[0] < minimum[0] {
+				minimum[0] = corner[0]
+			}
+			if corner[2] < minimum[1] {
+				minimum[1] = corner[2]
+			}
+			if corner[0] > maximum[0] {
+				maximum[0] = corner[0]
+			}
+			if corner[2] > maximum[1] {
+				maximum[1] = corner[2]
+			}
 		}
 	}
 	return minimum, maximum
@@ -77,21 +111,43 @@ func (index *groundIndex) chooseGridLayout(minimum, maximum [2]float32, triangle
 	index.originX, index.originZ = minimum[0], minimum[1]
 	index.columns = int((maximum[0]-minimum[0])/index.cellSize) + 1
 	index.rows = int((maximum[1]-minimum[1])/index.cellSize) + 1
-	index.cells = make([][]int32, index.columns*index.rows)
 }
 
+// assignTrianglesToCells lists the triangles each cell touches: it counts them first, so both
+// lists are made once at their size.
 func (index *groundIndex) assignTrianglesToCells() {
-	for triangleNumber, triangle := range index.triangles {
-		minimum, maximum := horizontalExtent([]groundTriangle{triangle})
-		firstColumn, firstRow := index.cellOf(minimum[0], minimum[1])
-		lastColumn, lastRow := index.cellOf(maximum[0], maximum[1])
-		for row := firstRow; row <= lastRow && row < index.rows; row++ {
-			for column := firstColumn; column <= lastColumn && column < index.columns; column++ {
-				cell := row*index.columns + column
-				index.cells[cell] = append(index.cells[cell], int32(triangleNumber))
+	index.cellStarts = make([]int32, index.columns*index.rows+1)
+	for _, triangle := range index.triangles {
+		firstColumn, firstRow, lastColumn, lastRow := index.cellsUnder(triangle)
+		for row := firstRow; row <= lastRow; row++ {
+			for column := firstColumn; column <= lastColumn; column++ {
+				index.cellStarts[row*index.columns+column+1]++
 			}
 		}
 	}
+	for cell := range index.columns * index.rows {
+		index.cellStarts[cell+1] += index.cellStarts[cell]
+	}
+	index.cellTriangles = make([]int32, index.cellStarts[len(index.cellStarts)-1])
+	filled := slices.Clone(index.cellStarts[:len(index.cellStarts)-1]) // where each cell's next goes
+	for triangleNumber, triangle := range index.triangles {
+		firstColumn, firstRow, lastColumn, lastRow := index.cellsUnder(triangle)
+		for row := firstRow; row <= lastRow; row++ {
+			for column := firstColumn; column <= lastColumn; column++ {
+				cell := row*index.columns + column
+				index.cellTriangles[filled[cell]] = int32(triangleNumber)
+				filled[cell]++
+			}
+		}
+	}
+}
+
+// cellsUnder is the rectangle of cells a triangle's horizontal extent covers, within the grid.
+func (index *groundIndex) cellsUnder(triangle groundTriangle) (firstColumn, firstRow, lastColumn, lastRow int) {
+	minimum, maximum := horizontalExtent([]groundTriangle{triangle})
+	firstColumn, firstRow = index.cellOf(minimum[0], minimum[1])
+	lastColumn, lastRow = index.cellOf(maximum[0], maximum[1])
+	return firstColumn, firstRow, min(lastColumn, index.columns-1), min(lastRow, index.rows-1)
 }
 
 func (index *groundIndex) cellOf(x, z float32) (column, row int) {
@@ -107,7 +163,8 @@ func (index *groundIndex) heightAt(x, z float32) (float32, bool) {
 		return 0, false
 	}
 	highest, found := float32(math.Inf(-1)), false
-	for _, triangleNumber := range index.cells[row*index.columns+column] {
+	cell := row*index.columns + column
+	for _, triangleNumber := range index.cellTriangles[index.cellStarts[cell]:index.cellStarts[cell+1]] {
 		if height, inside := heightOnTriangle(index.triangles[triangleNumber], x, z); inside && height > highest {
 			highest, found = height, true
 		}

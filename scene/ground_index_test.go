@@ -1,0 +1,70 @@
+package scene
+
+import (
+	"math/rand/v2"
+	"testing"
+)
+
+// bumpyGround is a walkable grid of side × side squares with heights from a fixed seed, and some
+// long thin triangles across it, which cover many cells each.
+func bumpyGround(side int) *Mesh {
+	random := rand.New(rand.NewPCG(1, 2))
+	mesh := &Mesh{Ground: true}
+	for row := range side + 1 {
+		for column := range side + 1 {
+			mesh.Positions = append(mesh.Positions, float32(column), random.Float32()*4, float32(row))
+		}
+	}
+	for row := range side {
+		for column := range side {
+			corner := uint32(row*(side+1) + column)
+			below := corner + uint32(side+1)
+			mesh.Indices = append(mesh.Indices, corner, corner+1, below+1, corner, below+1, below)
+		}
+	}
+	mesh.Indices = append(mesh.Indices, 0, uint32(side), uint32(side*(side+1)+side)) // across the whole grid
+	return mesh
+}
+
+// The ground index is only a faster way to find the triangles under a point: at any point it
+// gives the height the highest of all the ground's triangles there gives.
+func TestTheGroundIndexFindsTheHeightEveryTriangleGives(test *testing.T) {
+	const side = 30
+	world := New()
+	world.Nodes = []*Node{{Mesh: bumpyGround(side)}}
+	triangles := collectGroundTriangles(world)
+	random := rand.New(rand.NewPCG(3, 4))
+	for range 2000 {
+		x, z := random.Float32()*(side+2)-1, random.Float32()*(side+2)-1
+		want, wantFound := float32(0), false
+		for _, triangle := range triangles {
+			if height, inside := heightOnTriangle(triangle, x, z); inside && (!wantFound || height > want) {
+				want, wantFound = height, true
+			}
+		}
+		height, found := world.GroundHeight(x, z)
+		if found != wantFound || found && height != want {
+			test.Fatalf("at (%v, %v) the index finds %v (%v), every triangle %v (%v)", x, z, height, found, want, wantFound)
+		}
+	}
+}
+
+// mostGroundAllocations is the most allocations building the ground index takes, however many
+// triangles and cells: the triangles' list, the cells' two lists and the index itself, made once
+// each at their size.
+const mostGroundAllocations = 8
+
+// A program that first asks for the ground (the viewer's camera, at its first frame) waits for the
+// index to be built: it is made of a few lists, not one per cell, which made the sample island
+// allocate 17,000 times in its first frame.
+func TestBuildingTheGroundIndexTakesAFewAllocations(test *testing.T) {
+	world := New()
+	world.Nodes = []*Node{{Mesh: bumpyGround(60)}}
+	allocations := testing.AllocsPerRun(5, func() {
+		world.InvalidateGround()
+		world.GroundHeight(1, 1)
+	})
+	if allocations > mostGroundAllocations {
+		test.Errorf("building the index of %d triangles allocated %v times, want at most %d", 2*60*60+1, allocations, mostGroundAllocations)
+	}
+}
