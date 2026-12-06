@@ -118,3 +118,45 @@ func tiledIndex(x, y, width, height int) int {
 	tile := (fromBottom/8)*(width/8) + x/8
 	return tile*64 + mortonInTile(x, fromBottom)
 }
+
+// The PICA200 reads textures in tiles of 8 × 8 pixels, the tiles row by row from the bottom of the
+// picture, and the pixels inside a tile in Morton order (x and y bits interleaved). tileForPICA
+// lays out a square picture of one byte per pixel (the overlay's atlas of coverage) that way.
+func tileForPICA(into, pixels []byte, size int) []byte {
+	if cap(into) < size*size {
+		into = make([]byte, size*size)
+	}
+	into = into[:size*size]
+	for y := range size {
+		for x := range size {
+			into[tiledIndex(x, y, size, size)] = pixels[y*size+x]
+		}
+	}
+	return into
+}
+
+// tileRGBAForPICA lays out a square picture of straight RGBA pixels (the overlay's pictures) as
+// tileForPICA does, each pixel as the PICA200's RGBA8 reads it: one little-endian word
+// 0xRRGGBBAA, so the bytes alpha, blue, green, red.
+func tileRGBAForPICA(into, pixels []byte, size int) []byte {
+	if cap(into) < size*size*4 {
+		into = make([]byte, size*size*4)
+	}
+	into = into[:size*size*4]
+	for y := range size {
+		for x := range size {
+			to := tiledIndex(x, y, size, size) * 4
+			from := (y*size + x) * 4
+			into[to], into[to+1], into[to+2], into[to+3] = pixels[from+3], pixels[from+2], pixels[from+1], pixels[from]
+		}
+	}
+	return into
+}
+
+// mortonInTile is a pixel's place inside its tile: bits x0 y0 x1 y1 x2 y2, from the lowest.
+func mortonInTile(x, y int) int {
+	return x&1 | (y&1)<<1 | (x&2)<<1 | (y&2)<<2 | (x&4)<<2 | (y&4)<<3
+}
+
+// largestTexture is the PICA200's largest texture side.
+const largestTexture = 1024
