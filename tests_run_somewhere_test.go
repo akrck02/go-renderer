@@ -49,13 +49,12 @@ func runsSomewhere(test *testing.T, path string) bool {
 }
 
 // A test proves a promise only when it runs. A test file whose build constraint none of the CI's
-// test runs meets is compiled at most (Android's job vets), never run: android/errors_test.go
-// checks that each of android's codes has its own name, as every package's errors test does, and
-// no run has ever told whether it passes. Each test file runs in one of the CI's test runs, or
+// test runs meets is compiled at most (Android's job vets), never run: android/errors_test.go,
+// which checks that each of android's codes has its own name, was such a file until its codes
+// moved out of the android build. Each test file runs in one of the CI's test runs, or
 // says by hand what runs it. The author's folders (metal, whose shader test needs macOS) are
 // theirs to decide.
 func TestEveryTestFileRunsInOneOfTheCIsTestRuns(test *testing.T) {
-	test.Skip("hunter: android's error-code tests build only for Android, where the CI runs no test (round 218)")
 	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err

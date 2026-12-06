@@ -1,5 +1,3 @@
-//go:build android
-
 package android
 
 import "github.com/akrck02/go-renderer/failure"
