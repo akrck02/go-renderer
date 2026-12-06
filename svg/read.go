@@ -60,7 +60,8 @@ type frame struct {
 // as a browser draws it.
 func Read(source []byte) (*Drawing, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(source))
-	reader := &documentReader{drawing: &Drawing{}, gradients: map[string]*gradient{}, definitions: map[string]definition{}}
+	reader := &documentReader{drawing: &Drawing{}, gradients: map[string]*gradient{}, definitions: map[string]definition{},
+		usedOutlines: map[string]outline{}}
 	for {
 		token, err := decoder.Token()
 		if errors.Is(err, io.EOF) {
@@ -71,6 +72,9 @@ func Read(source []byte) (*Drawing, error) {
 		}
 		if err := reader.take(token); err != nil {
 			return nil, err
+		}
+		if reader.tooManySteps != nil {
+			return nil, reader.tooManySteps
 		}
 	}
 	if !reader.rootSeen {

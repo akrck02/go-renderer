@@ -22,7 +22,25 @@ type documentReader struct {
 	pathError error     // the first path that could not be read
 	// definitions are the shapes with an id, which a use paints again
 	definitions map[string]definition
+	// usedOutlines are the steps of the shapes uses painted, by id, read once and shared by every
+	// use whose data is the same: shapes only read their steps, and a path used thousands of
+	// times would otherwise be read and kept thousands of times
+	usedOutlines map[string]outline
+	stepCount    int   // the steps of every shape kept so far
+	tooManySteps error // set once stepCount passes largestStepCount: the reading stops
 }
+
+// outline is a shape's data and the steps read from it.
+type outline struct {
+	data  string
+	steps []step
+	err   error
+}
+
+// largestStepCount is how many steps the shapes of a document may hold together, about a million:
+// an icon holds thousands, and a few kilobytes of uses of one long path could otherwise make
+// hundreds of millions, gigabytes to keep and seconds to draw.
+const largestStepCount = 1 << 20
 
 // definition is a shape with an id: its element's name and attributes, as written.
 type definition struct {
@@ -101,10 +119,20 @@ func (reader *documentReader) addShape(name string, all attributes, inside frame
 		return
 	}
 	steps, err := readPathData(data)
+	reader.addOutline(data, steps, err, inside)
+}
+
+// addOutline keeps a shape's steps, read from its data, and counts them against largestStepCount.
+func (reader *documentReader) addOutline(data string, steps []step, err error, inside frame) {
 	if err != nil && reader.pathError == nil {
 		reader.pathError = failure.Wrap(BadPath, shortened(data), nil)
 	}
 	if len(steps) == 0 {
+		return
+	}
+	reader.stepCount += len(steps)
+	if reader.stepCount > largestStepCount {
+		reader.tooManySteps = failure.Wrap(TooManySteps, "more than "+strconv.Itoa(largestStepCount), nil)
 		return
 	}
 	reader.drawing.shapes = append(reader.drawing.shapes,
@@ -115,7 +143,8 @@ func (reader *documentReader) addShape(name string, all attributes, inside frame
 // y), its look the use's with its own over it, its lengths in percent shares of the use's
 // viewport. A use of what is not a shape, or of what is not defined yet, paints nothing.
 func (reader *documentReader) addUse(all attributes, placed frame) {
-	defined, found := reader.definitions[strings.TrimPrefix(all["href"], "#")]
+	reference := strings.TrimPrefix(all["href"], "#")
+	defined, found := reader.definitions[reference]
 	if !found {
 		return
 	}
@@ -124,7 +153,17 @@ func (reader *documentReader) addUse(all attributes, placed frame) {
 	shift := transform{1, 0, 0, 1, all.number("x"), all.number("y")}
 	placed.placement = placed.placement.then(shift).then(readTransform(used["transform"]))
 	placed.look = placed.look.with(used)
-	reader.addShape(defined.name, used, placed)
+	data := shapeData(defined.name, used)
+	if data == "" {
+		return
+	}
+	read, found := reader.usedOutlines[reference]
+	if !found || read.data != data {
+		read.data = data
+		read.steps, read.err = readPathData(data)
+		reader.usedOutlines[reference] = read
+	}
+	reader.addOutline(data, read.steps, read.err, placed)
 }
 
 // readGradient keeps a gradient's stops, wherever it is: in definitions or not.

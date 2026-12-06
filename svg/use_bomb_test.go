@@ -60,7 +60,6 @@ func usedPath(points, uses int) string {
 // 20,000 steps, 400 million in all, so the reader asks for gigabytes. The child that reads it may
 // use 2 GB, so the test cannot take the machine's memory.
 func TestAPathUsedManyTimesIsReadWithinBoundedMemory(test *testing.T) {
-	test.Skip("hunter: addUse parses and keeps the used shape's whole path again for every use, with no limit: a 420 KB SVG of a 20,000-line path used 20,000 times runs out of memory (fatal error in a child with 2 GB) (severity 3, pre-existing)")
 	path := test.TempDir() + "/uses.svg"
 	if err := os.WriteFile(path, []byte(usedPath(20000, 20000)), 0o644); err != nil {
 		test.Fatal(err)

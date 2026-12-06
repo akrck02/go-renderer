@@ -208,6 +208,10 @@ loader, `loaders.image-not-decoded`); a document that is not XML with `<svg>` at
 whose `d` breaks SVG's grammar. Open the file in another program to see whether it is whole, and
 save it again.
 
+`svg.too-many-steps` is a document whose shapes hold over a million steps (lines, curves, moves)
+together. An icon holds thousands; a long path painted again by thousands of `<use>` elements
+reaches that. Simplify the drawing, or draw the repeated shape once.
+
 ### `draw2d.invalid-colour`
 
 `draw2d.ParseHex` takes a colour as on a web page, `#rrggbb`, `#rrggbbaa` or `#rgb`: `#2563eb`,
