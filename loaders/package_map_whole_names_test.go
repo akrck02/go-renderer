@@ -19,7 +19,6 @@ var mappedFile = regexp.MustCompile(`(?:^|[^\w.-])([a-z0-9_]+\.go)\b`)
 // sky.go, or adding a memory.go beside gltf_memory.go, is let through, and the map then names
 // a file that is gone. The map names each file whole, and only files that are there.
 func TestThePackageMapNamesEachFileWholeAndNoFileThatIsGone(test *testing.T) {
-	test.Skip("hunter: TestThePackageCommentNamesEveryFile matches names inside longer ones (round 196); this test passes on today's code")
 	parsed, err := parser.ParseFile(token.NewFileSet(), "gltf.go", nil, parser.PackageClauseOnly|parser.ParseComments)
 	if err != nil {
 		test.Fatal(err)
