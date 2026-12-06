@@ -152,16 +152,20 @@ file under 8 MB, the last resort. Files are read the first time a character need
 found is kept, shared by every painter and measurer. Letters are drawn one after another, left to
 right: Arabic letters are not joined yet, and right-to-left text is not turned round.
 
-**Mapped, not copied.** On macOS, Linux and Android, a system font file is mapped into memory
-rather than read into it: the system reads only the pages of the glyphs drawn, shares them with
-every other program using that font, and drops them when memory runs short. A font file holds
-thousands of glyphs and an interface draws a few dozen, and the files are large: macOS's own
-interface font is 7.5 MB, its colour emoji about 180 MB. A file looked in for a character it
-lacks is let go at once. Windows and the browser read files whole.
+**Mapped, not copied.** On macOS, Linux and Android, a fallback or colour emoji font file is
+mapped into memory rather than read into it: the system reads only the pages of the glyphs drawn,
+shares them with every other program using that font, and drops them when memory runs short. A
+font file holds thousands of glyphs and an interface draws a few dozen, and the files are large:
+macOS's colour emoji is about 180 MB, and reading the fallbacks of a few scripts whole costs some
+20 MB here. A file looked in for a character it lacks is let go at once. Windows and the browser
+read files whole.
 
-One risk comes with it: a font file cut shorter, in place, while a program has it mapped stops
-that program (`SIGBUS`). The system's own fonts live on read-only volumes; deleting or replacing a
-user's font is harmless, as the old file stays until it is let go.
+One risk comes with it: a font file cut shorter, in place, while a program has it mapped (`cp`
+empties a file before writing it again) loses pages, and touching one faults (`SIGBUS`), which
+would end the program. Every read of a mapped font goes through `readMapped`, which turns that
+fault into an error: the glyph is not drawn, and the program goes on. The fonts `SystemFonts`
+hands out are read whole instead, as whoever takes them reads them unguarded; they cost about
+2 MB of memory here (the regular, bold and monospace files), and macOS's interface font is 7.5 MB.
 
 **Emoji** are drawn in their own colours, from the system's colour emoji font: each is a PNG in
 the font's `CBDT` table, found through `CBLC` and `cmap`, which `colour.go` reads (`x/image` does

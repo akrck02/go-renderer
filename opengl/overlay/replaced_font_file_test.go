@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -17,10 +18,13 @@ const replacedFontChild = "HUNTER_REPLACED_FONT_FILE"
 // A system font file can be written over while a program draws with it: a user copying a newer
 // version of a font into ~/.local/share/fonts with cp, which empties the file before writing it
 // again. The overlay keeps the fallback fonts it found mapped, not copied (mapFile); a page of
-// a mapped file past its new end is gone, and reading it kills the program with SIGBUS, which Go
-// cannot recover from. Drawing with a font whose file changed may draw wrong, but must not crash.
+// a mapped file past its new end is gone, and reading it faults (SIGBUS), which would kill the
+// program unless the read is guarded (readMapped). Drawing with a font whose file changed may draw
+// wrong, but must not crash.
 func TestAFallbackFontFileWrittenOverDoesNotCrashTheProgram(test *testing.T) {
-	test.Skip("hunter: a fallback font file emptied on disk (cp over it) kills the program with SIGBUS the next time a size of it is drawn: its pages are mapped, not read (severity 3, pre-existing)")
+	if runtime.GOOS == "js" {
+		test.Skip("the browser starts no processes, and reads font files whole")
+	}
 	if os.Getenv(replacedFontChild) != "" {
 		drawWithAFontWrittenOver(test)
 		return

@@ -46,7 +46,8 @@ func (files *fontFileEmoji) find() {
 		if err != nil {
 			continue
 		}
-		if font, err := parseColourFont(data); err == nil {
+		var font *colourFont
+		if readMapped(func() { font, err = parseColourFont(data) }) && err == nil {
 			files.fonts = append(files.fonts, font)
 		}
 	}
@@ -80,29 +81,40 @@ func emojiFilePenalty(name string) int {
 }
 
 // make decodes an emoji's PNG, once, from the first font that has it, and scales it to a size.
+// The fonts are mapped: what is read of them is read through readMapped, and an emoji whose file
+// was cut shorter on disk is not drawn.
 func (files *fontFileEmoji) make(character rune, size int) *emojiGlyph {
 	var picture colourPicture
 	found := false
-	for _, font := range files.fonts {
-		if picture, found = font.picture(character); found {
-			break
-		}
-	}
-	if !found {
+	decoded, known := files.decoded[character]
+	if !readMapped(func() { picture, found, decoded = files.decode(character, decoded, known) }) || !found || decoded == nil {
 		return nil
 	}
-	decoded, known := files.decoded[character]
-	if !known {
-		var err error
-		if decoded, err = picture.decode(); err != nil {
-			return nil
-		}
-		files.decoded[character] = decoded
-	}
+	files.decoded[character] = decoded
 	pixels := float32(size)
 	width, height := max(int(picture.width*pixels+0.5), 1), max(int(picture.height*pixels+0.5), 1)
 	scaled := image.NewNRGBA(image.Rect(0, 0, width, height))
 	scaling.CatmullRom.Scale(scaled, scaled.Bounds(), decoded, decoded.Bounds(), scaling.Src, nil)
 	return &emojiGlyph{picture: draw2d.NewImage(scaled), left: picture.left * pixels, top: picture.top * pixels,
 		advance: picture.advance * pixels, pixelWidth: width, pixelHeight: height}
+}
+
+// decode finds an emoji's picture in the first font that has it and, unless it was decoded before
+// (known), decodes its PNG; decoded is nil when it cannot be.
+func (files *fontFileEmoji) decode(character rune, decoded image.Image, known bool) (colourPicture, bool, image.Image) {
+	for _, font := range files.fonts {
+		picture, found := font.picture(character)
+		if !found {
+			continue
+		}
+		if known {
+			return picture, true, decoded
+		}
+		decoded, err := picture.decode()
+		if err != nil {
+			return picture, true, nil
+		}
+		return picture, true, decoded
+	}
+	return colourPicture{}, false, nil
 }
