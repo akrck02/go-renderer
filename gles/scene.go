@@ -16,8 +16,11 @@ import (
 // sceneplan, like on the desktop.
 //
 // It is a first step, not the desktop renderer: there are no shadows, sky dome, waves, wind or
-// snow. Textured materials are drawn as on the desktop. OpenGL ES 2 cannot draw instances, so each batch of instances is
-// made into one mesh on the processor, again only when it changes.
+// snow. Of a scene.Material it honours, as the desktop does, the kind, colour, texture,
+// transparency, Additive, AlphaCutoff, DoubleSided and DepthBias; it does not read Sway (there
+// is no wind to bend a plant) or Foliage (leaves keep their colour through the seasons). OpenGL
+// ES 2 cannot draw instances, so each batch of instances is made into one mesh on the processor,
+// again only when it changes.
 type SceneRenderer struct {
 	// OverlayScale is framebuffer pixels per layout pixel, so labels and interfaces keep their
 	// size on a high-density screen (0 = 1).
@@ -185,6 +188,7 @@ func (renderer *SceneRenderer) setFrameUniforms(environment scene.Environment, l
 	program.setFloat("verticalScale", environment.EffectiveVerticalScale())
 	program.setFloat("outputExponent", renderer.outputExponent())
 	program.setVector3("cameraPosition", eye)
+	program.setVector3("viewerPosition", eye)
 	program.setVector3("sunDirection", light.LightDirection)
 	program.setVector3("sunColor", light.LightColor)
 	program.setVector3("skyColor", light.SkyLight)
@@ -236,6 +240,8 @@ func (renderer *SceneRenderer) drawCommand(command sceneplan.Command, view scene
 	program := renderer.program
 	program.setVector4("baseColor", sceneplan.BaseColorOf(command.Material))
 	program.setFloat("alphaCutoff", command.Material.AlphaCutoff)
+	program.setInteger("singleSided", boolToInteger(!command.Material.DoubleSided))
+	program.setFloat("depthBias", command.Material.DepthBias)
 	program.setInteger("kind", int32(command.Material.Kind))
 	renderer.textures.setTexture(program, command.Material)
 	renderer.setDrawLights(command.Lights)
@@ -317,4 +323,13 @@ func gammaOf(channel float32) float32 {
 		return 0
 	}
 	return float32(math.Pow(float64(channel), 1/screenGamma))
+}
+
+// boolToInteger is 1 for true and 0 for false, for a shader's int uniform: GLSL ES 1.00 has no
+// bool uniforms that every GPU reads.
+func boolToInteger(value bool) int32 {
+	if value {
+		return 1
+	}
+	return 0
 }

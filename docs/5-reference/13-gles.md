@@ -319,7 +319,7 @@ type Program uint32
 
 ### SceneRenderer
 
-SceneRenderer draws a scene.Scene in its simplest form: lit meshes and instances, the light of the time of day, fog, translucent water and, over them, the overlay (labels, header, notices and the program's draw list). What a frame draws (culling, levels of detail, order) is planned by sceneplan, like on the desktop. It is a first step, not the desktop renderer: there are no shadows, sky dome, waves, wind or snow. Textured materials are drawn as on the desktop. OpenGL ES 2 cannot draw instances, so each batch of instances is made into one mesh on the processor, again only when it changes.
+SceneRenderer draws a scene.Scene in its simplest form: lit meshes and instances, the light of the time of day, fog, translucent water and, over them, the overlay (labels, header, notices and the program's draw list). What a frame draws (culling, levels of detail, order) is planned by sceneplan, like on the desktop. It is a first step, not the desktop renderer: there are no shadows, sky dome, waves, wind or snow. Of a scene.Material it honours, as the desktop does, the kind, colour, texture, transparency, Additive, AlphaCutoff, DoubleSided and DepthBias; it does not read Sway (there is no wind to bend a plant) or Foliage (leaves keep their colour through the seasons). OpenGL ES 2 cannot draw instances, so each batch of instances is made into one mesh on the processor, again only when it changes.
 
 ```go
 type SceneRenderer struct {

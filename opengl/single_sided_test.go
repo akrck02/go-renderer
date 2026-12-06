@@ -20,12 +20,11 @@ func cardFacingDown(doubleSided bool) *scene.Node {
 }
 
 // Material.DoubleSided is glTF's doubleSided, which the loader copies: false asks that a surface's
-// back is not drawn (back-face culling, in glTF's words). No renderer reads it (opengl, gles, metal
-// and the 3DS draw every back), so a single-sided card seen from behind still covers what is
-// beyond it, and the field promises what nothing does. Both renderers that draw on a desktop leave
-// out the back of a single-sided card, and draw that of a double-sided one.
+// back is not drawn (back-face culling, in glTF's words). No renderer read it (hunter q, round 205),
+// so a single-sided card seen from behind still covered what is beyond it. opengl and gles now
+// leave out the back of a single-sided card, and draw that of a double-sided one; metal (the
+// author's) and the 3DS still draw every back.
 func TestASingleSidedCardSeenFromBehindIsNotDrawn(test *testing.T) {
-	test.Skip("hunter: no renderer reads Material.DoubleSided; every back is drawn (round 205)")
 	openTestContext(test, lightTestSide, lightTestSide)
 	desktop, err := NewSceneRenderer(overlay.Fonts{})
 	if err != nil {

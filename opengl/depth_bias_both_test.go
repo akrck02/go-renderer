@@ -21,12 +21,11 @@ func sunkenRiver(bias float32) *scene.Node {
 }
 
 // Material.DepthBias pulls a thin surface towards the camera so a river or a road stays over the
-// terrain's simpler far versions. opengl and metal honour it; gles, which draws the same scenes in
-// a browser and on a phone, never reads it, and its documented omissions (shadows, sky dome,
-// waves, wind, snow) do not name it: there the river sinks under the land. Both renderers that
-// draw on a desktop show a river with a bias over the floor it lies just under.
+// terrain's simpler far versions. opengl and metal honour it, and so must gles, which draws the
+// same scenes in a browser and on a phone: without it the river sinks under the land there (hunter
+// q, round 205). Both renderers that draw on a desktop show a river with a bias over the floor it
+// lies just under.
 func TestARiverWithADepthBiasShowsOverTheFloorInBothRenderers(test *testing.T) {
-	test.Skip("hunter: gles never reads Material.DepthBias, which opengl and metal honour (round 205)")
 	openTestContext(test, lightTestSide, lightTestSide)
 	desktop, err := NewSceneRenderer(overlay.Fonts{})
 	if err != nil {

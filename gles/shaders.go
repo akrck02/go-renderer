@@ -123,6 +123,10 @@ uniform float modelHandedness; // -1 for a mirrored model: sceneplan.Handedness
 uniform vec4 tint;
 uniform float verticalScale;
 uniform vec4 texturePlacement; // scale along u and v, then offset along u and v
+uniform float depthBias;        // share of the distance the surface is pulled towards the camera
+// viewerPosition is the camera's position, as the fragment shader's cameraPosition: a uniform of
+// both stages must have one precision, which a GPU without highp fragments cannot give it.
+uniform vec3 viewerPosition;
 varying vec3 worldPosition;
 varying vec3 worldNormal;
 varying float handedness; // -1 for a mirrored model (sceneplan.Handedness), whose front faces are wound clockwise
@@ -139,6 +143,8 @@ void main() {
     handedness = modelHandedness;
     surfaceColor = vertexColor * tint;
     surfaceUV = vertexUV * texturePlacement.xy + texturePlacement.zw;
+    // thin surfaces on the terrain (rivers) are drawn a little closer, so its simpler far versions do not hide them
+    if (depthBias > 0.0) world.xyz += (viewerPosition - world.xyz) * depthBias;
     gl_Position = viewProjection * world;
 }
 `
@@ -163,6 +169,7 @@ varying vec4 surfaceColor;
 varying vec2 surfaceUV;
 uniform vec4 baseColor;
 uniform float alphaCutoff;         // under it the surface is cut away (scene.Material.AlphaCutoff)
+uniform int singleSided;           // 1: the surface's back is not drawn (scene.Material.DoubleSided false)
 uniform int textured;              // 1: the material's texture multiplies its colour
 uniform sampler2D surfaceTexture;
 uniform int kind;
@@ -223,6 +230,7 @@ vec4 shadeWater(vec4 color) {
 }
 
 void main() {
+    if (singleSided == 1 && seenFromBehind()) discard; // glTF's back-face culling, mirrored models included
     vec4 color = surfaceColor * baseColor;
     if (textured == 1) color *= textureColor(surfaceUV);
     if (alphaCutoff > 0.0) {

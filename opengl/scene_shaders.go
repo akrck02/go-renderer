@@ -120,6 +120,7 @@ in vec4 surfaceColor;
 in vec2 surfaceUV;
 uniform vec4 baseColor;
 uniform float alphaCutoff;         // under it the surface is cut away (scene.Material.AlphaCutoff)
+uniform int singleSided;           // 1: the surface's back is not drawn (scene.Material.DoubleSided false)
 uniform int textured;              // 1: the material's texture multiplies its colour
 uniform sampler2D surfaceTexture;
 uniform int kind;
@@ -292,6 +293,7 @@ vec4 pictureColor(vec4 texel) {
 }
 
 void main() {
+    if (singleSided == 1 && seenFromBehind()) discard; // glTF's back-face culling, mirrored models included
     vec4 color = surfaceColor * baseColor;
     if (textured == 1) color *= pictureColor(texture(surfaceTexture, surfaceUV));
     if (alphaCutoff > 0.0) {

@@ -398,6 +398,7 @@ func (renderer *SceneRenderer) drawNode(command sceneplan.Command, view scenepla
 	material := command.Material
 	program.setVector4("baseColor", sceneplan.BaseColorOf(material))
 	program.setFloat("alphaCutoff", material.AlphaCutoff)
+	program.setInteger("singleSided", boolToInteger(!material.DoubleSided))
 	program.setInteger("kind", int32(material.Kind))
 	program.setInteger("foliage", boolToInteger(material.Foliage))
 	program.setInteger("levelVariationEnabled", boolToInteger(command.SeaSurface && renderer.levelVariation.active))
