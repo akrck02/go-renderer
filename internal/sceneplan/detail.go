@@ -89,6 +89,7 @@ type worldCell struct {
 type instanceSelection struct {
 	levels  []levelCells
 	batches []Batch
+	ofKind  []Batch // the batches of one kind of level (batchesBlending), made again each call
 	staging []float32
 	stale   bool // the batches hold another grid's instances: every level is filled again
 }
@@ -123,14 +124,32 @@ func coarserLevel(mesh *scene.Mesh, level, bias int) int {
 	return min(level+bias, mesh.LevelCount()-1)
 }
 
-// InstanceBatches returns the batches to draw for an instanced node from a viewpoint: its visible
-// cells, one batch per level of detail. Batches whose cells changed are filled again through the
-// planner's BatchStore.
+// InstanceBatches returns the batches to draw for an instanced node's command from a viewpoint:
+// its visible cells, one batch per level of detail, of the levels that blend as the command does
+// (a node whose levels differ has a command for each kind). Batches whose cells changed are filled
+// again through the planner's BatchStore. The list holds until the next call.
 func (planner *Planner) InstanceBatches(command Command, view Viewpoint, which Pass) []Batch {
 	detail := planner.instancedDetailFor(command.Node)
 	selection := detail.selections[which]
 	selection.choose(planner.instanced.batches, detail, command.World, planner.verticalScale, view)
-	return selection.batches
+	if opaque, transparent := firstLevelOfEachKind(detail.mesh); opaque == nil || transparent == nil {
+		return selection.batches
+	}
+	return selection.batchesBlending(detail.mesh, command.Transparent)
+}
+
+// batchesBlending are the batches whose level blends, or does not, as transparent says, in a list
+// the selection keeps; the others are left out with no count, so each level is drawn once.
+func (selection *instanceSelection) batchesBlending(mesh *scene.Mesh, transparent bool) []Batch {
+	base, previousLength := materialOrDefault(mesh.Material), len(selection.ofKind)
+	selection.ofKind = selection.ofKind[:0]
+	for level, batch := range selection.batches {
+		if version := mesh.Level(level); version != nil && IsTransparent(LevelMaterial(version, base)) == transparent {
+			selection.ofKind = append(selection.ofKind, batch)
+		}
+	}
+	clearTail(selection.ofKind, previousLength)
+	return selection.ofKind
 }
 
 // instancedDetailFor returns the grid of a node's instances and its selections, as the planner's

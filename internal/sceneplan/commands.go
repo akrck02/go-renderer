@@ -133,17 +133,50 @@ func clearTail[Element any](list []Element, previousLength int) {
 	}
 }
 
-// collectNode adds a node's command, when it has a mesh.
+// collectNode adds a node's command, when it has a mesh. An instanced node whose levels differ in
+// whether they blend gets two: one for its opaque levels, drawn with what is opaque, and one for
+// its transparent levels, drawn after the sky (InstanceBatches gives each only its own levels).
 func (planner *Planner) collectNode(node *scene.Node, transform graphics.Matrix) {
 	if node.Mesh == nil {
 		return
 	}
-	material := planner.materialToDraw(node, transform)
+	if node.Instances != nil {
+		if opaque, transparent := firstLevelOfEachKind(node.Mesh); opaque != nil && transparent != nil {
+			planner.addCommand(node, transform, opaque)
+			planner.addCommand(node, transform, transparent)
+			return
+		}
+	}
+	planner.addCommand(node, transform, planner.materialToDraw(node, transform))
+}
+
+// addCommand adds a command drawing a node in a material.
+func (planner *Planner) addCommand(node *scene.Node, transform graphics.Matrix, material *scene.Material) {
 	planner.commands = append(planner.commands, Command{
 		Node: node, World: transform, Material: material, Transparent: IsTransparent(material),
 		SquaredCameraDistance: squaredHorizontalDistance(transform.Apply(graphics.Vector{0, 0, 0, 1}), planner.walkCamera.Position),
 		Lights:                planner.lightsOfNode(node, transform), textureOrder: textureOrder(material),
 	})
+}
+
+// firstLevelOfEachKind is the material of a mesh's finest opaque level and of its finest
+// transparent one, nil for a kind no level is of.
+func firstLevelOfEachKind(mesh *scene.Mesh) (opaque, transparent *scene.Material) {
+	base := materialOrDefault(mesh.Material)
+	for index := range mesh.LevelCount() {
+		level := mesh.Level(index)
+		if level == nil {
+			continue
+		}
+		material := LevelMaterial(level, base)
+		switch {
+		case IsTransparent(material) && transparent == nil:
+			transparent = material
+		case !IsTransparent(material) && opaque == nil:
+			opaque = material
+		}
+	}
+	return opaque, transparent
 }
 
 // materialToDraw is the material of the version of a node's mesh the frame's view draws. A simpler
@@ -163,8 +196,8 @@ func (planner *Planner) materialToDraw(node *scene.Node, transform graphics.Matr
 
 // LevelMaterial is the material a version of a mesh is drawn in: its own, or finer, its finer
 // version's, when it has none. A renderer drawing an instanced node's batches, each cell at its
-// own level, asks it for each batch; whether the node blends stays finer's, as its command was
-// sorted before the cells chose.
+// own level, asks it for each batch, with the command's material as finer; the batches of one
+// command all blend, or all do not, as the command does (collectNode, InstanceBatches).
 func LevelMaterial(level *scene.Mesh, finer *scene.Material) *scene.Material {
 	if level.Material != nil {
 		return level.Material
