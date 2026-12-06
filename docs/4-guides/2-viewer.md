@@ -133,7 +133,7 @@ lifted while a map is shown.
 | `-night` | Start at night |
 | `-sun-elevation D` | Place the sun this many degrees above the horizon (negative is below it: night) |
 | `-sun-azimuth D` | Place the sun this many degrees clockwise from north |
-| `-zoom F` | Initial orbit distance as a fraction of the default (0.1 = ten times closer; 0, less or NaN keep the default) |
+| `-zoom F` | Initial orbit distance as a fraction of the default (0.1 = ten times closer; 0 or less keeps the default) |
 | `-look-at x,z` | Start centred on this point, in scene units; with `-walk`, start walking there |
 | `-heading D` | With `-walk`, start facing this way: degrees clockwise from north (−z) |
 | `-pitch D` | With `-walk`, start looking up this many degrees (negative = down) |
@@ -145,7 +145,7 @@ lifted while a map is shown.
 | `-capture frame.png` | Render one frame to a PNG with a hidden window, and exit (the [overlay](3-overlay.md) included) |
 | `-benchmark N` | Measure N frames (N above 0), print CPU and GPU times per pass, draw calls and triangles, and exit |
 | `-no-vsync` | Do not wait for the display; the window title shows the real frames per second |
-| `-cpu-profile file` | Write a CPU profile of the session for `go tool pprof`; Ctrl-C ends the session with 130 and still writes it |
+| `-cpu-profile file` | Write a CPU profile of the session for `go tool pprof`; Ctrl-C ends the session with 130, SIGTERM with 143, and both still write it |
 | `-continuous` | Draw every frame, so the water, clouds and plants in the wind keep moving while nothing else happens |
 | `-backend B` | What draws: `automatic` (Metal on macOS, OpenGL elsewhere), `metal` or `opengl` |
 | `-sample S` | Open a built-in scene instead of a file: `island` (package `scene/sample`) or `night`, the island at night |
@@ -153,10 +153,10 @@ lifted while a map is shown.
 
 `go run ./cmd/visor -h` lists the options and exits with 0. The visor exits with 2 when the scene
 could not be opened (an unknown option, a width, height or benchmark of 0 or less, a `-look-at`
-that is not `x,z`, an unknown `-backend`, no file or sample named, an unknown sample, a file that
+that is not `x,z`, a number flag that is not finite (`NaN`, `Inf`), an unknown `-backend`, no file or sample named, an unknown sample, a file that
 fails to load) and with 1 when the session itself, or its CPU profile, fails. Each failure but a
 missing scene, which prints only the usage, is printed with its code (`visor.invalid-flag`,
-`visor.unknown-sample`, `visor.profile-not-started`, `viewer.invalid-point`,
+`visor.unknown-sample`, `visor.profile-not-started`, `viewer.invalid-point`, `viewer.not-finite`,
 `viewer.unknown-backend`, `loaders.…`), to search for. A refused flag
 names its own code after the visor's (`visor.invalid-flag: invalid value "0" for flag -width:
 viewer.not-positive: "0"`): Go's flag package keeps only an error's words, so a program that

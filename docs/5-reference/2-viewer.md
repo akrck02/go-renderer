@@ -35,6 +35,9 @@ var (
 	// NotPositive is a -width, -height or -benchmark that is not a whole number above 0, or a
 	// side larger than GLFW takes.
 	NotPositive = failure.Define("viewer.not-positive", "a window side or a count of frames is a whole number above 0, and a side at most 2147483647")
+	// NotFinite is a number flag (-sun-elevation, -pitch, -zoom, -time…) that is not a number, or
+	// is infinite.
+	NotFinite = failure.Define("viewer.not-finite", "a number flag is a finite number")
 	// UnknownBackend is a -backend that is not automatic, metal or opengl.
 	UnknownBackend = failure.Define("viewer.unknown-backend", "the backend is automatic, metal or opengl")
 )

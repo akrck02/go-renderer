@@ -12,9 +12,13 @@ const (
 
 // Settle draws frames while the program asks for the next one soon, so a capture shows the
 // interface at rest rather than half way through a motion.
+//
+// The limit is real time as well as the sum of the delays asked for: a program that asks for every
+// frame at once, as one whose numbers never settle does, counted each frame as a millisecond and
+// drew 2,000 of them, over a minute, before its capture.
 func Settle(nextRequest func() (time.Duration, bool), drawFrame func() error, sleep func(time.Duration)) error {
-	waited := time.Duration(0)
-	for waited < settleLimit {
+	started, waited := time.Now(), time.Duration(0)
+	for waited < settleLimit && time.Since(started) < settleLimit {
 		delay, requested := nextRequest()
 		if !requested || delay > motionFrame {
 			return nil

@@ -83,12 +83,13 @@ func TestABenchmarkOfNoFramesEndsWithTheUsageCode(test *testing.T) {
 	}
 }
 
-// A capture with a zoom that is not a number still captures and ends: -zoom NaN is taken as no
-// zoom, as 0 and negative zooms are.
+// A capture with a zoom that is not a number ends at once, refused with the usage code and
+// viewer.not-finite, as every number flag that is not finite is.
 func TestACaptureWithAZoomThatIsNotANumberEnds(test *testing.T) {
 	binary := builtVisor(test)
 	capture := filepath.Join(test.TempDir(), "frame.png")
-	if code, printed := runVisor(test, binary, "-sample", "island", "-zoom", "NaN", "-capture", capture); code != 0 {
+	code, printed := runVisor(test, binary, "-sample", "island", "-zoom", "NaN", "-capture", capture)
+	if code != usageFailed || !strings.Contains(printed, "viewer.not-finite") {
 		test.Errorf("visor -zoom NaN -capture ended with %d (-1: stopped after %v) and printed:\n%s", code, longestRun, printed)
 	}
 }

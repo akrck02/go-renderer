@@ -110,8 +110,9 @@ exits with code 2. Pick one of them, or give a file instead: `go run ./cmd/visor
 
 `-width`, `-height` and `-benchmark` count pixels or frames, so they take a whole number above
 zero. The visor prints its usage and exits with code 2. Give a positive number, or leave the flag
-out for its default. An unknown flag gives `visor.invalid-flag` alone. Its cousins are `viewer.invalid-point` (`-look-at` wants two numbers,
-`x,z`) and `viewer.unknown-backend` (`-backend` takes `opengl`, `metal` or `automatic`).
+out for its default. An unknown flag gives `visor.invalid-flag` alone. Its cousins are `viewer.invalid-point` (`-look-at` wants two finite numbers,
+`x,z`), `viewer.not-finite` (`-sun-elevation`, `-pitch`, `-zoom` and the other number flags take
+no `NaN` or `Inf`, which would keep the view moving forever) and `viewer.unknown-backend` (`-backend` takes `opengl`, `metal` or `automatic`).
 
 ### `visor.profile-not-started: …/cpu.out: open …: no such file or directory`
 

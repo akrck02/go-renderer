@@ -116,21 +116,21 @@ func (start *Start) registerFlags(flags *flag.FlagSet, defaults Start) {
 	flags.BoolVar(&start.Map, "map", false, "start on the map: the ground from straight above, without perspective (M switches views)")
 	flags.BoolVar(&start.Isometric, "isometric", false, "start on the map's isometric view")
 	flags.BoolVar(&start.Night, "night", false, "start at night")
-	flags.Float64Var(&start.SunElevationDegrees, "sun-elevation", defaults.SunElevationDegrees, "sun elevation in degrees (negative = below the horizon)")
-	flags.Float64Var(&start.SunAzimuthDegrees, "sun-azimuth", defaults.SunAzimuthDegrees, "sun azimuth in degrees, clockwise from north")
+	finiteVar(flags, &start.SunElevationDegrees, "sun-elevation", defaults.SunElevationDegrees, "sun elevation in `degrees` (negative = below the horizon)")
+	finiteVar(flags, &start.SunAzimuthDegrees, "sun-azimuth", defaults.SunAzimuthDegrees, "sun azimuth in `degrees`, clockwise from north")
 	flags.Var(pointFlag{&start.LookAt}, "look-at", "start centred on this point, \"x,z\" in scene units (with -walk, start walking there)")
-	flags.Float64Var(&start.Zoom, "zoom", defaults.Zoom, "initial orbit distance as a fraction of the default (0.1 = ten times closer)")
-	flags.Float64Var(&start.HeadingDegrees, "heading", defaults.HeadingDegrees, "with -walk, start facing this way: degrees clockwise from north (-z)")
-	flags.Float64Var(&start.PitchDegrees, "pitch", defaults.PitchDegrees, "with -walk, start looking up this many degrees (negative = down)")
-	flags.Float64Var(&start.EyeHeight, "eye-height", defaults.EyeHeight, "with -walk, eye height in scene units (0 = a share of the scene size)")
-	flags.Float64Var(&start.WalkSpeed, "walk-speed", defaults.WalkSpeed, "walking speed in scene units per second (0 = a share of the scene size)")
+	finiteVar(flags, &start.Zoom, "zoom", defaults.Zoom, "initial orbit distance as a `fraction` of the default (0.1 = ten times closer)")
+	finiteVar(flags, &start.HeadingDegrees, "heading", defaults.HeadingDegrees, "with -walk, start facing this way: `degrees` clockwise from north (-z)")
+	finiteVar(flags, &start.PitchDegrees, "pitch", defaults.PitchDegrees, "with -walk, start looking up this many `degrees` (negative = down)")
+	finiteVar(flags, &start.EyeHeight, "eye-height", defaults.EyeHeight, "with -walk, eye height in scene `units` (0 = a share of the scene size)")
+	finiteVar(flags, &start.WalkSpeed, "walk-speed", defaults.WalkSpeed, "walking speed in scene `units` per second (0 = a share of the scene size)")
 }
 
 func (rendering *Rendering) registerFlags(flags *flag.FlagSet, defaults Rendering) {
 	flags.BoolVar(&rendering.NoShadows, "no-shadows", false, "start without sun shadows")
 	flags.BoolVar(&rendering.NoVsync, "no-vsync", false, "do not wait for the display: the title shows the real frames per second")
 	flags.BoolVar(&rendering.Continuous, "continuous", false, "draw every frame, so water, clouds and wind keep moving while nothing else happens")
-	flags.Float64Var(&rendering.FixedSeconds, "time", defaults.FixedSeconds, "draw as if this many seconds had passed, with water and clouds still (captures to compare)")
+	finiteVar(flags, &rendering.FixedSeconds, "time", defaults.FixedSeconds, "draw as if this many `seconds` had passed, with water and clouds still (captures to compare)")
 }
 
 // pointFlag reads a point "x,z" from the command line.
@@ -153,12 +153,40 @@ func (value pointFlag) Set(text string) error {
 	var point [2]float32
 	for index, part := range parts {
 		number, err := strconv.ParseFloat(strings.TrimSpace(part), 32)
-		if err != nil {
+		if err != nil || math.IsNaN(number) || math.IsInf(number, 0) { // ParseFloat takes "NaN" and "Inf"
 			return failure.Wrap(InvalidPoint, strconv.Quote(text), nil)
 		}
 		point[index] = float32(number)
 	}
 	*value.point = &point
+	return nil
+}
+
+// finiteFlag reads a number from the command line that is finite: an angle, a distance or a time
+// that is not a number, or infinite, would leave the view moving forever.
+type finiteFlag struct {
+	value *float64
+}
+
+// finiteVar declares a finiteFlag, starting at value.
+func finiteVar(flags *flag.FlagSet, field *float64, name string, value float64, usage string) {
+	*field = value
+	flags.Var(finiteFlag{field}, name, usage)
+}
+
+func (number finiteFlag) String() string {
+	if number.value == nil {
+		return "0"
+	}
+	return strconv.FormatFloat(*number.value, 'g', -1, 64)
+}
+
+func (number finiteFlag) Set(text string) error {
+	value, err := strconv.ParseFloat(strings.TrimSpace(text), 64)
+	if err != nil || math.IsNaN(value) || math.IsInf(value, 0) { // ParseFloat takes "NaN" and "Inf"
+		return failure.Wrap(NotFinite, strconv.Quote(text), nil)
+	}
+	*number.value = value
 	return nil
 }
 

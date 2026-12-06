@@ -79,7 +79,6 @@ func TestAFolderAsTheSceneEndsWithTheUsageCodeAndFileNotRead(test *testing.T) {
 // A -look-at that is not two numbers is refused with the usage code and viewer.invalid-point, as
 // the guide says. "NaN,0" is read as a point, the view never settles, and the capture is a black picture.
 func TestALookAtThatIsNotANumberIsRefused(test *testing.T) {
-	test.Skip("hunter: -look-at NaN,0 is taken as a point: the capture takes many seconds and is all black, exit 0 (severity 1, pre-existing)")
 	binary := builtVisor(test)
 	capture := filepath.Join(test.TempDir(), "frame.png")
 	code, printed := runVisor(test, binary, "-sample", "island", "-walk", "-look-at", "NaN,0", "-capture", capture)
@@ -93,7 +92,6 @@ func TestALookAtThatIsNotANumberIsRefused(test *testing.T) {
 // counts each frame asked for at once as one millisecond of its two seconds: 2,000 frames,
 // 85 seconds under xvfb, before the picture is taken.
 func TestACaptureWithNumbersThatNeverSettleEndsSoon(test *testing.T) {
-	test.Skip("hunter: -capture with -sun-elevation Inf or -walk -pitch NaN draws 2,000 frames, over a minute, before it captures (severity 1, pre-existing)")
 	binary := builtVisor(test)
 	capture := filepath.Join(test.TempDir(), "frame.png")
 	for _, numbers := range [][]string{{"-sun-elevation", "Inf"}, {"-walk", "-pitch", "NaN"}} {
@@ -107,7 +105,6 @@ func TestACaptureWithNumbersThatNeverSettleEndsSoon(test *testing.T) {
 // A session ended with SIGTERM (kill, timeout, a service manager) still writes its CPU profile,
 // as one ended with Ctrl-C does. Only SIGINT is caught, so the profile is left empty.
 func TestASessionEndedWithSIGTERMStillWritesItsCPUProfile(test *testing.T) {
-	test.Skip("hunter: SIGTERM while profiling leaves the CPU profile empty; only Ctrl-C writes it (severity 2, pre-existing)")
 	binary := builtVisor(test)
 	profile := filepath.Join(test.TempDir(), "cpu.prof")
 	command := exec.Command(binary, "-sample", "island", "-cpu-profile", profile)
