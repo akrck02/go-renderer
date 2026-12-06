@@ -49,8 +49,8 @@ A drag that turns the camera also ends with the button let go, so `ButtonRelease
 click from the end of a drag. Checking that the pointer did not move on the step of the release is
 not enough either: a person who drags the map stops before letting go, and that last step has no
 motion at all. `Clicked` remembers where the button went down instead, and says yes only when the
-pointer stayed within a few pixels of it (`input.ClickDistancePixels`), whatever happened on the
-last step:
+pointer stayed within a few pixels of it, whatever happened on the last step: 4 for a mouse
+(`input.ClickDistancePixels`) and 8 for a finger (`input.TapDistancePixels`), which wobbles more:
 
 ```go
 // clicked tells whether the left button was clicked: let go where it went down, not at the end

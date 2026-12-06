@@ -62,7 +62,7 @@ func (pointer *TouchPointer) Begin(state *State, finger int64, x, y, scale float
 	}
 	pointer.finger, pointer.down = finger, true
 	state.Feed().MoveCursor(float64(x/scale), float64(y/scale))
-	state.Feed().SetButton(MouseLeft, true)
+	state.Feed().pressWithFinger(MouseLeft)
 }
 
 // Move follows a finger; the pointer follows its own.

@@ -133,10 +133,17 @@ const (
 	MultiClickDistancePixels = 4.0
 )
 
-// ClickDistancePixels is how far, in window coordinates, the pointer may wander between a
-// button's press and its release for the release to be a click (Clicked): a hand, and more so a
-// finger, never holds perfectly still, and anything farther is a drag.
-const ClickDistancePixels = 4.0
+// ClickDistancePixels is how far, in window coordinates, a mouse may wander between a button's
+// press and its release for the release to be a click (Clicked): a hand never holds perfectly
+// still, and anything farther is a drag. TapDistancePixels is the same for a finger
+// (TouchPointer), which wobbles more. Window coordinates are layout pixels, the same size on any
+// screen, so the distances do not grow with the screen's density but with the pointer: Windows
+// starts a mouse drag after 4 pixels (SM_CXDRAG), Android a finger's after 8 dp (touch slop),
+// iOS after 10 points.
+const (
+	ClickDistancePixels = 4.0
+	TapDistancePixels   = 8.0
+)
 
 // State is the input state for the current frame.
 type State struct {
@@ -151,9 +158,11 @@ type State struct {
 	lastKeyPress keyPressRecord        // the key press before, for PressedTwice
 	clicks       [mouseButtonCount]int // clicks of the last press this step: 1, 2 (double), 3…
 	lastPress    pressRecord
-	// heldFrom is where each mouse button went down, and wandered whether the pointer has since
-	// gone farther than ClickDistancePixels from there, which makes its release no click
+	// heldFrom is where each mouse button went down, reach how far the pointer may wander from
+	// there and still click (ClickDistancePixels, or TapDistancePixels for a finger), and wandered
+	// whether it has gone farther, which makes the release no click
 	heldFrom         [mouseButtonCount][2]float64
+	reach            [mouseButtonCount]float64
 	wandered         [mouseButtonCount]bool
 	padLayout        PadLayout // which names the pad prints (padlayout.go)
 	characters       []rune
@@ -277,6 +286,7 @@ func (feed Feed) SetButton(button MouseButton, isDown bool) {
 		state.buttonsNow[button] |= pressed
 		state.clicks[button] = state.countClicks(button)
 		state.heldFrom[button], state.wandered[button] = [2]float64{state.CursorX, state.CursorY}, false
+		state.reach[button] = ClickDistancePixels
 	}
 	if !isDown && state.buttonsHeld[button] {
 		state.buttonsNow[button] |= released
@@ -285,6 +295,13 @@ func (feed Feed) SetButton(button MouseButton, isDown bool) {
 		}
 	}
 	state.buttonsHeld[button] = isDown
+}
+
+// pressWithFinger presses a mouse button for a finger put down, which may wander as far as
+// TapDistancePixels and still click.
+func (feed Feed) pressWithFinger(button MouseButton) {
+	feed.SetButton(button, true)
+	feed.state.reach[button] = TapDistancePixels
 }
 
 // cancelButton lets go of a held mouse button without a click: the system took the pointer away
@@ -298,7 +315,7 @@ func (feed Feed) cancelButton(button MouseButton) {
 func (state *State) noteWandering() {
 	for button, held := range state.buttonsHeld {
 		from := state.heldFrom[button]
-		if held && (abs(state.CursorX-from[0]) > ClickDistancePixels || abs(state.CursorY-from[1]) > ClickDistancePixels) {
+		if held && (abs(state.CursorX-from[0]) > state.reach[button] || abs(state.CursorY-from[1]) > state.reach[button]) {
 			state.wandered[button] = true
 		}
 	}
@@ -449,7 +466,7 @@ func (state *State) ButtonReleased(button MouseButton) bool {
 }
 
 // Clicked reports whether a mouse button was clicked during this step: let go with the pointer
-// still within ClickDistancePixels of where it went down. The end of a drag is no click, even one
+// still within ClickDistancePixels of where it went down (TapDistancePixels for a finger). The end of a drag is no click, even one
 // that paused before the release, nor is a release the system made (ReleaseEverything, a second
 // finger on a TouchPointer).
 func (state *State) Clicked(button MouseButton) bool {

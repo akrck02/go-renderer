@@ -87,3 +87,39 @@ func TestAPressAfterADragIsAFirstClick(test *testing.T) {
 		test.Errorf("a press 0.1 s after a drag back to it is click %d, want 1", clicks)
 	}
 }
+
+// How far a press may wander and still click depends on what pressed, not on the screen: a finger
+// wobbles more than a mouse (Android allows it 8 dp, iOS 10 points; Windows a mouse 4 pixels), and
+// a TouchPointer already turns screen pixels into layout pixels, the same size on any screen.
+func TestAFingerMayWanderFartherThanAMouseOnAnyScreen(test *testing.T) {
+	for _, example := range []struct {
+		name          string
+		scale         float32 // screen pixels per layout pixel
+		wanderScreen  float32 // how far the finger moves, in screen pixels
+		fingerClicked bool
+	}{
+		{"6 layout pixels on a plain screen", 1, 6, true},
+		{"6 layout pixels on a dense phone", 3, 18, true},
+		{"10 layout pixels on a dense phone", 3, 30, false},
+	} {
+		state := NewState()
+		var pointer TouchPointer
+		pointer.Begin(state, 1, 300, 300, example.scale)
+		state.Feed().EndFrame()
+		pointer.Move(state, 1, 300+example.wanderScreen, 300, example.scale)
+		state.Feed().EndFrame()
+		pointer.End(state, 1, 300+example.wanderScreen, 300, example.scale)
+		if state.Clicked(MouseLeft) != example.fingerClicked {
+			test.Errorf("a finger, %s: clicked %v, want %v", example.name, state.Clicked(MouseLeft), example.fingerClicked)
+		}
+	}
+	state := NewState()
+	feed := state.Feed()
+	feed.MoveCursor(100, 100)
+	feed.SetButton(MouseLeft, true)
+	feed.MoveCursor(106, 100)
+	feed.SetButton(MouseLeft, false)
+	if state.Clicked(MouseLeft) {
+		test.Error("a mouse that wandered 6 pixels clicked; a finger may, a mouse may not")
+	}
+}
