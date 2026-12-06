@@ -14,7 +14,8 @@ import (
 	"testing"
 )
 
-// The tutorial's pages are code a newcomer copies, so the code must build as the pages show it.
+// The tutorial's pages, and Get started's first scene, are code a newcomer copies, so the code must
+// build as the pages show it.
 // These tests take each lesson's code blocks exactly as they appear, put them together the way
 // the page says (a block that starts with func, const or a comment goes beside the others, the
 // rest in main), and build each lesson in a module of its own. Building the viewer's cgo takes a
@@ -109,6 +110,7 @@ func tutorialPrograms(test *testing.T) map[string]string {
 		"lesson-6":       lessonSix(test, six),
 		"lesson-6-embed": six[len(six)-1],
 	}
+	programs["get-started"] = getStartedProgram(test)
 	for _, lesson := range []struct{ page, program, name string }{
 		{"1-meshes-and-nodes.md", "lesson-1", "lesson-1-bonus"},
 		{"2-making-things-move.md", "lesson-2", "lesson-2-bonus"},
@@ -120,6 +122,21 @@ func tutorialPrograms(test *testing.T) map[string]string {
 		programs[lesson.name] = withSolution(test, programs[lesson.program], solutionBlocks(test, lesson.page))
 	}
 	return programs
+}
+
+// getStartedProgram is the first scene of docs/2-get-started.md, the program every reader writes
+// before the tutorial.
+func getStartedProgram(test *testing.T) string {
+	test.Helper()
+	page, err := os.ReadFile("../docs/2-get-started.md")
+	if err != nil {
+		test.Fatal(err)
+	}
+	program := regexp.MustCompile("(?s)```go\n(.*?)```").FindSubmatch(page)
+	if program == nil {
+		test.Fatal("Get started has no Go program")
+	}
+	return string(program[1])
 }
 
 // solutionBlocks gives the Go code blocks of a lesson's bonus, or of its final challenge: the
