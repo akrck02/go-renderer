@@ -94,9 +94,9 @@ func (reader *queueReader) motion(event *C.AInputEvent) {
 		reader.penMotion(event, kind)
 		return
 	}
-	index := C.size_t((action & C.AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> C.AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT)
-	finger := int64(C.AMotionEvent_getPointerId(event, index))
-	x, y := float32(C.AMotionEvent_getX(event, index)), float32(C.AMotionEvent_getY(event, index))
+	index := actionPointer(event)
+	finger := pointerFinger(event, index)
+	x, y := pointerPosition(event, index)
 	switch kind {
 	case C.AMOTION_EVENT_ACTION_DOWN, C.AMOTION_EVENT_ACTION_POINTER_DOWN:
 		reader.pointer.Begin(reader.state, finger, x, y, reader.scale)
@@ -112,8 +112,8 @@ func (reader *queueReader) motion(event *C.AInputEvent) {
 	case C.AMOTION_EVENT_ACTION_MOVE:
 		// a move event carries every finger: the pointer follows its own
 		for each := C.size_t(0); each < C.AMotionEvent_getPointerCount(event); each++ {
-			reader.pointer.Move(reader.state, int64(C.AMotionEvent_getPointerId(event, each)),
-				float32(C.AMotionEvent_getX(event, each)), float32(C.AMotionEvent_getY(event, each)), reader.scale)
+			x, y := pointerPosition(event, each)
+			reader.pointer.Move(reader.state, pointerFinger(event, each), x, y, reader.scale)
 		}
 	}
 }
@@ -126,7 +126,7 @@ func (reader *queueReader) mouseMotion(event *C.AInputEvent) {
 		reader.touchpadGesture(event, kind)
 		return
 	}
-	x, y := float32(C.AMotionEvent_getX(event, 0)), float32(C.AMotionEvent_getY(event, 0))
+	x, y := pointerPosition(event, 0)
 	switch kind {
 	case C.AMOTION_EVENT_ACTION_SCROLL:
 		reader.mouse.scroll(reader.state, float32(C.AMotionEvent_getAxisValue(event, C.AMOTION_EVENT_AXIS_VSCROLL, 0)),
@@ -154,15 +154,10 @@ func inTouchStream(kind C.int32_t) bool {
 }
 
 // touchpadGesture follows a touchpad's two-finger swipe, which scrolls, and its pinch, whose two
-// fingers are touches. The scroll distances come for every event batched into this one too.
+// fingers are touches.
 func (reader *queueReader) touchpadGesture(event *C.AInputEvent, kind C.int32_t) {
-	var distanceX, distanceY float32
-	for each := C.size_t(0); each < C.AMotionEvent_getHistorySize(event); each++ {
-		distanceX += float32(C.AMotionEvent_getHistoricalAxisValue(event, C.AMOTION_EVENT_AXIS_GESTURE_SCROLL_X_DISTANCE, 0, each))
-		distanceY += float32(C.AMotionEvent_getHistoricalAxisValue(event, C.AMOTION_EVENT_AXIS_GESTURE_SCROLL_Y_DISTANCE, 0, each))
-	}
-	distanceX += float32(C.AMotionEvent_getAxisValue(event, C.AMOTION_EVENT_AXIS_GESTURE_SCROLL_X_DISTANCE, 0))
-	distanceY += float32(C.AMotionEvent_getAxisValue(event, C.AMOTION_EVENT_AXIS_GESTURE_SCROLL_Y_DISTANCE, 0))
+	distanceX := axisTotal(event, C.AMOTION_EVENT_AXIS_GESTURE_SCROLL_X_DISTANCE)
+	distanceY := axisTotal(event, C.AMOTION_EVENT_AXIS_GESTURE_SCROLL_Y_DISTANCE)
 	if kind == C.AMOTION_EVENT_ACTION_DOWN {
 		reader.mouse.gestureBegins(reader.state)
 	}
@@ -172,14 +167,41 @@ func (reader *queueReader) touchpadGesture(event *C.AInputEvent, kind C.int32_t)
 	case kind == C.AMOTION_EVENT_ACTION_UP || kind == C.AMOTION_EVENT_ACTION_CANCEL:
 		reader.mouse.liftGestureFingers(reader.state)
 	case kind == C.AMOTION_EVENT_ACTION_POINTER_UP:
-		index := C.size_t((C.AMotionEvent_getAction(event) & C.AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> C.AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT)
-		reader.mouse.liftGestureFinger(reader.state, int64(C.AMotionEvent_getPointerId(event, index)))
+		reader.mouse.liftGestureFinger(reader.state, pointerFinger(event, actionPointer(event)))
 	case count >= 2: // a swipe's one finger is no touch; a pinch's two are
 		for each := C.size_t(0); each < count; each++ {
-			reader.mouse.putGestureFinger(reader.state, int64(C.AMotionEvent_getPointerId(event, each)),
-				float32(C.AMotionEvent_getX(event, each)), float32(C.AMotionEvent_getY(event, each)), reader.scale)
+			x, y := pointerPosition(event, each)
+			reader.mouse.putGestureFinger(reader.state, pointerFinger(event, each), x, y, reader.scale)
 		}
 	}
+}
+
+// actionPointer is the index of the pointer an event's action is about: the finger that came down
+// or lifted in a POINTER_DOWN or a POINTER_UP, and 0 for the other actions.
+func actionPointer(event *C.AInputEvent) C.size_t {
+	action := C.AMotionEvent_getAction(event)
+	return C.size_t((action & C.AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> C.AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT)
+}
+
+// pointerFinger is the id Android gives an event's pointer, which stays the same while it is down,
+// whatever its index in later events.
+func pointerFinger(event *C.AInputEvent, index C.size_t) int64 {
+	return int64(C.AMotionEvent_getPointerId(event, index))
+}
+
+// pointerPosition is where an event's pointer is, in screen pixels.
+func pointerPosition(event *C.AInputEvent, index C.size_t) (x, y float32) {
+	return float32(C.AMotionEvent_getX(event, index)), float32(C.AMotionEvent_getY(event, index))
+}
+
+// axisTotal adds up an axis of an event's first pointer over the event and every event Android
+// batched into it (its history), for an axis that tells a distance moved since the last one.
+func axisTotal(event *C.AInputEvent, axis C.int32_t) float32 {
+	var total float32
+	for each := C.size_t(0); each < C.AMotionEvent_getHistorySize(event); each++ {
+		total += float32(C.AMotionEvent_getHistoricalAxisValue(event, axis, 0, each))
+	}
+	return total + float32(C.AMotionEvent_getAxisValue(event, axis, 0))
 }
 
 // isPenTool tells whether a pointer's tool is a pen's: its tip or its eraser.
@@ -213,9 +235,8 @@ func (reader *queueReader) penMotion(event *C.AInputEvent, kind C.int32_t) {
 	if !found {
 		return // only fingers are left on the screen: the pen lifted already
 	}
-	x, y := float32(C.AMotionEvent_getX(event, index)), float32(C.AMotionEvent_getY(event, index))
+	x, y := pointerPosition(event, index)
 	buttons := int(C.AMotionEvent_getButtonState(event))
-	lifted := C.size_t((C.AMotionEvent_getAction(event) & C.AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> C.AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT)
 	switch kind {
 	case C.AMOTION_EVENT_ACTION_DOWN:
 		reader.touched = true // a pen in a field asks for the on-screen keyboard again, as a finger does
@@ -223,7 +244,7 @@ func (reader *queueReader) penMotion(event *C.AInputEvent, kind C.int32_t) {
 	case C.AMOTION_EVENT_ACTION_MOVE:
 		reader.pen.follow(reader.state, x, y, reader.scale, true, buttons)
 	case C.AMOTION_EVENT_ACTION_POINTER_UP:
-		if lifted == index { // the pen lifts while a finger stays
+		if actionPointer(event) == index { // the pen lifts while a finger stays
 			reader.pen.follow(reader.state, x, y, reader.scale, false, buttons)
 		}
 	case C.AMOTION_EVENT_ACTION_HOVER_ENTER, C.AMOTION_EVENT_ACTION_HOVER_MOVE, C.AMOTION_EVENT_ACTION_UP:
