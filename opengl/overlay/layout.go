@@ -76,16 +76,13 @@ type Frame struct {
 // Painter lays out overlays frame after frame, keeping the atlas and the fonts between frames.
 // It is used from one goroutine, the one that draws.
 type Painter struct {
-	atlas    *Atlas
-	pictures *Pictures
-	fonts    *fonts
-	warned   map[string]bool
+	atlasPainter
+	warned map[string]bool
 	// Warn hears of a problem once (an unknown icon name, lights a GPU cannot draw); nil = the
 	// default slog logger, which the program sets with slog.SetDefault (on the Nintendo 3DS, a line
 	// on the console).
 	Warn func(message string)
 
-	frameQuads
 	snapshots    snapshotList
 	lights       frameLights
 	occupied     []rectangle
@@ -107,7 +104,8 @@ func NewPainter(chosen Fonts) (*Painter, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Painter{atlas: NewAtlas(), pictures: NewPictures(), fonts: loaded, warned: map[string]bool{},
+	return &Painter{atlasPainter: atlasPainter{atlas: NewAtlas(), pictures: NewPictures(), fonts: loaded},
+		warned:   map[string]bool{},
 		anchored: map[*scene.Node]bool{}, anchors: map[*scene.Node]graphics.Matrix{}}, nil
 }
 
@@ -583,18 +581,18 @@ func (painter *Painter) paintContent(content measuredContent, left, top, rowHeig
 }
 
 // paintGlyph draws one character with its dot at (x, y) and returns its entry.
-func (painter *Painter) paintGlyph(face faceName, size int, character rune, x, y int, colour [4]float32) Entry {
+func (painter *atlasPainter) paintGlyph(face faceName, size int, character rune, x, y int, colour [4]float32) Entry {
 	return painter.placeGlyph(painter.atlas.glyph(painter.fonts, face, size, character), x, y, colour)
 }
 
 // placeGlyph adds the quad of a glyph's atlas entry with its dot at x, y, and returns the entry.
-func (painter *Painter) placeGlyph(entry Entry, x, y int, colour [4]float32) Entry {
+func (quads *frameQuads) placeGlyph(entry Entry, x, y int, colour [4]float32) Entry {
 	if entry.Bounds.Empty() {
 		return entry
 	}
 	left, top := float32(x+entry.Offset.X), float32(y+entry.Offset.Y)
 	bounds := entry.Bounds
-	painter.quads = append(painter.quads, Quad{
+	quads.quads = append(quads.quads, Quad{
 		Screen: [4]float32{left, top, left + float32(bounds.Dx()), top + float32(bounds.Dy())},
 		Atlas:  rectangleOf(bounds),
 		Color:  colour,
@@ -641,6 +639,16 @@ func (quads *frameQuads) ninePatch(entry Entry, area rectangle, corner int, colo
 
 // span is a stretch of the screen and the stretch of the atlas drawn on it, along one axis.
 type span struct{ screenStart, screenEnd, atlasStart, atlasEnd float32 }
+
+// atlasPainter draws what is kept in the atlas and the pictures, in pixels on the frame: glyphs
+// and lines of text, colour emoji, and filled or bordered rounded rectangles. Each part of the
+// painter draws through it.
+type atlasPainter struct {
+	frameQuads
+	atlas    *Atlas
+	pictures *Pictures
+	fonts    *fonts
+}
 
 // frameQuads are the quads a frame is painted with, and the frame they fall on, in pixels:
 // what every part of the painter writes to, so a part that needs nothing else is a method here.

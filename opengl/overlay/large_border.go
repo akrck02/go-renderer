@@ -38,7 +38,7 @@ func cutIntoStrips(radius, width int) bool {
 }
 
 // paintRing draws a border width pixels thick inside the area, its corners round to radius.
-func (painter *Painter) paintRing(area rectangle, radius, width int, colour [4]float32) {
+func (painter *atlasPainter) paintRing(area rectangle, radius, width int, colour [4]float32) {
 	corner := min(radius, area.width()/2, area.height()/2)
 	if !cutIntoStrips(corner, width) {
 		painter.ninePatch(painter.atlas.ring(radius, width), area, radius, colour, false)

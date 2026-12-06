@@ -251,9 +251,9 @@ func (painter *Painter) paintImage(command *draw2d.Command, scale float32) {
 
 // pictureQuads gives the quads from first on the colours of a part of the picture atlas, source,
 // stretched over an area.
-func (painter *Painter) pictureQuads(first int, area rectangle, source [4]float32) {
-	for index := first; index < len(painter.quads); index++ {
-		quad := &painter.quads[index]
+func (quads *frameQuads) pictureQuads(first int, area rectangle, source [4]float32) {
+	for index := first; index < len(quads.quads); index++ {
+		quad := &quads.quads[index]
 		for axis := range 2 {
 			start, length := float32(area.left), float32(area.width())
 			if axis == 1 {
@@ -309,7 +309,7 @@ func (painter *Painter) paintRectangle(command *draw2d.Command, scale float32) {
 	}
 }
 
-func (painter *Painter) paintFill(area rectangle, radius int, colour [4]float32) {
+func (painter *atlasPainter) paintFill(area rectangle, radius int, colour [4]float32) {
 	if radius == 0 {
 		painter.ninePatch(painter.atlas.disc(solidCornerRadius), area, 0, colour, true)
 		return
@@ -319,7 +319,7 @@ func (painter *Painter) paintFill(area rectangle, radius int, colour [4]float32)
 
 // paintBorder draws an outline inside the area: a ring's nine patches when the corners are round,
 // four thin rectangles when they are square.
-func (painter *Painter) paintBorder(area rectangle, radius, width int, colour [4]float32) {
+func (painter *atlasPainter) paintBorder(area rectangle, radius, width int, colour [4]float32) {
 	if radius > 0 {
 		painter.paintRing(area, radius, width, colour)
 		return
@@ -379,12 +379,12 @@ func textSize(size, scale float32) (int, float32) {
 }
 
 // stretchQuads stretches the quads from first onwards by a factor, away from a point on screen.
-func (painter *Painter) stretchQuads(first int, x, y, stretch float32) {
+func (quads *frameQuads) stretchQuads(first int, x, y, stretch float32) {
 	if stretch == 1 {
 		return
 	}
-	for index := first; index < len(painter.quads); index++ {
-		screen := &painter.quads[index].Screen
+	for index := first; index < len(quads.quads); index++ {
+		screen := &quads.quads[index].Screen
 		screen[0], screen[2] = x+(screen[0]-x)*stretch, x+(screen[2]-x)*stretch
 		screen[1], screen[3] = y+(screen[1]-y)*stretch, y+(screen[3]-y)*stretch
 	}
@@ -399,7 +399,7 @@ const glyphReachInSizes = 2
 // own colours, faded as the text is. It stops where the line leaves the frame on the right: a line
 // far longer than the frame (a pasted file) would otherwise make a quad for every letter. Stretched
 // text only moves further right, so stopping before stretching is safe.
-func (painter *Painter) paintLine(text []rune, face faceName, size int, pen float32, baseline int, colour [4]float32) {
+func (painter *atlasPainter) paintLine(text []rune, face faceName, size int, pen float32, baseline int, colour [4]float32) {
 	emojiColour := [4]float32{1, 1, 1, colour[3]}
 	previous := noLetter
 	var letterPen, letterAdvance float32 // where the last letter or emoji was drawn, for the marks over it
@@ -435,7 +435,7 @@ func (painter *Painter) paintLine(text []rune, face faceName, size int, pen floa
 // paintMark draws a combining mark over the letter drawn at letterPen, letterAdvance wide. A mark
 // with an advance of its own (the Go fonts' accents are spacing glyphs) is centred over the letter;
 // one without is drawn at the letter's end, where its font places it itself, as fonts expect.
-func (painter *Painter) paintMark(face faceName, size int, mark rune, letterPen, letterAdvance float32, baseline int, colour [4]float32) {
+func (painter *atlasPainter) paintMark(face faceName, size int, mark rune, letterPen, letterAdvance float32, baseline int, colour [4]float32) {
 	markAdvance := painter.fonts.advance(face, size, mark)
 	pen := letterPen + letterAdvance
 	if markAdvance > 0 {
@@ -446,7 +446,7 @@ func (painter *Painter) paintMark(face faceName, size int, mark rune, letterPen,
 
 // paintEmoji draws an emoji's picture with its left edge and top placed from the pen on the
 // baseline, as a glyph's would be.
-func (painter *Painter) paintEmoji(emoji *emojiGlyph, pen, baseline int, colour [4]float32) {
+func (painter *atlasPainter) paintEmoji(emoji *emojiGlyph, pen, baseline int, colour [4]float32) {
 	bounds, found := painter.pictures.bounds(emoji.picture)
 	if !found {
 		return
@@ -477,25 +477,25 @@ func (painter *Painter) paintIcon(command *draw2d.Command, scale float32) {
 
 // clipQuads cuts the quads from first onwards to a rectangle of the screen, moving their atlas
 // coordinates with their edges, and drops the ones left outside.
-func (painter *Painter) clipQuads(first int, clip rectangle) {
+func (quads *frameQuads) clipQuads(first int, clip rectangle) {
 	limits := [4]float32{float32(clip.left), float32(clip.top), float32(clip.right), float32(clip.bottom)}
-	quads := painter.quads
+	painted := quads.quads
 	kept := first
-	for index := first; index < len(quads); index++ {
-		quad := &quads[index]
+	for index := first; index < len(painted); index++ {
+		quad := &painted[index]
 		if isInside(quad.Screen, limits) { // most quads: kept as they are, without copying them twice
 			if kept != index {
-				quads[kept] = *quad
+				painted[kept] = *quad
 			}
 			kept++
 			continue
 		}
 		if clipped, visible := clipQuad(*quad, limits); visible {
-			quads[kept] = clipped
+			painted[kept] = clipped
 			kept++
 		}
 	}
-	painter.quads = quads[:kept]
+	quads.quads = painted[:kept]
 }
 
 // isInside tells whether a quad's screen rectangle lies wholly within the limits (left, top,
