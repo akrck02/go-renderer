@@ -7,7 +7,7 @@ import (
 
 func TestABorrowedStepIsCountedAmongTheSteps(test *testing.T) {
 	updates := 0
-	clock := NewClock(0)
+	clock := stoppedClock(0)
 	if err := clock.BorrowStepOwingAtMost(countingApplication(&updates), 0); err != nil {
 		test.Fatal(err)
 	}
@@ -19,12 +19,12 @@ func TestABorrowedStepIsCountedAmongTheSteps(test *testing.T) {
 func TestABorrowedStepIsTakenFromTheNextOnesTime(test *testing.T) {
 	updates := 0
 	app := countingApplication(&updates)
-	clock := NewClock(0.1)
-	clock.previous = time.Now()
+	clock := stoppedClock(0.1)
+	clock.previous = clock.now()
 	if err := clock.BorrowStepOwingAtMost(app, 0); err != nil {
 		test.Fatal(err)
 	}
-	clock.previous = time.Now().Add(-150 * time.Millisecond) // one and a half steps later
+	clock.previous = clock.now().Add(-150 * time.Millisecond) // one and a half steps later
 	if err := clock.Advance(app); err != nil {
 		test.Fatal(err)
 	}
@@ -34,7 +34,7 @@ func TestABorrowedStepIsTakenFromTheNextOnesTime(test *testing.T) {
 	if wait := clock.UntilNextStep(); wait < 40*time.Millisecond || wait > 50*time.Millisecond {
 		test.Fatalf("the next step is due in %v, want the 50ms left of the half step owed", wait)
 	}
-	clock.previous = time.Now().Add(-60 * time.Millisecond) // the owed half step, and a little more
+	clock.previous = clock.now().Add(-60 * time.Millisecond) // the owed half step, and a little more
 	if err := clock.Advance(app); err != nil {
 		test.Fatal(err)
 	}
@@ -50,10 +50,10 @@ func TestResizingFasterThanTheStepsDoesNotRunAheadOfTime(test *testing.T) {
 	updates := 0
 	app := countingApplication(&updates)
 	const step = 1.0 / 60
-	clock := NewClock(step)
+	clock := stoppedClock(step)
 	const sizeChanges = 30
 	const betweenChanges = 4 * time.Millisecond // a size event at every refresh of a 240 Hz screen
-	clock.previous = time.Now()
+	clock.previous = clock.now()
 	for range sizeChanges {
 		clock.previous = clock.previous.Add(-betweenChanges)
 		before := clock.Steps()
@@ -78,13 +78,12 @@ func TestResizingFasterThanTheStepsDoesNotRunAheadOfTime(test *testing.T) {
 // clock than that, and once the drag ends that lead is forgiven, not paid back: two seconds are
 // 120 steps and at most the quarter of a second borrowed.
 func TestADragRunsAtMostAQuarterOfASecondAhead(test *testing.T) {
-	const testRunningSeconds = 0.01
 	updates := 0
 	app := countingApplication(&updates)
 	const step = 1.0 / 60
-	clock := NewClock(step)
+	clock := stoppedClock(step)
 	const frame = time.Second / 120
-	clock.previous = time.Now()
+	clock.previous = clock.now()
 	stale := 0
 	for index := range 240 {
 		clock.previous = clock.previous.Add(-frame)
@@ -96,8 +95,7 @@ func TestADragRunsAtMostAQuarterOfASecondAhead(test *testing.T) {
 		if resized && !stepped && index < 30 { // a quarter of a second of borrowing at half a step a frame
 			stale++
 		}
-		// the clock also counts the test's own running time, so the lead is measured with room for it
-		if ahead := float64(updates)*step - float64(index+1)*frame.Seconds(); ahead > mostSecondsCaughtUp+step+testRunningSeconds {
+		if ahead := float64(updates)*step - float64(index+1)*frame.Seconds(); ahead > mostSecondsCaughtUp+step {
 			test.Fatalf("at frame %d the program is %.3f s ahead of its clock, more than %v and a step", index, ahead, mostSecondsCaughtUp)
 		}
 	}

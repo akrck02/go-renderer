@@ -14,9 +14,9 @@ func aheadAfterFrames(test *testing.T, frames int, resized func(frame int) bool)
 	updates := 0
 	app := countingApplication(&updates)
 	const step = 1.0 / 60
-	clock := NewClock(step)
+	clock := stoppedClock(step)
 	const frame = time.Second / 120
-	clock.previous = time.Now()
+	clock.previous = clock.now()
 	for index := range frames {
 		clock.previous = clock.previous.Add(-frame)
 		if _, err := StepFrame(clock, app, resized(index)); err != nil {
@@ -33,8 +33,7 @@ func aheadAfterFrames(test *testing.T, frames int, resized func(frame int) bool)
 // the program at one and a half times its pace for as long as it lasts, and each drag adds its
 // quarter.
 func TestAProgramStaysWithinAQuarterOfASecondOfItsClockThroughPausingDrags(test *testing.T) {
-	const testRunningSeconds = 0.02
-	most := mostSecondsCaughtUp + 1.0/60 + testRunningSeconds
+	most := mostSecondsCaughtUp + 1.0/60
 	examples := map[string]func(frame int) bool{
 		"a drag that pauses every fourth frame":            func(frame int) bool { return frame%4 != 3 },
 		"four drags of half a second, half a second apart": func(frame int) bool { return frame%120 < 60 },

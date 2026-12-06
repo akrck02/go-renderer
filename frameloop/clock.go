@@ -17,6 +17,7 @@ import (
 // simulations advance the same way on fast and slow machines.
 type Clock struct {
 	step        float64
+	now         func() time.Time // time.Now; a test stops it, to count only the time it simulates
 	previous    time.Time
 	accumulated float64
 	steps       int // update steps run so far
@@ -33,7 +34,7 @@ func NewClock(step float64) *Clock {
 	if !(step > 0) || math.IsInf(step, 1) { // NaN compares false: a step worked out from 0/0 is one too
 		step = 1.0 / 60
 	}
-	return &Clock{step: step, previous: time.Now()}
+	return &Clock{step: step, now: time.Now, previous: time.Now()}
 }
 
 // Step is the clock's time step in seconds.
@@ -52,8 +53,9 @@ const mostSecondsCaughtUp = 0.25
 // (NextFrameAnswersInput), the time only pays back what is owed: a program idle on demand had
 // nothing moving, and a press after 400 ms of it ran 14 steps where one answers it.
 func (clock *Clock) Advance(app *window.Application) error {
-	elapsed := time.Since(clock.previous).Seconds()
-	clock.previous = time.Now()
+	now := clock.now()
+	elapsed := now.Sub(clock.previous).Seconds()
+	clock.previous = now
 	credit := math.Min(elapsed, mostSecondsCaughtUp)
 	if clock.waitedForInput {
 		credit = math.Min(credit, max(-clock.accumulated, 0))
@@ -195,7 +197,7 @@ func (clock *Clock) ForgiveDebtLongerThanAStep() {
 
 // UntilNextStep is how long until the next update step is due.
 func (clock *Clock) UntilNextStep() time.Duration {
-	elapsed := time.Since(clock.previous).Seconds()
+	elapsed := clock.now().Sub(clock.previous).Seconds()
 	wait := clock.step - clock.accumulated - elapsed
 	if wait <= 0 {
 		return 0

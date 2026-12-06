@@ -15,9 +15,9 @@ func longestStillAfterDrag(test *testing.T, onDemand bool) int {
 	updates := 0
 	app := countingApplication(&updates)
 	app.DrawOnDemand = onDemand
-	clock := NewClock(1.0 / 60)
+	clock := stoppedClock(1.0 / 60)
 	const frame = time.Second / 120
-	clock.previous = time.Now()
+	clock.previous = clock.now()
 	still, longest := 0, 0
 	for index := range 240 {
 		clock.previous = clock.previous.Add(-frame)

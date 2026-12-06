@@ -14,8 +14,8 @@ import (
 func TestAStepThatIsNotANumberRunsAtTheDefaultStep(test *testing.T) {
 	updates := 0
 	app := countingApplication(&updates)
-	clock := NewClock(math.NaN())
-	clock.previous = time.Now().Add(-time.Second)
+	clock := stoppedClock(math.NaN())
+	clock.previous = clock.now().Add(-time.Second)
 	if err := clock.Advance(app); err != nil {
 		test.Fatal(err)
 	}

@@ -17,11 +17,21 @@ func countingApplication(updates *int) *window.Application {
 	}}
 }
 
+// stoppedClock is NewClock with its time standing still: a test moves the time by moving the
+// clock's previous instant back, and the time the test itself takes, a loaded machine's pauses
+// included, counts for nothing.
+func stoppedClock(step float64) *Clock {
+	clock := NewClock(step)
+	stopped := clock.previous
+	clock.now = func() time.Time { return stopped }
+	return clock
+}
+
 func TestAdvanceCatchesUpAtMostAQuarterOfASecond(test *testing.T) {
 	updates := 0
 	app := countingApplication(&updates)
-	clock := NewClock(0.05)
-	clock.previous = time.Now().Add(-10 * time.Second)
+	clock := stoppedClock(0.05)
+	clock.previous = clock.now().Add(-10 * time.Second)
 	if err := clock.Advance(app); err != nil {
 		test.Fatal(err)
 	}
@@ -44,8 +54,8 @@ func TestAStepClearsTheStepsInput(test *testing.T) {
 }
 
 func TestUntilNextStepIsNeverNegative(test *testing.T) {
-	clock := NewClock(0.01)
-	clock.previous = time.Now().Add(-time.Second)
+	clock := stoppedClock(0.01)
+	clock.previous = clock.now().Add(-time.Second)
 	if wait := clock.UntilNextStep(); wait != 0 {
 		test.Fatalf("wait = %v, want 0 for an overdue step", wait)
 	}
