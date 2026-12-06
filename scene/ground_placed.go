@@ -27,13 +27,27 @@ func (scene *Scene) InvalidateGround() { scene.ground = nil }
 // where it now is, and the index is built again when one is hidden (a drawbridge raised) or
 // added, or a node becomes walkable or stops being.
 func (scene *Scene) GroundHeight(x, z float32) (float32, bool) {
+	return scene.currentGround().height(x, z)
+}
+
+// GroundHeights returns the lowest and highest walkable surface anywhere, before vertical
+// scaling, as the ground is now: a search along a ray for the ground (camera.Ray.PointOnGround)
+// covers only those heights, and a program that edits its ground moves them. It is false when
+// the scene has no walkable surface.
+func (scene *Scene) GroundHeights() (lowest, highest float32, found bool) {
+	return scene.currentGround().heights()
+}
+
+// currentGround is the ground index as the walkable nodes are now, built again or followed as
+// GroundHeight describes.
+func (scene *Scene) currentGround() *groundIndex {
 	switch {
 	case scene.ground == nil || !scene.ground.follow(scene):
 		scene.ground = buildGround(placedGrounds(scene))
 	case scene.ground.regroup:
 		scene.ground = buildGround(scene.ground.placed)
 	}
-	return scene.ground.height(x, z)
+	return scene.ground
 }
 
 // buildGround builds the index of the placed nodes: one for those that stay where they were
@@ -59,6 +73,16 @@ func (index *groundIndex) height(x, z float32) (float32, bool) {
 		}
 	}
 	return highest, found
+}
+
+// heights is the lowest and highest surface in the index and in its moving parts.
+func (index *groundIndex) heights() (lowest, highest float32, found bool) {
+	lowest, highest = index.lowest, index.highest
+	for _, number := range index.moving {
+		part := index.placed[number].part
+		lowest, highest = min(lowest, part.lowest), max(highest, part.highest)
+	}
+	return lowest, highest, lowest <= highest
 }
 
 // isGroundSource tells whether the index takes the node's triangles: walkable, and not drawn as

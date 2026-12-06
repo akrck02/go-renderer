@@ -16,8 +16,6 @@ type View struct {
 	Camera        camera.Lens
 	Width, Height int // window pixels
 	world         *scene.Scene
-	lowest        float32
-	highest       float32
 	framing       **[4]float32
 	zooming       *float64
 	span          float64 // the map's span when the step began
@@ -30,7 +28,7 @@ func (session *viewer) view(app *window.Application) View {
 		width, height = app.Width, app.Height
 	}
 	return View{Camera: app.Camera, Width: width, Height: height, world: session.world,
-		lowest: session.lowest, highest: session.highest, framing: &session.framing, zooming: &session.zooming, span: session.mapView.Span}
+		framing: &session.framing, zooming: &session.zooming, span: session.mapView.Span}
 }
 
 // Ray returns the ray from the camera through a point of the window, in drawn heights.
@@ -53,12 +51,18 @@ func (view View) PointOnPlane(x, y float64, height float32) (graphics.Vector, bo
 
 // PointOnGround returns the point of the window (x, y in window pixels) on the scene's walkable
 // ground (meshes marked Ground), with its true height. It is false when the pointer is not on it.
+// It looks between the ground's heights as they are now, so ground a program raised or lowered
+// since the viewer opened is found too.
 func (view View) PointOnGround(x, y float64) (graphics.Vector, bool) {
 	ray, ok := view.Ray(x, y)
 	if !ok {
 		return graphics.Vector{}, false
 	}
-	return ray.PointOnGround(view.world.GroundHeight, view.world.Environment.EffectiveVerticalScale(), view.lowest, view.highest)
+	lowest, highest, found := view.world.GroundHeights()
+	if !found {
+		return graphics.Vector{}, false
+	}
+	return ray.PointOnGround(view.world.GroundHeight, view.world.Environment.EffectiveVerticalScale(), lowest, highest)
 }
 
 // FrameGround asks the cameras to show a rectangle of ground whole (x and z from minimum to

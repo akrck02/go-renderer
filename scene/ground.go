@@ -16,6 +16,8 @@ type groundIndex struct {
 	originX, originZ float32
 	cellSize         float32
 	triangles        []groundTriangle
+	// lowest and highest are the triangles' lowest and highest corners: +Inf and -Inf for none
+	lowest, highest float32
 	// cellKeys are the cells some triangle touches (cellKey), in increasing order; cellStarts is
 	// where each one's triangles begin in cellTriangles, with one more entry for the last one's
 	// end. Only cells that hold ground are kept, so ground far apart (an island and a rock a
@@ -85,7 +87,12 @@ func groundTriangleCount(placed []placedGround, moving bool) int {
 }
 
 func buildGroundIndex(triangles []groundTriangle) *groundIndex {
-	index := &groundIndex{triangles: triangles}
+	index := &groundIndex{triangles: triangles, lowest: float32(math.Inf(1)), highest: float32(math.Inf(-1))}
+	for _, triangle := range triangles {
+		for _, corner := range triangle {
+			index.lowest, index.highest = min(index.lowest, corner[1]), max(index.highest, corner[1])
+		}
+	}
 	if len(triangles) == 0 {
 		return index
 	}

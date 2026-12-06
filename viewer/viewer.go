@@ -49,8 +49,6 @@ type viewer struct {
 	benchmark      *benchmark
 	update         UpdateFunc
 	edit           EditFunc
-	lowest         float32 // the scene's lowest and highest true heights, for finding the ground
-	highest        float32
 	fixedTime      float64     // seconds every frame is drawn at; NaN = the real time
 	shown          drawnFrame  // what the window shows, when drawing on demand
 	anyShown       bool        // whether a frame was shown yet: shown means nothing before
@@ -198,7 +196,6 @@ func newViewer(world *scene.Scene) *viewer {
 		size = unmeasuredSceneSize
 	}
 	session := &viewer{world: world, sceneSize: size, started: time.Now(), fixedTime: math.NaN(),
-		lowest: minimum[1], highest: maximum[1],
 		fog: newFogControl(&world.Environment), sun: newSunControl(&world.Environment)}
 	session.orbit = newOrbitFor(world, center, size)
 	session.walk = newWalkFor(world, center, size)
