@@ -24,7 +24,7 @@ type Reader struct {
 	swallowed input.Key
 }
 
-// pass passes a key on. character tells what the key types, as Android's getUnicodeChar does,
+// Pass passes a key on. character tells what the key types, as Android's getUnicodeChar does,
 // with a dead key's accent in the combiningAccent bit: it is asked only of a press that may type,
 // as asking crosses to Java. pass tells whether the program took the key; one it neither knows
 // nor types (a volume key) is left to Android.

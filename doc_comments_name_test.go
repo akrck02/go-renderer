@@ -19,7 +19,6 @@ import (
 // type, function and method of an exported type in the module's packages, and asks that a comment,
 // where there is one, begin with the name (or "A", "An" or "The" and then the name).
 func TestEveryPublicNamesCommentStartsWithItsName(test *testing.T) {
-	test.Skip("hunter: keyreading's Reader.Pass keeps the comment \"pass passes a key on\" from before it was exported (severity 1, regression 79898d7)")
 	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
