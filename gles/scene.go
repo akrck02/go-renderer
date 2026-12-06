@@ -76,7 +76,7 @@ func (renderer *SceneRenderer) Draw(world *scene.Scene, camera viewpoint.Lens, w
 	frame := renderer.plan(world, camera, width, height)
 	renderer.functions.SetViewport(0, 0, width, height)
 	renderer.clear(frame.Light)
-	renderer.setFrameUniforms(world.Environment, frame.Light, camera.Position, frame.Matrices)
+	renderer.setFrameUniforms(world.Environment.EffectiveLight(), frame.Light, camera.Position, frame.Matrices)
 	renderer.drawFrame(frame)
 	scale := renderer.OverlayScale
 	if scale <= 0 {
@@ -122,7 +122,7 @@ func (renderer *SceneRenderer) DrawViews(world *scene.Scene, covering viewpoint.
 		}
 		matrices := sceneplan.CameraMatrices{Projection: view.Projection, View: view.View,
 			ViewProjection: view.Projection.Multiply(view.View)}
-		renderer.setFrameUniforms(world.Environment, frame.Light, view.Eye, matrices)
+		renderer.setFrameUniforms(world.Environment.EffectiveLight(), frame.Light, view.Eye, matrices)
 		renderer.drawFrame(frame)
 	}
 }

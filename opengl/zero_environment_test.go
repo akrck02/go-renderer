@@ -41,3 +41,22 @@ func TestAZeroEnvironmentStillShowsLitGround(test *testing.T) {
 		}
 	}
 }
+
+// gles lights a zero environment wholly as the default light, its ambient as well as its sun: a
+// scene left zero draws as one given that light outright.
+func TestGlesDrawsAZeroEnvironmentAsTheDefaultLight(test *testing.T) {
+	openTestContext(test, lightTestSide, lightTestSide)
+	portable, err := gles.NewSceneRenderer(newDesktopFunctions(), overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	made, lens := nightGround()
+	zero := &scene.Scene{Nodes: made.Nodes}
+	portable.Draw(zero, lens, lightTestSide, lightTestSide)
+	unset := middlePixel()
+	given := &scene.Scene{Nodes: made.Nodes, Environment: zero.Environment.EffectiveLight()}
+	portable.Draw(given, lens, lightTestSide, lightTestSide)
+	if shown := middlePixel(); shown != unset {
+		test.Errorf("a zero environment shows %v, the default light given outright %v", unset, shown)
+	}
+}
