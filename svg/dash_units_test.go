@@ -9,7 +9,6 @@ import (
 // "4 2", and "1in 0.5in" is "96 48". Reading only the first number and repeating it turns a
 // dash and a shorter gap into dashes and gaps of one length.
 func TestADashPatternWithUnitsIsTheSamePatternInUserUnits(test *testing.T) {
-	test.Skip("hunter: stroke-dasharray stops at the first unit, so \"4px 2px\" is drawn as \"4 4\" and \"1in 0.5in\" as \"1 1\" (severity 2, pre-existing)")
 	line := func(pattern string) []byte {
 		source := `<svg viewBox="0 0 200 4"><path d="M0 2 H200" stroke="#000" stroke-width="2" stroke-dasharray="` + pattern + `"/></svg>`
 		return mustRead(test, source).Picture(200, 4).Pixels.Pix

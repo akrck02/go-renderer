@@ -4,6 +4,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/akrck02/go-renderer/draw2d"
 )
@@ -203,6 +204,23 @@ func lengthOrPercent(value string, number float64, percent string) (float64, str
 	return number, percent
 }
 
+// dashLengths reads a dash pattern's lengths, separated by commas or spaces, each in user units
+// (userUnits: "4px 2px" is 4 and 2). It stops at the first it cannot read.
+func dashLengths(value string) []float64 {
+	var lengths []float64
+	for _, item := range strings.FieldsFunc(value, isListSeparator) {
+		read, found := userUnits(item)
+		if !found {
+			break
+		}
+		lengths = append(lengths, read)
+	}
+	return lengths
+}
+
+// isListSeparator tells whether a character separates the items of a list of lengths.
+func isListSeparator(letter rune) bool { return letter == ',' || unicode.IsSpace(letter) }
+
 // alpha reads an opacity: a number, or a percentage of a whole one (50% is 0.5), as CSS writes
 // an alpha value; what is neither keeps the value before.
 func alpha(value string, otherwise float64) float64 {
@@ -268,7 +286,7 @@ func decimal(text string) (float64, bool) {
 // dashes reads a stroke's dashes: none, or lengths that are not all zero. An odd count is
 // repeated, as SVG says, so that dashes and gaps take turns.
 func dashes(value string) []float64 {
-	lengths, total := numbers(value), 0.0
+	lengths, total := dashLengths(value), 0.0
 	for _, each := range lengths {
 		if each < 0 {
 			return nil

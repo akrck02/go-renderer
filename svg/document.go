@@ -6,7 +6,6 @@ import (
 	"math"
 	"strconv"
 	"strings"
-	"unicode"
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/failure"
@@ -157,6 +156,9 @@ func (reader *documentReader) addUse(all attributes, placed frame) error {
 		return nil
 	}
 	used := maps.Clone(defined.all)
+	if used["display"] == "none" { // the copy keeps the shape's display, as a browser's does
+		return nil
+	}
 	used.resolvePercents(placed.viewBox)
 	shift := transform{1, 0, 0, 1, all.number("x"), all.number("y")}
 	placed.placement = placed.placement.then(shift).then(readTransform(used["transform"]))
@@ -312,7 +314,7 @@ func (all attributes) resolvePercents(box rectangle) {
 
 // resolvedList is a list of lengths with those in percent written as numbers, shares of a side.
 func resolvedList(lengths string, side float64) string {
-	items := strings.FieldsFunc(lengths, func(letter rune) bool { return letter == ',' || unicode.IsSpace(letter) })
+	items := strings.FieldsFunc(lengths, isListSeparator)
 	for index, item := range items {
 		items[index] = resolvedPercent(item, side)
 	}
