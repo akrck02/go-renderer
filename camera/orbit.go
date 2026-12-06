@@ -65,6 +65,9 @@ func (orbit *Orbit) Update(state *input.State, seconds float64, camera *Lens) {
 // between the fingers stays between them while they spread (closer), turn (the view turns with
 // them) and move together. Call it before Update, which places the camera.
 func (orbit *Orbit) Gesture(gesture input.Gesture, windowWidth, windowHeight int) {
+	if !isFiniteGesture(gesture) {
+		return // fingers read at NaN or infinity for a frame: the camera stays where it was
+	}
 	halfWidth, halfHeight := float64(windowWidth)/2, float64(windowHeight)/2
 	// the fingers' middle before, from the window's middle, and the ground under it
 	beforeX, beforeY := gesture.CenterX-gesture.PanX-halfWidth, gesture.CenterY-gesture.PanY-halfHeight
@@ -82,6 +85,16 @@ func (orbit *Orbit) Gesture(gesture input.Gesture, windowWidth, windowHeight int
 	orbit.Target[0], orbit.Target[2] = float32(anchorX-afterX), float32(anchorZ-afterZ)
 }
 
+// isFiniteGesture tells whether every part of a gesture is a number.
+func isFiniteGesture(gesture input.Gesture) bool {
+	for _, value := range []float64{gesture.Spread, gesture.Turn, gesture.PanX, gesture.PanY, gesture.CenterX, gesture.CenterY} {
+		if !isFinite(value) {
+			return false
+		}
+	}
+	return true
+}
+
 // groundOffset is where the ground is, from the target, at a point of the window given from its
 // middle in layout pixels: right is the camera's right, down is towards the camera.
 func (orbit *Orbit) groundOffset(screenX, screenY float64, windowHeight int) (x, z float64) {
@@ -96,20 +109,23 @@ func isPanning(state *input.State) bool {
 }
 
 func (orbit *Orbit) applyMouse(state *input.State) {
+	deltaX, deltaY := finitePointer(state.CursorDeltaX, state.CursorDeltaY)
 	if isPanning(state) {
-		orbit.pan(state.CursorDeltaX, state.CursorDeltaY, state.WindowHeight)
+		orbit.pan(deltaX, deltaY, state.WindowHeight)
 	} else if state.Button(input.MouseLeft) {
-		orbit.Yaw -= state.CursorDeltaX * orbit.RotationSpeed
-		orbit.Pitch += state.CursorDeltaY * orbit.RotationSpeed * 0.8
+		orbit.Yaw -= deltaX * orbit.RotationSpeed
+		orbit.Pitch += deltaY * orbit.RotationSpeed * 0.8
 	}
-	orbit.Distance *= math.Exp(-state.ScrollDelta * orbit.ZoomSpeed)
+	orbit.Distance *= math.Exp(-finiteScroll(state.ScrollDelta) * orbit.ZoomSpeed)
 }
 
 // pan moves the target on the ground plane so that the scene follows the cursor.
 func (orbit *Orbit) pan(deltaX, deltaY float64, windowHeight int) {
 	underX, underZ := orbit.groundOffset(deltaX, deltaY, windowHeight)
-	orbit.Target[0] -= float32(underX)
-	orbit.Target[2] -= float32(underZ)
+	x, z := orbit.Target[0]-float32(underX), orbit.Target[2]-float32(underZ)
+	if isFiniteOnGround(x, z) {
+		orbit.Target[0], orbit.Target[2] = x, z
+	}
 }
 
 func (orbit *Orbit) applyKeyboard(state *input.State, seconds float64) {

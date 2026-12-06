@@ -55,7 +55,7 @@ func (walk *Walk) look(state *input.State) {
 	if !isLooking(state) {
 		return
 	}
-	walk.Turn(state.CursorDeltaX, state.CursorDeltaY)
+	walk.Turn(finitePointer(state.CursorDeltaX, state.CursorDeltaY))
 }
 
 func (walk *Walk) turnWithArrows(state *input.State, seconds float64) {

@@ -41,7 +41,6 @@ func cameraAfterOneOddFrame(view controller, odd func(feed input.Feed)) Lens {
 // One frame of a pointer dragged to NaN or infinity, or a wheel turned by NaN, leaves every
 // controller's camera somewhere: its position and target stay numbers.
 func TestAPointerOrWheelThatReadsNaNForAFrameDoesNotLoseTheCamera(test *testing.T) {
-	test.Skip("hunter: a NaN or infinite pointer movement (dragging) or a NaN scroll goes into Yaw, Pitch, Distance, Span or Target unchecked, and the orbit, map and walk cameras are at NaN from then on, as the stick was before finiteStick (severity 1, pre-existing)")
 	notANumber := math.NaN()
 	odd := map[string]func(input.Feed){
 		"a drag to NaN":      func(feed input.Feed) { feed.SetButton(input.MouseLeft, true); feed.MoveCursor(notANumber, 5) },
@@ -60,6 +59,45 @@ func TestAPointerOrWheelThatReadsNaNForAFrameDoesNotLoseTheCamera(test *testing.
 			if !isFinitePoint(lens.Position) || !isFinitePoint(lens.Target) {
 				test.Errorf("after %s the %s camera is at %v looking at %v", oddName, kind, lens.Position, lens.Target)
 			}
+		}
+	}
+}
+
+// A drag so long that the target would pass float32's range (a cursor read at 1e300 for a frame)
+// leaves the map's and the orbit's target where it was, not at infinity.
+func TestADragPastTheRangeOfNumbersKeepsTheTarget(test *testing.T) {
+	controllers := map[string]func() controller{
+		"orbit": func() controller { return NewOrbit(graphics.Vector{0, 0, 0, 1}, 100) },
+		"map":   func() controller { return NewMap(graphics.Vector{0, 0, 0, 1}, 100) },
+	}
+	for kind, make := range controllers {
+		lens := cameraAfterOneOddFrame(make(), func(feed input.Feed) {
+			feed.SetButton(input.MouseRight, true)
+			feed.MoveCursor(1e300, 5)
+		})
+		if !isFinitePoint(lens.Position) || !isFinitePoint(lens.Target) {
+			test.Errorf("after a drag of 1e300 the %s camera is at %v looking at %v", kind, lens.Position, lens.Target)
+		}
+	}
+}
+
+// Two fingers on a window of no height, or read at NaN, leave the orbit somewhere.
+func TestATwoFingerGestureOnAnOddWindowDoesNotLoseTheOrbit(test *testing.T) {
+	gestures := map[string]struct {
+		gesture       input.Gesture
+		width, height int
+	}{
+		"a window of height 0": {input.Gesture{Spread: 1.5, Turn: 0.2, PanX: 30, PanY: 10, CenterX: 100, CenterY: 50}, 800, 0},
+		"fingers at NaN":       {input.Gesture{Spread: math.NaN(), Turn: 0.2, CenterX: math.NaN(), CenterY: 50}, 800, 600},
+		"a spread of infinity": {input.Gesture{Spread: math.Inf(1), CenterX: 400, CenterY: 300}, 800, 600},
+	}
+	for name, each := range gestures {
+		orbit := NewOrbit(graphics.Vector{0, 0, 0, 1}, 100)
+		orbit.Gesture(each.gesture, each.width, each.height)
+		var lens Lens
+		orbit.Update(nil, 1.0/60, &lens)
+		if !isFinitePoint(lens.Position) || !isFinitePoint(lens.Target) {
+			test.Errorf("after %s the orbit is at %v looking at %v", name, lens.Position, lens.Target)
 		}
 	}
 }

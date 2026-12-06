@@ -111,9 +111,10 @@ func (view *Map) place(camera *Lens) {
 
 func (view *Map) applyMouse(state *input.State) {
 	if state.Button(input.MouseLeft) || state.Button(input.MouseRight) {
-		view.drag(state.CursorDeltaX, state.CursorDeltaY, state.WindowHeight)
+		deltaX, deltaY := finitePointer(state.CursorDeltaX, state.CursorDeltaY)
+		view.drag(deltaX, deltaY, state.WindowHeight)
 	}
-	view.Span *= math.Exp(-state.ScrollDelta * view.ZoomSpeed)
+	view.Span *= math.Exp(-finiteScroll(state.ScrollDelta) * view.ZoomSpeed)
 }
 
 // drag moves the map with the cursor: what is under it stays under it.
@@ -127,8 +128,10 @@ func (view *Map) drag(deltaX, deltaY float64, windowHeight int) {
 func (view *Map) move(right, up float64) {
 	upX, upZ, rightX, rightZ := view.groundAxes()
 	up /= math.Sin(view.elevation())
-	view.Target[0] += float32(right*rightX + up*upX)
-	view.Target[2] += float32(right*rightZ + up*upZ)
+	x, z := view.Target[0]+float32(right*rightX+up*upX), view.Target[2]+float32(right*rightZ+up*upZ)
+	if isFiniteOnGround(x, z) {
+		view.Target[0], view.Target[2] = x, z
+	}
 }
 
 func (view *Map) applyKeyboard(state *input.State, seconds float64) {
