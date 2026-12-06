@@ -14,10 +14,6 @@ import (
 	"github.com/akrck02/go-renderer/failure"
 )
 
-// HeadsetContextNotMade is a headset whose drawing thread could not get an OpenGL ES 3 context.
-var HeadsetContextNotMade = failure.Define("android.headset-context-not-made",
-	"could not make an OpenGL ES 3 context for the headset")
-
 // Headset is what an OpenXR runtime needs from the program: the Java VM, the activity, and the EGL
 // context its drawing thread holds (JavaVM*, jobject, EGLDisplay, EGLConfig, EGLContext), handed
 // over as they are for the package that speaks to the runtime. They are numbers, not Go pointers:

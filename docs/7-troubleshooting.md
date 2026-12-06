@@ -304,6 +304,8 @@ and devkitPro's libctru and citro3d. See [on the Nintendo 3DS](4-guides/8-3ds.md
   for that, or give a picture without see-through pixels.
 - **`nintendo3ds.invalid-vertices`:** a list of values that does not make whole vertices: its
   length is not a multiple of the values per vertex.
+- **`nintendo3ds.invalid-shader`:** `LoadShader` was given an empty `.shbin`, or one citro3d cannot
+  read. Build it again with devkitPro's `picasso`, and check that the file is embedded whole.
 - **`nintendo3ds.screen-not-opened`:** citro3d could not prepare the screen. Try the program in
   the Azahar emulator, and open an issue with what it prints.
 

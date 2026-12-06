@@ -9,3 +9,9 @@ func TestVideoNotOpenedIsNamedForItsPackage(test *testing.T) {
 		test.Fatalf("VideoNotOpened is %s", VideoNotOpened.Name())
 	}
 }
+
+func TestHeadsetContextNotMadeIsNamedForItsPackage(test *testing.T) {
+	if HeadsetContextNotMade.Name() != "android.headset-context-not-made" {
+		test.Fatalf("HeadsetContextNotMade is %s", HeadsetContextNotMade.Name())
+	}
+}
