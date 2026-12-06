@@ -10,11 +10,7 @@ import "C"
 
 import (
 	"math"
-	"os"
-	"path/filepath"
 	"runtime"
-	"runtime/debug"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -48,7 +44,6 @@ var (
 	insets     atomic.Pointer[Insets]
 	systemDark atomic.Bool
 	graphics   atomic.Pointer[string]
-	lastCrash  string
 	wanted     atomic.Bool // a frame was asked for from another goroutine (Wake)
 )
 
@@ -71,8 +66,9 @@ func Graphics() string {
 	return ""
 }
 
-// LastCrash is the report of the last run's crash, or "" when it ended well.
-func LastCrash() string { return lastCrash }
+// LastCrash is the report of the last run's crash, or "" when it ended well. It can be asked from
+// main's first line, before Run.
+func LastCrash() string { return crashes.lastReport() }
 
 // Wake makes the window draw a frame now: for a program whose data changes on another goroutine.
 // Safe from any goroutine.
@@ -103,7 +99,7 @@ type activityWindow struct {
 // application sets Stop, or its Update returns an error, the activity is finished and Run returns
 // that error; when draw fails, the window stays and Graphics says why. It must be called from main.
 func Run(app *window.Application, options Options, draw func(functions GL, fresh bool) error) error {
-	keepCrashReports()
+	crashes.keep()
 	if app.Input == nil {
 		app.Input = input.NewState()
 	}
@@ -372,23 +368,4 @@ func (current *activityWindow) updateSizes() {
 	state, scale := current.app.Input, current.reader.scale
 	state.FramebufferWidth, state.FramebufferHeight = int(width), int(height)
 	state.WindowWidth, state.WindowHeight = int(float32(width)/scale), int(float32(height)/scale)
-}
-
-// keepCrashReports makes the Go runtime write a crash's report (with the failing goroutine's stack:
-// a shared library starts with no traceback) to the application's own folder, and reads the one the
-// last run left. A phone shows a person nothing when an application closes.
-func keepCrashReports() {
-	folder := os.TempDir() // the app's own folder (goStartMain)
-	_ = os.MkdirAll(folder, 0o700)
-	path := filepath.Join(folder, "last-crash.txt")
-	if previous, err := os.ReadFile(path); err == nil {
-		lastCrash = strings.TrimSpace(string(previous))
-	}
-	file, err := os.Create(path) // empty: a run that ends well leaves nothing
-	if err != nil {
-		return
-	}
-	debug.SetTraceback("single")
-	_ = debug.SetCrashOutput(file, debug.CrashOptions{})
-	_ = file.Close() // the runtime keeps its own copy
 }
