@@ -67,13 +67,24 @@ depend on the frame rate.
 An application that is mostly still (a window of controls) sets `DrawOnDemand`: the loop then
 sleeps in `glfw.WaitEvents` and draws only when input arrives, when the program asked for a frame
 with `input.State.RequestFrame` (a caret's next blink), or when another goroutine calls
-`opengl.Wake` (or `windowloop.Wake`). Each such frame runs one update step, and a frame with input is followed by one
-more so hover looks catch up with a layout that just changed. Idle, it uses no processor while no
+`opengl.Wake` (or `windowloop.Wake`). A frame with input is followed by one more, so hover looks
+catch up with a layout that just changed. Idle, it uses no processor while no
 pad is connected; with one, it looks at the pad about 60 times a second, since GLFW raises no
 event for pads (see [pads and keys](11-pads-keys-and-the-whole-screen.md)). `Application.Unchanged` lets an application say a frame would repeat
 the last one shown (Go UI compares `draw2d.List.Fingerprint`), and the loop then neither draws nor
-presents it. In the default, continuous mode a frame is drawn only after an update step, so a
-display faster than the updates does not draw the same picture twice. While a
+presents it.
+
+Every loop (the desktop's, the browser's and Android's) steps the program with
+`frameloop.StepFrame`, so its pace follows the clock and not the frame rate: a frame runs as many
+fixed steps as the time since the last one requires, at most a quarter of a second's worth after a
+stall. In the default, continuous mode a frame is drawn only after an update step, so a display
+faster than the updates does not draw the same picture twice. Two kinds of frame borrow a step from
+the next ones' time when none is due. A frame of a new size does, so a layout made in `Update` is
+made for the size it is drawn at; a window dragged larger frame after frame borrows until a quarter
+of a second is owed, and pays it back after. A frame of a program drawing on demand does too, since
+input or the program asked for it; one that finds that step still owed runs none, and asks for a
+frame when the next step is due. So an animation drawn on demand, which asks for every next frame,
+keeps the clock's pace at 20 frames a second as at 144. While a
 window is being resized, it is redrawn from GLFW's refresh callback, since macOS holds the loop
 until the mouse is let go.
 
@@ -167,7 +178,10 @@ what happened since the last update step (keys and buttons that went down or up,
 the system, characters typed, which click of a double click a press was). An interface drawn over
 the view can **claim** the mouse or the keyboard for a step (`ClaimMouse`, `ClaimKeyboard`); the
 viewer gives its cameras and shortcuts `State.Unclaimed()`, a copy without what was claimed, so a
-slider being dragged does not turn the camera. `camera.Orbit`
+slider being dragged does not turn the camera. `State.Clicked(button)` tells a click from the end
+of a drag: the button was let go within `ClickDistancePixels` of where it went down
+(`TapDistancePixels` for a finger), however it paused on the way, so a drag that turned the camera
+plants nothing. `camera.Orbit`
 (drag, pan, zoom), `camera.Walk` (first person on the ground) and `camera.Map` (a flat map, from
 above or isometric) turn it into a camera placement.
 

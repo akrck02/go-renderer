@@ -46,7 +46,9 @@ the window's size. `View.PointOnPlane(x, y, height)` and `View.PointOnGround(x, 
 the window (the pointer, `input.State.CursorX` and `CursorY`) into a point of the scene: on a flat
 floor, or on the walkable ground with its relief. The viewer keeps drawing on demand; a program
 that claims the mouse (`input.State.ClaimMouse`, as Go UI does over its panels) keeps it from the
-camera for that step. `camera.RayThrough` is the ray behind both, for any camera.
+camera for that step. `camera.RayThrough` is the ray behind both, for any camera. A drag that
+turns the camera also ends with a release, so act on `input.State.Clicked`, which is true only
+when the button came up near where it went down, not on `ButtonReleased`:
 
 ```go
 viewer.Edit(world, options, "Editor", func(world *scene.Scene, state *input.State, step float64, view viewer.View) {
