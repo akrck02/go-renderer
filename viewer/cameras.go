@@ -7,6 +7,7 @@ import (
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // cameraModes are the session's three ways of looking at the scene (the orbit, walking and the
@@ -66,7 +67,7 @@ func walkingSpeedLimits(sceneSize, start float32) [2]float32 {
 }
 
 // move lets the camera of the current mode follow the input.
-func (modes *cameraModes) move(lens *camera.Lens, state *input.State, seconds float64) {
+func (modes *cameraModes) move(lens *viewpoint.Lens, state *input.State, seconds float64) {
 	if modes.onMap {
 		modes.mapView.Update(state, seconds, lens)
 		return

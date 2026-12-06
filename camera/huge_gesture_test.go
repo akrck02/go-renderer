@@ -6,6 +6,7 @@ import (
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // Hunter q, round 114: c50 keeps the orbit's target where it was when a drag would send it past
@@ -17,7 +18,7 @@ import (
 func TestAHugeButFiniteGestureDoesNotLoseTheOrbit(test *testing.T) {
 	orbit := NewOrbit(graphics.Vector{0, 0, 0, 1}, 100)
 	orbit.Gesture(input.Gesture{Spread: 1, PanX: 1e300, CenterX: 1e300, CenterY: 300}, 800, 600)
-	var lens Lens
+	var lens viewpoint.Lens
 	orbit.Update(nil, 1.0/60, &lens)
 	if !isFinitePoint(lens.Position) || !isFinitePoint(lens.Target) {
 		test.Errorf("after the gesture the orbit is at %v looking at %v", lens.Position, lens.Target)
@@ -40,7 +41,7 @@ func TestAHugeTurnLeavesTheCameraAbleToTurnAgain(test *testing.T) {
 		state := input.NewState()
 		state.WindowWidth, state.WindowHeight = 800, 600
 		state.Feed().MoveCursor(100, 100)
-		var lens Lens
+		var lens viewpoint.Lens
 		view.Update(state, 1.0/60, &lens)
 		state.Feed().EndFrame()
 		state.Feed().SetButton(input.MouseLeft, true)

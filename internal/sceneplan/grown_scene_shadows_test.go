@@ -3,9 +3,9 @@ package sceneplan
 import (
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // shadowHalfSize is the half-width of the region a frame's shadow map covers, in world units.
@@ -17,7 +17,7 @@ func shadowHalfSize(frame Frame) float32 { return 1 / frame.Shadow.Region.LightP
 // 1,000-unit valley added later is shadowed only in the cube's 1.5 units.
 func TestTheShadowRegionGrowsWithNodesAddedToTheScene(test *testing.T) {
 	const valleySide = 1000
-	farAbove := camera.Lens{Position: graphics.Vector{0, 300, 300, 1}, Target: graphics.Vector{0, 0, 0, 1},
+	farAbove := viewpoint.Lens{Position: graphics.Vector{0, 300, 300, 1}, Target: graphics.Vector{0, 0, 0, 1},
 		Up: graphics.Vector{0, 1, 0, 0}, Near: 0.5, Far: 5000}
 	world := scene.New()
 	world.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: cube(2)}}

@@ -3,9 +3,9 @@ package viewer
 import (
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // Hunter q, round 104: the frame the viewer shows, kept by value with a flag for "none yet"
@@ -16,7 +16,7 @@ import (
 // not "the zero frame shown".
 func TestTheFirstFrameIsDrawnEvenWhenItIsTheZeroFrame(test *testing.T) {
 	session, app := newOnDemandSession(test)
-	app.Camera = camera.Lens{}
+	app.Camera = viewpoint.Lens{}
 	session.world.Environment = scene.Environment{}
 	session.shadowsEnabled = false
 	app.Input.FramebufferWidth, app.Input.FramebufferHeight = 0, 0

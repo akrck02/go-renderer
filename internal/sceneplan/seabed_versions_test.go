@@ -4,15 +4,15 @@ import (
 	"math"
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // Hunter q, round 52: the seabed map's casters compared by their versions added up (d7b3d1e).
 
 // seabedWorld is a scene with water over two lit triangles, one moved aside, and a camera on it.
-func seabedWorld() (*scene.Scene, camera.Lens) {
+func seabedWorld() (*scene.Scene, viewpoint.Lens) {
 	world := scene.New()
 	world.Environment.Water = &scene.Water{Size: 100}
 	aside := graphics.Identity()
@@ -21,7 +21,7 @@ func seabedWorld() (*scene.Scene, camera.Lens) {
 		{Transform: graphics.Identity(), Mesh: litTriangle()},
 		{Transform: aside, Mesh: litTriangle()},
 	}
-	return world, camera.Lens{Position: graphics.Vector{0, 0, 5, 1}, Up: graphics.Vector{0, 1, 0, 0}}
+	return world, viewpoint.Lens{Position: graphics.Vector{0, 0, 5, 1}, Up: graphics.Vector{0, 1, 0, 0}}
 }
 
 // A mesh changed once redraws the seabed map once: the frame that sees it Dirty fits the map,

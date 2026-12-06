@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // triangle is a small triangle on the ground, with UVs when given.
@@ -17,14 +17,14 @@ func triangle(material *scene.Material, uvs []float32) *scene.Node {
 		Normals: []float32{0, 1, 0, 0, 1, 0, 0, 1, 0}, Indices: []uint32{0, 1, 2}, UVs: uvs, Material: material}}
 }
 
-func newTexturedScene(test *testing.T) (*recorder, *SceneRenderer, camera.Lens) {
+func newTexturedScene(test *testing.T) (*recorder, *SceneRenderer, viewpoint.Lens) {
 	test.Helper()
 	fake := newRecorder()
 	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
 	if err != nil {
 		test.Fatal(err)
 	}
-	lens := camera.Lens{Position: graphics.Vector{0, 5, 5, 1}, Up: graphics.Vector{0, 1, 0, 0}, FieldOfViewRadians: 1, Near: 0.1, Far: 100}
+	lens := viewpoint.Lens{Position: graphics.Vector{0, 5, 5, 1}, Up: graphics.Vector{0, 1, 0, 0}, FieldOfViewRadians: 1, Near: 0.1, Far: 100}
 	return fake, renderer, lens
 }
 

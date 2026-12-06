@@ -6,11 +6,11 @@ import (
 
 	"github.com/go-gl/gl/v4.1-core/gl"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // The frame the texture tests draw, in pixels.
@@ -43,7 +43,7 @@ func texturedQuad(x float32, material *scene.Material) *scene.Node {
 
 // twoTintedQuads shows one checker texture, repeated eight times a side, on two quads: red and
 // smooth on the left, blue and sharp on the right.
-func twoTintedQuads() (*scene.Scene, camera.Lens) {
+func twoTintedQuads() (*scene.Scene, viewpoint.Lens) {
 	smooth := &scene.Texture{Picture: checkerPicture()}
 	sharp := &scene.Texture{Picture: smooth.Picture, Sharp: true}
 	repeats := [2]float32{8, 8}
@@ -53,7 +53,7 @@ func twoTintedQuads() (*scene.Scene, camera.Lens) {
 		texturedQuad(-1.1, &scene.Material{BaseColor: graphics.Vector{1, 0.2, 0.2, 1}, Texture: smooth, TextureScale: repeats}),
 		texturedQuad(1.1, &scene.Material{BaseColor: graphics.Vector{0.2, 0.3, 1, 1}, Texture: sharp, TextureScale: repeats}),
 	}
-	lens := camera.Lens{Position: graphics.Vector{0, 0, 4.2, 1}, Target: graphics.Vector{0, 0, 0, 1},
+	lens := viewpoint.Lens{Position: graphics.Vector{0, 0, 4.2, 1}, Target: graphics.Vector{0, 0, 0, 1},
 		Up: graphics.Vector{0, 1, 0, 0}, FieldOfViewRadians: 0.6, Near: 0.1, Far: 100}
 	return world, lens
 }

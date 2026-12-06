@@ -3,11 +3,11 @@ package gles
 import (
 	"math"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // SceneRenderer draws a scene.Scene in its simplest form: lit meshes and instances, the light of
@@ -67,7 +67,7 @@ func NewSceneRenderer(functions Functions, fonts overlay.Fonts) (*SceneRenderer,
 
 // Draw draws a frame of the scene seen by the camera, in the target framebuffer of width × height
 // pixels.
-func (renderer *SceneRenderer) Draw(world *scene.Scene, camera camera.Lens, width, height int) {
+func (renderer *SceneRenderer) Draw(world *scene.Scene, camera viewpoint.Lens, width, height int) {
 	renderer.functions.BindFramebuffer(FramebufferTarget, renderer.Target)
 	renderer.quads.target = renderer.Target
 	frame := renderer.plan(world, camera, width, height)
@@ -103,7 +103,7 @@ const planHeight = 1000
 // DrawViews plans the frame once, from covering (see camera.CoveringLens) and its aspect (width
 // over height), and draws it in every view with the view's own matrices and eye. There is no
 // overlay (labels, header, notices, draw list): a headset has no screen to pin it to.
-func (renderer *SceneRenderer) DrawViews(world *scene.Scene, covering camera.Lens, aspect float32, views []View) {
+func (renderer *SceneRenderer) DrawViews(world *scene.Scene, covering viewpoint.Lens, aspect float32, views []View) {
 	if len(views) == 0 {
 		return
 	}
@@ -133,7 +133,7 @@ func targetDrawnBefore(views []View, target Framebuffer) bool {
 }
 
 // plan plans a frame seen by the camera, for a picture of width × height pixels.
-func (renderer *SceneRenderer) plan(world *scene.Scene, camera camera.Lens, width, height int) sceneplan.Frame {
+func (renderer *SceneRenderer) plan(world *scene.Scene, camera viewpoint.Lens, width, height int) sceneplan.Frame {
 	renderer.plans++
 	frame := renderer.planner.Plan(world, camera, width, height, sceneplan.ShadowSettings{})
 	renderer.frameLights = frame.Lights

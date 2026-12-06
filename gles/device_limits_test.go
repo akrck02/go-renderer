@@ -5,11 +5,11 @@ import (
 	"math"
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // The tests of the device limits that need no Limits yet.
@@ -76,7 +76,7 @@ func gridMesh(side int) *scene.Mesh {
 
 // aForest is a thousand copies of a hundred-vertex mesh close together, in view of lens: merged,
 // a hundred thousand vertices.
-func aForest() (*scene.Scene, camera.Lens) {
+func aForest() (*scene.Scene, viewpoint.Lens) {
 	const copies, perRow = 1000, 40
 	instances := &scene.Instances{}
 	for copy := range copies {
@@ -85,7 +85,7 @@ func aForest() (*scene.Scene, camera.Lens) {
 	}
 	world := scene.New()
 	world.Nodes = []*scene.Node{{Name: "forest", Mesh: gridMesh(10), Instances: instances}}
-	lens := camera.Lens{Position: graphics.Vector{4, 20, 15, 1}, Target: graphics.Vector{4, 0, 2.5, 1},
+	lens := viewpoint.Lens{Position: graphics.Vector{4, 20, 15, 1}, Target: graphics.Vector{4, 0, 2.5, 1},
 		Up: graphics.Vector{0, 1, 0, 0}, FieldOfViewRadians: 1.2, Near: 0.1, Far: 200}
 	return world, lens
 }
@@ -120,7 +120,7 @@ func (quietRecorder) SetClearColor(float32, float32, float32, float32) {}
 func (quietRecorder) Clear(Enum)                                       {}
 
 // unchangedFrameAllocations draws a world twice, then counts what a third unchanged frame allocates.
-func unchangedFrameAllocations(test *testing.T, world *scene.Scene, lens camera.Lens) float64 {
+func unchangedFrameAllocations(test *testing.T, world *scene.Scene, lens viewpoint.Lens) float64 {
 	test.Helper()
 	renderer, err := NewSceneRenderer(quietRecorder{newRecorder()}, overlay.Fonts{})
 	if err != nil {

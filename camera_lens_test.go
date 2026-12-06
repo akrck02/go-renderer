@@ -12,7 +12,6 @@ var framePlanners = []string{"internal/sceneplan", "gles"}
 // takes a Lens takes in the input package too: the frame planner and gles depend on input through
 // camera alone. Two ideas, one package: what plans or draws a frame from a Lens depends on no input.
 func TestWhatPlansAFrameFromALensDependsOnNoInput(test *testing.T) {
-	test.Skip("hunter: camera holds the Lens and the input-reading controllers together, so sceneplan and gles depend on input through camera (round 201)")
 	all := modulePackages(test)
 	for _, name := range framePlanners {
 		if all[name].imports["input"] {

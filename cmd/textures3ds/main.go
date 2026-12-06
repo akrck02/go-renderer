@@ -21,11 +21,11 @@ import (
 	"math"
 	"time"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/nintendo3ds"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // The camera goes round the village's house, close.
@@ -80,7 +80,7 @@ func texturedMaterials(world *scene.Scene) map[*scene.Material]*scene.Texture {
 // flyAround draws the village from a camera going round it, switching the textures off and on,
 // until START is pressed or the system asks to close.
 func flyAround(world *scene.Scene, textured map[*scene.Material]*scene.Texture, renderer *nintendo3ds.SceneRenderer) {
-	view := camera.Lens{Target: village, Up: graphics.Vector{0, 1, 0, 0}, Far: 2000}
+	view := viewpoint.Lens{Target: village, Up: graphics.Vector{0, 1, 0, 0}, Far: 2000}
 	started := time.Now()
 	report := frameReport{last: started, on: true}
 	for nintendo3ds.Running() {

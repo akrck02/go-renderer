@@ -46,7 +46,7 @@ the window's size. `View.PointOnPlane(x, y, height)` and `View.PointOnGround(x, 
 the window (the pointer, `input.State.CursorX` and `CursorY`) into a point of the scene: on a flat
 floor, or on the walkable ground with its relief. The viewer keeps drawing on demand; a program
 that claims the mouse (`input.State.ClaimMouse`, as Go UI does over its panels) keeps it from the
-camera for that step. `camera.RayThrough` is the ray behind both, for any camera. A drag that
+camera for that step. `viewpoint.RayThrough` is the ray behind both, for any camera. A drag that
 turns the camera also ends with a release, so act on `input.State.Clicked`, which is true only
 when the button came up near where it went down, not on `ButtonReleased`. In a click's step,
 `CursorX` and `CursorY` are where it was clicked, even when the hand went on within that step; the

@@ -5,11 +5,11 @@ import (
 
 	"github.com/go-gl/gl/v4.1-core/gl"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // BenchmarkDrawingTheSampleIsland measures a frame of the sample island, its textures included, the
@@ -47,7 +47,7 @@ func measureSceneFrame(benchmark *testing.B, world *scene.Scene) {
 }
 
 // islandCamera looks at the sample island's village from the shore.
-func islandCamera() camera.Lens {
-	return camera.Lens{Position: graphics.Vector{60, 30, 80, 1}, Target: graphics.Vector{20, 8, 15, 1},
+func islandCamera() viewpoint.Lens {
+	return viewpoint.Lens{Position: graphics.Vector{60, 30, 80, 1}, Target: graphics.Vector{20, 8, 15, 1},
 		Up: graphics.Vector{0, 1, 0, 0}, FieldOfViewRadians: 1, Near: 0.5, Far: 2000}
 }

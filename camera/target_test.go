@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // slope is ground that rises one unit for each unit of x, and is missing west of x = 0.
@@ -23,7 +24,7 @@ func TestTheOrbitAndTheMapKeepTheirTargetInsideItsLimitsAndOnTheGround(test *tes
 		orbit.TargetLimits, orbit.Ground, orbit.VerticalScale = limits, slope, 2
 		view := NewMap(each.target, 10)
 		view.TargetLimits, view.Ground, view.VerticalScale = limits, slope, 2
-		var seen Lens
+		var seen viewpoint.Lens
 		orbit.Update(nil, 0, &seen)
 		view.Update(nil, 0, &seen)
 		if orbit.Target != each.want || view.Target != each.want {
@@ -35,7 +36,7 @@ func TestTheOrbitAndTheMapKeepTheirTargetInsideItsLimitsAndOnTheGround(test *tes
 func TestAControllerWithoutLimitsOrGroundLeavesItsTargetWhereItIs(test *testing.T) {
 	target := graphics.Vector{-30, -4, 50, 1}
 	orbit, view := NewOrbit(target, 10), NewMap(target, 10)
-	var seen Lens
+	var seen viewpoint.Lens
 	orbit.Update(nil, 0, &seen)
 	view.Update(nil, 0, &seen)
 	if orbit.Target != target || view.Target != target {

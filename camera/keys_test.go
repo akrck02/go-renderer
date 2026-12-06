@@ -6,17 +6,18 @@ import (
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // afterHolding updates a controller once with some keys held, from a fresh state.
 func afterHolding(controller interface {
-	Update(*input.State, float64, *Lens)
+	Update(*input.State, float64, *viewpoint.Lens)
 }, keys ...input.Key) {
 	state := input.NewState()
 	for _, key := range keys {
 		state.Feed().SetKey(key, true)
 	}
-	var seen Lens
+	var seen viewpoint.Lens
 	controller.Update(state, 0.1, &seen)
 }
 

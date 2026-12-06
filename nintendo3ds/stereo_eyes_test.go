@@ -4,9 +4,9 @@ import (
 	"math"
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // The stereo tests' screen, eye separation and focal distance, in pixels and scene units.
@@ -25,14 +25,14 @@ func screenX(viewProjection graphics.Matrix, point graphics.Vector) float32 {
 
 // disparity is how far right the left eye sees a point compared with the right eye: positive in
 // front of the screen's plane, negative behind it.
-func disparity(lens camera.Lens, point graphics.Vector, focal float32) float32 {
+func disparity(lens viewpoint.Lens, point graphics.Vector, focal float32) float32 {
 	left := screenX(EyeViewProjection(lens, LeftEye, separation, focal, stereoWidth, stereoHeight), point)
 	right := screenX(EyeViewProjection(lens, RightEye, separation, focal, stereoWidth, stereoHeight), point)
 	return left - right
 }
 
-func lookingAhead() camera.Lens {
-	return camera.Lens{Position: graphics.Vector{0, 0, 0, 1}, Target: graphics.Vector{0, 0, -1, 1},
+func lookingAhead() viewpoint.Lens {
+	return viewpoint.Lens{Position: graphics.Vector{0, 0, 0, 1}, Target: graphics.Vector{0, 0, -1, 1},
 		Up: graphics.Vector{0, 1, 0, 0}, FieldOfViewRadians: 1, Near: 0.1, Far: 100}
 }
 
@@ -65,7 +65,7 @@ func TestEyesWithNoSeparationSeeAsTheCamera(test *testing.T) {
 // target, must still lie on the screen, not float in front of it by the whole separation.
 func TestAnOrthographicViewKeepsItsFocalPlaneOnTheScreen(test *testing.T) {
 	const height = 50
-	lens := camera.Lens{Position: graphics.Vector{0, height, 0, 1}, Target: graphics.Vector{0, 0, 0, 1},
+	lens := viewpoint.Lens{Position: graphics.Vector{0, height, 0, 1}, Target: graphics.Vector{0, 0, 0, 1},
 		Up: graphics.Vector{0, 0, -1, 0}, OrthographicHeight: 20, Near: 0.1, Far: 100}
 	if onScreen := disparity(lens, graphics.Vector{0, 0, 0, 1}, height); math.Abs(float64(onScreen)) > samePlace {
 		test.Fatalf("the target of a map at the focal distance has a disparity of %v; want it on the screen", onScreen)

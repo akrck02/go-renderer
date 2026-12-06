@@ -3,9 +3,9 @@ package nintendo3ds
 import (
 	"math"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // The PICA200 has no fragment shaders, so the scene is shaded per vertex (scene.v.pica). A shader
@@ -26,7 +26,7 @@ type frameShading struct {
 	fog           graphics.Vector // fog near, 1 / (far - near) (0 without fog), -, -
 }
 
-func shadingFor(environment scene.Environment, light scene.Daylight, camera camera.Lens) frameShading {
+func shadingFor(environment scene.Environment, light scene.Daylight, camera viewpoint.Lens) frameShading {
 	sunDirection := light.LightDirection.Normalize()
 	ambient := environment.Ambient
 	verticalScale := environment.EffectiveVerticalScale()

@@ -3,7 +3,6 @@ package opengl_test
 import (
 	"log"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
@@ -11,6 +10,7 @@ import (
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
+	"github.com/akrck02/go-renderer/viewpoint"
 	"github.com/akrck02/go-renderer/window"
 )
 
@@ -119,9 +119,9 @@ func ExampleSceneRenderer_DrawOver() {
 }
 
 // mapCamera looks straight down on the whole scene, without perspective.
-func mapCamera(world *scene.Scene) camera.Lens {
+func mapCamera(world *scene.Scene) viewpoint.Lens {
 	centre, size := middleAndSize(world)
-	return camera.Lens{
+	return viewpoint.Lens{
 		Position:           graphics.Vector{centre[0], size, centre[2], 1},
 		Target:             centre,
 		Up:                 graphics.Vector{0, 0, -1, 0}, // north at the top
@@ -131,9 +131,9 @@ func mapCamera(world *scene.Scene) camera.Lens {
 }
 
 // shoreCamera looks at the middle of the scene from above its southern shore.
-func shoreCamera(world *scene.Scene) camera.Lens {
+func shoreCamera(world *scene.Scene) viewpoint.Lens {
 	centre, size := middleAndSize(world)
-	return camera.Lens{
+	return viewpoint.Lens{
 		Position: graphics.Vector{centre[0], size / 4, centre[2] + size*0.7, 1},
 		Target:   centre,
 		Up:       graphics.Vector{0, 1, 0, 0},

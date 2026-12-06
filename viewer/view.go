@@ -3,9 +3,9 @@ package viewer
 import (
 	"math"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 	"github.com/akrck02/go-renderer/window"
 )
 
@@ -13,7 +13,7 @@ import (
 // the user sees, and the window's size. The pointer's position (input.State.CursorX and CursorY)
 // is in the same window pixels.
 type View struct {
-	Camera        camera.Lens
+	Camera        viewpoint.Lens
 	Width, Height int // window pixels
 	world         *scene.Scene
 	framing       **[4]float32
@@ -32,8 +32,8 @@ func (session *viewer) view(app *window.Application) View {
 }
 
 // Ray returns the ray from the camera through a point of the window, in drawn heights.
-func (view View) Ray(x, y float64) (camera.Ray, bool) {
-	return camera.RayThrough(view.Camera, view.Width, view.Height, x, y)
+func (view View) Ray(x, y float64) (viewpoint.Ray, bool) {
+	return viewpoint.RayThrough(view.Camera, view.Width, view.Height, x, y)
 }
 
 // PointOnPlane returns the point of the window (x, y in window pixels) on the horizontal plane at a

@@ -4,18 +4,18 @@ import (
 	"math"
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // twoEyes are a left and a right view of the sample island, each in its own target, as a
 // headset hands them out, and the covering lens to plan them with.
-func twoEyes() ([]View, camera.Lens, float32) {
-	rig := camera.Rig{Position: graphics.Vector{0, 600, 900, 1}, Scale: 100}
+func twoEyes() ([]View, viewpoint.Lens, float32) {
+	rig := viewpoint.Rig{Position: graphics.Vector{0, 600, 900, 1}, Scale: 100}
 	field := graphics.FieldOfView{LeftRadians: -0.8, RightRadians: 0.8, UpRadians: 0.8, DownRadians: -0.8}
 	var poses []graphics.Pose
 	var views []View
@@ -28,7 +28,7 @@ func twoEyes() ([]View, camera.Lens, float32) {
 			Eye: rig.EyePosition(pose),
 		})
 	}
-	covering, aspect := camera.CoveringLens(rig, poses, []graphics.FieldOfView{field, field}, 1, 20000)
+	covering, aspect := viewpoint.CoveringLens(rig, poses, []graphics.FieldOfView{field, field}, 1, 20000)
 	return views, covering, aspect
 }
 
@@ -126,7 +126,7 @@ func TestNoViewsDrawNothing(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	renderer.DrawViews(sample.Island(), camera.Lens{}, 1, nil)
+	renderer.DrawViews(sample.Island(), viewpoint.Lens{}, 1, nil)
 	if renderer.plans != 0 || len(fake.draws) != 0 {
 		test.Fatalf("planned %d frames and drew %d calls for no views", renderer.plans, len(fake.draws))
 	}
@@ -161,7 +161,7 @@ func TestDrawViewsDrawsTexturedMeshesInEveryEye(test *testing.T) {
 	fake, renderer, _ := newTexturedScene(test)
 	world := scene.New()
 	world.Nodes = []*scene.Node{triangle(&scene.Material{Texture: &scene.Texture{Picture: draw2d.NewBlankImage(16, 16)}}, nil)}
-	rig := camera.Rig{Position: graphics.Vector{0, 3, 3, 1}, Scale: 1}
+	rig := viewpoint.Rig{Position: graphics.Vector{0, 3, 3, 1}, Scale: 1}
 	field := graphics.FieldOfView{LeftRadians: -0.8, RightRadians: 0.8, UpRadians: 0.8, DownRadians: -0.8}
 	const downRadians = -0.7 // the eyes look down at the triangle on the ground
 	lookingDown := graphics.Pose{Orientation: graphics.Quaternion{X: float32(math.Sin(downRadians / 2)), W: float32(math.Cos(downRadians / 2))}}
@@ -169,7 +169,7 @@ func TestDrawViewsDrawsTexturedMeshesInEveryEye(test *testing.T) {
 		{Target: 100, Width: 640, Height: 480, View: rig.EyeView(lookingDown), Projection: graphics.PerspectiveFromFieldOfView(field, 0.1, 100), Eye: rig.EyePosition(lookingDown)},
 		{Target: 101, Width: 640, Height: 480, View: rig.EyeView(lookingDown), Projection: graphics.PerspectiveFromFieldOfView(field, 0.1, 100), Eye: rig.EyePosition(lookingDown)},
 	}
-	covering, aspect := camera.CoveringLens(rig, []graphics.Pose{lookingDown, lookingDown}, []graphics.FieldOfView{field, field}, 0.1, 100)
+	covering, aspect := viewpoint.CoveringLens(rig, []graphics.Pose{lookingDown, lookingDown}, []graphics.FieldOfView{field, field}, 0.1, 100)
 	renderer.DrawViews(world, covering, aspect, views)
 
 	drawsIn := map[Framebuffer]int{}

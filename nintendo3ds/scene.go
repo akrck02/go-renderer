@@ -97,10 +97,10 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // The top screen's size, which frames are planned for.
@@ -236,7 +236,7 @@ func (renderer *SceneRenderer) Statistics(processorTime time.Duration) sceneplan
 
 // Draw plans and draws a frame of the scene seen by the camera, between BeginFrame and EndFrame
 // of the screen: Draw calls them itself.
-func (renderer *SceneRenderer) Draw(world *scene.Scene, camera camera.Lens) {
+func (renderer *SceneRenderer) Draw(world *scene.Scene, camera viewpoint.Lens) {
 	renderer.DrawStereo(world, camera, 0, 0)
 }
 
@@ -244,14 +244,14 @@ func (renderer *SceneRenderer) Draw(world *scene.Scene, camera camera.Lens) {
 // focal distance on the plane of the screen. The frame is planned once, for the camera between
 // them. With no separation it draws one picture, as Draw. It begins and ends the frame itself; to
 // draw the bottom screen in the same frame, use PaintStereo between BeginFrame and EndFrame.
-func (renderer *SceneRenderer) DrawStereo(world *scene.Scene, camera camera.Lens, separation, focalDistance float32) {
+func (renderer *SceneRenderer) DrawStereo(world *scene.Scene, camera viewpoint.Lens, separation, focalDistance float32) {
 	BeginFrame()
 	renderer.PaintStereo(world, camera, separation, focalDistance)
 	EndFrame()
 }
 
 // PaintStereo is DrawStereo inside a frame begun with BeginFrame.
-func (renderer *SceneRenderer) PaintStereo(world *scene.Scene, camera camera.Lens, separation, focalDistance float32) {
+func (renderer *SceneRenderer) PaintStereo(world *scene.Scene, camera viewpoint.Lens, separation, focalDistance float32) {
 	frame := renderer.planFrame(world, camera, ScreenWidth, ScreenHeight)
 	clear := screenColour(frame.Light.Horizon)
 	stereo := false
@@ -273,7 +273,7 @@ func (renderer *SceneRenderer) PaintStereo(world *scene.Scene, camera camera.Len
 
 // PaintOn draws a frame of the scene on either screen, in one picture, inside a frame begun with
 // BeginFrame: on the bottom one, the scene can be touched.
-func (renderer *SceneRenderer) PaintOn(surface Surface, world *scene.Scene, camera camera.Lens) {
+func (renderer *SceneRenderer) PaintOn(surface Surface, world *scene.Scene, camera viewpoint.Lens) {
 	width, height := surface.size()
 	frame := renderer.planFrame(world, camera, width, height)
 	surface.clear(screenColour(frame.Light.Horizon))
@@ -282,7 +282,7 @@ func (renderer *SceneRenderer) PaintOn(surface Surface, world *scene.Scene, came
 
 // planFrame starts a frame: it lets go of what is no longer drawn, plans the frame for a picture
 // of this size, timing it, and works out its shading.
-func (renderer *SceneRenderer) planFrame(world *scene.Scene, camera camera.Lens, width, height int) sceneplan.Frame {
+func (renderer *SceneRenderer) planFrame(world *scene.Scene, camera viewpoint.Lens, width, height int) sceneplan.Frame {
 	renderer.meshes.nextFrame()
 	renderer.textures.nextFrame(renderer.meshes.frames)
 	planStart := time.Now()

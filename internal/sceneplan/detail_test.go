@@ -3,9 +3,9 @@ package sceneplan
 import (
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // countingStore is a BatchStore that keeps only how many instances each batch holds.
@@ -46,7 +46,7 @@ func cubeWithASimplerVersion() *scene.Mesh {
 }
 
 // lookingDownMinusZ is a camera at the origin looking along -z.
-var lookingDownMinusZ = camera.Lens{Position: graphics.Vector{0, 0, 0, 1}, Target: graphics.Vector{0, 0, -1, 1},
+var lookingDownMinusZ = viewpoint.Lens{Position: graphics.Vector{0, 0, 0, 1}, Target: graphics.Vector{0, 0, -1, 1},
 	Up: graphics.Vector{0, 1, 0, 0}, Near: 0.5, Far: 5000}
 
 func placedAt(mesh *scene.Mesh, x, y, z float32) *scene.Node {

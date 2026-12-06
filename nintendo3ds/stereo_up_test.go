@@ -3,8 +3,8 @@ package nintendo3ds
 import (
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // Hunter q, round 71: the 3D slider's eyes for cameras that leave Up to its default.
@@ -25,7 +25,7 @@ func TestEyesOfALensWithNoUpStandApart(test *testing.T) {
 // along x then, and the target stay on the screen's plane.
 func TestEyesOfAMapSeenStraightDownWithNoUpStandApart(test *testing.T) {
 	const height = 50
-	lens := camera.Lens{Position: graphics.Vector{0, height, 0, 1}, Target: graphics.Vector{0, 0, 0, 1}, FieldOfViewRadians: 1, Near: 0.1, Far: 100}
+	lens := viewpoint.Lens{Position: graphics.Vector{0, height, 0, 1}, Target: graphics.Vector{0, 0, 0, 1}, FieldOfViewRadians: 1, Near: 0.1, Far: 100}
 	if nearer := disparity(lens, graphics.Vector{0, 40, 0, 1}, height); nearer <= 0 {
 		test.Errorf("a point above the ground has a disparity of %v; want it in front of the screen", nearer)
 	}

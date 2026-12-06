@@ -5,6 +5,7 @@ import (
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // Walk is a first-person controller that stays on the ground: WASD or the up and down arrows move,
@@ -33,7 +34,7 @@ func NewWalk(x, z, eyeHeight, speed float32) *Walk {
 }
 
 // Update applies this frame's input and places the camera at eye height.
-func (walk *Walk) Update(state *input.State, seconds float64, camera *Lens) {
+func (walk *Walk) Update(state *input.State, seconds float64, camera *viewpoint.Lens) {
 	if state != nil {
 		walk.look(state)
 		walk.turnWithArrows(state, seconds)

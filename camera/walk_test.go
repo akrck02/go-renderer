@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/input"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // walkedOneSecond holds keys down for one second of walking at one unit a second, and gives the
@@ -15,7 +16,7 @@ func walkedOneSecond(keys ...input.Key) float64 {
 		state.Feed().SetKey(key, true)
 	}
 	walk := NewWalk(0, 0, 1.7, 1)
-	walk.Update(state, 1, &Lens{})
+	walk.Update(state, 1, &viewpoint.Lens{})
 	return math.Hypot(float64(walk.X), float64(walk.Z))
 }
 
@@ -36,7 +37,7 @@ func TestAWalkerStaysPutWhereTheWayIsBlocked(test *testing.T) {
 	state.Feed().SetKey(input.KeyW, true)
 	walk := NewWalk(0, 0, 1.7, 1)
 	walk.Blocked = func(x, z float32) bool { return z < -0.5 }
-	walk.Update(state, 1, &Lens{})
+	walk.Update(state, 1, &viewpoint.Lens{})
 	if walk.X != 0 || walk.Z != 0 {
 		test.Fatalf("walked into a wall, to (%v, %v)", walk.X, walk.Z)
 	}

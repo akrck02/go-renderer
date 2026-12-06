@@ -6,6 +6,7 @@ import (
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // These lock in the limits and ground following the controllers keep, before they are taken apart.
@@ -16,7 +17,7 @@ func flatGround(height float32) GroundFunc {
 
 func TestTheOrbitKeepsItsTiltAndDistanceWithinTheirLimits(test *testing.T) {
 	orbit := NewOrbit(graphics.Vector{0, 0, 0, 1}, 100)
-	var lens Lens
+	var lens viewpoint.Lens
 	for _, wild := range []struct{ pitch, distance float64 }{{-3, 1e-9}, {3, 1e9}} {
 		orbit.Pitch, orbit.Distance = wild.pitch, wild.distance
 		orbit.Update(nil, 0, &lens)
@@ -30,7 +31,7 @@ func TestTheOrbitsCameraStaysAboveTheExaggeratedGround(test *testing.T) {
 	orbit := NewOrbit(graphics.Vector{0, 0, 0, 1}, 100)
 	orbit.Ground, orbit.VerticalScale, orbit.GroundClearance = flatGround(10), 3, 1
 	orbit.Pitch = 0.02 // nearly level: the camera would be at the target's height
-	var lens Lens
+	var lens viewpoint.Lens
 	orbit.Update(nil, 0, &lens)
 	if lens.Position[1] < 31-0.001 {
 		test.Fatalf("the camera is at y = %v, under the ground drawn at 30 plus its clearance", lens.Position[1])
@@ -42,7 +43,7 @@ func TestScrollingUpComesCloserAndTheMapsSpanKeepsItsLimits(test *testing.T) {
 	before := orbit.Distance
 	state := input.NewState()
 	state.Feed().AddScroll(1)
-	var lens Lens
+	var lens viewpoint.Lens
 	orbit.Update(state, 0, &lens)
 	if orbit.Distance >= before {
 		test.Fatalf("scrolling up took the orbit from %v to %v", before, orbit.Distance)
@@ -61,7 +62,7 @@ func TestTheWalkerLooksOnlyWhileAButtonIsHeldAndNotPastItsLimits(test *testing.T
 	state := input.NewState()
 	state.Feed().MoveCursor(0, 0)
 	state.Feed().MoveCursor(0, -1e6) // a long drag up
-	var lens Lens
+	var lens viewpoint.Lens
 	walk.Update(state, 0, &lens)
 	if walk.Pitch != 0 {
 		test.Fatalf("the walker looked to %v with no button held", walk.Pitch)
@@ -78,7 +79,7 @@ func TestShiftRunsAtTheRunFactor(test *testing.T) {
 	state := input.NewState()
 	state.Feed().SetKey(input.KeyW, true)
 	state.Feed().SetKey(input.KeyShift, true)
-	var lens Lens
+	var lens viewpoint.Lens
 	walk.Update(state, 1, &lens)
 	if distance := math.Hypot(float64(walk.X), float64(walk.Z)); math.Abs(distance-float64(walk.RunFactor)) > 1e-5 {
 		test.Fatalf("a second of running covers %v; want %v", distance, walk.RunFactor)
@@ -88,7 +89,7 @@ func TestShiftRunsAtTheRunFactor(test *testing.T) {
 func TestTheWalkersEyeIsAboveTheExaggeratedGround(test *testing.T) {
 	walk := NewWalk(0, 0, 2, 1)
 	walk.Ground, walk.VerticalScale = flatGround(5), 2
-	var lens Lens
+	var lens viewpoint.Lens
 	walk.Update(nil, 0, &lens)
 	if lens.Position[1] != 12 {
 		test.Fatalf("the eye is at y = %v; want the ground drawn at 10, plus 2", lens.Position[1])
@@ -99,7 +100,7 @@ func TestTheWalkersEyeIsAboveTheExaggeratedGround(test *testing.T) {
 func TestTheWalkerStandsOnGroundBelowZero(test *testing.T) {
 	walk := NewWalk(0, 0, 2, 1)
 	walk.Ground = flatGround(-10)
-	var lens Lens
+	var lens viewpoint.Lens
 	walk.Update(nil, 0, &lens)
 	if lens.Position[1] != -8 {
 		test.Fatalf("the eye is at y = %v on ground at -10; want -8", lens.Position[1])

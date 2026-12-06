@@ -29,10 +29,10 @@ angles happen to be symmetric, the two give the same matrix.
 ## The rig: where the room is in the world
 
 The headset knows where you are *in your room*; the scene does not care about your room. A
-`camera.Rig` says where the room stands in the scene:
+`viewpoint.Rig` says where the room stands in the scene:
 
 ```go
-rig := camera.Rig{
+rig := viewpoint.Rig{
 	Position:   graphics.Vector{40, 0, -10, 1}, // the room's floor, in the world
 	YawRadians: 0.5,                            // the room turned left a little
 	Scale:      1,                              // scene units per metre (0 also means 1)
@@ -82,7 +82,7 @@ Before go-renderer draws a frame it *plans* it: which meshes are in view, how de
 must be, in what order the translucent ones go. Planning twice, once per eye, would cost twice and
 could even choose different details for each eye, which the eyes would notice as shimmer.
 
-`camera.CoveringLens(rig, eyes, fields, near, far)` returns one ordinary, symmetric `Lens`, with
+`viewpoint.CoveringLens(rig, eyes, fields, near, far)` returns one ordinary, symmetric `Lens`, with
 the aspect of its picture, that sees everything both eyes see. The frame is planned once from it,
 and drawn twice.
 
@@ -110,7 +110,7 @@ or looking up.
 `gles.SceneRenderer.DrawViews` draws the planned frame in every view:
 
 ```go
-covering, aspect := camera.CoveringLens(rig, eyePoses, eyeFields, 0.05, 2000)
+covering, aspect := viewpoint.CoveringLens(rig, eyePoses, eyeFields, 0.05, 2000)
 views := make([]gles.View, len(eyePoses))
 for index, eye := range eyePoses {
 	views[index] = gles.View{

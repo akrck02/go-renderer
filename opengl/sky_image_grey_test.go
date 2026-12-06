@@ -7,9 +7,9 @@ import (
 
 	"github.com/go-gl/gl/v4.1-core/gl"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // Hunter q, round 83: sky images turned linear by the power 2.2, as pictures on meshes are.
@@ -27,14 +27,14 @@ func greyImage(grey uint8) image.Image {
 
 // skyOfOneGrey is an empty scene whose day and night skies are both the given image, without a
 // moon, looking up into it.
-func skyOfOneGrey(skyImage *scene.SkyImage) (*scene.Scene, camera.Lens) {
+func skyOfOneGrey(skyImage *scene.SkyImage) (*scene.Scene, viewpoint.Lens) {
 	world := scene.New()
 	world.Environment.SunDirection = graphics.Vector{0, 1, 0, 0}
 	sky := *scene.DefaultSky()
 	sky.Moon = nil
 	sky.DayImage, sky.NightImage = skyImage, skyImage
 	world.Environment.Sky = &sky
-	lens := camera.Lens{Position: graphics.Vector{0, 0, 0, 1}, Target: graphics.Vector{0, 1, -1, 1},
+	lens := viewpoint.Lens{Position: graphics.Vector{0, 0, 0, 1}, Target: graphics.Vector{0, 1, -1, 1},
 		Up: graphics.Vector{0, 1, 0, 0}, FieldOfViewRadians: 0.6, Near: 0.1, Far: 100}
 	return world, lens
 }

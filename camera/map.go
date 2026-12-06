@@ -5,6 +5,7 @@ import (
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // isometricElevation is the angle above the ground of a true isometric view: the three axes look
@@ -53,7 +54,7 @@ func NewMap(target graphics.Vector, sceneSize float32) *Map {
 }
 
 // Update applies this frame's input and places the camera.
-func (view *Map) Update(state *input.State, seconds float64, camera *Lens) {
+func (view *Map) Update(state *input.State, seconds float64, camera *viewpoint.Lens) {
 	if state != nil {
 		view.applyMouse(state)
 		view.applyKeyboard(state, seconds)
@@ -90,7 +91,7 @@ func (view *Map) groundAxes() (upX, upZ, rightX, rightZ float64) {
 }
 
 // place puts the camera Distance away from the target, looking at it from the plan's elevation.
-func (view *Map) place(camera *Lens) {
+func (view *Map) place(camera *viewpoint.Lens) {
 	upX, upZ, _, _ := view.groundAxes()
 	elevation := view.elevation()
 	horizontal, vertical := math.Cos(elevation), math.Sin(elevation)

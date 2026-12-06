@@ -21,6 +21,7 @@ import (
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
+	"github.com/akrck02/go-renderer/viewpoint"
 	"github.com/akrck02/go-renderer/window"
 )
 
@@ -81,8 +82,8 @@ func run() error {
 func orbitingApplication(world *scene.Scene) *window.Application {
 	orbit, size := orbitAround(world)
 	app := &window.Application{Input: input.NewState(), Options: window.Options{DrawOnDemand: true},
-		Camera: camera.Lens{Near: size * 0.001, Far: size * 10}}
-	var shown camera.Lens
+		Camera: viewpoint.Lens{Near: size * 0.001, Far: size * 10}}
+	var shown viewpoint.Lens
 	app.Update = func(app *window.Application, step float64) error {
 		orbit.Update(app.Input, step, &app.Camera)
 		if app.Camera != shown {

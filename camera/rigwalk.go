@@ -6,6 +6,7 @@ import (
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // Defaults of a RigWalk, used where its fields are zero.
@@ -39,7 +40,7 @@ type RigWalk struct {
 
 // Update walks and turns the rig from the input's sticks, seconds after the last update. head is
 // the head's pose in the headset's space, as the headset reports it.
-func (walk *RigWalk) Update(state *input.State, seconds float64, head graphics.Pose, rig *Rig) {
+func (walk *RigWalk) Update(state *input.State, seconds float64, head graphics.Pose, rig *viewpoint.Rig) {
 	if state != nil {
 		stickX, stickY := finiteStick(state.Stick())
 		walk.move(float32(stickX), float32(stickY), seconds, head, rig)
@@ -50,7 +51,7 @@ func (walk *RigWalk) Update(state *input.State, seconds float64, head graphics.P
 }
 
 // move walks along the head's forward and right, flattened onto the ground.
-func (walk *RigWalk) move(sideways, forward float32, seconds float64, head graphics.Pose, rig *Rig) {
+func (walk *RigWalk) move(sideways, forward float32, seconds float64, head graphics.Pose, rig *viewpoint.Rig) {
 	if sideways == 0 && forward == 0 {
 		return
 	}
@@ -64,7 +65,7 @@ func (walk *RigWalk) move(sideways, forward float32, seconds float64, head graph
 
 // turn takes a step of a turn when the stick is pushed far enough, around the head: the room
 // turns under the player, who stays where they stand.
-func (walk *RigWalk) turn(sideways float32, head graphics.Pose, rig *Rig) {
+func (walk *RigWalk) turn(sideways float32, head graphics.Pose, rig *viewpoint.Rig) {
 	if math.Abs(float64(sideways)) < turnRelease {
 		walk.turnReady = true
 		return
@@ -85,7 +86,7 @@ func (walk *RigWalk) turn(sideways float32, head graphics.Pose, rig *Rig) {
 }
 
 // followGround puts the room's floor on the ground under the head, where there is ground.
-func (walk *RigWalk) followGround(head graphics.Pose, rig *Rig) {
+func (walk *RigWalk) followGround(head graphics.Pose, rig *viewpoint.Rig) {
 	if walk.Ground == nil {
 		return
 	}
@@ -97,7 +98,7 @@ func (walk *RigWalk) followGround(head graphics.Pose, rig *Rig) {
 
 // flatForward is where the head looks in the world, flat on the ground and of unit length. Looking
 // straight up or down leaves no direction on the ground; the room's own forward stands in for it.
-func flatForward(head graphics.Pose, rig *Rig) graphics.Vector {
+func flatForward(head graphics.Pose, rig *viewpoint.Rig) graphics.Vector {
 	turn := graphics.QuaternionAroundY(float64(rig.YawRadians))
 	looking := turn.Multiply(head.Orientation).Rotate(graphics.Vector{0, 0, -1, 0})
 	looking[1] = 0

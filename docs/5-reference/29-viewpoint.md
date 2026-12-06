@@ -1,0 +1,103 @@
+# viewpoint
+
+```go
+import "github.com/akrck02/go-renderer/viewpoint"
+```
+
+Package viewpoint is where a scene is seen from: a Lens (an eye, where it looks,
+and how the view is projected), the ray through a point of the window,
+and a headset's Rig with the one lens that covers both eyes. It is maths alone:
+what moves a viewpoint from input is in package camera, so what plans or draws a
+frame from a Lens takes in no input.
+
+### Functions
+
+| Function | |
+|---|---|
+| `func Aspect(width, height int) float64` | Aspect returns a frame's width over its height, or 1 for a frame of no size (a minimized window): nothing is drawn into it, but the projection stays made of numbers a GPU can take. |
+
+### Constants and variables
+
+```go
+const (
+	DefaultFieldOfViewRadians = math.Pi / 4
+	DefaultNear               = 0.1
+	DefaultFar                = 1000
+)
+```
+
+Default projection values, used where a Lens's fields are zero.
+
+### Lens
+
+Lens is where a scene is seen from: a position looking at a target, with up saying which way is up, and how the view is projected onto the screen.
+
+```go
+type Lens struct {
+	Position graphics.Vector
+	Target   graphics.Vector
+	Up       graphics.Vector // zero is +y (UpDirection)
+	// FieldOfViewRadians is the vertical field of view; 0 is DefaultFieldOfViewRadians.
+	FieldOfViewRadians float32
+	// Near and Far are the distances of the clipping planes; 0 is DefaultNear and DefaultFar.
+	Near float32
+	Far  float32
+	// OrthographicHeight, when above 0, makes the camera orthographic: no perspective, and this
+	// many world units fit between the bottom and the top of the screen. Maps and isometric views
+	// use it; 0 keeps the perspective of FieldOfViewRadians.
+	OrthographicHeight float32
+}
+```
+
+| Function or method | |
+|---|---|
+| `func CoveringLens(rig Rig, eyes []graphics.Pose, fields []graphics.FieldOfView, near, far float32) (lens Lens, aspect float32)` | CoveringLens is one symmetric camera that sees everything the eyes see, for planning a frame (culling, levels of detail, the order of translucent surfaces) once for all of them; aspect is the width over the height of its picture. |
+| `func (camera Lens) IsOrthographic() bool` | IsOrthographic tells whether the camera has no perspective. |
+| `func (camera Lens) Projection() (fieldOfViewRadians, near, far float32)` | Projection returns the camera's field of view (radians) and clipping planes, with the defaults where its fields are zero. |
+| `func (camera Lens) ProjectionMatrix(aspect float64) graphics.Matrix` | ProjectionMatrix returns the camera's projection for OpenGL, perspective or orthographic, for a screen of this width over height. |
+| `func (camera Lens) UpDirection() graphics.Vector` | UpDirection returns which way is up for the camera: Up, or where Up is zero, +y, the way a scene's ground lies flat along x and z. |
+| `func (camera Lens) ViewMatrix() graphics.Matrix` | ViewMatrix returns the matrix from the world to the camera's eye, with +y up where Up is zero. |
+
+### Ray
+
+Ray is a half-line in the scene as it is drawn: from Origin along Direction (of length 1). Heights are drawn heights, already multiplied by the scene's vertical exaggeration.
+
+```go
+type Ray struct {
+	Origin, Direction graphics.Vector
+}
+```
+
+| Function or method | |
+|---|---|
+| `func RayThrough(view Lens, width, height int, x, y float64) (Ray, bool)` | RayThrough returns the ray from the camera through a point of the window: x and y in window pixels from the top-left corner of a window width × height pixels (where the pointer is). |
+| `func (ray Ray) At(distance float32) graphics.Vector` | At returns the point at a distance along the ray. |
+| `func (ray Ray) PointAtHeight(height float32) (graphics.Vector, bool)` | PointAtHeight returns where the ray meets the horizontal plane at a drawn height: a flat floor, a table top. |
+| `func (ray Ray) PointOnGround(ground func(x, z float32) (float32, bool), verticalScale, lowest, highest float32) (graphics.Vector, bool)` | PointOnGround returns the first point where the ray meets a relief: ground gives the height of the ground at a point (in true heights, as scene.Scene.GroundHeight does, false where there is none), verticalScale is the exaggeration it is drawn with, and lowest and highest bound the ground's true heights (the scene's bounds), so the search only covers where it can be. |
+
+### Rig
+
+Rig places a headset's tracked space in the world. A headset reports where the eyes, the head and the hands are in its own space, in metres, from a point on the floor of the room; the rig says where that point stands in the scene, which way the room is turned, and how many scene units a metre is. Walking with a stick moves the rig; walking in the room moves the poses.
+
+```go
+type Rig struct {
+	// Position is where the room's origin (on its floor) is in the world.
+	Position graphics.Vector
+	// YawRadians turns the room around the world's up (y) axis, counter-clockwise seen from above.
+	YawRadians float32
+	// Scale is scene units per metre (0 = 1). Above 1 the player is a giant: a step crosses more
+	// of the scene and the eyes are wider apart in it, so the world looks smaller.
+	Scale float32
+}
+```
+
+| Function or method | |
+|---|---|
+| `func (rig Rig) EyePosition(eye graphics.Pose) graphics.Vector` | EyePosition is where an eye is in the world: what lighting, fog and water reflections are worked out from. |
+| `func (rig Rig) EyeView(eye graphics.Pose) graphics.Matrix` | EyeView is the view matrix of an eye (a pose in the headset's space): from the world to the eye. |
+| `func (rig Rig) Matrix() graphics.Matrix` | Matrix takes the headset's space (metres) to the world: scale, turn, then move. |
+| `func (rig Rig) Place(pose graphics.Pose) graphics.Matrix` | Place is the model matrix of something tracked (a hand, a controller) in the world. |
+
+---
+
+[← Reference](0-packages.md) · generated from the doc comments by `generate.py`

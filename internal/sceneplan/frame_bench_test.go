@@ -3,10 +3,10 @@ package sceneplan
 import (
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // The framebuffer the benchmark plans for, in pixels.
@@ -31,7 +31,7 @@ func BenchmarkPlanningAFrameOfTheSampleIslandWithoutTextures(benchmark *testing.
 }
 
 func measurePlanning(benchmark *testing.B, world *scene.Scene) {
-	camera := camera.Lens{Position: graphics.Vector{0, 60, 220, 1}, Target: graphics.Vector{0, 0, 0, 1},
+	camera := viewpoint.Lens{Position: graphics.Vector{0, 60, 220, 1}, Target: graphics.Vector{0, 0, 0, 1},
 		Up: graphics.Vector{0, 1, 0, 0}, Near: 0.5, Far: 2000}
 	planner := NewPlanner(MergingStore{})
 	planner.Plan(world, camera, benchmarkWidth, benchmarkHeight, DefaultShadowSettings())
@@ -44,7 +44,7 @@ func measurePlanning(benchmark *testing.B, world *scene.Scene) {
 
 func TestPlanningAFrameAfterTheFirstAllocatesNothing(test *testing.T) {
 	world := sample.Island()
-	camera := camera.Lens{Position: graphics.Vector{0, 60, 220, 1}, Target: graphics.Vector{0, 0, 0, 1},
+	camera := viewpoint.Lens{Position: graphics.Vector{0, 60, 220, 1}, Target: graphics.Vector{0, 0, 0, 1},
 		Up: graphics.Vector{0, 1, 0, 0}, Near: 0.5, Far: 2000}
 	planner := NewPlanner(MergingStore{})
 	planner.Plan(world, camera, benchmarkWidth, benchmarkHeight, DefaultShadowSettings())
@@ -61,7 +61,7 @@ func TestPlanningAFrameAfterTheFirstAllocatesNothing(test *testing.T) {
 // boat) moving every frame: the planner fits the map again each time.
 func BenchmarkPlanningAFrameWhereACasterMoves(benchmark *testing.B) {
 	world, house := islandWithoutGround()
-	camera := camera.Lens{Position: graphics.Vector{0, 60, 220, 1}, Target: graphics.Vector{0, 0, 0, 1},
+	camera := viewpoint.Lens{Position: graphics.Vector{0, 60, 220, 1}, Target: graphics.Vector{0, 0, 0, 1},
 		Up: graphics.Vector{0, 1, 0, 0}, Near: 0.5, Far: 2000}
 	planner := NewPlanner(MergingStore{})
 	planner.Plan(world, camera, benchmarkWidth, benchmarkHeight, DefaultShadowSettings())
@@ -100,7 +100,7 @@ func BenchmarkPlanningAFrameWhereACasterComesAndGoes(benchmark *testing.B) {
 	world, _ := islandWithoutGround()
 	comer := &scene.Node{Transform: graphics.Translate(graphics.Vector{10, 0, 10, 0}), Mesh: litTriangle()}
 	world.Nodes = append([]*scene.Node{comer}, world.Nodes...)
-	camera := camera.Lens{Position: graphics.Vector{0, 60, 220, 1}, Target: graphics.Vector{0, 0, 0, 1},
+	camera := viewpoint.Lens{Position: graphics.Vector{0, 60, 220, 1}, Target: graphics.Vector{0, 0, 0, 1},
 		Up: graphics.Vector{0, 1, 0, 0}, Near: 0.5, Far: 2000}
 	planner := NewPlanner(MergingStore{})
 	planner.Plan(world, camera, benchmarkWidth, benchmarkHeight, DefaultShadowSettings())

@@ -8,11 +8,11 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // Hunter q, round 41: step 4's fitting at the 16-bit edge, and when what was fitted changes later.
@@ -36,7 +36,7 @@ func gridOfVertices(count int) *scene.Mesh {
 // drawOneMesh draws a world holding only this mesh, white, and forgets the draws before it.
 func drawOneMesh(fake *pieceRecorder, renderer *SceneRenderer, mesh *scene.Mesh) {
 	fake.kinds, fake.counts, fake.indexBuffers = nil, nil, nil
-	lens := camera.Lens{Position: graphics.Vector{0, 5, 5, 1}, Up: graphics.Vector{0, 1, 0, 0}, FieldOfViewRadians: 1, Near: 0.1, Far: 100}
+	lens := viewpoint.Lens{Position: graphics.Vector{0, 5, 5, 1}, Up: graphics.Vector{0, 1, 0, 0}, FieldOfViewRadians: 1, Near: 0.1, Far: 100}
 	if mesh.Material == nil {
 		mesh.Material = &scene.Material{BaseColor: graphics.Vector{1, 1, 1, 1}}
 	}

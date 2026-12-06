@@ -6,6 +6,7 @@ import (
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 func standingHead() graphics.Pose {
@@ -20,7 +21,7 @@ func stateWithSticks(leftX, leftY, rightX float64) *input.State {
 }
 
 func TestRigWalkWalksTheWayTheHeadLooks(test *testing.T) {
-	var rig Rig
+	var rig viewpoint.Rig
 	var walk RigWalk
 	walk.Update(stateWithSticks(0, 1, 0), 1, standingHead(), &rig)
 	if !near(rig.Position[2], -DefaultRigWalkSpeedMetres) || !near(rig.Position[0], 0) {
@@ -29,7 +30,7 @@ func TestRigWalkWalksTheWayTheHeadLooks(test *testing.T) {
 }
 
 func TestRigWalkWalksFurtherAsAGiant(test *testing.T) {
-	rig := Rig{Scale: 10}
+	rig := viewpoint.Rig{Scale: 10}
 	var walk RigWalk
 	walk.Update(stateWithSticks(1, 0, 0), 1, standingHead(), &rig)
 	if !near(rig.Position[0], 10*DefaultRigWalkSpeedMetres) {
@@ -38,7 +39,7 @@ func TestRigWalkWalksFurtherAsAGiant(test *testing.T) {
 }
 
 func TestRigWalkTurnsOncePerPushAroundTheHead(test *testing.T) {
-	var rig Rig
+	var rig viewpoint.Rig
 	var walk RigWalk
 	head := standingHead()
 	before := rig.EyePosition(head)
@@ -60,7 +61,7 @@ func TestRigWalkTurnsOncePerPushAroundTheHead(test *testing.T) {
 }
 
 func TestRigWalkTurnsWithTheRoom(test *testing.T) {
-	rig := Rig{YawRadians: math.Pi / 2} // the room turned left: its ahead is the world's -x
+	rig := viewpoint.Rig{YawRadians: math.Pi / 2} // the room turned left: its ahead is the world's -x
 	var walk RigWalk
 	walk.Update(stateWithSticks(0, 1, 0), 1, standingHead(), &rig)
 	if !near(rig.Position[0], -DefaultRigWalkSpeedMetres) || !near(rig.Position[2], 0) {
@@ -71,7 +72,7 @@ func TestRigWalkTurnsWithTheRoom(test *testing.T) {
 func TestRigWalkLooksDownAndStillWalks(test *testing.T) {
 	head := standingHead()
 	head.Orientation = graphics.Quaternion{X: float32(-math.Sqrt2 / 2), W: float32(math.Sqrt2 / 2)} // straight down
-	var rig Rig
+	var rig viewpoint.Rig
 	var walk RigWalk
 	walk.Update(stateWithSticks(0, 1, 0), 1, head, &rig)
 	if !near(rig.Position[2], -DefaultRigWalkSpeedMetres) {
@@ -80,7 +81,7 @@ func TestRigWalkLooksDownAndStillWalks(test *testing.T) {
 }
 
 func TestRigWalkFollowsTheGround(test *testing.T) {
-	var rig Rig
+	var rig viewpoint.Rig
 	walk := RigWalk{Ground: func(x, z float32) (float32, bool) { return 3, true }}
 	walk.Update(nil, 0.1, standingHead(), &rig)
 	if !near(rig.Position[1], 3) {

@@ -4,9 +4,9 @@ import (
 	"cmp"
 	"slices"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // Command is one node to draw this frame.
@@ -31,8 +31,8 @@ type CameraMatrices struct {
 }
 
 // ComputeCameraMatrices returns the camera's matrices for a framebuffer of this size.
-func ComputeCameraMatrices(lens camera.Lens, width, height int) CameraMatrices {
-	projection := lens.ProjectionMatrix(camera.Aspect(width, height))
+func ComputeCameraMatrices(lens viewpoint.Lens, width, height int) CameraMatrices {
+	projection := lens.ProjectionMatrix(viewpoint.Aspect(width, height))
 	view := lens.ViewMatrix()
 	return CameraMatrices{Projection: projection, View: view, ViewProjection: projection.Multiply(view)}
 }
@@ -100,7 +100,7 @@ func squaredHorizontalDistance(first, second graphics.Vector) float32 {
 
 // collectCommands lists every node with a mesh, and the sea and its floor when there is water,
 // in the planner's own list: it holds until the next call.
-func (planner *Planner) collectCommands(world *scene.Scene, camera camera.Lens) []Command {
+func (planner *Planner) collectCommands(world *scene.Scene, camera viewpoint.Lens) []Command {
 	previousLength := len(planner.commands)
 	planner.commands, planner.walkCamera = planner.commands[:0], camera
 	if planner.collectOne == nil {
@@ -190,7 +190,7 @@ const waterFloorDarkening = 0.6
 
 // waterCommand returns a large water plane that follows the camera horizontally. Its node is made
 // again only when the sea's size changes, so a frame of the same sea allocates nothing for it.
-func (planner *Planner) waterCommand(water *scene.Water, camera camera.Lens) Command {
+func (planner *Planner) waterCommand(water *scene.Water, camera viewpoint.Lens) Command {
 	if planner.waterPlane == nil || planner.waterPlaneSize != water.Size {
 		planner.waterPlane = &scene.Node{Name: "water", Mesh: newWaterGrid(water.Size, planner.WaterGridDivisions)}
 		planner.waterPlaneSize = water.Size
@@ -208,7 +208,7 @@ func (planner *Planner) waterCommand(water *scene.Water, camera camera.Lens) Com
 // waterFloorCommand returns an opaque dark floor under the water, so that nothing behind the
 // scene shows through the translucent surface where the geometry ends. Like the surface, it is
 // made again only when the sea's size changes.
-func (planner *Planner) waterFloorCommand(water *scene.Water, camera camera.Lens) Command {
+func (planner *Planner) waterFloorCommand(water *scene.Water, camera viewpoint.Lens) Command {
 	if planner.waterFloor == nil || planner.waterFloorSize != water.Size {
 		mesh := newWaterPlane(water.Size)
 		mesh.Material = &scene.Material{Name: "water floor", Kind: scene.UnlitKind, DoubleSided: true}

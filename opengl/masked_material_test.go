@@ -3,11 +3,11 @@ package opengl
 import (
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/gles"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // maskedCard is a red square card over the floor's middle, cut under an opacity of 0.5, as glTF's
@@ -35,10 +35,14 @@ func TestAMaskedCardIsCutWhereItsOpacityIsUnderItsCutoff(test *testing.T) {
 	}
 	for _, renderer := range []struct {
 		name string
-		draw func(*scene.Scene, camera.Lens)
+		draw func(*scene.Scene, viewpoint.Lens)
 	}{
-		{"opengl", func(world *scene.Scene, lens camera.Lens) { desktop.Draw(world, lens, lightTestSide, lightTestSide, 0) }},
-		{"gles", func(world *scene.Scene, lens camera.Lens) { portable.Draw(world, lens, lightTestSide, lightTestSide) }},
+		{"opengl", func(world *scene.Scene, lens viewpoint.Lens) {
+			desktop.Draw(world, lens, lightTestSide, lightTestSide, 0)
+		}},
+		{"gles", func(world *scene.Scene, lens viewpoint.Lens) {
+			portable.Draw(world, lens, lightTestSide, lightTestSide)
+		}},
 	} {
 		world, lens := nightGround()
 		renderer.draw(world, lens)

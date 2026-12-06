@@ -3,9 +3,9 @@ package nintendo3ds
 import (
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 func TestOpenGLMatricesBecomePICAOnes(test *testing.T) {
@@ -96,12 +96,12 @@ func TestTheHorizonIsPackedInTheScreensGamma(test *testing.T) {
 	}
 }
 
-func cameraAt(x, y, z float32) camera.Lens {
-	return camera.Lens{Position: graphics.Vector{x, y, z, 1}}
+func cameraAt(x, y, z float32) viewpoint.Lens {
+	return viewpoint.Lens{Position: graphics.Vector{x, y, z, 1}}
 }
 
 func TestBothEyesSeeTheFocalPointInTheSamePlace(test *testing.T) {
-	camera := camera.Lens{Position: graphics.Vector{0, 0, 10, 1}, Target: graphics.Vector{0, 0, 0, 1}, Up: graphics.Vector{0, 1, 0, 0}}
+	camera := viewpoint.Lens{Position: graphics.Vector{0, 0, 10, 1}, Target: graphics.Vector{0, 0, 0, 1}, Up: graphics.Vector{0, 1, 0, 0}}
 	screenX := func(eye Eye, point graphics.Vector) float32 {
 		clip := EyeViewProjection(camera, eye, 1, 10, 400, 240).Apply(point)
 		return clip[0] / clip[3]
@@ -122,7 +122,7 @@ func TestBothEyesSeeTheFocalPointInTheSamePlace(test *testing.T) {
 }
 
 func TestTheEyesStandApartAlongTheCamerasRight(test *testing.T) {
-	camera := camera.Lens{Position: graphics.Vector{0, 0, 10, 1}, Target: graphics.Vector{0, 0, 0, 1}, Up: graphics.Vector{0, 1, 0, 0}}
+	camera := viewpoint.Lens{Position: graphics.Vector{0, 0, 10, 1}, Target: graphics.Vector{0, 0, 0, 1}, Up: graphics.Vector{0, 1, 0, 0}}
 	left, right := eyeCamera(camera, LeftEye, 2), eyeCamera(camera, RightEye, 2)
 	if !near(left.Position[0], -1) || !near(right.Position[0], 1) || !near(right.Target[0], 1) {
 		test.Fatalf("left at %v, right at %v looking at %v", left.Position, right.Position, right.Target)

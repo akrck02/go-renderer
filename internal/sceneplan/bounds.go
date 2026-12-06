@@ -3,9 +3,9 @@ package sceneplan
 import (
 	"math"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // box is an axis-aligned box.
@@ -156,7 +156,7 @@ type Viewpoint struct {
 }
 
 // newViewpoint builds the viewpoint of a camera.
-func newViewpoint(viewProjection graphics.Matrix, camera camera.Lens) Viewpoint {
+func newViewpoint(viewProjection graphics.Matrix, camera viewpoint.Lens) Viewpoint {
 	view := Viewpoint{volume: frustumFromMatrix(viewProjection), eye: camera.Position}
 	if camera.IsOrthographic() {
 		view.orthographic, view.screenScale = true, 1/camera.OrthographicHeight

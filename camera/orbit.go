@@ -5,6 +5,7 @@ import (
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // Orbit rotates around a target: left drag rotates, right drag (or shift + left drag) pans,
@@ -48,7 +49,7 @@ func NewOrbit(target graphics.Vector, sceneSize float32) *Orbit {
 }
 
 // Update applies this frame's input and places the camera.
-func (orbit *Orbit) Update(state *input.State, seconds float64, camera *Lens) {
+func (orbit *Orbit) Update(state *input.State, seconds float64, camera *viewpoint.Lens) {
 	if state != nil {
 		orbit.applyMouse(state)
 		orbit.applyKeyboard(state, seconds)

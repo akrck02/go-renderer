@@ -17,11 +17,11 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 	"github.com/akrck02/go-renderer/window"
 )
 
@@ -172,7 +172,7 @@ func newViewer(world *scene.Scene) *viewer {
 	return session
 }
 
-func (session *viewer) configureFrustum(view *camera.Lens) {
+func (session *viewer) configureFrustum(view *viewpoint.Lens) {
 	view.FieldOfViewRadians = 0.73
 	view.Far = session.sceneSize * 12
 	view.Near = session.sceneSize * 0.0002
@@ -206,7 +206,7 @@ func (session *viewer) advance(app *window.Application, seconds float64) error {
 // viewState is what a frame of the viewer shows besides the scene's own animation: when it
 // changes during a step, the next step follows at once.
 type viewState struct {
-	camera      camera.Lens
+	camera      viewpoint.Lens
 	environment scene.Environment
 	shadows     bool
 }

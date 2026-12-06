@@ -6,6 +6,7 @@ import (
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // Hunter q, round 116: c51 wraps the orbit's and the walk's yaw into -π…π at every update. A
@@ -17,7 +18,7 @@ func largestStep(view controller, key input.Key) float64 {
 	state := input.NewState()
 	state.WindowWidth, state.WindowHeight = 800, 600
 	state.Feed().SetKey(key, true)
-	var lens Lens
+	var lens viewpoint.Lens
 	view.Update(state, 1.0/60, &lens)
 	largest, previous := 0.0, lookOf(lens)
 	for range 120 {
@@ -29,7 +30,7 @@ func largestStep(view controller, key input.Key) float64 {
 	return largest
 }
 
-func lookOf(lens Lens) graphics.Vector {
+func lookOf(lens viewpoint.Lens) graphics.Vector {
 	return graphics.Vector{lens.Target[0] - lens.Position[0], 0, lens.Target[2] - lens.Position[2], 0}.Normalize()
 }
 

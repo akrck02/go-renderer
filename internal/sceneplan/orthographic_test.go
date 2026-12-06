@@ -4,14 +4,14 @@ import (
 	"math"
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // A map camera stands far above the ground whatever it shows: its shadows must follow what is on
 // screen, not how far away it stands.
 func TestShadowsOfAMapFollowWhatIsOnScreen(test *testing.T) {
-	mapCamera := camera.Lens{Position: graphics.Vector{0, 400, 0, 1}, Target: graphics.Vector{3, 0, 4, 1}, OrthographicHeight: 10}
+	mapCamera := viewpoint.Lens{Position: graphics.Vector{0, 400, 0, 1}, Target: graphics.Vector{3, 0, 4, 1}, OrthographicHeight: 10}
 	extent := shadowExtent(mapCamera, 100)
 	if extent < 9 || extent > 10 {
 		test.Errorf("extent %v for 10 units on screen, want about 9.5", extent)
@@ -26,7 +26,7 @@ func TestShadowsOfAMapFollowWhatIsOnScreen(test *testing.T) {
 }
 
 func TestAMapCameraSeesEverySizeTheSameFromAnyDistance(test *testing.T) {
-	camera := camera.Lens{Position: graphics.Vector{0, 400, 0, 1}, Target: graphics.Vector{0, 0, 0, 1}, Up: graphics.Vector{0, 0, -1, 0},
+	camera := viewpoint.Lens{Position: graphics.Vector{0, 400, 0, 1}, Target: graphics.Vector{0, 0, 0, 1}, Up: graphics.Vector{0, 0, -1, 0},
 		OrthographicHeight: 20, Near: 1, Far: 1000}
 	view := newViewpoint(camera.ProjectionMatrix(1.6).Multiply(graphics.LookAt(camera.Position, camera.Target, camera.Up)), camera)
 	if near, far := view.apparentSize(2, 10), view.apparentSize(2, 800); near != far || near != 0.1 {
@@ -37,12 +37,12 @@ func TestAMapCameraSeesEverySizeTheSameFromAnyDistance(test *testing.T) {
 // A perspective camera's shadows grow with its distance to the target, but never past three
 // quarters of the scene nor below a hundredth of it: sharp up close, the whole island from afar.
 func TestShadowsOfAPerspectiveCameraStayBetweenAHundredthAndThreeQuartersOfTheScene(test *testing.T) {
-	near := camera.Lens{Position: graphics.Vector{0, 0, 0, 1}, Target: graphics.Vector{0, 0, 0.1, 1}}
-	middle := camera.Lens{Position: graphics.Vector{0, 0, 0, 1}, Target: graphics.Vector{0, 0, 10, 1}}
-	far := camera.Lens{Position: graphics.Vector{0, 0, 0, 1}, Target: graphics.Vector{0, 0, 1000, 1}}
+	near := viewpoint.Lens{Position: graphics.Vector{0, 0, 0, 1}, Target: graphics.Vector{0, 0, 0.1, 1}}
+	middle := viewpoint.Lens{Position: graphics.Vector{0, 0, 0, 1}, Target: graphics.Vector{0, 0, 10, 1}}
+	far := viewpoint.Lens{Position: graphics.Vector{0, 0, 0, 1}, Target: graphics.Vector{0, 0, 1000, 1}}
 	cases := []struct {
 		name string
-		lens camera.Lens
+		lens viewpoint.Lens
 		want float32
 	}{{"near", near, 1}, {"middle", middle, 12}, {"far", far, 75}}
 	for _, current := range cases {

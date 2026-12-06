@@ -3,8 +3,8 @@ package sceneplan
 import (
 	"math"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // ShadowSettings controls the sun shadows.
@@ -37,7 +37,7 @@ const (
 )
 
 // shadowExtent returns the half-size of the shadowed region for this camera and scene size.
-func shadowExtent(camera camera.Lens, sceneSize float32) float32 {
+func shadowExtent(camera viewpoint.Lens, sceneSize float32) float32 {
 	reach := distance(camera.Position, camera.Target) * shadowReachPerCameraDistance
 	if camera.IsOrthographic() {
 		// without perspective the camera stands far away whatever it shows: what counts is the
@@ -54,7 +54,7 @@ const orthographicShadowReach = 0.95
 // shadowCenter places the shadowed region in front of the camera: half an extent ahead along the
 // view direction, or at the target when it is nearer. The region then covers what is closest to
 // the viewer, including the ground under a walking camera whose target is only a direction.
-func shadowCenter(camera camera.Lens, extent float32) graphics.Vector {
+func shadowCenter(camera viewpoint.Lens, extent float32) graphics.Vector {
 	if camera.IsOrthographic() {
 		return camera.Target // the middle of the screen
 	}

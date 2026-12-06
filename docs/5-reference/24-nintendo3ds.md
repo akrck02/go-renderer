@@ -16,7 +16,7 @@ computer.
 | Function | |
 |---|---|
 | `func CheckTexture(texture *scene.Texture) error` | CheckTexture tells whether the 3DS can keep a texture as it asks: a picture with see-through pixels in a format without opacity is TextureLosesTransparency (drawing keeps it in RGBA8). |
-| `func EyeViewProjection(camera camera.Lens, eye Eye, separation, focalDistance float32, width, height int) graphics.Matrix` | EyeViewProjection is an eye's OpenGL view-projection: its camera's, with the picture moved sideways so that what lies at the focal distance falls on the same place for both eyes, on the plane of the screen; nearer comes out of it, farther goes in. |
+| `func EyeViewProjection(camera viewpoint.Lens, eye Eye, separation, focalDistance float32, width, height int) graphics.Matrix` | EyeViewProjection is an eye's OpenGL view-projection: its camera's, with the picture moved sideways so that what lies at the focal distance falls on the same place for both eyes, on the plane of the screen; nearer comes out of it, farther goes in. |
 | `func GPUMatrix(matrix graphics.Matrix) [16]float32` | GPUMatrix lays out a matrix the way citro3d and the PICA200 read it: row by row, and inside each row the components in reverse order (w, z, y, x). |
 | `func GPUViewProjection(openGL graphics.Matrix) graphics.Matrix` | GPUViewProjection is an OpenGL view-projection matrix (sceneplan's) made ready for the PICA200. |
 | `func OrthographicTilt(left, right, bottom, top, near, far float32) graphics.Matrix` | OrthographicTilt is citro3d's Mtx_OrthoTilt for a right-handed view: an orthographic projection with the depth range the PICA200 wants, [-1, 0], turned a quarter turn around the view axis, because the 3DS's screens are portrait panels mounted on their side. |

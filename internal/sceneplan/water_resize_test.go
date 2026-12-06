@@ -3,9 +3,9 @@ package sceneplan
 import (
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // floorHalfWidth is how far the planned floor under the water reaches from its middle along x.
@@ -32,7 +32,7 @@ func floorHalfWidth(test *testing.T, frame Frame) float32 {
 func TestTheFloorUnderAResizedSeaFollowsItAndThenAllocatesNothing(test *testing.T) {
 	world := scene.New()
 	world.Environment.Water = &scene.Water{Level: 0, Size: 100}
-	lens := camera.Lens{Position: graphics.Vector{0, 10, 10, 1}, Up: graphics.Vector{0, 1, 0, 0}, Near: 0.1, Far: 2000}
+	lens := viewpoint.Lens{Position: graphics.Vector{0, 10, 10, 1}, Up: graphics.Vector{0, 1, 0, 0}, Near: 0.1, Far: 2000}
 	planner := NewPlanner(MergingStore{})
 	planner.Plan(world, lens, 640, 480, ShadowSettings{})
 	world.Environment.Water.Size = 1000

@@ -6,6 +6,7 @@ import (
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // Hunter q, round 91: input values no person makes, through the orbit camera.
@@ -22,11 +23,11 @@ func isFinitePoint(point graphics.Vector) bool {
 
 // orbitAfter runs an orbit camera through one frame of odd input and then a few of none, and
 // gives where the camera ends.
-func orbitAfter(odd func(feed input.Feed)) Lens {
+func orbitAfter(odd func(feed input.Feed)) viewpoint.Lens {
 	orbit := NewOrbit(graphics.Vector{0, 0, 0, 1}, 100)
 	state := input.NewState()
 	state.WindowWidth, state.WindowHeight = 800, 600
-	var lens Lens
+	var lens viewpoint.Lens
 	odd(state.Feed())
 	for range 4 {
 		orbit.Update(state, 1.0/60, &lens)

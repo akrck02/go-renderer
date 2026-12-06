@@ -6,6 +6,7 @@ import (
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // These lock in how the controllers read the ground and turn, after the camera round.
@@ -23,7 +24,7 @@ func TestNoGroundFunctionFindsNoGroundAndAZeroScaleIsOne(test *testing.T) {
 func eyeHeightOver(ground GroundFunc) float32 {
 	walk := NewWalk(0, 0, 2, 1)
 	walk.Ground = ground
-	var lens Lens
+	var lens viewpoint.Lens
 	walk.Update(nil, 0, &lens)
 	return lens.Position[1]
 }
@@ -58,7 +59,7 @@ func TestTheArrowsTurnTheOrbitAndTheWalkerAtTheSameSpeed(test *testing.T) {
 	const seconds = 0.5
 	state := input.NewState()
 	state.Feed().SetKey(input.KeyRight, true)
-	var lens Lens
+	var lens viewpoint.Lens
 	orbit := NewOrbit(graphics.Vector{0, 0, 0, 1}, 100)
 	walk := NewWalk(0, 0, 2, 1)
 	orbitBefore, walkBefore := orbit.Yaw, walk.Yaw

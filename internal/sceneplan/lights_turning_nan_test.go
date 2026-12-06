@@ -4,9 +4,9 @@ import (
 	"math"
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // Hunter q, round 83: lights whose numbers stop being numbers while a scene plays.
@@ -17,7 +17,7 @@ func TestALightThatBecomesNotANumberMidSceneIsLeftOutAndComesBack(test *testing.
 	world := scene.New()
 	world.Nodes = []*scene.Node{{Name: "crate", Mesh: unitCube()}}
 	world.Lights = []scene.PointLight{lamp(1.5, 0, 0, 2)}
-	lens := camera.Lens{Position: graphics.Vector{0, 2, 10, 1}, Up: graphics.Vector{0, 1, 0, 0}, Near: 0.1, Far: 100}
+	lens := viewpoint.Lens{Position: graphics.Vector{0, 2, 10, 1}, Up: graphics.Vector{0, 1, 0, 0}, Near: 0.1, Far: 100}
 	planner := NewPlanner(MergingStore{})
 	notANumber := float32(math.NaN())
 	steps := []struct {

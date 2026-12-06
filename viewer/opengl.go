@@ -1,10 +1,10 @@
 package viewer
 
 import (
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/opengl"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 	"github.com/akrck02/go-renderer/window"
 )
 
@@ -22,7 +22,7 @@ func runOpenGL(session *viewer, app *window.Application) error {
 
 type openGLScene struct{ renderer *opengl.SceneRenderer }
 
-func (scene openGLScene) draw(world *scene.Scene, camera camera.Lens, width, height int, seconds float64, settings drawSettings) sceneplan.FrameStatistics {
+func (scene openGLScene) draw(world *scene.Scene, camera viewpoint.Lens, width, height int, seconds float64, settings drawSettings) sceneplan.FrameStatistics {
 	renderer := scene.renderer
 	renderer.Shadows.Enabled, renderer.OverlayScale, renderer.Profiling = settings.shadows, settings.overlayScale, settings.profiling
 	renderer.Draw(world, camera, width, height, seconds)

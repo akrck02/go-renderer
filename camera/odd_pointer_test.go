@@ -6,6 +6,7 @@ import (
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // Hunter q, round 110: a pointer or a wheel that reads NaN or infinity for one frame, through the
@@ -15,16 +16,16 @@ import (
 
 // controller is what Orbit, Map and Walk share.
 type controller interface {
-	Update(state *input.State, seconds float64, camera *Lens)
+	Update(state *input.State, seconds float64, camera *viewpoint.Lens)
 }
 
 // cameraAfterOneOddFrame runs a controller through a frame at rest, one frame of odd input and a
 // few at rest again, and gives where the camera ends.
-func cameraAfterOneOddFrame(view controller, odd func(feed input.Feed)) Lens {
+func cameraAfterOneOddFrame(view controller, odd func(feed input.Feed)) viewpoint.Lens {
 	state := input.NewState()
 	state.WindowWidth, state.WindowHeight = 800, 600
 	state.Feed().MoveCursor(10, 10)
-	var lens Lens
+	var lens viewpoint.Lens
 	view.Update(state, 1.0/60, &lens)
 	state.Feed().EndFrame()
 	odd(state.Feed())
@@ -94,7 +95,7 @@ func TestATwoFingerGestureOnAnOddWindowDoesNotLoseTheOrbit(test *testing.T) {
 	for name, each := range gestures {
 		orbit := NewOrbit(graphics.Vector{0, 0, 0, 1}, 100)
 		orbit.Gesture(each.gesture, each.width, each.height)
-		var lens Lens
+		var lens viewpoint.Lens
 		orbit.Update(nil, 1.0/60, &lens)
 		if !isFinitePoint(lens.Position) || !isFinitePoint(lens.Target) {
 			test.Errorf("after %s the orbit is at %v looking at %v", name, lens.Position, lens.Target)

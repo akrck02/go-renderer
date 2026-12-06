@@ -3,9 +3,9 @@ package loaders
 import (
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // instancedTreesFile is a forest of instanced trees whose mesh has a primitive for each material
@@ -53,7 +53,7 @@ func TestAStillForestOfTwoPrimitivesIsPlannedWithoutAllocating(test *testing.T) 
 	if err != nil {
 		test.Fatal(err)
 	}
-	lens := camera.Lens{Position: graphics.Vector{0, 0, 0, 1}, Target: graphics.Vector{0, 0, -1, 1},
+	lens := viewpoint.Lens{Position: graphics.Vector{0, 0, 0, 1}, Target: graphics.Vector{0, 0, -1, 1},
 		Up: graphics.Vector{0, 1, 0, 0}, Near: 0.5, Far: 5000}
 	planner := sceneplan.NewPlanner(sceneplan.MergingStore{})
 	frame := func() {

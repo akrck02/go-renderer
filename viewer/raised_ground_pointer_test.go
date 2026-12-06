@@ -3,9 +3,9 @@ package viewer
 import (
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // squareGround is a flat square of walkable ground, side units wide, at a height.
@@ -34,7 +34,7 @@ func TestThePointerFindsGroundRaisedAfterTheViewerOpened(test *testing.T) {
 		test.Fatalf("the scene says the ground at the middle is %v (%v), want the plateau's %v", height, found, plateau)
 	}
 	view := View{Width: 800, Height: 600, world: world,
-		Camera: camera.Lens{Position: graphics.Vector{0, 100, 1, 1}, Target: graphics.Vector{0, 0, 0, 1},
+		Camera: viewpoint.Lens{Position: graphics.Vector{0, 100, 1, 1}, Target: graphics.Vector{0, 0, 0, 1},
 			Up: graphics.Vector{0, 1, 0, 0}, Near: 0.5, Far: 1000}}
 	point, hit := view.PointOnGround(400, 300)
 	if !hit || abs32(point[1]-plateau) > 0.01 {

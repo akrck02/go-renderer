@@ -5,9 +5,9 @@
 package sceneplan
 
 import (
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // Planner plans the frames of one renderer. It remembers what does not change between frames:
@@ -37,7 +37,7 @@ type Planner struct {
 	// the next Plan
 	commands   []Command
 	lights     []FrameLight
-	walkCamera camera.Lens
+	walkCamera viewpoint.Lens
 	walked     int                                               // how many of the commands are the scene's nodes, ahead of the water's
 	collectOne func(node *scene.Node, transform graphics.Matrix) // made once: a closure made every frame is garbage
 }
@@ -70,7 +70,7 @@ type ShadowPlan struct {
 
 // Plan plans a frame of the scene from the camera, for a framebuffer of this size. It also resets
 // the counts that Count adds to.
-func (planner *Planner) Plan(world *scene.Scene, camera camera.Lens, width, height int, shadows ShadowSettings) Frame {
+func (planner *Planner) Plan(world *scene.Scene, camera viewpoint.Lens, width, height int, shadows ShadowSettings) Frame {
 	planner.forgetWhatFramesNoLongerMeet()
 	planner.frameNumber++
 	planner.verticalScale = world.Environment.EffectiveVerticalScale()
@@ -109,7 +109,7 @@ func (planner *Planner) forgetWhatFramesNoLongerMeet() {
 }
 
 // planShadows fits the shadow map's region to the camera and the scene.
-func (planner *Planner) planShadows(world *scene.Scene, camera camera.Lens, frame Frame, settings ShadowSettings) ShadowPlan {
+func (planner *Planner) planShadows(world *scene.Scene, camera viewpoint.Lens, frame Frame, settings ShadowSettings) ShadowPlan {
 	verticalScale := world.Environment.EffectiveVerticalScale()
 	extent := shadowExtent(camera, planner.sceneSize)
 	depthRange := extent*2 + planner.sceneHeight*verticalScale*2

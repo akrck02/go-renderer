@@ -3,9 +3,9 @@ package sceneplan
 import (
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // Hunter q, round 89: water whose size changes while a scene plays.
@@ -34,7 +34,7 @@ func seaSurfaceHalfWidth(test *testing.T, frame Frame) float32 {
 func TestASeaResizedBetweenFramesIsPlannedAtItsNewSize(test *testing.T) {
 	world := scene.New()
 	world.Environment.Water = &scene.Water{Level: 0, Size: 100}
-	lens := camera.Lens{Position: graphics.Vector{0, 10, 10, 1}, Up: graphics.Vector{0, 1, 0, 0}, Near: 0.1, Far: 2000}
+	lens := viewpoint.Lens{Position: graphics.Vector{0, 10, 10, 1}, Up: graphics.Vector{0, 1, 0, 0}, Near: 0.1, Far: 2000}
 	planner := NewPlanner(MergingStore{})
 	for _, size := range []float32{100, 1000, 40} {
 		world.Environment.Water.Size = size

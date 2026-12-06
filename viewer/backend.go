@@ -1,11 +1,11 @@
 package viewer
 
 import (
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 	"github.com/akrck02/go-renderer/window"
 )
 
@@ -13,7 +13,7 @@ import (
 // wiring (runOpenGL in opengl.go, runMetal in metal_*.go) is the only code that imports it, so the
 // session knows backends only through this interface.
 type sceneDrawer interface {
-	draw(world *scene.Scene, camera camera.Lens, width, height int, seconds float64, settings drawSettings) sceneplan.FrameStatistics
+	draw(world *scene.Scene, camera viewpoint.Lens, width, height int, seconds float64, settings drawSettings) sceneplan.FrameStatistics
 }
 
 // drawSettings are what the session changes on its renderer before each frame.

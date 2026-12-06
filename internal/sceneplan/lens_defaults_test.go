@@ -4,9 +4,9 @@ import (
 	"math"
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // Hunter q, round 55: the camera's math at its edges.
@@ -16,7 +16,7 @@ import (
 // cross product of nothing, every vertex lands on the screen's middle, and the frame is empty
 // while a pick through the same Lens finds the ground.
 func TestALensWithNoUpIsSeenWithYUp(test *testing.T) {
-	lens := camera.Lens{Position: graphics.Vector{0, 5, 10, 1}, Target: graphics.Vector{0, 0, 0, 1}}
+	lens := viewpoint.Lens{Position: graphics.Vector{0, 5, 10, 1}, Target: graphics.Vector{0, 0, 0, 1}}
 	withUp := lens
 	withUp.Up = graphics.Vector{0, 1, 0, 0}
 	if got, want := ComputeCameraMatrices(lens, 400, 300).View, ComputeCameraMatrices(withUp, 400, 300).View; got != want {
@@ -38,7 +38,7 @@ func hasNotANumber(matrix graphics.Matrix) bool {
 // its aspect of 0 over 1 makes the projection's first element infinite and the view-projection
 // NaN, uploaded as they are.
 func TestAFrameOfNoSizeHasFiniteMatrices(test *testing.T) {
-	lens := camera.Lens{Position: graphics.Vector{0, 5, 10, 1}, Up: graphics.Vector{0, 1, 0, 0}}
+	lens := viewpoint.Lens{Position: graphics.Vector{0, 5, 10, 1}, Up: graphics.Vector{0, 1, 0, 0}}
 	matrices := ComputeCameraMatrices(lens, 0, 0)
 	if hasNotANumber(matrices.Projection) || hasNotANumber(matrices.ViewProjection) {
 		test.Errorf("a 0×0 frame has projection %v and view-projection %v", matrices.Projection, matrices.ViewProjection)
@@ -54,7 +54,7 @@ func TestCastersWithNoWidthGiveASeabedRegionOfNumbers(test *testing.T) {
 	pole := litTriangle()
 	pole.Positions = []float32{0, 0, 0, 0, 5, 0, 0, 9, 0}
 	world.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: pole}}
-	lens := camera.Lens{Position: graphics.Vector{0, 5, 10, 1}, Up: graphics.Vector{0, 1, 0, 0}}
+	lens := viewpoint.Lens{Position: graphics.Vector{0, 5, 10, 1}, Up: graphics.Vector{0, 1, 0, 0}}
 	plan := NewPlanner(MergingStore{}).Plan(world, lens, 400, 300, ShadowSettings{})
 	if hasNotANumber(plan.Seabed.Region.ViewProjection) {
 		test.Errorf("the seabed region is %v", plan.Seabed.Region.ViewProjection)

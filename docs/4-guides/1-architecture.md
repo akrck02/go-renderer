@@ -52,7 +52,8 @@ scene, and it shows the result.
 | `svg` | Reads SVG pictures, the format icon sets are drawn in, and draws them at any size: paths and shapes, groups, transforms, fills and strokes in plain colours; what icons do not use is left out without failing |
 | `draw2d` | A list of flat shapes (rounded rectangles, shadows, text, icons, pictures, clips, layers) to paint over the view, filled by a program or an interface library |
 | `input` | A backend-independent snapshot of what a person does: held keys and buttons, presses and releases, double clicks, typed characters, touches and pinches, game pads and what their buttons are printed with, the system's back, and what an interface claimed. Backends write it through `Feed`; what a program asks of its window (clipboard, pointer shape and lock, whole screen) is `Requests` |
-| `camera` | The camera's `Lens` and the controllers that move it: orbit, walk and map; for a headset, the room's place in the scene (`Rig`), walking it with a pad's sticks (`RigWalk`) and one lens that holds every eye's view (`CoveringLens`, [headsets](14-headsets.md)); the ray through a point of the window (`RayThrough`) and where it meets a plane or the ground |
+| `viewpoint` | Where a scene is seen from, as maths alone: the `Lens` (an eye, where it looks, how the view is projected), the ray through a point of the window (`RayThrough`) and where it meets a plane or the ground, and for a headset the room's place in the scene (`Rig`) and one lens that holds every eye's view (`CoveringLens`, [headsets](14-headsets.md)). It reads no input, so what plans or draws a frame from a `Lens` needs none |
+| `camera` | The controllers that move a viewpoint from input: orbit, walk and map, and a headset's rig walked with a pad's sticks (`RigWalk`). The old names of `viewpoint`'s types stay here as deprecated aliases |
 | `viewer` | The interactive explorer behind `cmd/visor` |
 | `cmd/visor` | The viewer as a program |
 | `cmd/web-island`, `cmd/web-emoji` | Programs for a web browser, through WebGL2: the sample island to turn around, and labels with emoji drawn in colour |
@@ -72,15 +73,15 @@ and the tags that change the overlay's fonts and icons), and writes the diagram 
 <!-- floors: written by docs/4-guides/floors.py -->
 
 ```
-7  cmd/visor
-6  . · cmd/web-emoji · cmd/web-island · openxr · viewer
-5  android · browser · cmd/lamps3ds · cmd/lights3ds · cmd/triangle3ds · metal · opengl
-4  gles · nintendo3ds · windowloop
-3  frameloop · internal/sceneplan · loaders · opengl/overlay · scene/sample · software · vulkan ·
-   webgpu
-2  scene · svg · window
-1  android/internal/keyreading · android/internal/pointerreading · camera · draw2d · immediate ·
-   internal/colourfont · internal/fontfiles
+8  cmd/visor
+7  . · viewer
+6  cmd/web-emoji · cmd/web-island · metal · opengl · openxr
+5  android · browser · cmd/lamps3ds · cmd/lights3ds · cmd/triangle3ds · windowloop
+4  frameloop · gles · nintendo3ds · software · vulkan · webgpu
+3  internal/sceneplan · loaders · opengl/overlay · scene/sample · window
+2  camera · scene · svg
+1  android/internal/keyreading · android/internal/pointerreading · draw2d · immediate ·
+   internal/colourfont · internal/fontfiles · viewpoint
 0  android/callmain · android/internal/framepacing · android/java · failure · graphics · input ·
    internal/colourfont/colourfonttest · internal/deadkeys · internal/fitting · internal/grapheme ·
    internal/handles · internal/shading · opengl/overlay/lucide
@@ -97,8 +98,8 @@ It also checks the rules that matter most:
   common through the packages below them (`gles`, `internal/sceneplan`), never through each other.
   `opengl/overlay` is let through for now: it holds no OpenGL, and waits for a home of its own.
 - The scene and what a program fills it with (`graphics`, `scene`, `loaders`, `svg`, `draw2d`,
-  `input`, `camera`, `failure`) import no backend, platform or window: they work in a test, on
-  any device.
+  `input`, `camera`, `viewpoint`, `failure`) import no backend, platform or window: they work in a
+  test, on any device.
 - What sits in an `internal/` folder (the module's, or a package's own, as
   `android/internal/keyreading`) serves the packages above it and imports none of them: only the
   packages of the rule before and other `internal/` ones.

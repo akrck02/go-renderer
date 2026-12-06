@@ -21,6 +21,7 @@ PACKAGES = [
     ("viewer", "2-viewer.md", "", ""),
     ("input", "3-input.md", "", ""),
     ("camera", "4-camera.md", "", ""),
+    ("viewpoint", "29-viewpoint.md", "", ""),
     ("draw2d", "5-draw2d.md", "", ""),
     ("svg", "23-svg.md", "", ""),
     ("loaders", "6-loaders.md", "", ""),
