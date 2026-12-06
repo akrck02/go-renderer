@@ -42,15 +42,16 @@ func TestALinuxWindowHearsItsEventsOffTheFirstThread(test *testing.T) {
 	if os.Getenv(screenTests) == "" {
 		test.Skip("takes the screen: run with " + screenTests + "=1")
 	}
+	skipped := "" // why the window could not open: Skip works only on the test's own goroutine
 	offTheFirstThread(test, func() {
 		if err := glfw.Init(); err != nil {
-			test.Log("no window system: ", err)
+			skipped = "no window system: " + err.Error()
 			return
 		}
 		defer glfw.Terminate()
 		window, err := glfw.CreateWindow(400, 300, "first thread test", nil, nil)
 		if err != nil {
-			test.Log("no window: ", err)
+			skipped = "no window: " + err.Error()
 			return
 		}
 		defer forgetWindow(window)
@@ -64,4 +65,7 @@ func TestALinuxWindowHearsItsEventsOffTheFirstThread(test *testing.T) {
 			test.Error("a window opened off the first thread was resized, but never heard of it")
 		}
 	})
+	if skipped != "" {
+		test.Skip(skipped)
+	}
 }
