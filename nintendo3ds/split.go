@@ -1,6 +1,10 @@
 package nintendo3ds
 
-import "github.com/akrck02/go-renderer/internal/fitting"
+import (
+	"slices"
+
+	"github.com/akrck02/go-renderer/internal/fitting"
+)
 
 // The PICA200 reads indices of 16 bits at most, so a mesh with more vertices is drawn in pieces.
 const largestPieceVertices = 65535
@@ -14,7 +18,8 @@ type meshPiece struct {
 
 // splitForShortIndices cuts interleaved vertices and their triangles into pieces of at most
 // largestPieceVertices vertices each. A mesh with no indices is a list of triangles. A mesh that
-// needs no cutting gets its indices in reused's buffer (nil makes a new one).
+// needs no cutting, and whose indices name only its vertices, gets its indices in reused's buffer
+// (nil makes a new one).
 func splitForShortIndices(vertices []float32, indices []uint32, floatsPerVertex int, reused *[]uint16) []meshPiece {
 	vertexCount := len(vertices) / floatsPerVertex
 	if len(indices) == 0 && vertexCount <= largestPieceVertices {
@@ -27,7 +32,9 @@ func splitForShortIndices(vertices []float32, indices []uint32, floatsPerVertex 
 			indices[index] = uint32(index)
 		}
 	}
-	if vertexCount <= largestPieceVertices {
+	// A stray index (past the vertices) would be cut to 16 bits onto a vertex the mesh has: Split
+	// gives it a vertex of its own at the origin instead, as for a large mesh.
+	if vertexCount <= largestPieceVertices && slices.Max(indices) < uint32(vertexCount) {
 		return []meshPiece{{vertices: vertices, indices: shortIndices(reused, indices)}}
 	}
 	// The 3DS's draws do not know their material, so a split keeps the mesh's order of triangles,

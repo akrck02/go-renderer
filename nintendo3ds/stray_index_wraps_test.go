@@ -12,7 +12,6 @@ const strayIndex = 1<<16 + 1
 // has its indices cut to 16 bits instead, and a stray 65,537 becomes vertex 1: the triangle is
 // drawn to a corner of the mesh it never named. Its corner must not land on another vertex.
 func TestAStrayIndexIsNotCutToAVertexTheMeshHas(test *testing.T) {
-	test.Skip("hunter: splitForShortIndices cuts a small mesh's stray index to 16 bits, so 65,537 draws to vertex 1 (severity 2, pre-existing)")
 	const floatsPerVertex = 3
 	vertices := []float32{0, 0, 0, 1, 0, 0, 0, 0, 1}
 	pieces := splitForShortIndices(vertices, []uint32{0, 2, strayIndex}, floatsPerVertex, nil)
