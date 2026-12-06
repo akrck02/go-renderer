@@ -4,6 +4,7 @@ import (
 	"runtime/debug"
 	"time"
 
+	"github.com/akrck02/go-renderer/frameloop"
 	"github.com/akrck02/go-renderer/input"
 	"github.com/go-gl/glfw/v3.4/glfw"
 )
@@ -54,7 +55,7 @@ func waitForWork(window waiter, state *input.State, followUp, padPresent bool) (
 		sleepReleasingMemory(window)
 	}
 	hadInput := window.hadInput()
-	return hadInput, woken || hadInput
+	return frameloop.FollowedAtOnce(true, hadInput), woken || hadInput // waitForWork runs only on demand
 }
 
 // idleBeforeRelease is how long a window that draws on demand waits with nothing to do before
