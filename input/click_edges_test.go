@@ -93,7 +93,6 @@ func TestAPressBeforeAnyPositionIsMeasuredFromTheFirstOne(test *testing.T) {
 // tap until it moves past its touch slop (Android's ViewConfiguration: 8 dp, the layout pixels the
 // TouchPointer is given), so taps a phone would take are lost.
 func TestATapThatRollsLessThanAPhonesTouchSlopIsAClick(test *testing.T) {
-	test.Skip("hunter: TouchPointer uses ClickDistancePixels (4) for fingers; a tap that rolls 6 layout pixels, inside Android's 8 dp touch slop, is no click (severity 2, pre-existing in ef01f59)")
 	const androidTouchSlop = 8.0
 	state := NewState()
 	var pointer TouchPointer
