@@ -35,8 +35,9 @@ type run struct {
 }
 
 // strokeOutline is the area a stroke paints, as an outline to fill by the non-zero rule: a
-// quadrilateral along each straight piece, and a polygon for each cap and join. Each is turned the
-// same way round, so where they overlap they add up instead of cancelling out.
+// polygon along each straight piece, holding the join at its end, a polygon for each cap and each
+// round join. Each is turned the same way round, so where they overlap they add up instead of
+// cancelling out.
 func strokeOutline(steps []step, drawn pen) []step {
 	runs := runsOf(steps, curveTolerance/drawn.pixelsPerUnit)
 	if drawn.dashes != nil && patternLength(drawn.dashes)*drawn.pixelsPerUnit >= minimumDashPattern {
@@ -44,89 +45,107 @@ func strokeOutline(steps []step, drawn pen) []step {
 	}
 	var outline []step
 	for _, each := range runs {
-		for _, polygon := range drawn.stretch(each) {
-			outline = append(outline, polygonSteps(turnedClockwise(polygon))...)
-		}
+		outline = drawn.stretch(outline, each)
 	}
 	return outline
 }
 
-// stretch is the polygons of one run's stroke.
-func (drawn pen) stretch(outline run) [][]point {
-	points := outline.points
+// stretch adds the polygons of one run's stroke to an outline.
+func (drawn pen) stretch(outline []step, stretched run) []step {
+	points := stretched.points
 	if len(points) == 1 {
-		return drawn.dot(points[0])
+		return drawn.dot(outline, points[0])
 	}
-	var polygons [][]point
-	for index := 1; index < len(points); index++ {
-		polygons = append(polygons, drawn.piece(points[index-1], points[index]))
+	last := len(points) - 1
+	for index := 1; index < last; index++ {
+		outline = drawn.piece(outline, points[index-1], points[index], points[index+1], true)
 	}
-	for index := 1; index < len(points)-1; index++ {
-		polygons = append(polygons, drawn.corner(points[index-1], points[index], points[index+1])...)
+	if stretched.closed { // two points closed go there and back: joined at both ends, never capped
+		outline = drawn.piece(outline, points[last-1], points[last], points[0], true)
+		return drawn.piece(outline, points[last], points[0], points[1], true)
 	}
-	if outline.closed { // two points closed go there and back: joined at both ends, never capped
-		last := len(points) - 1
-		polygons = append(polygons, drawn.piece(points[last], points[0]))
-		polygons = append(polygons, drawn.corner(points[last-1], points[last], points[0])...)
-		return append(polygons, drawn.corner(points[last], points[0], points[1])...)
-	}
-	polygons = append(polygons, drawn.end(points[1], points[0])...)
-	return append(polygons, drawn.end(points[len(points)-2], points[len(points)-1])...)
+	outline = drawn.piece(outline, points[last-1], points[last], point{}, false)
+	outline = drawn.end(outline, points[1], points[0])
+	return drawn.end(outline, points[last-1], points[last])
 }
 
-// piece is the quadrilateral a straight piece paints: as wide as the stroke, along it.
-func (drawn pen) piece(from, to point) []point {
+// piece adds the polygon a straight piece paints, as wide as the stroke along it. When the run
+// turns at its end, the join on the outside of the turn is part of the same polygon, which halves
+// how many polygons a curve cut into many pieces paints; a round join is a polygon of its own.
+func (drawn pen) piece(outline []step, from, to, after point, turns bool) []step {
+	var corners [7]point // a piece's four, and at the most three for its join
 	side := scaled(normal(from, to), drawn.half)
-	return []point{add(from, side), add(to, side), subtract(to, side), subtract(from, side)}
-}
-
-// end is the cap at a run's end, coming from the point before it.
-func (drawn pen) end(before, at point) [][]point {
-	switch drawn.cap {
-	case roundCap:
-		return [][]point{circle(at, drawn.half)}
-	case squareCap:
-		ahead := scaled(direction(before, at), drawn.half)
-		return [][]point{drawn.piece(at, add(at, ahead))}
+	polygon := append(corners[:0], add(from, side), add(to, side))
+	if turns {
+		var round bool
+		polygon, round = drawn.corner(polygon, from, to, after)
+		if round {
+			outline = drawn.roundJoin(outline, to)
+		}
 	}
-	return nil
+	polygon = append(polygon, subtract(to, side), subtract(from, side))
+	return appendPolygon(outline, polygon)
 }
 
-// dot is what a run of one point paints: nothing, unless its caps give it a shape.
-func (drawn pen) dot(at point) [][]point {
-	switch drawn.cap {
-	case roundCap:
-		return [][]point{circle(at, drawn.half)}
-	case squareCap:
-		return [][]point{{{at.x - drawn.half, at.y - drawn.half}, {at.x + drawn.half, at.y - drawn.half},
-			{at.x + drawn.half, at.y + drawn.half}, {at.x - drawn.half, at.y + drawn.half}}}
-	}
-	return nil
-}
-
-// corner is the join where a run turns at a point, on the outer side of the turn: the inner side
-// is already painted by the two pieces.
-func (drawn pen) corner(before, at, after point) [][]point {
+// corner adds to a piece's polygon, between the two corners at its end, the join where the run
+// turns there: the outer corners of the next piece and, for a miter, its tip. A round join that a
+// bevel cannot stand for is left to roundJoin, and told so.
+func (drawn pen) corner(polygon []point, before, at, after point) ([]point, bool) {
 	into, out := direction(before, at), direction(at, after)
 	turn := into.x*out.y - into.y*out.x
 	if math.Abs(turn) < 1e-9 && into.x*out.x+into.y*out.y > 0 {
-		return nil // straight on: no corner
+		return polygon, false // straight on: no corner
 	}
 	if drawn.join == roundJoin && drawn.bevelMiss(into, out)*drawn.pixelsPerUnit >= roundJoinTolerance {
-		return [][]point{circle(at, drawn.half)}
+		return polygon, true
 	}
 	outer := -math.Copysign(1, turn) // the side of the turn's outside
 	first := add(at, scaled(normal(before, at), drawn.half*outer))
 	second := add(at, scaled(normal(at, after), drawn.half*outer))
-	bevel := []point{at, first, second}
-	if drawn.join != miterJoin || math.Abs(turn) < 1e-9 {
-		return [][]point{bevel}
-	}
 	tip, found := meeting(first, into, second, out)
-	if !found || distance(at, tip) > drawn.miterLimit*drawn.half {
-		return [][]point{bevel} // past the limit a miter is cut off, as SVG says
+	mitred := drawn.join == miterJoin && math.Abs(turn) >= 1e-9 && found &&
+		distance(at, tip) <= drawn.miterLimit*drawn.half // past the limit a miter is cut off, as SVG says
+	if outer < 0 { // the outside is past the piece's far corner: go round the join from the middle
+		polygon = append(polygon, at, second)
+		if mitred {
+			polygon = append(polygon, tip)
+		}
+		return polygon, false
 	}
-	return [][]point{{at, first, tip, second}}
+	if mitred {
+		polygon = append(polygon, tip)
+	}
+	return append(polygon, second, at), false
+}
+
+// roundJoin adds the circle a round join paints.
+func (drawn pen) roundJoin(outline []step, at point) []step {
+	var corners [roundSides]point
+	return appendPolygon(outline, appendCircle(corners[:0], at, drawn.half))
+}
+
+// end adds the cap at a run's end, coming from the point before it.
+func (drawn pen) end(outline []step, before, at point) []step {
+	switch drawn.cap {
+	case roundCap:
+		return drawn.roundJoin(outline, at)
+	case squareCap:
+		ahead := scaled(direction(before, at), drawn.half)
+		return drawn.piece(outline, at, add(at, ahead), point{}, false)
+	}
+	return outline
+}
+
+// dot adds what a run of one point paints: nothing, unless its caps give it a shape.
+func (drawn pen) dot(outline []step, at point) []step {
+	switch drawn.cap {
+	case roundCap:
+		return drawn.roundJoin(outline, at)
+	case squareCap:
+		return appendPolygon(outline, []point{{at.x - drawn.half, at.y - drawn.half}, {at.x + drawn.half, at.y - drawn.half},
+			{at.x + drawn.half, at.y + drawn.half}, {at.x - drawn.half, at.y + drawn.half}})
+	}
+	return outline
 }
 
 // bevelMiss is how far a bevel across a turn falls inside the round join's circle:

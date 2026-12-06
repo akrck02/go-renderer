@@ -72,9 +72,22 @@ func crossingsAt(edges []edge, y float64, crossings []crossing) []crossing {
 		if piece.to.y < piece.from.y {
 			direction = -1
 		}
-		crossings = append(crossings, crossing{piece.from.x + along*(piece.to.x-piece.from.x), direction})
+		crossings = insertCrossing(crossings, crossing{piece.from.x + along*(piece.to.x-piece.from.x), direction})
 	}
-	slices.SortFunc(crossings, func(one, other crossing) int { return cmp.Compare(one.x, other.x) })
+	return crossings
+}
+
+// insertCrossing adds a crossing to a row's, kept sorted along it. A row meets a few dozen edges
+// at the most, so moving the ones past it along is cheaper than sorting them all afterwards. One
+// that is not a number goes first, as cmp.Compare orders it, so the winding stays as it was.
+func insertCrossing(crossings []crossing, added crossing) []crossing {
+	crossings = append(crossings, added)
+	first := math.IsNaN(added.x)
+	index := len(crossings) - 1
+	for ; index > 0 && (first || crossings[index-1].x > added.x); index-- {
+		crossings[index] = crossings[index-1]
+	}
+	crossings[index] = added
 	return crossings
 }
 
