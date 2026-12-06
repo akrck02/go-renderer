@@ -15,9 +15,23 @@ import (
 // large enough that its centre is fully covered.
 const solidCornerRadius = 4
 
+// listPainter lays out a draw list (see draw2d) through the atlasPainter: its commands in layer
+// order, the snapshots its backdrops ask for and the lights it shines. Its slices are kept between
+// frames, so a frame like the last allocates nothing.
+type listPainter struct {
+	atlasPainter
+	snapshots snapshotList
+	lights    frameLights
+	order     []int  // the drawing's commands sorted by layer, reused every frame
+	runes     []rune // a text's characters, reused: converting every text every frame is garbage
+	// iconOf is an icon's character, or 0: the Painter's iconCharacter, which reports an unknown
+	// icon name once through Painter.Warn.
+	iconOf func(name string) rune
+}
+
 // paintDrawing lays out a draw list (see draw2d) as quads over everything painted so far, layer by
 // layer, cutting each command to its clip rectangle.
-func (painter *Painter) paintDrawing(list *draw2d.List, scale float32) {
+func (painter *listPainter) paintDrawing(list *draw2d.List, scale float32) {
 	if list.IsEmpty() {
 		return
 	}
@@ -35,7 +49,7 @@ func (painter *Painter) paintDrawing(list *draw2d.List, scale float32) {
 }
 
 // drawingOrder lists the commands by layer, keeping their order within a layer.
-func (painter *Painter) drawingOrder(list *draw2d.List) []int {
+func (painter *listPainter) drawingOrder(list *draw2d.List) []int {
 	commands := list.Commands
 	order := slices.Grow(painter.order[:0], len(commands))[:len(commands)]
 	sorted := true
@@ -56,7 +70,7 @@ func (painter *Painter) drawingOrder(list *draw2d.List) []int {
 	return order
 }
 
-func (painter *Painter) paintCommand(command *draw2d.Command, scale float32) {
+func (painter *listPainter) paintCommand(command *draw2d.Command, scale float32) {
 	switch command.Kind {
 	case draw2d.RectangleKind:
 		painter.paintRectangle(command, scale)
@@ -159,7 +173,7 @@ func (snapshots *snapshotList) ask(layer int, blur float32, at int) {
 
 // paintBackdrop lays out a backdrop like a filled rounded rectangle, whose quads read the blurred
 // snapshot instead of a colour.
-func (painter *Painter) paintBackdrop(command *draw2d.Command, scale float32) {
+func (painter *listPainter) paintBackdrop(command *draw2d.Command, scale float32) {
 	area := screenArea(command.Area, scale)
 	if area.width() <= 0 || area.height() <= 0 {
 		return
@@ -198,7 +212,7 @@ func (painter *Painter) preparePictures(overlay *scene.Overlay, scale float32) {
 }
 
 // drawingPictures adds the pictures a draw list shows to a list: its images and its texts' emoji.
-func (painter *Painter) drawingPictures(list *draw2d.List, scale float32, shown []*draw2d.Image) []*draw2d.Image {
+func (painter *listPainter) drawingPictures(list *draw2d.List, scale float32, shown []*draw2d.Image) []*draw2d.Image {
 	for index := range list.Commands {
 		command := &list.Commands[index]
 		switch {
@@ -213,7 +227,7 @@ func (painter *Painter) drawingPictures(list *draw2d.List, scale float32, shown 
 }
 
 // emojiPictures adds the pictures of a text's emoji, in a style's face and size, to a list.
-func (painter *Painter) emojiPictures(text string, style pillStyle, scale float32, shown []*draw2d.Image) []*draw2d.Image {
+func (painter *listPainter) emojiPictures(text string, style pillStyle, scale float32, shown []*draw2d.Image) []*draw2d.Image {
 	if isASCII(text) {
 		return shown // no emoji in it: most texts
 	}
@@ -232,7 +246,7 @@ func (painter *Painter) emojiPictures(text string, style pillStyle, scale float3
 
 // paintImage fills a rounded rectangle with a picture: the corners' coverage from the grey atlas
 // as for any fill, the colours from the picture atlas, cropped to cover the rectangle.
-func (painter *Painter) paintImage(command *draw2d.Command, scale float32) {
+func (painter *listPainter) paintImage(command *draw2d.Command, scale float32) {
 	area := screenArea(command.Area, scale)
 	if area.width() <= 0 || area.height() <= 0 {
 		return
@@ -297,7 +311,7 @@ func cornerPixels(radius float32, area rectangle, scale float32) int {
 	return max(0, min(pixels(radius, scale), area.width()/2, area.height()/2))
 }
 
-func (painter *Painter) paintRectangle(command *draw2d.Command, scale float32) {
+func (painter *listPainter) paintRectangle(command *draw2d.Command, scale float32) {
 	area := screenArea(command.Area, scale)
 	if area.width() <= 0 || area.height() <= 0 {
 		return
@@ -336,14 +350,14 @@ func (painter *atlasPainter) paintBorder(area rectangle, radius, width int, colo
 	}
 }
 
-func (painter *Painter) paintShadow(command *draw2d.Command, scale float32) {
+func (painter *listPainter) paintShadow(command *draw2d.Command, scale float32) {
 	area := screenArea(command.Area, scale)
 	blur := max(pixels(command.Blur, scale), 1)
 	radius := max(pixels(command.Radius, scale), 1)
 	painter.ninePatch(painter.atlas.shadow(radius, blur), area, radius+blur, colourOf(command.Fill), true)
 }
 
-func (painter *Painter) paintText(command *draw2d.Command, scale float32) {
+func (painter *listPainter) paintText(command *draw2d.Command, scale float32) {
 	size, stretch := textSize(command.Size, scale)
 	if size == 0 {
 		return
@@ -459,8 +473,8 @@ func (painter *atlasPainter) paintEmoji(emoji *emojiGlyph, pen, baseline int, co
 	painter.pictureQuads(first, area, [4]float32{float32(bounds.Min.X), float32(bounds.Min.Y), float32(bounds.Max.X), float32(bounds.Max.Y)})
 }
 
-func (painter *Painter) paintIcon(command *draw2d.Command, scale float32) {
-	character := painter.iconCharacter(command.Text)
+func (painter *listPainter) paintIcon(command *draw2d.Command, scale float32) {
+	character := painter.iconOf(command.Text)
 	if character == 0 {
 		return
 	}
@@ -590,7 +604,7 @@ func (measurer *Measurer) HasIcon(name string) bool {
 }
 
 // runesOf is a text's characters in a slice the painter keeps: valid until the next call.
-func (painter *Painter) runesOf(text string) []rune {
+func (painter *listPainter) runesOf(text string) []rune {
 	painter.runes = appendRunes(painter.runes[:0], text)
 	return painter.runes
 }

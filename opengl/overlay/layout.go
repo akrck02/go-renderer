@@ -76,20 +76,16 @@ type Frame struct {
 // Painter lays out overlays frame after frame, keeping the atlas and the fonts between frames.
 // It is used from one goroutine, the one that draws.
 type Painter struct {
-	atlasPainter
+	listPainter
 	warned map[string]bool
 	// Warn hears of a problem once (an unknown icon name, lights a GPU cannot draw); nil = the
 	// default slog logger, which the program sets with slog.SetDefault (on the Nintendo 3DS, a line
 	// on the console).
 	Warn func(message string)
 
-	snapshots    snapshotList
-	lights       frameLights
 	occupied     []rectangle
-	order        []int         // the drawing's commands sorted by layer, reused every frame
 	placedLabels []placedLabel // the labels on screen this frame, reused
 	shown        []*draw2d.Image
-	runes        []rune                          // a text's characters, reused: converting every text every frame is garbage
 	fittedTexts  []rune                          // the frame's pill and header texts, fitted, one after another, reused
 	headerRows   []measuredContent               // the header's lines, measured, reused
 	anchored     map[*scene.Node]bool            // the nodes PaintScene's labels follow, reused
@@ -104,9 +100,13 @@ func NewPainter(chosen Fonts) (*Painter, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Painter{atlasPainter: atlasPainter{atlas: NewAtlas(), pictures: NewPictures(), fonts: loaded},
-		warned:   map[string]bool{},
-		anchored: map[*scene.Node]bool{}, anchors: map[*scene.Node]graphics.Matrix{}}, nil
+	painter := &Painter{
+		listPainter: listPainter{atlasPainter: atlasPainter{atlas: NewAtlas(), pictures: NewPictures(), fonts: loaded}},
+		warned:      map[string]bool{},
+		anchored:    map[*scene.Node]bool{}, anchors: map[*scene.Node]graphics.Matrix{},
+	}
+	painter.iconOf = painter.iconCharacter
+	return painter, nil
 }
 
 // SetLargestTextureSide keeps the atlas and the pictures image within side pixels a side: the
