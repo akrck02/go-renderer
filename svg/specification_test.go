@@ -151,3 +151,55 @@ func TestASharpCornersSpikeFollowsTheMiterLimit(test *testing.T) {
 		test.Errorf("the corner covers %.1f pixels with a miter limit of 100 and %.1f with 4; want the spike to add", spiked, cut)
 	}
 }
+
+// Hunter q, round 66: an svg inside an svg (after 0ba6faa).
+
+// An svg inside another is a viewport of its own: its view box is fitted into its width and
+// height, and one of no size draws nothing, as the root's does since 0ba6faa. The inner svg is
+// read as a plain group instead, so its view box is left out: a square 160 units a side in an
+// inner svg 8 units wide, which should cover a quarter of a 16-unit icon, covers all of it, and an
+// inner svg with a view box of no width still draws.
+func TestAnSVGInsideAnSVGFitsItsViewBox(test *testing.T) {
+	test.Skip("hunter: a nested svg's viewBox, width and height are not read: viewBox 0 0 160 160 at 8 × 8 draws its 160-unit square over the whole 16-unit icon, and viewBox 0 0 0 16 still draws (severity 2, pre-existing)")
+	scaled := sixteenUnits(`<svg viewBox="0 0 160 160" width="8" height="8"><rect width="160" height="160"/></svg>`)
+	if area, _ := coveredArea(test, scaled, 16); math.Abs(area-64) > 1 {
+		test.Errorf("an inner svg 8 units a side covers %.1f pixels of 256; want 64", area)
+	}
+	empty := sixteenUnits(`<svg viewBox="0 0 0 16" width="16" height="16"><rect width="16" height="16"/></svg>`)
+	if area, _ := coveredArea(test, empty, 16); area != 0 {
+		test.Errorf("an inner svg with a view box of no width covers %.1f pixels", area)
+	}
+}
+
+// Percent lengths on a view box that is not square are shares of its width, its height, or its
+// diagonal over √2 for a radius or a stroke's width, as SVG says; a use of a shape with them,
+// placed in percent too, is drawn alike.
+func TestPercentLengthsOnAWideViewBoxAreSharesOfItsSides(test *testing.T) {
+	wide := func(body string) string {
+		return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">` + body + `</svg>`
+	}
+	diagonal := math.Hypot(200, 100) / math.Sqrt2
+	for _, shape := range []struct {
+		name, body string
+		want       float64
+	}{
+		{"a circle of r 20%", `<circle cx="100" cy="50" r="20%"/>`, math.Pi * 0.2 * diagonal * 0.2 * diagonal},
+		{"a used circle of r 10% at 50%", `<defs><circle id="dot" r="10%"/></defs><use href="#dot" x="50%" y="50%"/>`, math.Pi * 0.1 * diagonal * 0.1 * diagonal},
+		{"a line 5% wide", `<path d="M10 50 H190" stroke="#000" stroke-width="5%" fill="none"/>`, 180 * 0.05 * diagonal},
+	} {
+		if area, _ := coveredArea(test, wide(shape.body), 200); math.Abs(area-shape.want) > 0.01*shape.want {
+			test.Errorf("%s covers %.1f pixels; want %.1f", shape.name, area, shape.want)
+		}
+	}
+}
+
+// A stroke with round caps under scale(4, 1) is stretched with its shape, caps and all: a line 12
+// units long and 1 wide becomes 4 × (12 + π/4) square units.
+func TestARoundCappedStrokeIsStretchedWithItsShape(test *testing.T) {
+	const pixelsPerUnit = 10
+	body := `<path d="M2 2 V14" stroke="#000" stroke-width="1" stroke-linecap="round" fill="none" transform="scale(4,1)"/>`
+	area, _ := coveredArea(test, sixteenUnits(body), 16*pixelsPerUnit)
+	if got, want := area/(pixelsPerUnit*pixelsPerUnit), 4*(12+math.Pi/4); math.Abs(got-want) > 0.01*want {
+		test.Errorf("the stretched line covers %.2f square units; want %.2f", got, want)
+	}
+}
