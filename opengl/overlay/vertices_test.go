@@ -70,7 +70,29 @@ func TestLightVerticesCarryTheirCornerAndInnerRadius(test *testing.T) {
 		test.Errorf("last corner = %v, want the top-right one", got)
 	}
 	light.Pictured, light.Picture = true, [4]float32{5, 6, 7, 8}
-	if got := corner(AppendLightVertices(nil, []LightQuad{light}), 2)[8:10]; !slices.Equal(got, []float32{7, 8}) {
+	if got := corner(AppendLightVertices(nil, []LightQuad{light}), 2)[LightCornerPicture : LightCornerPicture+2]; !slices.Equal(got, []float32{7, 8}) {
 		test.Errorf("bottom-right picture = %v, want 7, 8", got)
+	}
+}
+
+// The Nintendo 3DS and gles read a light's corner by the LightCorner names, not by numbers of
+// their own, so each name must lead to its value.
+func TestEachLightCornerNameLeadsToItsValue(test *testing.T) {
+	light := LightQuad{Screen: [4]float32{10, 20, 30, 40}, Color: [4]float32{1, 0.5, 0.25, 1}, Inner: 0.5,
+		Pictured: true, Picture: [4]float32{5, 6, 7, 8}}
+	topLeft := corner(AppendLightVertices(nil, []LightQuad{light}), 0)
+	values := map[string][]float32{
+		"screen":  topLeft[LightCornerScreen : LightCornerScreen+2],
+		"disc":    topLeft[LightCornerDisc : LightCornerDisc+2],
+		"colour":  topLeft[LightCornerColor : LightCornerColor+4],
+		"picture": topLeft[LightCornerPicture : LightCornerPicture+2],
+		"inner":   topLeft[LightCornerInner : LightCornerInner+1],
+	}
+	want := map[string][]float32{"screen": {10, 20}, "disc": {-1, -1}, "colour": light.Color[:],
+		"picture": {5, 6}, "inner": {0.5}}
+	for name, value := range values {
+		if !slices.Equal(value, want[name]) {
+			test.Errorf("the corner's %s reads %v, want %v", name, value, want[name])
+		}
 	}
 }

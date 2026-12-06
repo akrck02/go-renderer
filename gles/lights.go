@@ -106,14 +106,15 @@ func (layer *lightLayer) addLights(lighting overlay.Lighting, width, height, pic
 // describeVertexLayout tells where each attribute is in the bound light vertices.
 func (layer *lightLayer) describeVertexLayout() {
 	functions := layer.functions
-	stride := overlay.FloatsPerVertex * 4
-	functions.DescribeVertexAttribute(0, 2, Float, false, stride, 0)
-	functions.DescribeVertexAttribute(1, 2, Float, false, stride, 2*4)
-	functions.DescribeVertexAttribute(2, 4, Float, false, stride, 4*4)
+	const bytesPerFloat = 4
+	stride := overlay.FloatsPerVertex * bytesPerFloat
+	functions.DescribeVertexAttribute(0, 2, Float, false, stride, overlay.LightCornerScreen*bytesPerFloat)
+	functions.DescribeVertexAttribute(1, 2, Float, false, stride, overlay.LightCornerDisc*bytesPerFloat)
+	functions.DescribeVertexAttribute(2, 4, Float, false, stride, overlay.LightCornerColor*bytesPerFloat)
 	functions.EnableVertexAttribute(lightPictureAttribute)
-	functions.DescribeVertexAttribute(lightPictureAttribute, 2, Float, false, stride, 8*4)
+	functions.DescribeVertexAttribute(lightPictureAttribute, 2, Float, false, stride, overlay.LightCornerPicture*bytesPerFloat)
 	functions.EnableVertexAttribute(lightInnerAttribute)
-	functions.DescribeVertexAttribute(lightInnerAttribute, 1, Float, false, stride, 10*4)
+	functions.DescribeVertexAttribute(lightInnerAttribute, 1, Float, false, stride, overlay.LightCornerInner*bytesPerFloat)
 }
 
 // prepare makes the picture of light for a screen of this size, when it changed: at half the

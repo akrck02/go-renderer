@@ -15,12 +15,24 @@ the OpenGL scene renderer uploads its atlas and draws its quads.
 
 | Function | |
 |---|---|
-| `func AppendLightVertices(vertices []float32, lights []LightQuad) []float32` | AppendLightVertices appends the corners of every light, CornersPerQuad of FloatsPerVertex each, in the layout the OpenGL light shaders read. |
+| `func AppendLightVertices(vertices []float32, lights []LightQuad) []float32` | AppendLightVertices appends the corners of every light, CornersPerQuad of FloatsPerVertex each, in the layout the OpenGL light shaders read, each value where its LightCorner name says. |
 | `func AppendQuadVertices(vertices []float32, quads []Quad) []float32` | AppendQuadVertices appends the corners of every quad, CornersPerQuad of FloatsPerVertex each, in the layout the OpenGL shaders read. |
 | `func DefaultFontFolders() []string` | DefaultFontFolders are where the system's fonts are looked for by default, for characters the program's fonts lack: Android's own, or the usual folders of the desktop's system. |
 | `func UseSystemEmoji(drawer SystemEmojiDrawer)` | UseSystemEmoji makes the overlay ask the platform to draw the emoji that no colour font file has, such as on an Android whose emoji font is drawn from outlines. |
 
 ### Constants and variables
+
+```go
+const (
+	LightCornerScreen  = 0  // screen position, 2 floats
+	LightCornerDisc    = 2  // place on the disc, 2 floats, -1 to 1 across the whole square
+	LightCornerColor   = 4  // colour, 4 floats
+	LightCornerPicture = 8  // picture position, 2 floats
+	LightCornerInner   = 10 // inner radius, 1 float
+)
+```
+
+Where each value of a light's corner starts, in floats from the corner's first.
 
 ```go
 const CornersPerQuad = 6

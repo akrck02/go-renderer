@@ -31,7 +31,7 @@ func TestALightAddedInsideAClipShinesOnlyInsideIt(test *testing.T) {
 		}
 	}
 	// the light's centre, 125 across and 40 above the clip's bottom, stays at the disc's middle
-	if left, right := vertices[2], vertices[2+2*FloatsPerVertex]; left != -0.25 || right != 0.25 {
+	if left, right := vertices[LightCornerDisc], vertices[LightCornerDisc+2*FloatsPerVertex]; left != -0.25 || right != 0.25 {
 		test.Errorf("the disc's coordinates across the clip are %v to %v, want -0.25 to 0.25: the disc is squeezed", left, right)
 	}
 }

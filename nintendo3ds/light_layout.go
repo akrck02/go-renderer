@@ -114,14 +114,6 @@ func writeLightVertices(vertices []float32, runs []quadRun, lights []overlay.Lig
 	return runs
 }
 
-// Where the overlay's light corner (overlay.FloatsPerVertex floats) keeps its screen position, its
-// place on the disc (from -1 to 1 across the whole square) and its place on its picture.
-const (
-	cornerScreen  = 0
-	cornerDisc    = 2
-	cornerPicture = 8
-)
-
 // clippedLight is the part of a light's square drawn on screen, where that part lies on its disc
 // (from -1 to 1 across the whole square) and on its picture: all of it, or what is within its
 // clip when it has one. The overlay works it out for opengl and gles (AppendLightVertices); its
@@ -129,7 +121,8 @@ const (
 func clippedLight(light *overlay.LightQuad) (screen, disc, picture [4]float32) {
 	var corners [overlay.CornersPerQuad * overlay.FloatsPerVertex]float32
 	written := overlay.AppendLightVertices(corners[:0], []overlay.LightQuad{*light})
-	return cornersSpan(written, cornerScreen), cornersSpan(written, cornerDisc), cornersSpan(written, cornerPicture)
+	return cornersSpan(written, overlay.LightCornerScreen), cornersSpan(written, overlay.LightCornerDisc),
+		cornersSpan(written, overlay.LightCornerPicture)
 }
 
 // cornersSpan is the rectangle (left, top, right, bottom) the corners' pair of floats at offset

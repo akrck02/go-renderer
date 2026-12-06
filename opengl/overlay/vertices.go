@@ -1,6 +1,10 @@
 package overlay
 
-import "github.com/akrck02/go-renderer/internal/shading"
+import (
+	"slices"
+
+	"github.com/akrck02/go-renderer/internal/shading"
+)
 
 // CornersPerQuad is the corners a rectangle is drawn with: two triangles, as OpenGL ES 2 cannot
 // draw instances.
@@ -10,6 +14,17 @@ const CornersPerQuad = 6
 // position 2, colour 4, picture position 2, backdrop 1. A light's: screen position 2, corner 2
 // (-1 or 1 on each axis), colour 4, picture position 2, inner radius 1.
 const FloatsPerVertex = 11
+
+// Where each value of a light's corner starts, in floats from the corner's first. Backends that
+// read the corners (gles' attributes, the Nintendo 3DS) read them by these names, so a change of
+// layout follows them or does not build.
+const (
+	LightCornerScreen  = 0  // screen position, 2 floats
+	LightCornerDisc    = 2  // place on the disc, 2 floats, -1 to 1 across the whole square
+	LightCornerColor   = 4  // colour, 4 floats
+	LightCornerPicture = 8  // picture position, 2 floats
+	LightCornerInner   = 10 // inner radius, 1 float
+)
 
 // triangleCorners are a rectangle's two triangles: for each corner, which edges it is on (0 left
 // or top, 2 right or bottom), into a quad's left, top, right, bottom.
@@ -42,10 +57,11 @@ func AppendQuadVertices(vertices []float32, quads []Quad) []float32 {
 }
 
 // AppendLightVertices appends the corners of every light, CornersPerQuad of FloatsPerVertex each,
-// in the layout the OpenGL light shaders read.
+// in the layout the OpenGL light shaders read, each value where its LightCorner name says.
 // A clipped light is drawn as the part of its square within its clip (an empty square when none
 // is), its disc and picture cut with it, so each light still takes CornersPerQuad corners.
 func AppendLightVertices(vertices []float32, lights []LightQuad) []float32 {
+	vertices = slices.Grow(vertices, len(lights)*CornersPerQuad*FloatsPerVertex)
 	for _, light := range lights {
 		picture := [4]float32{-1, -1, -1, -1}
 		if light.Pictured {
@@ -57,8 +73,14 @@ func AppendLightVertices(vertices []float32, lights []LightQuad) []float32 {
 		}
 		for _, corner := range triangleCorners {
 			x, y := corner[0], corner[1]
-			vertices = append(vertices, screen[x], screen[y+1], disc[x], disc[y+1],
-				light.Color[0], light.Color[1], light.Color[2], light.Color[3], picture[x], picture[y+1], light.Inner)
+			start := len(vertices)
+			vertices = vertices[:start+FloatsPerVertex]
+			values := (*[FloatsPerVertex]float32)(vertices[start:]) // an offset past it does not build
+			values[LightCornerScreen], values[LightCornerScreen+1] = screen[x], screen[y+1]
+			values[LightCornerDisc], values[LightCornerDisc+1] = disc[x], disc[y+1]
+			copy(values[LightCornerColor:LightCornerColor+4], light.Color[:])
+			values[LightCornerPicture], values[LightCornerPicture+1] = picture[x], picture[y+1]
+			values[LightCornerInner] = light.Inner
 		}
 	}
 	return vertices
