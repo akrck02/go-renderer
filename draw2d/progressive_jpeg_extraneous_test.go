@@ -11,7 +11,6 @@ import (
 // JPEG with any of them before its frame keeps its coefficients as any other, so DecodingBytes
 // must count them; a file that slips one in is charged a third of what it takes.
 func TestAProgressiveJPEGWithStrayBytesBeforeItsFrameIsCountedWhole(test *testing.T) {
-	test.Skip("hunter: jpegFrame stops at bytes image/jpeg skips (a non-marker byte, \"\\xff\\x00\", a restart marker), so a progressive JPEG with one before its frame is charged no coefficients (severity 2, pre-existing)")
 	const frameStart = 2 + 2 + 2 + 1 + 64 // the frame follows the start of image and the quantization table
 	whole := progressiveGreyJPEG(progressiveGreySide)
 	want := progressiveCoefficientBytes(whole)
