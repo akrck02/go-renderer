@@ -202,8 +202,9 @@ type State struct {
 	// Now tells the time, for double clicks; nil = time.Now. Tests set it to a fake clock.
 	Now func() time.Time
 	// frameWanted is the earliest time a frame was asked for (RequestFrame); zero = none.
-	frameWanted time.Time
-	touches     []Touch // the fingers on the screen now (touch.go)
+	frameWanted      time.Time
+	touches          []Touch // the fingers on the screen now (touch.go)
+	unclaimedTouches []Touch // the touches Unclaimed last gave its copy, kept to be filled again
 	// fingersDown counts every finger put down: Android and the browsers give a new finger the
 	// lowest number free, so a finger lifted and put down again keeps its number, and only the
 	// count tells it from the one before (touch.go)
@@ -593,15 +594,19 @@ func (state *State) MouseClaimed() bool { return state.mouseClaimed }
 func (state *State) KeyboardClaimed() bool { return state.keyboardClaimed }
 
 // Unclaimed returns a copy of the state without what an interface claimed: no buttons, pointer
-// movement or scroll when it has the mouse, no keys or characters when it has the keyboard. The
-// viewer gives this copy to its cameras and shortcuts.
+// movement, scroll or fingers when it has the mouse (a pinch over a panel does not also zoom the
+// camera), no keys or characters when it has the keyboard. The viewer gives this copy to its
+// cameras and shortcuts. Its touches are its own, valid until the next Unclaimed.
 func (state *State) Unclaimed() State {
 	copied := *state
 	copied.characters = nil
-	copied.touches = append([]Touch(nil), state.touches...) // the copy may be changed apart
+	// the copy may be changed apart; its slice is kept, so a step with fingers down allocates nothing
+	state.unclaimedTouches = append(state.unclaimedTouches[:0], state.touches...)
+	copied.touches = state.unclaimedTouches
 	if state.mouseClaimed {
 		copied.buttonsHeld, copied.buttonsNow = [mouseButtonCount]bool{}, [mouseButtonCount]stepEvents{}
 		copied.CursorDeltaX, copied.CursorDeltaY, copied.ScrollDelta, copied.ScrollDeltaX = 0, 0, 0, 0
+		copied.touches = copied.touches[:0]
 	}
 	if state.keyboardClaimed {
 		copied.keysHeld, copied.keysNow = [keyCount]bool{}, [keyCount]stepEvents{}

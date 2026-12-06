@@ -211,8 +211,10 @@ button go, and every finger on the screen is in `State.Touches`. `input.TwoFinge
 fingers, from one step to the next, into a `Gesture`: how much they spread apart, how much they
 turned and how far their middle moved. `Orbit.Gesture` follows it as a map does: the ground between
 the fingers stays between them while they pinch, twist and move; `Walk.Steer` walks as an on-screen stick says and `Walk.Turn` looks
-around by a finger's movement. The interface's copy (`Unclaimed`) keeps the touches, so a program
-can tell which finger is on its own control. A camera with an `OrthographicHeight` is
+around by a finger's movement. The cameras' copy (`Unclaimed`) keeps the touches, so a program
+can tell which finger is on its own control, unless the interface claimed the mouse: then it has
+none, and a pinch over a panel does not also zoom the camera. Two fingers let the pointer go, so
+an interface that wants a pinch over it claims the mouse by where `State.Touches` are. A camera with an `OrthographicHeight` is
 drawn without perspective: it shows that many scene units from the bottom to the top of the
 window, and shadows and levels of detail follow that size instead of the distance to the camera.
 The `viewer` package puts it all together: cameras, sun, fog, shadows, vertical exaggeration,

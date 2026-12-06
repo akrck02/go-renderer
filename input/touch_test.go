@@ -127,3 +127,32 @@ func TestTheBackIsAnsweredOnceOrLeftUnanswered(test *testing.T) {
 		test.Fatal("a back is answered in its own step only")
 	}
 }
+
+// A pinch over a panel is the panel's: when the interface claims the mouse, the copy the viewer
+// gives its cameras has no fingers, so the camera does not zoom under the panel too.
+func TestFingersOverAClaimingInterfaceAreNotTheCamerasToo(test *testing.T) {
+	state := NewState()
+	state.Feed().SetTouch(1, 10, 10)
+	state.Feed().SetTouch(2, 50, 10)
+	if free := state.Unclaimed(); len(free.Touches()) != 2 {
+		test.Fatalf("with nothing claimed the copy has %d fingers, want 2", len(free.Touches()))
+	}
+	state.ClaimMouse()
+	if free := state.Unclaimed(); len(free.Touches()) != 0 {
+		test.Errorf("over an interface that claimed the mouse the copy has %d fingers, want none", len(free.Touches()))
+	}
+	if len(state.Touches()) != 2 {
+		test.Error("the interface lost its own fingers")
+	}
+}
+
+// Giving the cameras their copy at every step of a gesture allocates nothing.
+func TestTheUnclaimedCopyOfFingersAllocatesNothing(test *testing.T) {
+	state := NewState()
+	state.Feed().SetTouch(1, 10, 10)
+	state.Feed().SetTouch(2, 50, 10)
+	state.Unclaimed()
+	if allocations := testing.AllocsPerRun(20, func() { _ = state.Unclaimed() }); allocations != 0 {
+		test.Errorf("a copy with two fingers allocated %v times", allocations)
+	}
+}
