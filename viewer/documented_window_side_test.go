@@ -11,7 +11,6 @@ import (
 // table names as the largest (-width W, -height H: "from 1 to N") must be one the flags take, so
 // a user who asks for the documented largest window is not refused as too large.
 func TestTheGuidesLargestWindowSideIsOneTheFlagsTake(test *testing.T) {
-	test.Skip("hunter: the viewer guide still says -width and -height go from 1 to 2,147,483,647, but the flags refuse anything above 16384 as viewer.too-large, a code the guide's list of codes leaves out too; 10b06e6 updated the reference and troubleshooting chapters only (severity 1, regression 10b06e6)")
 	guide, err := os.ReadFile("../docs/4-guides/2-viewer.md")
 	if err != nil {
 		test.Fatal(err)
