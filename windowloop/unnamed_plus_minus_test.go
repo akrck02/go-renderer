@@ -12,7 +12,6 @@ import (
 // Then nothing is known of the layout, and the = and - keys, read by their place before
 // b069bdc, are not read at all: a camera no longer zooms from the main keys.
 func TestTheUSPlusAndMinusKeysStillZoomWhenGLFWCannotNameThem(test *testing.T) {
-	test.Skip("hunter: with no key name from GLFW, the US = and - keys are no key at all, so the keyboard no longer zooms (severity 1, regression b069bdc)")
 	unnamed := "" // what glfw.GetKeyName returns when it cannot name a key
 	cases := []struct {
 		key  glfw.Key

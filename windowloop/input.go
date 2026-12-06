@@ -37,14 +37,23 @@ var keysFromGLFW = map[glfw.Key]input.Key{
 // keysByCharacter are keys known by the character they write on the keyboard's own layout, not by
 // where they sit: GLFW names keys after the US layout, where + is on the = key, but on a Spanish
 // keyboard + has a key of its own, where the US layout has ], and - sits where it has /. The US
-// = and - places are known only so (keysFromGLFW leaves them out): the Spanish ¡, the Swiss ',
-// the German ß or a dead accent there is neither KeyPlus nor KeyMinus, as on Android.
+// = and - places are known so (keysFromGLFW leaves them out): the Spanish ¡, the Swiss ', the
+// German ß or a dead accent there is neither KeyPlus nor KeyMinus, as on Android.
 var keysByCharacter = map[string]input.Key{"+": input.KeyPlus, "=": input.KeyPlus, "-": input.KeyMinus}
 
+// keysByUnnamedPlace are the US = and - places, read by where they sit only when GLFW cannot name
+// what they write (X11 without its keyboard extension, a Wayland layout it fails to read): with
+// nothing known of the layout, the US one is the likeliest.
+var keysByUnnamedPlace = map[glfw.Key]input.Key{glfw.KeyEqual: input.KeyPlus, glfw.KeyMinus: input.KeyMinus}
+
 // keyOf is the input key a GLFW key stands for: by the character it writes on the keyboard's layout
-// (name, as glfw.GetKeyName gives it) when that is one of keysByCharacter, or else by its place.
+// (name, as glfw.GetKeyName gives it, "" when it cannot tell) when that is one of keysByCharacter,
+// or else by its place.
 func keyOf(key glfw.Key, name string) (input.Key, bool) {
 	if mapped, found := keysByCharacter[name]; found {
+		return mapped, true
+	}
+	if mapped, found := keysByUnnamedPlace[key]; found && name == "" {
 		return mapped, true
 	}
 	mapped, known := keysFromGLFW[key]
