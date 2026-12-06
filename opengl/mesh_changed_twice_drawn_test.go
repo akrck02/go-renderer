@@ -56,7 +56,10 @@ func firstTexel(texture uint32) float32 {
 }
 
 // A water level variation changed while two windows draw it is uploaded again in both: the first
-// renderer clears Dirty, and the second tells the change by its texture's version.
+// renderer takes Dirty with ClearDirty, and the second tells the change by its texture's version.
+// Each window must hold the new grid, not only the same as the other: a renderer that set Dirty
+// to false without counting it (scene's change-mark contract) would leave the second window with
+// the old one.
 func TestALevelVariationChangedWhileTwoWindowsDrawItIsUploadedInBoth(test *testing.T) {
 	openTestContext(test, lightTestSide, lightTestSide)
 	firstWindow := glfw.GetCurrentContext()
@@ -75,7 +78,8 @@ func TestALevelVariationChangedWhileTwoWindowsDrawItIsUploadedInBoth(test *testi
 		renderer.Draw(world, lens, lightTestSide, lightTestSide, 0)
 		renderers = append(renderers, renderer)
 	}
-	variation.InPhase[0], variation.Dirty = 1, true
+	const changedInPhase = 1
+	variation.InPhase[0], variation.Dirty = changedInPhase, true
 	texels := make([]float32, len(windows))
 	for index, window := range windows {
 		window.MakeContextCurrent()
@@ -84,7 +88,9 @@ func TestALevelVariationChangedWhileTwoWindowsDrawItIsUploadedInBoth(test *testi
 		texels[index] = firstTexel(texture)
 	}
 	firstWindow.MakeContextCurrent()
-	if texels[0] != texels[1] {
-		test.Errorf("the windows hold %v after the change; want the same in both", texels)
+	for index, texel := range texels {
+		if texel != changedInPhase {
+			test.Errorf("window %d holds %v after the change; want %v", index, texel, float32(changedInPhase))
+		}
 	}
 }
