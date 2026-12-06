@@ -257,6 +257,32 @@ forest of a hundred thousand trees costs a few draw calls. Every frame goes thro
    a free 2D drawing (`Overlay.Drawing`, a `draw2d.List`), in screen space from two atlases, one of
    glyphs and shapes and one of pictures (see [the overlay](3-overlay.md)).
 
+### What each renderer draws of a material
+
+A material asks something of the renderer with each of its fields. A field a renderer forgets is
+drawn as if it were not set, and nothing says so, so the asks are written down once, in
+`sceneplan.MaterialNeeds`. Some are worked out by the planner for every renderer (its function is
+named below), and a renderer honours them by calling it; the others each renderer reads itself.
+This table says which renderer honours which, and a test
+(`internal/sceneplan/material_needs_test.go`) checks it against their code: a renderer that starts
+or stops honouring a field changes this table too.
+
+| Field | What it asks | Worked out by | opengl | gles | metal | nintendo3ds |
+|---|---|---|---|---|---|---|
+| `Name` | nothing: it names the material for people and files | — | — | — | — | — |
+| `Kind` | a shading model: lit, unlit, water, a waterfall or a glow | each renderer | yes | yes | yes | yes |
+| `BaseColor` | a colour multiplied with the vertex colours | `sceneplan.BaseColorOf` | yes | yes | yes | yes |
+| `DoubleSided` | both faces drawn; when false, the back is left out | each renderer | no | no | no | no |
+| `Transparent` | blending over what is behind, drawn after what is opaque | `sceneplan.BlendingOf` | yes | yes | yes | yes |
+| `AlphaCutoff` | nothing drawn where the opacity is under it | each renderer | yes | yes | no | yes |
+| `Additive` | its light added to what is behind | `sceneplan.BlendingOf` | yes | yes | yes | yes |
+| `Sway` | the mesh bent by the wind | each renderer | yes | no | yes | no |
+| `DepthBias` | the surface pulled towards the camera, over the ground's far versions | each renderer | yes | no | yes | no |
+| `Foliage` | the environment's foliage tint | each renderer | yes | no | yes | no |
+| `Texture` | a picture laid over the surface | `sceneplan.IsTextured` | yes | yes | yes | yes |
+| `TextureScale` | the texture repeated so many times for each unit of UV | `sceneplan.TexturePlacement` | yes | yes | yes | yes |
+| `TextureOffset` | the texture moved along u and v | `sceneplan.TexturePlacement` | yes | yes | yes | yes |
+
 ## Input, cameras and the viewer
 
 The window backend feeds `input` with a snapshot of the keyboard and the mouse: what is held, and
