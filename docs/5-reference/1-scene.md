@@ -299,7 +299,8 @@ type Mesh struct {
 	Details   []DetailLevel // simpler versions for when the mesh looks small, from finer to coarser
 	Ground    bool          // walkable wherever it is shown (GroundHeight); a node alone can be too (Node.Ground)
 	Dirty     bool          // geometry changed: backends upload it again (ClearDirty)
-	GPU       any           // backend handle
+	GPU       any           // backend handles, for this mesh alone: a copy starts without them (ClearDirty)
+
 	// Has unexported fields.
 }
 ```

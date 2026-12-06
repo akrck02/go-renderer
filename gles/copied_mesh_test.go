@@ -13,7 +13,6 @@ import (
 // variant that hold the original's shape and uploads nothing, so the variant is drawn as the
 // original. A mesh the renderer has never drawn is uploaded, whatever it was copied from.
 func TestAVariantCopiedFromADrawnMeshIsUploadedWithItsOwnShape(test *testing.T) {
-	test.Skip("hunter: a copied Mesh keeps the original's GPU handles and version, so its own shape is never uploaded (round 200)")
 	fake := newRecorder()
 	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
 	if err != nil {

@@ -194,7 +194,10 @@ counts its mark the same way (`LevelVariation.ClearDirty`). Each renderer's GPU 
 version they were filled at, so the second window uploads again what the first cleared the mark
 of. gles and opengl keep it through `internal/handles`, the 3DS in its own records; Metal still
 sets `Dirty` to false by hand, which is right for one renderer but would hide a change from a
-second.
+second. A mesh copied by value (`variant := *mesh`, given a shape of its own) carries the
+original's handles in `Mesh.GPU`; `ClearDirty`, which a backend calls before it reads them, drops
+them from the copy, so the variant is uploaded with its own shape. Metal, which does not call it,
+would still draw such a copy with the original's buffers.
 `GroundHeight(x, z)` answers the height of the walkable meshes through a grid index. Its cells are
 about as wide as a typical triangle, and only the cells that hold ground are kept, as a sorted
 list: ground far apart (an island and a rock far out at sea) costs no cells in between, and no

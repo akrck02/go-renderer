@@ -12,7 +12,8 @@ import (
 //
 //   - Mesh.Dirty: the geometry changed. A renderer uploads the mesh again, then calls
 //     Mesh.ClearDirty, never Dirty = false; other renderers compare Mesh.Version with the one
-//     they kept.
+//     they kept. A renderer calls ClearDirty before it reads Mesh.GPU, so a mesh copied by value
+//     does not draw with the original's handles.
 //   - Instances.Dirty (instances added or removed) and Instances.Changed (some moved): a renderer
 //     calls Instances.TakeChanges and prepares what Instances.ChangedSince names since the
 //     version it kept.
@@ -28,12 +29,27 @@ import (
 // ClearDirty takes the mesh's Dirty mark and counts it in Version. A backend calls it, instead
 // of setting Dirty to false, once it has uploaded the mesh again: the planners of other renderers
 // still see that the mesh changed.
+//
+// A backend calls it before it reads GPU, too: a mesh copied by value (variant := *mesh, with a
+// shape of its own) carries the original's handles, which hold the original's shape, and
+// ClearDirty drops them, so the copy is uploaded as a mesh never drawn.
 func (mesh *Mesh) ClearDirty() {
+	mesh.dropCopiedHandles()
 	if !mesh.Dirty {
 		return
 	}
 	mesh.Dirty = false
 	mesh.version++
+}
+
+// dropCopiedHandles forgets GPU when its handles were made for another mesh, the one this mesh
+// was copied from: a mesh knows its own address, and a copy's differs from the one it carries.
+func (mesh *Mesh) dropCopiedHandles() {
+	if mesh.owner == mesh {
+		return
+	}
+	mesh.GPU = nil
+	mesh.owner = mesh
 }
 
 // Version counts the Dirty marks cleared with ClearDirty. A mesh changed since a renderer last
