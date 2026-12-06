@@ -192,7 +192,7 @@ type Path struct {
 
 | Function or method | |
 |---|---|
-| `func (path *Path) Bounds() Rectangle` | Bounds is the smallest rectangle, in the path's units, that holds every point of it. |
+| `func (path *Path) Bounds() Rectangle` | Bounds is the smallest rectangle, in the path's units, that holds every point of its line. |
 | `func (path *Path) Circle(centreX, centreY, radius float32)` | Circle adds a circle about a centre, as a run of its own. |
 | `func (path *Path) Close()` | Close draws a straight piece back to where the run began. |
 | `func (path *Path) CurveTo(firstX, firstY, secondX, secondY, x, y float32)` | CurveTo draws a cubic Bézier curve from the last point to (x, y), pulled towards two control points, as SVG's C does. |

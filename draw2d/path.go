@@ -121,11 +121,15 @@ func (path *Path) RoundedRectangle(x, y, width, height, radius float32) {
 	path.CurveTo(x, y+handle, x+handle, y, x+radius, y)
 }
 
-// Bounds is the smallest rectangle, in the path's units, that holds every point of it.
+// Bounds is the smallest rectangle, in the path's units, that holds every point of its line. A
+// run of a single point (a MoveTo with nothing drawn from it) draws nothing, and is left out.
 func (path *Path) Bounds() Rectangle {
 	first := true
 	var left, top, right, bottom float32
 	for _, run := range path.runs {
+		if !drawsLine(run) {
+			continue
+		}
 		for _, point := range run {
 			if first {
 				left, top, right, bottom, first = point.X, point.Y, point.X, point.Y, false
@@ -138,13 +142,28 @@ func (path *Path) Bounds() Rectangle {
 	return Rectangle{X: left, Y: top, Width: right - left, Height: bottom - top}
 }
 
+// drawsLine tells whether a run draws a line: it has two points or more. A run of a single point
+// is a move with nothing drawn from it, which SVG and a canvas draw nothing for; a piece from a
+// point to the same point is a dot, as theirs is with round ends.
+func drawsLine(run []Point) bool { return len(run) >= 2 }
+
+// drawsAnything tells whether any run of the path draws a line.
+func (path *Path) drawsAnything() bool {
+	for _, run := range path.runs {
+		if drawsLine(run) {
+			return true
+		}
+	}
+	return false
+}
+
 // Stroke draws a path's line, width layout pixels wide, in a colour: the path's point (0, 0) goes
 // at (x, y) of the screen and each of its units is scale layout pixels. The whole path is drawn,
 // on screen or not, into a picture no longer than maximumStrokePictureSide: zoomed in so far that
 // it would be longer, the line is drawn at a lower density and looks soft, and at least a picture
 // pixel wide, so it may look wider than asked.
 func (list *List) Stroke(path *Path, x, y, scale, width float32, color Color) {
-	if path == nil || len(path.runs) == 0 || width <= 0 || scale <= 0 || !color.IsVisible() {
+	if path == nil || !path.drawsAnything() || width <= 0 || scale <= 0 || !color.IsVisible() {
 		return
 	}
 	bounds := path.Bounds()
@@ -171,6 +190,9 @@ func (path *Path) strokePicture(bounds Rectangle, size strokeSize) *Image {
 	}
 	half := max(size.width*density/2, thinnestHalfLine)
 	for _, run := range path.runs {
+		if !drawsLine(run) {
+			continue
+		}
 		for index := range run {
 			from := place(run[max(index-1, 0)])
 			strokePiece(picture.Pixels, from, place(run[index]), half)

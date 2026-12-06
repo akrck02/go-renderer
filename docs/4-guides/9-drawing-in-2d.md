@@ -181,6 +181,8 @@ fmt.Println(tower.Bounds()) // {0 0 4 10}
 `Stroke(path, x, y, scale, width, colour)` puts the path's point (0, 0) at (x, y) of the screen,
 and makes each of its units `scale` layout pixels. `width` is the line's thickness in layout
 pixels, whatever the scale. `CurveTo` is SVG's `C`: a cubic Bézier curve with two control points.
+A `MoveTo` with nothing drawn from it (another move, a `Circle` or a `RoundedRectangle` follows)
+draws nothing and is left out of `Bounds`, as in SVG and a canvas.
 
 ### Why a stroke is a cached picture
 
