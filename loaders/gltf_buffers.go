@@ -13,7 +13,12 @@ import (
 // dataURIBase64Start is where a data URI's base64 bytes begin, after its media type.
 const dataURIBase64Start = ";base64,"
 
-func isDataURI(uri string) bool { return strings.HasPrefix(uri, "data:") }
+// dataScheme is a data URI's scheme; schemes are case-insensitive (RFC 3986, 3.1), so "DATA:" is one too.
+const dataScheme = "data:"
+
+func isDataURI(uri string) bool {
+	return len(uri) >= len(dataScheme) && strings.EqualFold(uri[:len(dataScheme)], dataScheme)
+}
 
 // uriContent is what a buffer's or a picture's URI holds: the bytes of a base64 data URI, or of
 // the file it names beside the document. A file's URI is percent-encoded, as glTF's URIs are: a

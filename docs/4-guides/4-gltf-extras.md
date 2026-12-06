@@ -14,7 +14,7 @@ can use them.
 <tr><td colspan="2" align="center">The sample island is built in Go, but it uses the same settings a file gives here: <code>sky.clouds</code>, <code>sky.stars</code>, the <code>moon</code>, a constellation, a <code>label</code> with an <code>icon</code> and a <code>badge</code>.</td></tr>
 </table>
 
-* scene `extras.environment`: `sunDirection`, `sunColor`, `skyZenith`, `skyHorizon`, `groundAmbient`, `ambient`, `fog {color, near, far}`, `water {level, deep, shallow, size, waveLength, floorDepth, colorDepth, shoreFade, variation}` (the sea fades into the shore over `shoreFade` of depth, with a line of foam; water meshes such as rivers keep their own colour and do not follow the variation), `verticalScale`, `wind {direction, strength}`, `sky`:
+* scene `extras.environment`: `sunDirection`, `sunColor`, `skyZenith`, `skyHorizon`, `groundAmbient`, `ambient` (each light value the file gives is drawn as it is, 0 as none; one it leaves out keeps the default), `fog {color, near, far}`, `water {level, deep, shallow, size, waveLength, floorDepth, colorDepth, shoreFade, variation}` (the sea fades into the shore over `shoreFade` of depth, with a line of foam; water meshes such as rivers keep their own colour and do not follow the variation), `verticalScale`, `wind {direction, strength}`, `sky`:
   * `nightZenith`, `nightHorizon`, `nightAmbient`, `twilightColor`, `celestialPole`: vectors
   * `stars {density, brightness, twinkle, daytimeVisibility}`
   * `moon {direction, size (degrees), color, phase (0 new, 0.5 full), light}` or `false`
@@ -42,7 +42,7 @@ breaks its rules instead of drawing something half broken:
   then every node must be reached from them, so a loop with no root is refused.
 * **Numbers that name something** (a node, a buffer, a buffer view, an accessor) must name one that
   exists. A material, mesh or detail mesh that names none is left out instead.
-* **Buffers and pictures** are in the .glb, in a base64 data URI, or in a file beside the document
+* **Buffers and pictures** are in the .glb, in a base64 data URI (`data:`, in any case), or in a file beside the document
   named by a percent-encoded URI (`my%20plan.bin` for `my plan.bin`). `ReadScene` has no folder, so
   it reads only the first two. Which files a scene may name follows who chose it. A file the
   program opened with `LoadScene` was chosen, so its names are read wherever they lead: exporters

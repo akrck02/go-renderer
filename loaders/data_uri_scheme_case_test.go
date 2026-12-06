@@ -12,7 +12,6 @@ import (
 // the picture, the buffer and the sky image are all in the scene, and LoadScene looks for a file
 // called "DATA:image/png;base64,…". Every case of the scheme reads what the URI carries.
 func TestADataURIIsReadWhateverTheCaseOfItsScheme(test *testing.T) {
-	test.Skip("hunter: a DATA: or Data: URI is taken for a file's name (round 220)")
 	encoded := base64.StdEncoding.EncodeToString(twoPixelPNG(test))
 	for _, scheme := range []string{"data:", "Data:", "DATA:"} {
 		for what, content := range namedFileDocuments(test, scheme+"image/png;base64,"+encoded) {
