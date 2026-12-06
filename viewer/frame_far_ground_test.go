@@ -20,7 +20,6 @@ const farCorner = 3e38
 // infinity, and the cameras are aimed at it for good, as a target that is not a number was. A
 // rectangle with finite corners must leave the cameras somewhere finite.
 func TestFramingFarFiniteGroundKeepsTheCamerasFinite(test *testing.T) {
-	test.Skip("hunter: FrameGround of finite corners near float32's largest aims the cameras at an infinite middle, for good (severity 1, pre-existing)")
 	session := newViewer(sample.Island())
 	framed := false
 	session.edit = func(_ *scene.Scene, _ *input.State, _ float64, view View) {

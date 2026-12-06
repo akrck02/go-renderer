@@ -81,8 +81,10 @@ func (session *viewer) applyFraming(app *window.Application) {
 	if !framesGround(framing) {
 		return
 	}
-	width, depth := float64(framing[2]-framing[0]), float64(framing[3]-framing[1])
-	centerX, centerZ := (framing[0]+framing[2])/2, (framing[1]+framing[3])/2
+	width, depth := float64(framing[2])-float64(framing[0]), float64(framing[3])-float64(framing[1])
+	// the middle in float64: two finite corners near float32's largest add up to infinity in float32
+	centerX := float32((float64(framing[0]) + float64(framing[2])) / 2)
+	centerZ := float32((float64(framing[1]) + float64(framing[3])) / 2)
 	session.orbit.Target[0], session.orbit.Target[2] = centerX, centerZ
 	session.mapView.Target[0], session.mapView.Target[2] = centerX, centerZ
 	window := session.view(app)
