@@ -219,7 +219,7 @@ func casterBounds(command Command, boxes *meshBoxes) box {
 func finiteOrEmpty(bounds box) box {
 	for axis := 0; axis < 3; axis++ {
 		for _, value := range [2]float32{bounds.minimum[axis], bounds.maximum[axis]} {
-			if math.IsNaN(float64(value)) || math.IsInf(float64(value), 0) {
+			if !isFinite(value) {
 				return emptyBox()
 			}
 		}

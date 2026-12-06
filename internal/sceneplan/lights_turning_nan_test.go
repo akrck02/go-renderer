@@ -43,7 +43,6 @@ func TestALightThatBecomesNotANumberMidSceneIsLeftOutAndComesBack(test *testing.
 // light keeps the NaN (Go's min and max return NaN when given one), and the shaders' fade or
 // colour turns the whole draw NaN, as a NaN reach did before it was left out.
 func TestALightInReachWithANaNInnerRadiusOrIntensityLightsNothing(test *testing.T) {
-	test.Skip("hunter: a lamp in reach with Inner or intensity (Color[3]) NaN passes inReach and is taken, its FrameLight Inner or Color NaN reaching the shaders' fade; the reach filter covers Outer and Position only (severity 1, pre-existing)")
 	notANumber := float32(math.NaN())
 	nanInner := lamp(1.5, 0, 0, 2)
 	nanInner.Inner = notANumber

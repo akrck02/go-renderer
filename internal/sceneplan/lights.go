@@ -43,11 +43,26 @@ func (planner *Planner) prepareLights(world *scene.Scene) []FrameLight {
 		intensity := light.Color[3]
 		colour := graphics.Vector{light.Color[0] * intensity, light.Color[1] * intensity, light.Color[2] * intensity, 1}
 		// the inner radius stays short of the outer one: a fade over no distance is undefined in GLSL
-		inner := min(max(light.Inner, 0), light.Outer*innerShareMost)
-		lights = append(lights, FrameLight{Position: position, Color: colour, Inner: inner, Outer: light.Outer})
+		inner, outer := min(max(light.Inner, 0), light.Outer*innerShareMost), light.Outer
+		if !isLight(colour, inner) {
+			colour, inner, outer = graphics.Vector{}, 0, 0 // kept, so the lights after it keep their indices, but in no one's reach
+		}
+		lights = append(lights, FrameLight{Position: position, Color: colour, Inner: inner, Outer: outer})
 	}
 	planner.lights = lights
 	return lights
+}
+
+// isLight says whether a light's colour (times its intensity) and inner radius are numbers the
+// shaders can fade by. Go's min and max keep a NaN, so a NaN inner radius gets this far, and a NaN
+// or infinite intensity makes the colour one; such a light lights nothing.
+func isLight(colour graphics.Vector, inner float32) bool {
+	return isFinite(colour[0]) && isFinite(colour[1]) && isFinite(colour[2]) && isFinite(inner)
+}
+
+// isFinite says whether a value is a number and not an infinity.
+func isFinite(value float32) bool {
+	return !math.IsNaN(float64(value)) && !math.IsInf(float64(value), 0)
 }
 
 // nearestLights chooses the lights that reach a box of the world, the nearest when more do, and
