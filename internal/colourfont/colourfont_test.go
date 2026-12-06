@@ -93,3 +93,30 @@ func TestTheColourFontReaderImportsOnlyFailureOfTheModule(test *testing.T) {
 		}
 	}
 }
+
+// Fonts list their pictures in index subtables of five formats; Android's uses one, others may
+// use any. Each format finds every picture, the last as well as the first, with its metrics.
+func TestEveryIndexFormatFindsEachPicture(test *testing.T) {
+	characters := []rune{'🌊', '🌋', '🌌'}
+	wantRed := []uint32{0xffff, 0, 0}
+	for indexFormat := uint16(1); indexFormat <= 5; indexFormat++ {
+		font, err := Parse(colourfonttest.FontIndexedBy(indexFormat, characters...))
+		if err != nil {
+			test.Fatalf("format %d: %v", indexFormat, err)
+		}
+		for index, character := range characters {
+			picture, found := font.Picture(character)
+			if !found || picture.Width != 1 || picture.Top != 7.0/8 || picture.Advance != 9.0/8 {
+				test.Errorf("format %d, picture %d: %+v, found %v", indexFormat, index, picture, found)
+				continue
+			}
+			decoded, err := picture.Decode()
+			if err != nil {
+				test.Fatalf("format %d, picture %d: %v", indexFormat, index, err)
+			}
+			if red, green, _, _ := decoded.At(1, 1).RGBA(); red != wantRed[index] || (index == 1) != (green == 0xffff) {
+				test.Errorf("format %d, picture %d is another picture's colour", indexFormat, index)
+			}
+		}
+	}
+}

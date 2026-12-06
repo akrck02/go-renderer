@@ -8,27 +8,51 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"slices"
 )
+
+// pictureColours are the colours of a font's pictures, in the order of its characters.
+var pictureColours = []color.NRGBA{{255, 0, 0, 255}, {0, 255, 0, 255}, {0, 0, 255, 255}}
 
 // Font makes a small colour emoji font, as Android's is made, with one character's picture: a cmap
 // of format 12 with that character, a CBLC strike of 8 pixels per em listing one glyph (index
 // format 1), and its picture in CBDT (image format 17): a 4 × 4 red PNG with small metrics, an em
 // square from 7/8 above the baseline that moves the pen 9/8 of an em.
 func Font(character rune) []byte {
-	record := pictureRecord(redPicture())
+	return FontIndexedBy(1, character)
+}
+
+// FontIndexedBy makes a font like Font's with a picture for each of characters, given in
+// increasing order: the first red, the second green, the third blue, then red again. Their glyphs
+// are 1, 2, 3… and one index subtable of indexFormat (1 to 5) lists them. Formats 2 and 5 give
+// every picture one size and the subtable's metrics (image format 19, the records padded to the
+// longest); the others give each picture its own (image format 17).
+func FontIndexedBy(indexFormat uint16, characters ...rune) []byte {
+	imageFormat := uint16(17)
+	if indexFormat == 2 || indexFormat == 5 {
+		imageFormat = 19
+	}
+	records := make([][]byte, len(characters))
+	for index := range characters {
+		records[index] = pictureRecord(imageFormat, solidPicture(pictureColours[index%len(pictureColours)]))
+	}
+	if imageFormat == 19 {
+		records = padded(records)
+	}
+	subtable := indexSubtable(indexFormat, imageFormat, records)
 	return FileOf(map[string][]byte{
-		"CBDT": append([]byte{0, 3, 0, 0}, record...), // its version, then the picture
-		"CBLC": bitmapLookup(len(record)),
-		"cmap": characterMapOf(character),
+		"CBDT": append([]byte{0, 3, 0, 0}, slices.Concat(records...)...), // its version, then the pictures
+		"CBLC": bitmapLookup(subtable, len(characters)),
+		"cmap": characterMapOf(characters),
 	})
 }
 
-// redPicture is a 4 × 4 red PNG.
-func redPicture() []byte {
+// solidPicture is a 4 × 4 PNG of one colour.
+func solidPicture(colour color.NRGBA) []byte {
 	picture := image.NewNRGBA(image.Rect(0, 0, 4, 4))
 	for y := range 4 {
 		for x := range 4 {
-			picture.Set(x, y, color.NRGBA{255, 0, 0, 255})
+			picture.Set(x, y, colour)
 		}
 	}
 	var encoded bytes.Buffer
@@ -38,54 +62,49 @@ func redPicture() []byte {
 	return encoded.Bytes()
 }
 
-// characterMapOf is a cmap with one record for Unicode's full repertoire, of format 12, with one
-// group: the character, as glyph 1.
-func characterMapOf(character rune) []byte {
+// characterMapOf is a cmap with one record for Unicode's full repertoire, of format 12, with a
+// group for each character: the first as glyph 1, the second as glyph 2, and so on.
+func characterMapOf(characters []rune) []byte {
 	big := binary.BigEndian
 	characterMap := []byte{0, 0, 0, 1, 0, 3, 0, 10, 0, 0, 0, 12}
-	group := make([]byte, 28)
-	big.PutUint16(group, 12)
-	big.PutUint32(group[4:], 28)
-	big.PutUint32(group[12:], 1)
-	big.PutUint32(group[16:], uint32(character))
-	big.PutUint32(group[20:], uint32(character))
-	big.PutUint32(group[24:], 1)
-	return append(characterMap, group...)
+	subtable := make([]byte, 16+12*len(characters))
+	big.PutUint16(subtable, 12)
+	big.PutUint32(subtable[4:], uint32(len(subtable)))
+	big.PutUint32(subtable[12:], uint32(len(characters)))
+	for index, character := range characters {
+		group := subtable[16+12*index:]
+		big.PutUint32(group, uint32(character))
+		big.PutUint32(group[4:], uint32(character))
+		big.PutUint32(group[8:], uint32(index+1))
+	}
+	return append(characterMap, subtable...)
 }
 
-// pictureRecord is a CBDT picture of image format 17: its small metrics (height, width, bearing x,
-// bearing y, advance), its PNG's length, and the PNG.
-func pictureRecord(encoded []byte) []byte {
-	record := []byte{8, 8, 0, 7, 9, 0, 0, 0, 0}
-	binary.BigEndian.PutUint32(record[5:], uint32(len(encoded)))
+// sharedMetrics are the big metrics of every picture (height, width, bearing x, bearing y,
+// advance, then the vertical ones): an em square from 7/8 above the baseline that moves the pen
+// 9/8 of an em.
+var sharedMetrics = []byte{8, 8, 0, 7, 9, 0, 0, 0}
+
+// pictureRecord is a CBDT picture: for image format 17 its small metrics, then (for 17 and 19)
+// its PNG's length and the PNG.
+func pictureRecord(imageFormat uint16, encoded []byte) []byte {
+	record := binary.BigEndian.AppendUint32(nil, uint32(len(encoded)))
+	if imageFormat == 17 {
+		record = append(slices.Clone(sharedMetrics[:5]), record...)
+	}
 	return append(record, encoded...)
 }
 
-// bitmapLookup is a CBLC table: its version and one strike of 8 pixels per em, then the strike's
-// index array and its one subtable (index format 1), pointing at one record of recordLength bytes.
-func bitmapLookup(recordLength int) []byte {
-	big := binary.BigEndian
-	lookup := make([]byte, 8+48+8+16)
-	big.PutUint16(lookup, 3)
-	big.PutUint32(lookup[4:], 1)
-	strike := lookup[8:]
-	big.PutUint32(strike, 56)
-	big.PutUint32(strike[4:], 24)
-	big.PutUint32(strike[8:], 1)
-	big.PutUint16(strike[40:], 1)
-	big.PutUint16(strike[42:], 1)
-	strike[44], strike[45], strike[46] = 8, 8, 32
-	array := lookup[56:]
-	big.PutUint16(array, 1)
-	big.PutUint16(array[2:], 1)
-	big.PutUint32(array[4:], 8)
-	subtable := lookup[64:]
-	big.PutUint16(subtable, 1)
-	big.PutUint16(subtable[2:], 17)
-	big.PutUint32(subtable[4:], 4)
-	big.PutUint32(subtable[8:], 0)
-	big.PutUint32(subtable[12:], uint32(recordLength))
-	return lookup
+// padded are records of one size, the longest's, as index formats 2 and 5 need.
+func padded(records [][]byte) [][]byte {
+	longest := 0
+	for _, record := range records {
+		longest = max(longest, len(record))
+	}
+	for index, record := range records {
+		records[index] = append(record, make([]byte, longest-len(record))...)
+	}
+	return records
 }
 
 // FileOf puts tables (CBDT, CBLC and cmap, those given) in a font file, after its directory.
