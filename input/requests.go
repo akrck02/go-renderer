@@ -46,3 +46,21 @@ func (requests *Requests) SetFullscreen(on bool) { requests.fullscreen = on }
 
 // Fullscreen reports whether the window is asked to be on the whole screen.
 func (requests *Requests) Fullscreen() bool { return requests.fullscreen }
+
+// CursorShape is the look of the mouse pointer.
+type CursorShape int
+
+const (
+	CursorArrow            CursorShape = iota // the default pointer
+	CursorText                                // an I-beam, over text that can be edited
+	CursorHand                                // a pointing hand, over something to click
+	CursorResizeHorizontal                    // a left-right arrow, over an edge to drag sideways
+	CursorResizeVertical                      // an up-down arrow, over an edge to drag up or down
+	CursorMove                                // four arrows, over something to drag around
+)
+
+// Clipboard is the system clipboard, given by the backend.
+type Clipboard interface {
+	ClipboardText() string
+	SetClipboardText(text string)
+}
