@@ -3,7 +3,9 @@
 // environment (sun, sky, fog, water).
 //
 // Backends upload meshes once and draw them every frame. Simulations can change geometry or
-// instances later and mark them Dirty so the backend uploads them again.
+// instances later and mark them, so that every renderer takes the new state: changes.go states
+// that contract (which marks there are, who sets and who takes them), and Scene.UntakenMarks
+// lists what a frame left.
 package scene
 
 import (

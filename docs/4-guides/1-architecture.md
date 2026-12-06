@@ -42,7 +42,7 @@ scene, and it shows the result.
 | `opengl/overlay` | Lays out the overlay as rectangles of one atlas of glyphs, icons and rounded corners (no graphics context needed) |
 | `draw2d` | A list of flat shapes (rounded rectangles, shadows, text, icons, pictures, clips, layers) to paint over the view, filled by a program or an interface library |
 | `input` | A backend-independent snapshot of keyboard and mouse state: held keys and buttons, presses and releases, double clicks, typed characters, clipboard, pointer shape, and what an interface claimed |
-| `camera` | The camera's `Lens` and the controllers that move it: orbit, walk and map; the ray through a point of the window (`RayThrough`) and where it meets a plane or the ground |
+| `camera` | The camera's `Lens` and the controllers that move it: orbit, walk and map; for a headset, the room's place in the scene (`Rig`), walking it with a pad's sticks (`RigWalk`) and one lens that holds every eye's view (`CoveringLens`, [headsets](14-headsets.md)); the ray through a point of the window (`RayThrough`) and where it meets a plane or the ground |
 | `viewer` | The interactive explorer behind `cmd/visor` |
 | `cmd/visor` | The viewer as a program |
 
