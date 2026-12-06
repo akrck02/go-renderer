@@ -6,7 +6,6 @@ import "testing"
 // draws nothing, as display none and visibility hidden on any shape do. Icons hide a variant this
 // way and show another; drawing it anyway paints both, one over the other.
 func TestAUseThatIsNotShownDrawsNothing(test *testing.T) {
-	test.Skip("hunter: a use with display none or visibility hidden is drawn anyway; start reads the use before its own display and visibility are looked at (severity 2, pre-existing)")
 	definitions := `<defs><rect id="square" width="10" height="10"/></defs>`
 	for name, use := range map[string]string{
 		"display none":          `<use href="#square" display="none"/>`,

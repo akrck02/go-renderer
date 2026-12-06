@@ -34,13 +34,16 @@ size, never every frame, as the overlay does with the letters of a font.
 Icon sets use a small part of SVG, and that part is what `svg` reads: paths with every command,
 rectangles, circles, ellipses, lines and polygons; groups that pass their colours and their
 transforms down; fills by either rule; strokes with their caps, joins and dashes; and `use` of a
-shape defined elsewhere.
+shape defined elsewhere, unless the use or a group around it is hidden (`display: none`,
+`visibility: hidden`). Lengths may be plain numbers, pixels or the absolute units `in`, `cm`,
+`mm`, `pt` and `pc`, at 96 pixels to the inch as CSS has it; `em` and `ex` are not read.
 
 What it does not draw it leaves out quietly: text, masks, clip paths, filters. A few things it
 draws more simply than a browser:
 
 - A gradient is drawn in the plain colour of its stops' average, which at 16 pixels is hard to
-  tell from the real thing.
+  tell from the real thing. A colour after it (`url(#shade) #00ff00`) is painted when the
+  gradient is not found.
 - Colours are read as `#rgb`, `#rrggbb`, `#rrggbbaa`, `black`, `white`, `none`, `transparent`
   and `currentColor` (black, as an icon has no text around it). `rgb(…)` and CSS's other names
   are skipped: the shape keeps the colour it would have without them, its group's or SVG's

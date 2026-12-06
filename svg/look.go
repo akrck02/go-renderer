@@ -28,8 +28,8 @@ const (
 
 // paint is what fills or strokes a shape: a colour, or a gradient met by its id, drawn plain.
 type paint struct {
-	colour    draw2d.Color
-	reference string // the id in a url(#id), until it is found
+	colour    draw2d.Color // with a reference, what is painted when it is not found
+	reference string       // the id in a url(#id), until it is found
 }
 
 // visible tells whether the paint draws anything.
@@ -139,20 +139,36 @@ var colourNames = map[string]draw2d.Color{
 	"currentColor": {0, 0, 0, 1}, // the colour of the text around, which an icon on its own has not: black
 }
 
-// readPaint reads a fill or a stroke: a colour by name, #rgb, #rgba, #rrggbb, #rrggbbaa, or url(#id).
+// readPaint reads a fill or a stroke: a colour by name, #rgb, #rgba, #rrggbb, #rrggbbaa, or
+// url(#id) with, after it, the colour to paint when the id is not found (none when not given).
 func readPaint(value string) (draw2d.Color, string, bool) {
 	if colour, found := colourNames[value]; found {
 		return colour, "", true
 	}
-	if strings.HasPrefix(value, "url(") {
-		reference := strings.TrimSuffix(strings.TrimPrefix(value, "url("), ")")
-		return draw2d.Color{}, strings.Trim(strings.TrimSpace(reference), `"'#`), true
+	if inside, found := strings.CutPrefix(value, "url("); found {
+		return readReference(inside)
 	}
 	if !strings.HasPrefix(value, "#") { // ParseHex would take "add" without one
 		return draw2d.Color{}, "", false
 	}
 	colour, err := draw2d.ParseHex(value)
 	return colour, "", err == nil
+}
+
+// readReference reads what follows "url(" in a paint: the id up to the bracket that closes it,
+// then a fallback colour, if any ("url(#shade) #00ff00").
+func readReference(inside string) (draw2d.Color, string, bool) {
+	reference, fallback, closed := strings.Cut(inside, ")")
+	if !closed {
+		reference = inside // a url left open runs to the end, as CSS reads it
+	}
+	reference = strings.Trim(strings.TrimSpace(reference), `"'#`)
+	fallback = strings.TrimSpace(fallback)
+	if fallback == "" {
+		return draw2d.Color{}, reference, true
+	}
+	colour, nested, found := readPaint(fallback)
+	return colour, reference, found && nested == "" // a fallback is a colour, not another url
 }
 
 // resolvedIn is the look with its stroke's lengths in percent written as numbers, shares of the
@@ -181,7 +197,7 @@ func lengthOrPercent(value string, number float64, percent string) (float64, str
 		}
 		return number, percent
 	}
-	if read, found := decimal(strings.TrimSuffix(value, "px")); found {
+	if read, found := userUnits(value); found {
 		return read, ""
 	}
 	return number, percent
@@ -202,10 +218,41 @@ func alpha(value string, otherwise float64) float64 {
 
 // length reads a number, with "px" after it or not; what is not one keeps the value before.
 func length(value string, otherwise float64) float64 {
-	if number, found := decimal(strings.TrimSuffix(value, "px")); found {
+	if number, found := userUnits(value); found {
 		return number
 	}
 	return otherwise
+}
+
+// userUnitsPerInch is how many user units (CSS pixels) an inch is, as CSS fixes it.
+const userUnitsPerInch = 96
+
+// absoluteUnits are the user units in one of each absolute unit a length may be written in, as
+// CSS defines them from the inch: drawing programs and print tools write millimetres and points.
+var absoluteUnits = map[string]float64{
+	"px": 1,
+	"in": userUnitsPerInch,
+	"cm": userUnitsPerInch / 2.54,
+	"mm": userUnitsPerInch / 25.4,
+	"pt": userUnitsPerInch / 72.0,
+	"pc": userUnitsPerInch / 6.0, // a pica is twelve points
+}
+
+// userUnits reads a length as a number of user units: a number alone, or one followed by an
+// absolute unit (absoluteUnits).
+func userUnits(value string) (float64, bool) {
+	if number, found := decimal(value); found {
+		return number, true
+	}
+	if len(value) < len("px") {
+		return 0, false
+	}
+	unit, found := absoluteUnits[value[len(value)-len("px"):]]
+	if !found {
+		return 0, false
+	}
+	number, found := decimal(value[:len(value)-len("px")])
+	return number * unit, found && isFinite(number*unit)
 }
 
 // decimal reads a number as SVG writes one: decimal digits, a sign, a point and an exponent.

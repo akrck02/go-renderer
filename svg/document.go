@@ -109,7 +109,7 @@ func (reader *documentReader) start(element xml.StartElement) error {
 	inside.hidden = inside.hidden || hiddenElements[name] || all["display"] == "none"
 	reader.frames = append(reader.frames, inside)
 	reader.readGradient(name, all)
-	if name == "use" && !around.hidden {
+	if name == "use" && !around.hidden && all["display"] != "none" {
 		return reader.addUse(all, frame{look: around.look.with(all), placement: around.placement.then(readTransform(all["transform"])),
 			viewBox: around.viewBox})
 	}
@@ -161,6 +161,9 @@ func (reader *documentReader) addUse(all attributes, placed frame) error {
 	shift := transform{1, 0, 0, 1, all.number("x"), all.number("y")}
 	placed.placement = placed.placement.then(shift).then(readTransform(used["transform"]))
 	placed.look = placed.look.with(used)
+	if placed.look.invisible { // hidden by the use or its groups, unless the shape shows itself again
+		return nil
+	}
 	data := shapeData(defined.name, used)
 	if data == "" {
 		return nil
@@ -202,21 +205,30 @@ func (reader *documentReader) finish() {
 	}
 }
 
-// resolved is a paint's plain colour: its own, or its gradient's average, faded by an opacity.
+// resolved is a paint's plain colour: its own, or its gradient's average (its fallback colour
+// when the gradient is not found), faded by an opacity.
 func (reader *documentReader) resolved(fill paint, opacity float64) paint {
 	if fill.reference != "" {
-		fill = paint{colour: reader.average(fill.reference, 0)}
+		if average, found := reader.average(fill.reference, 0); found {
+			fill.colour = average
+		}
+		fill.reference = ""
 	}
 	fill.colour[3] *= float32(opacity)
 	return fill
 }
 
+// longestGradientChain is the most gradients one may take its stops from in a row: a chain
+// longer than that is a loop.
+const longestGradientChain = 8
+
 // average is a gradient's colour: the average of its stops, or of the gradient it takes its
-// stops from. A gradient not found draws nothing.
-func (reader *documentReader) average(id string, depth int) draw2d.Color {
+// stops from, and false when there is none: not found, or a chain of references that long is a
+// loop.
+func (reader *documentReader) average(id string, depth int) (draw2d.Color, bool) {
 	found := reader.gradients[id]
-	if found == nil || depth > 8 { // a chain of references that long is a loop
-		return draw2d.Color{}
+	if found == nil || depth > longestGradientChain {
+		return draw2d.Color{}, false
 	}
 	if len(found.stops) == 0 {
 		return reader.average(found.reference, depth+1)
@@ -227,7 +239,7 @@ func (reader *documentReader) average(id string, depth int) draw2d.Color {
 			sum[channel] += stop[channel] / float32(len(found.stops))
 		}
 	}
-	return sum
+	return sum, true
 }
 
 // attributesOf are an element's attributes by name, the properties of its style among them,

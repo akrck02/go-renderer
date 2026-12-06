@@ -7,7 +7,6 @@ import "testing"
 // so the gradient is drawn when it is there, and the fallback when it is not; either way the
 // shape is painted.
 func TestAPaintWithAFallbackColourIsDrawn(test *testing.T) {
-	test.Skip("hunter: a paint written url(#id) with a fallback colour after it draws nothing; readPaint keeps \"id) #00ff00\" as the id (severity 2, pre-existing)")
 	gradient := `<linearGradient id="shade"><stop stop-color="#ff0000"/></linearGradient>`
 	for name, want := range map[string][3]uint8{
 		gradient + `<rect fill="url(#shade) #00ff00" width="10" height="10"/>`: {255, 0, 0},
