@@ -155,3 +155,13 @@ func (window *windowRequests) cursorLockRefused() {
 	window.lockRefusalTold = true
 	slog.Warn(CursorLockRefused.Error())
 }
+
+// cursorStyles are the CSS cursors for the input's pointer shapes.
+var cursorStyles = map[input.CursorShape]string{
+	input.CursorArrow:            "default",
+	input.CursorText:             "text",
+	input.CursorHand:             "pointer",
+	input.CursorResizeHorizontal: "ew-resize",
+	input.CursorResizeVertical:   "ns-resize",
+	input.CursorMove:             "move",
+}

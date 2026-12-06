@@ -94,7 +94,8 @@ stream begins and keeps to it: a clickpad pressed partway under a pinch holds a 
 the gesture's end still lifts its fingers. A swipe scrolls what is
 under the cursor, which stays where it was: Android gives the distance to scroll
 (`AXIS_GESTURE_SCROLL_X_DISTANCE`, `_Y_DISTANCE`, summed over the events batched in one), counted
-as the browser counts a touchpad, 100 layout pixels to a line, the content following the fingers.
+as the browser counts a touchpad, 100 layout pixels to a line (`input.PixelsPerScrollLine`), the
+content following the fingers.
 A pinch's two fingers become two touches, so `input.TwoFingers` follows it as a pinch on the
 screen. Tried on the emulator with a touchpad made through `uinput`: swipes down, up and to the
 right, a pinch apart, and the pad's own click. Three-finger swipes are the system's.

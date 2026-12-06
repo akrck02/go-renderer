@@ -188,6 +188,11 @@ func (state *State) moveCursorNow(x, y float64) {
 // frame itself still has the pointer where the finger was, for the release to land there.
 func (feed Feed) PointerLeaves() { feed.state.leaving = true }
 
+// PixelsPerScrollLine is how many layout pixels make a line of scroll, the unit of ScrollDelta and
+// ScrollDeltaX: about a mouse wheel's notch, as browsers count it. A backend whose system scrolls
+// by pixels (a browser's wheel, a touchpad's swipe) divides by it.
+const PixelsPerScrollLine = 100
+
 // AddScroll records scroll movement (called by the backend).
 func (feed Feed) AddScroll(delta float64) { feed.state.ScrollDelta += delta }
 

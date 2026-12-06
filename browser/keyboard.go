@@ -2,7 +2,11 @@
 
 package browser
 
-import "github.com/akrck02/go-renderer/input"
+import (
+	"syscall/js"
+
+	"github.com/akrck02/go-renderer/input"
+)
 
 // keyboard is what the canvas knows of the keyboard's places (KeyboardEvent.code): the keys held,
 // as each was read when pressed, and what each place writes without Shift, learnt from presses
@@ -147,3 +151,63 @@ func (keyboard *keyboard) releaseHeldDuringCommand(letGo func(input.Key)) {
 
 // forgetHeld forgets every key held, as the focus goes: the input lets go of them itself.
 func (keyboard *keyboard) forgetHeld() { clear(keyboard.held) }
+
+func (canvas *Canvas) keyPressed(event js.Value) {
+	canvas.answerRequests(true) // a key lets a page take the whole screen, and lock the pointer
+	shortcut := input.IsShortcut(event.Get("ctrlKey").Bool(), event.Get("altKey").Bool(), event.Get("metaKey").Bool())
+	code := event.Get("code").String()
+	modified := event.Get("altKey").Truthy() || event.Get("ctrlKey").Truthy() || event.Get("metaKey").Truthy()
+	if key, known := canvas.keys.read(code, event.Get("key").String(), event.Get("shiftKey").Truthy(), modified); known {
+		if event.Get("repeat").Bool() {
+			canvas.state.Feed().RepeatKey(key)
+		} else {
+			canvas.state.Feed().SetKey(key, true)
+			canvas.keys.hold(code, heldKey{key: key, duringCommand: event.Get("metaKey").Bool()})
+		}
+	}
+	if character, typed := typedCharacter(event.Get("key").String(), shortcut); typed {
+		canvas.state.Feed().AddCharacter(character)
+	}
+	if !keepsDefault(event, shortcut) {
+		event.Call("preventDefault")
+	}
+}
+
+// keepsDefault tells whether the browser should still act on a key: copy, cut and paste, so the
+// paste event brings the system clipboard's text, and reloading the page.
+func keepsDefault(event js.Value, shortcut bool) bool {
+	if !shortcut {
+		return false
+	}
+	switch event.Get("code").String() {
+	case "KeyC", "KeyX", "KeyV", "KeyR":
+		return true
+	}
+	return false
+}
+
+// keyReleased lets go of the key pressed at the event's place. When the last Command is let go,
+// it also lets go of the keys pressed while it was held: on a Mac, browsers send no keyup for
+// a key let go while Command is down, so those keys would stay held until the page lost the focus.
+func (canvas *Canvas) keyReleased(event js.Value) {
+	if key, released := canvas.keys.release(event.Get("code").String()); released {
+		canvas.letGo(key)
+	}
+	if event.Get("metaKey").Bool() {
+		return // a Command is still held: the keys pressed with it may still be down
+	}
+	canvas.keys.releaseHeldDuringCommand(canvas.letGo)
+}
+
+// letGo tells the input a key went up.
+func (canvas *Canvas) letGo(key input.Key) { canvas.state.Feed().SetKey(key, false) }
+
+// lostFocus lets go of everything held when the canvas loses the focus: the releases and the
+// fingers' lifts would never arrive, so a camera would keep turning, and the next touch would
+// count as a second finger and never become the pointer.
+func (canvas *Canvas) lostFocus() {
+	canvas.state.Feed().ReleaseEverything()
+	canvas.keys.forgetHeld()
+	canvas.buttons = 0 // released above
+	canvas.fingers.Cancel(canvas.state)
+}

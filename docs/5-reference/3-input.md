@@ -47,6 +47,12 @@ const MultiTapDistancePixels = 20.0
 
 MultiTapDistancePixels is MultiClickDistancePixels for a finger: how far, in layout pixels, a double tap's second tap may land from its first.
 
+```go
+const PixelsPerScrollLine = 100
+```
+
+PixelsPerScrollLine is how many layout pixels make a line of scroll, the unit of ScrollDelta and ScrollDeltaX: about a mouse wheel's notch, as browsers count it.
+
 ### Clipboard
 
 Clipboard is the system clipboard, given by the backend.

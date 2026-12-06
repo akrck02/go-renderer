@@ -33,7 +33,7 @@ func TestOnlyAFingerStreamWithNoButtonIsATouchpadGesture(t *testing.T) {
 // negative for fingers moving down or right, in screen pixels.
 func TestATwoFingerSwipeScrollsTheWayTheFingersMove(t *testing.T) {
 	state, mouse := input.NewState(), MouseReader{}
-	fingersDownAndRight := float32(-2 * pixelsPerScrollLine * screenScale)
+	fingersDownAndRight := float32(-2 * input.PixelsPerScrollLine * screenScale)
 	mouse.Swipe(state, fingersDownAndRight, fingersDownAndRight, screenScale)
 	if state.ScrollDelta != 2 || state.ScrollDeltaX != 2 {
 		t.Fatalf("a swipe down and right scrolled %v,%v, want 2 lines up and 2 left", state.ScrollDelta, state.ScrollDeltaX)

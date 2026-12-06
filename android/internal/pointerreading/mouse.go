@@ -103,10 +103,6 @@ func (mouse *MouseReader) Leave(state *input.State) {
 	state.Feed().PointerLeaves()
 }
 
-// pixelsPerScrollLine is how many layout pixels make a line of scroll, the input's unit, as the
-// browser counts a wheel's or a touchpad's pixels (wheelLines).
-const pixelsPerScrollLine = 100
-
 // touchpadFingerBase numbers a touchpad pinch's fingers apart from the screen's, which Android
 // numbers from 0 too.
 const touchpadFingerBase = 1 << 32
@@ -155,8 +151,8 @@ func (mouse *MouseReader) GestureBegins(state *input.State) {
 // pixels, negative when the fingers move down or right, as the content follows them; the input
 // scrolls up and left positive, a wheel turned away and tilted left, so the signs turn.
 func (mouse *MouseReader) Swipe(state *input.State, distanceX, distanceY, scale float32) {
-	state.Feed().AddScroll(-float64(distanceY / scale / pixelsPerScrollLine))
-	state.Feed().AddHorizontalScroll(-float64(distanceX / scale / pixelsPerScrollLine))
+	state.Feed().AddScroll(-float64(distanceY / scale / input.PixelsPerScrollLine))
+	state.Feed().AddHorizontalScroll(-float64(distanceX / scale / input.PixelsPerScrollLine))
 }
 
 // PutGestureFinger puts down or moves a finger of a touchpad's pinch, as a touch: the two fingers
