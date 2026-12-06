@@ -100,7 +100,7 @@ type Feed struct {
 | `func (feed Feed) SetKey(key Key, isDown bool)` | SetKey records a key transition (called by the backend). |
 | `func (feed Feed) SetPadButton(button PadButton, isDown bool)` | SetPadButton records a game pad's button as held or let go; going down presses it this frame, and going up releases it. |
 | `func (feed Feed) SetPadLayout(layout PadLayout)` | SetPadLayout records the layout of the pad being read; the backend sets it when a pad connects. |
-| `func (feed Feed) SetRightStick(x, y float64)` | SetRightStick sets a game pad's second stick (a New 3DS's C-stick, a pad's right one). |
+| `func (feed Feed) SetRightStick(x, y float64)` | SetRightStick sets a game pad's second stick (a New 3DS's C-stick, a pad's right one), as SetStick. |
 | `func (feed Feed) SetStick(x, y float64)` | SetStick sets a game pad's main stick (a console's circle pad, a pad's left stick), from -1 to 1 each way, right and up positive, and exactly 0 inside the backend's dead zone: AnyHeld counts any other value as the stick held. |
 | `func (feed Feed) SetTouch(finger int64, x, y float64)` | SetTouch puts a finger down, or moves it (called by the backend). |
 | `func (feed Feed) TakeFrameRequest() (time.Duration, bool)` | TakeFrameRequest returns how long until the frame asked for with RequestFrame (0 when it is due) and forgets the request; false when none was made (called by the backend). |

@@ -1,5 +1,7 @@
 package input
 
+import "math"
+
 // A game pad's buttons, in the one layout every pad is read as (an Xbox pad's, as GLFW maps them):
 // A is the bottom face button, Y the top one. The backend sets them every frame.
 
@@ -56,12 +58,26 @@ func (state *State) PadPressed(button PadButton) bool {
 
 // SetStick sets a game pad's main stick (a console's circle pad, a pad's left stick), from -1 to
 // 1 each way, right and up positive, and exactly 0 inside the backend's dead zone: AnyHeld counts
-// any other value as the stick held.
-func (feed Feed) SetStick(x, y float64) { feed.state.stickX, feed.state.stickY = x, y }
+// any other value as the stick held. A value past ±1 is kept at ±1, and one that is not a number
+// or is infinite (a driver's glitch) is taken as the stick at rest.
+func (feed Feed) SetStick(x, y float64) {
+	feed.state.stickX, feed.state.stickY = stickAxis(x), stickAxis(y)
+}
 
-// SetRightStick sets a game pad's second stick (a New 3DS's C-stick, a pad's right one).
+// SetRightStick sets a game pad's second stick (a New 3DS's C-stick, a pad's right one), as
+// SetStick.
 func (feed Feed) SetRightStick(x, y float64) {
-	feed.state.rightStickX, feed.state.rightStickY = x, y
+	feed.state.rightStickX, feed.state.rightStickY = stickAxis(x), stickAxis(y)
+}
+
+// stickAxis is a stick's reading along one axis kept from -1 to 1, and 0 when it is not a number
+// or infinite: stored as it came, AnyHeld would count NaN as held for ever, and a program moving
+// by it would move to nowhere.
+func stickAxis(value float64) float64 {
+	if math.IsNaN(value) || math.IsInf(value, 0) {
+		return 0
+	}
+	return min(max(value, -1), 1)
 }
 
 // Stick is a game pad's main stick where there is one (a console's circle pad, a pad's left

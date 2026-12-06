@@ -272,14 +272,27 @@ func (feed Feed) RepeatKey(key Key) {
 // lines (TypedTextWithLineBreaks).
 func (state *State) typeLineBreak(key Key) {
 	if key == KeyEnter {
-		state.characters = append(state.characters, '\n')
+		state.addCharacter('\n')
 	}
 }
 
+// mostCharactersPerStep is how many characters a step keeps: far more than any person types or an
+// input method commits in a frame, and few enough that a flood of events (a stuck key, a hostile
+// page) cannot grow the step's text without limit.
+const mostCharactersPerStep = 4096
+
 // AddCharacter records a character typed, after the keyboard layout and dead keys (called by the
-// backend): "ñ" is one character, whatever keys made it.
+// backend): "ñ" is one character, whatever keys made it. A step keeps mostCharactersPerStep.
 func (feed Feed) AddCharacter(character rune) {
-	state := feed.state
+	feed.state.addCharacter(character)
+}
+
+// addCharacter keeps a character typed this step, unless the step already holds
+// mostCharactersPerStep: the rest of a flood is dropped, not an error the backend could act on.
+func (state *State) addCharacter(character rune) {
+	if len(state.characters) >= mostCharactersPerStep {
+		return
+	}
 	state.characters = append(state.characters, character)
 }
 
