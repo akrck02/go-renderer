@@ -14,7 +14,6 @@ import (
 // one, whether or not its folder is in codedPackages: a list kept by hand forgets the packages added
 // after it, and the command line tools print their errors to people who search for the code.
 func TestEveryPackageThatDeclaresCodesMakesNoErrorWithoutOne(test *testing.T) {
-	test.Skip("hunter: cmd/visor declares codes in its errors.go but makes errUsage with errors.New, and the root test never reads it because codedPackages lists five folders by hand (severity 1, regression 897830f)")
 	files := token.NewFileSet()
 	for _, folder := range foldersThatDeclareCodes(test) {
 		for _, path := range packageFiles(test, folder) {

@@ -160,7 +160,7 @@ could not be opened (an unknown option, a width, height or benchmark of 0 or les
 that is not `x,z`, a number flag that is not finite (`NaN`, `Inf`), an unknown `-backend`, no file or sample named, an unknown sample, a file that
 fails to load) and with 1 when the session itself, or its CPU profile, fails. Each failure but a
 missing scene, which prints only the usage, is printed with its code (`visor.invalid-flag`,
-`visor.unknown-sample`, `visor.profile-not-started`, `viewer.not-positive`, `viewer.too-large`,
+`visor.unknown-sample`, `visor.scene-not-loaded`, `visor.profile-not-started`, `viewer.not-positive`, `viewer.too-large`,
 `viewer.invalid-point`, `viewer.not-finite`, `viewer.unknown-backend`, `loaders.…`), to search for. A refused flag
 names its own code after the visor's (`visor.invalid-flag: invalid value "0" for flag -width:
 viewer.not-positive: "0"`): Go's flag package keeps only an error's words, so a program that
