@@ -23,7 +23,6 @@ func unlitSquare(name string, colour graphics.Vector) *scene.Mesh {
 // material with the level it chose, so a simpler version is drawn in its finer version's
 // material. A red square whose simpler version, always chosen here, is blue shows blue.
 func TestADetailLevelIsDrawnWithItsOwnMaterial(test *testing.T) {
-	test.Skip("hunter: a detail level is drawn with the base mesh's material, not its own (round 210)")
 	openTestContext(test, lightTestSide, lightTestSide)
 	desktop, err := NewSceneRenderer(overlay.Fonts{})
 	if err != nil {

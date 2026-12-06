@@ -109,9 +109,9 @@ func squaredHorizontalDistance(first, second graphics.Vector) float32 {
 
 // collectCommands lists every node with a mesh, and the sea and its floor when there is water,
 // in the planner's own list: it holds until the next call.
-func (planner *Planner) collectCommands(world *scene.Scene, camera viewpoint.Lens) []Command {
+func (planner *Planner) collectCommands(world *scene.Scene, camera viewpoint.Lens, view Viewpoint) []Command {
 	previousLength := len(planner.commands)
-	planner.commands, planner.walkCamera = planner.commands[:0], camera
+	planner.commands, planner.walkCamera, planner.walkView = planner.commands[:0], camera, view
 	if planner.collectOne == nil {
 		planner.collectOne = planner.collectNode
 	}
@@ -138,12 +138,27 @@ func (planner *Planner) collectNode(node *scene.Node, transform graphics.Matrix)
 	if node.Mesh == nil {
 		return
 	}
-	material := materialOrDefault(node.Mesh.Material)
+	material := planner.materialToDraw(node, transform)
 	planner.commands = append(planner.commands, Command{
 		Node: node, World: transform, Material: material, Transparent: IsTransparent(material),
 		SquaredCameraDistance: squaredHorizontalDistance(transform.Apply(graphics.Vector{0, 0, 0, 1}), planner.walkCamera.Position),
 		Lights:                planner.lightsOfNode(node, transform), textureOrder: textureOrder(material),
 	})
+}
+
+// materialToDraw is the material of the version of a node's mesh the frame's view draws. A simpler
+// version (a detail level) is a mesh of its own, with its own material (a far tree as a card with
+// a picture), or its finer version's when it has none. An instanced node's cells each choose
+// their level, so it keeps its mesh's.
+func (planner *Planner) materialToDraw(node *scene.Node, transform graphics.Matrix) *scene.Material {
+	mesh := node.Mesh
+	if len(mesh.Details) == 0 || node.Instances != nil {
+		return materialOrDefault(mesh.Material)
+	}
+	if level, visible := planner.levelToDraw(mesh, transform, planner.walkView); visible && level.Material != nil {
+		return level.Material
+	}
+	return materialOrDefault(mesh.Material)
 }
 
 // sortOpaqueBeforeTransparent draws opaque commands first, grouped by texture so each texture is

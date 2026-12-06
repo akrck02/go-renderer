@@ -38,6 +38,7 @@ type Planner struct {
 	commands   []Command
 	lights     []FrameLight
 	walkCamera viewpoint.Lens
+	walkView   Viewpoint                                         // the frame's view, which chooses the version of a mesh the walk's commands draw
 	walked     int                                               // how many of the commands are the scene's nodes, ahead of the water's
 	collectOne func(node *scene.Node, transform graphics.Matrix) // made once: a closure made every frame is garbage
 }
@@ -78,7 +79,7 @@ func (planner *Planner) Plan(world *scene.Scene, camera viewpoint.Lens, width, h
 	frame := Frame{Matrices: ComputeCameraMatrices(camera, width, height), Light: world.Environment.Daylight()}
 	frame.View = newViewpoint(frame.Matrices.ViewProjection, camera)
 	frame.Lights = planner.prepareLights(world)
-	frame.Commands = planner.collectCommands(world, camera)
+	frame.Commands = planner.collectCommands(world, camera, frame.View)
 	if shadows.Enabled {
 		planner.measureScene(frame.Commands[:planner.walked]) // in the walk's order, before they are sorted
 	}

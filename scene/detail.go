@@ -4,6 +4,8 @@ import "github.com/akrck02/go-renderer/graphics"
 
 // DetailLevel is a simpler version of a mesh. It replaces the finer versions when the model looks
 // smaller on screen than ScreenSize, a fraction of the screen height (0.05 = a twentieth of it).
+// A single node draws it in its Mesh's own material, or in the finer version's when it has none;
+// an instanced node draws every version in the finer version's material.
 type DetailLevel struct {
 	Mesh       *Mesh
 	ScreenSize float32

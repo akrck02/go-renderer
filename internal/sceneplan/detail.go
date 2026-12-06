@@ -104,8 +104,13 @@ type levelCells struct {
 // MeshToDraw returns the version of a single (not instanced) mesh to draw from a viewpoint, at the
 // level of detail its apparent size calls for, and false when it is outside the view.
 func (planner *Planner) MeshToDraw(command Command, view Viewpoint) (*scene.Mesh, bool) {
-	mesh := command.Node.Mesh
-	worldBounds := planner.meshBoxes.of(mesh).transformed(command.World, planner.verticalScale)
+	return planner.levelToDraw(command.Node.Mesh, command.World, view)
+}
+
+// levelToDraw is the version of a mesh placed by world that a viewpoint sees at its apparent size,
+// and false when it is outside the view.
+func (planner *Planner) levelToDraw(mesh *scene.Mesh, world graphics.Matrix, view Viewpoint) (*scene.Mesh, bool) {
+	worldBounds := planner.meshBoxes.of(mesh).transformed(world, planner.verticalScale)
 	if !view.volume.containsBox(worldBounds) {
 		return nil, false
 	}
