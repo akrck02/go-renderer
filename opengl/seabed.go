@@ -1,6 +1,8 @@
 package opengl
 
 import (
+	"weak"
+
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
@@ -95,9 +97,9 @@ func drawWholeMesh(owner contextOwner, program *shaderProgram, command sceneplan
 }
 
 // wholeInstances is every instance of a set in one batch, kept in Instances.GPU for the owner's
-// context and filled again
-// on every call: the map is drawn again only when its ground changed. It leaves Instances.Dirty
-// to the planner, whose grid of the instances must see the change too.
+// context and filled again on every call: the map is drawn again only when its ground changed.
+// The batch is deleted once the set is collected, as a mesh's buffers are. It leaves
+// Instances.Dirty to the planner, whose grid of the instances must see the change too.
 func wholeInstances(owner contextOwner, instances *scene.Instances, mesh *meshBuffers) *instanceBatch {
 	contexts := handles.In[SceneRenderer, *instanceBatch](&instances.GPU)
 	batch, _, _ := contexts.Of(owner)
@@ -107,7 +109,10 @@ func wholeInstances(owner contextOwner, instances *scene.Instances, mesh *meshBu
 	}
 	if batch == nil {
 		batch = newInstanceBatch(owner, mesh)
-		contexts.Set(owner, batch, 0) // its mesh, not a version, tells when it is made again
+		contexts.Set(owner, batch, 0)                   // its mesh, not a version, tells when it is made again
+		if renderer := owner.Value(); renderer != nil { // it draws, so it lives
+			handles.ReleaseWhenCollected(instances, weak.Make(renderer.releasedBatches), batch)
+		}
 	}
 	fillInstanceBuffer(batch.instanceBuffer, sceneplan.PackInstances(instances))
 	return batch

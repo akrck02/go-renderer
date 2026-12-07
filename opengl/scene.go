@@ -45,8 +45,12 @@ type SceneRenderer struct {
 	// letGo is the slice they are taken into, reused.
 	releasedMeshes *handles.Released[*meshBuffers]
 	letGo          []*meshBuffers
-	made           madeObjects // what it made that only it can find again, for Release
-	released       bool        // Release ran: the renderer must not draw, and a second Release does nothing
+	// releasedBatches holds the batches of instance sets the program let go of, deleted at the
+	// next frame as the meshes are; batchesLetGo is the slice they are taken into, reused.
+	releasedBatches *handles.Released[*instanceBatch]
+	batchesLetGo    []*instanceBatch
+	made            madeObjects // what it made that only it can find again, for Release
+	released        bool        // Release ran: the renderer must not draw, and a second Release does nothing
 }
 
 // ShadowSettings controls the sun shadows (see sceneplan.ShadowSettings).
@@ -78,7 +82,8 @@ func NewSceneRenderer(fonts overlay.Fonts) (*SceneRenderer, error) {
 		return nil, err
 	}
 	renderer := &SceneRenderer{sceneProgram: sceneProgram, sky: sky, Shadows: DefaultShadowSettings(), profiler: newPassProfiler(),
-		releasedMeshes: &handles.Released[*meshBuffers]{}, made: newMadeObjects()}
+		releasedMeshes: &handles.Released[*meshBuffers]{}, releasedBatches: &handles.Released[*instanceBatch]{},
+		made: newMadeObjects()}
 	renderer.self = weak.Make(renderer)
 	renderer.planner = sceneplan.NewPlanner(instanceBatches{owner: renderer.self})
 	sky.owner = renderer.self
@@ -126,6 +131,7 @@ func (renderer *SceneRenderer) DrawOver(world *scene.Scene, camera viewpoint.Len
 func (renderer *SceneRenderer) drawArea(world *scene.Scene, camera viewpoint.Lens, area Area, seconds float64, over bool) {
 	started := time.Now()
 	renderer.deleteReleasedMeshes()
+	renderer.deleteReleasedBatches()
 	frame := renderer.planner.Plan(world, camera, area.Width, area.Height, renderer.Shadows)
 	renderer.rememberFramebuffers()
 	renderer.measurePass("seabed", func() { renderer.seabed.update(frame.Seabed, renderer.textures) })

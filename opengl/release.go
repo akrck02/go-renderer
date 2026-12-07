@@ -62,6 +62,17 @@ func (renderer *SceneRenderer) deleteMadeObjects() {
 	clear(renderer.made.variations)
 }
 
+// deleteReleasedBatches deletes the batches of the instance sets the program let go of since the
+// last frame (and the collector freed): a program that builds its instances anew again and again
+// would otherwise fill the GPU's memory, and made.batches, with sets it no longer draws.
+func (renderer *SceneRenderer) deleteReleasedBatches() {
+	renderer.batchesLetGo = renderer.releasedBatches.Take(renderer.batchesLetGo)
+	for _, batch := range renderer.batchesLetGo {
+		releaseBatch(renderer.self, batch)
+	}
+	clear(renderer.batchesLetGo)
+}
+
 // deleteAll deletes every texture of the store and its placeholder.
 func (store *textureStore) deleteAll() {
 	for key, uploaded := range store.bySampling {

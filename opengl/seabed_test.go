@@ -5,9 +5,11 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/internal/collectortest"
 	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/go-gl/gl/v4.1-core/gl"
 	"github.com/go-gl/glfw/v3.4/glfw"
 )
 
@@ -134,4 +136,42 @@ func TestASkyImageVariationAndSeabedInstancesHaveHandlesInEachWindow(test *testi
 		test.Errorf("a later frame in the second window allocated %v times", allocations)
 	}
 	firstWindow.MakeContextCurrent()
+}
+
+// A set of instances the program replaced is deleted from the GPU once it is collected, as a
+// replaced mesh is, and the renderer no longer keeps it for Release: a program that builds its
+// instances anew (a forest grown again) leaves nothing behind for each old set.
+func TestAReplacedSetOfInstancesIsDeletedFromTheGPU(test *testing.T) {
+	collectortest.Settle(test)
+	openTestContext(test, lightTestSide, lightTestSide)
+	renderer, err := NewSceneRenderer(overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	test.Cleanup(renderer.Release)
+	renderer.Shadows.Enabled = false
+	world, camera := nightGround()
+	world.Environment.Water = &scene.Water{Level: -1, Size: 100}
+	tile := world.Nodes[0]
+	tile.Instances = &scene.Instances{Transforms: []graphics.Matrix{graphics.Identity()}}
+	renderer.Draw(world, camera, lightTestSide, lightTestSide, 0)
+	batch, _, found := (*handles.In[SceneRenderer, *instanceBatch](&tile.Instances.GPU)).Of(renderer.self)
+	if !found {
+		test.Fatal("the seabed map made no batch for the tile's instances")
+	}
+	old := *batch
+	oldBatch := batch // the batch alone: it does not keep the set from the collector
+	tile.Instances = &scene.Instances{Transforms: []graphics.Matrix{graphics.Translate(graphics.Vector{1, 0, 0, 0})}}
+	for range framesUntilPlannerLetsGo {
+		renderer.Draw(world, camera, lightTestSide, lightTestSide, 0)
+	}
+	deleted := collectortest.WaitFor(func() bool {
+		return !gl.IsVertexArray(old.vertexArray) && !gl.IsBuffer(old.instanceBuffer)
+	}, func() { renderer.Draw(world, camera, lightTestSide, lightTestSide, 0) })
+	if !deleted {
+		test.Error("a replaced set's batch is still on the GPU")
+	}
+	if _, kept := renderer.made.batches[oldBatch]; kept {
+		test.Error("the replaced set's batch is still kept for Release")
+	}
 }
