@@ -113,3 +113,42 @@ func TestASkyImageBesideAFileReadFromAReaderIsRefusedAsATexturesIs(test *testing
 		test.Errorf("ReadScene gave %v (sky image read from the working folder: %v); want %s, as for a texture", err, read, NamedFileRefused.Name())
 	}
 }
+
+// A picture whose name is missing or empty (a sky cube's face 5 or null, a nightImage of "", a
+// texture's image with neither uri nor bufferView) names no file, so the document is broken:
+// InvalidGLTF, from ReadScene and LoadScene alike. uriContent takes the empty name for a file
+// beside the scene instead: ReadScene says named-file-refused and tells the reader to open the
+// scene with LoadScene, which then reads the scene's own folder as the picture (not-a-file).
+func TestAPictureThatNamesNoFileIsAnInvalidDocument(test *testing.T) {
+	test.Skip("hunter: an empty picture name is taken for a named file: ReadScene says named-file-refused, LoadScene reads the folder (round 241)")
+	sky := func(night string) string {
+		return `{"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [],
+			"extras": {"environment": {"sky": {"nightImage": ` + night + `}}}}]}`
+	}
+	documents := map[string]string{
+		"a cube face 5":    sky(`{"faces": [5, "b.png", "c.png", "d.png", "e.png", "f.png"]}`),
+		"a cube face null": sky(`{"faces": [null, "b.png", "c.png", "d.png", "e.png", "f.png"]}`),
+		"a panorama \"\"":  sky(`""`),
+		"an image with neither uri nor bufferView": `{"asset": {"version": "2.0"}, "scene": 0,
+			"scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
+			"meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
+			"materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
+			"textures": [{"source": 0}], "images": [{}]}`,
+	}
+	for name, document := range documents {
+		if _, err := ReadScene(bytes.NewReader(glbContainer([]byte(document), nil))); !errors.Is(err, InvalidGLTF) {
+			test.Errorf("ReadScene, %s: %v; want %s", name, err, InvalidGLTF.Name())
+		}
+		directory := test.TempDir()
+		for _, face := range []string{"b.png", "c.png", "d.png", "e.png", "f.png"} {
+			writeTestPanorama(test, filepath.Join(directory, face))
+		}
+		path := filepath.Join(directory, "scene.gltf")
+		if err := os.WriteFile(path, []byte(document), 0o600); err != nil {
+			test.Fatal(err)
+		}
+		if _, err := LoadScene(path); !errors.Is(err, InvalidGLTF) {
+			test.Errorf("LoadScene, %s: %v; want %s", name, err, InvalidGLTF.Name())
+		}
+	}
+}
