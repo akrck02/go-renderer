@@ -4,6 +4,7 @@ import (
 	"encoding/xml"
 	"maps"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -49,9 +50,6 @@ const largestStepCount = 1 << 20
 type definition struct {
 	name string
 	all  attributes
-	// percents are its lengths in percent as written: a use resolves them in its own viewport,
-	// in all itself, and puts them back after, so no use copies all of a shape's attributes
-	percents attributes
 }
 
 // shapeElements are the elements that are a shape, which a use may paint.
@@ -98,7 +96,7 @@ func (reader *documentReader) start(element xml.StartElement) error {
 		around = reader.frames[len(reader.frames)-1]
 	}
 	if shapeElements[name] && all["id"] != "" { // kept as written, for a use to read in its own viewport
-		reader.definitions[all["id"]] = definition{name, maps.Clone(all), percentLengths(all)}
+		reader.definitions[all["id"]] = definition{name, maps.Clone(all)}
 	}
 	if !isRoot {
 		all.resolvePercents(around.viewBox)
@@ -158,21 +156,17 @@ func (reader *documentReader) addUse(all attributes, placed frame) error {
 	if !found {
 		return nil
 	}
-	used := defined.all
-	if used["display"] == "none" { // the copy keeps the shape's display, as a browser's does
+	shape := defined.all            // shared by every use of the shape: only read, never written
+	if shape["display"] == "none" { // the copy keeps the shape's display, as a browser's does
 		return nil
 	}
-	if len(defined.percents) > 0 {
-		used.resolvePercents(placed.viewBox)
-		defer maps.Copy(used, defined.percents) // as written again, for a use in another viewport
-	}
 	shift := transform{1, 0, 0, 1, all.number("x"), all.number("y")}
-	placed.placement = placed.placement.then(shift).then(readTransform(used["transform"]))
-	placed.look = placed.look.with(used)
+	placed.placement = placed.placement.then(shift).then(readTransform(shape["transform"]))
+	placed.look = placed.look.with(shape)
 	if placed.look.invisible { // hidden by the use or its groups, unless the shape shows itself again
 		return nil
 	}
-	data := shapeData(defined.name, used)
+	data := shapeData(defined.name, geometryIn(shape, placed.viewBox))
 	if data == "" {
 		return nil
 	}
@@ -329,18 +323,22 @@ func (all attributes) resolvePercents(box rectangle) {
 	}
 }
 
-// percentLengths are the lengths in percent among the attributes, as written; nil if none.
-func percentLengths(all attributes) attributes {
-	var percents attributes
-	for name, value := range all {
-		if _, isLength := percentAxes[name]; isLength && strings.HasSuffix(strings.TrimSpace(value), "%") {
-			if percents == nil {
-				percents = attributes{}
-			}
-			percents[name] = value
+// geometryNames are the attributes shapeData reads: a path's data, a polygon's points, and the
+// lengths that may be written in percent.
+var geometryNames = append([]string{"d", "points"}, slices.Collect(maps.Keys(percentAxes))...)
+
+// geometryIn is a shape's geometry with its lengths in percent resolved in a view box. It is a
+// map of its own, of at most len(geometryNames) entries, so a use costs the same however many
+// attributes its shape has, and the shape, which every use shares, is only read.
+func geometryIn(shape attributes, box rectangle) attributes {
+	geometry := make(attributes, len(geometryNames))
+	for _, name := range geometryNames {
+		if value, found := shape[name]; found {
+			geometry[name] = value
 		}
 	}
-	return percents
+	geometry.resolvePercents(box)
+	return geometry
 }
 
 // resolvedList is a list of lengths with those in percent written as numbers, shares of a side.

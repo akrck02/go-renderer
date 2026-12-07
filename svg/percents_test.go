@@ -1,6 +1,7 @@
 package svg
 
 import (
+	"maps"
 	"math"
 	"reflect"
 	"strconv"
@@ -129,5 +130,24 @@ func TestEachUseResolvesItsShapesPercentsAfresh(test *testing.T) {
 		if left := placedEnd(drawing.shapes[index], 0); !near(left, want) {
 			test.Errorf("use %d starts at %v, want %v", index+1, left, want)
 		}
+	}
+}
+
+// Every use of a shape reads the one map of its attributes, so a use must never write it: what
+// it resolves in its viewport lives in a map of its own. Then no later use, and no reader that
+// keeps the map, can see another use's numbers.
+func TestAUseLeavesItsShapesAttributesAsWritten(test *testing.T) {
+	written := attributes{"id": "dot", "r": "10%", "cx": "50%", "fill": "#000"}
+	reader := &documentReader{drawing: &Drawing{}, definitions: map[string]definition{"dot": {"circle", maps.Clone(written)}},
+		usedOutlines: map[string]outline{}}
+	placed := frame{look: startingLook, placement: identity, viewBox: rectangle{0, 0, 100, 100}}
+	if err := reader.addUse(attributes{"href": "#dot"}, placed); err != nil {
+		test.Fatal(err)
+	}
+	if shape := reader.definitions["dot"].all; !maps.Equal(shape, written) {
+		test.Errorf("after a use the shape holds %v, want %v as written", shape, written)
+	}
+	if len(reader.drawing.shapes) != 1 {
+		test.Errorf("the use drew %d shapes, want 1", len(reader.drawing.shapes))
 	}
 }
