@@ -55,7 +55,7 @@ scene, and it shows the result.
 | `draw2d` | A list of flat shapes (rounded rectangles, shadows, text, icons, pictures, clips, layers) to paint over the view, filled by a program or an interface library |
 | `input` | A backend-independent snapshot of what a person does: held keys and buttons, presses and releases, double clicks, typed characters, touches and pinches, game pads and what their buttons are printed with, the system's back, and what an interface claimed. Backends write it through `Feed`; what a program asks of its window (clipboard, pointer shape and lock, whole screen) is `Requests` |
 | `viewpoint` | Where a scene is seen from, as maths alone: the `Lens` (an eye, where it looks, how the view is projected), the ray through a point of the window (`RayThrough`) and where it meets a plane or the ground, and for a headset the room's place in the scene (`Rig`) and one lens that holds every eye's view (`CoveringLens`, [headsets](14-headsets.md)). It reads no input, so what plans or draws a frame from a `Lens` needs none |
-| `camera` | The controllers that move a viewpoint from input: orbit, walk and map, and a headset's rig walked with a pad's sticks (`RigWalk`). The old names of `viewpoint`'s types stay here as deprecated aliases |
+| `camera` | The controllers that move a viewpoint from input: orbit, walk and map, and a headset's rig walked with a pad's sticks (`RigWalk`). Each reports the way it faces as a heading and can be turned to one (`Heading`, `Face`), so a switch between controllers keeps the view's direction. The old names of `viewpoint`'s types stay here as deprecated aliases |
 | `viewer` | The interactive explorer behind `cmd/visor` |
 | `cmd/visor` | The viewer as a program |
 | `cmd/web-island`, `cmd/web-emoji` | Programs for a web browser, through WebGL2: the sample island to turn around, and labels with emoji drawn in colour |
@@ -184,7 +184,9 @@ nothing. A program that sets one of those callbacks itself should call the one i
 - **The environment**: sun, sky, fog, water plane, wind, snow and foliage tint, and the vertical
   exaggeration. `scene.Sky` describes the sky over a whole day, and `Environment.Daylight()`
   derives, from the sun's height, the sky colours and the light of the moment (sun by day, moon by
-  night).
+  night). An `Environment` written by hand may leave its light out: `EffectiveLight()` gives
+  each zero field its default, unless `ExactLight` says the zeros were meant (as `New` and the
+  loaders set it).
 
 Meshes and instances can be marked `Dirty` so a simulation changes them and the backend uploads
 them again; `Instances.MarkChanged(indices...)` uploads only the instances that changed. One

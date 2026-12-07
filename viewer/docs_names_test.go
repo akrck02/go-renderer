@@ -24,7 +24,9 @@ var documentedPackages = map[string]string{
 	"gles": "gles", "browser": "browser", "android": "android", "frameloop": "frameloop",
 	"windowloop": "windowloop", "lucide": "opengl/overlay/lucide", "failure": "failure",
 	"metal": "metal", "vulkan": "vulkan", "software": "software", "webgpu": "webgpu",
-	"openxr": "openxr", "nintendo3ds": "nintendo3ds",
+	"openxr": "openxr", "nintendo3ds": "nintendo3ds", "viewpoint": "viewpoint",
+	"sceneplan": "internal/sceneplan", "handles": "internal/handles", "fitting": "internal/fitting",
+	"shading": "internal/shading",
 }
 
 // exportedNames are the package-level names a folder's Go files declare, for every platform.
@@ -77,7 +79,8 @@ func TestEveryNameTheGuidesGiveIsInItsPackage(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	pages = append(pages, filepath.Join("..", "docs", "2-get-started.md"), filepath.Join("..", "README.md"))
+	pages = append(pages, filepath.Join("..", "docs", "2-get-started.md"), filepath.Join("..", "README.md"),
+		filepath.Join("..", "docs", "8-contributing.md"))
 	declared := map[string]map[string]bool{}
 	for _, page := range pages {
 		if strings.Contains(page, "5-reference") {

@@ -18,7 +18,7 @@ Each folder is one idea, and dependencies point one way: the scene knows nothing
 | `internal/deadkeys` | What a keyboard's dead keys type: the accent kept for the next letter, and Unicode's compositions (´ then e is é), for Android's keys | plain Go |
 | `android/internal/keyreading`, `android/internal/pointerreading`, `android/internal/framepacing` | Android's key and pointer events read as input (a key by what the layout writes on it, Back, shortcuts, dead keys' accents, touches, pinches and the mouse), and when its loop paints and how long it waits; the `android` package reads the events in cgo and hands each over | plain Go |
 | `android/internal/crashreport`, `android/internal/emojipicture`, `android/internal/orientation`, `android/internal/videoframe` | What the `android` package gets from the system, read in plain Go: the last crash's report, an emoji picture from Java, the rotation sensor's reading as the screen's orientation, a film's decoded frame as RGBA | plain Go |
-| `internal/handles`, `internal/fitting` | The handles the backends give a program's meshes and textures, and the fitting of a picture into a box, for the module's backends | plain Go |
+| `internal/handles`, `internal/fitting` | What each renderer made on the GPU for a scene's thing (a mesh's buffers, a sky image's texture), kept once for each renderer that draws it; and fitting an upload to a device, a picture shrunk to its largest texture and a mesh split where its indices run out | plain Go |
 | `internal/fontfiles`, `internal/colourfont`, `internal/colourfont/colourfonttest` | Reading font files, colour (emoji) fonts, and the small colour font their tests draw with | plain Go |
 | `input`, `viewpoint`, `camera`, `draw2d`, `svg`, `frameloop` | Input (what programs read, and the `Feed` backends write), where a scene is seen from (the `Lens`), the camera controllers that move it, 2D draw lists, SVG pictures, the clock | plain Go |
 | `opengl`, `windowloop` | The desktop backend: GLFW and OpenGL 4.1 | cgo |
@@ -34,6 +34,23 @@ Each folder is one idea, and dependencies point one way: the scene knows nothing
 | `docs/` | These pages; `docs/5-reference` is generated | — |
 
 The bigger picture is in [the architecture](4-guides/1-architecture.md).
+
+### Where new code goes
+
+New code goes in the package of the idea it belongs to, beside the code it works with. A new idea
+gets a package named for it (`viewpoint`, `fitting`), never a `util` or a `common`; one only the
+module's own packages use goes under `internal/`. Tests at the root check these rules, so a change
+that breaks one fails before anyone reads it:
+
+| Rule | Checked by |
+|---|---|
+| Imports point down the floors; no backend or platform imports another; the scene and what fills it import nothing that draws; `internal/` packages import nothing above them | `architecture_test.go` |
+| A test lives in the package whose behaviour it tests, beside its code | `tests_beside_code_test.go` |
+| A function, a test's included, fits in about 40 lines | `function_length_test.go`, `test_function_length_test.go` |
+| A package comment's map of its files names each file, by its whole name, and no other | `file_maps_test.go` |
+| A public name's comment starts with the name, and a name a comment gives is declared | `doc_comments_name_test.go`, `comment_names_declared_test.go` |
+| An error carries a code | `error_codes_test.go` |
+| Names are whole words; no file passes 400 lines, no package 25 files; an exported name of an `internal/` package is used by another package | `structure_rules_test.go` (skipped until the whole module passes) |
 
 ## Building and testing
 
@@ -99,7 +116,7 @@ python3 docs/4-guides/floors.py
 | Job | Checks |
 |---|---|
 | `test` | `gofmt`, `go vet ./...` and `go test ./...` on Ubuntu, with the OpenGL, X11 and Wayland headers, under Xvfb with Mesa's software driver and `GO_RENDERER_SCREEN_TESTS=1`, so the tests that draw and those that take the screen run |
-| `tutorial` | the tutorial's build test (`GO_RENDERER_TUTORIAL_TESTS=1`): every lesson, bonus, Get started's first scene and the guides' whole programs, built from the pages |
+| `tutorial` | the tutorial's build test (`GO_RENDERER_TUTORIAL_TESTS=1`): every lesson, bonus, Get started's first scene and the guides' whole programs, built from the pages; under Xvfb with `GO_RENDERER_SCREEN_TESTS=1`, each lesson's picture drawn from its program and compared with the page's |
 | `browser` | `go vet` with `GOOS=js GOARCH=wasm` of every package a web page uses, then their tests under Node, twice (`-count=2`), so a test that leaves the page changed fails; `loaders` is left out, as one of its tests starts a child process |
 | `android` | `go vet` of `android` and `openxr` for arm64, with the runner's NDK (`$ANDROID_NDK_LATEST_HOME`) |
 | `nintendo3ds` | the five 3DS programs built with the author's TinyGo (`0.42.0-3ds.2`, downloaded and checked against its checksum) in devkitPro's image |
@@ -169,9 +186,11 @@ direction. In the author's words:
   - in November 2026, the SVG reader and drawer (`svg`) and headsets through OpenXR (`openxr`);
   - in December 2026, fitting uploads to small devices (`internal/fitting`), each renderer's
     own GPU handles (`internal/handles`), Unicode's grapheme cluster rules (`internal/grapheme`)
-    and the dead keys' composer, moved out of `android` (`internal/deadkeys`).
+    and the dead keys' composer, moved out of `android` (`internal/deadkeys`); the viewpoint's
+    maths moved out of `camera` (`viewpoint`).
 - **Hand-written parts, refactored by the AI at the author's request (2026-10-22):** the
-  `Renderer` contract and `models` (split into `immediate`, `window` and `camera.Lens`), the
+  `Renderer` contract and `models` (split into `immediate`, `window` and `camera.Lens`, since
+  December 2026 `viewpoint.Lens`), the
   `graphics` maths (`Vec4`/`Mat4` became `Vector`/`Matrix`), the first OpenGL work
   (`opengl.Window`, `opengl.Renderer`), `loaders.LoadModel`, the root `main.go` and the stubs:
   whole-word names, comments, coded errors instead of panics and prints. This refactoring is
