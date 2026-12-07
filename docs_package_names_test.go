@@ -8,23 +8,28 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
 
 // The guides teach a package through its names (`nintendo3ds.CheckTexture`, `input.State.KeyAxis`),
 // and a name renamed or taken out in the code stays in the prose: nothing builds the docs. This
-// test reads every name a page writes in backticks as package.Name, or package.Type.Member, and
-// asks that the package declare it. A package is found by its folder's name, and every file is
+// test reads every name a page writes in backticks or in a fenced block of Go as package.Name,
+// package.Type.Member or (*package.Type).Member, and asks that the package declare it. A package is found by its folder's name, and every file is
 // read whatever its build constraints, so the 3DS and Android names count. A name written after a
 // slash (`go-ui/window.Run`) is another module's, and is not read. The reference is generated from
 // the code, and the proposals are history, so neither is read.
 
-// packageName is package.Name, or package.Type.Member, as a page writes it in backticks.
-var packageName = regexp.MustCompile(`(?:^|[^/\w])([a-z][a-z0-9]*)\.([A-Z]\w*)(?:\.([A-Z]\w*))?`)
+// packageName is package.Name, package.Type.Member, or the method expression
+// (*package.Type).Member, as a page writes it.
+var packageName = regexp.MustCompile(`(?:^|[^/\w])([a-z][a-z0-9]*)\.([A-Z]\w*)(?:\)?\.([A-Z]\w*))?`)
 
 // backticked is a span of code in Markdown.
 var backticked = regexp.MustCompile("`[^`\n]+`")
+
+// fencedGo is a fenced block of Go in Markdown, its code in the group.
+var fencedGo = regexp.MustCompile("(?s)```go\n(.*?)```")
 
 func TestEveryPackageNameTheGuidesWriteIsDeclared(test *testing.T) {
 	declared := declaredNamesByPackage(test)
@@ -33,22 +38,36 @@ func TestEveryPackageNameTheGuidesWriteIsDeclared(test *testing.T) {
 		if err != nil {
 			test.Fatal(err)
 		}
-		for _, span := range backticked.FindAllString(string(text), -1) {
-			for _, found := range packageName.FindAllStringSubmatch(span, -1) {
-				names, isPackage := declared[found[1]]
-				if !isPackage {
-					continue // another module's package, or the standard library's
-				}
-				written := found[2]
-				if found[3] != "" && names[found[2]+"."] {
-					written = found[2] + "." + found[3] // a member of a type
-				}
-				if !names[written] {
-					test.Errorf("%s names %s.%s, which the package does not declare", page, found[1], written)
-				}
+		for _, missing := range undeclaredNamesOn(string(text), declared) {
+			test.Errorf("%s names %s, which the package does not declare", page, missing)
+		}
+	}
+}
+
+// undeclaredNamesOn are the names of the module's packages a page writes, in backticks or in a
+// fenced block of Go, that their package does not declare.
+func undeclaredNamesOn(page string, declared map[string]map[string]bool) []string {
+	spans := backticked.FindAllString(page, -1)
+	for _, block := range fencedGo.FindAllStringSubmatch(page, -1) {
+		spans = append(spans, block[1])
+	}
+	var missing []string
+	for _, span := range spans {
+		for _, found := range packageName.FindAllStringSubmatch(span, -1) {
+			names, isPackage := declared[found[1]]
+			if !isPackage {
+				continue // another module's package, or the standard library's
+			}
+			written := found[2]
+			if found[3] != "" && names[found[2]+"."] {
+				written = found[2] + "." + found[3] // a member of a type
+			}
+			if !names[written] {
+				missing = append(missing, found[1]+"."+written)
 			}
 		}
 	}
+	return missing
 }
 
 // guidePages are the Markdown pages people read, without the generated reference and the
@@ -155,31 +174,17 @@ func addExportedSpecNames(spec ast.Spec, names map[string]bool) {
 	}
 }
 
-// TestEveryPackageNameTheGuidesWriteIsDeclared reads names in spans of one backtick only, so a
-// guide's Go snippet, in a fenced block, is not read: a guide's snippets that are not whole
-// programs (about 245 package names across the docs) are compiled by nothing either, and a
-// renamed name stays in them. A method written on its pointer type, (*scene.Mesh).Method, is read
-// as scene.Mesh alone. Each name below is undeclared, and the guard's reading must find it.
+// A guide's Go snippets, in fenced blocks, are not whole programs and nothing compiles them
+// (about 245 package names across the docs), and a method written on its pointer type,
+// (*scene.Mesh).Method, was once read as scene.Mesh alone. Each name below is undeclared, and the
+// guard's reading finds it, inline, in a fenced block and on a pointer type.
 func TestEveryPackageNameInAGuidesCodeIsRead(test *testing.T) {
-	test.Skip("hunter: the docs guard reads neither fenced Go blocks nor the method of (*package.Type).Method (round 237)")
-	declared := declaredNamesByPackage(test)
 	page := "Inline, `scene.InlineMissing` (a control).\n\n" +
 		"```go\nworld := scene.FencedMissing()\n```\n\n" +
 		"Call `(*scene.Mesh).MethodMissing` on it.\n"
-	reported := map[string]bool{}
-	for _, span := range backticked.FindAllString(page, -1) {
-		for _, found := range packageName.FindAllStringSubmatch(span, -1) {
-			written := found[2]
-			if found[3] != "" && declared[found[1]][found[2]+"."] {
-				written = found[2] + "." + found[3]
-			}
-			if !declared[found[1]][written] {
-				reported[found[1]+"."+written] = true
-			}
-		}
-	}
+	reported := undeclaredNamesOn(page, declaredNamesByPackage(test))
 	for _, missing := range []string{"scene.InlineMissing", "scene.FencedMissing", "scene.Mesh.MethodMissing"} {
-		if !reported[missing] {
+		if !slices.Contains(reported, missing) {
 			test.Errorf("a page naming %s, which scene does not declare, passes the guard", missing)
 		}
 	}
