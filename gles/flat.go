@@ -26,7 +26,7 @@ type FlatRenderer struct {
 }
 
 // NewFlatRenderer compiles the shaders and prepares the atlas; text is drawn in fonts
-// (overlay.Fonts{} for the default ones).
+// (overlay.Fonts{} for the default ones). It asks the device for its Limits once, here.
 func NewFlatRenderer(functions Functions, fonts overlay.Fonts) (*FlatRenderer, error) {
 	quads, err := newQuadPass(functions, fonts)
 	if err != nil {
@@ -36,7 +36,8 @@ func NewFlatRenderer(functions Functions, fonts overlay.Fonts) (*FlatRenderer, e
 }
 
 // Draw clears the target framebuffer (width × height pixels) to the background colour, its alpha
-// premultiplied (0 leaves it see-through where nothing is painted), and paints the list. scale is framebuffer pixels per layout pixel: 2 on a high-density screen.
+// premultiplied (0 leaves it see-through where nothing is painted), and paints the list. scale is
+// framebuffer pixels per layout pixel: 2 on a high-density screen.
 func (renderer *FlatRenderer) Draw(list *draw2d.List, background draw2d.Color, width, height int, scale float32) {
 	renderer.functions.BindFramebuffer(FramebufferTarget, renderer.Target)
 	renderer.quads.target = renderer.Target

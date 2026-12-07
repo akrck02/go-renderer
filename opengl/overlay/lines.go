@@ -14,8 +14,8 @@ const asciiCharacters = 128
 
 // lineFace is what a face at a size keeps for the lines written in it, looked up once a line
 // rather than once a character: the face itself, and for each ASCII character asked about its
-// own glyph's advance (and whether the face has one) and its atlas entry. Painting text was
-// mostly map lookups and font searches per character before these were kept.
+// own glyph's advance (and whether the face has one) and its atlas entry, so the characters most
+// text is written in cost no map lookup or font search each.
 type lineFace struct {
 	name faceName
 	size int
@@ -134,7 +134,7 @@ func (drawn lineCharacter) letter() rune {
 	return drawn.character
 }
 
-// lineWidth is a line's width in pixels, as Painter.paintLine draws it.
+// lineWidth is a line's width in pixels, as paintLine draws it.
 func (loaded *fonts) lineWidth(text []rune, name faceName, size int) float32 {
 	width, previous, line := float32(0), noLetter, loaded.lineFace(name, size)
 	for index := range text {

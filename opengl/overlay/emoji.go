@@ -11,7 +11,8 @@ import (
 
 // Emoji are drawn in their own colours, as pictures in the picture atlas, in the same draw call as
 // the text: from the system's colour emoji font (Android's NotoColorEmojiLegacy), drawn by the
-// platform when no font file has them (see UseSystemEmoji), or drawn by the browser in a page. Each is made once at each size it is drawn at, so it stays sharp and does not shimmer.
+// platform when no font file has them (see UseSystemEmoji), or drawn by the browser in a page.
+// Each is made once at each size it is drawn at, so it stays sharp and does not shimmer.
 
 // emojiFont keeps the emoji drawn so far, each at each size it was drawn at, and asks its source
 // for the ones it has not made yet (see systemFontsIn).

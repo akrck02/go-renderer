@@ -18,6 +18,7 @@ const largeIndicesExtension = "GL_OES_element_index_uint"
 // LimitsOfOpenGLES works out what an OpenGL ES context takes from what it says of itself, for a
 // Functions over one (Android's): its largest texture side (GL_MAX_TEXTURE_SIZE), its version
 // (GL_VERSION, "OpenGL ES 3.2 …") and its extensions (GL_EXTENSIONS, names apart by spaces).
+// A driver that answers no usable side gets the least its version promises.
 func LimitsOfOpenGLES(largestSide int, version, extensions string) Limits {
 	isES3 := majorVersionOf(version) >= 3
 	if largestSide <= 0 {

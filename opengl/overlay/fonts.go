@@ -35,8 +35,9 @@ const (
 type Fonts struct {
 	// Regular, Medium, Bold and Mono are a font file's bytes each; an empty one keeps the Go font
 	// of that weight. A Bold that is the Regular's own file (a variable font, which holds every
-	// weight) is drawn as a made-up bold, its strokes widened. Display is a decorative font for the labels that ask for it
-	// (scene.Label.Display); an empty one writes them in the labels' own font (Medium).
+	// weight) is drawn as a made-up bold, its strokes widened. Display is a decorative font for
+	// the labels that ask for it (scene.Label.Display); an empty one writes them in the labels'
+	// own font (Medium).
 	Regular, Medium, Bold, Mono, Display []byte
 	// Icons is an icon font with Lucide's characters (lucide.ttf, or a part of it); an empty one
 	// keeps the built-in Lucide, or, built with the ownicons tag, draws no icons.

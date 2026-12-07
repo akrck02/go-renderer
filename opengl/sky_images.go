@@ -77,15 +77,14 @@ func uploadSkyImage(owner contextOwner, skyImage *scene.SkyImage) uint32 {
 	return texture
 }
 
-// keepImagesShownBy records the sky and its images the scene was just drawn with, and deletes, in
-// this renderer's context, the constellations of skies no scene shows any more
-// (deleteUnshownConstellations) and the textures of the images no scene shows any more: those its last draw
-// showed and this one does not, and those of scenes the program let go of. A sky image is kept
-// by the scene, not by the renderer, so a texture left with a replaced image would stay on the GPU
-// for as long as the renderer lives. Counting per scene keeps the images of several scenes drawn
-// into one frame (DrawIn), each with its own sky, where keeping only the last draw's deleted
-// and uploaded them all again in every frame. The image forgets its texture too, so drawn again
-// it is uploaded again.
+// keepImagesShownBy records the sky and images a scene was just drawn with, and deletes, in this
+// renderer's context, the constellations (deleteUnshownConstellations) and image textures no
+// scene shows any more: those its last draw showed and this one does not, and those of scenes
+// the program let go of. A sky image is kept by the scene, not by the renderer, so a texture left
+// with a replaced image would stay on the GPU for as long as the renderer lives. It counts per
+// scene so that several scenes drawn into one frame (DrawIn), each under its own sky, keep their
+// images rather than upload them again every frame. A deleted image forgets its texture, so it is
+// uploaded again if drawn again.
 func (renderer *skyRenderer) keepImagesShownBy(world *scene.Scene) {
 	sky := world.Environment.EffectiveSky()
 	shown := [2]*scene.SkyImage{sky.DayImage, sky.NightImage}

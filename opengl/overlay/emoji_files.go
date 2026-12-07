@@ -124,8 +124,8 @@ func emojiFilePenalty(name string) int {
 }
 
 // make decodes an emoji's PNG, once, from the first font that has it, and scales it to a size.
-// The fonts are mapped: they are read through fontfiles.ReadMapped, and an emoji whose file was cut shorter
-// on disk is not drawn, for now (emojiUnread).
+// The fonts are mapped: they are read through fontfiles.ReadMapped, and an emoji whose file was
+// cut shorter on disk is not drawn, for now (emojiUnread).
 func (files *fontFileEmoji) make(character rune, size int) (*emojiGlyph, emojiAnswer) {
 	var picture colourfont.Picture
 	var decoded image.Image

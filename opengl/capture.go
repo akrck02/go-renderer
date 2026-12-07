@@ -42,7 +42,8 @@ func (opengl *Window) capture(app *window.Application, clock *frameloop.Clock) e
 	return opengl.SaveFrame(app, app.CapturePathOrDefault())
 }
 
-// SaveFrame saves the frame just drawn (and not yet shown) as a PNG at path.
+// SaveFrame saves the frame just drawn and not yet shown as an opaque PNG at path. It reads the
+// back buffer, whose content is undefined once the frame is shown. Its errors carry FrameNotSaved.
 func (opengl *Window) SaveFrame(app *window.Application, path string) error {
 	width, height := opengl.framebufferSize(app)
 	picture := flipRows(readPixels(width, height), width, height)

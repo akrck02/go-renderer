@@ -98,7 +98,8 @@ type instanceBatches struct {
 	owner contextOwner
 }
 
-// FillBatch uploads a batch's instances, making a new vertex array when the mesh version changed.
+// FillBatch uploads a batch's instances. A batch drawn with another mesh (another level of
+// detail) is made again, as its vertex array reads that mesh's buffers.
 func (batches instanceBatches) FillBatch(handle any, mesh *scene.Mesh, packed []float32) any {
 	buffers := uploadMesh(batches.owner, mesh)
 	batch, _ := handle.(*instanceBatch)

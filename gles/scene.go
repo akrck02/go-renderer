@@ -11,16 +11,16 @@ import (
 )
 
 // SceneRenderer draws a scene.Scene in its simplest form: lit meshes and instances, the light of
-// the time of day, fog, translucent water and, over them, the overlay (labels, header, notices and
-// the program's draw list). What a frame draws (culling, levels of detail, order) is planned by
+// the time of day, a few point lights a draw, fog, translucent water and, over them, the overlay
+// (labels, header, notices and the program's draw list). What a frame draws (culling, levels of detail, order) is planned by
 // sceneplan, like on the desktop.
 //
 // It is a first step, not the desktop renderer: there are no shadows, sky dome, waves, wind or
 // snow. Of a scene.Material it honours, as the desktop does, the kind, colour, texture,
 // transparency, Additive, AlphaCutoff, DoubleSided and DepthBias; it does not read Sway (there
 // is no wind to bend a plant) or Foliage (leaves keep their colour through the seasons). OpenGL
-// ES 2 cannot draw instances, so each batch of instances is made into one mesh on the processor,
-// again only when it changes.
+// ES 2 cannot draw instances, so each batch of instances is copied into meshes on the processor,
+// each small enough for 16-bit indices, and copied again only when the batch changes.
 type SceneRenderer struct {
 	// OverlayScale is framebuffer pixels per layout pixel, so labels and interfaces keep their
 	// size on a high-density screen (0 = 1).
@@ -312,7 +312,8 @@ func (renderer *SceneRenderer) switchUVs(on bool) {
 }
 
 // uvAttribute is the index of the scene shader's UVs (sceneAttributes). They have a buffer of
-// their own, so a mesh without a texture keeps the vertices it had before textures.
+// their own, so the interleaved vertices are the same with or without them, and an untextured
+// draw only switches the attribute off.
 const uvAttribute = 3
 
 // describeSceneVertexLayout tells where position, normal and colour are in sceneplan's interleaved

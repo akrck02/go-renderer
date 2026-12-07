@@ -209,8 +209,8 @@ func (renderer *skyRenderer) constellationBuffersFor(sky *scene.Sky) *constellat
 }
 
 // deleteUnshownConstellations deletes the buffers of the constellations of skies no scene's last
-// draw showed: a sky replaced, or the scene let go of. Kept, they stayed on the GPU for as long
-// as the renderer lived, a pair of buffers for every sky a program ever drew.
+// draw showed: a sky replaced, or the scene let go of. Kept, they would stay on the GPU for as
+// long as the renderer lives, a pair of buffers for every sky a program ever drew.
 func (renderer *skyRenderer) deleteUnshownConstellations() {
 	kept := renderer.constellations[:0]
 	for _, buffers := range renderer.constellations {

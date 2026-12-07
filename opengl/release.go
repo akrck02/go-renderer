@@ -62,9 +62,10 @@ func (renderer *SceneRenderer) deleteMadeObjects() {
 	clear(renderer.made.variations)
 }
 
-// deleteReleasedBatches deletes the batches of the instance sets the program let go of since the
-// last frame (and the collector freed): a program that builds its instances anew again and again
-// would otherwise fill the GPU's memory, and made.batches, with sets it no longer draws.
+// deleteReleasedBatches deletes the batches of instance sets drawn whole (wholeInstances) that the
+// program let go of since the last frame (and the collector freed): a program that builds its
+// instances anew again and again would otherwise fill the GPU's memory, and made.batches, with
+// sets it no longer draws. The planner forgets its own batches (ForgetBatch).
 func (renderer *SceneRenderer) deleteReleasedBatches() {
 	renderer.batchesLetGo = renderer.releasedBatches.Take(renderer.batchesLetGo)
 	for _, batch := range renderer.batchesLetGo {

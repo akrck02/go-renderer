@@ -101,7 +101,8 @@ func NewPainter(chosen Fonts) (*Painter, error) {
 // SetLargestTextureSide keeps the atlas and the pictures image within side pixels a side: the
 // largest texture the device takes (gles.Limits). Without it they grow to 8192 and 4096. Call it
 // before the first frame; an image already larger starts again, empty. A side of 0 or less (a
-// device that could not say) holds nothing: no text or picture is drawn, and atlas-full says so.
+// device that could not say) holds nothing: no text or picture is drawn, and Report says so once
+// (overlay.atlas-full).
 func (painter *Painter) SetLargestTextureSide(side int) {
 	side = max(side, 0) // a negative rectangle would read as a positive one, turned around
 	painter.atlas.limitSide(side)

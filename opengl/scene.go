@@ -14,13 +14,19 @@ import (
 	"github.com/akrck02/go-renderer/viewpoint"
 )
 
-// SceneRenderer draws a scene.Scene. Meshes and instances are uploaded once and kept on the
-// GPU; they are uploaded again only when marked Dirty (for simulations).
-// It must be created and used on the thread that owns the OpenGL context.
+// SceneRenderer draws a scene.Scene: its shadows, sky, water, instances and overlay. Meshes,
+// instances and textures are uploaded once and kept on the GPU, and uploaded again only when they
+// change (a mesh marked Dirty, a new picture). What the program lets go of is deleted at the next
+// frame; Release deletes the rest.
+// Create and use it on the thread that owns the OpenGL context.
 type SceneRenderer struct {
-	Shadows    ShadowSettings
-	Profiling  bool            // measure CPU and GPU times into Statistics (waits for the GPU every frame)
-	Statistics FrameStatistics // the last frame drawn
+	// Shadows says whether the sun casts shadows and how fine its shadow map is; a new resolution
+	// makes the map again at the next frame.
+	Shadows ShadowSettings
+	// Profiling also times each pass on the GPU, into Statistics.GPU. It waits for the GPU at the
+	// end of every frame, which slows the frame down: it is for measuring only.
+	Profiling  bool
+	Statistics FrameStatistics // what the last DrawIn or DrawOver drew, and how long it took
 	// OverlayScale is how many framebuffer pixels make one pixel of the overlay (labels, header,
 	// notices): 2 on a high-density screen, so they keep their size; 0 = 1.
 	OverlayScale float32
@@ -45,24 +51,30 @@ type SceneRenderer struct {
 	// letGo is the slice they are taken into, reused.
 	releasedMeshes *handles.Released[*meshBuffers]
 	letGo          []*meshBuffers
-	// releasedBatches holds the batches of instance sets the program let go of, deleted at the
-	// next frame as the meshes are; batchesLetGo is the slice they are taken into, reused.
+	// releasedBatches holds the batches of instance sets drawn whole (wholeInstances) that the
+	// program let go of, deleted at the next frame as the meshes are; batchesLetGo is the slice
+	// they are taken into, reused.
 	releasedBatches *handles.Released[*instanceBatch]
 	batchesLetGo    []*instanceBatch
 	made            madeObjects // what it made that only it can find again, for Release
 	released        bool        // Release ran: the renderer must not draw, and a second Release does nothing
 }
 
-// ShadowSettings controls the sun shadows (see sceneplan.ShadowSettings).
+// ShadowSettings controls the sun's shadows: whether they are drawn, and the shadow map's
+// resolution in texels per side (0 for 4096). One map covers a square around the camera's target
+// that grows with the camera's distance: a far view shadows the whole scene coarsely, a close one
+// gets sharp shadows nearby.
 type ShadowSettings = sceneplan.ShadowSettings
 
-// DefaultShadowSettings returns enabled shadows with automatic sizes.
+// DefaultShadowSettings turns shadows on, with a map of 4096 texels per side.
 func DefaultShadowSettings() ShadowSettings { return sceneplan.DefaultShadowSettings() }
 
-// FrameStatistics describes the last frame drawn (see sceneplan.FrameStatistics).
+// FrameStatistics describes a frame drawn: its draw calls, triangles and instances, the time it
+// took on the processor and, with Profiling, on the GPU.
 type FrameStatistics = sceneplan.FrameStatistics
 
-// PassTimes are GPU durations of the passes of one frame.
+// PassTimes are the GPU's time on each pass of a frame, measured when Profiling is on. The
+// transparent pass and the overlay are counted in Scene.
 type PassTimes = sceneplan.PassTimes
 
 // contextOwner is a renderer, and so its OpenGL context, as the handles a scene's things keep
@@ -70,8 +82,9 @@ type PassTimes = sceneplan.PassTimes
 // context and a renderer of their own, and each draws with its own names (see package handles).
 type contextOwner = weak.Pointer[SceneRenderer]
 
-// NewSceneRenderer compiles the scene shaders; the overlay's text is drawn in fonts
-// (overlay.Fonts{} for the default ones). Call it after the OpenGL context exists.
+// NewSceneRenderer makes a renderer in the current OpenGL context: its shaders, its shadow and
+// seabed maps, and the overlay, whose text is drawn in fonts (overlay.Fonts{} for the default
+// ones). Call it after the context exists; Release deletes what it made.
 func NewSceneRenderer(fonts overlay.Fonts) (*SceneRenderer, error) {
 	sceneProgram, err := newShaderProgram(sceneVertexShader, sceneFragmentShader)
 	if err != nil {
@@ -102,7 +115,8 @@ func NewSceneRenderer(fonts overlay.Fonts) (*SceneRenderer, error) {
 }
 
 // Draw renders the scene from the camera into the current framebuffer of the given size, then its
-// overlay on top. seconds is the elapsed time, which animates water and waterfalls.
+// overlay on top. seconds is the time since any fixed moment, such as the program's start: it
+// moves the water, waterfalls, wind and clouds.
 func (renderer *SceneRenderer) Draw(world *scene.Scene, camera viewpoint.Lens, width, height int, seconds float64) {
 	renderer.DrawIn(world, camera, Area{Width: width, Height: height}, seconds)
 	renderer.DrawOverlay(world, width, height)
@@ -171,7 +185,7 @@ func (renderer *SceneRenderer) restoreFramebuffers() {
 }
 
 // DrawOverlay draws a scene's overlay (its labels, notices and drawing) over the whole of the
-// current framebuffer, with the camera of the last DrawIn.
+// current framebuffer. Labels follow their nodes with the camera of the last DrawIn or DrawOver.
 func (renderer *SceneRenderer) DrawOverlay(world *scene.Scene, width, height int) {
 	renderer.rememberFramebuffers()
 	renderer.overlay.Target = gles.Framebuffer(renderer.drawnInto) // where the blur and the lights come back to

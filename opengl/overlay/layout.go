@@ -1,8 +1,9 @@
-// Package overlay lays out the scene's overlay (labels over the world, the header and the notices,
-// see scene.Overlay) as textured rectangles in screen pixels, ready for a backend to draw with one
-// texture: the Atlas, which holds the glyphs of the text, the Lucide icons and the corners of the
-// rounded pills. It does no drawing itself and needs no graphics context, so it can be tested
-// anywhere; the OpenGL scene renderer uploads its atlas and draws its quads.
+// Package overlay lays out what is drawn over a scene (scene.Overlay: labels that follow nodes,
+// the header, the notices and a draw2d list) as Quads, rectangles in screen pixels, ready for a
+// backend to draw from two images: the Atlas, grey masks of the glyphs, icons and rounded
+// corners, and the Pictures, the colours of images and emoji. It draws nothing itself and needs no
+// graphics context, so it can be tested anywhere; each backend uploads the two images and draws
+// the quads.
 package overlay
 
 import (

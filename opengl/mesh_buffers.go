@@ -87,8 +87,8 @@ func uploadMesh(owner contextOwner, mesh *scene.Mesh) *meshBuffers {
 }
 
 // uvAttribute is the vertex attribute of the UVs. They have a buffer of their own, so a mesh
-// without a texture keeps the vertices it had before textures; with no buffer attached, the
-// attribute reads (0, 0), which an untextured draw does not use.
+// drawn without a texture uploads none; with no buffer attached, the attribute reads (0, 0),
+// which an untextured draw does not use.
 const uvAttribute = 8
 
 // fillUVs uploads a mesh's UVs, making their buffer the first time.

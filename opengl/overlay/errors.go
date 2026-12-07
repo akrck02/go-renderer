@@ -6,8 +6,8 @@ import "github.com/akrck02/go-renderer/failure"
 // those given in Fonts) is not a TrueType or OpenType font.
 var FontNotRead = failure.Define("overlay.font-not-read", "a font could not be read")
 
-// FontMissing is returned by NewPainter and NewMeasurer built with the ownfonts tag, which builds
-// in no text font, when Fonts gives no Regular to draw text with.
+// FontMissing is returned by NewPainter and NewMeasurer, in a program built with the ownfonts tag
+// (which builds in no text font), when Fonts gives no Regular to draw text with.
 var FontMissing = failure.Define("overlay.font-missing", "built with the ownfonts tag, the overlay needs Fonts.Regular")
 
 // atlasFull is reported once, through Painter.Report, when a glyph or a picture finds no room in

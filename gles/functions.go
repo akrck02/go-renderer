@@ -4,10 +4,12 @@
 // browser package through syscall/js, the android package through OpenGL ES's C functions). So the
 // renderers are written once, in plain Go with no cgo, and tested on any computer with a fake.
 //
-// It uses only what OpenGL ES 2.0 has, plus 32-bit indices (an extension every current phone
-// has): every Android phone has it, and WebGL2 accepts it all. So the
-// shaders are GLSL ES 1.00 and the atlas is a LUMINANCE texture. Vertex array objects are used
-// where the context has them (VertexArrays); without them, each draw describes its vertices.
+// It uses only what OpenGL ES 2.0 has, which every Android phone has and WebGL2 accepts. So the
+// shaders are GLSL ES 1.00 and the atlas is a LUMINANCE texture. What a newer context adds is
+// taken where it is there and done without where it is not: vertex array objects (VertexArrays;
+// without them, each draw describes its vertices) and 32-bit indices (Limits; without them, a
+// large mesh is drawn in pieces). Pictures larger than the device's largest texture are shrunk.
+// So a program draws something on the smallest GPU, rather than nothing.
 //
 // On the desktop, the opengl package draws its overlay and its FlatRenderer through this package,
 // with an OpenGL 4.1 implementation of Functions; its 3D scene renderer is its own, as is metal's.
@@ -182,8 +184,9 @@ type Functions interface {
 	// DeleteTexture is glDeleteTextures.
 	DeleteTexture(texture Texture)
 
-	// Framebuffers let a pass draw into a texture: the backdrop's blur. SetTextureImage with no pixels
-	// makes the texture they draw into.
+	// CreateFramebuffer makes a framebuffer, which lets a pass draw into a texture: the backdrops'
+	// blur and the 2D lights' picture of light. SetTextureImage with no pixels makes the texture
+	// it draws into.
 	// (OpenGL ES: glGenFramebuffers.)
 	CreateFramebuffer() Framebuffer
 	// BindFramebuffer is glBindFramebuffer.
@@ -216,8 +219,8 @@ type Functions interface {
 	DrawElements(mode Enum, count int, kind Enum, offset int)
 
 	// Limits is what the device can take (OpenGL ES: glGetIntegerv(GL_MAX_TEXTURE_SIZE), the
-	// version and the extensions). It is required, so a fork that forgets it does not compile
-	// rather than fitting nothing on a small GPU or everything on a large one.
+	// version and the extensions). It is a method of its own, not an optional extra, so an
+	// implementation that forgets it does not compile, rather than guessing wrong for its GPU.
 	Limits() Limits
 }
 

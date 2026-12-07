@@ -10,23 +10,23 @@ import (
 )
 
 // atlasTextureUnit and picturesTextureUnit are where the overlay's two atlases are bound; the
-// scene uses no textures.
+// scene's textures have a unit of their own (surfaceTextureUnit).
 const (
 	atlasTextureUnit    = 0
 	picturesTextureUnit = 1
 )
 
-// pictureAttribute and backdropAttribute are the attributes only the quads read: they are on while
-// the quads draw, and off for the scene's program, which reads three.
+// pictureAttribute and backdropAttribute are the attributes past the three every program reads:
+// on only while the quads draw (the scene's program switches index 3 on for its own UVs).
 const (
 	pictureAttribute  = 3
 	backdropAttribute = 4
 )
 
-// quadPass paints the overlay (labels, header, notices and a draw2d list) as rectangles of one
-// atlas, in one draw call: the overlay's last steps for OpenGL ES, and for the desktop's OpenGL,
-// which draws them through this package. The painter that lays out the rectangles and rasterises
-// the atlas is shared with every backend.
+// quadPass paints the overlay (labels, header, notices and a draw2d list) as rectangles read from
+// its atlases, in one draw call unless backdrops or 2D lights cut it: the overlay's last steps for
+// OpenGL ES, and for the desktop's OpenGL, which draws them through this package. The painter
+// that lays out the rectangles and rasterises the atlases is shared with every backend.
 //
 // OpenGL ES 2 cannot draw instances, so each rectangle is two triangles of six corners.
 type quadPass struct {

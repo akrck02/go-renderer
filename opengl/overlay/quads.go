@@ -45,8 +45,9 @@ func rectangleOf(bounds image.Rectangle) [4]float32 {
 }
 
 // ninePatch stretches a square picture over a rectangle: its four corners (corner pixels wide)
-// keep their size, or are stretched from a picture whose corners are smaller, the middle row and column of the picture stretch along the edges, and its
-// centre pixel fills the middle when fillCentre is set.
+// keep their size, or are stretched from a picture whose corners are smaller; the middle row and
+// column of the picture stretch along the edges, and its centre pixel fills the middle when
+// fillCentre is set.
 func (quads *frameQuads) ninePatch(entry Entry, area rectangle, corner int, colour [4]float32, fillCentre bool) {
 	if entry.Bounds.Empty() || colour[3] <= 0 {
 		return
