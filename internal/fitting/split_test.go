@@ -3,6 +3,7 @@ package fitting
 import (
 	"math/rand/v2"
 	"slices"
+	"strconv"
 	"testing"
 )
 
@@ -68,67 +69,67 @@ func uploadedVertices(pieces []Piece) int {
 	return count
 }
 
-func checkPieces(t *testing.T, indices []uint32, pieces []Piece, largest int) {
-	t.Helper()
+func checkPieces(test *testing.T, indices []uint32, pieces []Piece, largest int) {
+	test.Helper()
 	for number, piece := range pieces {
 		if len(piece.Vertices) > largest {
-			t.Fatalf("piece %d holds %d vertices, more than %d", number, len(piece.Vertices), largest)
+			test.Fatalf("piece %d holds %d vertices, more than %d", number, len(piece.Vertices), largest)
 		}
 	}
 	if !slices.Equal(sortedTriangles(drawnTriangles(pieces)), sortedTriangles(indices)) {
-		t.Fatal("the pieces do not draw every triangle exactly once")
+		test.Fatal("the pieces do not draw every triangle exactly once")
 	}
 	if uploaded, bound := uploadedVertices(pieces), len(indices); uploaded > bound {
-		t.Fatalf("%d vertices uploaded, more than three a triangle (%d)", uploaded, bound)
+		test.Fatalf("%d vertices uploaded, more than three a triangle (%d)", uploaded, bound)
 	}
 }
 
-func TestEveryTriangleLandsInExactlyOnePieceThatFits(t *testing.T) {
+func TestEveryTriangleLandsInExactlyOnePieceThatFits(test *testing.T) {
 	indices := grid(60)
-	checkPieces(t, indices, Split(indices, 100, false), 100)
+	checkPieces(test, indices, Split(indices, 100, false), 100)
 }
 
-func TestAMeshThatComesInOrderKeepsItsOrder(t *testing.T) {
+func TestAMeshThatComesInOrderKeepsItsOrder(test *testing.T) {
 	indices := grid(60)
 	if !slices.Equal(drawnTriangles(Split(indices, 100, false)), indices) {
-		t.Error("a mesh split well in its own order was reordered")
+		test.Error("a mesh split well in its own order was reordered")
 	}
 }
 
 // q's case: a million vertices in shuffled order make 89 pieces and 5.8 million uploaded
 // vertices in their own order; ordered by lowest index, about as many as the mesh has.
-func TestAShuffledGridIsReorderedToUploadAboutItsOwnVertices(t *testing.T) {
+func TestAShuffledGridIsReorderedToUploadAboutItsOwnVertices(test *testing.T) {
 	const side = 400
 	indices := shuffled(grid(side))
 	pieces := Split(indices, shortIndexVertices, false)
-	checkPieces(t, indices, pieces, shortIndexVertices)
+	checkPieces(test, indices, pieces, shortIndexVertices)
 	if uploaded, vertices := uploadedVertices(pieces), side*side; uploaded > vertices*11/10 {
-		t.Errorf("%d vertices uploaded for a mesh of %d, want within a tenth", uploaded, vertices)
+		test.Errorf("%d vertices uploaded for a mesh of %d, want within a tenth", uploaded, vertices)
 	}
 }
 
 // A translucent mesh blends in the order its triangles are drawn, so its order is never changed.
-func TestATranslucentMeshKeepsItsOrderEvenWhenShuffled(t *testing.T) {
+func TestATranslucentMeshKeepsItsOrderEvenWhenShuffled(test *testing.T) {
 	indices := shuffled(grid(400))
 	pieces := Split(indices, shortIndexVertices, true)
-	checkPieces(t, indices, pieces, shortIndexVertices)
+	checkPieces(test, indices, pieces, shortIndexVertices)
 	if !slices.Equal(drawnTriangles(pieces), indices) {
-		t.Error("a mesh told to keep its order was drawn in another")
+		test.Error("a mesh told to keep its order was drawn in another")
 	}
 }
 
-func TestATriangleThatRepeatsAVertexTakesItOnce(t *testing.T) {
+func TestATriangleThatRepeatsAVertexTakesItOnce(test *testing.T) {
 	indices := []uint32{0, 1, 0, 2, 2, 1} // three vertices in all, each triangle repeating one
 	pieces := Split(indices, 3, false)
-	checkPieces(t, indices, pieces, 3)
+	checkPieces(test, indices, pieces, 3)
 	if len(pieces) != 1 {
-		t.Errorf("got %d pieces, want 1: the three vertices fit in one", len(pieces))
+		test.Errorf("got %d pieces, want 1: the three vertices fit in one", len(pieces))
 	}
 }
 
-func TestNoTrianglesMakeNoPieces(t *testing.T) {
+func TestNoTrianglesMakeNoPieces(test *testing.T) {
 	if pieces := Split(nil, shortIndexVertices, false); len(pieces) != 0 {
-		t.Errorf("got %d pieces from no triangles", len(pieces))
+		test.Errorf("got %d pieces from no triangles", len(pieces))
 	}
 }
 
@@ -160,7 +161,7 @@ func TestGatherCopiesAPiecesVerticesInItsOrder(test *testing.T) {
 // vertices, or a stray index) splits as a dense one does, every triangle once, each piece fitting,
 // and the pieces name the mesh's own vertices: its lookup is made for the vertices it uses, not
 // one entry for every number up to the largest.
-func TestAMeshThatUsesFewOfItsVerticesSplitsAsADenseOneDoes(t *testing.T) {
+func TestAMeshThatUsesFewOfItsVerticesSplitsAsADenseOneDoes(test *testing.T) {
 	dense := grid(60)
 	spread := make([]uint32, len(dense))
 	for position, index := range dense {
@@ -168,9 +169,9 @@ func TestAMeshThatUsesFewOfItsVerticesSplitsAsADenseOneDoes(t *testing.T) {
 	}
 	for _, keepOrder := range []bool{true, false} {
 		pieces := Split(spread, 100, keepOrder)
-		checkPieces(t, spread, pieces, 100)
+		checkPieces(test, spread, pieces, 100)
 		if want := Split(dense, 100, keepOrder); len(pieces) != len(want) {
-			t.Errorf("keepOrder %v: %d pieces, where the dense mesh makes %d", keepOrder, len(pieces), len(want))
+			test.Errorf("keepOrder %v: %d pieces, where the dense mesh makes %d", keepOrder, len(pieces), len(want))
 		}
 	}
 }
@@ -183,4 +184,57 @@ func TestGatherGivesZerosForAVertexPastTheValues(test *testing.T) {
 	if want := []float32{2, 2, 2, 0, 0, 0, 1, 1, 1}; !slices.Equal(got, want) {
 		test.Fatalf("gathered %v, want %v", got, want)
 	}
+}
+
+// Split numbers each piece's vertices with 16-bit indices. A largest piece above 65,536 vertices
+// cannot be numbered so, yet Split accepts it and its indices wrap around: 90,000 vertices in one
+// piece draw a quarter of their triangles with the wrong corners.
+func TestAPieceIsNeverLargerThan16BitIndicesCanNumber(test *testing.T) {
+	indices := grid(300) // 90,000 vertices
+	pieces := Split(indices, 100000, false)
+	if !slices.Equal(drawnTriangles(pieces), indices) {
+		test.Error("a piece of more than 65,536 vertices draws other triangles than the mesh's")
+	}
+}
+
+// A largest piece under a triangle's three vertices is taken as three: every piece still holds a
+// whole triangle and every triangle is drawn.
+func TestAPieceLimitUnderThreeStillDrawsEveryTriangle(test *testing.T) {
+	indices := grid(6)
+	for _, largest := range []int{-1, 0, 2} {
+		checkPieces(test, indices, Split(indices, largest, false), 3)
+	}
+}
+
+// Indices that do not make a whole triangle at the end are left out, and a list shorter than a
+// triangle makes no piece: neither fails.
+func TestIndicesLeftOverAfterTheLastTriangleAreLeftOut(test *testing.T) {
+	indices := grid(10)
+	pieces := Split(append(slices.Clone(indices), 7, 3000), 10, false)
+	if !slices.Equal(sortedTriangles(drawnTriangles(pieces)), sortedTriangles(indices)) {
+		test.Error("the whole triangles were not drawn exactly once with two indices left over")
+	}
+	for _, short := range [][]uint32{{4}, {4, 9}} {
+		if pieces := Split(short, shortIndexVertices, false); len(pieces) != 0 {
+			test.Errorf("%v made %d pieces, want none", short, len(pieces))
+		}
+	}
+}
+
+// farIndex is an index past what a 32-bit int holds: int(farIndex) is negative there.
+const farIndex = 1 << 31
+
+// Split numbers vertices by the largest index plus one. On 32 bits an index of 2^31 or more is a
+// negative int, the lookup cannot be made, and Split panics: a backend that splits meshes on such
+// a device (gles without 32-bit indices, the 3DS) stops the program on one stray index.
+func TestAStrayIndexPast32BitsDoesNotStopSplit(test *testing.T) {
+	if strconv.IntSize != 32 {
+		test.Skip("int(2^31) is negative only where int has 32 bits (GOARCH=386); on 64 bits the lookup is 8 GiB")
+	}
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			test.Fatalf("Split panicked: %v", recovered)
+		}
+	}()
+	Split([]uint32{0, 1, 2, 2, 1, farIndex}, 4, true)
 }

@@ -6,6 +6,18 @@ import (
 	"github.com/akrck02/go-renderer/graphics"
 )
 
+func TestAnEnvironmentWithoutSkyOrScaleTakesTheDefaults(test *testing.T) {
+	var environment Environment
+	if environment.EffectiveSky() == nil || environment.EffectiveVerticalScale() != 1 {
+		test.Fatalf("sky %v, vertical scale %v; want the default sky and 1", environment.EffectiveSky(), environment.EffectiveVerticalScale())
+	}
+	own := &Sky{}
+	environment.Sky, environment.VerticalScale = own, 3
+	if environment.EffectiveSky() != own || environment.EffectiveVerticalScale() != 3 {
+		test.Fatalf("sky %p, vertical scale %v; want its own sky %p and 3", environment.EffectiveSky(), environment.EffectiveVerticalScale(), own)
+	}
+}
+
 // A program may write scene.Scene{} instead of scene.New(): its zero environment must light the
 // scene as the default one does, not draw everything black.
 func TestAZeroEnvironmentIsLitAsTheDefaultOne(test *testing.T) {

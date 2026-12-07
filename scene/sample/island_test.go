@@ -79,3 +79,57 @@ func TestEveryFaceOfTheSampleScenesPointsOut(test *testing.T) {
 		}
 	}
 }
+
+// TestEveryFaceOfTheSampleScenesPointsOut lets a face pass that points up, for the ground, but
+// asks it of every mesh: a box whose bottom faced into it, upward, would pass. Here a sheet of
+// ground faces up and every other one-sided face faces out of its mesh, the bottoms of boxes
+// included, which the 3DS lights by their normals as it does the rest.
+func TestEveryClosedMeshOfTheSampleScenesFacesOutOnEverySide(test *testing.T) {
+	for _, mesh := range sampleMeshes() {
+		if mesh.Material != nil && mesh.Material.DoubleSided {
+			continue // drawn from both sides
+		}
+		middle := meshMiddle(mesh)
+		triangles := mesh.VertexCount() / 3
+		if len(mesh.Indices) > 0 {
+			triangles = len(mesh.Indices) / 3
+		}
+		for triangle := range triangles {
+			normal, faceMiddle := faceNormal(mesh, triangle)
+			facesOut := normal.Dot(between(middle, faceMiddle)) > 0
+			if mesh.Ground {
+				facesOut = normal[1] > 0
+			}
+			if !facesOut {
+				test.Errorf("%s: triangle %d faces the wrong way (normal %v)", mesh.Name, triangle, normal)
+				break
+			}
+		}
+	}
+}
+
+// The island's trees are cones whose triangles go clockwise seen from outside, so the normals
+// ComputeNormals gives them point into the tree. The desktop, browser and Metal shaders turn a
+// normal round on a face seen from behind (gl_FrontFacing), which hides it; the 3DS bakes the
+// light into each vertex from its normal alone (nintendo3ds/bake.go), so there the side of a tree
+// facing the sun is dark and the side away from it lit. island3ds draws this island.
+func TestATreesNormalsPointOutOfIt(test *testing.T) {
+	fine := treeMesh()
+	for _, mesh := range []struct {
+		name      string
+		positions []float32
+		normals   []float32
+	}{{"near", fine.Positions, fine.Normals}, {"far", fine.Details[0].Mesh.Positions, fine.Details[0].Mesh.Normals}} {
+		for vertex := 0; 3*vertex+2 < len(mesh.positions); vertex++ {
+			x, y, z := mesh.positions[3*vertex], mesh.positions[3*vertex+1], mesh.positions[3*vertex+2]
+			if y != 0 {
+				continue // the tip, where every side meets
+			}
+			outward := x*mesh.normals[3*vertex] + z*mesh.normals[3*vertex+2]
+			if outward <= 0 {
+				test.Fatalf("the %s tree's normal at (%v, %v, %v) is %v, pointing into it", mesh.name, x, y, z,
+					mesh.normals[3*vertex:3*vertex+3])
+			}
+		}
+	}
+}

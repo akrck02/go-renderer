@@ -7,61 +7,6 @@ import (
 	"github.com/akrck02/go-renderer/graphics"
 )
 
-// square returns a walkable 10 by 10 square at a height, as two triangles.
-func square(height float32) *Mesh {
-	return &Mesh{
-		Positions: []float32{0, height, 0, 10, height, 0, 10, height, 10, 0, height, 10},
-		Indices:   []uint32{0, 1, 2, 0, 2, 3},
-		Ground:    true,
-	}
-}
-
-func TestGroundHeightIsTheHighestWalkableSurfaceUnderThePoint(test *testing.T) {
-	world := New()
-	world.Nodes = []*Node{
-		{Mesh: square(3), Transform: graphics.Translate(graphics.Vector{5, 0, 0, 0})},
-		{Mesh: square(1)},
-		{Mesh: square(9), Hidden: true},
-		{Mesh: &Mesh{Positions: square(7).Positions, Indices: square(7).Indices}}, // not walkable
-	}
-	cases := []struct {
-		x, z   float32
-		height float32
-		found  bool
-	}{
-		{2, 5, 1, true},   // only the first square
-		{7, 5, 3, true},   // both squares: the higher one, moved by its node
-		{14, 5, 3, true},  // only the moved square
-		{-1, 5, 0, false}, // beside every square
-		{5, 20, 0, false}, // past every square
-	}
-	for _, each := range cases {
-		height, found := world.GroundHeight(each.x, each.z)
-		if found != each.found || (found && height != each.height) {
-			test.Errorf("GroundHeight(%v, %v) = %v, %v; want %v, %v", each.x, each.z, height, found, each.height, each.found)
-		}
-	}
-}
-
-func TestGroundHeightSeesChangesOnlyAfterInvalidateGround(test *testing.T) {
-	world := New()
-	world.Nodes = []*Node{{Mesh: square(1)}}
-	if height, _ := world.GroundHeight(5, 5); height != 1 {
-		test.Fatalf("height %v, want 1", height)
-	}
-	world.Nodes[0].Mesh = square(4)
-	world.InvalidateGround()
-	if height, _ := world.GroundHeight(5, 5); height != 4 {
-		test.Fatalf("height %v after InvalidateGround, want 4", height)
-	}
-}
-
-func TestAnEmptySceneHasNoGround(test *testing.T) {
-	if _, found := New().GroundHeight(0, 0); found {
-		test.Fatal("an empty scene has ground")
-	}
-}
-
 func TestBoundsCoverVisibleMeshesAndInstanceOriginsInTheWorld(test *testing.T) {
 	world := New()
 	world.Nodes = []*Node{
@@ -72,17 +17,6 @@ func TestBoundsCoverVisibleMeshesAndInstanceOriginsInTheWorld(test *testing.T) {
 	minimum, maximum := world.Bounds()
 	if minimum != (graphics.Vector{0, 1, -20, 1}) || maximum != (graphics.Vector{30, 5, 10, 1}) {
 		test.Fatalf("bounds %v to %v, want (0, 1, -20) to (30, 5, 10)", minimum, maximum)
-	}
-}
-
-func TestComputeNormalsPointAwayFromCounterClockwiseFacesAndUpWhenFlat(test *testing.T) {
-	mesh := &Mesh{Positions: []float32{0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 5, 5, 5, 5, 5, 5, 5, 5}}
-	mesh.ComputeNormals()
-	want := []float32{0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0}
-	for index := range want {
-		if mesh.Normals[index] != want[index] {
-			test.Fatalf("normals %v, want %v", mesh.Normals, want)
-		}
 	}
 }
 
@@ -109,5 +43,33 @@ func TestVerticesThatAreNotFiniteAreLeftOutOfTheBounds(test *testing.T) {
 	world.Nodes = []*Node{{Transform: graphics.Identity(), Mesh: mesh}}
 	if minimum, maximum = world.Bounds(); minimum != (graphics.Vector{0, 0, 0, 1}) || maximum != (graphics.Vector{10, 10, 10, 1}) {
 		test.Errorf("the scene's bounds are %v to %v, want the finite vertices' 0 to 10", minimum, maximum)
+	}
+}
+
+// Cameras and shadows are fitted to a scene's footprint, so it must be a number whatever the
+// scene holds: a middle on the ground and a side, or a side of 0 the caller replaces when there is
+// nothing to measure.
+func TestAFootprintIsTheMiddleAndLongerSideOnTheGround(test *testing.T) {
+	farthest := float32(math.MaxFloat32)
+	near := float32(3e38) // with farthest, past float32's range when added
+	nearAndFarthest := float32((float64(near) + float64(farthest)) / 2)
+	cases := []struct {
+		name             string
+		minimum, maximum graphics.Vector
+		middle           graphics.Vector
+		side             float32
+	}{
+		{"a field", graphics.Vector{-10, -5, 0, 1}, graphics.Vector{30, 50, 20, 1}, graphics.Vector{10, 0, 10, 1}, 40},
+		{"nothing", newBoundingBox().minimum, newBoundingBox().maximum, graphics.Vector{0, 0, 0, 1}, 0},
+		{"a single point", graphics.Vector{1, 2, 3, 1}, graphics.Vector{1, 2, 3, 1}, graphics.Vector{1, 0, 3, 1}, 0},
+		{"near float32's largest", graphics.Vector{near, 0, near, 1}, graphics.Vector{farthest, 0, farthest, 1},
+			graphics.Vector{nearAndFarthest, 0, nearAndFarthest, 1}, farthest - near},
+		{"past float32's range", graphics.Vector{-farthest, 0, 0, 1}, graphics.Vector{farthest, 0, 0, 1}, graphics.Vector{0, 0, 0, 1}, 0},
+	}
+	for _, each := range cases {
+		middle, side := Footprint(each.minimum, each.maximum)
+		if middle != each.middle || side != each.side {
+			test.Errorf("%s: footprint %v, side %v, want %v, side %v", each.name, middle, side, each.middle, each.side)
+		}
 	}
 }

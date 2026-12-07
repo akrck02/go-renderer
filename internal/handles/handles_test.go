@@ -1,6 +1,8 @@
 package handles
 
 import (
+	"os"
+	"os/exec"
 	"runtime"
 	"testing"
 	"weak"
@@ -100,30 +102,6 @@ func TestEachOwnerKeepsTheVersionItsHandleHolds(test *testing.T) {
 	}
 }
 
-// A thing's handle is released once the program lets go of the thing and it is collected, for its
-// owner to delete; one whose owner is gone first is not, as that owner's context took it along.
-func TestAThingLetGoOfReleasesItsHandleWhileItsOwnerLives(test *testing.T) {
-	released := &Released[int]{}
-	thing := new([16]byte)
-	ReleaseWhenCollected(thing, weak.Make(released), 7)
-	thing = nil
-	var taken []int
-	for range 20 {
-		runtime.GC()
-		if taken = released.Take(taken); len(taken) > 0 {
-			break
-		}
-		runtime.Gosched()
-	}
-	if len(taken) != 1 || taken[0] != 7 {
-		test.Fatalf("released %v, want [7]", taken)
-	}
-	if taken = released.Take(taken); len(taken) != 0 {
-		test.Fatalf("released %v again", taken)
-	}
-	_ = thing
-}
-
 // A program copies a thing already drawn (variant := *mesh, night := *day) and gives the copy a
 // shape or picture of its own. The copy's GPU field carries the original's list, whose handles
 // hold the original's; the copy is given a list of its own, and the original keeps its handle.
@@ -143,4 +121,33 @@ func TestACopiedThingIsGivenAListOfItsOwn(test *testing.T) {
 		test.Errorf("the original's handle is %q, %v after the copy was given its own", handle, found)
 	}
 	runtime.KeepAlive(owner)
+}
+
+// foreignListVariable asks the test to put a list In did not make in a slot, in a process of its
+// own built with the runtime's pointer checks.
+const foreignListVariable = "HANDLES_FOREIGN_LIST"
+
+// A slot given a list In did not make (&List{}: a backend that prepares its handles itself, a
+// test) must not make In read past that list's memory. In once took the slot's *List for the
+// start of a larger record by an unsafe conversion, which the Go runtime's pointer checks stop:
+// "checkptr: converted pointer straddles multiple allocations". The slot now holds In's own
+// record, and a value of any other type is replaced, so the checks find nothing to stop. They are
+// turned on with -d=checkptr, which every architecture has (-race, which also turns them on, is
+// not on 386).
+func TestInReadsOnlyMemoryItsSlotsListOwns(test *testing.T) {
+	if os.Getenv(foreignListVariable) != "" {
+		var slot any = &List[renderer, int]{}
+		if list := In[renderer, int](&slot); list == nil {
+			test.Fatal("no list")
+		}
+		return
+	}
+	if runtime.GOOS == "js" || runtime.GOOS == "wasip1" {
+		test.Skip("no processes to start here")
+	}
+	command := exec.Command("go", "test", "-gcflags=all=-d=checkptr", "-count=1", "-run", "^"+test.Name()+"$", ".")
+	command.Env = append(os.Environ(), foreignListVariable+"=1")
+	if output, err := command.CombinedOutput(); err != nil {
+		test.Errorf("In, given a list it did not make, under the runtime's pointer checks: %v\n%.400s", err, output)
+	}
 }

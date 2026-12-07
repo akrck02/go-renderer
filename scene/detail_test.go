@@ -15,3 +15,16 @@ func TestLevelForScreenSizePicksTheCoarsestThatFits(test *testing.T) {
 		test.Errorf("Level returns the wrong mesh")
 	}
 }
+
+// A level of detail is used below its threshold, not at it.
+func TestALevelStartsJustBelowItsScreenSize(test *testing.T) {
+	mesh := &Mesh{Details: []DetailLevel{{ScreenSize: 0.5}, {ScreenSize: 0.1}}}
+	for _, sample := range []struct {
+		size  float32
+		level int
+	}{{1, 0}, {0.5, 0}, {0.4999, 1}, {0.1, 1}, {0.0999, 2}, {0, 2}} {
+		if level := mesh.LevelForScreenSize(sample.size); level != sample.level {
+			test.Errorf("at a screen size of %v: level %d, want %d", sample.size, level, sample.level)
+		}
+	}
+}

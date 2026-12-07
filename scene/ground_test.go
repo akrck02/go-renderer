@@ -1,6 +1,8 @@
 package scene
 
 import (
+	"fmt"
+	"math"
 	"math/rand/v2"
 	"runtime"
 	"testing"
@@ -166,5 +168,116 @@ func TestManyLargeTrianglesBesideSmallOnesAreIndexedToo(test *testing.T) {
 	}
 	if large := len(world.ground.large); large > mostLargeTriangles {
 		test.Errorf("every question tests %d large triangles, want at most %d", large, mostLargeTriangles)
+	}
+}
+
+// A program that builds its ground (a terrain from noise, a height divided by a distance of zero)
+// can make a corner no surface has (not a number, infinite); the rest of its ground must still be
+// found.
+
+// goodGround is a walkable triangle at height 1 over the square from (0, 0) to (10, 10).
+func goodGround() *Node {
+	return &Node{Mesh: &Mesh{Ground: true, Positions: []float32{0, 1, 0, 10, 1, 0, 0, 1, 10}}}
+}
+
+// groundHeightBeside asks the height at (1, 1) of a scene with the good ground and a walkable
+// mesh, and tells what it panicked with, if it did.
+func groundHeightBeside(mesh *Mesh) (height float32, found bool, panicked string) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			panicked = fmt.Sprint(recovered)
+		}
+	}()
+	mesh.Ground = true
+	world := New()
+	world.Nodes = []*Node{{Mesh: mesh}, goodGround()}
+	height, found = world.GroundHeight(1, 1)
+	return height, found, ""
+}
+
+// A triangle with a corner that is not a number or infinite, or with heights that are not numbers,
+// or an index past its mesh's positions (a mesh a program built, or one a loader let through), is
+// left out, and an empty mesh or a triangle of one point adds nothing: asking for the ground does
+// not panic, and the good ground beside them is found as it would be alone.
+func TestOddMeshesBesideTheGroundDoNotHideIt(test *testing.T) {
+	notANumber, infinity := float32(math.NaN()), float32(math.Inf(1))
+	for name, mesh := range map[string]*Mesh{
+		"empty":                      {},
+		"one point":                  {Positions: []float32{1, 5, 1, 1, 5, 1, 1, 5, 1}},
+		"a corner not a number":      {Positions: []float32{notANumber, 5, 0, 10, 5, 0, 0, 5, 10}},
+		"no corner a number":         {Positions: []float32{notANumber, 5, notANumber, notANumber, 5, notANumber, notANumber, 5, notANumber}},
+		"heights not a number":       {Positions: []float32{0, notANumber, 0, 10, notANumber, 0, 0, notANumber, 10}},
+		"an infinite corner":         {Positions: []float32{infinity, 5, 0, 10, 5, 0, 0, 5, 10}},
+		"an index past the vertices": {Positions: []float32{0, 5, 0, 10, 5, 0, 0, 5, 10}, Indices: []uint32{0, 1, 7}},
+	} {
+		height, found, panicked := groundHeightBeside(mesh)
+		if panicked != "" || !found || height != 1 {
+			test.Errorf("beside a mesh with %s the ground is at %v (found: %v, panicked: %q), want 1", name, height, found, panicked)
+		}
+	}
+}
+
+// The ground's cells are sized by the median triangle, and a triangle covering more than
+// mostCellsATriangle cells is put aside, its cells counted as an int. On a 32-bit target (the 3DS
+// through TinyGo, GOARCH=386 here) an int holds up to 2^31 - 1: run with GOARCH=386 to see it.
+
+// islandOverSeaFloor is two walkable triangles a metre wide by the corner, over a sea floor of one
+// triangle 65,536 by 32,769 metres: the floor covers 65,537 × 32,770 cells of a metre, more than
+// a 32-bit int counts.
+func islandOverSeaFloor() *Scene {
+	island := &Mesh{Ground: true, Positions: []float32{0, 1, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2},
+		Indices: []uint32{0, 2, 1, 3, 5, 4}}
+	floor := &Mesh{Ground: true, Positions: []float32{0, -5, 0, 65536, -5, 0, 0, -5, 32769}, Indices: []uint32{0, 2, 1}}
+	world := New()
+	world.Nodes = []*Node{{Transform: graphics.Identity(), Mesh: island}, {Transform: graphics.Identity(), Mesh: floor}}
+	return world
+}
+
+// A sea floor wide in cells under a small island is ground, on 32 bits as on 64: its cells
+// counted past an int's range wrapped to a number below zero, which passed for "few cells", and
+// making the list of them panicked (makeslice: cap out of range).
+func TestASeaFloorOfManyCellsIsGroundOn32Bits(test *testing.T) {
+	world := islandOverSeaFloor()
+	if height, found := world.GroundHeight(30000, 10000); !found || height != -5 {
+		test.Errorf("the sea floor is at %v, %v, want -5", height, found)
+	}
+}
+
+// The ground keeps only the cells that hold triangles, found by a key of column and row, sorted a
+// byte of the key at a time.
+
+// steppingStones are small walkable triangles, one a metre wide at each place, each at its own
+// height, all below zero on both axes.
+func steppingStones(places [][2]float32) *Scene {
+	mesh := &Mesh{Ground: true}
+	for number, place := range places {
+		x, z, height := place[0], place[1], float32(number)
+		first := uint32(len(mesh.Positions) / 3)
+		mesh.Positions = append(mesh.Positions, x, height, z, x+1, height, z, x, height, z+1)
+		mesh.Indices = append(mesh.Indices, first, first+2, first+1)
+	}
+	world := New()
+	world.Nodes = []*Node{{Transform: graphics.Identity(), Mesh: mesh}}
+	return world
+}
+
+// Stones spread over more than 256 columns and rows (so the keys differ in more than their lowest
+// byte), on both diagonals and below zero, are each found at their own height, and the water
+// between them is not ground.
+func TestStonesAcrossManyCellsAreEachFoundAtTheirHeight(test *testing.T) {
+	var places [][2]float32
+	for step := range 300 {
+		places = append(places, [2]float32{float32(-1000 + 3*step), float32(-1000 + 3*step)})
+		places = append(places, [2]float32{float32(-1000 + 3*step), float32(-1000 + 3*(299-step))})
+	}
+	world := steppingStones(places)
+	for number, place := range places {
+		height, found := world.GroundHeight(place[0]+0.25, place[1]+0.25)
+		if !found || height != float32(number) {
+			test.Fatalf("stone %d at %v is at %v, %v", number, place, height, found)
+		}
+	}
+	if _, found := world.GroundHeight(-1000+1.5, -1000+1.5); found {
+		test.Error("the water between two stones is ground")
 	}
 }
