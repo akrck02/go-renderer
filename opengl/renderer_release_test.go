@@ -6,6 +6,7 @@ import (
 	"github.com/go-gl/gl/v4.1-core/gl"
 
 	"github.com/akrck02/go-renderer/internal/handles"
+	"github.com/akrck02/go-renderer/opengl/overlay"
 )
 
 // Hunter q, round 226: gles's SceneRenderer has Release, "for a program that makes a renderer
@@ -17,7 +18,6 @@ import (
 
 // A scene renderer the program is done with deletes what it made in a context that lives on.
 func TestASceneRendererCanLetGoOfWhatItMadeInALivingContext(test *testing.T) {
-	test.Skip("hunter: opengl's SceneRenderer has no Release, so one made again in a living window leaves its GPU objects (round 226)")
 	renderer := newTextureTestRenderer(test)
 	world, lens := twoTintedQuads()
 	renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
@@ -34,4 +34,40 @@ func TestASceneRendererCanLetGoOfWhatItMadeInALivingContext(test *testing.T) {
 	if gl.IsVertexArray(vertexArray) {
 		test.Error("a released renderer's mesh is still on the GPU")
 	}
+}
+
+// A released renderer leaves no texture or program of its own, and releasing it again (two owners
+// of one view that both clean up) deletes nothing of a renderer made since, though the context
+// may have given it the same names.
+func TestAReleasedRendererLeavesNothingAndASecondReleaseDeletesNothingElse(test *testing.T) {
+	first := newTextureTestRenderer(test)
+	world, lens := twoTintedQuads()
+	first.Draw(world, lens, texturedWidth, texturedHeight, 0)
+	var textures []uint32
+	for _, uploaded := range first.textures.bySampling {
+		textures = append(textures, uploaded.handle)
+	}
+	program := first.sceneProgram.handle
+	first.Release()
+	for _, texture := range textures {
+		if gl.IsTexture(texture) {
+			test.Errorf("a released renderer's texture %d is still on the GPU", texture)
+		}
+	}
+	if gl.IsProgram(program) {
+		test.Error("a released renderer's scene program is still on the GPU")
+	}
+	second, err := NewSceneRenderer(overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	second.Shadows.Enabled = false
+	world, lens = twoTintedQuads()
+	second.Draw(world, lens, texturedWidth, texturedHeight, 0)
+	buffers, _, _ := (*handles.In[SceneRenderer, *meshBuffers](&world.Nodes[0].Mesh.GPU)).Of(second.self)
+	first.Release()
+	if !gl.IsProgram(second.sceneProgram.handle) || !gl.IsVertexArray(buffers.vertexArray) {
+		test.Error("a second Release of the first renderer deleted the second's program or mesh")
+	}
+	second.Release()
 }

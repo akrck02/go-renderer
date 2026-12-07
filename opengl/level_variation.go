@@ -53,9 +53,13 @@ func uploadVariation(owner contextOwner, variation *scene.LevelVariation) uint32
 	if uploaded && version == variation.Version() {
 		return texture
 	}
+	renderer := owner.Value()
 	if uploaded {
 		changed := texture // handed to cgo by address, so on the heap: only here, not in every frame
 		gl.DeleteTextures(1, &changed)
+		if renderer != nil {
+			delete(renderer.made.variations, texture)
+		}
 	}
 	var largestSide int32
 	gl.GetIntegerv(gl.MAX_TEXTURE_SIZE, &largestSide)
@@ -63,6 +67,9 @@ func uploadVariation(owner contextOwner, variation *scene.LevelVariation) uint32
 	// would draw flat where OffsetAt lifts what floats on it
 	data, columns, rows := fitting.ShrinkGrid(sceneplan.InterleaveHarmonics(variation), harmonicChannels, variation.Columns, variation.Rows, int(largestSide))
 	texture = uploadHarmonicTexture(columns, rows, data)
+	if renderer != nil {
+		renderer.made.variations[texture] = struct{}{}
+	}
 	contexts.Set(owner, texture, variation.Version())
 	return texture
 }

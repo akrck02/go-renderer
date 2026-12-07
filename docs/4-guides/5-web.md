@@ -100,7 +100,9 @@ collector frees it (the planner holds a mesh it stopped meeting for one to two s
 a program that builds its terrain anew or shows a new picture every second keeps only what it
 draws. The desktop renderer does the same for its meshes and textures. A renderer made again on a
 context that lives on (a page that swaps its scene for a flat view) calls `Release` on the old
-one, which deletes its programs, atlases and buffers too; a lost context takes them with it.
+one, which deletes its programs, atlases and buffers too; a lost context takes them with it. The
+desktop's `opengl.SceneRenderer` has the same `Release`, for a renderer made again in a window
+that stays open.
 
 They use **only what OpenGL ES 2.0 has**, so the same code runs on any phone and in WebGL2. So
 the shaders are GLSL ES 1.00 and the atlas is a `LUMINANCE` texture. Where they are

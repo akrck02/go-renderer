@@ -102,11 +102,11 @@ func wholeInstances(owner contextOwner, instances *scene.Instances, mesh *meshBu
 	contexts := handles.In[SceneRenderer, *instanceBatch](&instances.GPU)
 	batch, _, _ := contexts.Of(owner)
 	if batch != nil && batch.mesh != mesh {
-		batch.release()
+		releaseBatch(owner, batch)
 		batch = nil
 	}
 	if batch == nil {
-		batch = newInstanceBatch(mesh)
+		batch = newInstanceBatch(owner, mesh)
 		contexts.Set(owner, batch, 0) // its mesh, not a version, tells when it is made again
 	}
 	fillInstanceBuffer(batch.instanceBuffer, sceneplan.PackInstances(instances))

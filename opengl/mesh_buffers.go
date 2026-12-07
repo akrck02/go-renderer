@@ -66,6 +66,7 @@ func uploadMesh(owner contextOwner, mesh *scene.Mesh) *meshBuffers {
 		buffers = newMeshBuffers()
 		if renderer := owner.Value(); renderer != nil { // it draws, so it lives
 			handles.ReleaseWhenCollected(mesh, weak.Make(renderer.releasedMeshes), buffers)
+			renderer.made.meshes[buffers] = struct{}{}
 		}
 	}
 	contexts.Set(owner, buffers, mesh.Version())
@@ -123,14 +124,23 @@ func ensureUVs(buffers *meshBuffers, mesh *scene.Mesh, material *scene.Material)
 func (renderer *SceneRenderer) deleteReleasedMeshes() {
 	renderer.letGo = renderer.releasedMeshes.Take(renderer.letGo)
 	for _, buffers := range renderer.letGo {
-		gl.DeleteVertexArrays(1, &buffers.vertexArray)
-		gl.DeleteBuffers(1, &buffers.vertexBuffer)
-		gl.DeleteBuffers(1, &buffers.indexBuffer)
-		if buffers.uvBuffer != 0 {
-			gl.DeleteBuffers(1, &buffers.uvBuffer)
-		}
+		renderer.deleteMesh(buffers)
 	}
 	clear(renderer.letGo)
+}
+
+// deleteMesh deletes a mesh's vertex array and buffers, once: Release may have deleted them.
+func (renderer *SceneRenderer) deleteMesh(buffers *meshBuffers) {
+	if _, made := renderer.made.meshes[buffers]; !made {
+		return
+	}
+	delete(renderer.made.meshes, buffers)
+	gl.DeleteVertexArrays(1, &buffers.vertexArray)
+	gl.DeleteBuffers(1, &buffers.vertexBuffer)
+	gl.DeleteBuffers(1, &buffers.indexBuffer)
+	if buffers.uvBuffer != 0 {
+		gl.DeleteBuffers(1, &buffers.uvBuffer)
+	}
 }
 
 func newMeshBuffers() *meshBuffers {

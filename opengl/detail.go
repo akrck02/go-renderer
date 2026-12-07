@@ -103,11 +103,11 @@ func (batches instanceBatches) FillBatch(handle any, mesh *scene.Mesh, packed []
 	buffers := uploadMesh(batches.owner, mesh)
 	batch, _ := handle.(*instanceBatch)
 	if batch != nil && batch.mesh != buffers {
-		batch.release()
+		releaseBatch(batches.owner, batch)
 		batch = nil
 	}
 	if batch == nil {
-		batch = newInstanceBatch(buffers)
+		batch = newInstanceBatch(batches.owner, buffers)
 	}
 	if len(packed) > 0 {
 		fillInstanceBuffer(batch.instanceBuffer, packed)
@@ -115,9 +115,15 @@ func (batches instanceBatches) FillBatch(handle any, mesh *scene.Mesh, packed []
 	return batch
 }
 
-// release deletes what the batch owns, its vertex array and instance buffer; its mesh's buffers
-// stay, as other batches draw them.
-func (batch *instanceBatch) release() {
+// releaseBatch deletes what a batch owns, its vertex array and instance buffer, once; its mesh's
+// buffers stay, as other batches draw them.
+func releaseBatch(owner contextOwner, batch *instanceBatch) {
+	if renderer := owner.Value(); renderer != nil {
+		if _, made := renderer.made.batches[batch]; !made { // Release deleted it already
+			return
+		}
+		delete(renderer.made.batches, batch)
+	}
 	gl.DeleteVertexArrays(1, &batch.vertexArray)
 	gl.DeleteBuffers(1, &batch.instanceBuffer)
 }
@@ -129,9 +135,13 @@ func (instanceBatches) RewriteInstances(handle any, position int, packed []float
 	gl.BufferSubData(gl.ARRAY_BUFFER, position*sceneplan.FloatsPerInstance*bytesPerFloat, len(packed)*bytesPerFloat, firstFloat(packed))
 }
 
-// newInstanceBatch creates a vertex array that combines a mesh with its own instance buffer.
-func newInstanceBatch(mesh *meshBuffers) *instanceBatch {
+// newInstanceBatch creates a vertex array that combines a mesh with its own instance buffer, in
+// the owner's context.
+func newInstanceBatch(owner contextOwner, mesh *meshBuffers) *instanceBatch {
 	batch := &instanceBatch{mesh: mesh}
+	if renderer := owner.Value(); renderer != nil {
+		renderer.made.batches[batch] = struct{}{}
+	}
 	gl.GenVertexArrays(1, &batch.vertexArray)
 	gl.GenBuffers(1, &batch.instanceBuffer)
 	gl.BindVertexArray(batch.vertexArray)

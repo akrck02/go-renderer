@@ -45,6 +45,8 @@ type SceneRenderer struct {
 	// letGo is the slice they are taken into, reused.
 	releasedMeshes *handles.Released[*meshBuffers]
 	letGo          []*meshBuffers
+	made           madeObjects // what it made that only it can find again, for Release
+	released       bool        // Release ran: the renderer must not draw, and a second Release does nothing
 }
 
 // ShadowSettings controls the sun shadows (see sceneplan.ShadowSettings).
@@ -76,7 +78,7 @@ func NewSceneRenderer(fonts overlay.Fonts) (*SceneRenderer, error) {
 		return nil, err
 	}
 	renderer := &SceneRenderer{sceneProgram: sceneProgram, sky: sky, Shadows: DefaultShadowSettings(), profiler: newPassProfiler(),
-		releasedMeshes: &handles.Released[*meshBuffers]{}}
+		releasedMeshes: &handles.Released[*meshBuffers]{}, made: newMadeObjects()}
 	renderer.self = weak.Make(renderer)
 	renderer.planner = sceneplan.NewPlanner(instanceBatches{owner: renderer.self})
 	sky.owner = renderer.self
