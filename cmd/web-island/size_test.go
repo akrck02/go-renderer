@@ -24,21 +24,29 @@ func TestTheIslandStaysSmallEnoughToLoadQuickly(test *testing.T) {
 	if testing.Short() {
 		test.Skip("builds the island for the browser")
 	}
-	program := islandProgram(test)
-	var compressed bytes.Buffer
-	writer, err := gzip.NewWriterLevel(&compressed, gzip.BestCompression)
+	program, compressed := islandSizes(test)
+	if program > islandMostBytes || compressed > islandMostCompressedBytes {
+		test.Errorf("the island is %d bytes, %d compressed; at most %d and %d", program, compressed,
+			islandMostBytes, islandMostCompressedBytes)
+	}
+	test.Logf("the island is %d bytes, %d compressed", program, compressed)
+}
+
+// islandSizes are the island's size in bytes, built as the web guide builds it, and compressed
+// as a host compresses it with gzip.
+func islandSizes(test *testing.T) (program, compressed int) {
+	test.Helper()
+	built := islandProgram(test)
+	var packed bytes.Buffer
+	writer, err := gzip.NewWriterLevel(&packed, gzip.BestCompression)
 	if err != nil {
 		test.Fatal(err)
 	}
-	if _, err := writer.Write(program); err != nil {
+	if _, err := writer.Write(built); err != nil {
 		test.Fatal(err)
 	}
 	if err := writer.Close(); err != nil {
 		test.Fatal(err)
 	}
-	if len(program) > islandMostBytes || compressed.Len() > islandMostCompressedBytes {
-		test.Errorf("the island is %d bytes, %d compressed; at most %d and %d", len(program), compressed.Len(),
-			islandMostBytes, islandMostCompressedBytes)
-	}
-	test.Logf("the island is %d bytes, %d compressed", len(program), compressed.Len())
+	return len(built), packed.Len()
 }
