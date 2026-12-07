@@ -133,3 +133,17 @@ func insideClip(clip graphics.Vector) bool {
 	limit := clip[3] * 1.00001
 	return clip[3] > 0 && abs32(clip[0]) <= limit && abs32(clip[1]) <= limit && abs32(clip[2]) <= limit
 }
+
+// CoveringLens plans a headset's frame, so it runs at every frame: the Meta Quest's programs call
+// it in their frame callback, after the eyes' poses. It gathers the eyes in the world and their
+// frustums' corners into lists made at each call, two allocations a frame where the rest of the
+// lens's work (TestALensesMatricesAndARayToTheGroundAllocateNothing) makes none.
+func TestPlanningAHeadsetsFrameFromItsEyesAllocatesNothing(test *testing.T) {
+	test.Skip("hunter: CoveringLens makes two lists at every call, and a headset calls it every frame (round 246)")
+	eyes, fields := headsetEyes(graphics.IdentityQuaternion())
+	rig := Rig{Position: graphics.Vector{0, 0, 0, 1}}
+	plan := func() { _, _ = CoveringLens(rig, eyes, fields, 0.1, 100) }
+	if allocations := testing.AllocsPerRun(100, plan); allocations != 0 {
+		test.Errorf("planning a frame from two eyes allocated %v times", allocations)
+	}
+}
