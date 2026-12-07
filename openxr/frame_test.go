@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/input"
 )
 
 func TestAPoseKeepsOpenXRsOrderAndIsAPoint(test *testing.T) {
@@ -63,5 +64,39 @@ func TestAFramesPanelsAreDrawableOnlyOnceItsEyesWereTaken(test *testing.T) {
 	}
 	if !stage.end() || stage.panelsDrawable() || stage.end() {
 		test.Error("a drawn frame was not given back exactly once, or its panels stay drawable after it")
+	}
+}
+
+// A headset draws 72 frames a second or more and a pause of the collector is a stutter the person
+// feels: what a frame does in plain Go (the runtime's news, the frame's stages, the head and eyes
+// it hands out, the controllers put into the input) allocates nothing. Each part runs once first.
+func TestWhatAFrameDoesAllocatesNothing(test *testing.T) {
+	state := input.NewState()
+	controls := Controls{Left: Hand{StickX: 0.5, Lower: true}, Right: Hand{StickY: -0.25, Upper: true}, Menu: true}
+	life := &lifecycle{}
+	var stage frameStage
+	parts := []struct {
+		name string
+		run  func()
+	}{
+		{"taking the runtime's news", func() {
+			_ = life.change(stateReady)
+			life.began()
+			_ = life.change(stateFocused)
+			_ = life.focused() && life.finished()
+		}},
+		{"going through a frame's stages", func() { stage.begin(); stage.draw(); _ = stage.panelsDrawable() && stage.end() }},
+		{"handing out the head and the eyes", func() {
+			frame := emptyFrame(5)
+			frame.Head = poseFrom([4]float32{0, 0, 0, 1}, [3]float32{1, 2, 3})
+			_ = fieldFrom(-1, 1, 1, -1)
+		}},
+		{"putting the controllers into the input", func() { controls.Apply(state) }},
+	}
+	for _, part := range parts {
+		part.run()
+		if allocations := testing.AllocsPerRun(50, part.run); allocations != 0 {
+			test.Errorf("%s allocates %v times a frame", part.name, allocations)
+		}
 	}
 }

@@ -4,6 +4,27 @@ package openxr
 
 /*
 #include "bridge.h"
+
+// The calls of every frame (here, PollEvents' and a panel's Target) only read or write through
+// the pointers they are given, keep none of them and call no Go: without saying so, cgo would
+// move each answer (the display time, the head, the hands, an event) to the heap, ten allocations
+// or more a frame. session_frame_test.go checks that each is declared.
+#cgo noescape xr_poll_event
+#cgo nocallback xr_poll_event
+#cgo noescape xr_acquire_panel
+#cgo nocallback xr_acquire_panel
+#cgo noescape xr_wait_frame
+#cgo nocallback xr_wait_frame
+#cgo noescape xr_locate_head
+#cgo nocallback xr_locate_head
+#cgo noescape xr_locate_eyes
+#cgo nocallback xr_locate_eyes
+#cgo noescape xr_acquire_images
+#cgo nocallback xr_acquire_images
+#cgo noescape xr_read_controls
+#cgo nocallback xr_read_controls
+#cgo noescape xr_end_frame
+#cgo nocallback xr_end_frame
 */
 import "C"
 

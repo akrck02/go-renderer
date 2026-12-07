@@ -59,13 +59,15 @@ type etc1Half struct {
 // encodeETC1Block encodes a block of pixels, (x, y) at [y*4+x], as the specification's 64 bits.
 func encodeETC1Block(block *[16][3]uint8) uint64 {
 	best, bestError := uint64(0), -1
-	for _, flipped := range []bool{false, true} {
+	for _, flipped := range [...]bool{false, true} {
 		averages := halfAverages(block, flipped)
-		candidates := []bool{false}
+		// An array, not a slice grown with append: a texture is thousands of blocks, and TinyGo
+		// put each block's slice on the heap.
+		candidates, count := [...]bool{false, true}, 1
 		if fitsDifference(averages) {
-			candidates = append(candidates, true)
+			count = 2
 		}
-		for _, differential := range candidates {
+		for _, differential := range candidates[:count] {
 			word, distance := encodeWithBases(block, flipped, differential, averages)
 			if bestError < 0 || distance < bestError {
 				best, bestError = word, distance
