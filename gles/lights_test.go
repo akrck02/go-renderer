@@ -1,6 +1,7 @@
 package gles
 
 import (
+	"errors"
 	"testing"
 	"time"
 )
@@ -75,5 +76,22 @@ func TestTheLightOfAnUnlimitedDeviceEndsWhereIntHasThirtyTwoBits(test *testing.T
 	}
 	if layer.target.width != 400 {
 		test.Errorf("the light is %d wide, want 400", layer.target.width)
+	}
+}
+
+// A light layer whose shaders do not link leaves no program behind, whichever link fails. The
+// pass goes on without lights and keeps no layer to delete, so Release, which "deletes everything
+// the renderer made in its context: its programs", would never reach a program left here.
+func TestALightLayerThatCannotBeMadeLeavesNoProgramBehind(test *testing.T) {
+	test.Skip("hunter: a light layer whose multiply program fails to link leaves its add program on the context, out of Release's reach (round 247)")
+	const programsInALightLayer = 2
+	for failAt := 1; failAt <= programsInALightLayer; failAt++ {
+		fake := &failingLinks{recorder: newRecorder(), failAt: failAt, live: map[Program]bool{}}
+		if _, err := newLightLayer(fake); !errors.Is(err, ProgramNotLinked) {
+			test.Fatalf("link %d failing: %v, want %s", failAt, err, ProgramNotLinked.Name())
+		}
+		if len(fake.live) != 0 {
+			test.Errorf("link %d of %d failing leaves %d programs undeleted", failAt, programsInALightLayer, len(fake.live))
+		}
 	}
 }
