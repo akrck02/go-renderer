@@ -68,13 +68,11 @@ func (fake *failingLinks) ProgramLinked(Program) (bool, string) {
 	return true, ""
 }
 
-// opengl's NewSceneRenderer now deletes what it made when a step fails, so a program that tries
-// again, or goes on without a scene, keeps nothing it cannot reach; its last step is gles's
-// NewFlatRenderer. A renderer gles cannot make leaves no program behind either, whichever link
-// fails: today a program that fails to link is not deleted, the quads' screen program is kept when
-// the linear one fails, and NewSceneRenderer keeps its scene program when the quads fail.
+// A renderer gles cannot make leaves no program behind, whichever link fails: neither the one
+// that failed nor those made before it. A program that tries again, or goes on without it (as
+// opengl's NewSceneRenderer does when its last step, gles' NewFlatRenderer, fails), keeps nothing
+// it cannot reach.
 func TestARendererThatCannotBeMadeLeavesNoProgramBehind(test *testing.T) {
-	test.Skip("hunter: gles keeps a program that failed to link, and the programs made before a later one fails (round 240)")
 	makers := map[string]func(Functions) error{
 		"flat": func(functions Functions) error {
 			_, err := NewFlatRenderer(functions, overlay.Fonts{})

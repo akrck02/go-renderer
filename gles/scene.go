@@ -59,6 +59,7 @@ func NewSceneRenderer(functions Functions, fonts overlay.Fonts) (*SceneRenderer,
 	}
 	quads, err := newQuadPass(functions, fonts)
 	if err != nil {
+		shaders.deleteProgram() // a program that tries again keeps nothing it cannot reach
 		return nil, err
 	}
 	limits, told := quads.limits, quads.notices // the overlay's pass asked the device

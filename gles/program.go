@@ -36,6 +36,7 @@ func newProgram(functions Functions, vertexSource, fragmentSource string, attrib
 	}
 	functions.LinkProgram(handle)
 	if linked, log := functions.ProgramLinked(handle); !linked {
+		functions.DeleteProgram(handle)
 		return nil, failure.Wrap(ProgramNotLinked, log, nil)
 	}
 	return &program{functions: functions, handle: handle, uniforms: map[string]Uniform{}, values: map[Uniform][16]float32{}}, nil

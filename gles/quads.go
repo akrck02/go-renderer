@@ -80,6 +80,7 @@ func newQuadPass(functions Functions, fonts overlay.Fonts) (*quadPass, error) {
 	linearFragmentShader := strings.Replace(quadFragmentShader, glslVersion, glslVersion+linearOutputDefinition, 1)
 	linearShaders, err := newProgram(functions, quadVertexShader, linearFragmentShader, quadAttributes)
 	if err != nil {
+		shaders.deleteProgram() // a program that tries again keeps nothing it cannot reach
 		return nil, err
 	}
 	limits := functions.Limits()
