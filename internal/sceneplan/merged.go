@@ -8,8 +8,9 @@ import (
 )
 
 // MergedBatch keeps a batch's packed instances, and the batch as meshes, for GPUs that cannot
-// draw instances (OpenGL ES 2, the 3DS's PICA200): a draw call per copy is far too slow (a forest
-// is thousands of calls). The meshes are made again only when the batch changes.
+// draw instances (OpenGL ES 2): a draw call per copy is far too slow (a forest is thousands of
+// calls). The meshes are made again only when the batch changes. The 3DS does not ask for
+// batches: it merges each node's whole forest itself, with MergeInstances.
 type MergedBatch struct {
 	packed []float32
 	merged []*scene.Mesh // the copies, largestMergedVertices at most in each; stale when the batch changed

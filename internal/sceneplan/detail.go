@@ -314,22 +314,36 @@ func (detail *instancedDetail) cellsInWorld(world graphics.Matrix, verticalScale
 }
 
 // resetLevels empties this frame's lists, keeping the previous choice to compare with. When the
-// number of levels changes, the batches keep their handles and are all filled again; those of
-// levels gone are freed.
+// number of levels changes, the batches keep their handles and are all filled again.
 func (selection *instanceSelection) resetLevels(store BatchStore, levels int) {
 	if len(selection.levels) != levels {
-		if levels < len(selection.batches) {
-			forgetBatches(store, selection.batches[levels:])
-		}
-		batches := make([]Batch, levels)
-		copy(batches, selection.batches)
 		selection.levels = make([]levelCells, levels)
-		selection.batches = batches
+		selection.batches = resizeBatches(store, selection.batches, levels)
 		selection.stale = true
 	}
 	for level := range selection.levels {
 		selection.levels[level].visible = selection.levels[level].visible[:0]
 	}
+}
+
+// resizeBatches gives batches a batch per level. Those of levels gone are freed in a store that
+// can; a store that cannot would lose their buffers for good, so they stay past the slice's
+// length, without their meshes, and their handles are taken up again when the levels come back.
+func resizeBatches(store BatchStore, batches []Batch, levels int) []Batch {
+	if levels < len(batches) {
+		gone := batches[levels:]
+		if forgetBatches(store, gone) {
+			clear(gone)
+		}
+		for index := range gone {
+			gone[index].Mesh, gone[index].Count = nil, 0
+		}
+		return batches[:levels]
+	}
+	if levels > cap(batches) {
+		batches = append(batches[:cap(batches)], make([]Batch, levels-cap(batches))...)
+	}
+	return batches[:levels]
 }
 
 // fill copies the instances of the chosen cells of a level into its batch.

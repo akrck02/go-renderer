@@ -127,3 +127,95 @@ func TestAnInstancedMeshThatGrowsIntoViewIsDrawn(test *testing.T) {
 		test.Fatalf("the grown cube in view is drawn %d times, wanted 1", count)
 	}
 }
+
+// drawFromBothPasses plans a frame and chooses the node's batches for the camera and, when
+// shadows is true, for the shadow map too, which uses the same view here.
+func drawFromBothPasses(planner *Planner, world *scene.Scene, node *scene.Node, shadows bool) {
+	frame := planner.Plan(world, lookingDownMinusZ, 800, 600, ShadowSettings{})
+	for _, command := range frame.Commands {
+		if command.Node != node {
+			continue
+		}
+		planner.InstanceBatches(command, frame.View, MainPass)
+		if shadows {
+			planner.InstanceBatches(command, frame.View, ShadowPass)
+		}
+	}
+}
+
+func inFront(count int) []graphics.Matrix {
+	transforms := make([]graphics.Matrix, count)
+	for index := range transforms {
+		transforms[index] = graphics.Translate(graphics.Vector{float32(index), 0, -10, 0})
+	}
+	return transforms
+}
+
+func TestAChangedInstanceIsNotWrittenPastAStaleShadowBatch(test *testing.T) {
+	instances := &scene.Instances{Transforms: inFront(1)}
+	node := &scene.Node{Mesh: cube(2), Instances: instances}
+	world := scene.New()
+	world.Nodes = []*scene.Node{node}
+	planner := NewPlanner(MergingStore{})
+	drawFromBothPasses(planner, world, node, true) // shadows on: the shadow batch holds one instance
+	instances.Transforms, instances.Dirty = inFront(3), true
+	drawFromBothPasses(planner, world, node, false) // shadows off: the grid is built again for three
+	instances.MarkChanged(2)
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			test.Fatalf("rewriting the changed instance panicked: %v", recovered)
+		}
+	}()
+	drawFromBothPasses(planner, world, node, false)
+}
+
+// A mesh whose simpler versions are taken away draws fewer levels: the batches of the levels gone
+// are freed, not dropped with their buffers still on the GPU.
+func TestAStoreThatCanForgetFreesTheBatchOfALevelTakenAway(test *testing.T) {
+	mesh := cube(2)
+	mesh.Details = []scene.DetailLevel{{Mesh: litTriangle(), ScreenSize: 0.5}}
+	instances := inFrontOfTheCamera()
+	instances.Transforms = append(instances.Transforms, graphics.Translate(graphics.Vector{0, 0, -200, 0}))
+	world := scene.New()
+	world.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: mesh, Instances: instances}}
+	store := &forgettingStore{}
+	planner := NewPlanner(store)
+	planAndDraw(planner, world)
+	if store.made < 2 {
+		test.Fatalf("a mesh with two levels, near and far, made %d batches", store.made)
+	}
+	mesh.Details = nil
+	planAndDraw(planner, world)
+	if held := store.stillHeld(); held != 1 {
+		test.Fatalf("%d batches held for a mesh of one level, want 1", held)
+	}
+}
+
+// A store that cannot free a batch keeps the one of a level its mesh lost: when the level comes
+// back, the batch is taken up again instead of a new one being made.
+func TestAStoreThatCannotForgetKeepsTheBatchOfALevelTakenAway(test *testing.T) {
+	mesh := cube(2)
+	simpler := []scene.DetailLevel{{Mesh: litTriangle(), ScreenSize: 0.5}}
+	mesh.Details = simpler
+	instances := inFrontOfTheCamera()
+	instances.Transforms = append(instances.Transforms, graphics.Translate(graphics.Vector{0, 0, -200, 0}))
+	world := scene.New()
+	world.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: mesh, Instances: instances}}
+	store := &handleStore{}
+	planner := NewPlanner(store)
+	planAndDraw(planner, world)
+	if store.made != 2 {
+		test.Fatalf("a mesh with two levels, near and far, made %d batches, want 2", store.made)
+	}
+	const cycles = 5
+	for range cycles {
+		mesh.Details = nil
+		planAndDraw(planner, world)
+		mesh.Details = simpler
+		planAndDraw(planner, world)
+	}
+	if store.made != 2 {
+		test.Errorf("taking the simpler level away and back %d times made %d batches in a store that cannot free one; want the 2 kept",
+			cycles, store.made)
+	}
+}

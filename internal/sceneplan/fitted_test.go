@@ -8,8 +8,6 @@ import (
 	"github.com/akrck02/go-renderer/scene"
 )
 
-// Hunter q, round 61: the incremental seabed fit (5b1db8b) against a fit from nothing.
-
 // After each change to the casters, the seabed map a planner keeps from frame to frame is fitted
 // around what a planner seeing the scene for the first time fits it around: the boxes it keeps are
 // the boxes of the casters now at their places, whether two swapped, one went and another came in
@@ -45,8 +43,6 @@ func TestTheSeabedKeptFrameToFrameIsFittedAsAFreshOne(test *testing.T) {
 		}
 	}
 }
-
-// Hunter q, round 62: the one-pass seabed list (04e378e) after many frames of churn.
 
 // Frame after frame of casters coming, going (a dozen at a time ahead of the rest, where 22f39c4
 // looks for each among the next eight: round 64), moving, swapping, changing their meshes or their
@@ -84,7 +80,7 @@ const churnReach = 100
 // churn changes the scene's casters one way, picked at random, as a frame of a live scene might:
 // which nodes there are, or what one of them is.
 func churn(world *scene.Scene, random *rand.Rand) {
-	pick := random.IntN(9)
+	pick := random.IntN(10)
 	if pick == 0 || pick == 1 || pick == 6 || pick == 7 || len(world.Nodes) < 2 {
 		changeWhichNodes(world, random, pick)
 		return
@@ -113,7 +109,7 @@ func changeWhichNodes(world *scene.Scene, random *rand.Rand, pick int) {
 }
 
 // changeANode changes what a caster is or where: two swap places, one moves, its shape changes,
-// it is given another mesh, or it gains an instance.
+// it is given another mesh, it gains an instance, or one of its instances moves.
 func changeANode(nodes []*scene.Node, random *rand.Rand, pick int) {
 	switch pick {
 	case 8: // a node is reused for another mesh
@@ -125,6 +121,8 @@ func changeANode(nodes []*scene.Node, random *rand.Rand, pick int) {
 		nodes[first], nodes[second] = nodes[second], nodes[first]
 	case 3:
 		nodes[random.IntN(len(nodes))].Transform = randomPlace(random)
+	case 9:
+		moveAnInstance(nodes[random.IntN(len(nodes))], random)
 	case 4:
 		mesh := nodes[random.IntN(len(nodes))].Mesh
 		mesh.Positions[0] = float32(random.IntN(2*churnReach) - churnReach)
@@ -137,6 +135,18 @@ func changeANode(nodes []*scene.Node, random *rand.Rand, pick int) {
 		node.Instances.Transforms = append(node.Instances.Transforms, randomPlace(random))
 		node.Instances.Dirty = true
 	}
+}
+
+// moveAnInstance moves one of a node's instances, marked changed as a simulation marks it, or gives
+// the node its first instances.
+func moveAnInstance(node *scene.Node, random *rand.Rand) {
+	if node.Instances == nil {
+		node.Instances = &scene.Instances{Transforms: []graphics.Matrix{graphics.Identity()}}
+		return
+	}
+	instance := random.IntN(len(node.Instances.Transforms))
+	node.Instances.Transforms[instance] = randomPlace(random)
+	node.Instances.MarkChanged(instance)
 }
 
 // randomPlace is a transform to a random point within churnReach of the middle, on the ground.
