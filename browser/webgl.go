@@ -115,16 +115,21 @@ func (webgl *WebGL) object(handle uint32) js.Value {
 
 // bytes copies data into a JavaScript Uint8Array of the same length.
 func (webgl *WebGL) bytes(data []byte) js.Value {
+	if len(data) == 0 {
+		return js.Global().Get("Uint8Array").New(0)
+	}
+	webgl.copyToScratch(data)
+	return webgl.scratch.Call("subarray", 0, len(data))
+}
+
+// copyToScratch copies data to the start of the scratch array, made larger first if it is too
+// small.
+func (webgl *WebGL) copyToScratch(data []byte) {
 	if len(data) > webgl.scratchLength {
 		webgl.scratchLength = max(len(data), 2*webgl.scratchLength)
 		webgl.scratch = js.Global().Get("Uint8Array").New(webgl.scratchLength)
 	}
-	if webgl.scratchLength == 0 {
-		return js.Global().Get("Uint8Array").New(0)
-	}
-	view := webgl.scratch.Call("subarray", 0, len(data))
-	js.CopyBytesToJS(view, data)
-	return view
+	js.CopyBytesToJS(webgl.scratch, data)
 }
 
 // CreateBuffer implements gles.Functions.
@@ -143,9 +148,18 @@ func (webgl *WebGL) DeleteBuffer(buffer gles.Buffer) {
 	delete(webgl.objects, uint32(buffer))
 }
 
-// SetBufferData implements gles.Functions.
+// SetBufferData implements gles.Functions. The bytes go in the scratch array itself, and WebGL2's
+// bufferData reads the first len(data) of them (its srcOffset and length): a view of the right
+// length (subarray) would be a new JavaScript object, and a js.Value allocated, at every upload,
+// which the 2D overlay makes in every frame. A length of 0 means "the whole array" to WebGL, so
+// nothing is sent as an empty array of its own.
 func (webgl *WebGL) SetBufferData(target gles.Enum, data []byte, usage gles.Enum) {
-	webgl.call("bufferData", uint32(target), webgl.bytes(data), uint32(usage))
+	if len(data) == 0 {
+		webgl.call("bufferData", uint32(target), webgl.bytes(data), uint32(usage))
+		return
+	}
+	webgl.copyToScratch(data)
+	webgl.call("bufferData", uint32(target), webgl.scratch, uint32(usage), 0, len(data))
 }
 
 // WebGL2 has vertex array objects, which the scene renderer binds a mesh with in one call.

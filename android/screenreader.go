@@ -26,7 +26,8 @@ var (
 		sync.Mutex
 		list []ReaderAction
 	}
-	shownNodes []AccessibleNode // the nodes Java has, on the drawing thread
+	shownNodes    []AccessibleNode // the nodes Java has, on the drawing thread
+	packedForJava packedNodes      // the arrays they cross to Java in, reused, on the drawing thread
 )
 
 // ScreenReaderOn tells whether a screen reader (or another accessibility service) is on: only then
@@ -56,7 +57,8 @@ func ShowAccessibleNodes(nodes []AccessibleNode) {
 		return
 	}
 	shownNodes = append(shownNodes[:0], nodes...)
-	packed := packNodes(nodes, drawing.reader.scale)
+	packedForJava.pack(nodes, drawing.reader.scale)
+	packed := &packedForJava
 	C.screen_reader_update(C.int(len(nodes)), (*C.int)(first(packed.identities)), (*C.int)(first(packed.parents)),
 		(*C.int)(first(packed.flags)), (*C.float)(first(packed.bounds)), (*C.float)(first(packed.ranges)),
 		(*C.jchar)(first(packed.characters)), (*C.int)(first(packed.offsets)))

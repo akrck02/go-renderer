@@ -4,6 +4,16 @@ package android
 
 /*
 #include "activity.h"
+
+// pixels is a surface's size; surface_pixels answers it by value, so Go passes C no address of
+// its own variables, which cgo would move to the heap at every frame.
+typedef struct { int width, height; } pixels;
+
+static pixels surface_pixels(surface *opened) {
+	pixels size;
+	surface_size(opened, &size.width, &size.height);
+	return size;
+}
 */
 import "C"
 
@@ -97,9 +107,8 @@ func (current *activityWindow) present() {
 // updateSizes tells the input state the framebuffer's size in pixels and the window's in layout
 // pixels.
 func (current *activityWindow) updateSizes() {
-	var width, height C.int
-	C.surface_size(&current.surface, &width, &height)
+	size := C.surface_pixels(&current.surface)
 	state, scale := current.app.Input, current.reader.scale
-	state.FramebufferWidth, state.FramebufferHeight = int(width), int(height)
-	state.WindowWidth, state.WindowHeight = int(float32(width)/scale), int(float32(height)/scale)
+	state.FramebufferWidth, state.FramebufferHeight = int(size.width), int(size.height)
+	state.WindowWidth, state.WindowHeight = int(float32(size.width)/scale), int(float32(size.height)/scale)
 }

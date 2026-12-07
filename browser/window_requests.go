@@ -19,6 +19,17 @@ type windowRequests struct {
 	cursorLocked    bool
 	lockRefusalTold bool // a refused lock was reported (CursorLockRefused), once
 	lockAsked       bool // a lock was asked of the browser, which has not answered yet
+	// page is the page's document, read once: reading it again would allocate a new js.Value in
+	// every frame (applyFullscreen runs in each one)
+	page js.Value
+}
+
+// document is the page's document, read the first time it is needed.
+func (window *windowRequests) document() js.Value {
+	if window.page.IsUndefined() {
+		window.page = js.Global().Get("document")
+	}
+	return window.page
 }
 
 // showCursor gives the canvas the pointer's shape the program asks for, when it changed.
@@ -36,7 +47,7 @@ func (window *windowRequests) showCursor(element js.Value, asked *input.Requests
 // program's request waits for the next one (answering is true then); leaving it needs no such
 // moment.
 func (window *windowRequests) applyFullscreen(element js.Value, asked *input.Requests, answering bool) {
-	document := js.Global().Get("document")
+	document := window.document()
 	shown := document.Get("fullscreenElement")
 	on := !shown.IsNull() && !shown.IsUndefined()
 	wanted := asked.Fullscreen()

@@ -50,3 +50,12 @@ func TestOnlyTheCropShows(test *testing.T) {
 		test.Fatalf("the picture's first pixel is %v; want the crop's first, black", first)
 	}
 }
+
+// A playing film turns a picture into colours at every frame: into a picture made once, that
+// allocates nothing.
+func TestTurningAPictureIntoColoursAllocatesNothing(test *testing.T) {
+	planes, into := flatPicture(81, 90, 240), image.NewNRGBA(image.Rect(0, 0, 4, 2))
+	if allocations := testing.AllocsPerRun(100, func() { planes.ToRGBA(into) }); allocations != 0 {
+		test.Errorf("a picture allocated %v times", allocations)
+	}
+}

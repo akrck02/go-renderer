@@ -15,7 +15,8 @@ func TestNodesArePackedForJavaInScreenPixels(test *testing.T) {
 			Pressable: true, Checkable: true, Checked: true},
 		{ID: 9, Parent: 7, Class: "android.widget.SeekBar", Label: "Beam 🔦", Scrollable: true, Maximum: 10, Current: 4},
 	}
-	packed := packNodes(nodes, 2)
+	var packed packedNodes
+	packed.pack(nodes, 2)
 	if !slices.Equal(packed.identities, []int32{7, 9}) || !slices.Equal(packed.parents, []int32{0, 7}) {
 		test.Fatalf("identities and parents side by side: %v %v", packed.identities, packed.parents)
 	}
@@ -34,6 +35,24 @@ func TestNodesArePackedForJavaInScreenPixels(test *testing.T) {
 	label := string(utf16.Decode(packed.characters[packed.offsets[4]:packed.offsets[5]]))
 	if label != "Beam 🔦" {
 		test.Fatalf("the label, emoji and all, in UTF-16: %q", label)
+	}
+}
+
+// An interface that moves sends its nodes in every frame while a screen reader is on: packing
+// them again, at the same count, must allocate nothing.
+func TestPackingNodesAgainAllocatesNothing(test *testing.T) {
+	nodes := []AccessibleNode{
+		{ID: 7, Class: "android.widget.Button", Label: "Open the map 🗺"},
+		{ID: 9, Parent: 7, Class: "android.widget.SeekBar", Label: "Zoom", Value: "4", Maximum: 10, Current: 4},
+	}
+	var packed packedNodes
+	packed.pack(nodes, 2)
+	allocations := testing.AllocsPerRun(100, func() {
+		nodes[1].Current++
+		packed.pack(nodes, 2)
+	})
+	if allocations != 0 {
+		test.Errorf("packing the nodes again allocated %v times", allocations)
 	}
 }
 

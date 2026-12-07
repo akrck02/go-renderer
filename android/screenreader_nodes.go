@@ -79,26 +79,30 @@ type packedNodes struct {
 	offsets                    []int32 // 3 per node and one more: where each text starts, and the end
 }
 
-// packNodes packs nodes for Java, at a screen's pixels per layout pixel.
-func packNodes(nodes []AccessibleNode, scale float32) packedNodes {
-	packed := packedNodes{
-		identities: make([]int32, len(nodes)), parents: make([]int32, len(nodes)), flags: make([]int32, len(nodes)),
-		bounds: make([]float32, 0, 4*len(nodes)), ranges: make([]float32, 0, 3*len(nodes)),
-		offsets: make([]int32, 0, 3*len(nodes)+1),
-	}
-	for index, node := range nodes {
-		packed.identities[index], packed.parents[index], packed.flags[index] = node.ID, node.Parent, flagsOf(node)
+// pack packs nodes for Java, at a screen's pixels per layout pixel, into the arrays it packed the
+// last nodes into: an interface that changes in every frame (an animation) sends its nodes in
+// every frame while a screen reader is on, and packing allocates nothing once the arrays are big
+// enough.
+func (packed *packedNodes) pack(nodes []AccessibleNode, scale float32) {
+	packed.identities, packed.parents, packed.flags = packed.identities[:0], packed.parents[:0], packed.flags[:0]
+	packed.bounds, packed.ranges = packed.bounds[:0], packed.ranges[:0]
+	packed.characters, packed.offsets = packed.characters[:0], packed.offsets[:0]
+	for _, node := range nodes {
+		packed.identities = append(packed.identities, node.ID)
+		packed.parents = append(packed.parents, node.Parent)
+		packed.flags = append(packed.flags, flagsOf(node))
 		packed.bounds = append(packed.bounds, node.X*scale, node.Y*scale, (node.X+node.Width)*scale, (node.Y+node.Height)*scale)
 		packed.ranges = append(packed.ranges, node.Minimum, node.Maximum, node.Current)
 		for _, text := range [3]string{node.Class, node.Label, node.Value} {
 			packed.offsets = append(packed.offsets, int32(len(packed.characters)))
 			// UTF-16, as Java keeps strings: JNI's own UTF-8 is not quite UTF-8, and an emoji in it
 			// stops the program
-			packed.characters = append(packed.characters, utf16.Encode([]rune(text))...)
+			for _, character := range text {
+				packed.characters = utf16.AppendRune(packed.characters, character)
+			}
 		}
 	}
 	packed.offsets = append(packed.offsets, int32(len(packed.characters)))
-	return packed
 }
 
 // flagsOf packs what a node is and can do into bits.

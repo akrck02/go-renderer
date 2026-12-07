@@ -204,3 +204,20 @@ func TestAPressWithAModifierIsReadByItsPlaceAndTeachesNothing(test *testing.T) {
 		test.Error("Shift with the US = key, after Option with it, does not hold KeyPlus")
 	}
 }
+
+// A key costs only what reading the browser's event costs: its code and key are copied into Go
+// strings (two allocations each, the js.Value and the string), and preventDefault crosses into the
+// page through syscall/js, which allocates for the call. Nothing of the keyboard's own allocates.
+func TestAKeyAllocatesOnlyWhatReadingItsEventCosts(test *testing.T) {
+	const readingAPress, readingARelease = 7, 2 // measured with Go 1.27's syscall/js
+	canvas, _ := keyboardCanvas(test)
+	event := keyEvent("KeyA", "a", false, false, false)
+	canvas.keyPressed(event)
+	canvas.keyReleased(event)
+	if allocations := testing.AllocsPerRun(50, func() { canvas.keyPressed(event) }); allocations > readingAPress {
+		test.Errorf("a key press allocated %v times, more than reading its event's %d", allocations, readingAPress)
+	}
+	if allocations := testing.AllocsPerRun(50, func() { canvas.keyReleased(event) }); allocations > readingARelease {
+		test.Errorf("a key release allocated %v times, more than reading its event's %d", allocations, readingARelease)
+	}
+}

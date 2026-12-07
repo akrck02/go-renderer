@@ -123,3 +123,26 @@ func TestTheFilePressesCommentNamesMakesThePresses(test *testing.T) {
 		test.Errorf("Press's comment says presses are made in %s, but no keyreading.Press is made there", named)
 	}
 }
+
+// Keys come many a second while someone types or plays: passing keys that type nothing (an arrow,
+// a shortcut, Back) allocates nothing. A key that types goes through deadkeys.Composer.Type,
+// which gives each character in a slice of its own.
+func TestPassingKeysThatTypeNothingAllocatesNothing(test *testing.T) {
+	state, reader := input.NewState(), &Reader{}
+	typesNothing := func() int32 { return 0 }
+	presses := []Press{
+		{Key: input.KeyLeft, Pressed: true}, {Key: input.KeyLeft, Pressed: true, Repeated: true}, {Key: input.KeyLeft},
+		{Key: input.KeyC, Pressed: true, Shortcut: true}, {Key: input.KeyC, Shortcut: true},
+		{Back: true, Pressed: true}, {Back: true},
+	}
+	passAll := func() {
+		for _, press := range presses {
+			reader.Pass(state, press, typesNothing)
+		}
+		state.Feed().EndFrame()
+	}
+	passAll()
+	if allocations := testing.AllocsPerRun(100, passAll); allocations != 0 {
+		test.Errorf("passing the keys allocated %v times", allocations)
+	}
+}

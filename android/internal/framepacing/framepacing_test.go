@@ -90,3 +90,21 @@ func TestTheDrawingThreadSleepsUntilTheNextFrameIsDue(test *testing.T) {
 		test.Error("with nothing asked for, a frame is due")
 	}
 }
+
+// The drawing thread asks the cap and the schedule at every turn of its loop: they allocate
+// nothing.
+func TestPacingAFrameAllocatesNothing(test *testing.T) {
+	limit := &FrameCap{Interval: time.Second / 60}
+	schedule := &FrameSchedule{}
+	now := time.Unix(1000, 0)
+	allocations := testing.AllocsPerRun(100, func() {
+		now = now.Add(time.Millisecond)
+		schedule.RequestAt(now.Add(time.Millisecond))
+		schedule.Arrive(now)
+		schedule.Wait(now, limit)
+		limit.Begin(now)
+	})
+	if allocations != 0 {
+		test.Errorf("pacing a frame allocated %v times", allocations)
+	}
+}

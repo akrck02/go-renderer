@@ -4,6 +4,17 @@ package android
 
 /*
 #include "activity.h"
+
+// reading is the sensor's last reading, x, y, z, w, and whether one came yet. latest_rotation
+// answers it by value, so Go passes C no address of its own array, which cgo would move to the
+// heap at every call, once a frame for a program that follows the phone.
+typedef struct { float values[4]; int found; } reading;
+
+static reading latest_rotation(void) {
+	reading latest;
+	latest.found = rotation_read(latest.values);
+	return latest;
+}
 */
 import "C"
 
@@ -32,10 +43,11 @@ func StopRotation() { C.rotation_stop() }
 // heading it starts with is arbitrary. It follows the screen as the phone turns it, upright or on
 // its side. It says false before StartRotation and until the sensor's first reading.
 func Rotation() (space.Quaternion, bool) {
-	var values [4]C.float
-	if C.rotation_read(&values[0]) == 0 {
+	latest := C.latest_rotation()
+	if latest.found == 0 {
 		return space.IdentityQuaternion(), false
 	}
+	values := latest.values
 	device := space.Quaternion{X: float32(values[0]), Y: float32(values[1]), Z: float32(values[2]), W: float32(values[3])}
 	return orientation.ScreenTurned(device, int(displayQuarterTurns.Load())), true
 }

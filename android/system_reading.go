@@ -5,6 +5,17 @@ package android
 /*
 #include <stdlib.h>
 #include "activity.h"
+
+// edges is what the system's bars cover of each edge, in screen pixels, and whether the window's
+// own insets were known. current_insets answers it by value, so Go passes C no address of its own
+// variables, which cgo would move to the heap at every frame while the keyboard is up.
+typedef struct { int top, bottom, left, right, known; } edges;
+
+static edges current_insets(JNIEnv *env) {
+	edges read = {0};
+	read.known = window_insets(env, &read.top, &read.bottom, &read.left, &read.right);
+	return read;
+}
 */
 import "C"
 
@@ -56,14 +67,18 @@ func (current *activityWindow) readInsets() {
 	if (current.insetsOK && !keyboardShown) || current.javaEnvironment == nil {
 		return
 	}
-	var top, bottom, left, right C.int
-	scale := current.reader.scale
-	if C.window_insets(current.javaEnvironment, &top, &bottom, &left, &right) != 0 {
+	read := C.current_insets(current.javaEnvironment)
+	if read.known != 0 {
 		current.insetsOK = true
 	} else {
-		top, bottom = C.int(barHeight(current.javaEnvironment, "status_bar_height")), C.int(barHeight(current.javaEnvironment, "navigation_bar_height"))
+		read.top, read.bottom = C.int(barHeight(current.javaEnvironment, "status_bar_height")), C.int(barHeight(current.javaEnvironment, "navigation_bar_height"))
 	}
-	insets.Store(&Insets{Top: float32(top) / scale, Bottom: float32(bottom) / scale, Left: float32(left) / scale, Right: float32(right) / scale})
+	scale := current.reader.scale
+	now := Insets{Top: float32(read.top) / scale, Bottom: float32(read.bottom) / scale, Left: float32(read.left) / scale, Right: float32(read.right) / scale}
+	if CurrentInsets() != now {
+		changed := now // a new value only when they changed: they are read every frame while typing
+		insets.Store(&changed)
+	}
 }
 
 // barHeight is one of the system's bars' standard height, in screen pixels, by its resource

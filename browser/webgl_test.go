@@ -307,3 +307,28 @@ func BenchmarkAnIslandFrameOverWebGL(benchmark *testing.B) {
 	benchmark.Run("describing every draw", func(benchmark *testing.B) { benchmarkIslandOverWebGL(benchmark, false) })
 	benchmark.Run("vertex array objects", func(benchmark *testing.B) { benchmarkIslandOverWebGL(benchmark, true) })
 }
+
+// An unchanged frame of the island, the renderer and every crossing into the page together,
+// allocates nothing: a page draws one sixty times a second, and the garbage collector's pauses
+// would show as dropped frames.
+func TestAnUnchangedIslandFrameAllocatesNothing(test *testing.T) {
+	draw, _ := islandOverWebGL(test, true)
+	if allocations := testing.AllocsPerRun(20, draw); allocations != 0 {
+		test.Errorf("an island frame allocated %v times", allocations)
+	}
+}
+
+// SetBufferData hands WebGL2 the scratch array with where the bytes start and how many there
+// are, so a smaller upload after a larger one sends its own bytes, not the larger one's tail.
+func TestBufferDataSendsItsBytesWithTheirLength(test *testing.T) {
+	context := js.Global().Call("eval", `({bufferData(target, data, usage, offset, length) {
+		this.sent = Array.from(length === undefined ? data : data.subarray(offset, offset + length));
+	}})`)
+	webgl := webglOver(context)
+	for _, data := range [][]byte{{1, 2, 3, 4, 5, 6}, {7, 8}, {}} {
+		webgl.SetBufferData(gles.ArrayBuffer, data, gles.StaticDraw)
+		if sent := context.Get("sent"); sent.Length() != len(data) || len(data) > 0 && sent.Index(len(data)-1).Int() != int(data[len(data)-1]) {
+			test.Errorf("uploading %v sent %v", data, sent)
+		}
+	}
+}

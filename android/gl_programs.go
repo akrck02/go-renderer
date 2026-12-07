@@ -19,6 +19,15 @@ static void program_log(GLuint program, char *buffer, GLsizei size) { glGetProgr
 static GLint shader_status(GLuint shader, GLenum which) { GLint value = 0; glGetShaderiv(shader, which, &value); return value; }
 
 static GLint program_status(GLuint program, GLenum which) { GLint value = 0; glGetProgramiv(program, which, &value); return value; }
+
+// matrix3 and matrix4 carry a uniform's matrix to C by value: the address of a Go array handed to
+// C would move the array to the heap at every call, a few times a frame.
+typedef struct { GLfloat values[9]; } matrix3;
+typedef struct { GLfloat values[16]; } matrix4;
+
+static void uniform_matrix3(GLint location, matrix3 matrix) { glUniformMatrix3fv(location, 1, GL_FALSE, matrix.values); }
+
+static void uniform_matrix4(GLint location, matrix4 matrix) { glUniformMatrix4fv(location, 1, GL_FALSE, matrix.values); }
 */
 import "C"
 
@@ -133,10 +142,10 @@ func (GL) SetUniformFourFloats(location gles.Uniform, first, second, third, four
 
 // SetUniformMatrix3By3 implements gles.Functions.
 func (GL) SetUniformMatrix3By3(location gles.Uniform, matrix [9]float32) {
-	C.glUniformMatrix3fv(C.GLint(location), 1, C.GL_FALSE, (*C.GLfloat)(unsafe.Pointer(&matrix[0])))
+	C.uniform_matrix3(C.GLint(location), *(*C.matrix3)(unsafe.Pointer(&matrix)))
 }
 
 // SetUniformMatrix4By4 implements gles.Functions.
 func (GL) SetUniformMatrix4By4(location gles.Uniform, matrix [16]float32) {
-	C.glUniformMatrix4fv(C.GLint(location), 1, C.GL_FALSE, (*C.GLfloat)(unsafe.Pointer(&matrix[0])))
+	C.uniform_matrix4(C.GLint(location), *(*C.matrix4)(unsafe.Pointer(&matrix)))
 }

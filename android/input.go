@@ -6,6 +6,17 @@ package android
 #include <android/input.h>
 #include <android/keycodes.h>
 #include "activity.h"
+
+// next_event takes the queue's next waiting event, or answers NULL when none waits. Go asks for it
+// through this rather than with the address of a Go variable, which cgo would move to the heap at
+// every frame's reading.
+static AInputEvent *next_event(AInputQueue *queue) {
+	AInputEvent *event = NULL;
+	if (AInputQueue_getEvent(queue, &event) < 0) {
+		return NULL;
+	}
+	return event;
+}
 */
 import "C"
 
@@ -43,8 +54,7 @@ func (reader *queueReader) readQueue(queue *C.AInputQueue) bool {
 		return false
 	}
 	any := false
-	var event *C.AInputEvent
-	for C.AInputQueue_getEvent(queue, &event) >= 0 {
+	for event := C.next_event(queue); event != nil; event = C.next_event(queue) {
 		if C.AInputQueue_preDispatchEvent(queue, event) != 0 {
 			continue // the on-screen keyboard took it
 		}

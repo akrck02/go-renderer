@@ -155,9 +155,10 @@ func (keyboard *keyboard) forgetHeld() { clear(keyboard.held) }
 func (canvas *Canvas) keyPressed(event js.Value) {
 	canvas.answerRequests(true) // a key lets a page take the whole screen, and lock the pointer
 	shortcut := input.IsShortcut(event.Get("ctrlKey").Bool(), event.Get("altKey").Bool(), event.Get("metaKey").Bool())
-	code := event.Get("code").String()
+	// each string read from the event is a copy of its own, so each is read once
+	code, written := event.Get("code").String(), event.Get("key").String()
 	modified := event.Get("altKey").Truthy() || event.Get("ctrlKey").Truthy() || event.Get("metaKey").Truthy()
-	if key, known := canvas.keys.read(code, event.Get("key").String(), event.Get("shiftKey").Truthy(), modified); known {
+	if key, known := canvas.keys.read(code, written, event.Get("shiftKey").Truthy(), modified); known {
 		if event.Get("repeat").Bool() {
 			canvas.state.Feed().RepeatKey(key)
 		} else {
@@ -165,21 +166,21 @@ func (canvas *Canvas) keyPressed(event js.Value) {
 			canvas.keys.hold(code, heldKey{key: key, duringCommand: event.Get("metaKey").Bool()})
 		}
 	}
-	if character, typed := typedCharacter(event.Get("key").String(), shortcut); typed {
+	if character, typed := typedCharacter(written, shortcut); typed {
 		canvas.state.Feed().AddCharacter(character)
 	}
-	if !keepsDefault(event, shortcut) {
+	if !keepsDefault(code, shortcut) {
 		event.Call("preventDefault")
 	}
 }
 
 // keepsDefault tells whether the browser should still act on a key: copy, cut and paste, so the
 // paste event brings the system clipboard's text, and reloading the page.
-func keepsDefault(event js.Value, shortcut bool) bool {
+func keepsDefault(code string, shortcut bool) bool {
 	if !shortcut {
 		return false
 	}
-	switch event.Get("code").String() {
+	switch code {
 	case "KeyC", "KeyX", "KeyV", "KeyR":
 		return true
 	}

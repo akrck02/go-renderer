@@ -140,3 +140,16 @@ func TestStopTwiceDrawsOneLastFrame(test *testing.T) {
 		test.Errorf("the frame asked for before Stop is still pending (%d)", pending)
 	}
 }
+
+// A frame of a running program, its update step, its drawing and the page's requests answered,
+// allocates nothing of the loop's own: the garbage collector's pauses would show as dropped
+// frames.
+func TestAFrameOfTheLoopAllocatesNothing(test *testing.T) {
+	runWithWebGL(test, func() {}, func() {})
+	loop := currentLoop()
+	loop.frame() // the first frame makes what the loop keeps
+	if allocations := testing.AllocsPerRun(50, loop.frame); allocations != 0 {
+		test.Errorf("a frame allocated %v times", allocations)
+	}
+	Stop()
+}

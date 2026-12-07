@@ -118,3 +118,26 @@ func TestAPenTouchingWithItsSideButtonPressesTheRightButton(test *testing.T) {
 		test.Error("a pen touching with its side button did not press the right button alone")
 	}
 }
+
+// A touch screen sends an event for every move of every finger, many a frame: following fingers,
+// a pen and a mouse through a whole gesture allocates nothing.
+func TestFollowingFingersAPenAndAMouseAllocatesNothing(test *testing.T) {
+	state := input.NewState()
+	router, mouse := &Router{}, &MouseReader{}
+	finger, pen := []Point{{Finger: 1, X: 10, Y: 10}}, []Point{{Finger: 2, X: 20, Y: 20, Pen: true}}
+	gesture := func() {
+		for _, pointers := range [][]Point{finger, pen} {
+			for _, action := range []Action{ActionDown, ActionMove, ActionUp, ActionHoverMove} {
+				router.Follow(state, Motion{Action: action, Pointers: pointers}, 2)
+			}
+		}
+		mouse.Follow(state, 30, 40, 2, 1)
+		mouse.Follow(state, 35, 40, 2, 0)
+		mouse.Scroll(state, 1, 0)
+		state.Feed().EndFrame()
+	}
+	gesture() // the state's own room is made once
+	if allocations := testing.AllocsPerRun(100, gesture); allocations != 0 {
+		test.Errorf("a gesture allocated %v times", allocations)
+	}
+}

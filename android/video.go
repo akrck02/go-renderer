@@ -24,6 +24,10 @@ type Video struct {
 	handle        *C.video
 	width, height int
 	duration      time.Duration
+	// finished and planes are where C answers each frame, kept here: the address of a local
+	// variable handed to C would move it to the heap at every frame
+	finished C.int
+	planes   C.videoPlanes
 }
 
 // OpenVideo reads a film (MP4 or WebM, as the phone's decoders read it: H.264, H.265, VP8, VP9,
@@ -52,18 +56,17 @@ func (video *Video) Duration() time.Duration { return video.duration }
 // Advance decodes the film up to a moment and, when a picture due by then has arrived, copies it
 // into pixels (as much of it as fits). It tells whether pixels changed and whether the film ended.
 func (video *Video) Advance(until time.Duration, pixels *image.NRGBA) (changed, ended bool) {
-	var finished C.int
-	ready := C.video_advance(video.handle, C.int64_t(until.Microseconds()), &finished) != 0
+	ready := C.video_advance(video.handle, C.int64_t(until.Microseconds()), &video.finished) != 0
 	if ready {
 		changed = video.copyPicture(pixels)
 	}
-	return changed, finished != 0
+	return changed, video.finished != 0
 }
 
 // copyPicture turns the picture the reader holds into colours.
 func (video *Video) copyPicture(pixels *image.NRGBA) bool {
-	var planes C.videoPlanes
-	if C.video_take(video.handle, &planes) == 0 {
+	planes := &video.planes
+	if C.video_take(video.handle, planes) == 0 {
 		return false
 	}
 	defer C.video_release(video.handle)
