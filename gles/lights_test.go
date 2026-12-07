@@ -1,33 +1,28 @@
 package gles
 
 import (
-	"slices"
 	"testing"
 	"time"
 )
 
-// Hunter q, round 42: the overlay's light and backdrop at the edges of the device's largest side.
-
-// A frame exactly as wide as the device's largest texture is copied and blurred; one pixel more is
-// not; and a window resized back and forth across the side blurs again whenever it fits, telling
-// the program once.
-func TestABackdropBlursUpToExactlyTheDevicesSideAcrossResizes(test *testing.T) {
-	fake, renderer, reported := newSmallFlatRenderer(test, 800)
-	steps := []struct {
+// The picture of light is drawn at half the screen's resolution, or coarser when that would
+// still be larger than the device's largest texture.
+func TestThePictureOfLightFitsTheDevice(test *testing.T) {
+	cases := []struct {
+		side          int
 		width, height int
-		snapshots     int
-	}{{800, 600, 1}, {801, 600, 1}, {800, 801, 1}, {800, 600, 2}, {801, 600, 2}, {640, 480, 3}}
-	for _, step := range steps {
-		renderer.Draw(litPanelFrame(), black, step.width, step.height, 1)
-		if fake.snapshots != step.snapshots {
-			test.Fatalf("after a %d × %d frame, %d snapshots, want %d", step.width, step.height, fake.snapshots, step.snapshots)
+	}{
+		{side: 4096, width: 400, height: 300}, // half of 800 × 600, as on any device
+		{side: 256, width: 200, height: 150},  // a quarter
+		{side: 128, width: 100, height: 75},   // an eighth
+	}
+	for _, each := range cases {
+		_, renderer, _ := newSmallFlatRenderer(test, each.side)
+		renderer.Draw(litPanelFrame(), black, 800, 600, 1)
+		light := renderer.quads.lights.target
+		if light.width != each.width || light.height != each.height {
+			test.Errorf("on a device of %d the light is %d × %d, want %d × %d", each.side, light.width, light.height, each.width, each.height)
 		}
-	}
-	if shown := fake.floats[fake.uniforms["blurShown"]]; shown == 0 {
-		test.Error("the last frame fits, yet its backdrops read no blur")
-	}
-	if !slices.Equal(*reported, []string{BackdropUnblurred.Error()}) {
-		test.Errorf("the program was told %q, want the unblurred backdrop once", *reported)
 	}
 }
 

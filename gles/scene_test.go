@@ -12,6 +12,84 @@ import (
 	"github.com/akrck02/go-renderer/viewpoint"
 )
 
+func islandCamera() viewpoint.Lens {
+	return viewpoint.Lens{Position: graphics.Vector{0, 600, 900, 1}, Target: graphics.Vector{0, 0, 0, 1}, Up: graphics.Vector{0, 1, 0, 0}, Far: 20000}
+}
+
+func TestTheSceneRendererDrawsTheSampleIsland(test *testing.T) {
+	fake := newRecorder()
+	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	world := sample.Island()
+	renderer.Draw(world, islandCamera(), 1280, 800)
+	// the ground, the water and the other meshes, and the forest in a few batches
+	if len(fake.draws) < 5 || len(fake.draws) > 60 {
+		test.Fatalf("draw calls = %d, want the meshes and a call per batch of trees", len(fake.draws))
+	}
+	if fake.bufferUploads[ElementArrayBuffer] == 0 {
+		test.Fatal("no index buffer was uploaded")
+	}
+}
+
+func TestASecondFrameSendsOnlyWhatChanged(test *testing.T) {
+	fake := newRecorder()
+	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	world := sample.Island()
+	renderer.Draw(world, islandCamera(), 1280, 800)
+	firstValues := fake.uniformValues
+	fake.forget()
+	renderer.Draw(world, islandCamera(), 1280, 800)
+	// every call is a trip through the bindings: x/mobile's crosses threads every three calls. What
+	// is left changes from one draw to the next (a material's colour and kind)
+	if fake.uniformValues >= firstValues {
+		test.Fatalf("uniform values sent: %d on the first frame, %d on the same frame again; want fewer", firstValues, fake.uniformValues)
+	}
+	// the three both programs read stay on; the quads' own two (pictures and backdrop) go on for
+	// the overlay and off after, and the UVs once, for the textured draws, which come together
+	if fake.enables > 3 {
+		test.Fatalf("vertex attributes switched on %d times again; want only the quads' own two and the UVs", fake.enables)
+	}
+}
+
+// markedFloor is a floor with a row of instanced posts on it, every part in the camera's view,
+// with each change mark a program sets after an edit: a mesh Dirty, instances Changed.
+func markedFloor() (*scene.Scene, viewpoint.Lens) {
+	floor := &scene.Mesh{Positions: []float32{-10, 0, -10, -10, 0, 10, 10, 0, 10, 10, 0, -10},
+		Indices: []uint32{0, 1, 2, 0, 2, 3}, Material: &scene.Material{BaseColor: graphics.Vector{0.5, 0.5, 0.5, 1}}}
+	post := &scene.Mesh{Positions: []float32{0, 0, 0, 1, 0, 0, 0, 1, 0}, Indices: []uint32{0, 1, 2}}
+	posts := &scene.Instances{}
+	for index := range 3 {
+		posts.Transforms = append(posts.Transforms, graphics.Translate(graphics.Vector{float32(index*2 - 2), 0, 0, 0}))
+	}
+	world := scene.New()
+	world.Nodes = []*scene.Node{{Name: "floor", Mesh: floor}, {Name: "posts", Mesh: post, Instances: posts}}
+	lens := viewpoint.Lens{Position: graphics.Vector{0, 12, 0.001, 1}, Target: graphics.Vector{0, 0, 0, 1},
+		Up: graphics.Vector{0, 0, -1, 0}, FieldOfViewRadians: 1, Near: 0.1, Far: 100}
+	return world, lens
+}
+
+// A frame takes every change mark of what it draws (scene's contract, scene.UntakenMarks): a
+// mark left would make every later frame upload the mesh, or prepare the instances, again.
+func TestAFrameTakesEveryMarkOfWhatItDraws(test *testing.T) {
+	renderer, err := NewSceneRenderer(newRecorder(), overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	world, lens := markedFloor()
+	renderer.Draw(world, lens, 640, 480)
+	world.Nodes[0].Mesh.Dirty = true
+	world.Nodes[1].Instances.Changed = append(world.Nodes[1].Instances.Changed, 1)
+	renderer.Draw(world, lens, 640, 480)
+	if untaken := world.UntakenMarks(); len(untaken) != 0 {
+		test.Errorf("after a frame that drew them: %q", untaken)
+	}
+}
+
 // twoEyes are a left and a right view of the sample island, each in its own target, as a
 // headset hands them out, and the covering lens to plan them with.
 func twoEyes() ([]View, viewpoint.Lens, float32) {
@@ -184,5 +262,67 @@ func TestDrawViewsDrawsTexturedMeshesInEveryEye(test *testing.T) {
 	}
 	if renderer.uvsOn {
 		test.Error("DrawViews left the UV attribute on")
+	}
+}
+
+// quietRecorder is a recorder that keeps nothing per call, so counting allocations counts the
+// renderer's only.
+type quietRecorder struct{ *recorder }
+
+func (quietRecorder) DrawArrays(Enum, int, int) {}
+
+func (quietRecorder) DrawElements(Enum, int, Enum, int) {}
+
+func (quietRecorder) SetViewport(int, int, int, int) {}
+
+func (quietRecorder) SetClearColor(float32, float32, float32, float32) {}
+
+func (quietRecorder) Clear(Enum) {}
+
+// unchangedFrameAllocations draws a world twice, then counts what a third unchanged frame allocates.
+func unchangedFrameAllocations(test *testing.T, world *scene.Scene, lens viewpoint.Lens) float64 {
+	test.Helper()
+	renderer, err := NewSceneRenderer(quietRecorder{newRecorder()}, overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	renderer.Draw(world, lens, 640, 480)
+	renderer.Draw(world, lens, 640, 480)
+	return testing.AllocsPerRun(10, func() { renderer.Draw(world, lens, 640, 480) })
+}
+
+// The plan promises no cost per frame: a second frame of a scene that did not change allocates
+// nothing. Checked today, before the fitting is added, so the fitting cannot add any unseen.
+func TestASecondUnchangedSceneFrameAllocatesNothing(test *testing.T) {
+	world, lens := aForest()
+	world.Nodes[0].Mesh.Material = &scene.Material{BaseColor: graphics.Vector{1, 1, 1, 1}}
+	world.Nodes = append(world.Nodes, triangle(&scene.Material{}, nil))
+	if allocations := unchangedFrameAllocations(test, world, lens); allocations != 0 {
+		test.Errorf("an unchanged frame allocated %v times", allocations)
+	}
+}
+
+// A mesh without a material (a glTF file may have none) is drawn with a default one, which the
+// planner made anew for every such mesh in every frame: an allocation per mesh per frame, against
+// the plan's "per frame: nothing". It now keeps one.
+func TestAnUnchangedFrameWithAMeshWithoutMaterialAllocatesNothing(test *testing.T) {
+	world, lens := aForest()
+	if allocations := unchangedFrameAllocations(test, world, lens); allocations != 0 {
+		test.Errorf("an unchanged frame with a mesh without material allocated %v times", allocations)
+	}
+}
+
+// The overlay's side of the same promise: a second unchanged frame of glass, a light and cards
+// allocates nothing.
+func TestASecondUnchangedOverlayFrameAllocatesNothing(test *testing.T) {
+	renderer, err := NewFlatRenderer(quietRecorder{newRecorder()}, overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	list, background := litPanelFrame(), draw2d.MustHex("#202020")
+	renderer.Draw(list, background, 800, 600, 1)
+	renderer.Draw(list, background, 800, 600, 1)
+	if allocations := testing.AllocsPerRun(10, func() { renderer.Draw(list, background, 800, 600, 1) }); allocations != 0 {
+		test.Errorf("an unchanged overlay frame allocated %v times", allocations)
 	}
 }

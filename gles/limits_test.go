@@ -70,7 +70,7 @@ func unlimitedIn(parsed *ast.File, inGles bool) (declared bool, uses int) {
 // name belongs to the API only when a program, or another package, reads it. The desktop, the
 // browser and Android each answer their own Limits, and nothing in the module or the stack reads
 // Unlimited but this package's tests: a test's helper published as API. It is now the tests' own
-// (unlimited, in recorder_test.go); were it exported again, something outside them must read it.
+// (unlimited, in functions_test.go); were it exported again, something outside them must read it.
 func TestUnlimitedIsReadOutsideTheTests(test *testing.T) {
 	if declared, uses := usesOfUnlimited(test); declared && uses == 0 {
 		test.Error("only tests read gles.Unlimited: it is exported for them")

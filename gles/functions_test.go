@@ -1,6 +1,11 @@
 package gles
 
-import "strings"
+import (
+	"strings"
+	"testing"
+
+	"github.com/akrck02/go-renderer/internal/collectortest"
+)
 
 // recorder is a fake graphics context: it hands out handles and remembers the calls the tests
 // look at, so the renderers can be checked on any computer, with no display.
@@ -189,3 +194,59 @@ func (fake *recorder) sourcesWith(text string) []string {
 	}
 	return found
 }
+
+// gpuCounter is a fake context that counts the objects made and deleted, of each kind.
+type gpuCounter struct {
+	*recorder
+	made, deleted map[string]int
+}
+
+func newGPUCounter() *gpuCounter {
+	return &gpuCounter{recorder: newRecorder(), made: map[string]int{}, deleted: map[string]int{}}
+}
+
+func (counter *gpuCounter) CreateTexture() Texture {
+	counter.made["texture"]++
+	return counter.recorder.CreateTexture()
+}
+
+func (counter *gpuCounter) DeleteTexture(Texture) { counter.deleted["texture"]++ }
+
+func (counter *gpuCounter) CreateFramebuffer() Framebuffer {
+	counter.made["framebuffer"]++
+	return counter.recorder.CreateFramebuffer()
+}
+
+func (counter *gpuCounter) DeleteFramebuffer(Framebuffer) { counter.deleted["framebuffer"]++ }
+
+func (counter *gpuCounter) CreateProgram() Program {
+	counter.made["program"]++
+	return counter.recorder.CreateProgram()
+}
+
+func (counter *gpuCounter) DeleteProgram(Program) { counter.deleted["program"]++ }
+
+func (counter *gpuCounter) CreateBuffer() Buffer {
+	counter.made["buffer"]++
+	return counter.recorder.CreateBuffer()
+}
+
+func (counter *gpuCounter) DeleteBuffer(Buffer) { counter.deleted["buffer"]++ }
+
+// live is how many objects of a kind the context holds.
+func (counter *gpuCounter) live(kind string) int { return counter.made[kind] - counter.deleted[kind] }
+
+// liveObjects is how many programs, textures and buffers the context holds.
+func liveObjects(counter *gpuCounter) int {
+	return counter.live("program") + counter.live("texture") + counter.live("buffer")
+}
+
+// collect runs the collector until what nothing refers to is gone, as a long-running program's
+// would have, and waits for the cleanups it queued (which run on goroutines of their own).
+func collect(test *testing.T) {
+	collectortest.Settle(test)
+}
+
+// spareObjects is how many more objects a context may hold at the end than at the start of a
+// test: what a frame made in between may still hold, not one per change.
+const spareObjects = 4

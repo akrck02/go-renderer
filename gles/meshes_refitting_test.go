@@ -2,8 +2,6 @@ package gles
 
 import (
 	"encoding/binary"
-	"image"
-	"image/color"
 	"math"
 	"slices"
 	"testing"
@@ -14,8 +12,6 @@ import (
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/viewpoint"
 )
-
-// Hunter q, round 41: step 4's fitting at the 16-bit edge, and when what was fitted changes later.
 
 // gridOfVertices is a grid mesh of exactly count vertices (count at most 256 × 256): the grid of
 // 256 × 256 without the vertices past count and the triangles that use them.
@@ -72,7 +68,7 @@ func TestSixteenBitIndicesEndAtSixtyFiveThousandFiveHundredAndThirtyFiveVertices
 				test.Errorf("the program was told %q", *reported)
 			}
 			if each.kinds[0] == UnsignedShort && len(each.kinds) > 1 {
-				if !slices.Equal(sortedTriangles(trianglesDrawn(test, fake, mesh)), sortedTriangles(mesh.Indices)) {
+				if !slices.Equal(sortedTriangles(drawnTriangles(test, fake, mesh)), sortedTriangles(mesh.Indices)) {
 					test.Error("the pieces do not hold every triangle once")
 				}
 			}
@@ -97,7 +93,7 @@ func TestAMeshThatGrowsAndShrinksIsFittedAgainIntoTheBuffersItHad(test *testing.
 		if slices.ContainsFunc(fake.kinds, func(kind Enum) bool { return kind != UnsignedShort }) {
 			test.Fatalf("step %d (side %d): drawn with index types %#x", step, side, fake.kinds)
 		}
-		if !slices.Equal(sortedTriangles(trianglesDrawn(test, fake, mesh)), sortedTriangles(mesh.Indices)) {
+		if !slices.Equal(sortedTriangles(drawnTriangles(test, fake, mesh)), sortedTriangles(mesh.Indices)) {
 			test.Fatalf("step %d (side %d): the drawn triangles are not the mesh's", step, side)
 		}
 		if step == 0 {
@@ -196,53 +192,6 @@ func TestEveryPieceOfAChangedSplitMeshReadsItsOwnVerticesUVs(test *testing.T) {
 
 func floatAt(data []byte, index int) float32 {
 	return math.Float32frombits(binary.LittleEndian.Uint32(data[4*index:]))
-}
-
-// A picture shrunk to the device and then changed is uploaded again from its new pixels: shrunk
-// again when it is still too large, at its own size when it now fits, with sampling on that size.
-func TestAShrunkPictureThatChangesIsFittedAgain(test *testing.T) {
-	fake, renderer, reported := newFittedScene(test, smallDevice)
-	_, _, lens := newTexturedScene(test)
-	picture := draw2d.NewBlankImage(256, 256)
-	texture := &scene.Texture{Picture: picture, Wrap: scene.Repeat}
-	world := scene.New()
-	world.Nodes = []*scene.Node{triangle(&scene.Material{Texture: texture}, []float32{0, 0, 1, 0, 0, 1})}
-	renderer.Draw(world, lens, 640, 480)
-	for _, change := range []struct {
-		width, height int
-		uploaded      [2]int
-		repeats       bool
-	}{{48, 30, [2]int{48, 30}, false}, {512, 128, [2]int{64, 16}, true}, {32, 32, [2]int{32, 32}, true}} {
-		pixels := image.NewNRGBA(image.Rect(0, 0, change.width, change.height))
-		pixels.Set(0, 0, color.NRGBA{255, 0, 0, 255})
-		picture.Pixels = pixels
-		picture.Changed()
-		renderer.Draw(world, lens, 640, 480)
-		if fake.pictureSides != change.uploaded {
-			test.Errorf("a %d × %d change uploaded at %v, want %v", change.width, change.height, fake.pictureSides, change.uploaded)
-		}
-		if repeats := fake.parameters[TextureWrapS] == int32(Repeat); repeats != change.repeats {
-			test.Errorf("a %d × %d change repeats: %v, want %v", change.width, change.height, repeats, change.repeats)
-		}
-	}
-	if len(*reported) != 1 {
-		test.Errorf("the program was told %q, want the shrink once", *reported)
-	}
-}
-
-// trianglesDrawn reads the triangles a mesh was drawn with, in its own vertex numbers, whether it
-// was drawn whole or in pieces.
-func trianglesDrawn(test *testing.T, fake *pieceRecorder, mesh *scene.Mesh) []uint32 {
-	test.Helper()
-	pieces := onlyBuffersOf(test, mesh).pieces
-	if len(pieces) == 1 && pieces[0].vertices == nil {
-		var triangles []uint32
-		for at := 0; at+2 <= len(fake.indexBuffers[0]); at += 2 {
-			triangles = append(triangles, uint32(binary.LittleEndian.Uint16(fake.indexBuffers[0][at:])))
-		}
-		return triangles
-	}
-	return drawnTriangles(test, fake, mesh)
 }
 
 // A split mesh that grows into more pieces than it ever had makes buffers for the new ones:

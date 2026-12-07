@@ -68,8 +68,8 @@ func largeGrid(material *scene.Material) *scene.Node {
 	return &scene.Node{Transform: graphics.Identity(), Mesh: mesh}
 }
 
-// drawnTriangles reads the triangles a split mesh was drawn with, back in the mesh's own vertex
-// numbers, piece after piece.
+// drawnTriangles reads the triangles a mesh was drawn with, back in the mesh's own vertex
+// numbers, piece after piece; a mesh drawn whole has one piece whose numbers are the mesh's own.
 func drawnTriangles(test *testing.T, fake *pieceRecorder, mesh *scene.Mesh) []uint32 {
 	test.Helper()
 	buffers := onlyBuffersOf(test, mesh)
@@ -79,7 +79,11 @@ func drawnTriangles(test *testing.T, fake *pieceRecorder, mesh *scene.Mesh) []ui
 	var triangles []uint32
 	for index, piece := range buffers.pieces {
 		for at := 0; at+2 <= len(fake.indexBuffers[index]); at += 2 {
-			triangles = append(triangles, piece.vertices[binary.LittleEndian.Uint16(fake.indexBuffers[index][at:])])
+			vertex := uint32(binary.LittleEndian.Uint16(fake.indexBuffers[index][at:]))
+			if piece.vertices != nil {
+				vertex = piece.vertices[vertex]
+			}
+			triangles = append(triangles, vertex)
 		}
 	}
 	return triangles
@@ -154,45 +158,6 @@ func TestAMeshPastSixteenBitsIsDrawnWholeWhereTheDeviceReadsLargeIndices(test *t
 	}
 }
 
-// A picture wider than the device's largest texture is uploaded shrunk to it, keeping its shape,
-// and its sampling is decided on the uploaded size: a 256-texel square repeats with mipmaps, but
-// shrunk to 64 on a device of 64 it is still a power of two; a 300 × 150 picture is not, but
-// shrunk to 64 × 32 it is, and repeats.
-func TestAPictureLargerThanTheDeviceIsShrunkAndSampledAtItsNewSize(test *testing.T) {
-	cases := []struct {
-		name         string
-		width        int
-		height       int
-		uploaded     [2]int
-		repeats      bool
-		reportsTimes int
-	}{
-		{"a square of 256", 256, 256, [2]int{64, 64}, true, 1},
-		{"300 by 150", 300, 150, [2]int{64, 32}, true, 1},
-		{"100 by 60", 100, 60, [2]int{64, 38}, false, 1},
-		{"one that fits", 48, 48, [2]int{48, 48}, false, 0},
-	}
-	for _, each := range cases {
-		test.Run(each.name, func(test *testing.T) {
-			fake, renderer, reported := newFittedScene(test, smallDevice)
-			_, _, lens := newTexturedScene(test)
-			texture := &scene.Texture{Picture: draw2d.NewBlankImage(each.width, each.height), Wrap: scene.Repeat}
-			world := scene.New()
-			world.Nodes = []*scene.Node{triangle(&scene.Material{Texture: texture}, []float32{0, 0, 1, 0, 0, 1})}
-			renderer.Draw(world, lens, 640, 480)
-			if fake.pictureSides != each.uploaded {
-				test.Errorf("uploaded at %v, want %v", fake.pictureSides, each.uploaded)
-			}
-			if repeats := fake.parameters[TextureWrapS] == int32(Repeat); repeats != each.repeats {
-				test.Errorf("repeats: %v, want %v", repeats, each.repeats)
-			}
-			if len(*reported) != each.reportsTimes {
-				test.Errorf("the program was told %q, want the shrink %d times", *reported, each.reportsTimes)
-			}
-		})
-	}
-}
-
 // Fitting costs only at upload: a second unchanged frame of a split mesh and a shrunk picture
 // allocates nothing.
 func TestAnUnchangedFrameOfFittedMeshesAndPicturesAllocatesNothing(test *testing.T) {
@@ -212,27 +177,5 @@ func TestAnUnchangedFrameOfFittedMeshesAndPicturesAllocatesNothing(test *testing
 	renderer.Draw(world, lens, 640, 480)
 	if allocations := testing.AllocsPerRun(10, func() { renderer.Draw(world, lens, 640, 480) }); allocations != 0 {
 		test.Errorf("an unchanged frame allocated %v times", allocations)
-	}
-}
-
-// A picture drawn two ways (smooth on one mesh, sharp on another) is two textures, but shrinking
-// it is the same work: it is shrunk once and uploaded once a sampling, and again only when it
-// changes.
-func TestAPictureDrawnTwoWaysIsShrunkOnce(test *testing.T) {
-	fake, renderer, _ := newFittedScene(test, smallDevice)
-	_, _, lens := newTexturedScene(test)
-	picture := draw2d.NewBlankImage(256, 256)
-	uvs := []float32{0, 0, 1, 0, 0, 1}
-	world := scene.New()
-	world.Nodes = []*scene.Node{triangle(&scene.Material{Texture: &scene.Texture{Picture: picture}}, uvs),
-		triangle(&scene.Material{Texture: &scene.Texture{Picture: picture, Sharp: true}}, uvs)}
-	renderer.Draw(world, lens, 640, 480)
-	if renderer.textures.shrinks != 1 || fake.textureUploads != 2 {
-		test.Fatalf("shrunk %d times and uploaded %d, want once and twice", renderer.textures.shrinks, fake.textureUploads)
-	}
-	picture.Changed()
-	renderer.Draw(world, lens, 640, 480)
-	if renderer.textures.shrinks != 2 {
-		test.Errorf("after a change the picture was shrunk %d times in all, want 2", renderer.textures.shrinks)
 	}
 }

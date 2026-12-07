@@ -5,14 +5,101 @@ import (
 	"math"
 	"testing"
 
-	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/scene/sample"
 	"github.com/akrck02/go-renderer/viewpoint"
 )
 
-// The tests of the device limits that need no Limits yet.
+func TestMeshesAreUploadedOnce(test *testing.T) {
+	fake := newRecorder()
+	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	world := sample.Island()
+	renderer.Draw(world, islandCamera(), 1280, 800)
+	fake.forget()
+	renderer.Draw(world, islandCamera(), 1280, 800)
+	if uploads := fake.bufferUploads[ElementArrayBuffer]; uploads != 0 {
+		test.Fatalf("index uploads on the second frame = %d, want 0", uploads)
+	}
+	if len(fake.draws) == 0 {
+		test.Fatal("the second frame drew nothing")
+	}
+}
+
+func TestADirtyMeshIsUploadedAgain(test *testing.T) {
+	fake := newRecorder()
+	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	world := sample.Island()
+	renderer.Draw(world, islandCamera(), 1280, 800)
+	world.Nodes[0].Mesh.Dirty = true
+	fake.forget()
+	renderer.Draw(world, islandCamera(), 1280, 800)
+	if fake.bufferUploads[ElementArrayBuffer] != 1 {
+		test.Fatalf("index uploads = %d, want the changed mesh once", fake.bufferUploads[ElementArrayBuffer])
+	}
+}
+
+func TestANewRendererUploadsTheMeshesAgain(test *testing.T) {
+	world := sample.Island()
+	first, err := NewSceneRenderer(newRecorder(), overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	first.Draw(world, islandCamera(), 1280, 800)
+	// a phone came back from the background: a new graphics context, a new renderer
+	fake := newRecorder()
+	second, err := NewSceneRenderer(fake, overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	second.Draw(world, islandCamera(), 1280, 800)
+	if fake.bufferUploads[ElementArrayBuffer] == 0 {
+		test.Fatal("the new renderer drew the ground with the old context's buffers")
+	}
+}
+
+// indexTypeRecorder records the type of the indices each indexed draw reads.
+type indexTypeRecorder struct {
+	*recorder
+	kinds []Enum
+}
+
+func (fake *indexTypeRecorder) DrawElements(mode Enum, count int, kind Enum, offset int) {
+	fake.kinds = append(fake.kinds, kind)
+	fake.recorder.DrawElements(mode, count, kind, offset)
+}
+
+// unsignedShort is GL_UNSIGNED_SHORT, the only index type every OpenGL ES 2 GPU reads.
+const unsignedShort Enum = 0x1403
+
+// OpenGL ES 2 reads 32-bit indices only with OES_element_index_uint, which some ES 2 GPUs lack (the
+// Mali-400): a mesh small enough for 16-bit indices must be drawn with them there.
+func TestASmallMeshIsDrawnWithIndicesEveryES2GPUReads(test *testing.T) {
+	fake := &indexTypeRecorder{recorder: newRecorder()}
+	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	_, _, lens := newTexturedScene(test)
+	world := scene.New()
+	world.Nodes = []*scene.Node{triangle(&scene.Material{}, nil)}
+	renderer.Draw(world, lens, 640, 480)
+	if len(fake.kinds) == 0 {
+		test.Fatal("the triangle was not drawn with indices")
+	}
+	for _, kind := range fake.kinds {
+		if kind != unsignedShort {
+			test.Fatalf("a three-vertex mesh was drawn with indices of type %#x, want GL_UNSIGNED_SHORT", kind)
+		}
+	}
+}
 
 // elementRecorder keeps every index buffer sent and the index type of every indexed draw.
 type elementRecorder struct {
@@ -106,63 +193,5 @@ func TestEveryIndexOfAMergedBatchFitsInSixteenBits(test *testing.T) {
 	}
 	if largest := fake.largestIndex(test); largest >= math.MaxUint16 {
 		test.Errorf("an index buffer holds index %d; every index must stay below %d", largest, math.MaxUint16)
-	}
-}
-
-// quietRecorder is a recorder that keeps nothing per call, so counting allocations counts the
-// renderer's only.
-type quietRecorder struct{ *recorder }
-
-func (quietRecorder) DrawArrays(Enum, int, int)                        {}
-func (quietRecorder) DrawElements(Enum, int, Enum, int)                {}
-func (quietRecorder) SetViewport(int, int, int, int)                   {}
-func (quietRecorder) SetClearColor(float32, float32, float32, float32) {}
-func (quietRecorder) Clear(Enum)                                       {}
-
-// unchangedFrameAllocations draws a world twice, then counts what a third unchanged frame allocates.
-func unchangedFrameAllocations(test *testing.T, world *scene.Scene, lens viewpoint.Lens) float64 {
-	test.Helper()
-	renderer, err := NewSceneRenderer(quietRecorder{newRecorder()}, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
-	renderer.Draw(world, lens, 640, 480)
-	renderer.Draw(world, lens, 640, 480)
-	return testing.AllocsPerRun(10, func() { renderer.Draw(world, lens, 640, 480) })
-}
-
-// The plan promises no cost per frame: a second frame of a scene that did not change allocates
-// nothing. Checked today, before the fitting is added, so the fitting cannot add any unseen.
-func TestASecondUnchangedSceneFrameAllocatesNothing(test *testing.T) {
-	world, lens := aForest()
-	world.Nodes[0].Mesh.Material = &scene.Material{BaseColor: graphics.Vector{1, 1, 1, 1}}
-	world.Nodes = append(world.Nodes, triangle(&scene.Material{}, nil))
-	if allocations := unchangedFrameAllocations(test, world, lens); allocations != 0 {
-		test.Errorf("an unchanged frame allocated %v times", allocations)
-	}
-}
-
-// A mesh without a material (a glTF file may have none) is drawn with a default one, which the
-// planner made anew for every such mesh in every frame: an allocation per mesh per frame, against
-// the plan's "per frame: nothing". It now keeps one.
-func TestAnUnchangedFrameWithAMeshWithoutMaterialAllocatesNothing(test *testing.T) {
-	world, lens := aForest()
-	if allocations := unchangedFrameAllocations(test, world, lens); allocations != 0 {
-		test.Errorf("an unchanged frame with a mesh without material allocated %v times", allocations)
-	}
-}
-
-// The overlay's side of the same promise: a second unchanged frame of glass, a light and cards
-// allocates nothing.
-func TestASecondUnchangedOverlayFrameAllocatesNothing(test *testing.T) {
-	renderer, err := NewFlatRenderer(quietRecorder{newRecorder()}, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
-	list, background := litPanelFrame(), draw2d.MustHex("#202020")
-	renderer.Draw(list, background, 800, 600, 1)
-	renderer.Draw(list, background, 800, 600, 1)
-	if allocations := testing.AllocsPerRun(10, func() { renderer.Draw(list, background, 800, 600, 1) }); allocations != 0 {
-		test.Errorf("an unchanged overlay frame allocated %v times", allocations)
 	}
 }

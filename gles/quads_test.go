@@ -55,3 +55,17 @@ func TestTypingSendsTheNewLettersNotTheWholeAtlas(test *testing.T) {
 		test.Errorf("47 frames of typing sent %d bytes of a %d-pixel atlas, want less than a tenth of one (%d)", fake.bytes, side, side*side/10)
 	}
 }
+
+// The atlas the text is drawn from never grows past the device's largest texture.
+func TestTheAtlasStaysWithinTheDevicesLargestTexture(test *testing.T) {
+	const side = 128
+	_, renderer, _ := newSmallFlatRenderer(test, side)
+	list := &draw2d.List{}
+	for size := float32(8); size < 200; size += 4 {
+		list.Text("The quick brown fox jumps over the lazy dog", 10, size, size, draw2d.Regular, draw2d.MustHex("#ffffff"))
+	}
+	renderer.Draw(list, black, 800, 600, 1)
+	if atlas := renderer.quads.painter.Atlas().Size(); atlas > side {
+		test.Errorf("the atlas is %d texels a side on a device of %d", atlas, side)
+	}
+}
