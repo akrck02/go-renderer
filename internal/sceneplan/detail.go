@@ -33,6 +33,29 @@ type BatchStore interface {
 	RewriteInstances(handle any, position int, packed []float32)
 }
 
+// BatchForgetter is a BatchStore that can free a batch the planner will not draw again: a group
+// swept and not taken over since, or a level its mesh no longer has. A store that is not one keeps
+// its batches, and the planner keeps their handles for the groups to come, as dropping them would
+// lose the store's buffers for good.
+type BatchForgetter interface {
+	// ForgetBatch frees what a batch FillBatch returned holds; the planner never passes it again.
+	ForgetBatch(handle any)
+}
+
+// forgetBatches frees the batches' handles in a store that can, and tells whether it could.
+func forgetBatches(store BatchStore, batches []Batch) bool {
+	forgetter, canForget := store.(BatchForgetter)
+	if !canForget {
+		return false
+	}
+	for _, batch := range batches {
+		if batch.Handle != nil {
+			forgetter.ForgetBatch(batch.Handle)
+		}
+	}
+	return true
+}
+
 // Batch is one draw call of an instanced node: a version of its mesh and the instances drawn with it.
 type Batch struct {
 	Mesh   *scene.Mesh
@@ -256,7 +279,7 @@ func (selection *instanceSelection) rewriteInstance(store BatchStore, grid *inst
 // choose picks the visible cells and their levels, and fills the batches that changed.
 func (selection *instanceSelection) choose(store BatchStore, detail *instancedDetail, world graphics.Matrix, verticalScale float32, view Viewpoint) {
 	levels := detail.mesh.LevelCount()
-	selection.resetLevels(levels)
+	selection.resetLevels(store, levels)
 	for index, cell := range detail.cellsInWorld(world, verticalScale) {
 		if !view.volume.containsBox(cell.bounds) {
 			continue
@@ -291,9 +314,13 @@ func (detail *instancedDetail) cellsInWorld(world graphics.Matrix, verticalScale
 }
 
 // resetLevels empties this frame's lists, keeping the previous choice to compare with. When the
-// number of levels changes, the batches keep their handles and are all filled again.
-func (selection *instanceSelection) resetLevels(levels int) {
+// number of levels changes, the batches keep their handles and are all filled again; those of
+// levels gone are freed.
+func (selection *instanceSelection) resetLevels(store BatchStore, levels int) {
 	if len(selection.levels) != levels {
+		if levels < len(selection.batches) {
+			forgetBatches(store, selection.batches[levels:])
+		}
 		batches := make([]Batch, levels)
 		copy(batches, selection.batches)
 		selection.levels = make([]levelCells, levels)

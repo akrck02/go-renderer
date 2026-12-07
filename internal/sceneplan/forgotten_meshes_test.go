@@ -102,8 +102,8 @@ func TestTheMeshesOfALargerSceneLeftBehindAreLetGo(test *testing.T) {
 }
 
 // A group of instances that leaves the frame long enough to be swept (the camera turned away for
-// a couple of seconds) and comes back must not cost the backend new buffers each time: the store
-// has no way to free the ones the sweep dropped, so they would stay on the GPU for good.
+// a couple of seconds) and comes back must not cost the backend new buffers each time: a store
+// that cannot free a batch (not a BatchForgetter) would have them stay on the GPU for good.
 func TestAGroupBackAfterASweepGetsNoNewBuffersTheOldOnesAreLost(test *testing.T) {
 	instances := inFrontOfTheCamera()
 	node := &scene.Node{Transform: graphics.Identity(), Mesh: cube(2), Instances: instances}

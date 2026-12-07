@@ -174,6 +174,14 @@ func (MergingStore) FillBatch(handle any, mesh *scene.Mesh, packed []float32) an
 	return batch
 }
 
+// ForgetBatch lets go of a MergedBatch's instances and meshes, so the collector takes them and the
+// backend frees their buffers.
+func (MergingStore) ForgetBatch(handle any) {
+	if batch, _ := handle.(*MergedBatch); batch != nil {
+		*batch = MergedBatch{}
+	}
+}
+
 // RewriteInstances replaces some packed instances of a MergedBatch in place.
 func (MergingStore) RewriteInstances(handle any, position int, packed []float32) {
 	batch, _ := handle.(*MergedBatch)

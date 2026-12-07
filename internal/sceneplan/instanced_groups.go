@@ -8,8 +8,9 @@ import "github.com/akrck02/go-renderer/scene"
 type instancedGroups struct {
 	batches BatchStore
 	details map[instancedKey]*instancedDetail
-	// spareSelections are the selections of swept groups, by pass, with their batches' handles:
-	// the store has no way to free a handle, so the next new group takes them over instead
+	// spareSelections are the selections of swept groups, by pass, with their batches' handles,
+	// for the next new group to take over; a store that can free them frees those no group took
+	// by the next sweep
 	spareSelections [passCount][]*instanceSelection
 }
 
@@ -76,8 +77,10 @@ func (groups *instancedGroups) takeReplacedDetail(instances *scene.Instances, fr
 }
 
 // forgetUnseen drops the groups no frame asked for since the sweep of this generation, keeping
-// their selections for the groups to come.
+// their selections for the groups to come, and frees the spare selections no group took since
+// the last sweep.
 func (groups *instancedGroups) forgetUnseen(generation uint32) {
+	groups.freeSpareSelections()
 	for key, detail := range groups.details {
 		if detail.seen != generation {
 			groups.keepSpareSelections(detail)
@@ -106,4 +109,18 @@ func (groups *instancedGroups) newSelection(which Pass) *instanceSelection {
 	spares[len(spares)-1] = nil
 	groups.spareSelections[which] = spares[:len(spares)-1]
 	return selection
+}
+
+// freeSpareSelections frees the batches of the spare selections in a store that can, and lets the
+// selections go; a store that cannot keeps them, as its buffers would otherwise be lost for good.
+func (groups *instancedGroups) freeSpareSelections() {
+	for which, spares := range groups.spareSelections {
+		for _, selection := range spares {
+			if !forgetBatches(groups.batches, selection.batches) {
+				return
+			}
+		}
+		clear(spares)
+		groups.spareSelections[which] = spares[:0]
+	}
 }

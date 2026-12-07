@@ -128,6 +128,13 @@ func releaseBatch(owner contextOwner, batch *instanceBatch) {
 	gl.DeleteBuffers(1, &batch.instanceBuffer)
 }
 
+// ForgetBatch deletes a batch the planner will not draw again: its vertex array and instance buffer.
+func (batches instanceBatches) ForgetBatch(handle any) {
+	if batch, _ := handle.(*instanceBatch); batch != nil {
+		releaseBatch(batches.owner, batch)
+	}
+}
+
 // RewriteInstances replaces some instances of a batch in place.
 func (instanceBatches) RewriteInstances(handle any, position int, packed []float32) {
 	batch := handle.(*instanceBatch)
