@@ -195,24 +195,46 @@ func groundHeightBeside(mesh *Mesh) (height float32, found bool, panicked string
 	return height, found, ""
 }
 
-// A triangle with a corner that is not a number or infinite, or with heights that are not numbers,
-// or an index past its mesh's positions (a mesh a program built, or one a loader let through), is
-// left out, and an empty mesh or a triangle of one point adds nothing: asking for the ground does
-// not panic, and the good ground beside them is found as it would be alone.
-func TestOddMeshesBesideTheGroundDoNotHideIt(test *testing.T) {
+// leftOutMeshes are walkable meshes whose triangles no surface has: a corner that is not a number
+// or infinite, heights that are not numbers or infinite, or an index past the mesh's positions (a
+// mesh a program built, or one a loader let through).
+func leftOutMeshes() map[string]*Mesh {
 	notANumber, infinity := float32(math.NaN()), float32(math.Inf(1))
-	for name, mesh := range map[string]*Mesh{
-		"empty":                      {},
-		"one point":                  {Positions: []float32{1, 5, 1, 1, 5, 1, 1, 5, 1}},
+	return map[string]*Mesh{
 		"a corner not a number":      {Positions: []float32{notANumber, 5, 0, 10, 5, 0, 0, 5, 10}},
 		"no corner a number":         {Positions: []float32{notANumber, 5, notANumber, notANumber, 5, notANumber, notANumber, 5, notANumber}},
 		"heights not a number":       {Positions: []float32{0, notANumber, 0, 10, notANumber, 0, 0, notANumber, 10}},
 		"an infinite corner":         {Positions: []float32{infinity, 5, 0, 10, 5, 0, 0, 5, 10}},
+		"an infinite height":         {Positions: []float32{0, infinity, 0, 10, 5, 0, 0, 5, 10}},
 		"an index past the vertices": {Positions: []float32{0, 5, 0, 10, 5, 0, 0, 5, 10}, Indices: []uint32{0, 1, 7}},
-	} {
+	}
+}
+
+// The triangles of those meshes are left out, and an empty mesh or a triangle of one point adds
+// nothing: asking for the ground does not panic, and the good ground beside them is found as it
+// would be alone.
+func TestOddMeshesBesideTheGroundDoNotHideIt(test *testing.T) {
+	odd := leftOutMeshes()
+	odd["empty"] = &Mesh{}
+	odd["one point"] = &Mesh{Positions: []float32{1, 5, 1, 1, 5, 1, 1, 5, 1}}
+	for name, mesh := range odd {
 		height, found, panicked := groundHeightBeside(mesh)
 		if panicked != "" || !found || height != 1 {
 			test.Errorf("beside a mesh with %s the ground is at %v (found: %v, panicked: %q), want 1", name, height, found, panicked)
+		}
+	}
+}
+
+// The ground's range of heights (GroundHeights), which a camera uses to frame the scene, is the
+// good ground's alone beside a mesh whose triangles are left out: one corner that is not a number
+// or infinite would make the range not a number, or endless.
+func TestMeshesLeftOutOfTheGroundLeaveItsHeightsAsTheyAre(test *testing.T) {
+	for name, mesh := range leftOutMeshes() {
+		mesh.Ground = true
+		world := New()
+		world.Nodes = []*Node{{Mesh: mesh}, goodGround()}
+		if lowest, highest, found := world.GroundHeights(); !found || lowest != 1 || highest != 1 {
+			test.Errorf("beside a mesh with %s the ground's heights are %v to %v (found: %v), want 1 to 1", name, lowest, highest, found)
 		}
 	}
 }

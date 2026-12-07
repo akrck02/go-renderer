@@ -91,6 +91,44 @@ func TestOnlyARectangleOfFiniteGroundIsFramed(test *testing.T) {
 	}
 }
 
+// aimsBeforeAndAfterFraming steps a viewer once, then asks it to frame a rectangle and steps again,
+// and gives where the orbit and the map aimed, and the map's span, before and after.
+func aimsBeforeAndAfterFraming(test *testing.T, rectangle [4]float32) (before, after [3]any) {
+	session := newViewer(sample.Island())
+	asking := false
+	session.edit = func(_ *scene.Scene, _ *input.State, _ float64, view View) {
+		if asking {
+			view.FrameGround(rectangle[0], rectangle[1], rectangle[2], rectangle[3])
+			asking = false
+		}
+	}
+	app := newApplication(session, DefaultOptions(), "test")
+	app.Input.WindowWidth, app.Input.WindowHeight = 800, 400
+	aims := func() [3]any {
+		return [3]any{session.cameras.orbit.Target, session.cameras.mapView.Target, session.cameras.mapView.Span}
+	}
+	step(test, session, app)
+	before, asking = aims(), true
+	step(test, session, app)
+	return before, aims()
+}
+
+// A rectangle that holds no ground leaves the cameras where they were, as FrameGround promises: a
+// program framing an empty selection must not throw the view to the middle of the world.
+func TestFramingARectangleOfNoGroundLeavesTheCamerasWhereTheyWere(test *testing.T) {
+	infinity, notANumber := float32(math.Inf(1)), float32(math.NaN())
+	for name, rectangle := range map[string][4]float32{
+		"the bounds of nothing": {infinity, infinity, -infinity, -infinity},
+		"inverted along x only": {10, 0, -10, 10},
+		"an endless side":       {-infinity, 0, 10, 10},
+		"a corner not a number": {notANumber, 0, 10, 10},
+	} {
+		if before, after := aimsBeforeAndAfterFraming(test, rectangle); before != after {
+			test.Errorf("framing %s moved the cameras from %v to %v", name, before, after)
+		}
+	}
+}
+
 // A program can zoom the cameras, as a zoom button does, and read how much the map shows.
 func TestAProgramZoomsTheCameras(test *testing.T) {
 	session := newViewer(sample.Island())
