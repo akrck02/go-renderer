@@ -4,10 +4,12 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -153,4 +155,47 @@ func functionAt(test *testing.T, path string, line int) string {
 		}
 	}
 	return "nothing"
+}
+
+// face and faceFor are on textMadeOnceOrOnGrowth by name, and run at every frame: a list's text
+// is measured and laid out through them, character by character (lines.go), and only the first
+// time a name, a size or a fallback is met do they make anything. So an allocation added to their
+// lookup, which TinyGo reports (fonts.go: size is not constant), passes the overlay's test, as an
+// allocation added to colourFor, which is not listed, does not. Each is put in a copy of the
+// module, whose overlay test must then fail.
+func TestAnAllocationAddedToAFaceLookupIsToldUnderTinyGo(test *testing.T) {
+	test.Skip("hunter: face and faceFor are allowed by name and run every frame: an allocation added to their lookup passes the overlay's TinyGo test (round 244)")
+	if _, err := exec.LookPath("tinygo"); err != nil {
+		test.Skip("TinyGo is not on the PATH: the CI's 3DS job runs this test")
+	}
+	added := map[string][2]string{
+		"face": {"func (loaded *fonts) face(name faceName, size int) font.Face {\n\tkey := faceKey{name, size}\n",
+			"\tframeSizes := make([]int, size%8+1)\n\tframeSizes[0] = size\n\tkey.size = frameSizes[size%len(frameSizes)]\n"},
+		"faceFor": {"\tif _, found := face.GlyphAdvance(character); found || name == iconFace {\n",
+			"\tframeCharacters := make([]rune, int(character)%8+1)\n\tframeCharacters[0] = character\n\tcharacter = frameCharacters[int(character)%len(frameCharacters)]\n"},
+	}
+	for function, change := range added {
+		module := copyOfTheModule(test)
+		path := filepath.Join(module, "opengl", "overlay", "fonts.go")
+		source, err := os.ReadFile(path)
+		if err != nil {
+			test.Fatal(err)
+		}
+		anchor, allocation := change[0], change[1]
+		if strings.Count(string(source), anchor) != 1 {
+			test.Fatalf("%s: its anchor is not once in fonts.go", function)
+		}
+		changed := strings.Replace(string(source), anchor, anchor+allocation, 1)
+		if function == "faceFor" { // before the lookup, so the character it looks up is the one made
+			changed = strings.Replace(string(source), anchor, allocation+anchor, 1)
+		}
+		if err := os.WriteFile(path, []byte(changed), 0o600); err != nil {
+			test.Fatal(err)
+		}
+		command := exec.Command("go", "test", "-count=1", "-run", "^TestTheOverlayMakesGarbageOnlyWhereSomethingIsMadeOrGrowsUnderTinyGo$", "./nintendo3ds")
+		command.Dir = module
+		if printed, err := command.CombinedOutput(); err == nil {
+			test.Errorf("an allocation added to %s's lookup passed the overlay's TinyGo test:\n%s", function, printed)
+		}
+	}
 }
