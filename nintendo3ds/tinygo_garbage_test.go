@@ -87,6 +87,8 @@ var textMadeOnceOrOnGrowth = map[string]string{
 	"DefaultFontFolders": "asked once, when the fonts are loaded",
 	"loadFonts":          "made once",
 	"lineFace":           "a face is kept once per size",
+	"face":               "a face is made once per name and size, and kept",
+	"faceFor":            "a fallback face is made once per font and size, and kept",
 	"glyph":              "a face's glyph entries are made once",
 	"NewPainter":         "made once",
 	"keep":               "a picture is kept the first frame it is drawn",
