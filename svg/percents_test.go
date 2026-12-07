@@ -141,7 +141,7 @@ func TestAUseLeavesItsShapesAttributesAsWritten(test *testing.T) {
 	reader := &documentReader{drawing: &Drawing{}, definitions: map[string]definition{"dot": {"circle", maps.Clone(written)}},
 		usedOutlines: map[string]outline{}}
 	placed := frame{look: startingLook, placement: identity, viewBox: rectangle{0, 0, 100, 100}}
-	if err := reader.addUse(attributes{"href": "#dot"}, placed); err != nil {
+	if err := reader.addUse("#dot", 0, 0, placed); err != nil {
 		test.Fatal(err)
 	}
 	if shape := reader.definitions["dot"].all; !maps.Equal(shape, written) {

@@ -95,33 +95,34 @@ func (reader *documentReader) start(element xml.StartElement) error {
 	if len(reader.frames) > 0 {
 		around = reader.frames[len(reader.frames)-1]
 	}
-	if shapeElements[name] && all["id"] != "" { // kept as written, for a use to read in its own viewport
-		reader.definitions[all["id"]] = definition{name, maps.Clone(all)}
+	if shapeElements[name] && all["id"] != "" { // as written, for a use to read in its own viewport
+		reader.definitions[all["id"]] = definition{name, all}
 	}
+	geometry := all // the root's width and height are shares of a window the drawing does not know
 	if !isRoot {
-		all.resolvePercents(around.viewBox)
+		geometry = geometryIn(all, around.viewBox)
 	}
 	inside := frame{look: around.look.with(all), placement: around.placement.then(readTransform(all["transform"])),
 		hidden: around.hidden, viewBox: around.viewBox}
 	if name == "svg" && !isRoot {
-		inside = inside.viewport(all)
+		inside = inside.viewport(geometry)
 	}
 	inside.hidden = inside.hidden || hiddenElements[name] || all["display"] == "none"
 	reader.frames = append(reader.frames, inside)
 	reader.readGradient(name, all)
 	if name == "use" && !around.hidden && all["display"] != "none" {
-		return reader.addUse(all, frame{look: around.look.with(all), placement: around.placement.then(readTransform(all["transform"])),
+		return reader.addUse(all["href"], geometry.number("x"), geometry.number("y"), frame{look: around.look.with(all), placement: around.placement.then(readTransform(all["transform"])),
 			viewBox: around.viewBox})
 	}
 	if inside.hidden || inside.look.invisible {
 		return nil
 	}
-	return reader.addShape(name, all, inside)
+	return reader.addShape(name, geometry, inside)
 }
 
 // addShape keeps a shape, its outline placed where its groups put it.
-func (reader *documentReader) addShape(name string, all attributes, inside frame) error {
-	data := shapeData(name, all)
+func (reader *documentReader) addShape(name string, geometry attributes, inside frame) error {
+	data := shapeData(name, geometry)
 	if data == "" {
 		return nil
 	}
@@ -150,8 +151,8 @@ func (reader *documentReader) addOutline(data string, steps []step, err error, i
 // addUse paints again the shape a use refers to, placed by the use (its transform, then its x and
 // y), its look the use's with its own over it, its lengths in percent shares of the use's
 // viewport. A use of what is not a shape, or of what is not defined yet, paints nothing.
-func (reader *documentReader) addUse(all attributes, placed frame) error {
-	reference := strings.TrimPrefix(all["href"], "#")
+func (reader *documentReader) addUse(href string, x, y float64, placed frame) error {
+	reference := strings.TrimPrefix(href, "#")
 	defined, found := reader.definitions[reference]
 	if !found {
 		return nil
@@ -160,7 +161,7 @@ func (reader *documentReader) addUse(all attributes, placed frame) error {
 	if shape["display"] == "none" { // the copy keeps the shape's display, as a browser's does
 		return nil
 	}
-	shift := transform{1, 0, 0, 1, all.number("x"), all.number("y")}
+	shift := transform{1, 0, 0, 1, x, y}
 	placed.placement = placed.placement.then(shift).then(readTransform(shape["transform"]))
 	placed.look = placed.look.with(shape)
 	if placed.look.invisible { // hidden by the use or its groups, unless the shape shows itself again
@@ -312,33 +313,43 @@ var percentAxes = map[string]int{
 	"r": 2,
 }
 
-// resolvePercents writes the lengths in percent as numbers, shares of the view box. The root's
-// own width and height are shares of a window the drawing does not know, and are not read.
-func (all attributes) resolvePercents(box rectangle) {
-	sides := [3]float64{box.width, box.height, math.Hypot(box.width, box.height) / math.Sqrt2}
-	for name, value := range all {
-		if axis, isLength := percentAxes[name]; isLength {
-			all[name] = resolvedPercent(value, sides[axis])
-		}
+// geometryNames are the attributes that place and size an element: what shapeData and viewport
+// read. Its lengths in percent are among them, with a path's data, a polygon's points and an inner
+// svg's view box.
+var geometryNames = append([]string{"d", "points", "viewBox"}, slices.Collect(maps.Keys(percentAxes))...)
+
+// geometryIn is an element's geometry with its lengths in percent written as numbers, shares of
+// a view box. Without such lengths it is the element's own attributes; with them, a map of its
+// own of at most len(geometryNames) entries. Either way the element's attributes are only read,
+// so a shape every use shares stays as written, and a use costs the same however many attributes
+// its shape has.
+func geometryIn(all attributes, box rectangle) attributes {
+	if !hasPercentLength(all) {
+		return all
 	}
-}
-
-// geometryNames are the attributes shapeData reads: a path's data, a polygon's points, and the
-// lengths that may be written in percent.
-var geometryNames = append([]string{"d", "points"}, slices.Collect(maps.Keys(percentAxes))...)
-
-// geometryIn is a shape's geometry with its lengths in percent resolved in a view box. It is a
-// map of its own, of at most len(geometryNames) entries, so a use costs the same however many
-// attributes its shape has, and the shape, which every use shares, is only read.
-func geometryIn(shape attributes, box rectangle) attributes {
+	sides := [3]float64{box.width, box.height, math.Hypot(box.width, box.height) / math.Sqrt2}
 	geometry := make(attributes, len(geometryNames))
 	for _, name := range geometryNames {
-		if value, found := shape[name]; found {
-			geometry[name] = value
+		value, found := all[name]
+		if !found {
+			continue
+		}
+		if axis, isLength := percentAxes[name]; isLength {
+			value = resolvedPercent(value, sides[axis])
+		}
+		geometry[name] = value
+	}
+	return geometry
+}
+
+// hasPercentLength says whether any length that may be written in percent is.
+func hasPercentLength(all attributes) bool {
+	for name := range percentAxes {
+		if strings.HasSuffix(strings.TrimSpace(all[name]), "%") {
+			return true
 		}
 	}
-	geometry.resolvePercents(box)
-	return geometry
+	return false
 }
 
 // resolvedList is a list of lengths with those in percent written as numbers, shares of a side.
