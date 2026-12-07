@@ -131,12 +131,6 @@ jobs:
           git diff --exit-code
           changed=$(git status --porcelain)
           if [ -n "$changed" ]; then echo "made but not kept in git:"; echo "$changed"; exit 1; fi
-      - name: TinyGo allocates in nintendo3ds only where something is made or grows
-        # Go's own escape analysis is not TinyGo's: this asks TinyGo (-print-allocs) where the
-        # 3DS programs put things on the heap, which the computer's tests cannot see.
-        env:
-          GOFLAGS: -buildvcs=false
-        run: go test -count=1 -run TestTinyGoAllocatesOnlyWhereSomethingIsMadeOrGrows ./nintendo3ds
       - name: Build every 3DS program
         env:
           GOFLAGS: -buildvcs=false
@@ -144,10 +138,11 @@ jobs:
           for program in $(grep -l '^//go:build nintendo3ds' cmd/*/main.go | xargs -n1 dirname); do
             tinygo build -target=nintendo3ds -o /tmp/program.3dsx "./$program"
           done
-      - name: The planner and the overlay make no per-frame garbage under TinyGo
-        # Go's compiler keeps on the stack closures TinyGo puts on the heap, so the allocation
-        # tests of the other jobs cannot see the 3DS's garbage: this test reads TinyGo's own report
-        # of where it allocates, and skips where no TinyGo is installed, as in every other job.
+      - name: The planner, the overlay and nintendo3ds make no per-frame garbage under TinyGo
+        # Go's compiler keeps on the stack what TinyGo puts on the heap, so the allocation tests
+        # of the other jobs cannot see the 3DS's garbage: these tests read TinyGo's own report of
+        # where it allocates, in every program above and in nintendo3ds/testdata/everypath, and
+        # skip where no TinyGo is installed, as in every other job.
         env:
           GOFLAGS: -buildvcs=false
         run: go test -count=1 -run UnderTinyGo ./nintendo3ds

@@ -27,7 +27,10 @@ type testRun struct {
 
 // toolTests are test files that skip without a tool only one job of the CI installs, with that
 // job: run in any other, they pass without testing anything.
-var toolTests = map[string]string{"nintendo3ds/tinygo_garbage_test.go": "nintendo3ds"}
+var toolTests = map[string]string{
+	"nintendo3ds/tinygo_garbage_test.go":       "nintendo3ds",
+	"nintendo3ds/tinygo_frame_garbage_test.go": "nintendo3ds",
+}
 
 // manualTests are test files run by hand on purpose, with what they need.
 var manualTests = map[string]string{
@@ -260,12 +263,9 @@ func TestATestThatNeedsAToolCountsOnlyInTheJobThatHasIt(test *testing.T) {
 
 // A test file that skips without TinyGo proves something only in the job that installs it, so
 // toolTests ties it to that job, and TestATestThatNeedsAToolCountsOnlyInTheJobThatHasIt holds the
-// job to running it. nintendo3ds/frame_allocations_test.go looks for TinyGo too
-// (TestTinyGoAllocatesOnlyWhereSomethingIsMadeOrGrows) and is not listed: the main job's go test
-// ./... counts it as run, so the 3DS job's step that runs it with TinyGo can go, and every guard
-// still passes, while the test skips everywhere.
+// job to running it. A file that looks for TinyGo and is not listed would count as run by the
+// main job's go test ./..., where it skips: the 3DS job's step could go and every guard would pass.
 func TestEveryTestFileThatLooksForTinyGoIsTiedToTheJobThatHasIt(test *testing.T) {
-	test.Skip("hunter: nintendo3ds/frame_allocations_test.go skips without TinyGo but is not in toolTests: drop its 3DS step and the guards pass (round 243)")
 	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() || !strings.HasSuffix(path, "_test.go") {
 			return err
