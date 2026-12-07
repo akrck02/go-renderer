@@ -120,7 +120,6 @@ func TestASkyImageBesideAFileReadFromAReaderIsRefusedAsATexturesIs(test *testing
 // beside the scene instead: ReadScene says named-file-refused and tells the reader to open the
 // scene with LoadScene, which then reads the scene's own folder as the picture (not-a-file).
 func TestAPictureThatNamesNoFileIsAnInvalidDocument(test *testing.T) {
-	test.Skip("hunter: an empty picture name is taken for a named file: ReadScene says named-file-refused, LoadScene reads the folder (round 241)")
 	sky := func(night string) string {
 		return `{"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [],
 			"extras": {"environment": {"sky": {"nightImage": ` + night + `}}}}]}`

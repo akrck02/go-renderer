@@ -24,6 +24,10 @@ func isDataURI(uri string) bool {
 // the file it names beside the document. A file's URI is percent-encoded, as glTF's URIs are: a
 // file named "my plan.bin" is written my%20plan.bin. what names the URI's owner in errors.
 func (content *gltfContent) uriContent(uri, what string) ([]byte, error) {
+	// an empty name names no file: joined to the folder it would read the folder itself
+	if uri == "" {
+		return nil, failure.Wrap(InvalidGLTF, what+": names no file", nil)
+	}
 	if isDataURI(uri) {
 		start := strings.Index(uri, dataURIBase64Start)
 		if start < 0 {
