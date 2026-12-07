@@ -31,6 +31,11 @@ type meshStore struct {
 	released *handles.Released[*meshBuffers]
 	letGo    []*meshBuffers
 	made     map[*meshBuffers]struct{} // every mesh's buffers it made and has not deleted, for Release
+	// vertices and shortIndices are where a mesh is written before it is sent, kept between
+	// uploads: a merged batch whose instance moved is sent again every frame, and the GPU copies
+	// what it is sent.
+	vertices     []float32
+	shortIndices []uint16
 }
 
 func newMeshStore(functions Functions, limits Limits, told *notices) *meshStore {
@@ -269,7 +274,8 @@ func needsLargeIndices(indices []uint32) bool {
 
 // uploadPieces fills the buffers of each piece: the whole mesh when there are no pieces.
 func (store *meshStore) uploadPieces(buffers *meshBuffers, mesh *scene.Mesh, pieces []fitting.Piece) {
-	vertices := sceneplan.InterleaveVertices(mesh)
+	store.vertices = sceneplan.AppendInterleavedVertices(store.vertices, mesh)
+	vertices := store.vertices
 	if pieces == nil {
 		piece := store.keepPieces(buffers, 1)
 		piece[0].vertices = nil
@@ -319,11 +325,11 @@ func (store *meshStore) fillPiece(piece *meshPiece, vertices []float32, indices 
 		functions.SetBufferData(ElementArrayBuffer, indexBytes(indices), StaticDraw)
 		return
 	}
-	short := make([]uint16, len(indices))
+	store.shortIndices = slices.Grow(store.shortIndices[:0], len(indices))[:len(indices)]
 	for index, value := range indices {
-		short[index] = uint16(value)
+		store.shortIndices[index] = uint16(value)
 	}
-	store.fillShortIndices(piece, short)
+	store.fillShortIndices(piece, store.shortIndices)
 }
 
 // fillShortIndices sends a piece's 16-bit indices.

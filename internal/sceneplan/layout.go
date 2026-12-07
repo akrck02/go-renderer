@@ -1,6 +1,8 @@
 package sceneplan
 
 import (
+	"slices"
+
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -16,11 +18,19 @@ const FloatsPerInstance = 20
 // InterleaveVertices packs position, normal and colour per vertex (white when there are no
 // colours), computing the normals first when the mesh has none.
 func InterleaveVertices(mesh *scene.Mesh) []float32 {
+	return AppendInterleavedVertices(nil, mesh)
+}
+
+// AppendInterleavedVertices is InterleaveVertices written over a slice the caller keeps: a backend
+// that uploads a changed mesh every frame (a merged batch whose instance moved) then allocates
+// nothing once the slice is large enough.
+func AppendInterleavedVertices(into []float32, mesh *scene.Mesh) []float32 {
 	if len(mesh.Normals) != len(mesh.Positions) {
 		mesh.ComputeNormals()
 	}
 	vertexCount := mesh.VertexCount()
-	data := make([]float32, vertexCount*FloatsPerVertex)
+	data := slices.Grow(into[:0], vertexCount*FloatsPerVertex)[:vertexCount*FloatsPerVertex]
+	white := [4]float32{1, 1, 1, 1}
 	for vertex := range vertexCount {
 		offset := vertex * FloatsPerVertex
 		copy(data[offset:offset+3], mesh.Positions[3*vertex:3*vertex+3])
@@ -28,7 +38,7 @@ func InterleaveVertices(mesh *scene.Mesh) []float32 {
 		if len(mesh.Colors) >= 4*(vertex+1) {
 			copy(data[offset+6:offset+10], mesh.Colors[4*vertex:4*vertex+4])
 		} else {
-			copy(data[offset+6:offset+10], []float32{1, 1, 1, 1})
+			copy(data[offset+6:offset+10], white[:])
 		}
 	}
 	return data

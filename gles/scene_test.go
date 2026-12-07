@@ -1,7 +1,10 @@
 package gles
 
 import (
+	"cmp"
+	"fmt"
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
@@ -325,4 +328,66 @@ func TestASecondUnchangedOverlayFrameAllocatesNothing(test *testing.T) {
 	if allocations := testing.AllocsPerRun(10, func() { renderer.Draw(list, background, 800, 600, 1) }); allocations != 0 {
 		test.Errorf("an unchanged overlay frame allocated %v times", allocations)
 	}
+}
+
+// framesBeforeCounting are drawn before allocations are counted: past the planner's first sweeps,
+// so what it settles once is not counted as a frame's cost.
+const framesBeforeCounting = 200
+
+// What changes from one frame to the next in a living scene (the camera, a moving node, the
+// header's clock, one instance of a forest) costs no allocation: a phone that draws sixty frames
+// a second would otherwise feed the collector sixty times a second.
+func TestCommonChangesBetweenFramesAllocateNothing(test *testing.T) {
+	clock := make([]string, 60)
+	for minute := range clock {
+		clock[minute] = fmt.Sprintf("12:%02d", minute)
+	}
+	cases := []struct {
+		name   string
+		world  *scene.Scene
+		change func(world *scene.Scene, lens *viewpoint.Lens, step int)
+	}{
+		{"the camera turning round the island", sample.Island(), func(_ *scene.Scene, lens *viewpoint.Lens, step int) {
+			angle := float64(step%360) * math.Pi / 180
+			lens.Position = graphics.Vector{float32(900 * math.Sin(angle)), 600, float32(900 * math.Cos(angle)), 1}
+		}},
+		{"a node moving", sample.Island(), func(world *scene.Scene, _ *viewpoint.Lens, step int) {
+			world.Nodes[len(world.Nodes)-1].Transform = graphics.Translate(graphics.Vector{float32(step % 50), 0, 0, 0})
+		}},
+		{"the header's clock", sample.Island(), func(world *scene.Scene, _ *viewpoint.Lens, step int) {
+			world.Overlay.Header = append(world.Overlay.Header[:0], scene.HeaderLine{Icon: "clock", Text: clock[step%60]})
+		}},
+		{"one instance of a forest moving", forestOnly(), func(world *scene.Scene, _ *viewpoint.Lens, step int) {
+			instances := world.Nodes[0].Instances
+			instances.Transforms[0] = graphics.Translate(graphics.Vector{float32(step % 7), 0, 0, 0})
+			instances.MarkChanged(0)
+		}},
+	}
+	for _, each := range cases {
+		renderer, err := NewSceneRenderer(quietRecorder{newRecorder()}, overlay.Fonts{})
+		if err != nil {
+			test.Fatal(err)
+		}
+		lens, step := islandCamera(), 0
+		frame := func() {
+			each.change(each.world, &lens, step)
+			step++
+			renderer.Draw(each.world, lens, 640, 480)
+		}
+		for range framesBeforeCounting {
+			frame()
+		}
+		if allocations := testing.AllocsPerRun(20, frame); allocations != 0 {
+			test.Errorf("%s allocated %v times a frame", each.name, allocations)
+		}
+	}
+}
+
+// forestOnly is aForest's world, its instanced node first, seen from the island's camera.
+func forestOnly() *scene.Scene {
+	world, _ := aForest()
+	slices.SortStableFunc(world.Nodes, func(first, second *scene.Node) int {
+		return cmp.Compare(boolToInteger(second.Instances != nil), boolToInteger(first.Instances != nil))
+	})
+	return world
 }

@@ -233,7 +233,7 @@ func (detail *instancedDetail) applyChanges(store BatchStore, instances *scene.I
 			continue
 		}
 		cell := detail.grid.updateInstance(instances, instance, meshBounds)
-		detail.worldCells = nil // a cell's box may have changed
+		detail.worldCells = detail.worldCells[:0] // a cell's box may have changed: made again, in place
 		for _, selection := range detail.selections {
 			selection.rewriteInstance(store, detail.grid, instance, cell)
 		}
@@ -297,14 +297,15 @@ func (selection *instanceSelection) choose(store BatchStore, detail *instancedDe
 	selection.stale = false
 }
 
-// cellsInWorld are the grid's cells in world units, made again only when the node moves or the
-// exaggeration changes.
+// cellsInWorld are the grid's cells in world units, made again only when the node moves, the
+// exaggeration changes or an instance moved, into the slice the last ones were in.
 func (detail *instancedDetail) cellsInWorld(world graphics.Matrix, verticalScale float32) []worldCell {
-	if detail.worldCells != nil && detail.worldCellsFor == world && detail.worldCellsScale == verticalScale {
+	cells := len(detail.grid.cells)
+	if len(detail.worldCells) == cells && detail.worldCellsFor == world && detail.worldCellsScale == verticalScale {
 		return detail.worldCells
 	}
 	worldScale := largestScale(world)
-	detail.worldCells = make([]worldCell, len(detail.grid.cells))
+	detail.worldCells = slices.Grow(detail.worldCells[:0], cells)[:cells]
 	for index, cell := range detail.grid.cells {
 		largest := cell.largest * worldScale
 		detail.worldCells[index] = worldCell{bounds: cell.bounds.transformed(world, verticalScale).grown(largest * 0.05), largest: largest}
