@@ -17,7 +17,8 @@ const mostBytesPerFuzzedFile = 320 << 20
 
 // fuzzSeeds are documents of the tests, each as JSON and its binary chunk: a masked triangle, one
 // quantized and required, one textured with an embedded picture, one instanced, one indexed with
-// interleaved colours, and one whose extras dress the scene. A fuzzer that flips bytes seldom
+// interleaved colours, one whose extras dress the scene, and one whose primitives share an
+// accessor of zeros that no buffer view holds, its count a number the fuzzer can grow. A fuzzer that flips bytes seldom
 // writes a whole key, so between them they name every part of a file whose reading can go wrong.
 func fuzzSeeds(f *testing.F) [][2][]byte {
 	f.Helper()
@@ -41,6 +42,7 @@ func fuzzSeeds(f *testing.F) [][2][]byte {
 	add(instanced, data)
 	add(indexedColouredTriangle())
 	add(dressedScene())
+	add(primitivesSharingZeros())
 	return seeds
 }
 
@@ -130,6 +132,19 @@ func dressedScene() (map[string]any, []byte) {
 		"sunDirection": []float32{0, 1, 1}, "ambient": 0.3, "fog": map[string]any{"near": 10, "far": 100},
 		"snow": map[string]any{"level": 5}, "wind": map[string]any{"strength": 2}, "water": water, "sky": sky,
 	}}
+	return document, data
+}
+
+// primitivesSharingZeros is a mesh of two primitives drawn from one accessor of zero positions,
+// stored nowhere, and indices that are zeros too: what a file declares, not what it holds,
+// decides how much the loader makes of it.
+func primitivesSharingZeros() (map[string]any, []byte) {
+	document, data := maskedTriangle()
+	document["accessors"] = append(document["accessors"].([]any),
+		map[string]any{"componentType": 5126, "count": 3, "type": "VEC3"},
+		map[string]any{"componentType": 5125, "count": 3, "type": "SCALAR"})
+	shared := map[string]any{"attributes": map[string]int{"POSITION": 1}, "indices": 2}
+	document["meshes"] = []any{map[string]any{"primitives": []any{shared, shared}}}
 	return document, data
 }
 

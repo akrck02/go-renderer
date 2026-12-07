@@ -1,7 +1,10 @@
 package svg
 
 import (
+	"fmt"
 	"math"
+	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
@@ -167,5 +170,29 @@ func TestAViewBoxOfNoWidthDrawsNothing(test *testing.T) {
 	source := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 0 16" width="16" height="16"><rect width="16" height="16"/></svg>`
 	if area, _ := coveredArea(test, source, 16); area != 0 {
 		test.Errorf("a drawing with a view box of no width covers %.1f pixels", area)
+	}
+}
+
+// A use costs what reading it takes, not what its shape is written with: addUse clones every
+// attribute of the shape it names, and a shape of no steps (or a few) adds next to nothing to
+// largestStepCount, so 2,000 uses of a path of 2,000 attributes, 63 KB, clone four million
+// attributes. The fuzz test's bound for a document of that size is about 68 MiB; a shape of one attribute costs a few.
+func TestAUseOfAShapeWithManyAttributesCostsNoMoreThanTheUse(test *testing.T) {
+	test.Skip("hunter: each use clones all its shape's attributes, so uses × attributes are allocated: 63 KB makes 316 MiB (round 242)")
+	const side = 2000
+	var body strings.Builder
+	body.WriteString(`<defs><path id="line" d="M0 0 L1 1"`)
+	for attribute := range side {
+		fmt.Fprintf(&body, ` data-%d="0"`, attribute)
+	}
+	body.WriteString(`/></defs>`)
+	body.WriteString(strings.Repeat(`<use href="#line"/>`, side))
+	source := []byte(sixteenUnits(body.String()))
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	Read(source) // refused or read, what it costs is what is measured
+	runtime.ReadMemStats(&after)
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > mostBytesPerFuzzedDrawing+64*uint64(len(source)) {
+		test.Errorf("a document of %d KB made %d MiB", len(source)>>10, allocated>>20)
 	}
 }

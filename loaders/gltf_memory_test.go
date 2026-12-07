@@ -248,3 +248,32 @@ func TestAPicturesPixelsCountAgainstTheFilesAllowance(test *testing.T) {
 		test.Errorf("a .glb with a %d² picture: the child ended with %v and printed:\n%.300s", side, err, printed)
 	}
 }
+
+// LoadModel counts what it makes against the file's allowance, as LoadScene does: positions are
+// decoded once (readAccessor), but buildModelMesh turns them into points again for every
+// primitive that names them, and counts none. A file of 1.3 KB, 32 primitives naming one
+// accessor of a million zero positions, makes 512 MiB of points and keeps them all; a thousand
+// primitives would make 16 GiB. It is refused as declaring too much, or read within what the fuzz
+// test lets a file allocate.
+func TestAModelWhosePrimitivesShareTheirPositionsIsReadWithinItsAllowance(test *testing.T) {
+	test.Skip("hunter: LoadModel makes points for every primitive and counts none against the allowance: 1.3 KB makes 524 MiB (round 242)")
+	const primitives, positions = 32, 1 << 20
+	document, data := maskedTriangle()
+	document["accessors"] = []any{map[string]any{"componentType": 5126, "count": positions, "type": "VEC3"}}
+	list := make([]any, primitives)
+	for index := range list {
+		list[index] = map[string]any{"attributes": map[string]int{"POSITION": 0}}
+	}
+	document["meshes"] = []any{map[string]any{"primitives": list}}
+	path := writeGLB(test, document, data)
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	_, err := LoadModel(path)
+	runtime.ReadMemStats(&after)
+	if err != nil && !errors.Is(err, DeclaresTooMuch) {
+		test.Errorf("%v, not %s", err, DeclaresTooMuch.Name())
+	}
+	if allocated := after.TotalAlloc - before.TotalAlloc; err == nil && allocated > mostBytesPerFuzzedFile {
+		test.Errorf("a file of %d primitives sharing one accessor made %d MiB", primitives, allocated>>20)
+	}
+}
