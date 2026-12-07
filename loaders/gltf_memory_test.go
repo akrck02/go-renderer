@@ -256,7 +256,6 @@ func TestAPicturesPixelsCountAgainstTheFilesAllowance(test *testing.T) {
 // primitives would make 16 GiB. It is refused as declaring too much, or read within what the fuzz
 // test lets a file allocate.
 func TestAModelWhosePrimitivesShareTheirPositionsIsReadWithinItsAllowance(test *testing.T) {
-	test.Skip("hunter: LoadModel makes points for every primitive and counts none against the allowance: 1.3 KB makes 524 MiB (round 242)")
 	const primitives, positions = 32, 1 << 20
 	document, data := maskedTriangle()
 	document["accessors"] = []any{map[string]any{"componentType": 5126, "count": positions, "type": "VEC3"}}

@@ -1,13 +1,19 @@
 package loaders
 
 import (
+	"strconv"
+
 	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/immediate"
 )
 
-// positionValues is the number of values of a vertex position: x, y and z.
-const positionValues = 3
+const (
+	// positionValues is the number of values of a vertex position: x, y and z.
+	positionValues = 3
+	// pointValues is the number of values of a point LoadModel makes: x, y, z and w.
+	pointValues = 4
+)
 
 // LoadModel reads the meshes of a glTF 2.0 file (.glb, or .gltf with its buffers beside it or in
 // data URIs) into an immediate.Model, for the immediate-mode Renderer: each triangle primitive's positions and
@@ -51,6 +57,12 @@ func (file *gltfFile) buildModelMesh(primitive gltfPrimitiveDefinition) (immedia
 	}
 	positions, _, err := file.content.readAccessor(positionAccessor)
 	if err != nil {
+		return immediate.Mesh{}, false, err
+	}
+	// every primitive gets points of its own, even from a shared accessor: counted, so a small
+	// file cannot name one big accessor from many primitives and make many copies of it
+	points := int64(len(positions) / positionValues)
+	if err := file.content.memory.reserve(points*pointValues, bytesPerFloat, "the points of accessor "+strconv.Itoa(positionAccessor)); err != nil {
 		return immediate.Mesh{}, false, err
 	}
 	mesh := immediate.Mesh{Vertices: pointsFromPositions(positions)}
