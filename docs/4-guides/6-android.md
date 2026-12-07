@@ -16,7 +16,7 @@ was tested.
 | Layer | What it does |
 |---|---|
 | Your program | The same code as on the desktop and in a browser |
-| Go UI window | `window.Run`: an interface, and a scene under it |
+| Go UI window | `go-ui/window.Run`: an interface, and a scene under it |
 | `android` | The activity, its window and touches, a thread that draws (this package) |
 | `gles` | `FlatRenderer` and `SceneRenderer`, over `gles.Functions` (shared with browsers) |
 | Android | `NativeActivity` loads the program, a shared library built with the NDK |
