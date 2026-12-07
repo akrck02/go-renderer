@@ -131,6 +131,12 @@ jobs:
           git diff --exit-code
           changed=$(git status --porcelain)
           if [ -n "$changed" ]; then echo "made but not kept in git:"; echo "$changed"; exit 1; fi
+      - name: TinyGo allocates in nintendo3ds only where something is made or grows
+        # Go's own escape analysis is not TinyGo's: this asks TinyGo (-print-allocs) where the
+        # 3DS programs put things on the heap, which the computer's tests cannot see.
+        env:
+          GOFLAGS: -buildvcs=false
+        run: go test -count=1 -run TestTinyGoAllocatesOnlyWhereSomethingIsMadeOrGrows ./nintendo3ds
       - name: Build every 3DS program
         env:
           GOFLAGS: -buildvcs=false

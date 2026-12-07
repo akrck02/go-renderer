@@ -55,7 +55,7 @@ func TestLightVerticesKeepTheLightsAtHalfAndEndWithTheAreaLit(test *testing.T) {
 	}
 	lightings := []overlay.Lighting{{Area: [4]float32{0, 0, 400, 240}}}
 	vertices := make([]float32, (len(lights)+2)*4*floatsPerQuadVertex)
-	runs := writeLightVertices(vertices, nil, lights, lightings, 64)
+	runs := writeLightVertices(vertices, make([]float32, cornersPerLight), nil, lights, lightings, 64)
 	if len(runs) != 2 || runs[0].pictured || !runs[1].pictured {
 		test.Fatalf("runs %+v, wanted a disc run then a picture run", runs)
 	}
@@ -119,7 +119,7 @@ func TestAClippedLightIsWrittenOnlyInsideItsClip(test *testing.T) {
 	}
 	lightings := []overlay.Lighting{{Area: [4]float32{0, 0, 400, 240}}}
 	vertices := make([]float32, (len(lights)+1+len(lightings))*4*floatsPerQuadVertex)
-	writeLightVertices(vertices, nil, lights, lightings, 64)
+	writeLightVertices(vertices, make([]float32, cornersPerLight), nil, lights, lightings, 64)
 	for corner := range len(lights) * 4 {
 		x, y := vertices[corner*floatsPerQuadVertex], vertices[corner*floatsPerQuadVertex+1]
 		if x < clip[0] || y < clip[1] || x > clip[2] || y > clip[3] {

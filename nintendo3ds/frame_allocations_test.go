@@ -1,6 +1,14 @@
 package nintendo3ds
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
@@ -48,6 +56,7 @@ func drawingPaths(test *testing.T) []framePath {
 	lights := []overlay.LightQuad{{Screen: [4]float32{10, 10, 50, 50}, Color: [4]float32{1, 0.5, 0, 1}}}
 	lightings := []overlay.Lighting{{Area: [4]float32{0, 0, 400, 240}}}
 	lightVertices := make([]float32, (len(lights)+2)*4*floatsPerQuadVertex)
+	corners := make([]float32, cornersPerLight)
 	var runs []quadRun
 	return []framePath{
 		{"baking a mesh again", func() { baked = bakeVertices(baked, mesh, key); textured = withUVs(textured, baked, mesh.UVs) }},
@@ -59,7 +68,7 @@ func drawingPaths(test *testing.T) []framePath {
 		{"fingerprinting and laying out a list", func() { _ = layoutOf(quickFingerprint(list), 320, 240, painter, 0) }},
 		{"writing rectangles and lights", func() {
 			runs = writeQuadVertices(quadVertices, runs[:0], quads, 512, 1024)
-			runs = writeLightVertices(lightVertices, runs[:0], lights, lightings, 64)
+			runs = writeLightVertices(lightVertices, corners, runs[:0], lights, lightings, 64)
 		}},
 		{"turning matrices for the GPU and the eyes", func() {
 			_ = GPUMatrix(GPUViewProjection(graphics.Identity()))
@@ -86,4 +95,109 @@ func choosingPaths() []framePath {
 			_ = takeReplacedForest(forests, forest.Instances, 10)
 		}},
 	}
+}
+
+// madeOnceOrOnGrowth are the functions of this package where TinyGo puts something on the heap,
+// none of them on a frame that only draws again: each runs when something is made, uploaded, or
+// grows past what it had. A function not listed here that TinyGo allocates in is new, and must
+// be shown not to run every frame before it is added.
+var madeOnceOrOnGrowth = map[string]string{
+	"grownTo":              "a buffer grows, once, to the largest mesh",
+	"gammaTable":           "the table is made once, when the program starts",
+	"lightDiscs":           "the discs' texture is made once, with the 2D lights",
+	"writeLights":          "a list's room for one light's corners is made once",
+	"NewFlatRenderer":      "made once",
+	"NewSceneRenderer":     "made once",
+	"OpenScreen":           "made once",
+	"OpenSecondScreen":     "made once",
+	"newTextureStore":      "made once",
+	"LoadShader":           "made once",
+	"NewVertexBuffer":      "made once",
+	"wholeForest":          "a forest is merged the first frame it is drawn",
+	"bakedFor":             "a mesh's bakes are kept the first frame it is drawn",
+	"uploadShaded":         "a mesh is uploaded the first frame it is drawn, or after it changed",
+	"uploadPieces":         "a mesh is uploaded the first frame it is drawn, or after it changed",
+	"upload":               "a texture is uploaded the first frame it is drawn, or after it changed",
+	"splitForShortIndices": "a mesh is cut as it is uploaded",
+	"tileForPICA":          "a texture's buffer grows, once, to the largest texture",
+	"tileRGBAForPICA":      "the pictures' buffer grows, once, to the largest atlas",
+}
+
+// The tests above run on the computer's Go, whose escape analysis is not TinyGo's: a local that
+// Go keeps on the stack, TinyGo may put on the heap (a 2D light's corners did, once for each light
+// of each frame). This asks TinyGo itself where it allocates in this package, building every 3DS
+// program with -print-allocs, and holds each place to a function that runs only when something
+// is made or grows. It needs TinyGo with the nintendo3ds target and devkitPro, as the CI's 3DS
+// job has; elsewhere it is skipped.
+func TestTinyGoAllocatesOnlyWhereSomethingIsMadeOrGrows(test *testing.T) {
+	if _, err := exec.LookPath("tinygo"); err != nil {
+		test.Skip("TinyGo is not on the PATH: the CI's 3DS job runs this test")
+	}
+	programs, err := filepath.Glob("../cmd/*3ds/main.go")
+	if err != nil || len(programs) == 0 {
+		test.Fatalf("no 3DS program found (%v)", err)
+	}
+	told := map[allocationPlace]bool{} // the programs share the package: each place is told once
+	for _, program := range programs {
+		for _, place := range tinyGoAllocations(test, filepath.Dir(program)) {
+			function := enclosingFunction(test, place.file, place.line)
+			if _, known := madeOnceOrOnGrowth[function]; !known && !told[place] {
+				test.Errorf("%s:%d: TinyGo allocates in %s, which may run every frame", place.file, place.line, function)
+				told[place] = true
+			}
+		}
+	}
+}
+
+// allocationPlace is a file of this package and a line where TinyGo puts something on the heap.
+type allocationPlace struct {
+	file string
+	line int
+}
+
+// tinyGoAllocations builds a 3DS program with -print-allocs and gives the places in this
+// package where it allocates.
+func tinyGoAllocations(test *testing.T, program string) []allocationPlace {
+	output := filepath.Join(test.TempDir(), "program.3dsx")
+	command := exec.Command("tinygo", "build", "-target=nintendo3ds", "-print-allocs=.", "-o", output, "./"+filepath.Base(program))
+	command.Dir = filepath.Dir(program)
+	printed, err := command.CombinedOutput()
+	if err != nil {
+		test.Fatalf("tinygo build %s: %v\n%s", program, err, printed)
+	}
+	places := []allocationPlace{}
+	for line := range strings.Lines(string(printed)) {
+		found := tinyGoAllocation.FindStringSubmatch(line)
+		if found == nil {
+			continue
+		}
+		number, _ := strconv.Atoi(found[2]) // the pattern's digits always read as a number
+		places = append(places, allocationPlace{file: found[1], line: number})
+	}
+	return places
+}
+
+// tinyGoAllocation is one line of -print-allocs about a file of this package: its name and line.
+var tinyGoAllocation = regexp.MustCompile(`/nintendo3ds/(\w+\.go):(\d+):\d+: object allocated on the heap`)
+
+// enclosingFunction is the name of the function, or of the package variable, a line of a file
+// of this package is in.
+func enclosingFunction(test *testing.T, file string, line int) string {
+	files := token.NewFileSet()
+	parsed, err := parser.ParseFile(files, file, nil, parser.SkipObjectResolution)
+	if err != nil {
+		test.Fatal(err)
+	}
+	for _, declaration := range parsed.Decls {
+		if files.Position(declaration.Pos()).Line > line || files.Position(declaration.End()).Line < line {
+			continue
+		}
+		switch declared := declaration.(type) {
+		case *ast.FuncDecl:
+			return declared.Name.Name
+		case *ast.GenDecl:
+			return declared.Specs[0].(*ast.ValueSpec).Names[0].Name
+		}
+	}
+	return "nothing"
 }

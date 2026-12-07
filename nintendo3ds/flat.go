@@ -151,6 +151,7 @@ type paintedList struct {
 	lightMemory   linearBuffer
 	lightVertices linearBuffer // lightMemory, once it holds the corners
 	lightRuns     []quadRun
+	lightCorners  []float32 // room for one light's corners as the overlay writes them (writeLightVertices)
 	lightCount    int
 	lightings     []overlay.Lighting
 }
