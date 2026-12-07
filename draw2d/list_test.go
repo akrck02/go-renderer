@@ -225,3 +225,33 @@ func TestBuildingAListAgainAllocatesNothing(test *testing.T) {
 		test.Fatalf("building three hundred controls again allocates %v times", allocations)
 	}
 }
+
+// A list is filled anew every frame, so filling it again after Reset with every kind of command
+// costs no allocation once it has held them all: its commands keep their room.
+func TestAListRefilledWithEveryKindOfCommandAllocatesNothing(test *testing.T) {
+	picture := NewBlankImage(8, 8)
+	var path Path
+	path.Circle(10, 10, 10)
+	white, area := Color{1, 1, 1, 1}, Rectangle{X: 10, Y: 10, Width: 100, Height: 40}
+	var list List
+	fill := func() {
+		list.Reset()
+		list.SetLayer(1)
+		list.PushClip(Rectangle{Width: 400, Height: 300})
+		list.Shadow(area, 8, 10, 3, white)
+		list.Backdrop(area, 8, 12)
+		list.Rectangle(area, 8, white, white, 1)
+		list.Text("Score 10", 20, 30, 14, Bold, white)
+		list.Icon("anchor", 20, 20, 16, white)
+		list.Image(picture, area, 4, white)
+		list.Stroke(&path, 0, 0, 1, 1.5, white)
+		list.PointLight(50, 50, 10, 40, white)
+		list.SpriteLight(picture, area, white)
+		list.Lighting(Color{0.5, 0.5, 0.5, 1})
+		list.PopClip()
+	}
+	fill()
+	if allocations := testing.AllocsPerRun(20, fill); allocations != 0 {
+		test.Errorf("refilling a list with every kind of command allocated %v times", allocations)
+	}
+}

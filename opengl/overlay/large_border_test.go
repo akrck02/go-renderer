@@ -340,3 +340,22 @@ func TestARoundMarkerZoomedFarPastTheFrameCostsWhatTheFrameShows(test *testing.T
 		}
 	}
 }
+
+// A ring or a shadow larger than the largest disc, found again in a later frame (a zoomed map's
+// pin, every frame of the zoom), costs no allocation: the stretched picture is looked up by its
+// key, not drawn or keyed anew.
+func TestAStretchedRingOrShadowFoundAgainAllocatesNothing(test *testing.T) {
+	atlas := NewAtlas()
+	const radius, thickBorder, blur = 1000, thickestCutRing + 10, 24
+	if cutIntoStrips(radius, thickBorder) {
+		test.Fatalf("a %d-pixel border on a %d-pixel corner is cut into strips, not stretched", thickBorder, radius)
+	}
+	find := func() {
+		atlas.ring(radius, thickBorder)
+		atlas.shadow(radius, blur)
+	}
+	find()
+	if allocations := testing.AllocsPerRun(10, find); allocations != 0 {
+		test.Errorf("finding a stretched ring and shadow again allocated %v times", allocations)
+	}
+}
