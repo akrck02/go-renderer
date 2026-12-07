@@ -4,6 +4,8 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -200,4 +202,90 @@ func enclosingFunction(test *testing.T, file string, line int) string {
 		}
 	}
 	return "nothing"
+}
+
+// frameAllocation is an allocation put where a frame runs, in a copy of the module: after anchor,
+// the first time it comes after the function's declaration in file.
+type frameAllocation struct {
+	name, file, function, anchor, allocation string
+}
+
+// TestTinyGoAllocatesOnlyWhereSomethingIsMadeOrGrows holds TinyGo's allocations to functions by
+// name, and sees only what the programs in cmd build in. So an allocation added where a frame
+// runs slips by in two ways: inside a listed function that runs every frame (bakedFor looks a
+// mesh's bake up at every draw of every mesh, and only allocates the first time), and in what no
+// program of cmd calls (Controls.Apply feeds the input at every frame of a program that reads it).
+// Each is put in a copy of the module, whose test must then fail; TinyGo reports the first
+// (meshes_on_gpu.go: size is not constant), and leaves the second out of every program it builds.
+func TestAnAllocationAddedWhereAFrameRunsIsToldByTheTinyGoTest(test *testing.T) {
+	test.Skip("hunter: an allocation added to bakedFor's lookup or to Controls.Apply passes the TinyGo test, by its function's name or by no program building it in (round 243)")
+	if _, err := exec.LookPath("tinygo"); err != nil {
+		test.Skip("TinyGo is not on the PATH: the CI's 3DS job runs this test")
+	}
+	added := []frameAllocation{
+		{"in the lookup of a listed function", "meshes_on_gpu.go", "func (meshes *meshesOnGPU) bakedFor(",
+			"\tbaked.lastDrawn = meshes.frames\n",
+			"\tframeList := make([]int, meshes.frames%8+1)\n\tframeList[0] = meshes.frames\n\tbaked.lastDrawn = frameList[meshes.frames%len(frameList)]\n"},
+		{"in a per-frame function no program calls", "controls.go", "func (controls *Controls) Apply(",
+			"\tchanged := reading.Held ^ controls.previous.Held\n",
+			"\tframeList := make([]float32, int(changed)%8+1)\n\tframeList[0] = controls.touchX\n\tcontrols.touchX = frameList[int(changed)%len(frameList)]\n"},
+	}
+	for _, allocation := range added {
+		module := copyOfTheModule(test)
+		path := filepath.Join(module, "nintendo3ds", allocation.file)
+		source, err := os.ReadFile(path)
+		if err != nil {
+			test.Fatal(err)
+		}
+		declared := strings.Index(string(source), allocation.function)
+		at := strings.Index(string(source)[max(declared, 0):], allocation.anchor)
+		if declared < 0 || at < 0 {
+			test.Fatalf("%s: %s or its anchor is not in %s", allocation.name, allocation.function, allocation.file)
+		}
+		at += declared + len(allocation.anchor)
+		changed := string(source[:at]) + allocation.allocation + string(source[at:])
+		if err := os.WriteFile(path, []byte(changed), 0o600); err != nil {
+			test.Fatal(err)
+		}
+		command := exec.Command("go", "test", "-count=1", "-run", "^TestTinyGoAllocatesOnlyWhereSomethingIsMadeOrGrows$", "./nintendo3ds")
+		command.Dir = module
+		printed, err := command.CombinedOutput()
+		if err == nil {
+			test.Errorf("an allocation %s (%s) passed the TinyGo test:\n%s", allocation.name, allocation.function, printed)
+		}
+	}
+}
+
+// copyOfTheModule copies the module this package is in, without its history, to a folder of its
+// own, and gives the folder.
+func copyOfTheModule(test *testing.T) string {
+	root, err := filepath.Abs("..")
+	if err != nil {
+		test.Fatal(err)
+	}
+	copied := test.TempDir()
+	err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		relative, _ := filepath.Rel(root, path) // path is inside root: WalkDir gives no other
+		if entry.IsDir() {
+			if entry.Name() == ".git" {
+				return filepath.SkipDir
+			}
+			return os.MkdirAll(filepath.Join(copied, relative), 0o700)
+		}
+		if !entry.Type().IsRegular() {
+			return nil // a link or a device is no part of the source
+		}
+		content, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(copied, relative), content, 0o600)
+	})
+	if err != nil {
+		test.Fatal(err)
+	}
+	return copied
 }

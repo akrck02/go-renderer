@@ -257,3 +257,31 @@ func TestATestThatNeedsAToolCountsOnlyInTheJobThatHasIt(test *testing.T) {
 		}
 	}
 }
+
+// A test file that skips without TinyGo proves something only in the job that installs it, so
+// toolTests ties it to that job, and TestATestThatNeedsAToolCountsOnlyInTheJobThatHasIt holds the
+// job to running it. nintendo3ds/frame_allocations_test.go looks for TinyGo too
+// (TestTinyGoAllocatesOnlyWhereSomethingIsMadeOrGrows) and is not listed: the main job's go test
+// ./... counts it as run, so the 3DS job's step that runs it with TinyGo can go, and every guard
+// still passes, while the test skips everywhere.
+func TestEveryTestFileThatLooksForTinyGoIsTiedToTheJobThatHasIt(test *testing.T) {
+	test.Skip("hunter: nintendo3ds/frame_allocations_test.go skips without TinyGo but is not in toolTests: drop its 3DS step and the guards pass (round 243)")
+	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || !strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		source, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		slashed := filepath.ToSlash(path)
+		lookingForTinyGo := "LookPath(" + `"tinygo"` + ")" // in two parts, so this file does not match
+		if strings.Contains(string(source), lookingForTinyGo) && toolTests[slashed] == "" {
+			test.Errorf("%s skips without TinyGo, and toolTests does not tie it to the job that has it", slashed)
+		}
+		return nil
+	})
+	if err != nil {
+		test.Fatal(err)
+	}
+}
