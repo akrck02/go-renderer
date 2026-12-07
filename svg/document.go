@@ -81,12 +81,11 @@ func (reader *documentReader) take(token xml.Token) error {
 func (reader *documentReader) start(element xml.StartElement) error {
 	name, all := element.Name.Local, attributesOf(element)
 	isRoot := !reader.rootSeen
+	if isRoot && name != "svg" {
+		return NotAnSVG
+	}
 	if isRoot {
-		if name != "svg" {
-			return NotAnSVG
-		}
-		reader.rootSeen = true
-		reader.drawing.viewBox = viewBoxOf(all)
+		reader.rootSeen, reader.drawing.viewBox = true, viewBoxOf(all)
 	}
 	if len(reader.frames) >= largestNesting {
 		return failure.Wrap(TooDeep, "more than "+strconv.Itoa(largestNesting)+" elements inside one another", nil)
