@@ -26,7 +26,6 @@ var guardFile = regexp.MustCompile("`([A-Za-z0-9_/]+_test\\.go)`")
 // Every guard the rules table names, unless its row says it is skipped, has a test that runs: one
 // whose first statement is not a call to Skip.
 func TestEveryGuardTheContributingChapterNamesRuns(test *testing.T) {
-	test.Skip("hunter: the rules table names comment_names_declared_test.go as a guard, but its only test is skipped (round 228)")
 	page, err := os.ReadFile(contributingPage)
 	if err != nil {
 		test.Fatal(err)

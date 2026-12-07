@@ -66,7 +66,7 @@ jobs:
         env:
           GOOS: js
           GOARCH: wasm
-        run: go vet ./browser ./cmd/web-island ./gles ./frameloop ./input ./draw2d ./graphics ./camera ./loaders ./immediate ./window ./scene/... ./internal/... ./opengl/overlay/...
+        run: go vet ./browser ./cmd/web-island ./cmd/web-emoji ./gles ./frameloop ./input ./draw2d ./graphics ./camera ./viewpoint ./failure ./loaders ./immediate ./window ./scene/... ./internal/... ./opengl/overlay/...
       - name: Test as WebAssembly, twice, so a test that leaves the page changed fails
         env:
           GOOS: js
