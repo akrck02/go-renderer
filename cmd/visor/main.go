@@ -201,15 +201,12 @@ func startProfile(path string) (func(), error) {
 	}
 	interrupts := make(chan os.Signal, 1)
 	signal.Notify(interrupts, os.Interrupt, syscall.SIGTERM)
-	var once sync.Once
-	stop := func() {
-		once.Do(func() {
-			signal.Stop(interrupts) // no signal is sent to it after this, so it can be closed
-			close(interrupts)
-			pprof.StopCPUProfile()
-			file.Close() // the profile has its bytes; a close failure cannot be reported on any exit
-		})
-	}
+	stop := sync.OnceFunc(func() {
+		signal.Stop(interrupts) // no signal is sent to it after this, so it can be closed
+		close(interrupts)
+		pprof.StopCPUProfile()
+		file.Close() // the profile has its bytes; a close failure cannot be reported on any exit
+	})
 	go func() {
 		if received, interruptedNow := <-interrupts; interruptedNow {
 			stop()

@@ -70,11 +70,11 @@ const (
 	frameShown  = 1
 )
 
-// firstFrame logs once, to Android's log, when the program's first frame reaches the screen: with
+// logFirstFrame logs once, to Android's log, when the program's first frame reaches the screen: with
 // the lines written when the library loads and main starts, logcat's timestamps tell how long a
 // start takes, which Android's own "Displayed" line does not (it counts the window's first,
 // empty frame).
-var firstFrame sync.Once
+var logFirstFrame = sync.OnceFunc(func() { logInformation("the first frame is shown") })
 
 // present shows the frame drawn. A context the GPU lost leaves the window black for as long as the
 // window stays, so the surface is made again: the next frame is fresh, and the renderers are made
@@ -82,7 +82,7 @@ var firstFrame sync.Once
 func (current *activityWindow) present() {
 	result := C.surface_present(&current.surface)
 	if result == frameShown {
-		firstFrame.Do(func() { logInformation("the first frame is shown") })
+		logFirstFrame()
 		return
 	}
 	if result != contextLost {
