@@ -66,7 +66,7 @@ type FlatRenderer = gles.FlatRenderer
 
 ### FrameStatistics
 
-FrameStatistics describes the last frame drawn (see sceneplan.FrameStatistics).
+FrameStatistics describes a frame drawn: its draw calls, triangles and instances, the time it took on the processor and, with Profiling, on the GPU.
 
 ```go
 type FrameStatistics = sceneplan.FrameStatistics
@@ -74,7 +74,7 @@ type FrameStatistics = sceneplan.FrameStatistics
 
 ### PassTimes
 
-PassTimes are GPU durations of the passes of one frame.
+PassTimes are the GPU's time on each pass of a frame, measured when Profiling is on. The transparent pass and the overlay are counted in Scene.
 
 ```go
 type PassTimes = sceneplan.PassTimes
@@ -102,13 +102,17 @@ type Renderer struct {
 
 ### SceneRenderer
 
-SceneRenderer draws a scene.Scene. Meshes and instances are uploaded once and kept on the GPU; they are uploaded again only when marked Dirty (for simulations). It must be created and used on the thread that owns the OpenGL context.
+SceneRenderer draws a scene.Scene: its shadows, sky, water, instances and overlay. Meshes, instances and textures are uploaded once and kept on the GPU, and uploaded again only when they change (a mesh marked Dirty, a new picture). What the program lets go of is deleted at the next frame; Release deletes the rest. Create and use it on the thread that owns the OpenGL context.
 
 ```go
 type SceneRenderer struct {
-	Shadows    ShadowSettings
-	Profiling  bool            // measure CPU and GPU times into Statistics (waits for the GPU every frame)
-	Statistics FrameStatistics // the last frame drawn
+	// Shadows says whether the sun casts shadows and how fine its shadow map is; a new resolution
+	// makes the map again at the next frame.
+	Shadows ShadowSettings
+	// Profiling also times each pass on the GPU, into Statistics.GPU. It waits for the GPU at the
+	// end of every frame, which slows the frame down: it is for measuring only.
+	Profiling  bool
+	Statistics FrameStatistics // what the last DrawIn or DrawOver drew, and how long it took
 	// OverlayScale is how many framebuffer pixels make one pixel of the overlay (labels, header,
 	// notices): 2 on a high-density screen, so they keep their size; 0 = 1.
 	OverlayScale float32
@@ -119,16 +123,16 @@ type SceneRenderer struct {
 
 | Function or method | |
 |---|---|
-| `func NewSceneRenderer(fonts overlay.Fonts) (*SceneRenderer, error)` | NewSceneRenderer compiles the scene shaders; the overlay's text is drawn in fonts (overlay.Fonts{} for the default ones). |
+| `func NewSceneRenderer(fonts overlay.Fonts) (*SceneRenderer, error)` | NewSceneRenderer makes a renderer in the current OpenGL context: its shaders, its shadow and seabed maps, and the overlay, whose text is drawn in fonts (overlay.Fonts{} for the default ones). |
 | `func (renderer *SceneRenderer) Draw(world *scene.Scene, camera viewpoint.Lens, width, height int, seconds float64)` | Draw renders the scene from the camera into the current framebuffer of the given size, then its overlay on top. |
 | `func (renderer *SceneRenderer) DrawIn(world *scene.Scene, camera viewpoint.Lens, area Area, seconds float64)` | DrawIn renders the scene from the camera into an area of the current framebuffer, clearing only that area, and without the scene's overlay: several scenes can share a frame (a preview of a console's two screens), and an overlay over all of them is drawn once after (DrawOverlay). |
 | `func (renderer *SceneRenderer) DrawOver(world *scene.Scene, camera viewpoint.Lens, area Area, seconds float64)` | DrawOver renders the scene from the camera into an area over what the framebuffer holds there: it clears only the depth and draws no sky, so the scene floats over the one behind it (a radar in a corner of a game's view). |
-| `func (renderer *SceneRenderer) DrawOverlay(world *scene.Scene, width, height int)` | DrawOverlay draws a scene's overlay (its labels, notices and drawing) over the whole of the current framebuffer, with the camera of the last DrawIn. |
+| `func (renderer *SceneRenderer) DrawOverlay(world *scene.Scene, width, height int)` | DrawOverlay draws a scene's overlay (its labels, notices and drawing) over the whole of the current framebuffer. |
 | `func (renderer *SceneRenderer) Release()` | Release deletes everything the renderer made in its context: its programs, its meshes' buffers and instance batches, its textures, its shadow and seabed maps, the sky's, and the overlay's. |
 
 ### ShadowSettings
 
-ShadowSettings controls the sun shadows (see sceneplan.ShadowSettings).
+ShadowSettings controls the sun's shadows: whether they are drawn, and the shadow map's resolution in texels per side (0 for 4096). One map covers a square around the camera's target that grows with the camera's distance: a far view shadows the whole scene coarsely, a close one gets sharp shadows nearby.
 
 ```go
 type ShadowSettings = sceneplan.ShadowSettings
@@ -136,7 +140,7 @@ type ShadowSettings = sceneplan.ShadowSettings
 
 | Function or method | |
 |---|---|
-| `func DefaultShadowSettings() ShadowSettings` | DefaultShadowSettings returns enabled shadows with automatic sizes. |
+| `func DefaultShadowSettings() ShadowSettings` | DefaultShadowSettings turns shadows on, with a map of 4096 texels per side. |
 
 ### Window
 
@@ -152,7 +156,7 @@ type Window struct {
 |---|---|
 | `func (opengl *Window) Draw(app *window.Application) error` | Draw draws a frame: the immediate-mode matrices from the application's camera, a clear to its background, then its Draw callback. |
 | `func (opengl *Window) Run(app *window.Application) error` | Run opens the window and runs the application until it closes or sets Stop; a Headless application draws one frame into a hidden window and saves it. |
-| `func (opengl *Window) SaveFrame(app *window.Application, path string) error` | SaveFrame saves the frame just drawn (and not yet shown) as a PNG at path. |
+| `func (opengl *Window) SaveFrame(app *window.Application, path string) error` | SaveFrame saves the frame just drawn and not yet shown as an opaque PNG at path. |
 
 ---
 

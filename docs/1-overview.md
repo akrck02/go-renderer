@@ -113,6 +113,7 @@ The menu on the left (or the files in `docs/`) follows this order.
 - [Drawing for a headset](4-guides/14-headsets.md): OpenXR on Android, each eye's picture, the controllers
 - [When the device is small](4-guides/15-when-the-device-is-small.md): what is shrunk, split and said when a GPU takes less
 - [Text, notifications and access on Android](4-guides/16-android-text-and-access.md): the keyboard's text, notifications, TalkBack, emoji, choosing files
+- [Text and fonts](4-guides/17-text-and-fonts.md): which fonts draw, other scripts, emoji, icons, smaller builds
 
 **Reference**
 

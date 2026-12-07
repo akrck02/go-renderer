@@ -29,13 +29,13 @@ a remake in `OnRestored` that panics ends it with `browser.remake-panicked`; the
 goes to the console.
 The `smallfonts` tag builds in fonts cut to Latin-1 and about sixty icons, which is all the island
 writes; without it, the program is 9.2 MB (2.7 MB compressed) and draws any character the Go fonts
-have and every Lucide icon (see *Smaller fonts* in the [overlay guide](3-overlay.md)).
+have and every Lucide icon (see *A smaller program* in [text and fonts](17-text-and-fonts.md#a-smaller-program)).
 
 ### Emoji
 
 Labels and interfaces draw emoji in colour in a page, as on Android and the desktop. A page cannot
-read the system's font files, so the browser draws each emoji for the overlay (see the
-[overlay guide](3-overlay.md)). `cmd/web-emoji` shows a few. Its text is Latin and its emoji
+read the system's font files, so the browser draws each emoji for the overlay (see
+[text and fonts](17-text-and-fonts.md#emoji)). `cmd/web-emoji` shows a few. Its text is Latin and its emoji
 are the browser's, so it is built with `smallfonts` too and looks the same, from 7.1 MB instead of
 8.6:
 
@@ -98,7 +98,7 @@ translucent water and, over everything, the overlay. What a frame draws is still
 deleted from the GPU, buffers, vertex array object and textures, at the first frame after the
 collector frees it (the planner holds a mesh it stopped meeting for one to two seconds more), so
 a program that builds its terrain anew or shows a new picture every second keeps only what it
-draws. The desktop renderer does the same for its meshes and textures. A renderer made again on a
+draws. The desktop renderer does the same for its meshes, textures and instance batches. A renderer made again on a
 context that lives on (a page that swaps its scene for a flat view) calls `Release` on the old
 one, which deletes its programs, atlases and buffers too; a lost context takes them with it. The
 desktop's `opengl.SceneRenderer` has the same `Release`, for a renderer made again in a window
@@ -115,24 +115,10 @@ a handful of calls. The normal matrix is worked out on the processor (GLSL ES 1.
 and sharp is two textures: a frame that only draws uploads and sets nothing.
 
 A renderer asks its device what it can take (`Functions.Limits`) once, when it is made, and fits
-what it uploads to the answer, never in a frame:
-
-- a mesh is drawn with **16-bit indices** whenever every index fits, on every device, and with
-  32-bit ones only where the device reads them;
-- on a device that does not (an ES 2 GPU without `OES_element_index_uint`), a larger mesh is
-  drawn **in pieces** whose indices fit; a translucent one keeps its triangles' order, which
-  changes how it blends;
-- a picture larger than the **largest texture** is shrunk to it, and is repeated and given its
-  smaller copies by the size it was uploaded at;
-- the overlay's atlas and pictures sheet grow no larger than it (`Painter.SetLargestTextureSide`),
-  its 2D lights are drawn into a coarser picture of light when half the screen would not fit, and
-  a backdrop over a frame larger than it is drawn **unblurred**, leaving the pixels under it as
-  they are: the blur starts from a copy of the whole frame.
-
-Each fit is told once per renderer, as a warning on `log/slog`'s default logger, with its code
-(`gles.mesh-split`, `gles.picture-shrunk`, `gles.backdrop-unblurred`, `overlay.atlas-full`). A
-program that wants them elsewhere sets its own logger with `slog.SetDefault`; the renderers have
-no hook of their own for them.
+what it uploads to the answer, never in a frame: a large mesh is drawn in pieces where the device
+reads only 16-bit indices, and a picture larger than the largest texture is shrunk to it. Each fit
+is told once, as a warning with its code. What is fitted, what it costs and how to hear about it
+are in [when the device is small](15-when-the-device-is-small.md).
 
 OpenGL ES 2 cannot draw instances either, and a draw call per instance is far too slow on a phone
 (the sample island's forest alone would be about a thousand). So each batch of instances the

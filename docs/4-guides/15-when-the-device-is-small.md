@@ -23,7 +23,7 @@ renderers, so they ask the new context.
 |---|---|---|
 | A picture wider or taller than the largest texture | shrunk to fit, keeping its shape: each new pixel averages the pixels it covers, weighted by their opacity | `gles.picture-shrunk` |
 | A mesh with an index of 65,535 or more, on a device without 32-bit indices | drawn in pieces whose indices fit: more draws, the whole mesh | `gles.mesh-split` |
-| More text and overlay pictures than the largest texture holds | the atlas and the pictures sheet stop growing at that side and make room by letting go of what earlier frames drew; what a frame still finds no room for is not drawn | `overlay.atlas-full` |
+| More text and overlay pictures than the largest texture holds | the atlas and the pictures sheet stop growing at that side (`Painter.SetLargestTextureSide`) and make room by letting go of what earlier frames drew; what a frame still finds no room for is not drawn | `overlay.atlas-full` |
 | A frame wider or taller than the largest texture, with a blurred backdrop | the backdrop's tint is drawn over the pixels as they are, without the blur | `gles.backdrop-unblurred` |
 | A water level variation (tides) with more columns or rows than the largest texture, drawn by OpenGL | its grid shrunk to fit, each side on its own: each new cell averages the cells it covers; `LevelVariation.OffsetAt` still reads the whole grid | nothing |
 | A frame more than twice as wide or tall as the largest texture, with 2D lights | the light, drawn at half the screen's resolution on every device, is drawn into a coarser picture still, which hardly shows | nothing |
@@ -71,6 +71,6 @@ at the size it is drawn at.
 
 The fitting lives in the `gles` renderers. They draw for the browser (WebGL2), Android and the
 desktop's flat renderer (`opengl.FlatRenderer`). The desktop's scene renderer draws through
-OpenGL 4.1, which promises textures of at least 16,384 pixels and 32-bit indices, so it fits
-nothing. The Nintendo 3DS fits with its own fixed limits: 1024-pixel textures and 16-bit indices
+OpenGL 4.1, which promises textures of at least 16,384 pixels and 32-bit indices, so the only
+thing it fits is a water level variation's grid, which can be larger than any texture. The Nintendo 3DS fits with its own fixed limits: 1024-pixel textures and 16-bit indices
 (see [On the Nintendo 3DS](8-3ds.md)). Metal does not fit yet.

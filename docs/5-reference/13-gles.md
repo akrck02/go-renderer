@@ -12,11 +12,13 @@ syscall/js, the android package through OpenGL ES's C functions). So the
 renderers are written once, in plain Go with no cgo, and tested on any computer
 with a fake.
 
-It uses only what OpenGL ES 2.0 has, plus 32-bit indices (an extension every
-current phone has): every Android phone has it, and WebGL2 accepts it all.
-So the shaders are GLSL ES 1.00 and the atlas is a LUMINANCE texture. Vertex
-array objects are used where the context has them (VertexArrays); without them,
-each draw describes its vertices.
+It uses only what OpenGL ES 2.0 has, which every Android phone has and WebGL2
+accepts. So the shaders are GLSL ES 1.00 and the atlas is a LUMINANCE texture.
+What a newer context adds is taken where it is there and done without where it
+is not: vertex array objects (VertexArrays; without them, each draw describes
+its vertices) and 32-bit indices (Limits; without them, a large mesh is drawn
+in pieces). Pictures larger than the device's largest texture are shrunk.
+So a program draws something on the smallest GPU, rather than nothing.
 
 On the desktop, the opengl package draws its overlay and its FlatRenderer
 through this package, with an OpenGL 4.1 implementation of Functions; its 3D
@@ -250,8 +252,9 @@ type Functions interface {
 	// DeleteTexture is glDeleteTextures.
 	DeleteTexture(texture Texture)
 
-	// Framebuffers let a pass draw into a texture: the backdrop's blur. SetTextureImage with no pixels
-	// makes the texture they draw into.
+	// CreateFramebuffer makes a framebuffer, which lets a pass draw into a texture: the backdrops'
+	// blur and the 2D lights' picture of light. SetTextureImage with no pixels makes the texture
+	// it draws into.
 	// (OpenGL ES: glGenFramebuffers.)
 	CreateFramebuffer() Framebuffer
 	// BindFramebuffer is glBindFramebuffer.
@@ -284,8 +287,8 @@ type Functions interface {
 	DrawElements(mode Enum, count int, kind Enum, offset int)
 
 	// Limits is what the device can take (OpenGL ES: glGetIntegerv(GL_MAX_TEXTURE_SIZE), the
-	// version and the extensions). It is required, so a fork that forgets it does not compile
-	// rather than fitting nothing on a small GPU or everything on a large one.
+	// version and the extensions). It is a method of its own, not an optional extra, so an
+	// implementation that forgets it does not compile, rather than guessing wrong for its GPU.
 	Limits() Limits
 }
 ```
@@ -319,7 +322,7 @@ type Program uint32
 
 ### SceneRenderer
 
-SceneRenderer draws a scene.Scene in its simplest form: lit meshes and instances, the light of the time of day, fog, translucent water and, over them, the overlay (labels, header, notices and the program's draw list). What a frame draws (culling, levels of detail, order) is planned by sceneplan, like on the desktop. It is a first step, not the desktop renderer: there are no shadows, sky dome, waves, wind or snow. Of a scene.Material it honours, as the desktop does, the kind, colour, texture, transparency, Additive, AlphaCutoff, DoubleSided and DepthBias; it does not read Sway (there is no wind to bend a plant) or Foliage (leaves keep their colour through the seasons). OpenGL ES 2 cannot draw instances, so each batch of instances is made into one mesh on the processor, again only when it changes.
+SceneRenderer draws a scene.Scene in its simplest form: lit meshes and instances, the light of the time of day, a few point lights a draw, fog, translucent water and, over them, the overlay (labels, header, notices and the program's draw list). What a frame draws (culling, levels of detail, order) is planned by sceneplan, like on the desktop. It is a first step, not the desktop renderer: there are no shadows, sky dome, waves, wind or snow. Of a scene.Material it honours, as the desktop does, the kind, colour, texture, transparency, Additive, AlphaCutoff, DoubleSided and DepthBias; it does not read Sway (there is no wind to bend a plant) or Foliage (leaves keep their colour through the seasons). OpenGL ES 2 cannot draw instances, so each batch of instances is copied into meshes on the processor, each small enough for 16-bit indices, and copied again only when the batch changes.
 
 ```go
 type SceneRenderer struct {

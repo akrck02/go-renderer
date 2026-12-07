@@ -4,12 +4,12 @@
 import "github.com/akrck02/go-renderer/opengl/overlay"
 ```
 
-Package overlay lays out the scene's overlay (labels over the world, the header
-and the notices, see scene.Overlay) as textured rectangles in screen pixels,
-ready for a backend to draw with one texture: the Atlas, which holds the glyphs
-of the text, the Lucide icons and the corners of the rounded pills. It does no
-drawing itself and needs no graphics context, so it can be tested anywhere;
-the OpenGL scene renderer uploads its atlas and draws its quads.
+Package overlay lays out what is drawn over a scene (scene.Overlay: labels that
+follow nodes, the header, the notices and a draw2d list) as Quads, rectangles
+in screen pixels, ready for a backend to draw from two images: the Atlas, grey
+masks of the glyphs, icons and rounded corners, and the Pictures, the colours of
+images and emoji. It draws nothing itself and needs no graphics context, so it
+can be tested anywhere; each backend uploads the two images and draws the quads.
 
 ### Functions
 
@@ -38,19 +38,19 @@ Where each value of a light's corner starts, in floats from the corner's first.
 const CornersPerQuad = 6
 ```
 
-CornersPerQuad is the corners a rectangle is drawn with: two triangles, as OpenGL ES 2 cannot draw instances.
+CornersPerQuad is how many corners a rectangle is drawn with: two triangles of three, since OpenGL ES 2 cannot draw one rectangle many times (instancing).
 
 ```go
 const FloatsPerVertex = 11
 ```
 
-FloatsPerVertex is one corner of a quad or a light.
+FloatsPerVertex is how many floats one corner of a quad or a light takes.
 
 ```go
 var FontMissing = failure.Define("overlay.font-missing", "built with the ownfonts tag, the overlay needs Fonts.Regular")
 ```
 
-FontMissing is returned by NewPainter and NewMeasurer built with the ownfonts tag, which builds in no text font, when Fonts gives no Regular to draw text with.
+FontMissing is returned by NewPainter and NewMeasurer, in a program built with the ownfonts tag (which builds in no text font), when Fonts gives no Regular to draw text with.
 
 ```go
 var FontNotRead = failure.Define("overlay.font-not-read", "a font could not be read")
@@ -66,7 +66,7 @@ SystemFontNotFound is returned by SystemFonts when none of the system's interfac
 
 ### Atlas
 
-Atlas is one grey image holding everything the overlay draws: the glyphs of the text, the icons and the rounded corners of the pills. Every picture is a coverage mask (0 = empty, 255 = covered) that the backend tints when it draws it, so a single texture and a single draw call paint the whole overlay. Pictures are added when first needed and never move. When the image is full during a frame (Painter.Paint), it first starts again, empty, and the frame is painted again: what earlier frames needed (text at the sizes of a zoom passed through) is dropped, and only what this frame needs is drawn again. Only when that does not fit either does it double in size, keeping what it had in the same place. Version changes whenever pixels change, so the backend knows to upload the image again.
+Atlas is one grey image holding the shapes the overlay draws: the glyphs of the text, the icons, and the discs, rings and soft shadows that round the corners of pills and boxes. Every picture is a coverage mask (0 = empty, 255 = covered) that the backend tints when it draws it, so a single texture and a single draw call paint the whole overlay. Pictures are added when first needed and never move. When the image is full during a frame (Painter.Paint), it first starts again, empty, and the frame is painted again: what earlier frames needed (text at the sizes of a zoom passed through) is dropped, and only what this frame needs is drawn again. It doubles in size, keeping what it had in the same place, only when one frame's pictures do not fit it empty, or when the same picture keeps coming back after being dropped (two text sizes in turn), so it does not empty itself every frame. Version changes whenever pixels change, so the backend knows to upload the image again.
 
 ```go
 type Atlas struct {
@@ -104,8 +104,9 @@ Fonts are what a Painter or a Measurer draws text with: the TrueType or OpenType
 type Fonts struct {
 	// Regular, Medium, Bold and Mono are a font file's bytes each; an empty one keeps the Go font
 	// of that weight. A Bold that is the Regular's own file (a variable font, which holds every
-	// weight) is drawn as a made-up bold, its strokes widened. Display is a decorative font for the labels that ask for it
-	// (scene.Label.Display); an empty one writes them in the labels' own font (Medium).
+	// weight) is drawn as a made-up bold, its strokes widened. Display is a decorative font for
+	// the labels that ask for it (scene.Label.Display); an empty one writes them in the labels'
+	// own font (Medium).
 	Regular, Medium, Bold, Mono, Display []byte
 	// Icons is an icon font with Lucide's characters (lucide.ttf, or a part of it); an empty one
 	// keeps the built-in Lucide, or, built with the ownicons tag, draws no icons.
