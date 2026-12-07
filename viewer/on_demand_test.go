@@ -49,7 +49,7 @@ func TestHoldingAKeyKeepsDrawing(test *testing.T) {
 	session, app := newOnDemandSession(test)
 	step(test, session, app)
 	app.Input.Feed().SetKey(input.KeyL, true) // turns the sun
-	for frame := 0; frame < 3; frame++ {
+	for frame := range 3 {
 		if !step(test, session, app) {
 			test.Fatalf("frame %d: a held key should ask for the next frame", frame)
 		}
@@ -100,7 +100,7 @@ func TestAnEditorFindsThePointUnderThePointer(test *testing.T) {
 	session.edit = func(_ *scene.Scene, _ *input.State, _ float64, view View) { seen = view }
 	app := newApplication(session, DefaultOptions(), "test")
 	app.Input.WindowWidth, app.Input.WindowHeight = 800, 500
-	for step := 0; step < 2; step++ {
+	for range 2 {
 		if err := session.advance(app, 1.0/60); err != nil {
 			test.Fatal(err)
 		}

@@ -31,7 +31,7 @@ func TestTheGroundsHeightsFollowWhatMovesAndHides(test *testing.T) {
 	random := rand.New(rand.NewSource(1))
 	world, raft := islandAndRaft()
 	island := world.Nodes[0]
-	for step := 0; step < steps; step++ {
+	for step := range steps {
 		switch random.Intn(3) {
 		case 0:
 			raft.Transform = graphics.Translate(graphics.Vector{random.Float32() * 20, random.Float32()*60 - 30, 0})

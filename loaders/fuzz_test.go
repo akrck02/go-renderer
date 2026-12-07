@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"runtime"
+	"slices"
 	"testing"
 )
 
@@ -50,7 +51,7 @@ func transformedTexturedTriangle(test testing.TB) (map[string]any, []byte) {
 	picture := twoPixelPNG(test)
 	document := texturedTriangle(uvs, positions, map[string]any{"bufferView": 2, "mimeType": "image/png"})
 	document["bufferViews"].([]any)[2].(map[string]any)["byteLength"] = len(picture)
-	data := append(append(append([]byte{}, positions...), uvs...), picture...)
+	data := slices.Concat(positions, uvs, picture)
 	document["buffers"] = []any{map[string]any{"byteLength": len(data)}}
 	document["extensionsUsed"] = []string{"KHR_texture_transform"}
 	transform := map[string]any{"offset": []float32{0.5, 0}, "rotation": 1, "scale": []float32{2, 2}}
@@ -105,7 +106,7 @@ func indexedColouredTriangle() (map[string]any, []byte) {
 func dressedScene() (map[string]any, []byte) {
 	document, positions := maskedTriangle()
 	heights, moved := littleEndianFloats(0.5, -0.5), littleEndianFloats(0, 1, 1)
-	data := append(append(append(append([]byte{}, positions...), heights...), 2, 0, 0, 0), moved...)
+	data := slices.Concat(positions, heights, []byte{2, 0, 0, 0}, moved)
 	document["accessors"].([]any)[0].(map[string]any)["sparse"] = map[string]any{"count": 1,
 		"indices": map[string]any{"bufferView": 2, "componentType": 5121}, "values": map[string]any{"bufferView": 3}}
 	document["accessors"] = append(document["accessors"].([]any),

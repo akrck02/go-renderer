@@ -49,8 +49,7 @@ func runVisor(test *testing.T, binary string, arguments ...string) (int, string)
 	if context.Err() != nil {
 		return -1, printed.String()
 	}
-	var exit *exec.ExitError
-	if errors.As(err, &exit) {
+	if exit, found := errors.AsType[*exec.ExitError](err); found {
 		return exit.ExitCode(), printed.String()
 	}
 	if err != nil {

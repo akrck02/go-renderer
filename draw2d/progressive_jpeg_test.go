@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image"
 	"image/jpeg"
+	"slices"
 	"testing"
 )
 
@@ -55,7 +56,7 @@ func TestABaselineJPEGKeepsNoCoefficients(test *testing.T) {
 func TestStrayBytesThatAreNoMarkerArePassedOver(test *testing.T) {
 	header := jpegHeader(jpegProgressiveFrame, 100, 60, 0x22, 0x11, 0x11)
 	const afterStart = 2
-	strayed := append(append(append([]byte{}, header[:afterStart]...), 0x12, 0x34, 0x56), header[afterStart:]...)
+	strayed := slices.Concat(header[:afterStart], []byte{0x12, 0x34, 0x56}, header[afterStart:])
 	if got, want := progressiveCoefficientBytes(strayed), progressiveCoefficientBytes(header); got != want {
 		test.Fatalf("with stray bytes %d bytes of coefficients counted, want %d", got, want)
 	}

@@ -64,7 +64,7 @@ func countBeyondRounding(test *testing.T, first, second *image.NRGBA) int {
 	}
 	count := 0
 	for index := 0; index < len(first.Pix); index += 4 {
-		for channel := 0; channel < 3; channel++ {
+		for channel := range 3 {
 			difference := int(first.Pix[index+channel]) - int(second.Pix[index+channel])
 			if difference > 1 || difference < -1 {
 				count++

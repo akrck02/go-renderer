@@ -34,7 +34,7 @@ func TestTheTutorialsBuildTestBuildsEverySnippet(test *testing.T) {
 			if describesAType(block) {
 				continue
 			}
-			for _, line := range strings.Split(withoutIndentation(block), "\n") {
+			for line := range strings.SplitSeq(withoutIndentation(block), "\n") {
 				if line != "" && !updateMarker.MatchString(line+"\n") && !inAny(built, line) {
 					test.Errorf("%s, block %d: %q is in no program the build test builds", lesson, index+1, line)
 				}

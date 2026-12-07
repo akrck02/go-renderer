@@ -96,7 +96,7 @@ func (content *gltfContent) decodeAccessor(accessorNumber int) ([]float32, int, 
 	}
 	values := make([]float32, accessor.Count*accessor.components)
 	if accessor.data != nil {
-		for element := 0; element < accessor.Count; element++ {
+		for element := range accessor.Count {
 			accessor.readElement(element, values[element*accessor.components:])
 		}
 	}

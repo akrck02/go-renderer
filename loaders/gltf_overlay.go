@@ -1,8 +1,9 @@
 package loaders
 
 import (
+	"cmp"
 	"math"
-	"sort"
+	"slices"
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
@@ -27,7 +28,7 @@ func readOverlay(loaded *scene.Scene) {
 		label.Height = node.Mesh.Top() * verticalScaleOf(world)
 		loaded.Overlay.AddLabel(label)
 	})
-	sort.SliceStable(pinned, func(first, second int) bool { return pinned[first].order < pinned[second].order })
+	slices.SortStableFunc(pinned, func(first, second pinnedLine) int { return cmp.Compare(first.order, second.order) })
 	for _, line := range pinned {
 		loaded.Overlay.Header = append(loaded.Overlay.Header, line.line)
 	}

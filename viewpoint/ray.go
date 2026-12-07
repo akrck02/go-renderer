@@ -123,7 +123,7 @@ func (ray Ray) slab(lowest, highest float32) (start, end float32, crosses bool) 
 
 // refine narrows the crossing between a distance above the ground and one below it.
 func (ray Ray) refine(above func(float32) (bool, bool), over, under, verticalScale float32) graphics.Vector {
-	for step := 0; step < 40; step++ {
+	for range 40 {
 		middle := (over + under) / 2
 		if isAbove, _ := above(middle); isAbove {
 			over = middle

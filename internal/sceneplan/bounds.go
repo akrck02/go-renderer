@@ -19,7 +19,7 @@ func emptyBox() box {
 }
 
 func (bounds *box) include(point graphics.Vector) {
-	for axis := 0; axis < 3; axis++ {
+	for axis := range 3 {
 		bounds.minimum[axis] = min(bounds.minimum[axis], point[axis])
 		bounds.maximum[axis] = max(bounds.maximum[axis], point[axis])
 	}
@@ -40,7 +40,7 @@ func (bounds *box) merge(other box) {
 func (bounds box) corners() [8]graphics.Vector {
 	var corners [8]graphics.Vector
 	for corner := range corners {
-		for axis := 0; axis < 3; axis++ {
+		for axis := range 3 {
 			if corner&(1<<axis) == 0 {
 				corners[corner][axis] = bounds.minimum[axis]
 			} else {
@@ -80,7 +80,7 @@ func movedPoint(matrix graphics.Matrix, point graphics.Vector) graphics.Vector {
 
 // grown returns the box enlarged by a margin on every side.
 func (bounds box) grown(margin float32) box {
-	for axis := 0; axis < 3; axis++ {
+	for axis := range 3 {
 		bounds.minimum[axis] -= margin
 		bounds.maximum[axis] += margin
 	}
@@ -95,7 +95,7 @@ func (bounds box) diagonal() float32 {
 // distanceTo returns the distance from a point to the box (0 inside it).
 func (bounds box) distanceTo(point graphics.Vector) float32 {
 	var squared float64
-	for axis := 0; axis < 3; axis++ {
+	for axis := range 3 {
 		outside := float64(max(bounds.minimum[axis]-point[axis], point[axis]-bounds.maximum[axis], 0))
 		squared += outside * outside
 	}

@@ -128,7 +128,7 @@ func (file *gltfFile) readInstances(extension *gltfInstancingExtension) (*scene.
 
 func instanceTransforms(count int, translations, rotations, scales []float32) []graphics.Matrix {
 	transforms := make([]graphics.Matrix, count)
-	for instance := 0; instance < count; instance++ {
+	for instance := range count {
 		transforms[instance] = graphics.FromTranslationRotationScale(
 			elementOrDefault(translations, instance, 3, graphics.Vector{}),
 			elementOrDefault(rotations, instance, 4, graphics.Vector{0, 0, 0, 1}),
@@ -143,7 +143,7 @@ func instanceColors(count int, colors []float32, components int) []graphics.Vect
 		return nil
 	}
 	result := make([]graphics.Vector, count)
-	for instance := 0; instance < count; instance++ {
+	for instance := range count {
 		result[instance] = elementOrDefault(colors, instance, components, graphics.Vector{1, 1, 1, 1})
 	}
 	return result

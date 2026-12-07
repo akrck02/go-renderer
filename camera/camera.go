@@ -10,7 +10,6 @@ package camera
 
 import (
 	"cmp"
-	"math"
 
 	"github.com/akrck02/go-renderer/graphics"
 )
@@ -45,6 +44,7 @@ func (ground GroundFunc) scaledHeight(x, z, verticalScale float32) (float32, boo
 // arrowTurnRadiansPerSecond is how fast the left and right arrows turn the orbit and the walker.
 const arrowTurnRadiansPerSecond = 1.6
 
+// clamp keeps value between minimum and maximum.
 func clamp(value, minimum, maximum float64) float64 {
-	return math.Max(minimum, math.Min(maximum, value))
+	return max(minimum, min(maximum, value))
 }

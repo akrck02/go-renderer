@@ -26,7 +26,7 @@ func TestThePointerFindsGroundAnEditingProgramRaisedOrLowered(test *testing.T) {
 	world.Nodes = []*scene.Node{ground}
 	session := newViewer(world)
 	app := newApplication(session, DefaultOptions(), "test")
-	for edit := 0; edit < edits; edit++ {
+	for range edits {
 		height := float32(random.Intn(41) - 20)
 		ground.Mesh = groundSquare(height)
 		view := session.view(app)

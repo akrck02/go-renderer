@@ -3,6 +3,7 @@ package loaders
 import (
 	"encoding/binary"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -13,7 +14,7 @@ func TestLoadModelReadsPositionsAndShortIndices(test *testing.T) {
 	indices := binary.LittleEndian.AppendUint16(nil, 0)
 	indices = binary.LittleEndian.AppendUint16(indices, 1)
 	indices = binary.LittleEndian.AppendUint16(indices, 2)
-	data := append(append([]byte{}, positions...), indices...)
+	data := slices.Concat(positions, indices)
 	document := map[string]any{
 		"asset":  map[string]any{"version": "2.0"},
 		"meshes": []any{map[string]any{"primitives": []any{map[string]any{"attributes": map[string]int{"POSITION": 0}, "indices": 1}}}},

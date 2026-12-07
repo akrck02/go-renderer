@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"math"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/akrck02/go-renderer/failure"
@@ -104,7 +105,7 @@ func TestQuantizedUVsKeepTheirTextureTransform(test *testing.T) {
 	picture := twoPixelPNG(test)
 	document := texturedTriangle(uvs, positions, map[string]any{"bufferView": 2, "mimeType": "image/png"})
 	document["bufferViews"].([]any)[2].(map[string]any)["byteLength"] = len(picture)
-	binaryData := append(append(append([]byte{}, positions...), uvs...), picture...)
+	binaryData := slices.Concat(positions, uvs, picture)
 	document["buffers"] = []any{map[string]any{"byteLength": len(binaryData)}}
 	document["extensionsUsed"] = []string{"KHR_mesh_quantization", "KHR_texture_transform"}
 	transformed := map[string]any{"pbrMetallicRoughness": map[string]any{"baseColorTexture": map[string]any{"index": 0,

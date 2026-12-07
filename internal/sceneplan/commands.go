@@ -311,14 +311,14 @@ func newWaterGrid(size float32, divisions int) *scene.Mesh {
 		Positions: make([]float32, 0, 3*vertices*vertices), Normals: make([]float32, 0, 3*vertices*vertices),
 		Indices:  make([]uint32, 0, 6*divisions*divisions),
 		Material: &scene.Material{Name: "water", Kind: scene.WaterKind, Transparent: true, DoubleSided: true}}
-	for row := 0; row < vertices; row++ {
-		for column := 0; column < vertices; column++ {
+	for row := range vertices {
+		for column := range vertices {
 			mesh.Positions = append(mesh.Positions, half*denseNearCentre(column, vertices), 0, half*denseNearCentre(row, vertices))
 			mesh.Normals = append(mesh.Normals, 0, 1, 0)
 		}
 	}
-	for row := 0; row < divisions; row++ {
-		for column := 0; column < divisions; column++ {
+	for row := range divisions {
+		for column := range divisions {
 			corner := uint32(row*vertices + column)
 			next := corner + uint32(vertices)
 			mesh.Indices = append(mesh.Indices, corner, next, corner+1, corner+1, next, next+1)

@@ -66,8 +66,7 @@ func signalledExit(test *testing.T, command *exec.Cmd, wait time.Duration, signa
 	go func() { ended <- command.Wait() }()
 	select {
 	case err := <-ended:
-		var exited *exec.ExitError
-		if errors.As(err, &exited) {
+		if exited, found := errors.AsType[*exec.ExitError](err); found {
 			return exited.ExitCode() // -1 when the signal killed it
 		}
 		if err != nil {

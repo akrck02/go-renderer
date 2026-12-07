@@ -91,7 +91,7 @@ func shownPageWith(test *testing.T, contextKind string, program func(folder stri
 	if err != nil {
 		test.Fatalf("running the page: %v\n%s", err, output)
 	}
-	for _, line := range strings.Split(string(output), "\n") {
+	for line := range strings.SplitSeq(string(output), "\n") {
 		if shown, found := strings.CutPrefix(line, "PAGE "); found {
 			return shown
 		}

@@ -262,7 +262,7 @@ func attributesOf(element xml.StartElement) attributes {
 	for _, attribute := range element.Attr {
 		all[attribute.Name.Local] = attribute.Value
 	}
-	for _, declaration := range strings.Split(all["style"], ";") {
+	for declaration := range strings.SplitSeq(all["style"], ";") {
 		if name, value, found := strings.Cut(declaration, ":"); found {
 			all[strings.TrimSpace(name)] = strings.TrimSpace(value)
 		}

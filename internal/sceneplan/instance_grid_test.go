@@ -13,7 +13,7 @@ var unitBox = box{graphics.Vector{-0.5, 0, -0.5, 1}, graphics.Vector{0.5, 1, 0.5
 func forest(count int) *scene.Instances {
 	random := rand.New(rand.NewSource(1))
 	instances := &scene.Instances{}
-	for index := 0; index < count; index++ {
+	for range count {
 		position := graphics.Vector{random.Float32() * 100, 0, random.Float32() * 100, 0}
 		instances.Transforms = append(instances.Transforms, graphics.Translate(position))
 	}
@@ -53,7 +53,7 @@ func TestUpdatedInstanceMovesAndWidensItsCell(test *testing.T) {
 // Compares preparing 87,000 instances again with updating 1,000 of them.
 func BenchmarkRebuildGrid(benchmark *testing.B) {
 	instances := forest(87000)
-	for iteration := 0; iteration < benchmark.N; iteration++ {
+	for benchmark.Loop() {
 		buildInstanceGrid(instances, unitBox)
 	}
 }
@@ -61,8 +61,8 @@ func BenchmarkRebuildGrid(benchmark *testing.B) {
 func BenchmarkUpdateThousandInstances(benchmark *testing.B) {
 	instances := forest(87000)
 	grid := buildInstanceGrid(instances, unitBox)
-	for iteration := 0; iteration < benchmark.N; iteration++ {
-		for instance := 0; instance < 1000; instance++ {
+	for benchmark.Loop() {
+		for instance := range 1000 {
 			grid.updateInstance(instances, instance*87, unitBox)
 		}
 	}

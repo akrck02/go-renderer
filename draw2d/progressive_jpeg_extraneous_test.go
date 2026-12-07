@@ -3,6 +3,7 @@ package draw2d
 import (
 	"bytes"
 	"image/jpeg"
+	"slices"
 	"testing"
 )
 
@@ -16,7 +17,7 @@ func TestAProgressiveJPEGWithStrayBytesBeforeItsFrameIsCountedWhole(test *testin
 	want := progressiveCoefficientBytes(whole)
 	strays := map[string][]byte{"a byte that is no marker": {0x00}, "an escaped 0xFF": {0xff, 0x00}, "a restart marker": {0xff, 0xd0}}
 	for name, stray := range strays {
-		content := append(append(append([]byte{}, whole[:frameStart]...), stray...), whole[frameStart:]...)
+		content := slices.Concat(whole[:frameStart], stray, whole[frameStart:])
 		if _, err := jpeg.Decode(bytes.NewReader(content)); err != nil {
 			test.Fatalf("%s: image/jpeg refuses it: %v", name, err)
 		}

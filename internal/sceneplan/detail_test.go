@@ -21,7 +21,7 @@ func (countingStore) RewriteInstances(any, int, []float32) {}
 func cube(side float32) *scene.Mesh {
 	half := side / 2
 	mesh := &scene.Mesh{}
-	for corner := 0; corner < 8; corner++ {
+	for corner := range 8 {
 		x, y, z := -half, -half, -half
 		if corner&1 != 0 {
 			x = half

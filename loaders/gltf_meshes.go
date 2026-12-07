@@ -103,7 +103,7 @@ func isGround(extras map[string]any) bool { return extras["ground"] == true }
 func expandRGBToRGBA(rgb []float32) []float32 {
 	vertexCount := len(rgb) / 3
 	rgba := make([]float32, vertexCount*4)
-	for vertex := 0; vertex < vertexCount; vertex++ {
+	for vertex := range vertexCount {
 		copy(rgba[4*vertex:4*vertex+3], rgb[3*vertex:3*vertex+3])
 		rgba[4*vertex+3] = 1
 	}

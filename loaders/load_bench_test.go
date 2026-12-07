@@ -35,8 +35,8 @@ func gridData(side int) (data []byte, indicesStart int) {
 		}
 	}
 	indicesStart = buffer.Len()
-	for row := 0; row < side; row++ {
-		for column := 0; column < side; column++ {
+	for row := range side {
+		for column := range side {
 			corner := uint32(row*(side+1) + column)
 			binary.Write(&buffer, binary.LittleEndian, [6]uint32{corner, corner + uint32(side) + 1, corner + 1,
 				corner + 1, corner + uint32(side) + 1, corner + uint32(side) + 2})

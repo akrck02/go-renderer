@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/akrck02/go-renderer/scene"
@@ -81,7 +82,7 @@ func TestABufferURIWithAnEncodedSpaceIsRead(test *testing.T) {
 func TestASparseAccessorReplacesTheElementsItNames(test *testing.T) {
 	replacement := littleEndianFloats(20, 0, 0)
 	indices := []byte{1, 0} // one unsigned short: element 1
-	buffer := append(append(append([]byte{}, trianglePositions...), replacement...), indices...)
+	buffer := slices.Concat(trianglePositions, replacement, indices)
 	document := triangleDocument(buffer)
 	document["bufferViews"] = []any{
 		map[string]any{"buffer": 0, "byteOffset": 0, "byteLength": len(trianglePositions)},

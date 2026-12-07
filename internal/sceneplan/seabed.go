@@ -103,7 +103,7 @@ func casterBounds(command Command, boxes *meshBoxes) box {
 
 // finiteOrEmpty returns a box, or an empty one when a corner of it is not a finite number.
 func finiteOrEmpty(bounds box) box {
-	for axis := 0; axis < 3; axis++ {
+	for axis := range 3 {
 		for _, value := range [2]float32{bounds.minimum[axis], bounds.maximum[axis]} {
 			if !isFinite(value) {
 				return emptyBox()

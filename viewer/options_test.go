@@ -24,7 +24,7 @@ func TestTheViewerGuideListsEveryFlag(test *testing.T) {
 			test.Errorf("the guide's table has no row for -%s", each.Name)
 		}
 	})
-	for _, line := range strings.Split(string(guide), "\n") {
+	for line := range strings.SplitSeq(string(guide), "\n") {
 		if !strings.HasPrefix(line, "| `-") {
 			continue
 		}

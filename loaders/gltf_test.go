@@ -105,7 +105,7 @@ func groundAndTreesFile(test *testing.T) string {
 	colors := []byte{255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255}
 	indices := []byte{0, 0, 1, 0, 2, 0, 0, 0} // uint16 indices + padding
 	translations := littleEndianFloats(1, 0, 0, 2, 0, 0)
-	binaryData := append(append(append(append([]byte{}, positions...), colors...), indices...), translations...)
+	binaryData := slices.Concat(positions, colors, indices, translations)
 	document := map[string]any{
 		"asset":  map[string]any{"version": "2.0"},
 		"scene":  0,

@@ -8,7 +8,7 @@ import (
 )
 
 func closeTo(first, second graphics.Vector, tolerance float32) bool {
-	for axis := 0; axis < 3; axis++ {
+	for axis := range 3 {
 		if math.Abs(float64(first[axis]-second[axis])) > float64(tolerance) {
 			return false
 		}

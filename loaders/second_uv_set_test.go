@@ -21,7 +21,7 @@ func TestANormalizedSecondUVSetAloneLaysTheTexture(test *testing.T) {
 	}
 	onSecond := map[string]any{"pbrMetallicRoughness": map[string]any{"baseColorTexture": map[string]any{"index": 0, "texCoord": 1}}}
 	document["materials"] = []any{onSecond, onSecond}
-	binaryData := append(append(append([]byte{}, positions...), uvs...), picture...)
+	binaryData := slices.Concat(positions, uvs, picture)
 	document["buffers"] = []any{map[string]any{"byteLength": len(binaryData)}}
 	loaded, err := LoadScene(writeGLB(test, document, binaryData))
 	if err != nil {

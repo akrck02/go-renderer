@@ -1,6 +1,7 @@
 package loaders
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -19,7 +20,7 @@ func instancedTreesFile(test *testing.T, primitives int) string {
 		placements = append(placements, float32(tree%10)*3, 0, -10-float32(tree/10)*3)
 	}
 	translations := littleEndianFloats(placements...)
-	binaryData := append(append([]byte{}, positions...), translations...)
+	binaryData := slices.Concat(positions, translations)
 	primitive := map[string]any{"attributes": map[string]int{"POSITION": 0}}
 	meshPrimitives := []any{}
 	for range primitives {

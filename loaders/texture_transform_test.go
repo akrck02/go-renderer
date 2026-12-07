@@ -21,7 +21,7 @@ func loadTransformedTriangles(test *testing.T, uvs []byte, uvAccessor map[string
 	picture := twoPixelPNG(test)
 	document := texturedTriangle(uvs, positions, map[string]any{"bufferView": 2, "mimeType": "image/png"})
 	document["bufferViews"].([]any)[2].(map[string]any)["byteLength"] = len(picture)
-	binaryData := append(append(append([]byte{}, positions...), uvs...), picture...)
+	binaryData := slices.Concat(positions, uvs, picture)
 	document["buffers"] = []any{map[string]any{"byteLength": len(binaryData)}}
 	document["extensionsUsed"] = []string{"KHR_texture_transform"}
 	if uvAccessor != nil {
@@ -89,7 +89,7 @@ func TestABaseColourOnTheSecondUVSetReadsTEXCOORD1(test *testing.T) {
 	second := littleEndianFloats(0, 0, 1, 0, 0, 1)
 	picture := twoPixelPNG(test)
 	document := texturedTriangle(first, positions, map[string]any{"bufferView": 2, "mimeType": "image/png"})
-	binaryData := append(append(append(append([]byte{}, positions...), first...), picture...), second...)
+	binaryData := slices.Concat(positions, first, picture, second)
 	views := document["bufferViews"].([]any)
 	views[2].(map[string]any)["byteLength"] = len(picture)
 	document["bufferViews"] = append(views, map[string]any{"buffer": 0, "byteOffset": len(positions) + len(first) + len(picture), "byteLength": len(second)})

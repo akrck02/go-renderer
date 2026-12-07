@@ -265,7 +265,7 @@ func (selection *instanceSelection) choose(store BatchStore, detail *instancedDe
 		level := coarserLevel(detail.mesh, detail.mesh.LevelForScreenSize(apparent), view.levelBias)
 		selection.levels[level].visible = append(selection.levels[level].visible, index)
 	}
-	for level := 0; level < levels; level++ {
+	for level := range levels {
 		cells := selection.levels[level]
 		if selection.stale || !slices.Equal(cells.visible, cells.inBatch) || selection.batches[level].Handle == nil {
 			selection.fill(store, detail, level)
@@ -326,7 +326,7 @@ func (selection *instanceSelection) fill(store BatchStore, detail *instancedDeta
 // largestScale returns the largest axis scale of a transform.
 func largestScale(transform graphics.Matrix) float32 {
 	largest := 0.0
-	for column := 0; column < 3; column++ {
+	for column := range 3 {
 		axis := graphics.Vector{transform[column*4], transform[column*4+1], transform[column*4+2], 0}
 		largest = math.Max(largest, math.Sqrt(float64(axis.Dot(axis))))
 	}

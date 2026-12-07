@@ -42,7 +42,7 @@ func TestTheEmojiPageSaysWhyItCouldNotStart(test *testing.T) {
 		test.Fatalf("running the page: %v\n%s", err, output)
 	}
 	shown := ""
-	for _, line := range strings.Split(string(output), "\n") {
+	for line := range strings.SplitSeq(string(output), "\n") {
 		if text, found := strings.CutPrefix(line, "PAGE "); found {
 			shown = text
 		}

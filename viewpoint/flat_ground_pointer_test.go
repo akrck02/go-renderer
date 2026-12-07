@@ -15,7 +15,7 @@ func TestAPointerFindsAFlatGroundAtTheScenesLowestHeight(test *testing.T) {
 	const cameras = 500
 	random := rand.New(rand.NewSource(1))
 	for _, tallest := range []float32{0, 10} {
-		for trial := 0; trial < cameras; trial++ {
+		for range cameras {
 			level := float32(random.Intn(5)) - 2
 			scale := []float32{1, 3}[random.Intn(2)]
 			ground := func(x, z float32) (float32, bool) { return level, true }

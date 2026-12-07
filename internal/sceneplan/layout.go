@@ -21,7 +21,7 @@ func InterleaveVertices(mesh *scene.Mesh) []float32 {
 	}
 	vertexCount := mesh.VertexCount()
 	data := make([]float32, vertexCount*FloatsPerVertex)
-	for vertex := 0; vertex < vertexCount; vertex++ {
+	for vertex := range vertexCount {
 		offset := vertex * FloatsPerVertex
 		copy(data[offset:offset+3], mesh.Positions[3*vertex:3*vertex+3])
 		copy(data[offset+3:offset+6], mesh.Normals[3*vertex:3*vertex+3])

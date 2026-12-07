@@ -84,7 +84,7 @@ func TestATexturedGLBGivesUVsAndOneSharedTexture(test *testing.T) {
 	picture := twoPixelPNG(test)
 	document := texturedTriangle(uvs, positions, map[string]any{"bufferView": 2, "mimeType": "image/png"})
 	document["bufferViews"].([]any)[2].(map[string]any)["byteLength"] = len(picture)
-	binaryData := append(append(append([]byte{}, positions...), uvs...), picture...)
+	binaryData := slices.Concat(positions, uvs, picture)
 	document["buffers"] = []any{map[string]any{"byteLength": len(binaryData)}}
 	content, err := os.ReadFile(writeGLB(test, document, binaryData))
 	if err != nil {
@@ -101,7 +101,7 @@ func TestATexturesPictureIsReadBesideTheFile(test *testing.T) {
 	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
 	uvs := littleEndianFloats(0, 0, 1, 0, 0, 1)
 	document := texturedTriangle(uvs, positions, map[string]any{"uri": "stones.png"})
-	binaryData := append(append([]byte{}, positions...), uvs...)
+	binaryData := slices.Concat(positions, uvs)
 	document["buffers"] = []any{map[string]any{"byteLength": len(binaryData)}}
 	path := writeGLB(test, document, binaryData)
 	if err := os.WriteFile(filepath.Join(filepath.Dir(path), "stones.png"), twoPixelPNG(test), 0o644); err != nil {
@@ -130,7 +130,7 @@ func TestTwoTexturesOfOneImageShareItsPicture(test *testing.T) {
 	smooth := map[string]any{"pbrMetallicRoughness": map[string]any{"baseColorTexture": map[string]any{"index": 1}}}
 	document["materials"].([]any)[1] = smooth
 	document["bufferViews"].([]any)[2].(map[string]any)["byteLength"] = len(picture)
-	binaryData := append(append(append([]byte{}, positions...), uvs...), picture...)
+	binaryData := slices.Concat(positions, uvs, picture)
 	document["buffers"] = []any{map[string]any{"byteLength": len(binaryData)}}
 	content, err := os.ReadFile(writeGLB(test, document, binaryData))
 	if err != nil {

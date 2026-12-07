@@ -173,7 +173,7 @@ func (box *boundingBox) include(point graphics.Vector) {
 	if !isFinite(point) {
 		return
 	}
-	for axis := 0; axis < 3; axis++ {
+	for axis := range 3 {
 		box.minimum[axis] = float32(math.Min(float64(box.minimum[axis]), float64(point[axis])))
 		box.maximum[axis] = float32(math.Max(float64(box.maximum[axis]), float64(point[axis])))
 	}
@@ -181,7 +181,7 @@ func (box *boundingBox) include(point graphics.Vector) {
 
 // isFinite tells whether a point's x, y and z are all numbers, neither NaN nor infinite.
 func isFinite(point graphics.Vector) bool {
-	for axis := 0; axis < 3; axis++ {
+	for axis := range 3 {
 		if math.IsNaN(float64(point[axis])) || math.IsInf(float64(point[axis]), 0) {
 			return false
 		}

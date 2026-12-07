@@ -90,8 +90,8 @@ func terrainMesh() *scene.Mesh {
 			mesh.Colors = append(mesh.Colors, colour[0], colour[1], colour[2], 1)
 		}
 	}
-	for row := 0; row < divisions; row++ {
-		for column := 0; column < divisions; column++ {
+	for row := range divisions {
+		for column := range divisions {
 			corner := uint32(row*(divisions+1) + column)
 			below := corner + divisions + 1
 			mesh.Indices = append(mesh.Indices, corner, below, corner+1, corner+1, below, below+1)
@@ -117,8 +117,8 @@ func tide() *scene.LevelVariation {
 	const cells = 4
 	variation := &scene.LevelVariation{MinimumX: -300, MinimumZ: -300, MaximumX: 300, MaximumZ: 300,
 		Columns: cells, Rows: cells, Angle: 0.6}
-	for row := 0; row < cells; row++ {
-		for column := 0; column < cells; column++ {
+	for row := range cells {
+		for column := range cells {
 			variation.InPhase = append(variation.InPhase, float32(column)*0.4-0.6)
 			variation.InQuadrature = append(variation.InQuadrature, float32(row)*0.3-0.45)
 		}
@@ -155,7 +155,7 @@ func treeMesh() *scene.Mesh {
 // coneMesh is a cone of the given number of sides, unindexed.
 func coneMesh(name string, sides int, material *scene.Material) *scene.Mesh {
 	mesh := &scene.Mesh{Name: name, Material: material}
-	for side := 0; side < sides; side++ {
+	for side := range sides {
 		first := 2 * math.Pi * float64(side) / float64(sides)
 		second := 2 * math.Pi * float64(side+1) / float64(sides)
 		// counter-clockwise seen from outside, so ComputeNormals points the sides out of the cone

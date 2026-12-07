@@ -1,6 +1,7 @@
 package loaders
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/akrck02/go-renderer/failure"
@@ -77,7 +78,7 @@ func TestAWaterVariationWithNegativeSidesIsRefused(test *testing.T) {
 	document, _ := maskedTriangle()
 	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
 	heights := littleEndianFloats(1, 2, 3, 4, 5, 6)
-	data := append(append([]byte{}, positions...), heights...)
+	data := slices.Concat(positions, heights)
 	document["accessors"] = []any{
 		map[string]any{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"},
 		map[string]any{"bufferView": 1, "componentType": 5126, "count": 6, "type": "SCALAR"},
