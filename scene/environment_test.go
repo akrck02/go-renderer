@@ -66,3 +66,14 @@ func TestAnExactLightKeepsItsZeros(test *testing.T) {
 		test.Fatalf("a cave with no ambient is drawn with %v and %v", light.Ambient, light.GroundAmbient)
 	}
 }
+
+// ExampleEnvironment_EffectiveLight sets, it says, "a low sun", and a program copies its
+// direction for one. SunDirection points towards the sun, so {0, -1, 1, 0} is a sun 45° under
+// the horizon: night. The example's sun is up.
+func TestTheEffectiveLightExamplesLowSunIsAboveTheHorizon(test *testing.T) {
+	test.Skip("hunter: ExampleEnvironment_EffectiveLight's \"low sun\" points 45 degrees below the horizon (round 238)")
+	sketched := Environment{SunDirection: graphics.Vector{0, -1, 1, 0}} // as the example writes it
+	if light := sketched.Daylight(); light.SunVisible == 0 {
+		test.Errorf("the example's low sun %v is under the horizon: day amount %v", sketched.SunDirection, light.DayAmount)
+	}
+}

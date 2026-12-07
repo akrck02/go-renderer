@@ -2,6 +2,7 @@ package overlay
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -362,5 +363,27 @@ func TestAMeasurerKeepsNoAtlasEntries(test *testing.T) {
 	}
 	if len(measurer.fonts.lines) == 0 {
 		test.Fatal("measuring kept no faces at all")
+	}
+}
+
+// The text-and-fonts guide says a letter and an accent written apart become the one character
+// Unicode has for them before any font is asked, so the Go fonts draw «é» whole without a
+// system font. Painted text is joined so (appendRunes), but a text cut to fit (a notice, a
+// label's pill) is not: fitText takes its characters as they come, the Go fonts have no
+// combining acute, and with no system font to lend one, "Cafe" and U+0301 is drawn as a bare
+// «Cafe»; with one, as an «e» and that font's accent. A notice written apart is drawn as the same
+// notice written whole.
+func TestATextCutToFitJoinsAnAccentToItsLetterAsPaintedTextDoes(test *testing.T) {
+	test.Skip("hunter: fitText does not join a letter and its accent, so notices and labels written apart lose the accent (round 238)")
+	painter, err := NewPainter(Fonts{Folders: []string{}}) // no system font to lend an accent
+	if err != nil {
+		test.Fatal(err)
+	}
+	frame := Frame{Width: 800, Height: 600, Scale: 1}
+	apart := slices.Clone(painter.Paint(&scene.Overlay{Notices: []scene.Notice{{Text: "Café"}}}, nil, frame))
+	whole := painter.Paint(&scene.Overlay{Notices: []scene.Notice{{Text: "Café"}}}, nil, frame)
+	if !slices.Equal(apart, whole) {
+		test.Errorf("a notice written \"Cafe\\u0301\" is drawn in %d quads unlike \"Café\" in %d: its accent is not joined to its letter",
+			len(apart), len(whole))
 	}
 }

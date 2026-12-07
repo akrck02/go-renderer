@@ -5,7 +5,9 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"testing"
 
+	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/loaders"
 )
 
@@ -83,4 +85,22 @@ func ExampleReadScene_namedFile() {
 	fmt.Println("refused:", errors.Is(err, loaders.InvalidGLTF))
 	// Output:
 	// refused: true
+}
+
+// ExampleReadScene_namedFile says a buffer named beside the document is refused "with a code a
+// program can check", and prints that the error is InvalidGLTF. Every broken document gives that
+// code: the same triangle with its buffer missing altogether does too, and treating a named file
+// as empty instead of refusing it keeps the example's output as it is. A program cannot tell by
+// the code that ReadScene refused a file for the trust rule, so neither can the example: the
+// refusal has a code a broken document does not give.
+func TestReadScenesRefusalOfANamedFileIsToldApartByItsCode(test *testing.T) {
+	test.Skip("hunter: ReadScene refuses a named file with InvalidGLTF, the code of every broken document, so its example proves no refusal (round 238)")
+	_, refused := loaders.ReadScene(bytes.NewReader(glb(fmt.Sprintf(triangleDocument, `, "uri": "../corners.bin"`), nil)))
+	_, broken := loaders.ReadScene(bytes.NewReader(glb(fmt.Sprintf(triangleDocument, ""), nil)))
+	if refused == nil || broken == nil {
+		test.Fatalf("refused %v, broken %v: want both to fail", refused, broken)
+	}
+	if failure.CodeOf(refused) == failure.CodeOf(broken) {
+		test.Errorf("a named file is refused as %v, as a buffer missing altogether is (%v)", refused, broken)
+	}
 }
