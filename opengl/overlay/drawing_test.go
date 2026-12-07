@@ -1,63 +1,15 @@
 package overlay
 
 import (
-	"math"
+	"fmt"
+	"image"
+	"image/color"
+	"strings"
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/scene"
 )
-
-var white = draw2d.MustHex("#ffffff")
-
-func paintList(test *testing.T, list *draw2d.List, scale float32) []Quad {
-	test.Helper()
-	return paintListIn(test, Fonts{}, list, scale)
-}
-
-// paintListIn paints a list in these fonts on an 800 × 600 frame.
-func paintListIn(test *testing.T, fonts Fonts, list *draw2d.List, scale float32) []Quad {
-	test.Helper()
-	painter, err := NewPainter(fonts)
-	if err != nil {
-		test.Fatal(err)
-	}
-	return painter.Paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600, Scale: scale})
-}
-
-// covered returns the smallest rectangle holding every quad.
-func covered(quads []Quad) [4]float32 {
-	bounds := [4]float32{math.MaxFloat32, math.MaxFloat32, -math.MaxFloat32, -math.MaxFloat32}
-	for _, quad := range quads {
-		bounds[0], bounds[1] = min(bounds[0], quad.Screen[0]), min(bounds[1], quad.Screen[1])
-		bounds[2], bounds[3] = max(bounds[2], quad.Screen[2]), max(bounds[3], quad.Screen[3])
-	}
-	return bounds
-}
-
-func TestMeasuredTextIsPaintedText(test *testing.T) {
-	measurer, err := NewMeasurer(Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
-	for _, scale := range []float32{1, 2} {
-		for _, weight := range []draw2d.Weight{draw2d.Regular, draw2d.Medium, draw2d.Bold} {
-			text := "Faro del Norte · 18 mn"
-			metrics := measurer.MeasureText(text, 13, weight, scale)
-			var list draw2d.List
-			list.Text(text, 10, 30, 13, weight, white)
-			bounds := covered(paintList(test, &list, scale))
-			painted := (bounds[2] - bounds[0]) / scale
-			// the painted ink is a little narrower than the advances (side bearings), never wider
-			if painted > metrics.Width+1 || painted < metrics.Width-3 {
-				test.Fatalf("scale %v weight %v: measured %.1f, painted %.1f", scale, weight, metrics.Width, painted)
-			}
-			if metrics.Ascent <= 0 || metrics.Descent <= 0 {
-				test.Fatalf("a line has an ascent and a descent: %+v", metrics)
-			}
-		}
-	}
-}
 
 func TestPlainRectangleFillsItsArea(test *testing.T) {
 	var list draw2d.List
@@ -77,25 +29,6 @@ func TestARoundedRectangleHasItsBorderInside(test *testing.T) {
 	}
 	if bounds := covered(quads); bounds != [4]float32{0, 0, 80, 28} {
 		test.Fatalf("got %v", bounds)
-	}
-}
-
-func TestClipCutsQuadsAndTheirAtlas(test *testing.T) {
-	var list draw2d.List
-	list.PushClip(draw2d.Rectangle{X: 0, Y: 0, Width: 50, Height: 50})
-	list.Rectangle(draw2d.Rectangle{X: 25, Y: 25, Width: 100, Height: 100}, 0, white, draw2d.Transparent, 0)
-	list.PopClip()
-	quads := paintList(test, &list, 1)
-	if bounds := covered(quads); bounds != [4]float32{25, 25, 50, 50} {
-		test.Fatalf("the rectangle is cut to the clip, got %v", bounds)
-	}
-	quad := Quad{Screen: [4]float32{0, 0, 10, 10}, Atlas: [4]float32{100, 100, 110, 110}}
-	cut, visible := clipQuad(quad, [4]float32{5, 0, 20, 20})
-	if !visible || cut.Screen[0] != 5 || cut.Atlas[0] != 105 {
-		test.Fatalf("the atlas moves with the edge: %+v", cut)
-	}
-	if _, visible := clipQuad(quad, [4]float32{20, 20, 30, 30}); visible {
-		test.Fatal("a quad outside the clip is dropped")
 	}
 }
 
@@ -121,5 +54,310 @@ func TestIconsAreDrawnByName(test *testing.T) {
 	bounds := covered(quads)
 	if bounds[0] < 10 || bounds[1] < 10 || bounds[2] > 26 || bounds[3] > 26 {
 		test.Fatalf("the icon stays inside its square: %v", bounds)
+	}
+}
+
+// paintWithSnapshots paints a list and gives its quads and the snapshots the backend must take.
+func paintWithSnapshots(test *testing.T, list *draw2d.List, scale float32) ([]Quad, []Snapshot) {
+	test.Helper()
+	painter := newTestPainter(test)
+	quads := painter.Paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600, Scale: scale})
+	return quads, painter.Snapshots()
+}
+
+func TestAListWithoutBackdropsAsksForNoSnapshot(test *testing.T) {
+	var list draw2d.List
+	list.Rectangle(draw2d.Rectangle{X: 10, Y: 10, Width: 100, Height: 50}, 8, white, draw2d.Transparent, 0)
+	quads, snapshots := paintWithSnapshots(test, &list, 1)
+	if len(snapshots) != 0 {
+		test.Fatalf("nothing frosted, no snapshot: got %v", snapshots)
+	}
+	for _, quad := range quads {
+		if quad.Backdrop {
+			test.Fatal("no quad reads a backdrop")
+		}
+	}
+}
+
+func TestABackdropIsARoundedFillThatReadsTheSnapshot(test *testing.T) {
+	var list draw2d.List
+	area := draw2d.Rectangle{X: 20, Y: 30, Width: 200, Height: 100}
+	list.Backdrop(area, 12, 24)
+	quads, snapshots := paintWithSnapshots(test, &list, 1)
+	if len(quads) == 0 {
+		test.Fatal("a backdrop is laid out")
+	}
+	for _, quad := range quads {
+		if !quad.Backdrop {
+			test.Fatal("every quad of a backdrop reads the snapshot")
+		}
+	}
+	if bounds := covered(quads); bounds != [4]float32{20, 30, 220, 130} {
+		test.Fatalf("a backdrop covers its area, got %v", bounds)
+	}
+	if len(snapshots) != 1 || snapshots[0].At != 0 || snapshots[0].Blur != 24 {
+		test.Fatalf("one snapshot, taken before it, with its blur: got %v", snapshots)
+	}
+}
+
+func TestTheBackdropsOfALayerShareOneSnapshotTakenBeforeTheFirst(test *testing.T) {
+	var list draw2d.List
+	list.Rectangle(draw2d.Rectangle{X: 0, Y: 0, Width: 800, Height: 600}, 0, white, draw2d.Transparent, 0)
+	for row := float32(0); row < 3; row++ {
+		panel := draw2d.Rectangle{X: 20, Y: 20 + row*120, Width: 300, Height: 100}
+		list.Backdrop(panel, 12, 16+row*4)
+		list.Rectangle(panel, 12, draw2d.MustHex("#ffffff20"), draw2d.Transparent, 0)
+	}
+	quads, snapshots := paintWithSnapshots(test, &list, 2)
+	if len(snapshots) != 1 {
+		test.Fatalf("three panels of one layer cost one snapshot, got %d", len(snapshots))
+	}
+	if !quads[snapshots[0].At].Backdrop || quads[snapshots[0].At-1].Backdrop {
+		test.Fatal("the snapshot is taken after the ground and just before the first backdrop")
+	}
+	if snapshots[0].Blur != 24*2 {
+		test.Fatalf("the snapshot takes the widest blur of its layer, in screen pixels: got %v", snapshots[0].Blur)
+	}
+}
+
+func TestEachLayerWithBackdropsTakesItsOwnSnapshot(test *testing.T) {
+	var list draw2d.List
+	list.Backdrop(draw2d.Rectangle{X: 10, Y: 10, Width: 100, Height: 100}, 8, 24)
+	list.SetLayer(1) // a dialog over the page: its glass blurs the page, panels included
+	list.Backdrop(draw2d.Rectangle{X: 50, Y: 50, Width: 100, Height: 100}, 8, 24)
+	_, snapshots := paintWithSnapshots(test, &list, 1)
+	if len(snapshots) != 2 || snapshots[1].At <= snapshots[0].At {
+		test.Fatalf("a layer over another takes a snapshot of its own, later: got %v", snapshots)
+	}
+}
+
+// paintWithLights lays out a list at a scale and gives its quads, lights and lightings.
+func paintWithLights(test *testing.T, list *draw2d.List, scale float32) ([]Quad, []LightQuad, []Lighting) {
+	test.Helper()
+	painter, err := NewPainter(Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	quads := painter.Paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600, Scale: scale})
+	return quads, painter.Lights(), painter.Lightings()
+}
+
+func TestAPointLightIsASquareRoundItsCentre(test *testing.T) {
+	var list draw2d.List
+	list.PointLight(100, 50, 10, 40, draw2d.Color{1, 0.9, 0.6, 1.5})
+	list.Lighting(draw2d.Color{1, 1, 1, 0.72})
+	_, lights, lightings := paintWithLights(test, &list, 2)
+	if len(lights) != 1 || lights[0].Screen != [4]float32{120, 20, 280, 180} || lights[0].Inner != 0.25 || lights[0].Pictured {
+		test.Fatalf("the light, at twice the scale, is %+v", lights)
+	}
+	if lights[0].Color != [4]float32{1, 0.9, 0.6, 1.5} {
+		test.Fatalf("the light's colour is %v", lights[0].Color)
+	}
+	if len(lightings) != 1 || lightings[0] != (Lighting{At: 0, First: 0, Last: 1, Ambient: [4]float32{1, 1, 1, 0.72}, Area: [4]float32{0, 0, 800, 600}}) {
+		test.Fatalf("the lighting is %+v", lightings)
+	}
+}
+
+func TestALightingLightsWhatWasDrawnBeforeItWithTheLightsSinceTheLast(test *testing.T) {
+	var list draw2d.List
+	list.Rectangle(draw2d.Rectangle{Width: 800, Height: 600}, 0, white, draw2d.Transparent, 0)
+	list.PointLight(100, 100, 0, 50, white)
+	list.PointLight(300, 100, 0, 50, white)
+	list.Lighting(draw2d.Color{0, 0, 0, 1})
+	list.SetLayer(1)
+	list.PointLight(500, 100, 0, 50, white)
+	list.Lighting(draw2d.Color{0, 0, 0, 1})
+	list.Rectangle(draw2d.Rectangle{X: 10, Y: 10, Width: 50, Height: 20}, 0, white, draw2d.Transparent, 0)
+	quads, lights, lightings := paintWithLights(test, &list, 1)
+	if len(lights) != 3 || len(lightings) != 2 {
+		test.Fatalf("three lights and two lightings became %d and %d", len(lights), len(lightings))
+	}
+	first, second := lightings[0], lightings[1]
+	if first.First != 0 || first.Last != 2 || second.First != 2 || second.Last != 3 {
+		test.Fatalf("the lightings take the lights %v and %v", first, second)
+	}
+	if first.At == 0 || second.At != first.At || second.At >= len(quads) {
+		test.Fatalf("the lightings come after the background (%d), and before the rectangle above them: %d of %d", first.At, second.At, len(quads))
+	}
+}
+
+func TestASpriteLightShinesThroughItsPicture(test *testing.T) {
+	pixels := image.NewNRGBA(image.Rect(0, 0, 4, 4))
+	for x := range 4 {
+		pixels.Set(x, 1, color.NRGBA{255, 255, 255, 255})
+	}
+	picture := draw2d.NewImage(pixels)
+	var list draw2d.List
+	list.SpriteLight(picture, draw2d.Rectangle{X: 10, Y: 10, Width: 40, Height: 40}, draw2d.Color{1, 1, 0.8, 1})
+	list.Lighting(draw2d.Color{1, 1, 1, 0.5})
+	_, lights, _ := paintWithLights(test, &list, 1)
+	if len(lights) != 1 || !lights[0].Pictured || lights[0].Picture[2]-lights[0].Picture[0] != 4 {
+		test.Fatalf("the sprite light is %+v", lights)
+	}
+}
+
+func TestNothingLitCostsNothing(test *testing.T) {
+	var list draw2d.List
+	list.Rectangle(draw2d.Rectangle{Width: 100, Height: 100}, 0, white, draw2d.Transparent, 0)
+	_, lights, lightings := paintWithLights(test, &list, 1)
+	if len(lights) != 0 || len(lightings) != 0 {
+		test.Fatalf("an unlit list has %d lights and %d lightings", len(lights), len(lightings))
+	}
+}
+
+func TestALightingLightsItsClipOrTheWholeFrame(test *testing.T) {
+	var list draw2d.List
+	list.Lighting(draw2d.Color{1, 1, 1, 1})
+	list.PushClip(draw2d.Rectangle{X: 100, Y: 50, Width: 200, Height: 100})
+	list.Lighting(draw2d.Color{1, 1, 1, 1})
+	list.PopClip()
+	_, _, lightings := paintWithLights(test, &list, 2)
+	if whole := lightings[0].Area; whole != [4]float32{0, 0, 800, 600} {
+		test.Errorf("a lighting with no clip lights %v, not the whole frame", whole)
+	}
+	if clipped := lightings[1].Area; clipped != [4]float32{200, 100, 600, 300} {
+		test.Errorf("a lighting under a clip lights %v, not the clip in screen pixels", clipped)
+	}
+}
+
+// draw2d promises that a command drawn inside a clip draws nothing outside it (Command.Clip). The
+// painter cuts every quad to its command's clip, but the lights went to their own list, each with
+// its whole square, and the Lighting lights its own clip or the whole frame: a lamp in a scrolled
+// panel shone over the interface around the panel. A light keeps its whole
+// square, so its disc keeps its shape, and what is drawn of it lies inside its clip.
+func TestALightAddedInsideAClipShinesOnlyInsideIt(test *testing.T) {
+	var list draw2d.List
+	panel := draw2d.Rectangle{X: 100, Y: 100, Width: 50, Height: 50}
+	list.PushClip(panel)
+	list.PointLight(125, 140, 10, 100, draw2d.Color{1, 1, 1, 1})
+	list.PopClip()
+	list.Lighting(draw2d.Color{1, 1, 1, 0.5})
+	_, lights, lightings := paintWithLights(test, &list, 1)
+	if len(lights) != 1 || len(lightings) != 1 {
+		test.Fatalf("one light and one lighting became %d and %d", len(lights), len(lightings))
+	}
+	clip := [4]float32{panel.X, panel.Y, panel.Right(), panel.Bottom()}
+	vertices := AppendLightVertices(nil, lights)
+	for corner := 0; corner < len(vertices); corner += FloatsPerVertex {
+		x, y := vertices[corner], vertices[corner+1]
+		if !within([4]float32{x, y, x, y}, clip) {
+			test.Errorf("the light is drawn at (%v, %v), past its clip %v", x, y, clip)
+		}
+	}
+	// the light's centre, 125 across and 40 above the clip's bottom, stays at the disc's middle
+	if left, right := vertices[LightCornerDisc], vertices[LightCornerDisc+2*FloatsPerVertex]; left != -0.25 || right != 0.25 {
+		test.Errorf("the disc's coordinates across the clip are %v to %v, want -0.25 to 0.25: the disc is squeezed", left, right)
+	}
+}
+
+// within tells whether a rectangle on screen (left, top, right, bottom) lies inside another.
+func within(area, outer [4]float32) bool {
+	return area[0] >= outer[0] && area[1] >= outer[1] && area[2] <= outer[2] && area[3] <= outer[3]
+}
+
+func TestAShapesQuadsCarryItsColours(test *testing.T) {
+	fill, border := draw2d.MustHex("#336699"), draw2d.MustHex("#cc0000")
+	var list draw2d.List
+	list.Rectangle(draw2d.Rectangle{Width: 80, Height: 28}, 6, fill, border, 1)
+	colours := map[[4]float32]int{}
+	for _, quad := range paintList(test, &list, 1) {
+		colours[quad.Color]++
+	}
+	if len(colours) != 2 || colours[[4]float32(fill)] != 9 || colours[[4]float32(border)] != 8 {
+		test.Fatalf("got colours %v; want nine fill patches and eight border pieces", colours)
+	}
+}
+
+func TestQuadsComeInTheListsOrderWithinALayer(test *testing.T) {
+	first, second := draw2d.MustHex("#111111"), draw2d.MustHex("#222222")
+	var list draw2d.List
+	list.Rectangle(draw2d.Rectangle{Width: 10, Height: 10}, 0, first, draw2d.Transparent, 0)
+	list.Rectangle(draw2d.Rectangle{X: 5, Width: 10, Height: 10}, 0, second, draw2d.Transparent, 0)
+	quads := paintList(test, &list, 1)
+	if len(quads) != 2 || quads[0].Color != [4]float32(first) || quads[1].Color != [4]float32(second) {
+		test.Fatalf("got %+v; want the first rectangle, then the second over it", quads)
+	}
+}
+
+func TestEachFrostedFrameTakesItsOwnSnapshot(test *testing.T) {
+	painter := newTestPainter(test)
+	var list draw2d.List
+	list.Backdrop(draw2d.Rectangle{Width: 100, Height: 100}, 8, 12)
+	list.Backdrop(draw2d.Rectangle{X: 200, Width: 100, Height: 100}, 8, 4)
+	for frame := range 2 {
+		paintFrame(painter, &list)
+		if snapshots := painter.Snapshots(); len(snapshots) != 1 || snapshots[0].At != 0 || snapshots[0].Blur != 12 {
+			test.Fatalf("frame %d asks for %+v; want one snapshot before the first quad, at the widest blur", frame, snapshots)
+		}
+	}
+}
+
+// BenchmarkSortingCommandsByLayer is the stable sort by layer done every frame (listPainter.drawingOrder).
+func BenchmarkSortingCommandsByLayer(benchmark *testing.B) {
+	var list draw2d.List
+	busyEditorList(&list, 8, 100)
+	painter := newTestPainter(benchmark)
+	benchmark.ReportAllocs()
+	benchmark.ResetTimer()
+	for range benchmark.N {
+		painter.drawingOrder(&list)
+	}
+}
+
+// BenchmarkSortingAnApplicationFrameByLayer is the per-frame stable sort of the commands by layer, even
+// when every command is already in layer order.
+func BenchmarkSortingAnApplicationFrameByLayer(benchmark *testing.B) {
+	for _, hiddenRows := range []int{0, 1000} {
+		benchmark.Run(fmt.Sprintf("hiddenRows=%d", hiddenRows), func(benchmark *testing.B) {
+			painter, err := NewPainter(Fonts{})
+			if err != nil {
+				benchmark.Fatal(err)
+			}
+			list := applicationList(hiddenRows)
+			benchmark.ReportAllocs()
+			benchmark.ResetTimer()
+			for range benchmark.N {
+				painter.drawingOrder(list)
+			}
+		})
+	}
+}
+
+func TestLightsLightingsAndSnapshotsLastOnlyTheirFrame(test *testing.T) {
+	painter := newTestPainter(test)
+	var lit draw2d.List
+	lit.Backdrop(draw2d.Rectangle{Width: 100, Height: 100}, 8, 12)
+	lit.PointLight(50, 50, 10, 40, white)
+	lit.Lighting(draw2d.Color{0.2, 0.2, 0.2, 1})
+	paintFrame(painter, &lit)
+	if len(painter.Lights()) == 0 || len(painter.Lightings()) == 0 || len(painter.Snapshots()) == 0 {
+		test.Fatal("the lit, frosted frame asks for no light or snapshot")
+	}
+	var plain draw2d.List
+	plain.Rectangle(draw2d.Rectangle{Width: 100, Height: 100}, 0, white, draw2d.Transparent, 0)
+	paintFrame(painter, &plain)
+	if len(painter.Lights()) != 0 || len(painter.Lightings()) != 0 || len(painter.Snapshots()) != 0 {
+		test.Fatalf("a plain frame after a lit one keeps %d lights, %d lightings, %d snapshots",
+			len(painter.Lights()), len(painter.Lightings()), len(painter.Snapshots()))
+	}
+}
+
+// A draw list's unknown icon is reported as a label's is, once however many frames draw it, and
+// the frames after the first allocate nothing for it: the list painter only notes it, and the
+// Painter, which holds Warn, tells the program.
+func TestAnUnknownIconInADrawListWarnsOnce(test *testing.T) {
+	painter := newTestPainter(test)
+	var warnings []string
+	painter.Warn = func(message string) { warnings = append(warnings, message) }
+	var list draw2d.List
+	list.Icon("sea-serpent", 10, 10, 16, draw2d.Color{1, 1, 1, 1})
+	overlay := &scene.Overlay{Drawing: &list}
+	frame := testFrame()
+	painter.Paint(overlay, nil, frame)
+	if allocations := testing.AllocsPerRun(3, func() { painter.Paint(overlay, nil, frame) }); allocations != 0 {
+		test.Errorf("painting the unknown icon again allocates %v times", allocations)
+	}
+	if len(warnings) != 1 || !strings.Contains(warnings[0], "sea-serpent") {
+		test.Errorf("expected one warning, got %v", warnings)
 	}
 }

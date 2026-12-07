@@ -117,10 +117,23 @@ func TestAFullAtlasKeepsOnlyThisFramesPictures(test *testing.T) {
 	}
 }
 
+// A picture larger than the pictures image allows is scaled down to its longest side, keeping its
+// shape, even where int has 32 bits (GOARCH=386, Android on 32-bit ARM, the 3DS): a
+// 1,048,576-pixel strip's width times 2,048 is 2^31.
 func TestALargePictureIsScaledDown(test *testing.T) {
-	width, height := keptSize(draw2d.NewBlankImage(4000, 1000), NewPictures().longestPicture())
-	if width != maximumPictureSide || height != 512 {
-		test.Fatalf("a 4000×1000 picture is kept at %d×%d; want %d×512", width, height, maximumPictureSide)
+	cases := []struct {
+		width, height         int
+		keptWidth, keptHeight int
+	}{
+		{4000, 1000, maximumPictureSide, 512},
+		{1 << 20, 1, maximumPictureSide, 1},
+	}
+	for _, each := range cases {
+		width, height := keptSize(draw2d.NewBlankImage(each.width, each.height), NewPictures().longestPicture())
+		if width != each.keptWidth || height != each.keptHeight {
+			test.Errorf("a %d × %d picture is kept at %d × %d; want %d × %d",
+				each.width, each.height, width, height, each.keptWidth, each.keptHeight)
+		}
 	}
 }
 
@@ -142,5 +155,23 @@ func TestASharpPictureMarksItsQuadsSharp(test *testing.T) {
 	}
 	if sharp == 0 || blended == 0 {
 		test.Fatalf("%d sharp and %d blended pictured quads", sharp, blended)
+	}
+}
+
+func TestASecondPictureAsksOnlyForItsOwnArea(test *testing.T) {
+	painter := newTestPainter(test)
+	var list draw2d.List
+	list.Image(stripes(8, 8), draw2d.Rectangle{Width: 80, Height: 80}, 0, white)
+	paintFrame(painter, &list)
+	painter.Pictures().Uploaded()
+	list.Image(stripes(8, 8), draw2d.Rectangle{X: 100, Width: 80, Height: 80}, 0, white)
+	paintFrame(painter, &list)
+	whole, areas := painter.Pictures().Pending()
+	if whole || len(areas) != 1 {
+		test.Fatalf("whole %v, areas %v; want only the new picture's area", whole, areas)
+	}
+	painter.Pictures().Uploaded()
+	if whole, areas := painter.Pictures().Pending(); whole || len(areas) != 0 {
+		test.Fatal("Uploaded left something pending")
 	}
 }

@@ -3,8 +3,11 @@ package overlay
 import (
 	"slices"
 	"testing"
+	"unsafe"
 
+	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/internal/shading"
+	"github.com/akrck02/go-renderer/scene"
 )
 
 // corner is the floats of one corner of the vertices, numbered from 0.
@@ -94,5 +97,72 @@ func TestEachLightCornerNameLeadsToItsValue(test *testing.T) {
 		if !slices.Equal(value, want[name]) {
 			test.Errorf("the corner's %s reads %v, want %v", name, value, want[name])
 		}
+	}
+}
+
+// A light that shines through a picture, cut by its clip, reads only the part of its picture that
+// lies within the clip: the picture is cut with the square, not squeezed into what is left of it.
+func TestAClippedPictureLightReadsTheMatchingPartOfItsPicture(test *testing.T) {
+	light := LightQuad{Screen: [4]float32{0, 0, 100, 100}, Picture: [4]float32{200, 300, 240, 340}, Pictured: true,
+		Clip: [4]float32{50, 0, 100, 25}, Clipped: true}
+	vertices := AppendLightVertices(nil, []LightQuad{light})
+	const picture = 8 // where a corner's picture position starts among its floats
+	first, opposite := vertices[picture:picture+2], vertices[2*FloatsPerVertex+picture:2*FloatsPerVertex+picture+2]
+	if first[0] != 220 || first[1] != 300 || opposite[0] != 240 || opposite[1] != 310 {
+		test.Errorf("the clipped light reads its picture from %v to %v, want (220, 300) to (240, 310)", first, opposite)
+	}
+}
+
+// packedInstance is a candidate compact format: one instance per quad (drawn with
+// glDrawArraysInstanced, 4 vertices generated in the vertex shader), 24 bytes instead of 264.
+type packedInstance struct {
+	screen [4]int16  // pixels (fits 2560x1440 and up to 32767)
+	atlas  [4]uint16 // atlas pixels (atlas <= 8192)
+	colour [4]uint8  // RGBA8
+	_      [4]byte   // pad to 24 for alignment
+}
+
+// fillPacked turns quads into packed instances, reusing the slice it is given.
+func fillPacked(instances []packedInstance, quads []Quad) []packedInstance {
+	instances = instances[:0]
+	for _, quad := range quads {
+		var instance packedInstance
+		for index := range 4 {
+			instance.screen[index] = int16(quad.Screen[index])
+			instance.atlas[index] = uint16(quad.Atlas[index])
+			instance.colour[index] = uint8(quad.Color[index]*255 + 0.5)
+		}
+		instances = append(instances, instance)
+	}
+	return instances
+}
+
+// BenchmarkFillingTheVerticesOfAFrame is the GL-side expansion of the quads into 6 vertices x 11 floats.
+func BenchmarkFillingTheVerticesOfAFrame(benchmark *testing.B) {
+	var list draw2d.List
+	busyEditorList(&list, 8, 100)
+	painter := newTestPainter(benchmark)
+	quads := painter.Paint(&scene.Overlay{Drawing: &list}, nil, busyFrame())
+	vertices := AppendQuadVertices(nil, quads)
+	benchmark.SetBytes(int64(len(vertices) * 4))
+	benchmark.ReportAllocs()
+	benchmark.ResetTimer()
+	for range benchmark.N {
+		vertices = AppendQuadVertices(vertices[:0], quads)
+	}
+}
+
+// BenchmarkFillingPackedInstances is the same quads as 24-byte instances.
+func BenchmarkFillingPackedInstances(benchmark *testing.B) {
+	var list draw2d.List
+	busyEditorList(&list, 8, 100)
+	painter := newTestPainter(benchmark)
+	quads := painter.Paint(&scene.Overlay{Drawing: &list}, nil, busyFrame())
+	instances := fillPacked(nil, quads)
+	benchmark.SetBytes(int64(len(instances)) * int64(unsafe.Sizeof(packedInstance{})))
+	benchmark.ReportAllocs()
+	benchmark.ResetTimer()
+	for range benchmark.N {
+		instances = fillPacked(instances, quads)
 	}
 }

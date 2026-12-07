@@ -11,8 +11,6 @@ import (
 	"golang.org/x/image/font/gofont/goregular"
 )
 
-// Hunter q, round 133: fontconfig's index of a variable font's named instance.
-
 // namedInstanceIndex is what fontconfig gives as %{index} for the second named instance ("Bold",
 // say) of the first font of a variable font file: the instance in the upper 16 bits, the font's
 // place in the file (0) in the lower 16, as fontconfig writes FC_INDEX.
