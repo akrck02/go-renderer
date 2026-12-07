@@ -5,7 +5,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -55,54 +57,97 @@ func TestThisPackageMakesGarbageOnlyWhereSomethingIsMadeOrGrowsUnderTinyGo(test 
 	checkHeapSites(test, tinygo, []string{"nintendo3ds"}, madeOnceOrOnGrowth)
 }
 
-// frameAllocation is an allocation put where a frame runs, in a copy of the module: after anchor,
-// the first time it comes after the function's declaration in file.
+// frameAllocation is an allocation put where a frame runs, in a copy of the module: in file, from
+// the module's root, after anchor (or before it), with what the TinyGo tests must then tell.
 type frameAllocation struct {
-	name, file, function, anchor, allocation string
+	name, file, anchor, allocation string
+	before                         bool
+	told                           string
+}
+
+// addedWhereAFrameRuns are the allocations the hunter tests add, all in one copy of the module, so
+// TinyGo builds the programs once for all of them, not once for each.
+var addedWhereAFrameRuns = []frameAllocation{
+	{name: "bakedFor", file: "nintendo3ds/meshes_on_gpu.go", anchor: "\tbaked.lastDrawn = meshes.frames\n",
+		allocation: "\tframeList := make([]int, meshes.frames%8+1)\n\tframeList[0] = meshes.frames\n\tbaked.lastDrawn = frameList[meshes.frames%len(frameList)]\n",
+		told:       "in bakedFor (nintendo3ds/meshes_on_gpu.go)"},
+	{name: "Apply", file: "nintendo3ds/controls.go", anchor: "\tchanged := reading.Held ^ controls.previous.Held\n",
+		allocation: "\tframeList := make([]float32, int(changed)%8+1)\n\tframeList[0] = controls.touchX\n\tcontrols.touchX = frameList[int(changed)%len(frameList)]\n",
+		told:       "in Apply (nintendo3ds/controls.go)"},
+	{name: "face", file: "opengl/overlay/fonts.go", anchor: "func (loaded *fonts) face(name faceName, size int) font.Face {\n\tkey := faceKey{name, size}\n",
+		allocation: "\tframeSizes := make([]int, size%8+1)\n\tframeSizes[0] = size\n\tkey.size = frameSizes[size%len(frameSizes)]\n",
+		told:       "in face (opengl/overlay/fonts.go)"},
+	// before the lookup, so the character it looks up is the one made
+	{name: "faceFor", file: "opengl/overlay/fonts.go", anchor: "\tif _, found := face.GlyphAdvance(character); found || name == iconFace {\n",
+		allocation: "\tframeCharacters := make([]rune, int(character)%8+1)\n\tframeCharacters[0] = character\n\tcharacter = frameCharacters[int(character)%len(frameCharacters)]\n",
+		before:     true, told: "in faceFor (opengl/overlay/fonts.go)"},
+}
+
+// told is what the TinyGo tests say of a copy of the module with every allocation of
+// addedWhereAFrameRuns in it, worked out by the first hunter test that asks.
+var told struct {
+	once    sync.Once
+	printed string
+}
+
+// toldOfTheAddedAllocations runs the TinyGo tests of nintendo3ds and the overlay on a copy of the
+// module with the allocations added, and gives what they print.
+func toldOfTheAddedAllocations(test *testing.T) string {
+	told.once.Do(func() {
+		module := copyOfTheModule(test)
+		for _, allocation := range addedWhereAFrameRuns {
+			addAllocation(test, module, allocation)
+		}
+		command := exec.Command("go", "test", "-count=1", "-run",
+			"^(TestThisPackageMakesGarbageOnlyWhereSomethingIsMadeOrGrowsUnderTinyGo|TestTheOverlayMakesGarbageOnlyWhereSomethingIsMadeOrGrowsUnderTinyGo)$", "./nintendo3ds")
+		command.Dir = module
+		printed, _ := command.CombinedOutput() // it must fail: what it prints says how
+		told.printed = string(printed)
+	})
+	return told.printed
+}
+
+// addAllocation writes an allocation into a file of a copy of the module.
+func addAllocation(test *testing.T, module string, allocation frameAllocation) {
+	path := filepath.Join(module, allocation.file)
+	source, err := os.ReadFile(path)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if strings.Count(string(source), allocation.anchor) != 1 {
+		test.Fatalf("%s: its anchor is not once in %s", allocation.name, allocation.file)
+	}
+	added := allocation.anchor + allocation.allocation
+	if allocation.before {
+		added = allocation.allocation + allocation.anchor
+	}
+	changed := strings.Replace(string(source), allocation.anchor, added, 1)
+	if err := os.WriteFile(path, []byte(changed), 0o600); err != nil {
+		test.Fatal(err)
+	}
+}
+
+// checkTold fails for each named allocation the TinyGo tests did not tell.
+func checkTold(test *testing.T, names ...string) {
+	printed := toldOfTheAddedAllocations(test)
+	for _, allocation := range addedWhereAFrameRuns {
+		if slices.Contains(names, allocation.name) && !strings.Contains(printed, allocation.told) {
+			test.Errorf("an allocation added to %s was not told by the TinyGo tests:\n%s", allocation.name, printed)
+		}
+	}
 }
 
 // An allocation added where a frame runs could slip by the TinyGo test in two ways: inside a
 // function that is allowed to allocate once but runs every frame (bakedFor looks a mesh's bake up
 // at every draw of every mesh, and only allocates the first time), and in what no program of cmd
 // calls (Controls.Apply feeds the input at every frame of a program that reads it). The test holds
-// each allocation by what it allocates, and builds the program that calls every export, so each
-// is put in a copy of the module, whose test must then fail.
+// each allocation by what it allocates, and builds the program that calls every export, so each,
+// put in a copy of the module, must be told.
 func TestAnAllocationAddedWhereAFrameRunsIsToldUnderTinyGo(test *testing.T) {
 	if _, err := exec.LookPath("tinygo"); err != nil {
 		test.Skip("TinyGo is not on the PATH: the CI's 3DS job runs this test")
 	}
-	added := []frameAllocation{
-		{"in the lookup of a listed function", "meshes_on_gpu.go", "func (meshes *meshesOnGPU) bakedFor(",
-			"\tbaked.lastDrawn = meshes.frames\n",
-			"\tframeList := make([]int, meshes.frames%8+1)\n\tframeList[0] = meshes.frames\n\tbaked.lastDrawn = frameList[meshes.frames%len(frameList)]\n"},
-		{"in a per-frame function no program calls", "controls.go", "func (controls *Controls) Apply(",
-			"\tchanged := reading.Held ^ controls.previous.Held\n",
-			"\tframeList := make([]float32, int(changed)%8+1)\n\tframeList[0] = controls.touchX\n\tcontrols.touchX = frameList[int(changed)%len(frameList)]\n"},
-	}
-	for _, allocation := range added {
-		module := copyOfTheModule(test)
-		path := filepath.Join(module, "nintendo3ds", allocation.file)
-		source, err := os.ReadFile(path)
-		if err != nil {
-			test.Fatal(err)
-		}
-		declared := strings.Index(string(source), allocation.function)
-		at := strings.Index(string(source)[max(declared, 0):], allocation.anchor)
-		if declared < 0 || at < 0 {
-			test.Fatalf("%s: %s or its anchor is not in %s", allocation.name, allocation.function, allocation.file)
-		}
-		at += declared + len(allocation.anchor)
-		changed := string(source[:at]) + allocation.allocation + string(source[at:])
-		if err := os.WriteFile(path, []byte(changed), 0o600); err != nil {
-			test.Fatal(err)
-		}
-		command := exec.Command("go", "test", "-count=1", "-run", "^TestThisPackageMakesGarbageOnlyWhereSomethingIsMadeOrGrowsUnderTinyGo$", "./nintendo3ds")
-		command.Dir = module
-		printed, err := command.CombinedOutput()
-		if err == nil || !strings.Contains(string(printed), "nintendo3ds/"+allocation.file) {
-			test.Errorf("an allocation %s (%s) was not told by the TinyGo test:\n%s", allocation.name, allocation.function, printed)
-		}
-	}
+	checkTold(test, "bakedFor", "Apply")
 }
 
 // copyOfTheModule copies the module this package is in, without its history, to a folder of its

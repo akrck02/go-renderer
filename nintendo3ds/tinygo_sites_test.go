@@ -11,7 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
-	"strings"
+	"sync"
 	"testing"
 )
 
@@ -73,14 +73,7 @@ func checkHeapSites(test *testing.T, tinygo string, folders []string, allowed []
 	places := map[heapSite]map[string]string{} // each site's places, and why TinyGo allocates there
 	files := map[string]*parsedFile{}
 	for _, program := range threeDSPrograms(test) {
-		command := exec.Command(tinygo, "build", "-target=nintendo3ds", "-print-allocs="+strings.Join(folders, "|"),
-			"-o", filepath.Join(test.TempDir(), "program.3dsx"), "./"+program)
-		command.Dir = moduleRoot
-		output, err := command.CombinedOutput()
-		if err != nil {
-			test.Fatalf("tinygo build %s: %v\n%s", program, err, output)
-		}
-		for _, found := range tinyGoReport.FindAllStringSubmatch(string(output), -1) {
+		for _, found := range tinyGoReport.FindAllStringSubmatch(allocationsOf(test, tinygo, program), -1) {
 			path, err := filepath.Rel(root, found[1])
 			if err != nil || !slices.Contains(folders, filepath.ToSlash(filepath.Dir(path))) {
 				continue // the standard library's, TinyGo's, or another package's
@@ -100,6 +93,32 @@ func checkHeapSites(test *testing.T, tinygo string, folders []string, allowed []
 				site.allocated, site.function, site.file, len(at), listed, at)
 		}
 	}
+}
+
+// builtPrograms are what TinyGo printed as it built each 3DS program with -print-allocs for the
+// whole module: the tests that read it share one build of each program, the slowest part.
+var builtPrograms = struct {
+	sync.Mutex
+	printed map[string]string
+}{printed: map[string]string{}}
+
+// allocationsOf builds a 3DS program, the first time it is asked for, and gives what TinyGo's
+// -print-allocs says of the module's packages.
+func allocationsOf(test *testing.T, tinygo, program string) string {
+	builtPrograms.Lock()
+	defer builtPrograms.Unlock()
+	if printed, built := builtPrograms.printed[program]; built {
+		return printed
+	}
+	command := exec.Command(tinygo, "build", "-target=nintendo3ds", "-print-allocs=github.com/akrck02/go-renderer/",
+		"-o", filepath.Join(test.TempDir(), "program.3dsx"), "./"+program)
+	command.Dir = moduleRoot
+	output, err := command.CombinedOutput()
+	if err != nil {
+		test.Fatalf("tinygo build %s: %v\n%s", program, err, output)
+	}
+	builtPrograms.printed[program] = string(output)
+	return string(output)
 }
 
 // allowedCount is how many times allowed lists a site.

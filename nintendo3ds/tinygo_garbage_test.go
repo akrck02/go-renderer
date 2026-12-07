@@ -129,3 +129,15 @@ func TestTheOverlayMakesGarbageOnlyWhereSomethingIsMadeOrGrowsUnderTinyGo(test *
 	}
 	checkHeapSites(test, tinygo, textFolders, textMadeOnceOrOnGrowth)
 }
+
+// face and faceFor allocate (their FaceOptions) and run at every frame: a list's text is measured
+// and laid out through them, character by character (lines.go), and only the first time a name,
+// a size or a fallback is met do they make anything. textMadeOnceOrOnGrowth allows what they make
+// then, not the functions, so an allocation added to their lookup, in a copy of the module, must
+// be told (addedWhereAFrameRuns).
+func TestAnAllocationAddedToAFaceLookupIsToldUnderTinyGo(test *testing.T) {
+	if _, err := exec.LookPath("tinygo"); err != nil {
+		test.Skip("TinyGo is not on the PATH: the CI's 3DS job runs this test")
+	}
+	checkTold(test, "face", "faceFor")
+}
