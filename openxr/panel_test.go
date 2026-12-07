@@ -1,6 +1,7 @@
 package openxr
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/akrck02/go-renderer/gles"
@@ -30,7 +31,7 @@ func TestAPanelShowsOnlyWhenShownWithASize(test *testing.T) {
 }
 
 func TestAPanelWithoutASessionCannotBeDrawn(test *testing.T) {
-	if _, err := DetachedPanel(10, 10).Target(); err != PanelNotDrawable {
+	if _, err := DetachedPanel(10, 10).Target(); !errors.Is(err, PanelNotDrawable) {
 		test.Fatalf("drawing a panel no session made gave %v, want PanelNotDrawable", err)
 	}
 	drawn := &Panel{acquire: func() (gles.Framebuffer, error) { return 7, nil }}

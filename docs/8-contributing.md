@@ -52,6 +52,7 @@ that breaks one fails before anyone reads it:
 | A `package.Name` a guide writes in backticks is declared by that package | `docs_package_names_test.go` |
 | A name a comment gives is declared | `comment_names_declared_test.go` (skipped until no comment names what nothing declares) |
 | An error carries a code | `error_codes_test.go` |
+| A test checks an error's code with `errors.Is`, as a program would, not with `==` | `error_codes_compared_test.go` |
 | Names are whole words; no file passes 400 lines, no package 25 files; an exported name of an `internal/` package is used by another package | `structure_rules_test.go` (skipped until the whole module passes) |
 
 ## Building and testing

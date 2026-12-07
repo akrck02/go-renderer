@@ -1,6 +1,7 @@
 package fontfiles
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -76,7 +77,7 @@ func TestAMappedFileCutShorterReadsAsAnErrorRatherThanACrash(test *testing.T) {
 	if err := os.Truncate(path, 0); err != nil {
 		test.Fatal(err)
 	}
-	if _, err := mappedReader(data).ReadAt(make([]byte, 16), size/2); err != fileChanged {
+	if _, err := mappedReader(data).ReadAt(make([]byte, 16), size/2); !errors.Is(err, fileChanged) {
 		test.Errorf("reading a page cut off gave %v, not fileChanged", err)
 	}
 }
