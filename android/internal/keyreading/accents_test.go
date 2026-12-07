@@ -17,7 +17,7 @@ func typedAll(keys ...int32) string {
 	var composer accentComposer
 	var text []rune
 	for _, each := range keys {
-		text = append(text, composer.typed(each)...)
+		text = composer.typed(text, each)
 	}
 	return string(text)
 }
@@ -89,7 +89,7 @@ func TestAControlKeyEndsAWaitingAccentAsAndroidsFieldsDo(test *testing.T) {
 // letter before it. With no accent waiting, Backspace is a Backspace.
 func TestBackspaceTakesAWaitingAccentBackOnce(test *testing.T) {
 	var composer accentComposer
-	composer.typed(deadKey(0x301))
+	composer.typed(nil, deadKey(0x301))
 	if !composer.takeBack() {
 		test.Error("a waiting accent was not taken back")
 	}

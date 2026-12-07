@@ -42,14 +42,14 @@ type accentComposer struct {
 	composer deadkeys.Composer
 }
 
-// typed is what a key that Android says types unicode adds to the text: nothing for a dead key,
+// typed appends to text what a key that Android says types unicode adds: nothing for a dead key,
 // whose accent waits (deadkeys.Composer.DeadKey); for any other, what deadkeys.Composer.Type gives.
-func (accents *accentComposer) typed(unicode int32) []rune {
+func (accents *accentComposer) typed(text []rune, unicode int32) []rune {
 	if bits := uint32(unicode); bits&combiningAccent != 0 {
 		accent := rune(bits &^ combiningAccent)
-		return accents.composer.DeadKey(combiningOf(accent), namedAlone(accent))
+		return accents.composer.DeadKey(text, combiningOf(accent), namedAlone(accent))
 	}
-	return accents.composer.Type(rune(unicode))
+	return accents.composer.Type(text, rune(unicode))
 }
 
 // takeBack forgets a waiting accent, and tells whether there was one (deadkeys.Composer.TakeBack).

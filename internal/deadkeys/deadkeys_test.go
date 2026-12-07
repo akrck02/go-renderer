@@ -12,10 +12,10 @@ func typedAll(presses ...press) string {
 	var text []rune
 	for _, each := range presses {
 		if each.accent != 0 {
-			text = append(text, composer.DeadKey(each.accent, each.named)...)
+			text = composer.DeadKey(text, each.accent, each.named)
 			continue
 		}
-		text = append(text, composer.Type(each.character)...)
+		text = composer.Type(text, each.character)
 	}
 	return string(text)
 }
@@ -43,5 +43,22 @@ func TestADeadKeysAccentGoesOnTheNextLetter(test *testing.T) {
 		if got := typedAll(each.presses...); got != each.want {
 			test.Errorf("%s: typed %q, want %q", each.name, got, each.want)
 		}
+	}
+}
+
+// A platform types every key through the Composer, so typing into a buffer handed back each time
+// allocates nothing, whatever the key writes: a letter, an accented one, an accent alone.
+func TestTypingIntoAReusedBufferAllocatesNothing(test *testing.T) {
+	var composer Composer
+	buffer := make([]rune, 0, 2)
+	allocations := testing.AllocsPerRun(100, func() {
+		buffer = composer.Type(buffer[:0], 'a')
+		buffer = composer.DeadKey(buffer[:0], 0x301, 0)
+		buffer = composer.Type(buffer[:0], 'e')
+		buffer = composer.DeadKey(buffer[:0], 0x323, 0) // a dot below, written on a space
+		buffer = composer.Type(buffer[:0], ' ')
+	})
+	if allocations != 0 {
+		test.Errorf("typing allocated %v times", allocations)
 	}
 }

@@ -124,10 +124,10 @@ func TestTheFilePressesCommentNamesMakesThePresses(test *testing.T) {
 	}
 }
 
-// Keys come many a second while someone types or plays: passing keys that type nothing (an arrow,
-// a shortcut, Back) allocates nothing. A key that types goes through deadkeys.Composer.Type,
-// which gives each character in a slice of its own.
-func TestPassingKeysThatTypeNothingAllocatesNothing(test *testing.T) {
+// Keys come many a second while someone types or plays: passing them allocates nothing, whether
+// they type nothing (an arrow, a shortcut, Back) or type a letter, an accent waiting for it, or
+// both composed, once the input's text has grown.
+func TestPassingKeysAllocatesNothing(test *testing.T) {
 	state, reader := input.NewState(), &Reader{}
 	typesNothing := func() int32 { return 0 }
 	presses := []Press{
@@ -135,9 +135,13 @@ func TestPassingKeysThatTypeNothingAllocatesNothing(test *testing.T) {
 		{Key: input.KeyC, Pressed: true, Shortcut: true}, {Key: input.KeyC, Shortcut: true},
 		{Back: true, Pressed: true}, {Back: true},
 	}
+	typing := []int32{'a', deadKey(0x301), 'e', deadKey(0x301), 'x'}
 	passAll := func() {
 		for _, press := range presses {
 			reader.Pass(state, press, typesNothing)
+		}
+		for _, character := range typing {
+			reader.Pass(state, Press{Pressed: true}, func() int32 { return character })
 		}
 		state.Feed().EndFrame()
 	}

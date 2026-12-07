@@ -22,6 +22,8 @@ type Reader struct {
 	// swallowed is a key whose press took a waiting accent back (Backspace), so its release is not
 	// passed on either; input.KeyUnknown when none
 	swallowed input.Key
+	// typing holds what one key types, at most an accent and a letter, so typing allocates nothing
+	typing [2]rune
 }
 
 // Pass passes a key on. character tells what the key types, as Android's getUnicodeChar does,
@@ -44,7 +46,7 @@ func (reader *Reader) Pass(state *input.State, press Press, character func() int
 		unicode := character()
 		types = unicode != 0
 		if !press.Repeated || uint32(unicode)&combiningAccent == 0 { // a dead key held waits once
-			for _, typed := range reader.accents.typed(unicode) {
+			for _, typed := range reader.accents.typed(reader.typing[:0], unicode) {
 				state.Feed().AddCharacter(typed)
 			}
 		}

@@ -28,35 +28,36 @@ type Composer struct {
 	named rune
 }
 
-// Type is what a key that types a character adds to the text: for the character after a dead key,
-// what Unicode composes from both, or else the accent the key was named by then the character
-// (US International's n ' t is "n't"). A dead key named by its combining accent gives the spacing
+// Type appends to text what a key that types a character adds, and gives text back, as append
+// does: a caller that hands the same buffer back each time (text[:0]) types without allocating.
+// For the character after a dead key, that is what Unicode composes from both, or else the accent
+// the key was named by then the character (US International's n ' t is "n't"). A dead key named by its combining accent gives the spacing
 // accent then the character, or else the character then the combining accent, never before it,
 // where it would go on the character typed before. Control characters type nothing, but end a
 // waiting accent (control).
-func (composer *Composer) Type(character rune) []rune {
+func (composer *Composer) Type(text []rune, character rune) []rune {
 	if character < ' ' || character == 0x7f {
-		return composer.control(character)
+		return composer.control(text, character)
 	}
 	pending := composer.pending
 	if pending == 0 {
-		return []rune{character}
+		return append(text, character)
 	}
 	if character == ' ' {
-		return composer.writeAlone()
+		return composer.writeAlone(text)
 	}
 	named := composer.named
 	composer.pending, composer.named = 0, 0
 	if accented, found := grapheme.Composed(character, pending); found {
-		return []rune{accented}
+		return append(text, accented)
 	}
 	if named != 0 {
-		return []rune{named, character}
+		return append(text, named, character)
 	}
 	if spacing, found := spacingAccents[pending]; found {
-		return []rune{spacing, character}
+		return append(text, spacing, character)
 	}
-	return []rune{character, validAccent(pending)}
+	return append(text, character, validAccent(pending))
 }
 
 // The control characters that end a waiting accent, as Android's own text fields end it.
@@ -66,21 +67,21 @@ const (
 	escapeCharacter    = 0x1b
 )
 
-// control is what a control character does to a waiting accent. Enter and Tab write it first, so
+// control appends what a control character does to a waiting accent. Enter and Tab write it first, so
 // it stays before the line break or the tab rather than going on the next line's first letter;
 // Backspace, Delete and Escape take it back. Any other (a key that types nothing, as Shift, which
 // a capital after the accent needs) leaves it waiting.
-func (composer *Composer) control(character rune) []rune {
+func (composer *Composer) control(text []rune, character rune) []rune {
 	switch character {
 	case '\n', '\r', '\t':
 		if composer.pending == 0 {
-			return nil
+			return text
 		}
-		return composer.writeAlone()
+		return composer.writeAlone(text)
 	case backspaceCharacter, deleteCharacter, escapeCharacter:
 		composer.TakeBack()
 	}
-	return nil
+	return text
 }
 
 // TakeBack forgets a waiting accent, and tells whether there was one: a Backspace that takes an
@@ -91,41 +92,41 @@ func (composer *Composer) TakeBack() bool {
 	return waiting
 }
 
-// DeadKey keeps a dead key's combining accent for the next character, and types nothing, unless
-// one was already waiting: that one is typed alone, and the same accent twice types it once, as a
-// keyboard's way to write the accent itself. named is the accent the platform named the key by,
+// DeadKey keeps a dead key's combining accent for the next character, and appends nothing to
+// text, unless one was already waiting: that one is appended alone, and the same accent twice
+// types it once, as a keyboard's way to write the accent itself. named is the accent the platform named the key by,
 // written for the accent alone, or 0 to write its spacing form.
-func (composer *Composer) DeadKey(accent, named rune) []rune {
+func (composer *Composer) DeadKey(text []rune, accent, named rune) []rune {
 	if composer.pending == 0 {
 		composer.pending, composer.named = accent, named
-		return nil
+		return text
 	}
 	same := composer.pending == accent
-	written := composer.writeAlone()
+	written := composer.writeAlone(text)
 	if !same {
 		composer.pending, composer.named = accent, named
 	}
 	return written
 }
 
-// writeAlone writes the waiting accent on nothing, and forgets it: the accent the dead key was
+// writeAlone appends the waiting accent on nothing, and forgets it: the accent the dead key was
 // named by, or else what alone gives.
-func (composer *Composer) writeAlone() []rune {
+func (composer *Composer) writeAlone(text []rune) []rune {
 	pending, named := composer.pending, composer.named
 	composer.pending, composer.named = 0, 0
 	if named != 0 {
-		return []rune{named}
+		return append(text, named)
 	}
-	return alone(pending)
+	return appendAlone(text, pending)
 }
 
-// alone is what stands for an accent on nothing: its spacing form, or else the combining accent
-// on a space, as Unicode writes an accent alone.
-func alone(accentMark rune) []rune {
+// appendAlone appends what stands for an accent on nothing: its spacing form, or else the
+// combining accent on a space, as Unicode writes an accent alone.
+func appendAlone(text []rune, accentMark rune) []rune {
 	if spacing, found := spacingAccents[accentMark]; found {
-		return []rune{spacing}
+		return append(text, spacing)
 	}
-	return []rune{' ', validAccent(accentMark)}
+	return append(text, ' ', validAccent(accentMark))
 }
 
 // validAccent is an accent, or the replacement character for a value that is not one Unicode can
