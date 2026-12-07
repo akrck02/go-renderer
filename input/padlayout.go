@@ -91,7 +91,7 @@ func parseHexadecimal(digits string) (value uint32, found bool) {
 	if len(digits) == 0 || len(digits) > 4 {
 		return 0, false
 	}
-	for index := 0; index < len(digits); index++ {
+	for index := range len(digits) {
 		digit, isDigit := hexadecimalDigit(digits[index])
 		if !isDigit {
 			return 0, false

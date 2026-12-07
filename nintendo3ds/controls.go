@@ -98,7 +98,7 @@ func stickAxes(rawX, rawY int, reach, deadZone float64) (x, y float64) {
 	if math.Hypot(x, y) < deadZone {
 		return 0, 0
 	}
-	return math.Max(-1, math.Min(1, x)), math.Max(-1, math.Min(1, y))
+	return max(-1, min(1, x)), max(-1, min(1, y))
 }
 
 // Controls follows the hardware from reading to reading, to tell presses and releases apart.

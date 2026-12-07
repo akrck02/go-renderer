@@ -1,6 +1,9 @@
 package input
 
-import "time"
+import (
+	"math"
+	"time"
+)
 
 // MouseButton is a backend-independent mouse button.
 type MouseButton int
@@ -110,7 +113,7 @@ func (state *State) noteWandering() {
 			continue
 		}
 		from := state.heldFrom[button]
-		if held && (abs(state.pointerX-from[0]) > state.reach[button] || abs(state.pointerY-from[1]) > state.reach[button]) {
+		if held && (math.Abs(state.pointerX-from[0]) > state.reach[button] || math.Abs(state.pointerY-from[1]) > state.reach[button]) {
 			state.wandered[button] = true
 		}
 	}
@@ -123,20 +126,13 @@ func (state *State) countClicks(button MouseButton, distance float64) int {
 	previous := state.lastPress
 	isRepeat := previous.count > 0 && previous.button == button && !state.wandered[button] &&
 		now.Sub(previous.at) <= MultiClickInterval &&
-		abs(state.pointerX-previous.x) <= distance && abs(state.pointerY-previous.y) <= distance
+		math.Abs(state.pointerX-previous.x) <= distance && math.Abs(state.pointerY-previous.y) <= distance
 	count := 1
 	if isRepeat {
 		count = previous.count + 1
 	}
 	state.lastPress = pressRecord{button: button, at: now, x: state.pointerX, y: state.pointerY, count: count}
 	return count
-}
-
-func abs(value float64) float64 {
-	if value < 0 {
-		return -value
-	}
-	return value
 }
 
 // Button reports whether a mouse button is held.

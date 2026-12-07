@@ -75,4 +75,4 @@ func stickAxes(x, y float32) (float64, float64) {
 	return clampUnit(float64(x)), clampUnit(float64(y))
 }
 
-func clampUnit(value float64) float64 { return math.Max(-1, math.Min(1, value)) }
+func clampUnit(value float64) float64 { return max(-1, min(1, value)) }

@@ -61,6 +61,7 @@ static void drawTriangles(void* vertices, int stride, const u8* sizes, int attri
 import "C"
 
 import (
+	"slices"
 	"unsafe"
 
 	"github.com/akrck02/go-renderer/failure"
@@ -137,7 +138,7 @@ func NewVertexBuffer(values []float32, sizes []uint8) (*VertexBuffer, error) {
 	if data == nil {
 		return nil, OutOfLinearMemory
 	}
-	return &VertexBuffer{data: data, sizes: append([]uint8(nil), sizes...), stride: floatsPerVertex * 4, vertices: len(values) / floatsPerVertex}, nil
+	return &VertexBuffer{data: data, sizes: slices.Clone(sizes), stride: floatsPerVertex * 4, vertices: len(values) / floatsPerVertex}, nil
 }
 
 // DrawTriangles draws the buffer's vertices, three by three, through the shader in use.

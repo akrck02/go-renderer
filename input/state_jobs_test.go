@@ -5,7 +5,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -93,10 +93,10 @@ func jobsOfState(test *testing.T) [][]string {
 	}
 	var jobs [][]string
 	for _, methods := range byRoot {
-		sort.Strings(methods)
+		slices.Sort(methods)
 		jobs = append(jobs, methods)
 	}
-	sort.Slice(jobs, func(first, second int) bool { return len(jobs[first]) > len(jobs[second]) })
+	slices.SortFunc(jobs, func(first, second []string) int { return len(second) - len(first) })
 	return jobs
 }
 

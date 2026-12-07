@@ -107,7 +107,7 @@ func quickFingerprint(list *draw2d.List) uint64 {
 		} {
 			hash = mixed(hash, math.Float32bits(value))
 		}
-		for position := 0; position < len(command.Text); position++ {
+		for position := range len(command.Text) {
 			hash = mixed(hash, uint32(command.Text[position]))
 		}
 		hash = mixed(hash, 0xff) // so "ab"+"c" and "a"+"bc" differ

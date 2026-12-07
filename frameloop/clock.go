@@ -56,9 +56,9 @@ func (clock *Clock) Advance(app *window.Application) error {
 	now := clock.now()
 	elapsed := now.Sub(clock.previous).Seconds()
 	clock.previous = now
-	credit := math.Min(elapsed, mostSecondsCaughtUp)
+	credit := min(elapsed, mostSecondsCaughtUp)
 	if clock.waitedForInput {
-		credit = math.Min(credit, max(-clock.accumulated, 0))
+		credit = min(credit, max(-clock.accumulated, 0))
 	}
 	clock.accumulated += credit
 	clock.forgiven = max(clock.forgiven-max(elapsed-mostSecondsCaughtUp, 0), 0) // a stall's dropped time takes back the lead
