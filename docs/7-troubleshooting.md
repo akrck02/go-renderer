@@ -226,6 +226,15 @@ The visor prints these after `visor.scene-not-loaded: <path>:`, and exits with c
   read (a 2 × 2 or 3 × 3 matrix, or an unknown number type); the message names it. Export again
   with the exporter's default settings.
 
+### `loaders.named-file-refused`
+
+A scene given to `ReadScene` as bytes (downloaded, embedded in the program) names a buffer, a
+picture or a sky image in a file; the message names it. Nobody chose those bytes on this disk and
+they have no folder of their own, so the loader reads no file they name, wherever the name leads:
+it would otherwise open files in whatever folder the program runs in. Either open the scene with
+`LoadScene`, if it is a file you chose, or export it as a binary `.glb`, which carries its buffers
+and pictures inside.
+
 ### `draw2d.image-not-decoded`, `svg.not-an-svg` or `svg.bad-path`
 
 A picture that is not a PNG, JPEG or GIF, or is damaged (`draw2d.image-not-decoded`; under the

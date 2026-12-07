@@ -36,7 +36,7 @@ func (content *gltfContent) uriContent(uri, what string) ([]byte, error) {
 		return decoded, nil
 	}
 	if content.directory == "" {
-		return nil, failure.Wrap(InvalidGLTF, what+" lies in a file beside the .glb ("+uri+"), which needs its folder: use LoadScene", nil)
+		return nil, failure.Wrap(NamedFileRefused, what+" ("+uri+"): open the scene with LoadScene", nil)
 	}
 	name, err := url.PathUnescape(uri)
 	if err != nil {

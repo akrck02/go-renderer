@@ -26,6 +26,10 @@ var (
 	// DeclaresTooMuch is a file whose accessors, instances, nodes or detail levels would take more
 	// memory than its size allows: 64 bytes for each of its bytes, and at least 256 MiB.
 	DeclaresTooMuch = failure.Define("loaders.declares-too-much", "the file declares more than the loader makes for its size")
+	// NamedFileRefused is a scene read from bytes (ReadScene) that names a buffer, picture or sky
+	// image in a file: nobody chose it on this disk, and it has no folder of its own, so no file
+	// it names is read, wherever the name leads. LoadScene reads them.
+	NamedFileRefused = failure.Define("loaders.named-file-refused", "a scene read from bytes names a file, which only a scene opened from a file may")
 	// ExtensionRequired is a file that requires an extension the loader does not read (Draco
 	// compression, for one): glTF says such a file must not be loaded. Its detail names it.
 	ExtensionRequired = failure.Define("loaders.extension-required", "the file requires an extension the loader does not read")

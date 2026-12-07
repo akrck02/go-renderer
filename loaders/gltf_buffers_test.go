@@ -172,7 +172,7 @@ func writeEveryNamedFile(test *testing.T, parent string) {
 
 // ReadScene is for a scene that arrived as bytes (over a network, inside a program), which nobody
 // chose as a file on this disk: it may name no file at all, only what it carries. Every file it
-// can name, in every form a name takes, is refused with InvalidGLTF, though each file is there;
+// can name, in every form a name takes, is refused with NamedFileRefused, though each file is there;
 // the same scenes carrying the picture in a data URI are read.
 func TestASceneReadFromBytesReadsNoFileItNames(test *testing.T) {
 	parent := test.TempDir()
@@ -187,8 +187,8 @@ func TestASceneReadFromBytesReadsNoFileItNames(test *testing.T) {
 	}
 	for _, name := range []string{"picture.png", "../picture.png", "%2E%2E/picture.png", absolute, "file://" + absolute} {
 		for what, content := range namedFileDocuments(test, name) {
-			if _, err := ReadScene(bytes.NewReader(content)); !errors.Is(err, InvalidGLTF) {
-				test.Errorf("%s named %q: ReadScene gave %v; want %s", what, name, err, InvalidGLTF.Name())
+			if _, err := ReadScene(bytes.NewReader(content)); !errors.Is(err, NamedFileRefused) {
+				test.Errorf("%s named %q: ReadScene gave %v; want %s", what, name, err, NamedFileRefused.Name())
 			}
 		}
 	}

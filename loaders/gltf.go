@@ -5,7 +5,7 @@
 // the program chose, so the buffers and pictures it names are read wherever the names lead,
 // "../textures/…" included, as exporters write them. A scene read from bytes with ReadScene
 // came from somewhere nobody chose on this disk (a network, a program's own data), so it names
-// no file at all: only what it carries, in its binary chunk or data URIs (InvalidGLTF otherwise).
+// no file at all: only what it carries, in its binary chunk or data URIs (NamedFileRefused otherwise).
 //
 // Where each part of a file is read:
 //   - gltf.go: the document's JSON, LoadScene and ReadScene

@@ -153,7 +153,7 @@ func main() {
 
 The buffers and pictures must be inside the file, as a `.glb`'s are, or written into it as
 `data:` URIs. `ReadScene` refuses any other file the scene names, with the error code
-`loaders.InvalidGLTF`, and here is why: bytes that came over a network have no folder of their
+`loaders.NamedFileRefused`, and here is why: bytes that came over a network have no folder of their
 own, and a name like `../../secrets.txt` could reach anywhere on the disk. `LoadScene` does read
 the files beside a scene, even in a folder above it (`../textures/grass.png`), because you chose
 that file yourself: the trust follows whoever picked it.

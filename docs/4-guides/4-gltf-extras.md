@@ -50,7 +50,8 @@ breaks its rules instead of drawing something half broken:
   program opened with `LoadScene` was chosen, so its names are read wherever they lead: exporters
   write `../textures/grass.png`, and `%2E%2E/` or a symbolic link reach the same. A scene read with
   `ReadScene` came as bytes (over a network, inside a program) and nobody chose it on this disk, so
-  it may name no file at all, in any form: it is refused with `loaders.invalid-gltf`. The same
+  it may name no file at all, in any form: it is refused with `loaders.named-file-refused`, a code
+  of its own, so a program can tell it from a damaged file. The same
   goes for buffers, textures and sky images. Textures that name one image, even with different samplers,
   share one picture: the image is decoded once.
 * **Buffer views** lie inside their buffer; **accessors** lie inside their buffer view, and their

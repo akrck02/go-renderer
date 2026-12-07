@@ -12,10 +12,10 @@ import (
 // default for every light field it left zero; one that means its zeros (a cave with no ambient
 // light) says so with ExactLight.
 func ExampleEnvironment_EffectiveLight() {
-	sketched := scene.Environment{SunDirection: graphics.Vector{0, -1, 1, 0}}
+	sketched := scene.Environment{SunDirection: graphics.Vector{0, 0.3, 1, 0}}
 	fmt.Println("sketched ambient:", sketched.EffectiveLight().Ambient > 0)
 
-	cave := scene.Environment{SunDirection: graphics.Vector{0, -1, 1, 0}, ExactLight: true}
+	cave := scene.Environment{SunDirection: graphics.Vector{0, 0.3, 1, 0}, ExactLight: true}
 	fmt.Println("cave ambient:", cave.EffectiveLight().Ambient)
 	// Output:
 	// sketched ambient: true

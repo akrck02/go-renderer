@@ -46,10 +46,10 @@ func ExampleOrbit_Face() {
 }
 
 // LensHeading reads the heading of any lens, whichever controller placed it: here a camera
-// standing south of what it looks at, so it faces north.
+// standing west of what it looks at, so it faces east, a quarter turn from north.
 func ExampleLensHeading() {
-	lens := viewpoint.Lens{Position: graphics.Vector{0, 10, 20, 1}, Target: graphics.Vector{0, 0, 0, 1}}
+	lens := viewpoint.Lens{Position: graphics.Vector{-20, 10, 0, 1}, Target: graphics.Vector{0, 0, 0, 1}}
 	fmt.Printf("%v°\n", rounded(camera.LensHeading(lens)*180/math.Pi))
 	// Output:
-	// 0°
+	// 90°
 }

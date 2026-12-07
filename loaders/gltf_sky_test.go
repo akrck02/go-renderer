@@ -108,8 +108,8 @@ func TestASkyImageBesideAFileReadFromAReaderIsRefusedAsATexturesIs(test *testing
 	document := `{"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [],
 		"extras": {"environment": {"sky": {"nightImage": "night.png"}}}}]}`
 	world, err := ReadScene(bytes.NewReader(glbContainer([]byte(document), nil)))
-	if !errors.Is(err, InvalidGLTF) {
+	if !errors.Is(err, NamedFileRefused) {
 		read := world != nil && world.Environment.Sky != nil && world.Environment.Sky.NightImage != nil
-		test.Errorf("ReadScene gave %v (sky image read from the working folder: %v); want %s, as for a texture", err, read, InvalidGLTF.Name())
+		test.Errorf("ReadScene gave %v (sky image read from the working folder: %v); want %s, as for a texture", err, read, NamedFileRefused.Name())
 	}
 }

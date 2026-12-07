@@ -77,14 +77,18 @@ func ExampleReadScene() {
 }
 
 // ExampleReadScene_namedFile shows why bytes may name no file: nobody chose this document on this
-// disk, so a buffer it names beside itself (or anywhere, ../ included) is refused with a code a
-// program can check, instead of being read from wherever the program happens to run.
+// disk, so a buffer it names beside itself (or anywhere, ../ included) is refused, instead of
+// being read from wherever the program happens to run. The refusal has a code of its own, which a
+// broken document never gives, so a program can tell "open it with LoadScene" from "this file is
+// damaged".
 func ExampleReadScene_namedFile() {
 	naming := fmt.Sprintf(triangleDocument, `, "uri": "../corners.bin"`)
 	_, err := loaders.ReadScene(bytes.NewReader(glb(naming, nil)))
-	fmt.Println("refused:", errors.Is(err, loaders.InvalidGLTF))
+	fmt.Println(failure.CodeOf(err).Name())
+	fmt.Println("broken:", errors.Is(err, loaders.InvalidGLTF))
 	// Output:
-	// refused: true
+	// loaders.named-file-refused
+	// broken: false
 }
 
 // ExampleReadScene_namedFile says a buffer named beside the document is refused "with a code a
@@ -94,7 +98,6 @@ func ExampleReadScene_namedFile() {
 // the code that ReadScene refused a file for the trust rule, so neither can the example: the
 // refusal has a code a broken document does not give.
 func TestReadScenesRefusalOfANamedFileIsToldApartByItsCode(test *testing.T) {
-	test.Skip("hunter: ReadScene refuses a named file with InvalidGLTF, the code of every broken document, so its example proves no refusal (round 238)")
 	_, refused := loaders.ReadScene(bytes.NewReader(glb(fmt.Sprintf(triangleDocument, `, "uri": "../corners.bin"`), nil)))
 	_, broken := loaders.ReadScene(bytes.NewReader(glb(fmt.Sprintf(triangleDocument, ""), nil)))
 	if refused == nil || broken == nil {
