@@ -213,9 +213,15 @@ func (content *gltfContent) imageContent(definition gltfImageDefinition) ([]byte
 		encoded, err := content.bufferViewBytes(*definition.BufferView)
 		return encoded, "in buffer view " + strconv.Itoa(*definition.BufferView), err
 	}
-	encoded, err := content.uriContent(definition.URI, "a texture's picture")
-	if isDataURI(definition.URI) {
+	return content.uriPicture(definition.URI, "a texture's picture")
+}
+
+// uriPicture is the encoded bytes of a picture a URI names, and a name for it in errors: the URI,
+// or "in a data URI" for one that carries the picture itself, whose text can be megabytes.
+func (content *gltfContent) uriPicture(uri, what string) ([]byte, string, error) {
+	encoded, err := content.uriContent(uri, what)
+	if isDataURI(uri) {
 		return encoded, "in a data URI", err
 	}
-	return encoded, definition.URI, err
+	return encoded, uri, err
 }

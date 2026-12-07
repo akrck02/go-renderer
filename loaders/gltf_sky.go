@@ -163,12 +163,12 @@ func (file *gltfFile) cubeFromExtras(definition map[string]any) (*scene.SkyImage
 	return skyImage, nil
 }
 
-// readImage reads a sky image the scene names, as a texture's picture is read (uriContent): a data
-// URI, or a file in the glTF's folder, where even an absolute name is taken as relative to it. A
-// scene read from bytes has no folder, so a file it names is refused, never looked for in the
-// folder the program runs in.
-func (content *gltfContent) readImage(name string) (image.Image, error) {
-	encoded, err := content.uriContent(name, "a sky image")
+// readImage reads a sky image the scene names, as a texture's picture is read (uriPicture): a
+// data URI, or a file in the glTF's folder, where even an absolute name is taken as relative to
+// it. A scene read from bytes has no folder, so a file it names is refused, never looked for in
+// the folder the program runs in.
+func (content *gltfContent) readImage(uri string) (image.Image, error) {
+	encoded, name, err := content.uriPicture(uri, "a sky image")
 	if err != nil {
 		return nil, err
 	}

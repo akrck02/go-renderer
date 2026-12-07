@@ -2,6 +2,7 @@ package loaders
 
 import (
 	"bytes"
+	"encoding/base64"
 	"errors"
 	"image"
 	"image/color"
@@ -148,6 +149,27 @@ func TestAPictureThatNamesNoFileIsAnInvalidDocument(test *testing.T) {
 		}
 		if _, err := LoadScene(path); !errors.Is(err, InvalidGLTF) {
 			test.Errorf("LoadScene, %s: %v; want %s", name, err, InvalidGLTF.Name())
+		}
+	}
+}
+
+// A picture in a data URI is named "in a data URI" in errors, not quoted whole: its text can be
+// megabytes of base64. A sky image and a texture's picture are named alike.
+func TestAPictureInADataURIIsNotQuotedWholeInItsError(test *testing.T) {
+	uri := "data:image/png;base64," + base64.StdEncoding.EncodeToString(bytes.Repeat([]byte("not a picture "), 1000))
+	documents := map[string]string{
+		"a sky image": `{"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [],
+			"extras": {"environment": {"sky": {"nightImage": "` + uri + `"}}}}]}`,
+		"a texture's picture": `{"asset": {"version": "2.0"}, "scene": 0,
+			"scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
+			"meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
+			"materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
+			"textures": [{"source": 0}], "images": [{"uri": "` + uri + `"}]}`,
+	}
+	for name, document := range documents {
+		_, err := ReadScene(bytes.NewReader(glbContainer([]byte(document), nil)))
+		if !errors.Is(err, ImageNotDecoded) || len(err.Error()) > len(uri)/10 {
+			test.Errorf("%s: %.120s…; want %s, naming the picture in a few words", name, err, ImageNotDecoded.Name())
 		}
 	}
 }
