@@ -3,6 +3,7 @@ package main
 import (
 	"go/build"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -75,5 +76,32 @@ func TestEveryTestFileRunsInOneOfTheCIsTestRuns(test *testing.T) {
 	})
 	if err != nil {
 		test.Fatal(err)
+	}
+}
+
+// runsSomewhere matches a test file's build constraint against testRuns, but the CI's tagged runs
+// test only the overlay, and only the tests their -run filter names ("Small", "OwnFontsBuild" or
+// "OwnIconsBuild"), and its WebAssembly run tests only the packages it lists. A smallfonts test
+// in the overlay whose name lacks "Small", or a browser-only test in loaders, which the
+// WebAssembly run leaves out, is built by none of the runs that test it, yet the guard counts it
+// as run.
+func TestATestTheCIsFiltersLeaveOutIsNotCountedAsRun(test *testing.T) {
+	test.Skip("hunter: runsSomewhere reads build constraints only, not the tagged runs' -run filters or the WebAssembly run's packages (round 236)")
+	files := map[string]string{
+		"opengl/overlay/cut_fonts_test.go": "//go:build smallfonts\n\npackage overlay\n\nimport \"testing\"\n\nfunc TestTheCutFontsLackNothing(test *testing.T) {}\n",
+		"loaders/fetched_test.go":          "//go:build js && wasm\n\npackage loaders\n\nimport \"testing\"\n\nfunc TestAFetchedFileIsRead(test *testing.T) {}\n",
+	}
+	root := test.TempDir()
+	for name, source := range files {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			test.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
+			test.Fatal(err)
+		}
+		if runsSomewhere(test, path) {
+			test.Errorf("%s counts as run, though no run of the CI tests it", name)
+		}
 	}
 }
