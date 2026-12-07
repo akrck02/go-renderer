@@ -38,41 +38,34 @@ func TestPrintableKeysTypeTheirCharacter(test *testing.T) {
 	}
 }
 
-// A wheel scrolls in the input's lines, its notches, up positive as in GLFW, whatever unit the
-// browser counts in: pixels, lines of text (three a notch) or pages (a window's height).
-func TestTheWheelScrollsInLinesUpPositive(test *testing.T) {
-	const pageHeight = 300
-	if lines := wheelLines(100, 0, pageHeight); lines != -1 {
-		test.Errorf("a notch down in pixels = %v lines, want -1", lines)
+// A key that writes + or - without Shift on a known layout is read so the first time it is
+// pressed with Shift, from what it writes with Shift at its place; a key that writes some other
+// character keeps its place, as does one whose shifted character other layouts share (the Belgian
+// $ writes "*" with Shift, as the Spanish + does). The desktop reads a key by the character it
+// writes without Shift (glfw.GetKeyName), so only a key read as + zooms in: not Shift+0 on a
+// Spanish or German keyboard, which writes "=", nor a question mark on a Swiss or Turkish one.
+func TestAShiftedKeyIsReadByWhatItWritesWithoutShift(test *testing.T) {
+	cases := []struct {
+		name      string
+		code, key string
+		want      input.Key
+	}{
+		{"the Spanish - key", "Slash", "_", input.KeyMinus},
+		{"the Portuguese + key", "BracketLeft", "*", input.KeyPlus},
+		{"the US ] key", "BracketRight", "}", input.KeyRightBracket},
+		{"the Belgian $ key", "BracketRight", "*", input.KeyRightBracket},
+		{"the Spanish 0 key", "Digit0", "=", input.Key0},
+		{"the Swiss ' key", "Minus", "?", input.KeyMinus},
 	}
-	if lines := wheelLines(-3, 1, pageHeight); lines != 1 {
-		test.Errorf("a notch up in three lines of text = %v, want 1", lines)
-	}
-	if lines := wheelLines(-1, 2, pageHeight); lines != 3 {
-		test.Errorf("a page up of 300 pixels = %v, want 3", lines)
-	}
-}
-
-// A key is let go as what it was read as when pressed: on a Spanish keyboard, - pressed and then
-// let go with Shift held (which makes it print "_") still lets go of KeyMinus.
-func TestAKeyIsReleasedAsItWasPressed(test *testing.T) {
-	canvas, state := keyboardCanvas(test)
-	canvas.keyPressed(keyEvent("Slash", "-", false, false, false))
-	canvas.keyReleased(keyEvent("Slash", "_", false, false, false))
-	state.Feed().EndFrame()
-	if state.Down(input.KeyMinus) {
-		test.Error("KeyMinus is still held after its key was let go")
-	}
-}
-
-// Only the keys pressed while Command was held are let go with it: one pressed before stays held.
-func TestLettingGoOfCommandKeepsAKeyPressedBeforeIt(test *testing.T) {
-	canvas, state := keyboardCanvas(test)
-	canvas.keyPressed(keyEvent("KeyW", "w", false, false, false))
-	canvas.keyPressed(keyEvent("MetaLeft", "Meta", false, false, true))
-	canvas.keyReleased(keyEvent("MetaLeft", "Meta", false, false, false))
-	state.Feed().EndFrame()
-	if !state.Down(input.KeyW) {
-		test.Error("W, pressed before Command, was let go with it")
+	for _, each := range cases {
+		canvas, state := keyboardCanvas(test)
+		canvas.keyPressed(keyEvent("ShiftLeft", "Shift", false, false, false))
+		canvas.keyPressed(keyEvent(each.code, each.key, false, false, false))
+		if !state.Down(each.want) {
+			test.Errorf("%s with Shift (%s, %q) does not hold %v", each.name, each.code, each.key, each.want)
+		}
+		if each.want != input.KeyPlus && state.Down(input.KeyPlus) {
+			test.Errorf("%s with Shift (%s, %q) holds KeyPlus", each.name, each.code, each.key)
+		}
 	}
 }

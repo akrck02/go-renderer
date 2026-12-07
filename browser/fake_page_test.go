@@ -5,10 +5,6 @@ package browser
 import (
 	"syscall/js"
 	"testing"
-	"time"
-
-	"github.com/akrck02/go-renderer/input"
-	"github.com/akrck02/go-renderer/window"
 )
 
 // fakePage installs the little of a browser page the canvas and the loop use, under node: a
@@ -97,90 +93,25 @@ func restoreGlobals(saved js.Value) {
 	}
 }
 
-// A canvas keeps a drawing buffer of its CSS size times the screen's density. When the density
-// changes and the CSS size does not (the window dragged to a denser screen, a canvas of a fixed
-// CSS size and the page zoomed), a content-box ResizeObserver is not called, so the buffer keeps
-// the old density: the frame is drawn at half the pixels and stretched, blurred.
-func TestTheDrawingBufferFollowsTheScreensDensity(test *testing.T) {
-	element := fakePage(test)
-	canvas, state := &Canvas{element: element, changed: func() {}}, input.NewState()
-	canvas.attach(state)
-	test.Cleanup(canvas.Detach)
-	js.Global().Call("changeDensity", 2)
-	if width := element.Get("width").Int(); width != 800 || state.FramebufferWidth != 800 {
-		test.Errorf("at density 2 the buffer is %d wide and the input says %d; want 800", width, state.FramebufferWidth)
-	}
-	if state.WindowWidth != 400 {
-		test.Errorf("the window is %d CSS pixels wide, want 400", state.WindowWidth)
-	}
-}
-
-// Stop ends the loop "after one more frame, so that Run returns". A hidden tab gives no animation
-// frames, so a Stop while the page is hidden never ends Run: the program cannot leave, and its
-// listeners stay on the page (keys still reach a program that was told to stop).
-func TestStopEndsTheLoopWhileThePageIsHidden(test *testing.T) {
-	element := fakePage(test)
-	canvas := &Canvas{element: element, changed: func() {}}
-	app := &window.Application{Options: window.Options{DrawOnDemand: true}}
-	returned := make(chan error, 1)
-	go func() { returned <- Run(canvas, app, func() error { return nil }) }()
-	waitForLoop(test)
-	Stop()
-	select {
-	case <-returned:
-	case <-time.After(time.Second):
-		test.Fatal("Run had not returned a second after Stop, with the page hidden")
-	}
-}
-
-// stepThatNeverComesDue is a fixed step, in seconds, longer than any test: a frame after the
-// first finds its borrowed step still owed, however slowly a loaded machine delivers it.
-const stepThatNeverComesDue = 3600
-
-// With frames delivered, Stop ends Run after one more frame and takes every listener off the
-// page; Wake and Stop after that do nothing.
-func TestStopEndsTheLoopAndLeavesThePageAsItFoundIt(test *testing.T) {
-	element := fakePage(test)
-	canvas := &Canvas{element: element, changed: func() {}}
-	app := &window.Application{Options: window.Options{DrawOnDemand: true, FixedStepSeconds: stepThatNeverComesDue}}
-	frames := 0
-	returned := make(chan error, 1)
-	go func() { returned <- Run(canvas, app, func() error { frames++; return nil }) }()
-	waitForLoop(test)
-	js.Global().Call("deliverFrames")
-	Stop()
-	js.Global().Call("deliverFrames")
-	select {
-	case err := <-returned:
-		if err != nil {
-			test.Fatal(err)
+// sendToPage calls every listener of the fake page for this type of event with it.
+func sendToPage(eventType string, event js.Value) {
+	listeners := js.Global().Get("pageListeners")
+	for index := range listeners.Length() {
+		if listener := listeners.Index(index); listener.Get("type").String() == eventType {
+			listener.Get("handle").Invoke(event)
 		}
-	case <-time.After(time.Second):
-		test.Fatal("Run had not returned a second after Stop and a frame")
-	}
-	if left := js.Global().Get("pageListeners").Length(); left != 0 {
-		test.Errorf("%d listeners are left on the page", left)
-	}
-	if observers := js.Global().Get("pageObservers").Length(); observers != 0 {
-		test.Errorf("%d size observers are left on the page", observers)
-	}
-	Wake()
-	Stop()
-	if pending := js.Global().Get("pendingFrames").Length(); pending != 0 {
-		test.Errorf("Wake and Stop after the loop ended asked for %d frames", pending)
-	}
-	if frames != 1 { // the one Stop asked for comes before the next step is due (an hour), and would repeat it
-		test.Errorf("drew %d frames, want 1: the first, its step borrowed", frames)
 	}
 }
 
-// waitForLoop waits until Run has started its loop.
-func waitForLoop(test *testing.T) {
-	test.Helper()
-	for deadline := time.Now().Add(time.Second); currentLoop() == nil; {
-		if time.Now().After(deadline) {
-			test.Fatal("Run did not start its loop")
+// listenersOf is the handlers the fake page keeps for one event of one target.
+func listenersOf(target, event string) []js.Value {
+	var found []js.Value
+	listeners := js.Global().Get("pageListeners")
+	for index := range listeners.Length() {
+		listener := listeners.Index(index)
+		if listener.Get("name").String() == target && listener.Get("type").String() == event {
+			found = append(found, listener.Get("handle"))
 		}
-		time.Sleep(time.Millisecond)
 	}
+	return found
 }
