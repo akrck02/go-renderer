@@ -24,6 +24,10 @@ jobs:
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - name: Vet
         run: go vet ./...
+      - name: Generated tables match their generators
+        # Unicode's compositions are written by a generator that reads unicode.org; the table in
+        # the tree must be what it writes
+        run: go generate ./internal/grapheme && git diff --exit-code -- internal/grapheme/compositions.go
       - name: Test, drawing and taking the screen on a virtual display
         env:
           GO_RENDERER_SCREEN_TESTS: "1"

@@ -1,7 +1,7 @@
 //go:build ignore
 
 // generate_compositions writes compositions.go: every letter Unicode composes from another
-// character and one combining mark, taken from Unicode's own data, so no letter is left out by
+// character and one mark, taken from Unicode's own data, so no letter is left out by
 // hand. Go's standard library has no NFC composition, and the project adds no dependencies, so
 // the table is made once here. Run it with go generate ./internal/grapheme, which downloads the
 // Unicode Character Database files of unicodeVersion from unicode.org.
@@ -115,8 +115,8 @@ func codeRange(text string) (first, last rune, err error) {
 type composition struct{ base, accent, composed rune }
 
 // canonicalPairs are the characters whose canonical decomposition (UnicodeData.txt, field 5,
-// with no <tag>) is a base and a combining mark (Mn, as grapheme.IsMark tells), less the
-// excluded ones.
+// with no <tag>) is a base and a mark (Mn, as grapheme.IsMark tells, or a spacing mark, Mc, the
+// second half of a two-part vowel sign), less the excluded ones.
 func canonicalPairs(excluded map[rune]bool) ([]composition, error) {
 	lines, err := databaseLines("UnicodeData.txt")
 	if err != nil {
@@ -135,7 +135,7 @@ func canonicalPairs(excluded map[rune]bool) ([]composition, error) {
 		if errComposed != nil || errBase != nil || errAccent != nil {
 			return nil, fmt.Errorf("UnicodeData.txt: %q", line)
 		}
-		if unicode.Is(unicode.Mn, rune(accent)) && !excluded[rune(composed)] {
+		if unicode.In(rune(accent), unicode.Mn, unicode.Mc) && !excluded[rune(composed)] {
 			pairs = append(pairs, composition{rune(base), rune(accent), rune(composed)})
 		}
 	}

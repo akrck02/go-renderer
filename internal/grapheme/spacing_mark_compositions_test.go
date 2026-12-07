@@ -11,7 +11,6 @@ import "testing"
 // ে and া, Tamil's ொ is ெ and ா, Malayalam's ൊ is െ and ാ (UnicodeData.txt's canonical
 // decompositions, none of them excluded from composition).
 func TestASpacingVowelSignComposesAsNFCWritesIt(test *testing.T) {
-	test.Skip("hunter: the composition table leaves out the 36 pairs whose second half is a spacing mark, as Bengali's ো (round 226)")
 	cases := []struct{ first, second, composed rune }{
 		{0x09C7, 0x09BE, 0x09CB}, // Bengali e + aa = o
 		{0x0B47, 0x0B3E, 0x0B4B}, // Oriya e + aa = o
