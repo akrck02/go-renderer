@@ -94,6 +94,21 @@ baseline table; the rows are in the results.
 * **Background loading** was not needed: the scene loads in about 60 ms and uploads in about
    80 ms. It becomes worth it for scenes several times larger.
 
+## Small devices: nothing allocated per frame
+
+A phone, a browser tab and the 3DS have little memory, and Go's collector runs when allocations
+add up: a frame that allocates a little makes a pause every few seconds, which shows as a stutter.
+So what runs every frame or every key allocates nothing once its buffers have grown: the frame
+loop's clock, the input state, the 3DS's baking and layouts, Android's and the browser's frames
+and keys, and a headset's frame. A test beside each measures it with `testing.AllocsPerRun`, so a
+regression fails.
+
+Two allocations were hard to see because Go made them, not the code. Handing C the address of a
+Go variable moves the variable to the heap at every call (`go build -gcflags=-m` shows it), so
+Android passes small values by value and the headset's calls are marked `#cgo noescape`. And
+in a browser, every string read from a JavaScript event costs a couple of allocations in
+`syscall/js` itself: those are measured and bounded, not removed.
+
 ## Out of scope for now
 
 * GPU-driven culling with compute shaders: macOS stops at OpenGL 4.1, which has no compute
@@ -131,7 +146,6 @@ without timers (the steadiest), with the processor time of that round.
 | Phase 2 | Overview | 1.35 ms | 4.73 ms (~210 fps) |
 | Phase 2 | Close | 0.87 ms | 3.13 ms (~320 fps) |
 | Phase 2 | Walking | 0.65 ms | 2.46 ms (~400 fps) |
-
 | Phase 3 | Overview | — | 4.81 ms (same as phase 2) |
 | Phase 3 | Walking | — | 2.47 ms (same as phase 2) |
 

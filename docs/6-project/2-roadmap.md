@@ -26,16 +26,25 @@ carries a code.
 The plan is [proposal 1, towards version 1.0](../proposals/1-towards-version-1.md), approved by
 the author. Its aim is trust, not new features: a 1.0 that promises every package stays stable.
 
-- **Done:** the CI (format, vet, tests, the browser's packages); the `failure` package and codes
-  for every error; the baseline benchmarks; the [audit](../proposals/1-audit.md) of every package
-  and its phases A to D, which await the author's review.
+- **Done:** the CI (format, vet and tests on the desktop, as WebAssembly and on a 32-bit
+  processor; vet for Android; the 3DS programs built and their shaders checked against their
+  sources); the `failure` package and codes for every error; the baseline benchmarks; the
+  [audit](../proposals/1-audit.md) of every package and its phases A to D, which await the
+  author's review.
+- **Done, and checked by tests:** the structure. Packages import down the floors, none holds
+  more than 25 files nor a file more than 400 lines, and what runs every frame allocates nothing.
+  The rules and the test that checks each are in [contributing](../8-contributing.md).
 - **Open:**
   - frames of the sample island drawn under Mesa in CI and compared with reference pictures (the
     tests that draw already run in CI, under Xvfb with Mesa's software driver);
   - Metal on a real Mac before each release. Its renderers already use shared storage; only
     reading a frame back on an Intel Mac still uses the deprecated managed storage;
   - the page that says what 1.0 promises, and the README's status;
-  - the author's review of every AI-written part, and the AI disclosure updated after it.
+  - the author's review of every AI-written part, and the AI disclosure updated after it;
+  - three rules still waiting on the author, their tests skipped: whole-word names (`android`'s
+    `GL`, `Config` and `ID`), problems a frame reports with a code a program can check (the
+    painter's `Report` takes text), and a name a program can write for every type Metal hands
+    out.
 
 ## Known gaps
 

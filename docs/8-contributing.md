@@ -49,11 +49,13 @@ that breaks one fails before anyone reads it:
 | A function, a test's included, fits in about 40 lines | `function_length_test.go`, `test_function_length_test.go` |
 | A package comment's map of its files names each file, by its whole name, and no other | `file_maps_test.go` |
 | Every public name has a comment, and it starts with the name | `doc_comments_name_test.go` |
-| A `package.Name` a guide writes in backticks is declared by that package | `docs_package_names_test.go` |
+| A `package.Name` a guide writes, in backticks or in a block of Go, is declared by that package | `docs_package_names_test.go` |
 | A name a comment gives is declared | `comment_names_declared_test.go` |
 | An error carries a code | `error_codes_test.go` |
 | A test checks an error's code with `errors.Is`, as a program would, not with `==` | `error_codes_compared_test.go` |
-| Names are whole words; no file passes 400 lines, no package 25 files; an exported name of an `internal/` package is used by another package | `structure_rules_test.go` (skipped until the whole module passes) |
+| No file passes 400 lines, no package 25 files; an exported name of an `internal/` package is used by another package | `structure_rules_test.go` |
+| Names are whole words | `structure_rules_test.go` (skipped until the whole module passes: `android`'s `GL`, `Config` and `ID` wait on the author) |
+| What runs every frame or every key allocates nothing (frame loops, input, the 3DS, Android, browser and headset frames) | `AllocsPerRun` tests beside each path |
 
 ## Building and testing
 
