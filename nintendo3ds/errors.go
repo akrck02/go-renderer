@@ -19,18 +19,8 @@ var (
 var TextureLosesTransparency = failure.Define("nintendo3ds.texture-loses-transparency",
 	"the texture has see-through pixels and its format keeps no opacity")
 
-// Codes of what the flat renderer gives up to fit the 3DS, reported once each through the
-// painter's Report.
-var (
-	// PicturesTooLarge is the overlay's pictures grown past the largest texture: pictures added
-	// after that are not drawn.
-	PicturesTooLarge = failure.Define("nintendo3ds.pictures-too-large",
-		"the overlay's pictures outgrew the largest texture, and new ones are not drawn")
-	// AtlasTooLarge is the overlay's atlas grown past the largest texture: glyphs and icons added
-	// after that are not drawn.
-	AtlasTooLarge = failure.Define("nintendo3ds.atlas-too-large",
-		"the overlay's atlas outgrew the largest texture, and new glyphs and icons are not drawn")
-	// LightsUnlit is no room for the 2D lights' textures: lists are drawn without their lights.
-	LightsUnlit = failure.Define("nintendo3ds.lights-unlit",
-		"there is no room for the 2D lights' textures, so lists are drawn unlit")
-)
+// LightsUnlit is no room in the GPU's memory for the 2D lights' textures, reported once through
+// the painter's Report: lists are drawn without their lights from then on, as the textures are
+// not tried for again.
+var LightsUnlit = failure.Define("nintendo3ds.lights-unlit",
+	"there is no room for the 2D lights' textures, so lists are drawn unlit")

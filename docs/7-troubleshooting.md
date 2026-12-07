@@ -367,12 +367,13 @@ and devkitPro's libctru and citro3d. See [on the Nintendo 3DS](4-guides/8-3ds.md
   length is not a multiple of the values per vertex.
 - **`nintendo3ds.invalid-shader`:** `LoadShader` was given an empty `.shbin`, or one citro3d cannot
   read. Build it again with devkitPro's `picasso`, and check that the file is embedded whole.
-- **`nintendo3ds.pictures-too-large` and `nintendo3ds.atlas-too-large`:** reported once, through
-  the painter, when the 2D overlay's pictures or its atlas of glyphs and icons grow past the
-  largest texture (1024 pixels a side): what is added after that is not drawn. Fewer or smaller
-  pictures, or fewer sizes of text.
 - **`nintendo3ds.lights-unlit`:** reported once when there is no room in the GPU's memory for the
-  2D lights' textures; lists are drawn without their lights.
+  2D lights' textures. Lists are drawn without their lights from then on: the
+  textures are not tried for again, because each try allocates and a frame should not. Make room
+  before the first list with lights is drawn: fewer or smaller textures and meshes, or draw a
+  list with lights early, before the scene fills the memory. On the 3DS the overlay's images
+  stay within the largest texture (1024 pixels a side); more than fits is
+  `overlay.atlas-full`, above.
 - **`nintendo3ds.screen-not-opened`:** citro3d could not prepare the screen. Try the program in
   the Azahar emulator, and open an issue with what it prints.
 

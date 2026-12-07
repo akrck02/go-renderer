@@ -122,12 +122,10 @@ type FlatRenderer struct {
 	textureSize  int
 	atlasVersion int
 	tiled        []byte
-	tooLarge     bool // the atlas outgrew the largest texture: told once
 
-	pictures         *C.C3D_Tex
-	picturesSize     int
-	tiledPictures    []byte
-	picturesTooLarge bool // told once
+	pictures      *C.C3D_Tex
+	picturesSize  int
+	tiledPictures []byte
 
 	lights lightPass // made the first time a list has lights
 

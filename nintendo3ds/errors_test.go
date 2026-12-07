@@ -13,8 +13,6 @@ func TestEachCodeHasItsOwnName(test *testing.T) {
 		InvalidVertices:          "nintendo3ds.invalid-vertices",
 		OutOfLinearMemory:        "nintendo3ds.out-of-linear-memory",
 		TextureLosesTransparency: "nintendo3ds.texture-loses-transparency",
-		PicturesTooLarge:         "nintendo3ds.pictures-too-large",
-		AtlasTooLarge:            "nintendo3ds.atlas-too-large",
 		LightsUnlit:              "nintendo3ds.lights-unlit",
 	}
 	for code, want := range codes {

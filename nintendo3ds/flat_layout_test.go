@@ -2,6 +2,7 @@ package nintendo3ds
 
 import (
 	"image"
+	"strings"
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
@@ -42,6 +43,26 @@ func TestTheFlatPainterKeepsItsImagesWithinTheLargestTexture(test *testing.T) {
 	paintList(painter, list)
 	if atlas, pictures := painter.Atlas().Size(), painter.Pictures().Size(); atlas > largestTexture || pictures > largestTexture {
 		test.Errorf("the atlas is %d and the pictures %d pixels a side, past the largest texture, %d", atlas, pictures, largestTexture)
+	}
+}
+
+// Pictures that would outgrow the 3DS's largest texture are told to the program once, with the
+// overlay's own code: the painter is capped at that size (newFlatPainter), so the flat renderer
+// never sees a larger atlas and has no report of its own to make.
+func TestPicturesPastTheLargestTextureAreToldAsTheOverlayFull(test *testing.T) {
+	const pictureSide = 900
+	painter := newTestFlatPainter(test)
+	var warnings []string
+	painter.Warn = func(message string) { warnings = append(warnings, message) }
+	list := &draw2d.List{}
+	for index := range 3 {
+		picture := draw2d.NewImage(image.NewNRGBA(image.Rect(0, 0, pictureSide, pictureSide)))
+		list.Image(picture, draw2d.Rectangle{X: float32(index * 10), Width: 100, Height: 100}, 0, draw2d.Color{1, 1, 1, 1})
+	}
+	paintList(painter, list)
+	paintList(painter, list)
+	if len(warnings) != 1 || !strings.HasPrefix(warnings[0], "overlay.atlas-full") {
+		test.Errorf("pictures past the largest texture were told as %q, want overlay.atlas-full once", warnings)
 	}
 }
 

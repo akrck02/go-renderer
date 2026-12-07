@@ -149,7 +149,8 @@ import (
 // lightPass draws the 2D lights (see overlay.Lighting) on the PICA200: the lights are added into
 // a picture of light, a texture the GPU draws into, which then multiplies the screen. Its
 // textures are made the first time a list has lights; failed says they could not be, which is
-// told once.
+// told once. They are not tried for again: a try allocates, and a frame should not, so a program
+// that wants its lights makes room before its first list with lights.
 type lightPass struct {
 	texture *C.C3D_Tex
 	target  *C.C3D_RenderTarget

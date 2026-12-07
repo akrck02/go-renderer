@@ -48,15 +48,11 @@ static C3D_Tex* newPicturesTexture(int size) {
 */
 import "C"
 
-import (
-	"strconv"
-	"unsafe"
-
-	"github.com/akrck02/go-renderer/failure"
-)
+import "unsafe"
 
 // uploadPictures sends the pictures' colours to the GPU when pictures were added or changed,
-// tiled. Pictures larger than the chip's largest texture are not drawn.
+// tiled. The painter keeps the pictures within the chip's largest texture (newFlatPainter), and
+// tells the program itself (overlay.atlas-full) of a picture that finds no room.
 func (renderer *FlatRenderer) uploadPictures() {
 	pictures := renderer.painter.Pictures()
 	size := pictures.Size()
@@ -65,14 +61,6 @@ func (renderer *FlatRenderer) uploadPictures() {
 	}
 	whole, areas := pictures.Pending()
 	if !whole && len(areas) == 0 && size == renderer.picturesSize {
-		return
-	}
-	if size > largestTexture {
-		if !renderer.picturesTooLarge {
-			renderer.painter.Report(failure.Wrap(PicturesTooLarge, strconv.Itoa(size)+" pixels a side", nil).Error())
-			renderer.picturesTooLarge = true
-		}
-		pictures.Uploaded()
 		return
 	}
 	if renderer.pictures == nil || renderer.picturesSize != size {
@@ -100,13 +88,6 @@ func (renderer *FlatRenderer) uploadAtlas() bool {
 		return renderer.texture != nil
 	}
 	size := atlas.Size()
-	if size > largestTexture {
-		if !renderer.tooLarge {
-			renderer.painter.Report(failure.Wrap(AtlasTooLarge, strconv.Itoa(size)+" pixels a side", nil).Error())
-			renderer.tooLarge = true
-		}
-		return renderer.texture != nil // draw with what the texture still has
-	}
 	if renderer.texture == nil || renderer.textureSize != size {
 		if renderer.texture != nil {
 			C.freeTexture(renderer.texture)
