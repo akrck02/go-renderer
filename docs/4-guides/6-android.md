@@ -4,7 +4,7 @@
 Go UI's interfaces, and the 3D scene under them, draw on an Android 16 emulator and on a Pixel 6
 Pro. There is no golang.org/x/mobile: the program is a shared library that Android's own
 `NativeActivity` loads, and the only Java is five small classes for what Android offers only to
-Java (package `android/java`). Go UI's `docs/android.md` has the screenshots, the build and what
+Java (package `android/java`). Go UI's `docs/7-platforms/2-android.md` has the screenshots, the build and what
 was tested.
 
 ## How it fits together

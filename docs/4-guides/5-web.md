@@ -1,7 +1,7 @@
 # 🌐 In a web browser
 
 **Status:** a first step. The sample island and its labels draw in a browser
-through WebGL2, and Go UI interfaces run there too (see Go UI's `docs/web.md`). The desktop is
+through WebGL2, and Go UI interfaces run there too (see Go UI's `docs/7-platforms/1-web.md`). The desktop is
 unchanged. What is still missing is listed at the end.
 
 <p align="center">

@@ -26,7 +26,6 @@ var numberedChapter = regexp.MustCompile(`^docs/([0-9]+-[^/]+/)*[0-9]+-[^/]+\.md
 // Every page of another repository's docs the guides name is in the numbered-chapter layout those
 // repositories keep: a path from before it names a page that is no longer there.
 func TestEveryPageOfAnotherRepositoryTheDocsNameIsAChapter(test *testing.T) {
-	test.Skip("hunter: the guides name two Go UI pages by paths gone since Go UI numbered its chapters (round 227)")
 	err := filepath.WalkDir("docs", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".md") || strings.Contains(path, "proposals") {
 			return err
