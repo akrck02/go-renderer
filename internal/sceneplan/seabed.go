@@ -39,7 +39,7 @@ func (seabed *seabedPlanner) planFor(world *scene.Scene, commands []Command, box
 		return SeabedPlan{}
 	}
 	casters := seabed.casters(commands)
-	bounds, changed := seabed.fitted.refit(casters, func(command Command) box { return casterBounds(command, boxes) })
+	bounds, changed := seabed.fitted.refit(casters, (*casterMeasure)(boxes))
 	if !changed {
 		return SeabedPlan{Available: seabed.plan.Available, Region: seabed.plan.Region}
 	}
@@ -84,6 +84,13 @@ func (seabed *seabedPlanner) casters(commands []Command) []Command {
 		return ground
 	}
 	return opaque
+}
+
+// casterMeasure measures a seabed caster's box with the planner's mesh boxes (casterBounds).
+type casterMeasure meshBoxes
+
+func (boxes *casterMeasure) measure(command Command) box {
+	return casterBounds(command, (*meshBoxes)(boxes))
 }
 
 // casterBounds returns the world box of one command's mesh: of every instance, when it has them.

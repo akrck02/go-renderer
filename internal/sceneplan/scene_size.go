@@ -15,7 +15,7 @@ type sceneMeasure struct {
 // refresh measures again the walked nodes' commands that changed, and tells whether the bounds
 // may have changed.
 func (measure *sceneMeasure) refresh(walked []Command) bool {
-	bounds, changed := measure.nodes.refit(walked, nodeBounds)
+	bounds, changed := measure.nodes.refit(walked, nodeMeasure{})
 	if !changed && measure.measured {
 		return false
 	}
@@ -25,6 +25,11 @@ func (measure *sceneMeasure) refresh(walked []Command) bool {
 	measure.minimum, measure.maximum, measure.measured = bounds.minimum, bounds.maximum, true
 	return true
 }
+
+// nodeMeasure measures a node's share of the scene's bounds (nodeBounds).
+type nodeMeasure struct{}
+
+func (nodeMeasure) measure(command Command) box { return nodeBounds(command) }
 
 // nodeBounds is a node's share of the scene's bounds, as Scene.Bounds counts it: its instances by
 // their origins, or else its mesh's vertices, where the node's world matrix puts them, leaving out

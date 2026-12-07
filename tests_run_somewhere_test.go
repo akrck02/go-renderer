@@ -18,11 +18,16 @@ import (
 // for, its build tags, its -run filter (nil when it runs every test) and the package patterns
 // it tests.
 type testRun struct {
+	job                  string // the workflow's job it is a step of
 	system, architecture string
 	tags                 []string
 	filter               *regexp.Regexp
 	packages             []string
 }
+
+// toolTests are test files that skip without a tool only one job of the CI installs, with that
+// job: run in any other, they pass without testing anything.
+var toolTests = map[string]string{"tinygo_garbage_test.go": "nintendo3ds"}
 
 // manualTests are test files run by hand on purpose, with what they need.
 var manualTests = map[string]string{
@@ -38,9 +43,12 @@ func workflowTestRuns(test *testing.T) []testRun {
 		test.Fatal(err)
 	}
 	var runs []testRun
-	system, architecture, loopTags := "linux", "amd64", []string(nil)
+	job, system, architecture, loopTags := "", "linux", "amd64", []string(nil)
 	for line := range strings.Lines(string(workflow)) {
 		trimmed := strings.TrimSpace(line)
+		if found := workflowJob.FindStringSubmatch(strings.TrimRight(line, "\n")); found != nil {
+			job = found[1]
+		}
 		switch {
 		case strings.HasPrefix(trimmed, "- "):
 			system, architecture, loopTags = "linux", "amd64", nil // a new step
@@ -53,10 +61,25 @@ func workflowTestRuns(test *testing.T) []testRun {
 			loopTags = loopTagSets.FindAllString(list, -1)
 		}
 		if strings.Contains(line, "go test ") {
-			runs = append(runs, testRunsOf(line, system, architecture, loopTags)...)
+			runs = append(runs, testRunsOf(line, job, system, architecture, loopTags)...)
 		}
 	}
 	return runs
+}
+
+// packageArgument is a package pattern of a go test command: ./gles, ./scene/..., or the
+// module's root folder alone (.).
+var packageArgument = regexp.MustCompile(`^\.(/[\w/.]*)?$`)
+
+// packagesOf are the package patterns a go test command tests.
+func packagesOf(command string) []string {
+	var patterns []string
+	for _, word := range strings.Fields(command) {
+		if packageArgument.MatchString(word) {
+			patterns = append(patterns, word)
+		}
+	}
+	return patterns
 }
 
 // loopTagSets are the words, or quoted groups of words, of a shell for loop's list.
@@ -72,12 +95,12 @@ var (
 )
 
 // testRunsOf is the test run, or the runs of a tag loop, that one workflow line holds.
-func testRunsOf(line, system, architecture string, loopTags []string) []testRun {
+func testRunsOf(line, job, system, architecture string, loopTags []string) []testRun {
 	command := goTestCommand.FindStringSubmatch(line)[1]
 	command, _, _ = strings.Cut(command, " || ")
 	command, _, _ = strings.Cut(command, " && ")
-	run := testRun{system: system, architecture: architecture,
-		packages: regexp.MustCompile(`\./[\w/.]*`).FindAllString(command, -1)}
+	run := testRun{job: job, system: system, architecture: architecture,
+		packages: packagesOf(command)}
 	if found := runFlag.FindStringSubmatch(command); found != nil {
 		run.filter = regexp.MustCompile(strings.Trim(found[1], `'"`))
 	}
@@ -154,6 +177,16 @@ func testNamesIn(test *testing.T, path string) []string {
 	return names
 }
 
+// runsThatCanRun are the runs a test file proves something in: for a file of toolTests, only those
+// of the job that installs its tool.
+func runsThatCanRun(runs []testRun, path string) []testRun {
+	job, needsATool := toolTests[path]
+	if !needsATool {
+		return runs
+	}
+	return slices.DeleteFunc(slices.Clone(runs), func(run testRun) bool { return run.job != job })
+}
+
 // A test proves a promise only when it runs. A test that none of the CI's test runs builds, lists
 // or lets through its -run filter is compiled at most (Android's job vets), never run: android/errors_test.go,
 // which checks that each of android's codes has its own name, was such a file until its codes
@@ -175,7 +208,7 @@ func TestEveryTestFileRunsInOneOfTheCIsTestRuns(test *testing.T) {
 		if _, manual := manualTests[filepath.ToSlash(path)]; manual {
 			return nil
 		}
-		if !runsSomewhere(test, runs, ".", filepath.ToSlash(path)) {
+		if !runsSomewhere(test, runsThatCanRun(runs, filepath.ToSlash(path)), ".", filepath.ToSlash(path)) {
 			test.Errorf("%s has a test none of the CI's test runs runs", path)
 		}
 		return nil
@@ -206,6 +239,21 @@ func TestATestTheCIsFiltersLeaveOutIsNotCountedAsRun(test *testing.T) {
 		}
 		if runsSomewhere(test, runs, root, name) {
 			test.Errorf("%s counts as run, though no run of the CI tests it", name)
+		}
+	}
+}
+
+// A test that skips without a tool counts as run only in the job that installs the tool: the main
+// job's go test ./... runs the TinyGo garbage test too, where it skips and proves nothing.
+func TestATestThatNeedsAToolCountsOnlyInTheJobThatHasIt(test *testing.T) {
+	runs := workflowTestRuns(test)
+	for path, job := range toolTests {
+		elsewhere := slices.DeleteFunc(slices.Clone(runs), func(run testRun) bool { return run.job == job })
+		if !runsSomewhere(test, elsewhere, ".", path) {
+			continue
+		}
+		if runsSomewhere(test, runsThatCanRun(elsewhere, path), ".", path) {
+			test.Errorf("%s counts as run outside %s, which alone has its tool", path, job)
 		}
 	}
 }

@@ -68,11 +68,19 @@ type fittedCasters struct {
 	earlier []fittedCaster // while refit rebuilds fitted, the ones it held from the first change on
 }
 
+// boxMeasure measures a command's box for refit. It is an interface, not a function: a measure
+// that needs the planner's mesh boxes is the boxes themselves (casterMeasure), where a closure
+// capturing them would be made on the heap at every frame by TinyGo, whose escape analysis keeps
+// fewer closures on the stack than Go's.
+type boxMeasure interface {
+	measure(command Command) box
+}
+
 // refit keeps the commands' boxes, measuring again with measure those that changed or are new,
 // and tells whether any changed, with the box round them all then (empty when none did). A
 // command added or taken out ahead of others leaves theirs kept: they are looked for a few places
 // on (lookAhead).
-func (list *fittedCasters) refit(commands []Command, measure func(Command) box) (bounds box, changed bool) {
+func (list *fittedCasters) refit(commands []Command, measure boxMeasure) (bounds box, changed bool) {
 	fitted, kept := list.fitted, 0
 	for ; kept < len(commands) && kept < len(fitted) && fitted[kept].node == commands[kept].Node; kept++ {
 		if !fitted[kept].holds(commands[kept]) {
@@ -110,9 +118,9 @@ func (list *fittedCasters) forget() {
 }
 
 // measured is a command as the list keeps it, its box measured.
-func measured(command Command, measure func(Command) box) fittedCaster {
+func measured(command Command, measure boxMeasure) fittedCaster {
 	caster := fittedFor(command)
-	caster.bounds = measure(command)
+	caster.bounds = measure.measure(command)
 	return caster
 }
 

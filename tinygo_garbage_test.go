@@ -13,13 +13,12 @@ import (
 
 // The 3DS guide says the scene planner makes no garbage in a steady frame, and the 3DS is where
 // that matters: TinyGo's collector stops the program and does not move what it keeps. The
-// allocation tests run with Go's own compiler, whose escape analysis keeps on the stack a closure
-// that TinyGo puts on the heap: seabed.planFor hands refit a function that captures boxes, so
-// every frame of a scene with water (the sample island's) makes one object on the 3DS, and every
-// AllocsPerRun test counts none. TinyGo says where it allocates (-print-allocs): the planner's
-// seabed plan, run at every frame of a scene with water, is not one of those places.
+// allocation tests run with Go's own compiler, whose escape analysis keeps on the stack closures
+// TinyGo puts on the heap, so a closure that captures a variable (the planner's mesh boxes) would
+// make one object at every frame on the 3DS and none in AllocsPerRun. TinyGo says where it
+// allocates (-print-allocs): the seabed plan, run at every frame of a scene with water, is not
+// one of those places. It runs in the CI's nintendo3ds job, the one with TinyGo.
 func TestTheSeabedPlanOfASteadyFrameMakesNoGarbageUnderTinyGo(test *testing.T) {
-	test.Skip("hunter: planFor's closure captures boxes, which TinyGo puts on the heap at every frame of a scene with water (round 239)")
 	tinygo, err := exec.LookPath("tinygo")
 	if err != nil {
 		test.Skip("no tinygo to build the 3DS program with")
