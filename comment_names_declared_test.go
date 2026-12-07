@@ -31,7 +31,6 @@ var outsideNames = []string{"iOS", "pollOnce", "ppemY", "getDeadChar", "sAccentT
 // the Go holds (a shader, a JSON key), or in the C, Java and JavaScript beside it. A comment naming
 // what was renamed or taken away tells a reader to look for something that is not there.
 func TestEveryCodeNameACommentGivesIsDeclared(test *testing.T) {
-	test.Skip("hunter: comments still name colourWeight, conjunctLinkers, attributeNames and readMapped, which nothing declares (round 225)")
 	declared := namesDeclaredAnywhere(test)
 	files := token.NewFileSet()
 	for _, path := range moduleSources(test) {
