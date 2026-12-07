@@ -352,8 +352,11 @@ func (selection *instanceSelection) fill(store BatchStore, detail *instancedDeta
 	cells := &selection.levels[level]
 	cells.inBatch = append(cells.inBatch[:0], cells.visible...)
 	selection.staging = selection.staging[:0]
-	offsets := make(map[int]int, len(cells.visible))
-	cells.offsets = offsets
+	if cells.offsets == nil {
+		cells.offsets = make(map[int]int, len(cells.visible))
+	}
+	offsets := cells.offsets
+	clear(offsets) // kept from the last fill, so a camera that moves every frame makes no new map
 	for _, index := range cells.visible {
 		cell := detail.grid.cells[index]
 		offsets[index] = len(selection.staging) / FloatsPerInstance

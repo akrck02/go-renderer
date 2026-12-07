@@ -161,3 +161,22 @@ func TestAPointerFindsAFlatGroundAtTheScenesLowestHeight(test *testing.T) {
 		}
 	}
 }
+
+// A frame turns the lens into matrices, and an editor follows the pointer onto the ground at every
+// frame (to show what is under it): neither allocates.
+func TestALensesMatricesAndARayToTheGroundAllocateNothing(test *testing.T) {
+	lens := Lens{Position: graphics.Vector{0, 10, 20, 1}, Target: graphics.Vector{0, 0, 0, 1}, Up: graphics.Vector{0, 1, 0, 0}, Near: 0.5, Far: 500}
+	flat := func(x, z float32) (float32, bool) { return 0, true }
+	for name, use := range map[string]func(){
+		"the matrices": func() { _ = lens.ViewMatrix().Multiply(lens.ProjectionMatrix(1.5)) },
+		"a ray to the ground": func() {
+			if ray, found := RayThrough(lens, 800, 600, 400, 300); found {
+				ray.PointOnGround(flat, 1, 0, 10)
+			}
+		},
+	} {
+		if allocations := testing.AllocsPerRun(100, use); allocations != 0 {
+			test.Errorf("%s: %v allocations", name, allocations)
+		}
+	}
+}

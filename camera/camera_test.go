@@ -180,3 +180,39 @@ func TestTheArrowsTurnTheOrbitAndTheWalkerAtTheSameSpeed(test *testing.T) {
 		test.Fatalf("half a second of the right arrow turns the orbit %v and the walker %v; want 0.8 each", orbitTurn, walkTurn)
 	}
 }
+
+// heldInput is a step where a person does everything at once: a key held, both sticks pushed, a
+// drag and a scroll, so every controller has something to do.
+func heldInput() *input.State {
+	state := input.NewState()
+	state.WindowWidth, state.WindowHeight = 800, 600
+	feed := state.Feed()
+	feed.SetKey(input.KeyW, true)
+	feed.SetKey(input.KeyLeft, true)
+	feed.SetStick(0.5, 0.5)
+	feed.SetRightStick(0.3, 0)
+	feed.SetButton(input.MouseLeft, true)
+	feed.MoveCursor(10, 10)
+	feed.AddScroll(1)
+	return state
+}
+
+// Every controller moves the camera at every frame, so moving it allocates nothing: a frame that
+// makes garbage makes the collector pause the game now and then.
+func TestMovingACameraAllocatesNothing(test *testing.T) {
+	state, lens, head, rig := heldInput(), viewpoint.Lens{}, graphics.Pose{Orientation: graphics.Quaternion{W: 1}}, viewpoint.Rig{}
+	orbit, view := NewOrbit(graphics.Vector{0, 0, 0, 1}, 100), NewMap(graphics.Vector{0, 0, 0, 1}, 100)
+	walk, rigWalk := NewWalk(0, 0, 1.7, 3), &RigWalk{Ground: flatGround(0)}
+	walk.Ground = flatGround(0)
+	for name, move := range map[string]func(){
+		"the orbit":            func() { orbit.Update(state, 1.0/60, &lens) },
+		"the orbit's gesture":  func() { orbit.Gesture(input.Gesture{Spread: 1.01, Turn: 0.01, CenterX: 400, CenterY: 300}, 800, 600) },
+		"the walker":           func() { walk.Update(state, 1.0/60, &lens) },
+		"the map":              func() { view.Update(state, 1.0/60, &lens) },
+		"the headset's walker": func() { rigWalk.Update(state, 1.0/60, head, &rig) },
+	} {
+		if allocations := testing.AllocsPerRun(100, move); allocations != 0 {
+			test.Errorf("moving %s allocates %v times a frame", name, allocations)
+		}
+	}
+}

@@ -1,6 +1,7 @@
 package sceneplan
 
 import (
+	"math"
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -217,5 +218,50 @@ func TestAStoreThatCannotForgetKeepsTheBatchOfALevelTakenAway(test *testing.T) {
 	if store.made != 2 {
 		test.Errorf("taking the simpler level away and back %d times made %d batches in a store that cannot free one; want the 2 kept",
 			cycles, store.made)
+	}
+}
+
+// turningInAForest is a frame of a camera standing in a wide forest and turning a little each
+// frame, so the cells it sees, and the instances of its batches, change at every frame. Each call
+// plans the frame and asks every command's meshes and batches for the main and shadow passes, as a
+// backend does.
+func turningInAForest() func() {
+	world := scene.New()
+	world.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: cubeWithASimplerVersion(), Instances: forest(20000)}}
+	camera := viewpoint.Lens{Position: graphics.Vector{50, 3, 50, 1}, Up: graphics.Vector{0, 1, 0, 0}, Near: 0.5, Far: 2000}
+	planner := NewPlanner(MergingStore{})
+	angle := 0.0
+	return func() {
+		angle += 0.05
+		camera.Target = graphics.Vector{50 + 10*float32(math.Cos(angle)), 2, 50 + 10*float32(math.Sin(angle)), 1}
+		frame := planner.Plan(world, camera, benchmarkWidth, benchmarkHeight, DefaultShadowSettings())
+		for _, command := range frame.Commands {
+			planner.InstanceBatches(command, frame.View, MainPass)
+			planner.InstanceBatches(command, frame.Shadow.View, ShadowPass)
+		}
+	}
+}
+
+// A camera that moves every frame changes which cells it sees, and the batches are filled again:
+// a game's every frame. Filling them must make nothing new once the first frames have grown what
+// they keep.
+func TestAFrameWhoseCameraTurnsInAForestAllocatesNothing(test *testing.T) {
+	frame := turningInAForest()
+	for range 100 {
+		frame()
+	}
+	if allocations := testing.AllocsPerRun(100, frame); allocations != 0 {
+		test.Fatalf("a frame of a turning camera allocates %v times", allocations)
+	}
+}
+
+func BenchmarkPlanningAFrameWhileTurningInAForest(benchmark *testing.B) {
+	frame := turningInAForest()
+	for range 100 {
+		frame()
+	}
+	benchmark.ReportAllocs()
+	for benchmark.Loop() {
+		frame()
 	}
 }
