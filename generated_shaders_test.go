@@ -15,7 +15,6 @@ import (
 // The 3DS job runs in devkitPro's image, which has picasso: it can make the binaries again and
 // fail when git sees them differ.
 func TestTheThreeDSJobChecksEveryGeneratedShaderAgainstItsSource(test *testing.T) {
-	test.Skip("hunter: the 3DS job never runs go generate, so a .v.pica changed without its .shbin goes unseen (round 230)")
 	workflow, err := os.ReadFile(testWorkflow)
 	if err != nil {
 		test.Fatal(err)

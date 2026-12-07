@@ -116,6 +116,15 @@ jobs:
           echo "$TINYGO_SHA256  /tmp/$archive" | sha256sum -c
           tar -xzf "/tmp/$archive" -C /tmp
           echo /tmp/tinygo/bin >> "$GITHUB_PATH"
+      - name: The shader binaries are the ones their sources make
+        # go:embed builds with the .shbin files kept in git, so a .v.pica changed without go
+        # generate would pass every other step. Checkout's safe directory does not outlast its own
+        # step, so git is told again that the workspace is safe.
+        run: |
+          export PATH="$PATH:${DEVKITPRO:-/opt/devkitpro}/tools/bin"
+          go generate ./nintendo3ds
+          go generate -tags nintendo3ds ./cmd/triangle3ds
+          git -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code
       - name: Build every 3DS program
         env:
           GOFLAGS: -buildvcs=false
