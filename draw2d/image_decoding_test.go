@@ -1,0 +1,210 @@
+package draw2d
+
+import (
+	"bytes"
+	"encoding/binary"
+	"errors"
+	"hash/crc32"
+	"image"
+	"image/color"
+	"image/gif"
+	"image/jpeg"
+	"image/png"
+	"runtime"
+	"testing"
+)
+
+func TestAPictureIsDecodedFromItsBytes(test *testing.T) {
+	var encoded bytes.Buffer
+	if err := png.Encode(&encoded, image.NewNRGBA(image.Rect(0, 0, 3, 2))); err != nil {
+		test.Fatal(err)
+	}
+	picture, err := DecodeImage(&encoded)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if width, height := picture.Size(); width != 3 || height != 2 {
+		test.Fatalf("decoded %d×%d; want 3×2", width, height)
+	}
+}
+
+// A picture's size is read from its header alone, so a program can count its pixels before it
+// decodes them.
+func TestAPicturesSizeIsReadFromItsHeader(test *testing.T) {
+	var encoded bytes.Buffer
+	if err := png.Encode(&encoded, image.NewNRGBA(image.Rect(0, 0, 30, 20))); err != nil {
+		test.Fatal(err)
+	}
+	if width, height, err := PictureSize(encoded.Bytes()); err != nil || width != 30 || height != 20 {
+		test.Errorf("read %d × %d, %v; want 30 × 20", width, height, err)
+	}
+	if _, _, err := PictureSize([]byte("not a picture")); !errors.Is(err, ImageNotDecoded) {
+		test.Errorf("%v, not %s", err, ImageNotDecoded.Name())
+	}
+}
+
+// largestAllocationForATinyPicture is what reading a picture file of under a hundred bytes may
+// allocate, in bytes, before it is refused.
+const largestAllocationForATinyPicture = 64 << 20
+
+// A PNG of 71 bytes whose header declares 50,000 × 50,000 pixels is refused before its pixels are
+// allocated: image.Decode makes the whole picture first and only then finds the data short, 2.4
+// GB for one grey channel, 32 GB for 65,535² pixels of 16-bit RGBA.
+func TestAPictureDeclaringBillionsOfPixelsIsRefusedBeforeAllocating(test *testing.T) {
+	var encoded bytes.Buffer
+	if err := png.Encode(&encoded, image.NewGray(image.Rect(0, 0, 1, 1))); err != nil {
+		test.Fatal(err)
+	}
+	content := encoded.Bytes()
+	const side = 50000
+	binary.BigEndian.PutUint32(content[16:], side) // the header's width, then its height
+	binary.BigEndian.PutUint32(content[20:], side)
+	binary.BigEndian.PutUint32(content[29:], crc32.ChecksumIEEE(content[12:29]))
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	_, err := DecodeImage(bytes.NewReader(content))
+	runtime.ReadMemStats(&after)
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > largestAllocationForATinyPicture {
+		test.Errorf("a %d-byte picture allocated %d MB before it was refused (%v)", len(content), allocated>>20, err)
+	}
+}
+
+// A picture declaring more pixels than DecodeImage reads is refused with its own code, which
+// programs check. It is a GIF, whose screen of 20,000 × 20,000 image/gif tells as it is; on a
+// 32-bit machine image/png refuses as many pixels itself, as not decoded.
+func TestAPictureDeclaringTooManyPixelsIsPictureTooLarge(test *testing.T) {
+	var encoded bytes.Buffer
+	if err := gif.Encode(&encoded, image.NewPaletted(image.Rect(0, 0, 1, 1), color.Palette{color.Black}), nil); err != nil {
+		test.Fatal(err)
+	}
+	content := encoded.Bytes()
+	const side = 20000
+	binary.LittleEndian.PutUint16(content[6:], side) // the logical screen's width, then its height
+	binary.LittleEndian.PutUint16(content[8:], side)
+	if _, err := DecodeImage(bytes.NewReader(content)); !errors.Is(err, PictureTooLarge) {
+		test.Errorf("%v, not %s", err, PictureTooLarge.Name())
+	}
+}
+
+// decoderWorkingBytes is what a decoder allocates besides the pixels (its zlib window, its rows'
+// filters, its tables), in bytes: the allowance DecodingBytes leaves to that.
+const decoderWorkingBytes = 512 << 10
+
+// pictureSide is the side, in pixels, of the pictures decoded here: large enough that the pixels
+// outweigh the decoders' own working memory.
+const pictureSide = 512
+
+// encodedPictures are pictures of each kind a scene's file holds, encoded.
+func encodedPictures(test *testing.T) map[string][]byte {
+	test.Helper()
+	bounds := image.Rect(0, 0, pictureSide, pictureSide)
+	encoded := map[string][]byte{}
+	encode := func(name string, write func(*bytes.Buffer) error) {
+		var buffer bytes.Buffer
+		if err := write(&buffer); err != nil {
+			test.Fatal(err)
+		}
+		encoded[name] = buffer.Bytes()
+	}
+	translucent := image.NewNRGBA(bounds)
+	translucent.Pix[3] = 128 // one translucent pixel: PNG keeps it straight RGBA
+	encode("8-bit PNG", func(buffer *bytes.Buffer) error { return png.Encode(buffer, translucent) })
+	encode("16-bit PNG", func(buffer *bytes.Buffer) error { return png.Encode(buffer, image.NewRGBA64(bounds)) })
+	encode("grey PNG", func(buffer *bytes.Buffer) error { return png.Encode(buffer, image.NewGray(bounds)) })
+	encode("JPEG", func(buffer *bytes.Buffer) error { return jpeg.Encode(buffer, image.NewRGBA(bounds), nil) })
+	paletted := image.NewPaletted(bounds, color.Palette{color.Black, color.White})
+	encode("GIF", func(buffer *bytes.Buffer) error { return gif.Encode(buffer, paletted, nil) })
+	return encoded
+}
+
+// DecodingBytes counts at least what decoding a picture into an Image allocates, whatever it is
+// stored as, so a loader that counts it before decoding is not overrun: a 16-bit PNG, counted at
+// 4 bytes a pixel, took three times that.
+func TestDecodingBytesCoverWhatDecodingAllocates(test *testing.T) {
+	for name, content := range encodedPictures(test) {
+		counted, err := DecodingBytes(content)
+		if err != nil {
+			test.Fatalf("%s: %v", name, err)
+		}
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		if _, err := DecodeImage(bytes.NewReader(content)); err != nil {
+			test.Fatalf("%s: %v", name, err)
+		}
+		runtime.ReadMemStats(&after)
+		allocated := int64(after.TotalAlloc-before.TotalAlloc) - int64(len(content)) // its copy, read whole
+		if allocated > counted+decoderWorkingBytes {
+			test.Errorf("%s: decoding allocated %d bytes, %d were counted", name, allocated, counted)
+		}
+	}
+}
+
+// A progressive JPEG is decoded by keeping every block's coefficients, 4 bytes a pixel for each
+// colour, until its last scan has been read: DecodingBytes must count them, or a file of
+// progressive textures overruns the loader's memory allowance as a 16-bit PNG did.
+func TestDecodingBytesCoverAProgressiveJPEG(test *testing.T) {
+	content := progressiveGreyJPEG(progressiveGreySide)
+	counted, err := DecodingBytes(content)
+	if err != nil {
+		test.Fatal(err)
+	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	if _, err := DecodeImage(bytes.NewReader(content)); err != nil {
+		test.Fatal(err)
+	}
+	runtime.ReadMemStats(&after)
+	allocated := int64(after.TotalAlloc-before.TotalAlloc) - int64(len(content)) // its copy, read whole
+	if allocated > counted+decoderWorkingBytes {
+		test.Errorf("decoding a progressive JPEG allocated %d bytes, %d were counted", allocated, counted)
+	}
+}
+
+// texturedPicture is a picture of a side with a pattern that compresses as a photo's texture
+// does: smooth gradients with fine detail, every pixel opaque unless withAlpha.
+func texturedPicture(side int, withAlpha bool) *image.NRGBA {
+	picture := image.NewNRGBA(image.Rect(0, 0, side, side))
+	for y := range side {
+		for x := range side {
+			opacity := uint8(255)
+			if withAlpha {
+				opacity = uint8(128 + (x*y)%128)
+			}
+			picture.SetNRGBA(x, y, color.NRGBA{uint8(x), uint8(y), uint8((x ^ y) * 7), opacity})
+		}
+	}
+	return picture
+}
+
+// BenchmarkDecodingATexture decodes a 1024 × 1024 picture as a scene's texture is: a PNG with
+// opacity, an opaque one (which Go decodes as RGBA, not NRGBA) and a JPEG (YCbCr).
+func BenchmarkDecodingATexture(benchmark *testing.B) {
+	const side = 1024
+	encoded := map[string][]byte{}
+	for _, withAlpha := range []bool{true, false} {
+		var content bytes.Buffer
+		if err := png.Encode(&content, texturedPicture(side, withAlpha)); err != nil {
+			benchmark.Fatal(err)
+		}
+		name := "png-opaque"
+		if withAlpha {
+			name = "png-alpha"
+		}
+		encoded[name] = content.Bytes()
+	}
+	var photo bytes.Buffer
+	if err := jpeg.Encode(&photo, texturedPicture(side, false), &jpeg.Options{Quality: 90}); err != nil {
+		benchmark.Fatal(err)
+	}
+	encoded["jpeg"] = photo.Bytes()
+	for _, name := range []string{"png-alpha", "png-opaque", "jpeg"} {
+		benchmark.Run(name, func(benchmark *testing.B) {
+			benchmark.ReportAllocs()
+			for range benchmark.N {
+				if _, err := DecodeImage(bytes.NewReader(encoded[name])); err != nil {
+					benchmark.Fatal(err)
+				}
+			}
+		})
+	}
+}

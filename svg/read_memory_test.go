@@ -14,8 +14,6 @@ import (
 	"time"
 )
 
-// Hunter q, round 90: an SVG that uses one long path many times.
-
 // useBombChild names, in the environment of this test binary run again, the SVG file a child
 // process reads and draws; its answer goes to its standard output.
 const useBombChild = "GO_RENDERER_SVG_CHILD"

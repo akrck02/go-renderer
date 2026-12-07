@@ -8,6 +8,31 @@ import (
 	"testing"
 )
 
+// progressiveGreySide is the side, in pixels, of the progressive JPEG decoded here: large enough
+// that what decoding keeps for each pixel outweighs the decoders' own working memory.
+const progressiveGreySide = 1024
+
+// progressiveGreyJPEG writes a grey JPEG stored progressively (as a photo saved "for the web" is),
+// a picture of one flat grey in a single scan of its blocks' average values. Go's encoder writes
+// only baseline JPEGs, so its few markers are written here by hand.
+func progressiveGreyJPEG(side int) []byte {
+	var file bytes.Buffer
+	file.Write([]byte{0xff, 0xd8})                   // start of image
+	file.Write([]byte{0xff, 0xdb, 0x00, 0x43, 0x00}) // quantization table 0, 64 steps follow
+	file.Write(bytes.Repeat([]byte{1}, 64))          // every step 1
+	file.Write([]byte{0xff, 0xc2, 0x00, 0x0b, 0x08}) // progressive frame, 8 bits a sample
+	file.Write([]byte{byte(side >> 8), byte(side), byte(side >> 8), byte(side)})
+	file.Write([]byte{0x01, 0x01, 0x11, 0x00})                                     // one component, no subsampling, table 0
+	file.Write([]byte{0xff, 0xc4, 0x00, 0x14, 0x00, 0x01})                         // Huffman table for averages: one code...
+	file.Write(make([]byte, 15))                                                   // ...of one bit...
+	file.Write([]byte{0x00})                                                       // ...for "no change"
+	file.Write([]byte{0xff, 0xda, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00}) // the averages' scan
+	blocks := (side / 8) * (side / 8)
+	file.Write(make([]byte, blocks/8)) // a zero bit for each block: no change from the one before
+	file.Write([]byte{0xff, 0xd9})     // end of image
+	return file.Bytes()
+}
+
 // jpegHeader writes the start of a JPEG: a Huffman table segment (whose marker shares the frames'
 // range), then a frame of a marker, a size and components with their sampling (0x22 is two blocks
 // across and two down in each unit).
@@ -52,12 +77,23 @@ func TestABaselineJPEGKeepsNoCoefficients(test *testing.T) {
 	}
 }
 
-// Stray bytes that are no marker at all, not even an 0xFF, are passed over to the next marker.
-func TestStrayBytesThatAreNoMarkerArePassedOver(test *testing.T) {
-	header := jpegHeader(jpegProgressiveFrame, 100, 60, 0x22, 0x11, 0x11)
-	const afterStart = 2
-	strayed := slices.Concat(header[:afterStart], []byte{0x12, 0x34, 0x56}, header[afterStart:])
-	if got, want := progressiveCoefficientBytes(strayed), progressiveCoefficientBytes(header); got != want {
-		test.Fatalf("with stray bytes %d bytes of coefficients counted, want %d", got, want)
+// image/jpeg, as libjpeg, decodes a JPEG with stray bytes between its segments: bytes that are not
+// a marker, an escaped 0xFF ("\xff\x00") or a restart marker, which has no length. A progressive
+// JPEG with any of them before its frame keeps its coefficients as any other, so they must be
+// counted whole: a file that slips one in would be charged a third of what it takes.
+func TestStrayBytesBeforeAProgressiveFrameAreLookedPast(test *testing.T) {
+	const frameStart = 2 + 2 + 2 + 1 + 64 // the frame follows the start of image and the quantization table
+	whole := progressiveGreyJPEG(progressiveGreySide)
+	want := progressiveCoefficientBytes(whole)
+	strays := map[string][]byte{"a byte that is no marker": {0x00}, "an escaped 0xFF": {0xff, 0x00},
+		"a restart marker": {0xff, 0xd0}, "bytes without an 0xFF": {0x12, 0x34, 0x56}}
+	for name, stray := range strays {
+		content := slices.Concat(whole[:frameStart], stray, whole[frameStart:])
+		if _, err := jpeg.Decode(bytes.NewReader(content)); err != nil {
+			test.Fatalf("%s: image/jpeg refuses it: %v", name, err)
+		}
+		if got := progressiveCoefficientBytes(content); got != want {
+			test.Errorf("%s before the frame: %d bytes of coefficients counted, want %d", name, got, want)
+		}
 	}
 }

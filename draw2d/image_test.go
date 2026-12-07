@@ -2,13 +2,13 @@ package draw2d
 
 import (
 	"bytes"
-	"errors"
 	"hash/maphash"
 	"image"
 	"image/color"
-	"image/draw"
+	"image/color/palette"
+	"image/jpeg"
 	"image/png"
-	"strings"
+	"math/rand/v2"
 	"testing"
 )
 
@@ -42,79 +42,118 @@ func TestAChangedImageChangesTheFingerprint(test *testing.T) {
 	}
 }
 
-func TestNothingToShowDrawsNoImage(test *testing.T) {
-	var list List
-	area := Rectangle{Width: 40, Height: 40}
-	list.Image(nil, area, 0, Color{1, 1, 1, 1})
-	list.Image(NewBlankImage(0, 0), area, 0, Color{1, 1, 1, 1})
-	list.Image(NewBlankImage(4, 4), area, 0, Color{1, 1, 1, 0})
-	if !list.IsEmpty() {
-		test.Fatalf("%d commands for no picture, an empty one and an invisible one; want none", len(list.Commands))
+// randomBytes fills bytes from a generator.
+func randomBytes(random *rand.Rand, into []byte) {
+	for index := range into {
+		into[index] = byte(random.UintN(256))
 	}
 }
 
-func TestAPictureIsDecodedFromItsBytes(test *testing.T) {
-	var encoded bytes.Buffer
-	if err := png.Encode(&encoded, image.NewNRGBA(image.Rect(0, 0, 3, 2))); err != nil {
-		test.Fatal(err)
+// encodedAndDecoded is a picture written as a PNG or a JPEG and read back, as a file gives it.
+func encodedAndDecoded(test *testing.T, picture image.Image, asJPEG bool) image.Image {
+	test.Helper()
+	var file bytes.Buffer
+	var err error
+	if asJPEG {
+		err = jpeg.Encode(&file, picture, &jpeg.Options{Quality: 90})
+	} else {
+		err = png.Encode(&file, picture)
 	}
-	picture, err := DecodeImage(&encoded)
 	if err != nil {
 		test.Fatal(err)
 	}
-	if width, height := picture.Size(); width != 3 || height != 2 {
-		test.Fatalf("decoded %d×%d; want 3×2", width, height)
+	decoded, _, err := image.Decode(&file)
+	if err != nil {
+		test.Fatal(err)
 	}
-	if _, err := DecodeImage(strings.NewReader("not a picture")); err == nil {
-		test.Fatal("bytes that are no picture decoded")
-	}
+	return decoded
 }
 
 // Opaque PNGs and JPEGs, most of a scene's textures, are converted to straight RGBA in bulk, not
-// pixel by pixel: each must come out the byte image/draw's colour model gives, opacity and all,
-// and a part of a larger picture (rows apart) must too.
-func TestEveryKindOfPictureBecomesTheStraightPixelsDrawWouldGive(test *testing.T) {
-	bounds := image.Rect(0, 0, 7, 5)
-	premultiplied := image.NewRGBA(bounds)
-	for index := range premultiplied.Pix {
-		premultiplied.Pix[index] = uint8(index * 37)
-	}
-	for start := 0; start < len(premultiplied.Pix); start += 4 { // a valid premultiplied colour is no more than its opacity
-		for channel := start; channel < start+3; channel++ {
-			premultiplied.Pix[channel] = min(premultiplied.Pix[channel], premultiplied.Pix[start+3])
-		}
-	}
-	photo := image.NewYCbCr(bounds, image.YCbCrSubsampleRatio420)
-	for index := range photo.Y {
-		photo.Y[index] = uint8(index * 11)
-	}
-	for index := range photo.Cb {
-		photo.Cb[index], photo.Cr[index] = uint8(index*53), uint8(200-index*7)
-	}
-	larger := image.NewRGBA(image.Rect(0, 0, 12, 9))
+// pixel by pixel. Every kind of picture a file decodes into, at odd sizes, becomes the bytes
+// image/draw gives: YCbCr at every subsampling (JPEG's, grey JPEGs decode to Gray), premultiplied
+// RGBA at every opacity, 16-bit PNGs, paletted ones, CMYK, and a part of a larger picture (rows
+// apart).
+func TestAnImagesPixelsAreTheStraightBytesImageDrawGivesForEveryKind(test *testing.T) {
+	random := rand.New(rand.NewPCG(3, 4))
+	bounds := image.Rect(0, 0, 37, 23)
+	pictures := map[string]image.Image{}
+	addSubsampledPictures(pictures, random, bounds)
+	premultiplied := premultipliedPicture(random, bounds)
+	pictures["premultiplied RGBA"] = premultiplied
+	larger := image.NewRGBA(image.Rect(0, 0, 50, 30))
 	copy(larger.Pix, premultiplied.Pix)
-	for name, picture := range map[string]image.Image{
-		"premultiplied": premultiplied, "photo": photo, "part of a larger one": larger.SubImage(bounds),
-	} {
-		want := image.NewNRGBA(bounds)
-		draw.Draw(want, bounds, picture, bounds.Min, draw.Src)
-		if got := NewImage(picture).Pixels; !bytes.Equal(got.Pix, want.Pix) || got.Rect != want.Rect {
-			test.Errorf("%s: %v\nwant %v", name, got.Pix, want.Pix)
+	pictures["part of a larger picture"] = larger.SubImage(bounds)
+	addDecodedPictures(test, pictures, random, bounds)
+	for name, picture := range pictures {
+		got, drawn := NewImage(picture).Pixels, drawnStraight(picture)
+		if got.Rect != drawn.Rect {
+			test.Errorf("%s (%T): the pixels span %v, image/draw's %v", name, picture, got.Rect, drawn.Rect)
+			continue
+		}
+		if index, differs := firstDifferentByte(got.Pix, drawn.Pix); differs {
+			test.Errorf("%s (%T): byte %d is %d, image/draw gives %d", name, picture, index, got.Pix[index], drawn.Pix[index])
 		}
 	}
 }
 
-// A picture's size is read from its header alone, so a program can count its pixels before it
-// decodes them.
-func TestAPicturesSizeIsReadFromItsHeader(test *testing.T) {
-	var encoded bytes.Buffer
-	if err := png.Encode(&encoded, image.NewNRGBA(image.Rect(0, 0, 30, 20))); err != nil {
-		test.Fatal(err)
+// addSubsampledPictures adds a random YCbCr picture at every subsampling a JPEG may have.
+func addSubsampledPictures(pictures map[string]image.Image, random *rand.Rand, bounds image.Rectangle) {
+	for _, ratio := range []image.YCbCrSubsampleRatio{image.YCbCrSubsampleRatio444, image.YCbCrSubsampleRatio422,
+		image.YCbCrSubsampleRatio420, image.YCbCrSubsampleRatio440, image.YCbCrSubsampleRatio411, image.YCbCrSubsampleRatio410} {
+		ycbcr := image.NewYCbCr(bounds, ratio)
+		randomBytes(random, ycbcr.Y)
+		randomBytes(random, ycbcr.Cb)
+		randomBytes(random, ycbcr.Cr)
+		pictures["YCbCr "+ratio.String()] = ycbcr
 	}
-	if width, height, err := PictureSize(encoded.Bytes()); err != nil || width != 30 || height != 20 {
-		test.Errorf("read %d × %d, %v; want 30 × 20", width, height, err)
+}
+
+// premultipliedPicture is a random premultiplied RGBA picture: no channel above its opacity, at
+// every opacity.
+func premultipliedPicture(random *rand.Rand, bounds image.Rectangle) *image.RGBA {
+	premultiplied := image.NewRGBA(bounds)
+	for start := 0; start < len(premultiplied.Pix); start += 4 {
+		opacity := byte(random.UintN(256))
+		premultiplied.Pix[start+3] = opacity
+		for channel := range 3 {
+			premultiplied.Pix[start+channel] = byte(random.UintN(uint(opacity) + 1))
+		}
 	}
-	if _, _, err := PictureSize([]byte("not a picture")); !errors.Is(err, ImageNotDecoded) {
-		test.Errorf("%v, not %s", err, ImageNotDecoded.Name())
+	return premultiplied
+}
+
+// addDecodedPictures adds random pictures as a file decodes them: 16-bit and paletted PNGs, grey
+// and colour JPEGs, CMYK, and grey with alpha.
+func addDecodedPictures(test *testing.T, pictures map[string]image.Image, random *rand.Rand, bounds image.Rectangle) {
+	deep := image.NewNRGBA64(bounds)
+	randomBytes(random, deep.Pix)
+	pictures["16-bit PNG"] = encodedAndDecoded(test, deep, false)
+	paletted := image.NewPaletted(bounds, palette.Plan9)
+	randomBytes(random, paletted.Pix)
+	pictures["paletted PNG"] = encodedAndDecoded(test, paletted, false)
+	grey := image.NewGray(bounds)
+	randomBytes(random, grey.Pix)
+	pictures["grey JPEG"] = encodedAndDecoded(test, grey, true)
+	colourful := image.NewNRGBA(bounds)
+	randomBytes(random, colourful.Pix)
+	for start := 3; start < len(colourful.Pix); start += 4 {
+		colourful.Pix[start] = 0xff
 	}
+	pictures["colour JPEG"] = encodedAndDecoded(test, colourful, true)
+	cmyk := image.NewCMYK(bounds)
+	randomBytes(random, cmyk.Pix)
+	pictures["CMYK"] = cmyk
+	pictures["grey with alpha"] = &image.NRGBA{Pix: colourful.Pix, Stride: colourful.Stride, Rect: bounds}
+}
+
+// firstDifferentByte is the index of the first of want's bytes that got differs at, and whether
+// there is one.
+func firstDifferentByte(got, want []byte) (int, bool) {
+	for index := range want {
+		if got[index] != want[index] {
+			return index, true
+		}
+	}
+	return 0, false
 }

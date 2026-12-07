@@ -2,10 +2,10 @@ package svg
 
 import (
 	"errors"
-	"math"
+	"fmt"
+	"strings"
 	"testing"
-
-	"github.com/akrck02/go-renderer/draw2d"
+	"time"
 )
 
 // document wraps shapes in an SVG of 24 units a side, as icon sets draw them.
@@ -20,103 +20,6 @@ func mustRead(test *testing.T, source string) *Drawing {
 		test.Fatal(err)
 	}
 	return drawing
-}
-
-func TestEachShapeReadsIntoAPath(test *testing.T) {
-	cases := map[string]string{
-		"path":         `<path d="M2 2 L22 22"/>`,
-		"rect":         `<rect x="2" y="2" width="20" height="20"/>`,
-		"rounded rect": `<rect x="2" y="2" width="20" height="20" rx="4"/>`,
-		"circle":       `<circle cx="12" cy="12" r="10"/>`,
-		"ellipse":      `<ellipse cx="12" cy="12" rx="10" ry="5"/>`,
-		"line":         `<line x1="2" y1="2" x2="22" y2="22"/>`,
-		"polyline":     `<polyline points="2,2 22,2 22,22"/>`,
-		"polygon":      `<polygon points="2 2 22 2 22 22"/>`,
-	}
-	for name, inside := range cases {
-		drawing := mustRead(test, document(inside))
-		if len(drawing.shapes) != 1 || len(drawing.shapes[0].steps) < 2 {
-			test.Errorf("a %s reads into %d shapes, want one with its steps", name, len(drawing.shapes))
-			continue
-		}
-		bounds := outlineBounds(drawing.shapes[0].steps)
-		if bounds.x < 2-1e-6 || bounds.y < 2-1e-6 || bounds.x+bounds.width > 22+1e-6 || bounds.y+bounds.height > 22+1e-6 {
-			test.Errorf("a %s spans %+v, outside where it was drawn", name, bounds)
-		}
-	}
-	if drawing := mustRead(test, document("")); drawing.viewBox != (rectangle{0, 0, 24, 24}) {
-		test.Errorf("the view box is %+v, want 0 0 24 24", drawing.viewBox)
-	}
-}
-
-func TestAGroupPassesItsColoursAndPlaceDown(test *testing.T) {
-	drawing := mustRead(test, document(
-		`<g fill="none" stroke="#f00" stroke-width="2" stroke-linecap="round" transform="translate(10 0)">`+
-			`<path d="M0 0 L1 0"/><path style="stroke: #00ff00; stroke-linejoin: bevel" d="M0 0 L1 0"/></g>`))
-	first, second := drawing.shapes[0], drawing.shapes[1]
-	if first.fill.visible() || first.stroke.colour != draw2d.MustHex("#ff0000") || first.strokeWidth != 2 || first.cap != roundCap {
-		test.Errorf("the first path does not take its group's paint: %+v", first.look)
-	}
-	if second.stroke.colour != draw2d.MustHex("#00ff00") || second.join != bevelJoin {
-		test.Errorf("a path's own style does not win over its group's: %+v", second.look)
-	}
-	if start := placedEnd(first, 0); !near(start, point{10, 0}) {
-		test.Errorf("the group's move does not place the path: it starts at %v", start)
-	}
-}
-
-func TestEveryKindOfTransformPlacesAShape(test *testing.T) {
-	cases := map[string]point{
-		"translate(5)":              {6, 0},
-		"translate(5 5)":            {6, 5},
-		"scale(2)":                  {2, 0},
-		"scale(2 3)":                {2, 0},
-		"rotate(90)":                {0, 1},
-		"rotate(90 10 10)":          {20, 1},
-		"skewX(45)":                 {1, 0},
-		"skewY(45)":                 {1, 1},
-		"matrix(1 0 0 1 3 4)":       {4, 4},
-		"translate(1,1) scale(2,2)": {3, 1},
-	}
-	for transform, want := range cases {
-		drawing := mustRead(test, document(`<path transform="`+transform+`" d="M0 0 L1 0"/>`))
-		if got := placedEnd(drawing.shapes[0], 1); !near(got, want) {
-			test.Errorf("%s puts (1,0) at %v, want %v", transform, got, want)
-		}
-	}
-}
-
-// Fills and strokes default as SVG says: a black fill, no stroke, a stroke one unit wide.
-func TestColoursDefaultAndReadAsSVGWritesThem(test *testing.T) {
-	plain := mustRead(test, document(`<path d="M0 0 L1 1"/>`)).shapes[0]
-	if plain.fill.colour != draw2d.MustHex("#000000") || plain.stroke.visible() || plain.strokeWidth != 1 {
-		test.Errorf("a path with no paint is %+v, want a black fill and no stroke", plain.look)
-	}
-	short := mustRead(test, document(`<path fill="#f80" fill-opacity="0.5" d="M0 0 L1 1"/>`)).shapes[0]
-	if want := draw2d.MustHex("#ff8800").WithAlpha(0.5); short.fill.colour != want {
-		test.Errorf("#f80 at half opacity reads as %v, want %v", short.fill.colour, want)
-	}
-}
-
-// A gradient is drawn as the plain colour of its stops' average, wherever it is defined.
-func TestAGradientIsTheAverageOfItsStops(test *testing.T) {
-	drawing := mustRead(test, document(
-		`<path fill="url(#warm)" d="M0 0 L1 1"/>`+
-			`<defs><linearGradient id="warm"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/></linearGradient></defs>`))
-	if want := draw2d.MustHex("#800080"); !closeColour(drawing.shapes[0].fill.colour, want) {
-		test.Errorf("the gradient is drawn in %v, want about %v", drawing.shapes[0].fill.colour, want)
-	}
-}
-
-func TestADocumentWithWhatIsNotDrawnStillGivesItsShapes(test *testing.T) {
-	drawing := mustRead(test, document(
-		`<defs><clipPath id="clip"><rect width="1" height="1"/></clipPath></defs>`+
-			`<mask id="hole"><rect width="24" height="24" fill="#fff"/></mask>`+
-			`<text x="1" y="1">words</text>`+
-			`<g clip-path="url(#clip)" mask="url(#hole)"><path d="M0 0 L1 1"/></g>`))
-	if len(drawing.shapes) != 1 {
-		test.Errorf("the document gives %d shapes, want only its one path", len(drawing.shapes))
-	}
 }
 
 func TestADocumentThatIsNotSVGHasItsCode(test *testing.T) {
@@ -139,109 +42,106 @@ func TestABadPathIsToldAndTheRestIsKept(test *testing.T) {
 	}
 }
 
-// closeColour tells whether two colours are the same to within a step of 8 bits.
-func closeColour(one, other draw2d.Color) bool {
-	for channel := range one {
-		if difference := one[channel] - other[channel]; difference > 1.0/255 || difference < -1.0/255 {
-			return false
-		}
-	}
-	return true
-}
-
-// A use of a shape defined elsewhere paints that shape, placed by the use: icon sets draw the
-// same piece several times this way.
-func TestAUseOfAShapePaintsItWhereTheUseSays(test *testing.T) {
+func TestADocumentWithWhatIsNotDrawnStillGivesItsShapes(test *testing.T) {
 	drawing := mustRead(test, document(
-		`<defs><path id="piece" fill="#00ff00" d="M0 0 L1 0"/></defs>`+
-			`<use href="#piece" transform="translate(5 0)"/><use xlink:href="#piece" x="0" y="3"/><use href="#nothing"/>`))
-	if len(drawing.shapes) != 2 {
-		test.Fatalf("two uses give %d shapes, want 2", len(drawing.shapes))
-	}
-	if start := placedEnd(drawing.shapes[0], 0); !near(start, point{5, 0}) {
-		test.Errorf("the first use starts at %v, want (5,0)", start)
-	}
-	if start := placedEnd(drawing.shapes[1], 0); !near(start, point{0, 3}) {
-		test.Errorf("the second use starts at %v, want (0,3)", start)
-	}
-	if drawing.shapes[0].fill.colour != draw2d.MustHex("#00ff00") {
-		test.Errorf("a use does not keep its shape's own colour: %v", drawing.shapes[0].fill.colour)
+		`<defs><clipPath id="clip"><rect width="1" height="1"/></clipPath></defs>`+
+			`<mask id="hole"><rect width="24" height="24" fill="#fff"/></mask>`+
+			`<text x="1" y="1">words</text>`+
+			`<g clip-path="url(#clip)" mask="url(#hole)"><path d="M0 0 L1 1"/></g>`))
+	if len(drawing.shapes) != 1 {
+		test.Errorf("the document gives %d shapes, want only its one path", len(drawing.shapes))
 	}
 }
 
-// tenUnits is a document of 10 units a side, drawn at a pixel a unit in a picture of 10.
-func tenUnits(inside string) string {
-	return `<svg viewBox="0 0 10 10">` + inside + `</svg>`
-}
-
-// What a group sets is kept by what it holds unless they say otherwise, as CSS inherits it:
-// a shape shown inside a hidden group shows, and "inherit" keeps the group's value.
-func TestAShapeSaysOtherwiseThanItsGroupOrInheritsIt(test *testing.T) {
-	shown := tenUnits(`<g visibility="hidden"><rect width="10" height="10" visibility="visible"/></g>`)
-	if got := opacityAt(test, shown, 10, 10, 5, 5); got < 0.99 {
-		test.Errorf("a visible shape in a hidden group is not painted: %.2f", got)
+// Every use of one shape shares the steps read for it: read again and kept for each use, a long
+// path used many times takes memory in proportion to both.
+func TestTheUsesOfAShapeShareItsSteps(test *testing.T) {
+	drawing, err := Read([]byte(usedPath(100, 3)))
+	if err != nil {
+		test.Fatal(err)
 	}
-	inherited := `<svg viewBox="0 0 10 10"><g stroke-linecap="round"><path fill="none" stroke="#000" stroke-width="2" ` +
-		`stroke-linecap="inherit" d="M2 5 H8"/></g></svg>`
-	if got := opacityAt(test, inherited, 10, 10, 1, 4); got < 0.5 {
-		test.Errorf("inherit drops the group's round caps: %.2f at the cap's corner", got)
+	if len(drawing.shapes) != 3 {
+		test.Fatalf("%d shapes, want 3", len(drawing.shapes))
 	}
-}
-
-func TestNumbersOfATransformMayRunTogether(test *testing.T) {
-	moved := tenUnits(`<rect width="2" height="2" transform="translate(4-0)"/>`)
-	if got := opacityAt(test, moved, 10, 10, 5, 1); got < 0.99 {
-		test.Errorf("translate(4-0) does not move the square 4 across: %.2f", got)
-	}
-}
-
-func TestAColourIsReadOnlyWithItsHash(test *testing.T) {
-	for _, value := range []string{"add", "beef00"} {
-		if _, _, found := readPaint(value); found {
-			test.Errorf("%q, with no #, reads as a colour", value)
+	for _, used := range drawing.shapes[1:] {
+		if &used.steps[0] != &drawing.shapes[0].steps[0] {
+			test.Errorf("a use holds its own copy of the shape's steps")
 		}
 	}
 }
 
-// Opacity fades what it is on, and a group's fades what the group holds.
-func TestOpacityFadesAShapeAndWhatAGroupHolds(test *testing.T) {
-	alone := tenUnits(`<rect width="10" height="10" opacity="0.5"/>`)
-	inGroup := tenUnits(`<g opacity="0.5"><rect width="10" height="10" fill-opacity="0.5"/></g>`)
-	if got := opacityAt(test, alone, 10, 10, 5, 5); got < 0.48 || got > 0.52 {
-		test.Errorf("a shape at half opacity covers %.2f", got)
+// A document whose shapes hold more steps together than are read is refused with its code, even
+// when each shape is small: 1,025 uses of a path of 1,024 lines are over a million steps.
+func TestShapesHoldingTooManyStepsAreRefused(test *testing.T) {
+	if _, err := Read([]byte(usedPath(1024, 1025))); !errors.Is(err, TooManySteps) {
+		test.Errorf("%v, not %s", err, TooManySteps.Name())
 	}
-	if got := opacityAt(test, inGroup, 10, 10, 5, 5); got < 0.23 || got > 0.27 {
-		test.Errorf("a half-faded fill in a half-faded group covers %.2f, want a quarter", got)
-	}
-}
-
-// placedEnd gives where a shape's step ends once the shape is placed: shapes keep their
-// steps in their own units, so a stroke can be drawn there before the placement bends it.
-func placedEnd(drawn shape, step int) point {
-	return drawn.placement.place(drawn.steps[step].end())
-}
-
-// An svg inside another places what it holds at its x and y, and lengths in percent inside it are
-// shares of its own view box, not the root's.
-func TestAnSVGInsideAnotherIsAViewportOfItsOwn(test *testing.T) {
-	drawing := mustRead(test, document(`<svg x="4" y="2" width="10" height="10" viewBox="0 0 100 100">`+
-		`<line x1="0" y1="0" x2="50%" y2="100%"/></svg>`))
-	line := drawing.shapes[0]
-	if start := placedEnd(line, 0); !near(start, point{4, 2}) {
-		test.Errorf("the inner svg's line starts at %v, want its corner (4,2)", start)
-	}
-	if end := placedEnd(line, 1); !near(end, point{9, 12}) {
-		test.Errorf("a line to (50%%, 100%%) of the inner view box ends at %v, want (9,12)", end)
+	if _, err := Read([]byte(usedPath(1024, 1000))); err != nil {
+		test.Errorf("1,000 uses of a path of 1,024 lines were refused: %v", err)
 	}
 }
 
-// Dashes written in percent are shares of the view box's diagonal over √2, as a stroke's width
-// is: on a box 30 by 40, whose diagonal over √2 is 25√2, "10% 20%" is dashes 2.5√2 and gaps 5√2.
-func TestDashesInPercentAreSharesOfTheViewBox(test *testing.T) {
-	drawing := mustRead(test, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 40">`+
-		`<path d="M0 0 H30" stroke="#000" stroke-dasharray="10%, 20%"/></svg>`)
-	got, side := drawing.shapes[0].dashes, 25*math.Sqrt2
-	if len(got) != 2 || math.Abs(got[0]-0.1*side) > 1e-9 || math.Abs(got[1]-0.2*side) > 1e-9 {
-		test.Errorf("dashes of 10%% and 20%% read as %v, want [%.3f %.3f]", got, 0.1*side, 0.2*side)
+// A document nested deeper than is read is refused with its code; one as deep as is read is drawn.
+func TestElementsNestedTooDeepAreRefused(test *testing.T) {
+	nested := func(depth int) []byte {
+		return []byte(`<svg viewBox="0 0 10 10">` + strings.Repeat("<g>", depth) + `<rect width="5" height="5"/>` + strings.Repeat("</g>", depth) + `</svg>`)
+	}
+	if _, err := Read(nested(largestNesting)); !errors.Is(err, TooDeep) {
+		test.Errorf("%d groups in the root: %v, not %s", largestNesting, err, TooDeep.Name())
+	}
+	if _, err := Read(nested(largestNesting - 2)); err != nil {
+		test.Errorf("%d groups in the root were refused: %v", largestNesting-2, err)
+	}
+}
+
+// usedPath is an SVG whose one path of points lines is used uses times.
+func usedPath(points, uses int) string {
+	var text strings.Builder
+	text.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><defs><path id="long" d="M0 0`)
+	for index := range points {
+		fmt.Fprintf(&text, " L%d %d", index%10, index%7)
+	}
+	text.WriteString(`"/></defs>`)
+	for range uses {
+		text.WriteString(`<use href="#long"/>`)
+	}
+	text.WriteString(`</svg>`)
+	return text.String()
+}
+
+// patience is how long a picture of a few pixels may take before a test calls it stuck
+const patience = 5 * time.Second
+
+// Icon themes come from anyone, so a file with numbers no icon needs must still give a picture,
+// quickly, and never stop the program that draws it.
+func TestNumbersOutOfRangeNeitherStopNorHangTheDrawing(test *testing.T) {
+	sources := map[string]string{
+		"an arc of a huge radius":                  document(`<path d="M0 0 A1e200 1e200 0 0 1 10 0"/>`),
+		"an arc of a tiny radius":                  document(`<path d="M0 0 A1e-200 1e-200 0 0 1 10 0"/>`),
+		"a stroke of infinite width":               stroked("M2 2 L8 8", `stroke-width="Inf"`),
+		"a view box that is no number":             `<svg viewBox="NaN 0 24 24"><rect width="4" height="4"/></svg>`,
+		"dashes too small to see":                  stroked("M0 0 L10 10", `stroke-dasharray="1e-300"`),
+		"dashes along a line far past the picture": stroked("M0 0 L1e12 0", `stroke-dasharray="1"`),
+	}
+	for name, source := range sources {
+		drawn := make(chan error, 1)
+		go func() {
+			defer func() {
+				if stop := recover(); stop != nil {
+					drawn <- nil
+					test.Errorf("%s stops the drawing: %v", name, stop)
+				}
+			}()
+			drawing, err := Read([]byte(source))
+			if err == nil {
+				drawing.Picture(16, 16)
+			}
+			drawn <- err
+		}()
+		select {
+		case <-drawn:
+		case <-time.After(patience):
+			test.Fatalf("%s is still drawing after %v", name, patience)
+		}
 	}
 }

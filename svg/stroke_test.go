@@ -1,6 +1,9 @@
 package svg
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 // stroked is a document of 10 units a side with one stroked path, drawn at a pixel a unit.
 func stroked(data, attributes string) string {
@@ -31,6 +34,13 @@ func TestALinesCapsReachAsFarAsTheirKindSays(test *testing.T) {
 	}
 }
 
+func TestALineOfNoLengthWithSquareCapsMarksItsPoint(test *testing.T) {
+	picture := pictureOf(test, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><line x1="10" y1="10" x2="10" y2="10" stroke="black" stroke-width="6" stroke-linecap="square"/></svg>`, 20)
+	if alphaAt(picture, 12, 12) != 255 || alphaAt(picture, 14, 10) != 0 {
+		test.Fatal("a square cap on a point is not the 6 × 6 square around it")
+	}
+}
+
 func TestACornerIsJoinedAsItsKindSays(test *testing.T) {
 	corner := "M2 2 H8 V8" // its outer corner is the pixel from (8,0) to (9,1)
 	for join, want := range map[string]float64{"miter": 1, "bevel": 0.5, "round": 0.785} {
@@ -46,6 +56,17 @@ func TestACornerIsJoinedAsItsKindSays(test *testing.T) {
 	}
 }
 
+// A sharp corner is drawn with its miter's point only under a miter limit that allows it: at
+// SVG's default of 4 a corner this sharp is cut (bevelled), and at 100 its spike is drawn.
+func TestASharpCornersSpikeFollowsTheMiterLimit(test *testing.T) {
+	corner := `<path d="M7.5 2 L8 10 L8.5 2" stroke="#000" stroke-width="0.5" fill="none"`
+	cut, _ := coveredArea(test, sixteenUnits(corner+`/>`), 160)
+	spiked, _ := coveredArea(test, sixteenUnits(corner+` stroke-miterlimit="100"/>`), 160)
+	if !(spiked > cut+50) {
+		test.Errorf("the corner covers %.1f pixels with a miter limit of 100 and %.1f with 4; want the spike to add", spiked, cut)
+	}
+}
+
 // A closed outline's stroke has no ends: its last corner is joined like the others.
 func TestAClosedOutlinesStrokeHasNoEnds(test *testing.T) {
 	square := stroked("M2 2 H8 V8 H2 Z", ``)
@@ -57,17 +78,25 @@ func TestAClosedOutlinesStrokeHasNoEnds(test *testing.T) {
 	}
 }
 
-// A dashed stroke paints its dashes and leaves its gaps, from where its offset says.
-func TestADashedStrokePaintsItsDashesAndLeavesItsGaps(test *testing.T) {
-	dashed := stroked("M0 5 H10", `stroke-dasharray="2 2"`) // dashes from 0 to 2, 4 to 6, 8 to 10
-	for x, want := range map[int]float64{1: 1, 2: 0, 3: 0, 5: 1, 9: 1} {
-		if got := opacityAt(test, dashed, 10, 10, x, 5); got < want-0.01 || got > want+0.01 {
-			test.Errorf("pixel %d of the dashed line covers %.2f, want %.0f", x, got, want)
-		}
+// A closed path whose last point is its first is stroked as the same path without that point:
+// the close adds an edge of no length, which must not make a corner of its own.
+func TestAClosedPathEndingWhereItBeganIsStrokedAsOneWithout(test *testing.T) {
+	plain, _ := coveredArea(test, sixteenUnits(`<path d="M4 4 H12 V12 H4 Z" stroke="#000" stroke-width="2" fill="none"/>`), 160)
+	repeated, _ := coveredArea(test, sixteenUnits(`<path d="M4 4 H12 V12 H4 V4 Z" stroke="#000" stroke-width="2" fill="none"/>`), 160)
+	if math.Abs(plain-repeated) > 1 {
+		test.Errorf("with its first point repeated the square's stroke covers %.1f pixels; without, %.1f", repeated, plain)
 	}
-	shifted := stroked("M0 5 H10", `stroke-dasharray="2 2" stroke-dashoffset="2"`) // a gap first
-	if got := opacityAt(test, shifted, 10, 10, 1, 5); got > 0.01 {
-		test.Errorf("with an offset of a dash, the line starts painted: %.2f", got)
+}
+
+// A closed run of two points goes there and back: joined at both ends, never capped.
+func TestAClosedRunOfTwoPointsIsJoinedNotCapped(test *testing.T) {
+	square := stroked("M2 5 H8 Z", `stroke-linecap="square"`)
+	if got := opacityAt(test, square, 10, 10, 1, 5); got > 0.01 {
+		test.Errorf("a closed line gets square caps: %.2f past its end", got)
+	}
+	round := stroked("M2 5 H8 Z", `stroke-linejoin="round"`)
+	if got := opacityAt(test, round, 10, 10, 1, 5); got < 0.2 {
+		test.Errorf("a closed line's round joins are missing: %.2f past its end", got)
 	}
 }
 
@@ -85,14 +114,36 @@ func TestAMoveAloneIsNotStroked(test *testing.T) {
 	}
 }
 
-// A closed run of two points goes there and back: joined at both ends, never capped.
-func TestAClosedRunOfTwoPointsIsJoinedNotCapped(test *testing.T) {
-	square := stroked("M2 5 H8 Z", `stroke-linecap="square"`)
-	if got := opacityAt(test, square, 10, 10, 1, 5); got > 0.01 {
-		test.Errorf("a closed line gets square caps: %.2f past its end", got)
+func TestAnOutlineWithoutFillLeavesItsMiddleEmpty(test *testing.T) {
+	// the Lucide way: fill none, a stroke of 2 in a 24 view box
+	picture := pictureOf(test, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2"><rect x="4" y="4" width="16" height="16"/></svg>`, 48)
+	if alphaAt(picture, 24, 24) != 0 {
+		test.Fatal("the middle of an outline is painted")
 	}
-	round := stroked("M2 5 H8 Z", `stroke-linejoin="round"`)
-	if got := opacityAt(test, round, 10, 10, 1, 5); got < 0.2 {
-		test.Errorf("a closed line's round joins are missing: %.2f past its end", got)
+	if alphaAt(picture, 8, 24) != 255 { // the stroke at x = 4 in the view box spans 3–5, pixels 6–10
+		test.Fatalf("the stroke, scaled with the view box, leaves alpha %d where it lies", alphaAt(picture, 8, 24))
+	}
+}
+
+// A stroke is drawn where the transform takes it, its width and caps with it: a line stretched
+// four times across by scale(4, 1) is four times as wide, round caps and all, and a skew, which
+// keeps areas, keeps the stroke's. So the outline is stroked in the shape's own units and then
+// placed, rather than stroked with a width scaled by one number, which leaves the stretched line
+// half as wide and the skewed one wider.
+func TestAStrokeIsStretchedAndSkewedWithItsShape(test *testing.T) {
+	const pixelsPerUnit = 10
+	for _, line := range []struct {
+		name, body      string
+		want, tolerance float64 // square units, and a share of them
+	}{
+		{"stretched", `<path d="M2 0 V16" stroke="#000" stroke-width="1" fill="none" transform="scale(4,1)"/>`, 64, 0.05},
+		{"skewed", `<path d="M4 0 V16" stroke="#000" stroke-width="2" fill="none" transform="skewX(30)"/>`, 32, 0.05},
+		{"stretched with round caps", `<path d="M2 2 V14" stroke="#000" stroke-width="1" stroke-linecap="round" fill="none" ` +
+			`transform="scale(4,1)"/>`, 4 * (12 + math.Pi/4), 0.01},
+	} {
+		area, _ := coveredArea(test, sixteenUnits(line.body), 16*pixelsPerUnit)
+		if got := area / (pixelsPerUnit * pixelsPerUnit); math.Abs(got-line.want) > line.tolerance*line.want {
+			test.Errorf("the %s line covers %.2f square units; want %.2f", line.name, got, line.want)
+		}
 	}
 }

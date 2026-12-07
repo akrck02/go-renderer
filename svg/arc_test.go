@@ -5,6 +5,40 @@ import (
 	"testing"
 )
 
+func TestAnArcBecomesCurvesThroughItsEnds(test *testing.T) {
+	// half a circle of radius 5 around (5,0), from (0,0) to (10,0), flags written together
+	steps, err := readPathData("M0 0 A5 5 0 0110 0")
+	if err != nil {
+		test.Fatal(err)
+	}
+	if len(steps) < 3 || !near(steps[len(steps)-1].end(), point{10, 0}) {
+		test.Fatalf("the arc reads into %v, want curves ending at (10,0)", ends(steps))
+	}
+	for _, step := range steps[1:] {
+		end := step.end()
+		if step.kind != curveStep || math.Abs(math.Hypot(end.x-5, end.y)-5) > 1e-6 {
+			test.Errorf("a piece of the arc ends at %v, off its circle", end)
+		}
+	}
+	// sweep 1 turns the positive way, clockwise as the screen shows it, since y grows down: from
+	// the left end it goes up, over the top
+	if middle := steps[1].end(); middle.y > 0 {
+		test.Errorf("the arc goes through %v, on the side its sweep does not say", middle)
+	}
+}
+
+// An arc too small to reach its end is scaled up, as SVG says, and one with no radius is a line.
+func TestAnArcOutOfReachIsScaledAndOneWithoutRadiusIsALine(test *testing.T) {
+	steps, err := readPathData("M0 0 A1 1 0 0 1 10 0")
+	if err != nil || !near(steps[len(steps)-1].end(), point{10, 0}) {
+		test.Errorf("the small arc reads into %v, %v", ends(steps), err)
+	}
+	steps, _ = readPathData("M0 0 A0 5 0 0 1 10 0")
+	if len(steps) != 2 || steps[1].kind != lineStep {
+		test.Errorf("the arc without radius reads into %v, want a line", steps)
+	}
+}
+
 func TestAnArcsFlagsChooseWhichWayRoundItGoes(test *testing.T) {
 	cases := []struct {
 		name, path string
