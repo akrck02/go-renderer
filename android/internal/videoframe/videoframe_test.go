@@ -59,3 +59,29 @@ func TestTurningAPictureIntoColoursAllocatesNothing(test *testing.T) {
 		test.Errorf("a picture allocated %v times", allocations)
 	}
 }
+
+// firstPixelAt is the first pixel of a flat picture's colour, read as a picture lines tall.
+func firstPixelAt(lines int, luma, blue, red byte) [3]byte {
+	planes := flatPicture(luma, blue, red)
+	planes.Crop = image.Rect(0, 0, 4, lines) // only the first row is read, into one row
+	into := image.NewNRGBA(image.Rect(0, 0, 1, 1))
+	planes.ToRGBA(into)
+	pixel := into.NRGBAAt(0, 0)
+	return [3]byte{pixel.R, pixel.G, pixel.B}
+}
+
+// A film 720 lines tall (720p) is high definition, its colours the BT.709 standard's: the bytes
+// of BT.709's pure red read as about pure red from 720 lines up, and as another colour, BT.601's,
+// a line shorter.
+func TestAPicture720LinesTallTakesTheHighDefinitionColours(test *testing.T) {
+	const luma, blue, red = 63, 102, 240 // pure red in BT.709, limited range
+	for _, lines := range []int{720, 1080} {
+		got := firstPixelAt(lines, luma, blue, red)
+		if got[0] < 252 || got[1] > 3 || got[2] > 3 {
+			test.Errorf("BT.709's red, %d lines tall, read as %v; want about pure red", lines, got)
+		}
+	}
+	if got := firstPixelAt(719, luma, blue, red); got == firstPixelAt(720, luma, blue, red) {
+		test.Errorf("719 lines tall read as the high-definition colours, %v", got)
+	}
+}

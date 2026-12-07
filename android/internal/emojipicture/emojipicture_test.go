@@ -26,8 +26,11 @@ func TestAnEmojiFromJavaIsReadAsItWasDrawn(test *testing.T) {
 	}
 }
 
+// An answer is a whole picture only when its pixels are exactly its sides' worth: fewer would read
+// past them, and more mean the sides and the pixels came from different drawings.
 func TestAnAnswerThatIsNoWholePictureIsNoEmoji(test *testing.T) {
-	for _, answer := range [][]int32{nil, {2, 2, 0, 0, 0, 1, 2, 3}, {0, 0, 0, 0, 0}} {
+	tooFew, tooMany := []int32{2, 2, 0, 0, 0, 1, 2, 3}, []int32{1, 1, 0, 0, 0, 1, 2}
+	for _, answer := range [][]int32{nil, tooFew, tooMany, {0, 0, 0, 0, 0}} {
 		if _, _, _, _, found := FromJava(answer); found {
 			test.Fatalf("%v read as a picture", answer)
 		}

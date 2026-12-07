@@ -247,3 +247,13 @@ func TestEndingAStepAndReleasingEverythingAllocateNothing(test *testing.T) {
 		test.Errorf("ending a step and releasing everything allocated %v times", allocations)
 	}
 }
+
+// A trackpad swiped sideways, or a mouse's tilting wheel, scrolls only across: a program that
+// sleeps until input arrives must wake for it as for a scroll down.
+func TestAHorizontalScrollAloneCountsAsInput(test *testing.T) {
+	state := NewState()
+	state.Feed().AddHorizontalScroll(1)
+	if !state.Feed().HasInput() {
+		test.Fatal("a scroll across alone is not counted as input")
+	}
+}

@@ -2,8 +2,10 @@ package crashreport
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -130,5 +132,28 @@ func TestARunThatEndsBeforeRunDoesNotHandItsReportOnAgain(test *testing.T) {
 	// that run ends here, before Run; the next one starts
 	if last := New(inFolder).LastReport(); last == report {
 		test.Errorf("the run after one that never reached Run got the same report again: %q", last)
+	}
+}
+
+// crashingChildFolder names the environment variable that makes the test below crash in a
+// process of its own, keeping its report in the folder the variable holds.
+const crashingChildFolder = "CRASHREPORT_CRASH_INTO"
+
+// A run that crashes after Keep leaves its crash, with its panic's message, in the file for the
+// next run's LastReport: a phone shows nothing when an application closes, so the file is the
+// only account of what went wrong.
+func TestARunThatCrashesAfterKeepLeavesItsReportToTheNext(test *testing.T) {
+	if folder := os.Getenv(crashingChildFolder); folder != "" {
+		New(func() string { return folder }).Keep()
+		panic("the drawing fell over")
+	}
+	folder := test.TempDir()
+	child := exec.Command(os.Args[0], "-test.run=^TestARunThatCrashesAfterKeepLeavesItsReportToTheNext$")
+	child.Env = append(os.Environ(), crashingChildFolder+"="+folder)
+	if err := child.Run(); err == nil {
+		test.Fatal("the child that panics ended well")
+	}
+	if report := New(func() string { return folder }).LastReport(); !strings.Contains(report, "panic: the drawing fell over") {
+		test.Errorf("the next run's last crash is %q, want the panic", report)
 	}
 }

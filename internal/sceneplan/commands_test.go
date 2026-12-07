@@ -299,3 +299,27 @@ func TestAWaterGridHas256CellsASideUnlessAskedForFewer(test *testing.T) {
 		test.Fatalf("%d cells, want 32 × 32", cells)
 	}
 }
+
+// The sun's shadow map holds what an opaque surface hides from the sun, a masked one (a leaf
+// card, cut where its opacity is under its cutoff) too. A see-through surface lets the light
+// through, and an unlit one (a flat colour, as a sky or a sign) does not take part in lighting.
+func TestAnOpaqueSurfaceCastsAShadowAndASeeThroughOrUnlitOneDoesNot(test *testing.T) {
+	cases := []struct {
+		name     string
+		material *scene.Material
+		casts    bool
+	}{
+		{"opaque", &scene.Material{}, true},
+		{"masked", &scene.Material{AlphaCutoff: 0.5}, true},
+		{"glowing", &scene.Material{Kind: scene.GlowKind}, true},
+		{"translucent", &scene.Material{Transparent: true}, false},
+		{"additive", &scene.Material{Additive: true}, false},
+		{"unlit", &scene.Material{Kind: scene.UnlitKind}, false},
+	}
+	for _, surface := range cases {
+		command := Command{Material: surface.material, Transparent: IsTransparent(surface.material)}
+		if CastsShadow(command) != surface.casts {
+			test.Errorf("a %s surface casts a shadow: %v, want %v", surface.name, CastsShadow(command), surface.casts)
+		}
+	}
+}

@@ -174,3 +174,32 @@ func TestScrollingUpBringsTheOrbitCloser(test *testing.T) {
 		test.Fatalf("scrolling up took the orbit from %v to %v", before, orbit.Distance)
 	}
 }
+
+// A right drag, or a left drag with Shift held, pans: the target moves over the ground and the
+// orbit keeps its heading. A left drag alone turns it instead.
+func TestARightDragOrAShiftedLeftDragPansAndALeftDragTurns(test *testing.T) {
+	for _, each := range []struct {
+		name        string
+		button      input.MouseButton
+		shift, pans bool
+	}{
+		{"a right drag", input.MouseRight, false, true},
+		{"a left drag with Shift", input.MouseLeft, true, true},
+		{"a left drag", input.MouseLeft, false, false},
+	} {
+		orbit := NewOrbit(graphics.Vector{0, 0, 0, 1}, 100)
+		yaw, target := orbit.Yaw, orbit.Target
+		state := input.NewState()
+		state.WindowWidth, state.WindowHeight = 400, 240
+		state.Feed().SetKey(input.KeyShift, each.shift)
+		state.Feed().SetButton(each.button, true)
+		state.Feed().MoveCursor(200, 120)
+		state.Feed().MoveCursor(260, 120)
+		var lens viewpoint.Lens
+		orbit.Update(state, 0, &lens)
+		panned, turned := orbit.Target != target, orbit.Yaw != yaw
+		if panned != each.pans || turned == each.pans {
+			test.Errorf("%s: panned %v, turned %v; want panned %v", each.name, panned, turned, each.pans)
+		}
+	}
+}

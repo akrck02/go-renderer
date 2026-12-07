@@ -240,3 +240,24 @@ func TestAPinchWhosePadIsPressedPartwayLiftsItsFingersWhenItEnds(test *testing.T
 		test.Errorf("%d touches stay down after the pinch ended", touches)
 	}
 }
+
+// A pinch whose UP never came (the stream was cut, and a click began) leaves its fingers down as
+// touches; the next stream's UP or CANCEL, a click's too, lifts them, so later frames do not see
+// a pinch held forever.
+func TestAStreamsEndLiftsThePinchFingersStillDown(test *testing.T) {
+	for _, end := range []Action{ActionUp, ActionCancel} {
+		state, mouse := input.NewState(), MouseReader{}
+		pinch := []Point{{Finger: 0, X: 100, Y: 100}, {Finger: 1, X: 300, Y: 100}}
+		for _, event := range []touchpadEvent{
+			{action: ActionDown, fingers: pinch[:1]},
+			{action: ActionPointerDown, fingers: pinch},
+			{action: ActionDown, buttons: buttonPrimary},
+			{action: end},
+		} {
+			followTouchpad(state, &mouse, event)
+		}
+		if touches := len(state.Touches()); touches != 0 {
+			test.Errorf("after a click's %v, %d of the cut pinch's touches stay down", end, touches)
+		}
+	}
+}
