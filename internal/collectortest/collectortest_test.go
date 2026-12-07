@@ -2,6 +2,7 @@ package collectortest
 
 import (
 	"runtime"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -83,4 +84,24 @@ func TestSettleFailsTheTestWhenItsDeadlinePasses(test *testing.T) {
 	if !recorder.failed {
 		test.Error("Settle returned without failing while a cleanup queued before it still ran")
 	}
+}
+
+// earlierCleanups and earlierCleanupTime stand for an earlier test's leftovers: a few cleanups
+// that take a while, as deleting a large batch of GPU objects does.
+const earlierCleanups, earlierCleanupTime = 4, 200 * time.Millisecond
+
+// Cleanups queued before Settle have all finished when it returns, slow ones too.
+func TestSettleWaitsForSlowCleanupsQueuedBeforeIt(test *testing.T) {
+	var finished atomic.Int32
+	for range earlierCleanups {
+		object := new([16]byte)
+		runtime.AddCleanup(object, func(int) { time.Sleep(earlierCleanupTime); finished.Add(1) }, 0)
+		runtime.KeepAlive(object)
+	}
+	runtime.GC() // the earlier test's objects are collected and their cleanups queued
+	Settle(test)
+	if done := finished.Load(); done != earlierCleanups {
+		test.Errorf("Settle returned with %d of the %d cleanups queued before it finished", done, earlierCleanups)
+	}
+	time.Sleep(earlierCleanups * earlierCleanupTime) // let them end before the next test
 }

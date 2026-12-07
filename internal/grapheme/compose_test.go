@@ -3,7 +3,9 @@ package grapheme
 import "testing"
 
 // A letter and an accent written apart are the letter with its accent, as Unicode's NFC writes
-// them; an accent with no such letter, or a character that is no mark, composes nothing.
+// them, and so are the two halves of a two-part vowel sign, whose second half is a spacing mark
+// (Bengali's ো is ে and া); an accent with no such letter, or a character that is no mark,
+// composes nothing.
 func TestALetterAndAMarkComposeAsUnicodeWritesThem(test *testing.T) {
 	cases := []struct {
 		letter, mark, composed rune
@@ -12,8 +14,16 @@ func TestALetterAndAMarkComposeAsUnicodeWritesThem(test *testing.T) {
 		{'e', 0x0301, 'é', true},
 		{'E', 0x0300, 'È', true},
 		{'n', 0x0303, 'ñ', true},
-		{'ẹ', 0x0302, 'ệ', true}, // a second mark, in canonical order
-		{'e', 0x0331, 0, false},  // e with a macron below has no character of its own
+		{'ẹ', 0x0302, 'ệ', true},       // a second mark, in canonical order
+		{0x09C7, 0x09BE, 0x09CB, true}, // Bengali e + aa = o
+		{0x0B47, 0x0B3E, 0x0B4B, true}, // Oriya e + aa = o
+		{0x0BC6, 0x0BBE, 0x0BCA, true}, // Tamil e + aa = o
+		{0x0B92, 0x0BD7, 0x0B94, true}, // Tamil letter o + au length mark = letter au
+		{0x0CC6, 0x0CC2, 0x0CCA, true}, // Kannada e + uu = o
+		{0x0D46, 0x0D3E, 0x0D4A, true}, // Malayalam e + aa = o
+		{0x0DD9, 0x0DCF, 0x0DDC, true}, // Sinhala kombuva + aela-pilla = kombuva haa aela-pilla
+		{0x1B05, 0x1B35, 0x1B06, true}, // Balinese a + tedung = aa
+		{'e', 0x0331, 0, false},        // e with a macron below has no character of its own
 		{'e', 'f', 0, false},
 	}
 	for _, testCase := range cases {

@@ -51,8 +51,6 @@ func TestABrokenColourFontIsInvalid(test *testing.T) {
 	}
 }
 
-// Hunter q, round 43: what wraps where int has 32 bits.
-
 // A colour glyph's PNG length near 2^31 is refused, not sliced: 4 + length wraps negative where
 // int has 32 bits and passes the check against the record's length.
 func TestAColourGlyphWithAHugeLengthIsRefused(test *testing.T) {
