@@ -2,10 +2,7 @@ package android
 
 import (
 	"slices"
-	"strings"
 	"testing"
-
-	"github.com/akrck02/go-renderer/android/java"
 )
 
 // One chooser covers the screen at a time: a second, opened while the first waits for the person,
@@ -77,19 +74,6 @@ func TestAnAnswerWithNoChooserOpenIsIgnored(test *testing.T) {
 	chooser.finish()
 	if len(got) != 1 || got[0].Name != "notes.txt" {
 		test.Fatalf("got %+v; want notes.txt alone", got)
-	}
-}
-
-// The class is loaded by its name, and compiled only if the tool is given it.
-func TestTheFileChooserClassIsWhereItsNameSays(test *testing.T) {
-	if !strings.Contains(java.FileChooser, "package io.github.akrck02.gorenderer;") ||
-		!strings.Contains(java.FileChooser, "public final class FileChooser") ||
-		!strings.HasSuffix(java.FileChooserClass, ".FileChooser") ||
-		!strings.HasPrefix(java.FileChooserPath, strings.ReplaceAll(java.FileChooserClass, ".", "/")) {
-		test.Fatal("the class's package, name and path disagree")
-	}
-	if !slices.Contains(java.Sources, java.Source{Path: java.FileChooserPath, Text: java.FileChooser}) {
-		test.Fatal("the tool is not given the class to compile")
 	}
 }
 

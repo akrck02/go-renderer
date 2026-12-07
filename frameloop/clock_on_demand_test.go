@@ -7,9 +7,6 @@ import (
 	"github.com/akrck02/go-renderer/window"
 )
 
-// Hunter q, round 99: programs on demand that ask for frames in other ways than from Update,
-// once, or for later, since 3d76ba0 owes no time to a frame that answers only input.
-
 // framesTwentyASecond is the time between frames of a slow device, 20 frames a second.
 const framesTwentyASecond = 50 * time.Millisecond
 
@@ -187,5 +184,146 @@ func TestAWaitAskedForAgainAndAgainRunsOneStepEachTime(test *testing.T) {
 		if updates != 1 {
 			test.Errorf("blink %d ran %d steps, want 1", blink, updates)
 		}
+	}
+}
+
+// idle is a wait for input long enough that, owed, it would run the most steps a frame catches up.
+const idle = 400 * time.Millisecond
+
+// A program that draws on demand and asked for no frame has nothing moving while it waits: the
+// frame that answers the next press runs one step, where owing the wait ran a quarter of a
+// second's (14 at 60 a second), and an interface built in each step was built 14 times for it.
+func TestTheFirstFrameAfterAnIdleOnDemandRunsOneStep(test *testing.T) {
+	updates := 0
+	app := countingApplication(&updates)
+	app.DrawOnDemand = true
+	clock := stoppedClock(1.0 / 60)
+	if _, err := StepFrame(clock, app, false); err != nil {
+		test.Fatal(err)
+	}
+	clock.previous = clock.previous.Add(-idle) // the wait, without sleeping through it
+	updates = 0
+	if _, err := StepFrame(clock, app, false); err != nil {
+		test.Fatal(err)
+	}
+	if updates != 1 {
+		test.Errorf("the frame after %v idle ran %d steps, want 1", idle, updates)
+	}
+}
+
+// A program on demand that asked for its next frame is moving: the time until that frame is
+// owed to it, as to a continuous program, so it keeps the clock's pace.
+func TestAFrameOnDemandThatWasAskedForIsOwedTheTimeThatPassed(test *testing.T) {
+	updates := 0
+	app := countingApplication(&updates)
+	app.DrawOnDemand = true
+	app.Update = func(*window.Application, float64) error {
+		updates++
+		app.Input.RequestFrame(0) // something eases into place
+		return nil
+	}
+	clock := stoppedClock(1.0 / 60)
+	if _, err := StepFrame(clock, app, false); err != nil {
+		test.Fatal(err)
+	}
+	clock.previous = clock.previous.Add(-100 * time.Millisecond)
+	updates = 0
+	if _, err := StepFrame(clock, app, false); err != nil {
+		test.Fatal(err)
+	}
+	if updates < 5 {
+		test.Errorf("the frame asked for 100 ms later ran %d steps, want the 5 or 6 its time holds", updates)
+	}
+}
+
+// askingApplication is a program on demand that counts its steps and asks for its next frame
+// from Update and from Draw, each after its own delay when it has one.
+func askingApplication(updates *int, fromUpdate, fromDraw *time.Duration) *window.Application {
+	app := onDemandApplication(updates)
+	app.Update = func(app *window.Application, _ float64) error {
+		*updates++
+		if *fromUpdate >= 0 {
+			app.Input.RequestFrame(*fromUpdate)
+		}
+		return nil
+	}
+	app.Draw = func(app *window.Application) error {
+		if *fromDraw >= 0 {
+			app.Input.RequestFrame(*fromDraw)
+		}
+		return nil
+	}
+	return app
+}
+
+// noRequest marks a callback that asks for no frame.
+const noRequest = time.Duration(-1)
+
+// An animation that slows down asks for frames ever further apart: one asked for just under
+// shortestWait ahead is owed its time, as every frame of an animation is, and one just over is a
+// wait, answered with one step, as the frame rule says (window.Options.DrawOnDemand).
+func TestAFrameAskedForJustUnderAWaitIsOwedItsTimeAndJustOverIsNot(test *testing.T) {
+	for _, check := range []struct {
+		delay time.Duration
+		least int
+		most  int
+	}{
+		{shortestWait - time.Millisecond, 4, 6}, // one of its six steps borrowed by the frame before
+		{shortestWait + time.Millisecond, 1, 1},
+	} {
+		updates := 0
+		fromUpdate, fromDraw := check.delay, noRequest
+		app := askingApplication(&updates, &fromUpdate, &fromDraw)
+		clock := stoppedClock(1.0 / 60)
+		onDemandFrame(test, clock, app, 0)
+		updates = 0
+		onDemandFrame(test, clock, app, check.delay)
+		if updates < check.least || updates > check.most {
+			test.Errorf("a frame asked for %v ahead ran %d steps, want %d to %d", check.delay, updates, check.least, check.most)
+		}
+	}
+}
+
+// A program that asks for a frame from Update and from Draw (a caret's blink from one, an
+// animation from the other) is owed the time of the nearer request, whichever callback made it.
+func TestRequestsFromUpdateAndDrawCountByTheNearer(test *testing.T) {
+	for _, check := range []struct {
+		name                 string
+		fromUpdate, fromDraw time.Duration
+	}{
+		{"a blink from Update, an animation from Draw", 500 * time.Millisecond, 0},
+		{"an animation from Update, a blink from Draw", 0, 500 * time.Millisecond},
+	} {
+		updates := 0
+		fromUpdate, fromDraw := check.fromUpdate, check.fromDraw
+		app := askingApplication(&updates, &fromUpdate, &fromDraw)
+		clock := stoppedClock(1.0 / 60)
+		onDemandFrame(test, clock, app, 0)
+		updates = 0
+		onDemandFrame(test, clock, app, framesTwentyASecond)
+		if updates < 2 {
+			test.Errorf("%s: the next frame, %v later, ran %d steps, want the 3 its time holds", check.name, framesTwentyASecond, updates)
+		}
+	}
+}
+
+// A frame of a program that draws on demand comes when input or the program asked for it, so it
+// runs a step at once, borrowed from the next step's time. Frames that come faster than steps,
+// as a fast screen's do for a program that asks for every next one, do not each get one: the next
+// runs none while the borrowed step is owed, and asks for the frame again when a step is due.
+func TestFramesOnDemandFasterThanStepsWaitForTheNextStep(test *testing.T) {
+	updates := 0
+	app := countingApplication(&updates)
+	app.DrawOnDemand = true
+	clock := stoppedClock(1) // one step a second: none is due during the test
+	if stepped, err := StepFrame(clock, app, false); err != nil || !stepped || updates != 1 {
+		test.Fatalf("the first frame ran %d steps (stepped %v, %v), want one borrowed", updates, stepped, err)
+	}
+	if stepped, err := StepFrame(clock, app, false); err != nil || stepped || updates != 1 {
+		test.Fatalf("a frame while the borrowed step is owed ran %d steps in all (stepped %v, %v), want still one", updates, stepped, err)
+	}
+	delay, wanted := app.Input.Feed().TakeFrameRequest()
+	if !wanted || delay < 900*time.Millisecond {
+		test.Errorf("the frame without a step asked for the next at %v (asked: %v), want when the next step is due, in about a second", delay, wanted)
 	}
 }

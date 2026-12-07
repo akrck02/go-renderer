@@ -1,6 +1,8 @@
 package keyreading
 
 import (
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/akrck02/go-renderer/input"
@@ -98,5 +100,26 @@ func TestAKeyThatNeitherNamesNorTypesIsLeftToAndroid(test *testing.T) {
 	}
 	if !reader.Pass(state, Press{Pressed: true}, types('ñ')) || state.TypedText() != "ñ" {
 		test.Errorf("a key that types ñ was left to Android, or typed %q", state.TypedText())
+	}
+}
+
+// Press's comment sends a reader to the android package's file where the drawing thread reads key
+// events: the file it names must be the one that makes presses (after a split it once named
+// input.go, which holds the pointers alone).
+func TestTheFilePressesCommentNamesMakesThePresses(test *testing.T) {
+	source, err := os.ReadFile("reading.go")
+	if err != nil {
+		test.Fatal(err)
+	}
+	const named = "the android package's key_events.go"
+	if !strings.Contains(string(source), named) {
+		test.Fatalf("Press's comment no longer says %s: name the file that makes presses, and check it here", named)
+	}
+	android, err := os.ReadFile("../../key_events.go")
+	if err != nil {
+		test.Fatal(err)
+	}
+	if !strings.Contains(string(android), "keyreading.Press{") {
+		test.Errorf("Press's comment says presses are made in %s, but no keyreading.Press is made there", named)
 	}
 }

@@ -45,13 +45,20 @@ func TestOnlyFocusGivesTheControls(test *testing.T) {
 	}
 }
 
-func TestExitingAndLossAskTheProgramToEnd(test *testing.T) {
+// The runtime ends a program by telling its session to exit or that it will be lost; a lost
+// instance, or a call that fails, ends it too, through lose.
+func TestExitingOrALossAsksTheProgramToEnd(test *testing.T) {
 	for _, last := range []sessionState{stateExiting, stateLossPending} {
 		var life lifecycle
 		play(&life, stateReady, stateFocused, stateVisible, stateSynchronized, stateStopping, stateIdle, last)
 		if !life.exiting || life.running {
 			test.Fatalf("state %d: exiting %v running %v", last, life.exiting, life.running)
 		}
+	}
+	var life lifecycle
+	life.lose()
+	if !life.exiting {
+		test.Fatal("a lost instance did not ask the program to end")
 	}
 }
 
@@ -71,14 +78,6 @@ func TestTheSessionCanRunAgainAfterStopping(test *testing.T) {
 	play(&life, stateReady, stateStopping, stateIdle)
 	if step := life.change(stateReady); step != stepBegin {
 		test.Fatalf("ready again asked %d", step)
-	}
-}
-
-func TestLoseAsksTheProgramToEnd(test *testing.T) {
-	var life lifecycle
-	life.lose()
-	if !life.exiting {
-		test.Fatal("lose did not ask the program to end")
 	}
 }
 

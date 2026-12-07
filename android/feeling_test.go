@@ -3,7 +3,7 @@ package android
 import "testing"
 
 // Each feeling has Android's constant for it, and the older phones the nearest they have.
-func TestFeelingsHaveTheirConstants(test *testing.T) {
+func TestEachFeelingIsAndroidsConstantOrTheNearestAnOlderPhoneHas(test *testing.T) {
 	cases := []struct {
 		feeling Feeling
 		level   int

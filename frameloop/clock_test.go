@@ -1,6 +1,7 @@
 package frameloop
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -70,23 +71,85 @@ func TestUntilNextStepIsNeverNegative(test *testing.T) {
 	}
 }
 
-// A frame of a program that draws on demand comes when input or the program asked for it, so it
-// runs a step at once, borrowed from the next step's time. Frames that come faster than steps,
-// as a fast screen's do for a program that asks for every next one, do not each get one: the next
-// runs none while the borrowed step is owed, and asks for the frame again when a step is due.
-func TestFramesOnDemandFasterThanStepsWaitForTheNextStep(test *testing.T) {
+// A step that is not a number runs the program at 1/60 of a second, as 0 does: Update still runs.
+// A step the program works out (0/0 for a rate it has not read yet) can be NaN.
+func TestAStepThatIsNotANumberRunsAtTheDefaultStep(test *testing.T) {
 	updates := 0
 	app := countingApplication(&updates)
-	app.DrawOnDemand = true
-	clock := stoppedClock(1) // one step a second: none is due during the test
-	if stepped, err := StepFrame(clock, app, false); err != nil || !stepped || updates != 1 {
-		test.Fatalf("the first frame ran %d steps (stepped %v, %v), want one borrowed", updates, stepped, err)
+	clock := stoppedClock(math.NaN())
+	clock.previous = clock.now().Add(-time.Second)
+	if err := clock.Advance(app); err != nil {
+		test.Fatal(err)
 	}
-	if stepped, err := StepFrame(clock, app, false); err != nil || stepped || updates != 1 {
-		test.Fatalf("a frame while the borrowed step is owed ran %d steps in all (stepped %v, %v), want still one", updates, stepped, err)
+	if clock.Step() != 1.0/60 || updates == 0 {
+		test.Errorf("a NaN step is %v and a quarter of a second ran %d updates", clock.Step(), updates)
 	}
-	delay, wanted := app.Input.Feed().TakeFrameRequest()
-	if !wanted || delay < 900*time.Millisecond {
-		test.Errorf("the frame without a step asked for the next at %v (asked: %v), want when the next step is due, in about a second", delay, wanted)
+}
+
+// The pace tests run a Clock on a time they move; this one runs StepFrame on the real time, so a
+// change that broke the pace on a phone still fails here. A resized first frame borrows a step; a
+// frame 100 milliseconds later runs the 6 steps of 1/60 of a second that time holds, less the borrowed one (a loaded machine only makes
+// it later, and never more than the clock's quarter of a second).
+func TestTheRealClockRunsAsManyStepsAsALateFrameHolds(test *testing.T) {
+	updates := 0
+	app := &window.Application{Input: input.NewState()}
+	app.Update = func(*window.Application, float64) error { updates++; return nil }
+	clock := NewClock(1.0 / 60)
+	if _, err := StepFrame(clock, app, true); err != nil {
+		test.Fatal(err)
+	}
+	if updates < 1 {
+		test.Fatalf("a resized first frame ran %d steps, want a borrowed one", updates)
+	}
+	const late = 100 * time.Millisecond
+	time.Sleep(late)
+	before := updates
+	if _, err := StepFrame(clock, app, false); err != nil {
+		test.Fatal(err)
+	}
+	if steps := updates - before; steps < 5 || steps > 16 {
+		test.Errorf("a frame %v late ran %d steps, want about 6 (at most 15, the quarter-second cap)", late, steps)
+	}
+}
+
+// runFrames runs a drawing thread's frames for a while of a clock's time the test moves, as a loop held to
+// a cap does: a frame each interval, which runs its update steps. It returns the updates and the
+// frames.
+func runFrames(test *testing.T, framesPerSecond int, onDemand bool, length time.Duration) (updates, frames int) {
+	test.Helper()
+	app := &window.Application{Options: window.Options{DrawOnDemand: onDemand}}
+	app.Update = func(*window.Application, float64) error { updates++; return nil }
+	start := time.Unix(0, 0)
+	now := start
+	clock := clockAt(&now)
+	interval := time.Second / time.Duration(framesPerSecond)
+	for ; now.Sub(start) < length; now = now.Add(interval) {
+		frames++
+		if _, err := StepFrame(clock, app, false); err != nil {
+			test.Fatal(err)
+		}
+	}
+	return updates, frames
+}
+
+// A program that draws continuously runs as many update steps as the time requires, whatever the
+// cap: at 30, 60 or 120 frames a second, half a second is 30 steps of 1/60 of a second, as on the
+// desktop and in the browser. One step a frame ran 15 at a cap of 30, and 60 at a cap of 120.
+func TestAContinuousProgramsPaceFollowsTheClockAtEveryCap(test *testing.T) {
+	for _, framesPerSecond := range []int{30, 60, 120} {
+		if updates, _ := runFrames(test, framesPerSecond, false, 500*time.Millisecond); updates < 29 || updates > 30 {
+			test.Errorf("at a cap of %d: %d update steps in half a second, want 30", framesPerSecond, updates)
+		}
+	}
+}
+
+// A program that draws on demand and animates asks for every next frame, and its pace follows
+// the clock too, as everywhere: half a second is 30 steps at 30 or 120 frames a second, and one
+// more when its first frame borrowed one from the next step's time. One step a frame ran 15 and 60.
+func TestAnAnimatingProgramOnDemandFollowsTheClockAtEveryCap(test *testing.T) {
+	for _, framesPerSecond := range []int{30, 120} {
+		if updates, _ := runFrames(test, framesPerSecond, true, 500*time.Millisecond); updates < 29 || updates > 31 {
+			test.Errorf("at a cap of %d: %d update steps in half a second, want 30", framesPerSecond, updates)
+		}
 	}
 }

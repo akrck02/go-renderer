@@ -13,9 +13,9 @@ import (
 	"time"
 )
 
-// Hunter q, round 101: what the island's page (index.html, 00922b3) shows a visitor when the
-// program cannot start. The page's own script runs under Node with a tiny page around it
-// (testdata/page.js), as the browser package's tests run their WebAssembly.
+// These tests check what the island's page (index.html) shows a visitor when the program cannot
+// start. The page's own script runs under Node with a tiny page around it (testdata/page.js), as
+// the browser package's tests run their WebAssembly.
 
 // pageTimeout is the longest a page's run may take, its build included.
 const pageTimeout = 3 * time.Minute

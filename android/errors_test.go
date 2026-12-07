@@ -1,15 +1,19 @@
 package android
 
-import "testing"
+import (
+	"testing"
 
-func TestVideoNotOpenedIsNamedForItsPackage(test *testing.T) {
-	if VideoNotOpened.Name() != "android.video-not-opened" {
-		test.Fatalf("VideoNotOpened is %s", VideoNotOpened.Name())
+	"github.com/akrck02/go-renderer/failure"
+)
+
+func TestEachCodeHasItsOwnName(test *testing.T) {
+	codes := map[*failure.Code]string{
+		VideoNotOpened:        "android.video-not-opened",
+		HeadsetContextNotMade: "android.headset-context-not-made",
 	}
-}
-
-func TestHeadsetContextNotMadeIsNamedForItsPackage(test *testing.T) {
-	if HeadsetContextNotMade.Name() != "android.headset-context-not-made" {
-		test.Fatalf("HeadsetContextNotMade is %s", HeadsetContextNotMade.Name())
+	for code, want := range codes {
+		if code.Name() != want {
+			test.Errorf("a code is named %s, want %s", code.Name(), want)
+		}
 	}
 }

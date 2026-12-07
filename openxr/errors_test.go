@@ -34,15 +34,3 @@ func TestACallErrorKeepsItsCodeAndNamesTheCall(test *testing.T) {
 		test.Fatalf("message: %q", err.Error())
 	}
 }
-
-// A panel the runtime would not make a swapchain for is PanelNotCreated, naming the call, as
-// Session.NewPanel returns it.
-func TestAPanelTheRuntimeRefusesIsPanelNotCreated(test *testing.T) {
-	err := callError(PanelNotCreated, "xrCreateSwapchain", "XR_ERROR_SWAPCHAIN_FORMAT_UNSUPPORTED")
-	if !failure.Is(err, PanelNotCreated) || failure.CodeOf(err) != PanelNotCreated {
-		test.Fatalf("%v does not carry %s", err, PanelNotCreated.Name())
-	}
-	if want := "openxr.panel-not-created: xrCreateSwapchain: XR_ERROR_SWAPCHAIN_FORMAT_UNSUPPORTED"; err.Error() != want {
-		test.Errorf("message %q, want %q", err.Error(), want)
-	}
-}

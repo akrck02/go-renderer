@@ -20,7 +20,7 @@ closer.
 The program is 7.8 MB, and the page says "Loading the island…" until it arrives. Python's
 little server sends it as it is; a real host (GitHub Pages, nginx with gzip) compresses it to
 about 2.1 MB, which on a 10 Mbit/s line is the difference between six seconds and under two. A
-test (`cmd/web-island/size_test.go`) keeps it so: it fails past 8 MB, or 2.2 MB compressed.
+test (`cmd/web-island/main_test.go`) keeps it so: it fails past 8 MB, or 2.2 MB compressed.
 If the program cannot start, the page says why in place of the island: "Could not start:
 browser.webgl2-missing: this browser has no WebGL2" in a browser without WebGL2. If it stops
 later, the page says "Stopped:" and why. The pages call `browser.ShowWhyItStopped` with the error

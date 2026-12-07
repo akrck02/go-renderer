@@ -184,3 +184,33 @@ func TestATextureWithTransparencyCannotLoseIt(test *testing.T) {
 		test.Errorf("a transparent picture asked in ETC1 is kept in %v, wanted RGBA8", format)
 	}
 }
+
+func TestTexturesAreTiledFromTheBottomInMortonOrder(test *testing.T) {
+	const size = 16
+	pixels := make([]byte, size*size)
+	at := func(x, y int) *byte { return &pixels[y*size+x] }
+	*at(0, size-1) = 1 // bottom-left: the first pixel
+	*at(1, size-1) = 2 // its right: the second
+	*at(0, size-2) = 3 // above it: the third
+	*at(8, size-1) = 4 // the next tile along the bottom row
+	*at(0, size-9) = 5 // the first tile of the second row of tiles
+	*at(7, 7) = 6      // the top-left tile's bottom row, its last pixel
+	tiled := tileForPICA(nil, pixels, size)
+	checks := map[int]byte{0: 1, 1: 2, 2: 3, 64: 4, 2 * 64: 5, 2*64 + mortonInTile(7, 0): 6}
+	for index, want := range checks {
+		if tiled[index] != want {
+			test.Errorf("tiled[%d] = %d, want %d", index, tiled[index], want)
+		}
+	}
+}
+
+func TestPicturesAreTiledAsAlphaBlueGreenRed(test *testing.T) {
+	const size = 8
+	pixels := make([]byte, size*size*4)
+	bottomLeft := (size - 1) * size * 4
+	copy(pixels[bottomLeft:], []byte{10, 20, 30, 40}) // red, green, blue, alpha
+	tiled := tileRGBAForPICA(nil, pixels, size)
+	if tiled[0] != 40 || tiled[1] != 30 || tiled[2] != 20 || tiled[3] != 10 {
+		test.Fatalf("first pixel %v, want 40 30 20 10", tiled[0:4])
+	}
+}

@@ -66,3 +66,43 @@ func TestAListsLayoutChangesWhenAnotherListChangesTheAtlasAtItsSize(test *testin
 		test.Error("the atlas changed at its size and the first list's layout reads as the same")
 	}
 }
+
+func TestQuadsBecomeFourCornersInRunsOfPicturesOrNone(test *testing.T) {
+	quads := []overlay.Quad{
+		{Screen: [4]float32{10, 20, 30, 40}, Atlas: [4]float32{0, 0, 256, 128}, Color: [4]float32{1, 0.5, 0, 1}},
+		{Screen: [4]float32{0, 0, 1, 1}, Pictured: true, Picture: [4]float32{0, 0, 512, 256}},
+		{Screen: [4]float32{0, 0, 1, 1}, Pictured: true},
+		{Screen: [4]float32{0, 0, 1, 1}},
+	}
+	vertices := make([]float32, len(quads)*4*floatsPerQuadVertex)
+	runs := writeQuadVertices(vertices, nil, quads, 512, 1024)
+	want := []quadRun{{0, 1, false}, {1, 2, true}, {3, 1, false}}
+	if len(runs) != len(want) {
+		test.Fatalf("runs %v, want %v", runs, want)
+	}
+	for index := range want {
+		if runs[index] != want[index] {
+			test.Fatalf("runs %v, want %v", runs, want)
+		}
+	}
+	corner := func(quad, number int) []float32 {
+		start := (quad*4 + number) * floatsPerQuadVertex
+		return vertices[start : start+floatsPerQuadVertex]
+	}
+	// The first corner is the top-left: the atlas's top-left, 0, 0.
+	if first := corner(0, 0); first[0] != 10 || first[1] != 20 || first[2] != 0 || first[3] != 0 || first[4] != 1 || first[5] != 0.5 {
+		test.Fatalf("first corner %v", first)
+	}
+	// The third corner is the bottom-right: atlas 256, 128 of 512.
+	if third := corner(0, 2); third[0] != 30 || third[1] != 40 || third[2] != 0.5 || third[3] != 0.25 {
+		test.Fatalf("third corner %v", third)
+	}
+	// The fourth is the top-right.
+	if fourth := corner(0, 3); fourth[0] != 30 || fourth[1] != 20 {
+		test.Fatalf("fourth corner %v", fourth)
+	}
+	// The picture's bottom-right corner: 512, 256 of 1024.
+	if pictured := corner(1, 2); pictured[8] != 0.5 || pictured[9] != 0.25 {
+		test.Fatalf("pictured corner %v", pictured)
+	}
+}

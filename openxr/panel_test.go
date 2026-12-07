@@ -49,3 +49,25 @@ func TestAPanelWithItsOwnTargetIsDrawnWhereItSays(test *testing.T) {
 		test.Fatalf("the panel's target is %v (%v, asked %d times), want 9 from its own", target, err, asked)
 	}
 }
+
+// Only the panels shown with a size go in the frame, by their index among all made, in the order
+// they were made; choosing them allocates nothing, as EndFrame runs every frame.
+func TestOnlyShownPanelsWithASizeGoInTheFrameInTheOrderTheyWereMade(test *testing.T) {
+	hidden, shown, sizeless, last := DetachedPanel(10, 10), DetachedPanel(10, 10), DetachedPanel(10, 10), DetachedPanel(10, 10)
+	shown.Shown, sizeless.Shown, last.Shown = true, true, true
+	shown.FitWidth(1)
+	last.FitWidth(2)
+	panels := []*Panel{hidden, shown, sizeless, last}
+	var indices []int
+	eachShown(panels, func(index int, _ *Panel) { indices = append(indices, index) })
+	if len(indices) != 2 || indices[0] != 1 || indices[1] != 3 {
+		test.Fatalf("the frame holds the panels %v, want [1 3]", indices)
+	}
+	count := 0
+	if allocations := testing.AllocsPerRun(100, func() {
+		count = 0
+		eachShown(panels, func(int, *Panel) { count++ })
+	}); allocations != 0 {
+		test.Errorf("choosing the shown panels allocates %v times a frame", allocations)
+	}
+}
