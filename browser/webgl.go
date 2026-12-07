@@ -149,7 +149,7 @@ func (webgl *WebGL) DeleteBuffer(buffer gles.Buffer) {
 }
 
 // SetBufferData implements gles.Functions. The bytes go in the scratch array itself, and WebGL2's
-// bufferData reads the first len(data) of them (its srcOffset and length): a view of the right
+// bufferData reads the first len(data) of them (its source offset and length): a view of the right
 // length (subarray) would be a new JavaScript object, and a js.Value allocated, at every upload,
 // which the 2D overlay makes in every frame. A length of 0 means "the whole array" to WebGL, so
 // nothing is sent as an empty array of its own.
