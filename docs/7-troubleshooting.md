@@ -347,7 +347,9 @@ message carries what Android said. MP4 with H.264 plays on every phone.
 - **The rest** (`android.headset-context-not-made`, `openxr.controls-not-created`,
   `openxr.panel-not-created`, `openxr.framebuffer-incomplete`, `openxr.frame-failed`): the
   runtime or the driver refused a step. Open an issue with the message.
-  `openxr.panel-not-drawable` is a program asking for a panel's picture outside a drawn frame.
+  `openxr.panel-not-drawable` is a program asking for a panel's picture (`Panel.Target`) outside
+  a drawn frame, or of a panel no session made (`DetachedPanel`): ask for it between
+  `BeginFrame` and `EndFrame`, only when `Frame.ShouldRender`, of a panel the session made.
 
 The details are in [headsets](4-guides/14-headsets.md).
 
@@ -364,7 +366,9 @@ and devkitPro's libctru and citro3d. See [on the Nintendo 3DS](4-guides/8-3ds.md
   pixels asked for in a format without opacity (RGB565 or ETC1). It is drawn in RGBA8 anyway; ask
   for that, or give a picture without see-through pixels.
 - **`nintendo3ds.invalid-vertices`:** a list of values that does not make whole vertices: its
-  length is not a multiple of the values per vertex.
+  length is not a multiple of the values per vertex, the sum of `NewVertexBuffer`'s sizes (7 for
+  `{3, 4}`, a position and a colour), or there are no values or no sizes. Check how the list is
+  filled: one vertex's values are usually missing at its end.
 - **`nintendo3ds.invalid-shader`:** `LoadShader` was given an empty `.shbin`, or one citro3d cannot
   read. Build it again with devkitPro's `picasso`, and check that the file is embedded whole.
 - **`nintendo3ds.lights-unlit`:** reported once when there is no room in the GPU's memory for the

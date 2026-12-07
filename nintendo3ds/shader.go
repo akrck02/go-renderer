@@ -64,7 +64,6 @@ import (
 	"slices"
 	"unsafe"
 
-	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/graphics"
 )
 
@@ -77,8 +76,8 @@ type Shader struct {
 
 // LoadShader reads a .shbin binary. The bytes are copied, so the slice can be dropped.
 func LoadShader(binary []byte) (*Shader, error) {
-	if len(binary) == 0 {
-		return nil, failure.Wrap(InvalidShader, "empty", nil)
+	if err := checkShaderBinary(binary); err != nil {
+		return nil, err
 	}
 	shader := &Shader{}
 	shader.program = C.loadShader(unsafe.Pointer(&binary[0]), C.u32(len(binary)), &shader.parsed, &shader.copy)
@@ -126,19 +125,16 @@ type VertexBuffer struct {
 // NewVertexBuffer copies interleaved float attributes to linear memory. sizes gives how many
 // floats each attribute has, for instance {3, 4} for a position and a colour.
 func NewVertexBuffer(values []float32, sizes []uint8) (*VertexBuffer, error) {
-	floatsPerVertex := 0
-	for _, size := range sizes {
-		floatsPerVertex += int(size)
-	}
-	if floatsPerVertex == 0 || len(values) == 0 || len(values)%floatsPerVertex != 0 {
-		return nil, InvalidVertices
+	floats, err := floatsPerVertex(values, sizes)
+	if err != nil {
+		return nil, err
 	}
 	bytes := len(values) * 4
 	data := copyToLinearMemory(unsafe.Pointer(&values[0]), bytes)
 	if data == nil {
 		return nil, OutOfLinearMemory
 	}
-	return &VertexBuffer{data: data, sizes: slices.Clone(sizes), stride: floatsPerVertex * 4, vertices: len(values) / floatsPerVertex}, nil
+	return &VertexBuffer{data: data, sizes: slices.Clone(sizes), stride: floats * 4, vertices: len(values) / floats}, nil
 }
 
 // DrawTriangles draws the buffer's vertices, three by three, through the shader in use.
