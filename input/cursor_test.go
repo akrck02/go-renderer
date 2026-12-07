@@ -2,6 +2,44 @@ package input
 
 import "testing"
 
+// CursorX and CursorY are exported fields, so a program may write them: to put the cursor back in
+// the middle for mouse-look, say, where LockCursor is the way. The backend's next move then counts
+// from where the program put it, and CursorDeltaX takes the whole jump: a camera turned by the
+// cursor's movement spins by the distance the program moved it. The movement of a step is what the
+// pointer did, whatever a program wrote.
+func TestTheCursorsMovementIsWhatThePointerDidWhateverAProgramWrote(test *testing.T) {
+	state := NewState()
+	state.Feed().MoveCursor(400, 300)
+	state.Feed().EndFrame()
+	state.CursorX, state.CursorY = 0, 0 // the program puts the cursor somewhere else
+	state.Feed().MoveCursor(401, 300)
+	if state.CursorDeltaX != 1 || state.CursorDeltaY != 0 {
+		test.Errorf("the pointer moved 1,0 and the step's movement is %v,%v", state.CursorDeltaX, state.CursorDeltaY)
+	}
+}
+
+// A program acts on a click where the pointer is: the guides plant a tree at
+// PointOnGround(state.CursorX, state.CursorY) when state.Clicked. A click and then a move away,
+// arriving in one step (a frame that took long to draw, a viewer that waits for input and reads
+// what came meanwhile), must still be read where the click was, or the tree goes where the
+// pointer went after it: read as a shortcut's modifier is, the move belongs to the next step.
+func TestAClickFollowedByAMoveInOneStepIsReadWhereItWasClicked(test *testing.T) {
+	state := NewState()
+	feed := state.Feed()
+	feed.MoveCursor(100, 100)
+	feed.EndFrame()
+	feed.SetButton(MouseLeft, true)
+	feed.SetButton(MouseLeft, false)
+	feed.MoveCursor(400, 300) // the hand goes on, before the step is read
+	if !state.Clicked(MouseLeft) {
+		test.Fatal("the click was not read")
+	}
+	if state.CursorX != 100 || state.CursorY != 100 {
+		test.Errorf("the click reads with the pointer at (%v, %v), where it went after; it was clicked at (100, 100)",
+			state.CursorX, state.CursorY)
+	}
+}
+
 // The move held back after a click is the next step's: the pointer is there then, and the step
 // reads how far it went, so a camera or a hover follows the hand one step late, not never.
 func TestAMoveAfterAClickIsTheNextStepsMove(test *testing.T) {
