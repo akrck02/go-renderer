@@ -17,7 +17,6 @@ var walkFunctions = []string{"filepath.WalkDir", "filepath.Walk", "fs.WalkDir"}
 // called as a bare statement throws its error away, so a comment on its line or the line above
 // must say why that is right (as findFontFile's does).
 func TestEveryFolderWalkWhoseErrorIsDroppedSaysWhy(test *testing.T) {
-	test.Skip("hunter: fontfiles' Fallbacks.list and overlay's colourEmojiFiles drop WalkDir's error without a word (round 229)")
 	for _, path := range moduleSources(test) {
 		if isAuthors(path) {
 			continue

@@ -63,13 +63,14 @@ func (fallback *Fallbacks) list() {
 	fallback.read = map[string][]*opentype.Font{}
 	fallback.found = nil
 	for _, folder := range fallback.folders {
-		filepath.WalkDir(folder, func(path string, entry os.DirEntry, err error) error {
+		// A folder that cannot be walked is skipped: the others may hold the characters.
+		_ = filepath.WalkDir(folder, func(path string, entry os.DirEntry, err error) error {
 			if err != nil || entry.IsDir() || !isFontFile(path) {
-				return nil
+				return nil // an entry that cannot be read is skipped, and the walk goes on
 			}
 			information, err := entry.Info()
 			if err != nil {
-				return nil
+				return nil // a file removed since it was listed is no fallback
 			}
 			fallback.files = append(fallback.files, fontFile{path: path, name: PlainName(path), size: information.Size()})
 			return nil

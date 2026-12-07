@@ -97,9 +97,13 @@ func (files *fontFileEmoji) unread() bool {
 func colourEmojiFiles(folders []string) []string {
 	var found []string
 	for _, folder := range folders {
-		filepath.WalkDir(folder, func(path string, entry os.DirEntry, err error) error {
+		// A folder that cannot be walked is skipped: another may hold the emoji.
+		_ = filepath.WalkDir(folder, func(path string, entry os.DirEntry, err error) error {
+			if err != nil {
+				return nil // an entry that cannot be read is skipped, and the walk goes on
+			}
 			name := fontfiles.PlainName(path)
-			if err == nil && !entry.IsDir() && fontfiles.HasFontExtension(path) && strings.Contains(name, "emoji") && (strings.Contains(name, "color") || strings.Contains(name, "colour")) {
+			if !entry.IsDir() && fontfiles.HasFontExtension(path) && strings.Contains(name, "emoji") && (strings.Contains(name, "color") || strings.Contains(name, "colour")) {
 				found = append(found, path)
 			}
 			return nil
