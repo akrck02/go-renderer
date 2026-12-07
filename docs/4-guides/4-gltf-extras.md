@@ -3,7 +3,9 @@
 glTF describes geometry and materials, but not things like the sky at night, the tide or which
 surfaces you can walk on. The renderer reads those from the file's *extras*: free JSON that glTF
 allows on scenes, nodes, meshes and materials. Any program that writes glTF (Go Scene Builder does)
-can use them.
+can use them. Why extras and not an extension of our own? Every glTF reader keeps extras and is free
+to ignore them, so a file that uses them still opens in any other viewer; a required extension of
+our own would make those viewers refuse it.
 
 <table>
 <tr><th width="50%">The sky by day</th><th width="50%">The same sky at night</th></tr>

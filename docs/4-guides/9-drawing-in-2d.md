@@ -1,7 +1,8 @@
 # ✏️ Drawing in 2D
 
 This guide is for a Go programmer who wants flat shapes on screen: a card, a label, a line
-drawing. At the end you will know every command of a `draw2d.List` and how to show one.
+drawing. At the end you will know the commands of a `draw2d.List` that most interfaces need, how
+to show one, and where the others (lights, frosted glass) are explained.
 
 <p align="center"><img alt="A white card with a soft shadow, a yellow bulb icon and the words 'The lighthouse is lit', next to the outline of a lighthouse drawn as a dark line" src="../images/guide-flat.png" width="480"></p>
 
@@ -106,6 +107,12 @@ fmt.Println(len(drawing.Commands), "commands") // 4 commands
 Put the shadow first: later commands cover earlier ones. Colours come from `draw2d.MustHex`, with an
 optional opacity as the last two digits.
 
+`MustHex` panics on a colour it cannot read. That is on purpose: it is for colours written in the
+program, such as a theme's, where a typo should stop the program the first time it runs. A colour
+a person typed (a settings file, a field) is read with `ParseHex` instead, which also takes the
+short `#rgb` form and gives `draw2d.invalid-colour` when it cannot read one. `ExampleParseHex` shows
+both.
+
 ## Clips and layers
 
 A clip cuts what follows to a rectangle. A layer lifts what follows above lower layers, whatever
@@ -153,7 +160,15 @@ drawing.Image(tiles, draw2d.Rectangle{X: 24, Y: 24, Width: 64, Height: 64}, 8, w
 ```
 
 After changing its pixels, call `tiles.Changed()` so the renderer uploads them again (a video's
-next frame). Lights over images and frosted glass are in [the overlay](3-overlay.md#pictures).
+next frame).
+
+A picture from anywhere (a download, a file a person chose) can declare far more pixels than the
+program means to hold. `PictureSize` reads the size its header declares, and `DecodingBytes` how
+many bytes decoding will take, both without decoding a pixel: a program can say no before it
+spends the memory. `DecodingBytes` is more than 4 bytes a pixel when the colours must be turned
+into straight RGBA on the way, as `ExampleDecodingBytes` shows.
+
+Lights over images and frosted glass are in [the overlay](3-overlay.md#pictures).
 
 ## Paths and strokes
 

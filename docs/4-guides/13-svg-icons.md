@@ -53,12 +53,19 @@ draws more simply than a browser:
   stroke.
 - A dash that runs over a closed outline's start is cut there, into two dashes with caps.
 
-Numbers no icon needs (a radius of `1e200`, a width of `Inf`, dashes of a millionth of a pixel)
-are drawn as near as they can be, never stopping or slowing the program: icon themes come from
-anyone.
-Two errors have codes: `svg.not-an-svg` for a document that is not SVG at all, and `svg.bad-path`
-for a path whose data breaks SVG's grammar. With the second, `Read` still gives the drawing, with
-everything it could read, as a browser would.
+Icon themes come from anyone, so nothing in a document may stop or slow the program. Numbers no
+icon needs (a radius of `1e200`, a width of `Inf`, dashes of a millionth of a pixel) are drawn as
+near as they can be. Sizes no icon reaches are refused instead, as drawing them would take
+gigabytes and seconds.
+
+Each error has a code, so a program can tell them apart without reading their text:
+
+| Code | When | The drawing |
+|---|---|---|
+| `svg.not-an-svg` | the document is not XML, or not an `<svg>` | none |
+| `svg.bad-path` | a path's data breaks SVG's grammar | given, with everything that could be read, as a browser would |
+| `svg.too-deep` | more than 1,024 elements inside one another | none |
+| `svg.too-many-steps` | the shapes hold more than about a million lines, curves and moves together | none |
 
 We checked it against librsvg, the library GNOME draws SVG with, on Catppuccin's and Material's
 icon sets for Zed, 6,500 icons: every one reads, and at 32 pixels they differ from librsvg's by

@@ -67,6 +67,15 @@ viewer.Edit(world, options, "Editor", func(world *scene.Scene, state *input.Stat
 })
 ```
 
+An editor also moves the view for the user, as when they open another part of what they edit or
+press a zoom button. `View.FrameGround(minimumX, minimumZ, maximumX, maximumZ)` aims the cameras at
+a rectangle of ground and fits the map's span to it. `View.ZoomBy(2)` shows half as much, and
+`View.Span()` says how much ground the map shows, for a zoom label. Framing and zooming act after
+the step, so the frame the user sees and the point under the pointer still agree. A rectangle of no
+ground (the bounds of an empty selection run from +∞ to −∞, a minimum past its maximum, a corner
+that is not a number) leaves the cameras where they were: framing nothing should not throw the view
+into the middle of the world.
+
 ## Orbit camera (default)
 
 | Control | Action |

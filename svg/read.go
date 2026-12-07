@@ -68,7 +68,9 @@ type frame struct {
 
 // Read reads an SVG document. A document that is not XML, or not an <svg>, is NotAnSVG. A path
 // that cannot be read is BadPath, and the drawing is still given, with what could be read of it,
-// as a browser draws it.
+// as a browser draws it. A document nested deeper than are read is TooDeep, and one whose shapes
+// hold more steps than are read is TooManySteps; neither gives a drawing, as reading on would take
+// the memory or the time of a document made to exhaust them.
 func Read(source []byte) (*Drawing, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(source))
 	reader := &documentReader{drawing: &Drawing{}, gradients: map[string]*gradient{}, definitions: map[string]definition{},

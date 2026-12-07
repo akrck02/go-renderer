@@ -1,8 +1,12 @@
 package draw2d_test
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
+	"image"
 	"image/color"
+	"image/png"
 
 	"github.com/akrck02/go-renderer/draw2d"
 )
@@ -73,4 +77,49 @@ func ExamplePath() {
 	drawing.Stroke(&sun, 120, 40, 10, 2, draw2d.MustHex("#e0a020"))
 	fmt.Println(tower.Bounds())
 	// Output: {0 0 4 10}
+}
+
+// ExampleParseHex reads colours a person typed (in a settings file, say): the short form stands
+// for two digits each, and a colour that cannot be read is told apart by its code, not its text.
+func ExampleParseHex() {
+	for _, typed := range []string{"#e0a020", "#fa0", "#14202f80", "orange"} {
+		colour, err := draw2d.ParseHex(typed)
+		if errors.Is(err, draw2d.InvalidColour) {
+			fmt.Println(typed, "is not a colour")
+			continue
+		}
+		fmt.Printf("%s is red %.2f, green %.2f, blue %.2f, opacity %.2f\n", typed, colour[0], colour[1], colour[2], colour[3])
+	}
+	// Output:
+	// #e0a020 is red 0.88, green 0.63, blue 0.13, opacity 1.00
+	// #fa0 is red 1.00, green 0.67, blue 0.00, opacity 1.00
+	// #14202f80 is red 0.08, green 0.13, blue 0.18, opacity 0.50
+	// orange is not a colour
+}
+
+// ExampleDecodingBytes counts what a picture from anywhere (a download, a file a person chose)
+// will take before decoding it: its header says its size, and decoding takes more than 4 bytes a
+// pixel when its colours must be turned into straight RGBA.
+func ExampleDecodingBytes() {
+	var file bytes.Buffer
+	if err := png.Encode(&file, image.NewGray(image.Rect(0, 0, 40, 30))); err != nil {
+		fmt.Println(err)
+		return
+	}
+	width, height, err := draw2d.PictureSize(file.Bytes())
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	needed, _ := draw2d.DecodingBytes(file.Bytes()) // the same header PictureSize read: no new error
+	fmt.Println(width, "×", height, "pixels take", needed, "bytes to decode")
+	picture, err := draw2d.DecodeImage(&file)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	fmt.Println(picture.Size())
+	// Output:
+	// 40 × 30 pixels take 6000 bytes to decode
+	// 40 30
 }

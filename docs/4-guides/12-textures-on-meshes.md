@@ -11,6 +11,7 @@ will know how to give a material a texture, how it repeats, and what each target
 ## A texture in four lines
 
 ```go
+// square is the *scene.Mesh of a paved square
 cobbles, _ := scene.BuiltInTexture("cobbles")
 square.Material = &scene.Material{
 	BaseColor:    graphics.Vector{0.6, 0.58, 0.55, 1},
@@ -75,8 +76,11 @@ picture's colours are sRGB, as a PNG's are, and come out as they went in under w
 
 ## Models that bring their own
 
-`loaders.LoadScene` and `ReadScene` read a glTF's `TEXCOORD_0` and its materials' base colour
-texture: a PNG or JPEG inside the `.glb`, in a data URI, or beside a `.gltf` (`LoadScene` only).
+`loaders.LoadScene` and `ReadScene` read a glTF's materials' base colour texture: a PNG or JPEG
+inside the `.glb`, in a data URI (`data:`, in any case), or beside a `.gltf` (`LoadScene` only, as
+a scene read from bytes has no folder to look in). A mesh may carry several sets of UVs, and the
+texture says which one it is laid by (its `texCoord`, `TEXCOORD_0` when it names none), so that is
+the set read; a texture transform (`KHR_texture_transform`) is applied to it as the scene loads.
 The sampler's wrapping along u becomes `Wrap`, and a nearest magnification `Sharp`. Two
 materials that name the same texture share one `scene.Texture`, and two textures that name the
 same image share one picture: it is decoded once.

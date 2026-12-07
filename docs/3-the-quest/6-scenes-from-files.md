@@ -42,10 +42,12 @@ That is the heart of `cmd/visor`: from the Go Renderer folder,
 `-sample island` opens a built-in island instead.
 
 The loader reads the node tree, positions, normals, vertex colours (`COLOR_0`), UVs
-(`TEXCOORD_0`), indices, the base colour of materials and its texture (a PNG or JPEG in the file or
-beside it, with its sampler's wrapping), `doubleSided` and `alphaMode`, compressed attributes
+(`TEXCOORD_0`, or the set the texture names), indices, the base colour of materials and its
+texture (a PNG or JPEG in the file or beside it, with its sampler's wrapping, moved or turned by
+`KHR_texture_transform`), `doubleSided` and `alphaMode`, compressed attributes
 (`KHR_mesh_quantization`) and instancing (`EXT_mesh_gpu_instancing`). Other maps (normals,
-roughness, emission) are not read.
+roughness, emission) are not read, and a file that *requires* an extension the loader does not
+know is refused with an error rather than drawn wrong.
 
 `alphaMode` says how a surface's opacity is used. `BLEND` makes it see-through: it is drawn after
 everything else, mixed over what is behind it. `MASK` cuts it instead, which is how leaves, grass
@@ -149,8 +151,12 @@ func main() {
 }
 ```
 
-The buffers must be inside the file, as a `.glb`'s are; a `.gltf` with separate `.bin` files needs
-`LoadScene`.
+The buffers and pictures must be inside the file, as a `.glb`'s are, or written into it as
+`data:` URIs. `ReadScene` refuses any other file the scene names, with the error code
+`loaders.InvalidGLTF`, and here is why: bytes that came over a network have no folder of their
+own, and a name like `../../secrets.txt` could reach anywhere on the disk. `LoadScene` does read
+the files beside a scene, even in a folder above it (`../textures/grass.png`), because you chose
+that file yourself: the trust follows whoever picked it.
 
 #### Checkpoint
 
