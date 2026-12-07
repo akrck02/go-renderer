@@ -55,7 +55,7 @@ func straightPixels(picture image.Image) *image.NRGBA {
 	case *image.NRGBA:
 		return pixels
 	case *image.RGBA:
-		if pixels.Stride != 4*bounds.Dx() { // a part of a larger picture: its rows are not one after another
+		if !isWholeFromOrigin(pixels) { // a part of a larger picture: its rows are not one after another
 			return drawnStraight(picture)
 		}
 		return unpremultiplied(pixels)
@@ -77,26 +77,34 @@ func drawnStraight(picture image.Image) *image.NRGBA {
 	return pixels
 }
 
-// unpremultiplied are premultiplied RGBA pixels from the origin as straight ones, each colour
-// divided by its opacity as image/color's NRGBAModel does, to the same byte.
+// unpremultiplied are premultiplied RGBA pixels from the origin as straight ones, in pixels of
+// their own: the picture given stays as it was, for the program that still draws it.
 func unpremultiplied(premultiplied *image.RGBA) *image.NRGBA {
 	pixels := image.NewNRGBA(premultiplied.Rect)
 	copy(pixels.Pix, premultiplied.Pix)
-	for start := 0; start+3 < len(pixels.Pix); start += 4 {
-		opacity := uint32(pixels.Pix[start+3])
+	unpremultiplyInPlace(pixels.Pix)
+	return pixels
+}
+
+// unpremultiplyInPlace turns premultiplied RGBA bytes into straight ones where they are, each
+// colour divided by its opacity as image/color's NRGBAModel does, to the same byte. The two
+// layouts are the same four bytes a pixel, so a picture nobody else holds (one just decoded)
+// needs no second copy of its pixels.
+func unpremultiplyInPlace(pix []uint8) {
+	for start := 0; start+3 < len(pix); start += 4 {
+		opacity := uint32(pix[start+3])
 		if opacity == 0xff { // opaque: the premultiplied colour is the straight one
 			continue
 		}
 		if opacity == 0 { // transparent: no colour, as the colour model gives it
-			clear(pixels.Pix[start : start+3])
+			clear(pix[start : start+3])
 			continue
 		}
 		for channel := start; channel < start+3; channel++ {
 			// in 16 bits, as the colour model divides, so each byte comes out the same as its own
-			pixels.Pix[channel] = uint8(uint32(pixels.Pix[channel]) * 0xffff / opacity >> 8)
+			pix[channel] = uint8(uint32(pix[channel]) * 0xffff / opacity >> 8)
 		}
 	}
-	return pixels
 }
 
 // largestDecodedPixels is how many pixels a picture DecodePicture reads may declare: 16,384 on a
@@ -112,7 +120,19 @@ func DecodeImage(reader io.Reader) (*Image, error) {
 	if err != nil {
 		return nil, err
 	}
+	// the decoded picture is nobody else's: an opaque PNG, decoded as premultiplied RGBA, is made
+	// straight where it lies instead of into a second copy of its pixels
+	if premultiplied, isPremultiplied := picture.(*image.RGBA); isPremultiplied && isWholeFromOrigin(premultiplied) {
+		unpremultiplyInPlace(premultiplied.Pix)
+		return NewImage(&image.NRGBA{Pix: premultiplied.Pix, Stride: premultiplied.Stride, Rect: premultiplied.Rect}), nil
+	}
 	return NewImage(picture), nil
+}
+
+// isWholeFromOrigin tells whether a picture's pixels start at the origin, each row right after the
+// one before: not a part of a larger picture.
+func isWholeFromOrigin(picture *image.RGBA) bool {
+	return picture.Rect.Min == (image.Point{}) && picture.Stride == 4*picture.Rect.Dx()
 }
 
 // DecodePicture reads a PNG, JPEG or GIF picture as it is stored, for a program that reads its

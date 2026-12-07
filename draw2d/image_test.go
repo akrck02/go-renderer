@@ -9,6 +9,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"math/rand/v2"
+	"slices"
 	"testing"
 )
 
@@ -156,4 +157,20 @@ func firstDifferentByte(got, want []byte) (int, bool) {
 		}
 	}
 	return 0, false
+}
+
+// NewImage makes straight pixels of a premultiplied picture in pixels of its own: the program may
+// still draw the picture it gave, so its half-transparent pixels must keep their premultiplied
+// colours. Only a picture DecodeImage itself decoded is converted where it lies.
+func TestAnImageMadeFromAPictureLeavesThePictureAsItWas(test *testing.T) {
+	picture := image.NewRGBA(image.Rect(0, 0, 2, 1))
+	copy(picture.Pix, []uint8{100, 50, 0, 128, 200, 100, 50, 255})
+	given := slices.Clone(picture.Pix)
+	made := NewImage(picture)
+	if !slices.Equal(picture.Pix, given) {
+		test.Errorf("the picture given became %v, was %v", picture.Pix, given)
+	}
+	if made.Pixels.Pix[0] == given[0] {
+		test.Error("the half-transparent pixel was not made straight")
+	}
 }

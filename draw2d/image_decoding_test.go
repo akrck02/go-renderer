@@ -160,6 +160,33 @@ func TestDecodingBytesCoverAProgressiveJPEG(test *testing.T) {
 	}
 }
 
+// An opaque PNG, most of a scene's textures, is decoded as premultiplied RGBA, and an Image keeps
+// straight RGBA: the two are the same four bytes a pixel, so the decoded pixels are made straight
+// where they lie. Copying them into a second picture took twice the pixels' memory for every
+// texture a scene loads. The pixels come out as they went in.
+func TestDecodingAnOpaquePictureKeepsOneCopyOfItsPixels(test *testing.T) {
+	const side = 256
+	picture := texturedPicture(side, false)
+	var content bytes.Buffer
+	if err := png.Encode(&content, picture); err != nil {
+		test.Fatal(err)
+	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	decoded, err := DecodeImage(bytes.NewReader(content.Bytes()))
+	runtime.ReadMemStats(&after)
+	if err != nil {
+		test.Fatal(err)
+	}
+	pixelBytes := int64(len(picture.Pix))
+	if allocated := int64(after.TotalAlloc - before.TotalAlloc); allocated > pixelBytes*3/2 {
+		test.Errorf("decoding %d bytes of pixels allocated %d: a second copy of them", pixelBytes, allocated)
+	}
+	if !bytes.Equal(decoded.Pixels.Pix, picture.Pix) {
+		test.Error("the decoded pixels are not the picture's")
+	}
+}
+
 // texturedPicture is a picture of a side with a pattern that compresses as a photo's texture
 // does: smooth gradients with fine detail, every pixel opaque unless withAlpha.
 func texturedPicture(side int, withAlpha bool) *image.NRGBA {
