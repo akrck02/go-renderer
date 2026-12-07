@@ -178,7 +178,6 @@ func TestAViewBoxOfNoWidthDrawsNothing(test *testing.T) {
 // largestStepCount, so 2,000 uses of a path of 2,000 attributes, 63 KB, clone four million
 // attributes. The fuzz test's bound for a document of that size is about 68 MiB; a shape of one attribute costs a few.
 func TestAUseOfAShapeWithManyAttributesCostsNoMoreThanTheUse(test *testing.T) {
-	test.Skip("hunter: each use clones all its shape's attributes, so uses × attributes are allocated: 63 KB makes 316 MiB (round 242)")
 	const side = 2000
 	var body strings.Builder
 	body.WriteString(`<defs><path id="line" d="M0 0 L1 1"`)

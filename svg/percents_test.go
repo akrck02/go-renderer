@@ -117,3 +117,17 @@ func TestPercentLengthsOnAWideViewBoxAreSharesOfItsSides(test *testing.T) {
 		}
 	}
 }
+
+// Uses share their shape's attributes, so each use's percents must start from the shape as
+// written: a circle of r 10% used in the root, in an inner svg 10 wide, then in the root again,
+// has a radius of 10, then 1, then 10.
+func TestEachUseResolvesItsShapesPercentsAfresh(test *testing.T) {
+	drawing := mustRead(test, hundredUnits(`<defs><circle id="dot" r="10%"/></defs><use href="#dot" x="50" y="50"/>`+
+		`<svg width="100" height="100" viewBox="0 0 10 10"><use href="#dot" x="5" y="5"/></svg>`+
+		`<use href="#dot" x="50" y="50"/>`))
+	for index, want := range []point{{40, 50}, {40, 50}, {40, 50}} {
+		if left := placedEnd(drawing.shapes[index], 0); !near(left, want) {
+			test.Errorf("use %d starts at %v, want %v", index+1, left, want)
+		}
+	}
+}
