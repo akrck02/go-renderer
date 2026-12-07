@@ -35,7 +35,7 @@ func TestTheWebGuideNamesTheLimitsTheSizeTestKeeps(test *testing.T) {
 }
 
 // The web guide tells a reader what the island weighs, twice; both must be what the program
-// built as the guide builds it weighs, to the tenth of a megabyte the guide writes.
+// built as the guide builds it weighs, give or take the tenth of a megabyte the guide writes.
 func TestTheWebGuideGivesTheIslandsSize(test *testing.T) {
 	if testing.Short() {
 		test.Skip("builds the island for the browser")
@@ -76,14 +76,19 @@ func guideNumbers(test *testing.T, path, pattern string) []float64 {
 	return numbers
 }
 
-// roundsTo tells whether a size in bytes is megabytes, to one decimal.
+// guideMegabytesSlack is how far a guide's size, given to one decimal, may be from a build's: the
+// same program weighs a few kilobytes more or less on another machine (the CI's 8.55 MB against a
+// computer's 8.56), and a size near a rounding edge would otherwise fail on one and pass on the other.
+const guideMegabytesSlack = 0.1
+
+// roundsTo tells whether a size in bytes is the guide's megabytes, give or take one decimal.
 func roundsTo(size int, megabytes float64) bool {
-	return math.Round(float64(size)/bytesPerMegabyte*10) == math.Round(megabytes*10)
+	return math.Abs(float64(size)/bytesPerMegabyte-megabytes) <= guideMegabytesSlack
 }
 
 // The guides tell a reader what the smallfonts tag saves a page, in the island's and the emoji
 // page's sizes and in what the fonts and icons cost; each is what the programs built with and
-// without the tags weigh, to the tenth of a megabyte, or to within 2 % for the kilobytes.
+// without the tags weigh, give or take a tenth of a megabyte, or to within 2 % for the kilobytes.
 func TestTheGuidesGiveWhatTheFontTagsSaveAPage(test *testing.T) {
 	if testing.Short() {
 		test.Skip("builds the island and the emoji page for the browser, with and without the font tags")

@@ -150,7 +150,7 @@ jobs:
         # of where it allocates, and skips where no TinyGo is installed, as in every other job.
         env:
           GOFLAGS: -buildvcs=false
-        run: go test -count=1 -run UnderTinyGo .
+        run: go test -count=1 -run UnderTinyGo ./nintendo3ds
   thirty-two-bit:
     # The plain-Go packages with a 32-bit int, as on the 3DS and older phones: sizes and lengths
     # that wrap there do not wrap on a 64-bit computer.

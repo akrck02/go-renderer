@@ -1,4 +1,4 @@
-package main
+package nintendo3ds
 
 import (
 	"go/ast"
@@ -10,6 +10,12 @@ import (
 	"strconv"
 	"testing"
 )
+
+// moduleRoot is where the module's go.mod is, seen from this package: TinyGo builds the 3DS
+// programs from there, and the paths it reports are read from there. These tests live here, not
+// at the root, because the root package needs the desktop's window headers to build, which the
+// CI's devkitPro image does not have.
+const moduleRoot = ".."
 
 // The 3DS guide says the scene planner makes no garbage in a steady frame, and the 3DS is where
 // that matters: TinyGo's collector stops the program and does not move what it keeps. The
@@ -25,6 +31,7 @@ func TestTheSeabedPlanOfASteadyFrameMakesNoGarbageUnderTinyGo(test *testing.T) {
 	}
 	command := exec.Command(tinygo, "build", "-target=nintendo3ds", "-print-allocs=internal/sceneplan",
 		"-o", filepath.Join(test.TempDir(), "island.3dsx"), "./cmd/island3ds")
+	command.Dir = moduleRoot
 	output, err := command.CombinedOutput()
 	if err != nil {
 		test.Fatalf("tinygo build: %v\n%s", err, output)
@@ -41,7 +48,7 @@ func TestTheSeabedPlanOfASteadyFrameMakesNoGarbageUnderTinyGo(test *testing.T) {
 // functionLines are the first and last lines of a function or method declared in a file.
 func functionLines(test *testing.T, path, name string) (first, last int) {
 	files := token.NewFileSet()
-	file, err := parser.ParseFile(files, path, nil, parser.SkipObjectResolution)
+	file, err := parser.ParseFile(files, filepath.Join(moduleRoot, path), nil, parser.SkipObjectResolution)
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -100,14 +107,15 @@ func TestTheOverlayMakesGarbageOnlyWhereSomethingIsMadeOrGrowsUnderTinyGo(test *
 	if err != nil {
 		test.Skip("no tinygo to build the 3DS programs with")
 	}
-	programs, err := filepath.Glob("cmd/*3ds")
+	programs, err := filepath.Glob(filepath.Join(moduleRoot, "cmd", "*3ds"))
 	if err != nil || len(programs) == 0 {
 		test.Fatalf("no 3DS program found (%v)", err)
 	}
 	told := map[string]bool{}
 	for _, program := range programs {
 		command := exec.Command(tinygo, "build", "-target=nintendo3ds", "-print-allocs=opengl/overlay|internal/grapheme|internal/deadkeys|internal/colourfont|internal/fontfiles",
-			"-o", filepath.Join(test.TempDir(), "program.3dsx"), "./"+program)
+			"-o", filepath.Join(test.TempDir(), "program.3dsx"), "./cmd/"+filepath.Base(program))
+		command.Dir = moduleRoot
 		output, err := command.CombinedOutput()
 		if err != nil {
 			test.Fatalf("tinygo build %s: %v\n%s", program, err, output)
@@ -127,7 +135,7 @@ func TestTheOverlayMakesGarbageOnlyWhereSomethingIsMadeOrGrowsUnderTinyGo(test *
 // functionAt is the name of the function, or of the package variable, a line of a file is in.
 func functionAt(test *testing.T, path string, line int) string {
 	files := token.NewFileSet()
-	file, err := parser.ParseFile(files, path, nil, parser.SkipObjectResolution)
+	file, err := parser.ParseFile(files, filepath.Join(moduleRoot, path), nil, parser.SkipObjectResolution)
 	if err != nil {
 		test.Fatal(err)
 	}

@@ -27,7 +27,7 @@ type testRun struct {
 
 // toolTests are test files that skip without a tool only one job of the CI installs, with that
 // job: run in any other, they pass without testing anything.
-var toolTests = map[string]string{"tinygo_garbage_test.go": "nintendo3ds"}
+var toolTests = map[string]string{"nintendo3ds/tinygo_garbage_test.go": "nintendo3ds"}
 
 // manualTests are test files run by hand on purpose, with what they need.
 var manualTests = map[string]string{
