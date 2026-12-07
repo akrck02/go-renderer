@@ -50,3 +50,23 @@ func picassoFolders(test *testing.T) []string {
 	}
 	return folders
 }
+
+// Hunter q, round 233: git diff --exit-code compares only the files git keeps. A new shader whose
+// .shbin was never added (its .v.pica, go:generate line and go:embed committed, the binary left
+// behind) passes the step: go generate makes the binary in the job, git diff does not see a file
+// it does not track, and the build step that follows embeds the binary the job just made. The
+// job is green, and every program that imports the package fails to build, as go:embed finds no
+// file. The step must also fail on files go generate made that git does not keep.
+func TestTheThreeDSJobFailsOnAShaderBinaryGitDoesNotKeep(test *testing.T) {
+	test.Skip("hunter: the shader step's git diff ignores a generated .shbin git does not track (round 233)")
+	workflow, err := os.ReadFile(testWorkflow)
+	if err != nil {
+		test.Fatal(err)
+	}
+	for _, check := range []string{"git status --porcelain", "ls-files --others", "git add --intent-to-add", "git add -N"} {
+		if strings.Contains(string(workflow), check) {
+			return
+		}
+	}
+	test.Errorf("%s's shader step checks only the binaries git keeps: a new one never added passes", testWorkflow)
+}
