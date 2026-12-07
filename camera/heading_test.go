@@ -88,3 +88,17 @@ func TestALensHeadsWhereItLooksAlongTheGround(test *testing.T) {
 		test.Fatalf("a lens looking east, down a slope, heads %v; want %v", heading, math.Pi/2)
 	}
 }
+
+// The map says the way the top of its screen faces, so a program going from the map to the orbit
+// or the walker (the viewer's M, then Tab) keeps the way the map was turned.
+func TestTheMapsHeadingIsTheWayTheTopOfItsScreenFaces(test *testing.T) {
+	view := NewMap(graphics.Vector{0, 0, 0, 1}, 100)
+	view.Turns = 1 // east up
+	var lens viewpoint.Lens
+	view.Update(input.NewState(), 0, &lens)
+	upX, upZ := float64(lens.Up[0]), float64(lens.Up[2])
+	wantX, wantZ := HeadingDirection(view.Heading())
+	if math.Abs(upX-wantX) > 1e-4 || math.Abs(upZ-wantZ) > 1e-4 {
+		test.Errorf("the map says it faces %v, (%.3f, %.3f), and its screen's top faces (%.3f, %.3f)", view.Heading(), wantX, wantZ, upX, upZ)
+	}
+}

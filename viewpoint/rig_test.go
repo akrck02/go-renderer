@@ -64,7 +64,7 @@ func TestTheRigScalesTurnsAndMovesTheRoom(test *testing.T) {
 	}
 }
 
-func TestAZeroScaleIsOne(test *testing.T) {
+func TestARigOfZeroScaleLeavesAPoseWhereItIs(test *testing.T) {
 	pose := graphics.Pose{Orientation: graphics.IdentityQuaternion(), Position: graphics.Vector{1, 2, 3, 1}}
 	if position := (Rig{}).EyePosition(pose); !sameSpot(position, pose.Position) {
 		test.Fatalf("an empty rig moved the pose to %v", position)

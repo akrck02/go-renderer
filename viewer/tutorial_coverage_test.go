@@ -1,12 +1,12 @@
 package viewer
 
 import (
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 )
-
-// Hunter q, round 87: whether the tutorial's build test builds every snippet a newcomer copies.
 
 // withoutIndentation is code with each line's leading space taken off, so a snippet is found in
 // a program that indents it into main.
@@ -71,5 +71,30 @@ func TestLessonTwosBonusBuildsWhereItCanRun(test *testing.T) {
 	}
 	if strings.Count(bonus, "\nfunc plant(") != 1 {
 		test.Error("lesson 2's bonus plant is beside the lesson's own instead of in its place")
+	}
+}
+
+// wholeProgramBlock is a fenced Go block, at any indent, with a "package main" line anywhere in it.
+var wholeProgramBlock = regexp.MustCompile("(?sm)^[ \t]*```go[^\n]*\n(?:[^`]|`[^`]|``[^`])*?^[ \t]*package main\\b")
+
+// Every Go block of the guides with a "package main" line is one of the programs the tutorial's
+// build test builds: a program the scan cannot see would be left broken unseen. A whole program
+// may start with its doc comment ("// Command clock draws …", as Go programs do), with a build
+// constraint, or inside a list, indented.
+func TestEveryWholeProgramOfTheGuidesIsBuilt(test *testing.T) {
+	pages, err := filepath.Glob("../docs/4-guides/*.md")
+	if err != nil {
+		test.Fatal(err)
+	}
+	whole := 0
+	for _, page := range pages {
+		content, err := os.ReadFile(page)
+		if err != nil {
+			test.Fatal(err)
+		}
+		whole += len(wholeProgramBlock.FindAll(content, -1))
+	}
+	if built := len(guidePrograms(test)); built != whole {
+		test.Errorf("the guides hold %d whole programs and the build test builds %d", whole, built)
 	}
 }

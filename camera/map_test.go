@@ -9,8 +9,6 @@ import (
 	"github.com/akrck02/go-renderer/viewpoint"
 )
 
-func near(first, second float32) bool { return math.Abs(float64(first-second)) < 1e-4 }
-
 func TestTheMapLooksStraightDownWithNorthUp(test *testing.T) {
 	view := NewMap(graphics.Vector{2, 0, 3, 1}, 10)
 	var seen viewpoint.Lens
@@ -66,7 +64,48 @@ func TestDraggingMovesTheMapWithTheCursor(test *testing.T) {
 	}
 }
 
-func TestScrollZoomsAndQuarterTurnsRotate(test *testing.T) {
+func TestTheMapsKeysMoveAndZoomIt(test *testing.T) {
+	cases := []struct {
+		keys []input.Key
+		want func(view *Map) bool
+	}{
+		{[]input.Key{input.KeyRight}, func(view *Map) bool { return view.Target[0] > 0 && view.Target[2] == 0 }},
+		{[]input.Key{input.KeyLeft}, func(view *Map) bool { return view.Target[0] < 0 && view.Target[2] == 0 }},
+		{[]input.Key{input.KeyUp}, func(view *Map) bool { return view.Target[2] < 0 && near(view.Target[0], 0) }}, // north is −z
+		{[]input.Key{input.KeyDown}, func(view *Map) bool { return view.Target[2] > 0 && near(view.Target[0], 0) }},
+		{[]input.Key{input.KeyPlus}, func(view *Map) bool { return view.Span < 100 }},
+		{[]input.Key{input.KeyMinus}, func(view *Map) bool { return view.Span > 100 }},
+		{[]input.Key{input.KeyLeft, input.KeyRight, input.KeyUp, input.KeyDown, input.KeyPlus, input.KeyMinus},
+			func(view *Map) bool {
+				return near(view.Target[0], 0) && near(view.Target[2], 0) && same(view.Span, 100)
+			}},
+	}
+	for _, each := range cases {
+		view := NewMap(graphics.Vector{0, 0, 0, 1}, 100)
+		afterHolding(view, each.keys...)
+		if !each.want(view) {
+			test.Errorf("after %v: target %v, span %v", each.keys, view.Target, view.Span)
+		}
+	}
+}
+
+func TestTheStickToTheRightMovesTheMapEast(test *testing.T) {
+	view := NewMap(graphics.Vector{0, 0, 0, 1}, 100)
+	var camera viewpoint.Lens
+	state := input.NewState()
+	state.WindowWidth, state.WindowHeight = 400, 240
+	view.Update(state, 0.1, &camera)
+	before := view.Target
+	state.Feed().SetStick(1, 0)
+	view.Update(state, 0.5, &camera)
+	if view.Target[0] <= before[0] || !near(view.Target[2], before[2]) {
+		test.Fatalf("the stick to the right moved the map from %v to %v; want east, with north up", before, view.Target)
+	}
+}
+
+// Scrolling in narrows what the map shows; scrolling far out stops at its widest, which the lens
+// shows too.
+func TestScrollingZoomsTheMapWithinItsSpan(test *testing.T) {
 	view := NewMap(graphics.Vector{0, 0, 0, 1}, 10)
 	state := input.NewState()
 	state.Feed().AddScroll(1)
@@ -75,13 +114,19 @@ func TestScrollZoomsAndQuarterTurnsRotate(test *testing.T) {
 	if view.Span >= 10 {
 		test.Errorf("span %v after scrolling in, want less than 10", view.Span)
 	}
-	view.Span = 1e9
-	view.Update(nil, 0, &seen)
-	if view.Span != view.MaximumSpan {
-		test.Errorf("span %v, want it clamped to %v", view.Span, view.MaximumSpan)
+	state.Feed().EndFrame()
+	state.Feed().AddScroll(-1000)
+	view.Update(state, 0, &seen)
+	if view.Span != view.MaximumSpan || seen.OrthographicHeight != float32(view.MaximumSpan) {
+		test.Errorf("the map's span is %v, shown %v, after zooming far out; want its widest, %v", view.Span, seen.OrthographicHeight, view.MaximumSpan)
 	}
-	state = input.NewState()
+}
+
+func TestTheEKeyTurnsTheMapAQuarterSoEastIsUp(test *testing.T) {
+	view := NewMap(graphics.Vector{0, 0, 0, 1}, 10)
+	state := input.NewState()
 	state.Feed().SetKey(input.KeyE, true)
+	var seen viewpoint.Lens
 	view.Update(state, 0, &seen)
 	if view.Turns != 1 || !near(seen.Up[0], 1) || !near(seen.Up[2], 0) {
 		test.Errorf("after E: %d turns, screen up %v; want east up", view.Turns, seen.Up)

@@ -2,6 +2,7 @@ package viewpoint
 
 import (
 	"math"
+	"math/rand"
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -18,11 +19,11 @@ func closeTo(first, second graphics.Vector, tolerance float32) bool {
 
 // A camera straight above, without perspective, like the map: the middle of the window is the
 // target, and a corner lies half the shown height (times the aspect) away.
-func TestTheMapsRayFallsStraightDown(test *testing.T) {
+func TestAFlatViewsRaysFallStraightDownOntoTheGround(test *testing.T) {
 	view := Lens{Position: graphics.Vector{10, 100, 20, 1}, Target: graphics.Vector{10, 0, 20, 1},
 		Up: graphics.Vector{0, 0, -1, 0}, OrthographicHeight: 40, Near: 1, Far: 500}
-	ray, ok := RayThrough(view, 800, 400, 400, 200)
-	if !ok {
+	ray, found := RayThrough(view, 800, 400, 400, 200)
+	if !found {
 		test.Fatal("no ray")
 	}
 	point, hit := ray.PointAtHeight(0)
@@ -38,8 +39,8 @@ func TestTheMapsRayFallsStraightDown(test *testing.T) {
 
 func TestAPerspectiveRayFindsWhereTheCameraLooks(test *testing.T) {
 	view := Lens{Position: graphics.Vector{0, 30, 40, 1}, Target: graphics.Vector{5, 0, -3, 1}}
-	ray, ok := RayThrough(view, 1280, 800, 640, 400)
-	if !ok {
+	ray, found := RayThrough(view, 1280, 800, 640, 400)
+	if !found {
 		test.Fatal("no ray")
 	}
 	point, hit := ray.PointAtHeight(0)
@@ -71,11 +72,92 @@ func TestTheRayStopsAtTheFirstHill(test *testing.T) {
 	}
 }
 
-func TestARayAboveTheGroundMissesIt(test *testing.T) {
+func TestARayLookingUpMissesTheGround(test *testing.T) {
 	flat := func(x, z float32) (float32, bool) { return 0, true }
 	view := Lens{Position: graphics.Vector{0, 5, 0, 1}, Target: graphics.Vector{0, 50, -10, 1}}
 	ray, _ := RayThrough(view, 100, 100, 50, 50)
 	if _, hit := ray.PointOnGround(flat, 1, 0, 0); hit {
 		test.Error("a ray looking up should miss the ground")
+	}
+}
+
+// The ray through the middle of a window finds what the camera looks at whatever the window's
+// shape, perspective or flat, from a pixel square to a strip 100,000 pixels by 1: a phone turned
+// on its side, a window being dragged thin. Its tolerance is float32's, after inverting a matrix.
+func TestTheMiddleRayFindsTheTargetInWindowsOfAnyShape(test *testing.T) {
+	const tolerance = 1e-3
+	lens := Lens{Position: graphics.Vector{0, 50, 100, 1}, Target: graphics.Vector{0, 0, 0, 1}}
+	for _, size := range [][2]int{{1, 1}, {2, 1}, {1, 2}, {100000, 1}, {1, 100000}, {16384, 16}, {3, 16384}} {
+		for _, flatHeight := range []float32{0, 10} {
+			lens.OrthographicHeight = flatHeight
+			ray, found := RayThrough(lens, size[0], size[1], float64(size[0])/2, float64(size[1])/2)
+			point, onGround := ray.PointAtHeight(0)
+			if !found || !onGround || math.Hypot(float64(point[0]), float64(point[2])) > tolerance {
+				test.Errorf("%d×%d (flat %v): the middle ray met the ground at %v (%v, %v), want the target", size[0], size[1], flatHeight, point, found, onGround)
+			}
+		}
+	}
+}
+
+// A pick through a Lens with no Up is the one through +y up, as its view matrix is (which
+// sceneplan's TestALensWithNoUpIsSeenWithYUp checks): it finds what is drawn.
+func TestAPickThroughALensWithNoUpLooksWithYUp(test *testing.T) {
+	lens := Lens{Position: graphics.Vector{0, 5, 10, 1}}
+	withUp := lens
+	withUp.Up = graphics.Vector{0, 1, 0, 0}
+	ray, found := RayThrough(lens, 400, 300, 200, 150)
+	rayWithUp, _ := RayThrough(withUp, 400, 300, 200, 150)
+	if !found || ray != rayWithUp {
+		test.Errorf("the ray through a Lens with no Up is %v (%v); want %v", ray, found, rayWithUp)
+	}
+}
+
+// A lens looking straight down shows the far side (-z) at the top of the window, and the ray
+// through the pixel where a point of the ground is drawn comes back to that point.
+func TestARayThroughAStraightDownViewFindsThePointDrawnThere(test *testing.T) {
+	const width, height = 400, 300
+	lens := Lens{Position: graphics.Vector{0, 10, 0, 1}, Target: graphics.Vector{0, 0, 0, 1}, Near: 0.1, Far: 100}
+	point := graphics.Vector{3, 0, -2, 1}
+	clip := lens.ProjectionMatrix(Aspect(width, height)).Multiply(lens.ViewMatrix()).Apply(point)
+	x := (float64(clip[0]/clip[3]) + 1) / 2 * width
+	y := (1 - float64(clip[1]/clip[3])) / 2 * height
+	if y >= height/2 || x <= width/2 {
+		test.Fatalf("the point at x 3, z -2 is drawn at %v, %v; want right of the middle and above it", x, y)
+	}
+	ray, found := RayThrough(lens, width, height, x, y)
+	if !found {
+		test.Fatal("no ray through a straight-down view")
+	}
+	hit, found := ray.PointAtHeight(0)
+	if !found || !closeTo(hit, point, 1e-3) {
+		test.Errorf("the ray meets the ground at %v; want %v", hit, point)
+	}
+}
+
+// A flat floor at the scene's lowest height is the most common ground there is: a plain with
+// houses on it, or a scene that is nothing but the plain. A click anywhere on it must find it,
+// where the flat plane at that height says, however the camera looks down at it.
+func TestAPointerFindsAFlatGroundAtTheScenesLowestHeight(test *testing.T) {
+	const cameras = 500
+	random := rand.New(rand.NewSource(1))
+	for _, tallest := range []float32{0, 10} {
+		for range cameras {
+			level := float32(random.Intn(5)) - 2
+			scale := []float32{1, 3}[random.Intn(2)]
+			ground := func(x, z float32) (float32, bool) { return level, true }
+			view := Lens{
+				Position: graphics.Vector{random.Float32()*100 - 50, (level + 1 + random.Float32()*50) * scale, random.Float32()*100 - 50, 1},
+				Target:   graphics.Vector{random.Float32()*100 - 50, level * scale, random.Float32()*100 - 50, 1},
+			}
+			ray, _ := RayThrough(view, 100, 100, 50, 50)
+			point, hit := ray.PointOnGround(ground, scale, level, level+tallest)
+			if !hit {
+				test.Fatalf("a scene %v tall over a floor at %v (scale %v): the pointer missed the floor from %v", tallest, level, scale, view.Position)
+			}
+			plane, _ := ray.PointAtHeight(level * scale)
+			if math.Abs(float64(point[0]-plane[0])) > 1e-2 || math.Abs(float64(point[2]-plane[2])) > 1e-2 || math.Abs(float64(point[1]-level)) > 1e-3 {
+				test.Fatalf("the pointer found %v, want the floor's point %v at height %v", point, plane, level)
+			}
+		}
 	}
 }

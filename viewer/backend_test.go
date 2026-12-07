@@ -17,40 +17,38 @@ var drawingBackends = []string{"opengl", "metal", "gles", "software", "vulkan", 
 // sharedWithEveryBackend are packages inside a backend's folder that the session may import.
 var sharedWithEveryBackend = []string{"opengl/overlay"}
 
-// TestOnlyABackendsWiringFileImportsIt checks the two backends backendFiles names: a third one wired
-// straight into the session (viewer.go importing vulkan) passes it. Any backend, or a package inside
-// one, is imported only by a wiring file.
-func TestOnlyAWiringFileImportsAnyBackend(test *testing.T) {
+// wiringFiles are the only files allowed to import each backend: its wiring, which makes its
+// renderer a sceneDrawer and runs its window. A backend with none may not be imported at all.
+var wiringFiles = map[string][]string{
+	"opengl": {"opengl.go"},
+	"metal":  {"metal_darwin.go", "metal_other.go"},
+}
+
+// The session knows a backend only through sceneDrawer and its wiring file, so choosing, adding or
+// removing a backend changes those files and not the session's: a backend, or a package inside
+// one, is imported only by that backend's own wiring file.
+func TestOnlyABackendsWiringFileImportsIt(test *testing.T) {
 	entries, err := os.ReadDir(".")
 	if err != nil {
 		test.Fatal(err)
 	}
+	files := token.NewFileSet()
 	for _, entry := range entries {
 		name := entry.Name()
-		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || isWiringFile(name) {
+		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		parsed, err := parser.ParseFile(token.NewFileSet(), name, nil, parser.ImportsOnly)
+		parsed, err := parser.ParseFile(files, name, nil, parser.ImportsOnly)
 		if err != nil {
 			test.Fatal(err)
 		}
 		for _, imported := range parsed.Imports {
 			path, _ := strconv.Unquote(imported.Path.Value)
-			if backend, isBackend := backendOf(path); isBackend {
-				test.Errorf("%s imports %s, part of the %s backend; only a wiring file may", name, path, backend)
+			if backend, isBackend := backendOf(path); isBackend && !slices.Contains(wiringFiles[backend], name) {
+				test.Errorf("%s imports %s, part of the %s backend; only %v may", name, path, backend, wiringFiles[backend])
 			}
 		}
 	}
-}
-
-// isWiringFile tells whether backendFiles lets a file import a backend.
-func isWiringFile(name string) bool {
-	for _, files := range backendFiles {
-		if slices.Contains(files, name) {
-			return true
-		}
-	}
-	return false
 }
 
 // backendOf is the backend an import path is, or is inside, and false for any other package or

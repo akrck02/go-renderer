@@ -2,8 +2,10 @@ package viewer
 
 import (
 	"math"
+	"strings"
 	"testing"
 
+	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
@@ -170,5 +172,18 @@ func TestAKeyboardTheProgramClaimedTriggersNoShortcut(test *testing.T) {
 	press(test, session, app, input.KeyF)
 	if world.Environment.FogFar != far {
 		test.Fatal("F typed into the program's text field turned the fog off")
+	}
+}
+
+// A new walking speed is told on screen, where the person walking reads it, not printed.
+func TestANewWalkingSpeedIsShownAsANotice(test *testing.T) {
+	session := &viewer{world: &scene.Scene{}, sceneSize: 100, cameras: cameraModes{walk: &camera.Walk{Speed: 1, RunFactor: 4},
+		walkLimits: walkingSpeedLimits(100, 1), sceneSize: 100}} // as newViewer sets them
+	state := input.NewState()
+	state.Feed().SetKey(input.KeyRightBracket, true)
+	session.adjustWalkingSpeed(state)
+	notices := session.world.Overlay.Notices
+	if len(notices) != 1 || !strings.Contains(notices[0].Text, "1.5") {
+		test.Fatalf("notices %+v, want one with the new speed", notices)
 	}
 }
