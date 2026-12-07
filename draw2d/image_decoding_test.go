@@ -110,6 +110,7 @@ func encodedPictures(test *testing.T) map[string][]byte {
 	translucent := image.NewNRGBA(bounds)
 	translucent.Pix[3] = 128 // one translucent pixel: PNG keeps it straight RGBA
 	encode("8-bit PNG", func(buffer *bytes.Buffer) error { return png.Encode(buffer, translucent) })
+	encode("opaque PNG", func(buffer *bytes.Buffer) error { return png.Encode(buffer, image.NewRGBA(bounds)) })
 	encode("16-bit PNG", func(buffer *bytes.Buffer) error { return png.Encode(buffer, image.NewRGBA64(bounds)) })
 	encode("grey PNG", func(buffer *bytes.Buffer) error { return png.Encode(buffer, image.NewGray(bounds)) })
 	encode("JPEG", func(buffer *bytes.Buffer) error { return jpeg.Encode(buffer, image.NewRGBA(bounds), nil) })
@@ -164,7 +165,8 @@ func TestDecodingBytesCoverAProgressiveJPEG(test *testing.T) {
 // An opaque PNG, most of a scene's textures, is decoded as premultiplied RGBA, and an Image keeps
 // straight RGBA: the two are the same four bytes a pixel, so the decoded pixels are made straight
 // where they lie. Copying them into a second picture took twice the pixels' memory for every
-// texture a scene loads. The pixels come out as they went in.
+// texture a scene loads. The pixels come out as they went in, and DecodingBytes counts that one
+// copy, so a loader's allowance is not spent on a copy that is never made.
 func TestDecodingAnOpaquePictureKeepsOneCopyOfItsPixels(test *testing.T) {
 	const side = 256
 	picture := texturedPicture(side, false)
@@ -185,6 +187,9 @@ func TestDecodingAnOpaquePictureKeepsOneCopyOfItsPixels(test *testing.T) {
 	}
 	if !bytes.Equal(decoded.Pixels.Pix, picture.Pix) {
 		test.Error("the decoded pixels are not the picture's")
+	}
+	if counted, err := DecodingBytes(content.Bytes()); err != nil || counted != pixelBytes {
+		test.Errorf("DecodingBytes counts %d bytes (%v), want the one copy's %d", counted, err, pixelBytes)
 	}
 }
 

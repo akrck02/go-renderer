@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -105,5 +106,40 @@ func TestTheLoadersMessagesAreHeadingsOfTheTroubleshootingPage(test *testing.T) 
 		if heading := "### `" + err.Error() + "`"; !strings.Contains(string(page), heading+"\n") {
 			test.Errorf("%s: the page has no heading %q", name, heading)
 		}
+	}
+}
+
+// reservedMessage finds what a reservation names, the start of its message, in the loader's code.
+var reservedMessage = regexp.MustCompile(`memory\.reserve\([^\n]*?"([^"]+)"`)
+
+// The page lists what each declares-too-much message may name, so a person finds theirs: every
+// reservation the loader makes is named there, as written in its message.
+func TestEveryAllowanceMessageIsNamedOnTheTroubleshootingPage(test *testing.T) {
+	page, err := os.ReadFile(troubleshootingPage)
+	if err != nil {
+		test.Fatal(err)
+	}
+	sources, err := filepath.Glob("*.go")
+	if err != nil {
+		test.Fatal(err)
+	}
+	found := 0
+	for _, source := range sources {
+		if strings.HasSuffix(source, "_test.go") {
+			continue
+		}
+		code, err := os.ReadFile(source)
+		if err != nil {
+			test.Fatal(err)
+		}
+		for _, match := range reservedMessage.FindAllSubmatch(code, -1) {
+			found++
+			if message := string(match[1]); !strings.Contains(string(page), "`"+message) {
+				test.Errorf("%s reserves %q, which the troubleshooting page does not name", source, message)
+			}
+		}
+	}
+	if found == 0 {
+		test.Error("no reservation found in the loader's code: the pattern no longer matches it")
 	}
 }

@@ -23,7 +23,7 @@ easy to build and to check in tests.
 | Function | |
 |---|---|
 | `func DecodePicture(reader io.Reader) (image.Image, error)` | DecodePicture reads a PNG, JPEG or GIF picture as it is stored, for a program that reads its pixels itself (a sky's panorama). |
-| `func DecodingBytes(content []byte) (int64, error)` | DecodingBytes is the most bytes decoding a PNG, JPEG or GIF picture into an Image takes, from what its header declares: its pixels as decoded (8 bytes each for 16-bit colour, 3 for a JPEG's YCbCr, 1 for a palette) and, unless they are straight RGBA already, the straight RGBA copy kept, and for a progressive JPEG the coefficients kept until its last scan (4 bytes a pixel of each component). |
+| `func DecodingBytes(content []byte) (int64, error)` | DecodingBytes is the most bytes decoding a PNG, JPEG or GIF picture into an Image takes, from what its header declares: its pixels as decoded (8 bytes each for 16-bit colour, 3 for a JPEG's YCbCr, 1 for a palette) and, unless they are 8-bit RGBA (straight already, or premultiplied and made straight where they lie), the straight RGBA copy kept, and for a progressive JPEG the coefficients kept until its last scan (4 bytes a pixel of each component). |
 | `func PictureSize(content []byte) (width, height int, err error)` | PictureSize reads the width and height, in pixels, a PNG, JPEG or GIF picture's header declares, without decoding its pixels, so a program can count what decoding will take first. |
 
 ### Constants and variables
