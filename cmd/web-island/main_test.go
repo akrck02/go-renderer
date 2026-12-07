@@ -37,6 +37,12 @@ func TestTheIslandStaysSmallEnoughToLoadQuickly(test *testing.T) {
 func islandSizes(test *testing.T) (program, compressed int) {
 	test.Helper()
 	built := islandProgram(test)
+	return len(built), compressedSize(test, built)
+}
+
+// compressedSize is a program's size compressed as a host compresses it, with gzip.
+func compressedSize(test *testing.T, built []byte) int {
+	test.Helper()
 	var packed bytes.Buffer
 	writer, err := gzip.NewWriterLevel(&packed, gzip.BestCompression)
 	if err != nil {
@@ -48,5 +54,5 @@ func islandSizes(test *testing.T) (program, compressed int) {
 	if err := writer.Close(); err != nil {
 		test.Fatal(err)
 	}
-	return len(built), packed.Len()
+	return packed.Len()
 }

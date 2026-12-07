@@ -28,7 +28,7 @@ or the panic's value. A frame that panics ends `browser.Run` with `browser.frame
 a remake in `OnRestored` that panics ends it with `browser.remake-panicked`; the panic's stack
 goes to the console.
 The `smallfonts` tag builds in fonts cut to Latin-1 and about sixty icons, which is all the island
-writes; without it, the program is 9.2 MB (2.7 MB compressed) and draws any character the Go fonts
+writes; without it, the program is 9.2 MB (2.8 MB compressed) and draws any character the Go fonts
 have and every Lucide icon (see *A smaller program* in [text and fonts](17-text-and-fonts.md#a-smaller-program)).
 
 ### Emoji

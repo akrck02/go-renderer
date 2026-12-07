@@ -115,8 +115,8 @@ compressed download, the icon font alone 416 KB. Two build tags trade that away.
 it is. What it leaves out goes to the system's fonts, as any missing character does; in a browser,
 which has none to read, it is a question mark. A brand's own fonts, given in `Fonts`, are kept
 whole. `opengl/overlay/smallfonts/cut.go` cuts the fonts again (with fontTools' `pyftsubset`)
-after they or `SmallIcons` change. The sample island in a page goes from 2.37 MB compressed to
-1.72 MB.
+after they or `SmallIcons` change. The sample island in a page goes from 2.75 MB compressed to
+2.10 MB.
 
 **`ownfonts`.** A program that always brings its text fonts (an Android app drawing with the
 phone's Roboto) need not carry the Go fonts. `Fonts.Regular` must then be given, or `NewPainter`
