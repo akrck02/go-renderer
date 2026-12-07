@@ -334,19 +334,21 @@ func TestASecondUnchangedOverlayFrameAllocatesNothing(test *testing.T) {
 // so what it settles once is not counted as a frame's cost.
 const framesBeforeCounting = 200
 
-// What changes from one frame to the next in a living scene (the camera, a moving node, the
-// header's clock, one instance of a forest) costs no allocation: a phone that draws sixty frames
-// a second would otherwise feed the collector sixty times a second.
-func TestCommonChangesBetweenFramesAllocateNothing(test *testing.T) {
+// frameChange is one way a living scene changes between frames, made on its world and camera.
+type frameChange struct {
+	name   string
+	world  *scene.Scene
+	change func(world *scene.Scene, lens *viewpoint.Lens, step int)
+}
+
+// commonFrameChanges are the camera turning, a node moving, the header's clock and one instance
+// of a forest moving.
+func commonFrameChanges() []frameChange {
 	clock := make([]string, 60)
 	for minute := range clock {
 		clock[minute] = fmt.Sprintf("12:%02d", minute)
 	}
-	cases := []struct {
-		name   string
-		world  *scene.Scene
-		change func(world *scene.Scene, lens *viewpoint.Lens, step int)
-	}{
+	return []frameChange{
 		{"the camera turning round the island", sample.Island(), func(_ *scene.Scene, lens *viewpoint.Lens, step int) {
 			angle := float64(step%360) * math.Pi / 180
 			lens.Position = graphics.Vector{float32(900 * math.Sin(angle)), 600, float32(900 * math.Cos(angle)), 1}
@@ -363,7 +365,12 @@ func TestCommonChangesBetweenFramesAllocateNothing(test *testing.T) {
 			instances.MarkChanged(0)
 		}},
 	}
-	for _, each := range cases {
+}
+
+// What changes from one frame to the next in a living scene costs no allocation: a phone that
+// draws sixty frames a second would otherwise feed the collector sixty times a second.
+func TestCommonChangesBetweenFramesAllocateNothing(test *testing.T) {
+	for _, each := range commonFrameChanges() {
 		renderer, err := NewSceneRenderer(quietRecorder{newRecorder()}, overlay.Fonts{})
 		if err != nil {
 			test.Fatal(err)

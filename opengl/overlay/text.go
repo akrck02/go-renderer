@@ -178,10 +178,12 @@ func (painter *listPainter) runesOf(text string) []rune {
 // appendRunes appends a text's characters to a slice, which, kept and filled again, makes a text
 // cost no allocation once a longer one has been seen. A letter and an accent written apart are
 // appended as one character when Unicode has it (grapheme.Composed): the fonts hold «é» whole
-// more often than a combining acute, and measuring and painting both read the text through here.
+// more often than a combining acute, and measuring, painting and cutting to fit all read the
+// text through here. An accent joins only a letter of the same text, not what into held before.
 func appendRunes(into []rune, text string) []rune {
+	first := len(into)
 	for _, character := range text {
-		if last := len(into) - 1; last >= 0 {
+		if last := len(into) - 1; last >= first {
 			if composed, found := grapheme.Composed(into[last], character); found {
 				into[last] = composed
 				continue

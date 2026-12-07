@@ -266,3 +266,50 @@ func TestPaintingTheSameOverlayAgainAllocatesNothing(test *testing.T) {
 		test.Fatalf("painting the overlay again allocated %v times a frame", allocations)
 	}
 }
+
+// An interface lays itself out every frame, so measuring a text it measured before allocates
+// nothing, in any script, weight or scale it uses.
+func TestMeasuringTextAgainAllocatesNothing(test *testing.T) {
+	measurer, err := NewMeasurer(Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	texts := []string{"Harbour", "Café", "Café", "a longer line of interface text", "Ελληνικά"}
+	measure := func() {
+		for _, text := range texts {
+			measurer.MeasureText(text, 14, draw2d.Regular, 2)
+			measurer.MeasureText(text, 16, draw2d.Bold, 1)
+		}
+	}
+	measure()
+	if allocations := testing.AllocsPerRun(10, measure); allocations != 0 {
+		test.Errorf("measuring the same texts again allocated %v times", allocations)
+	}
+}
+
+// A draw list filled anew every frame, as a game's or an interface's is, with its strokes,
+// pictures, lights and moving text, allocates nothing once its pictures are made.
+func TestADrawListFilledAnewEveryFrameAllocatesNothing(test *testing.T) {
+	painter := newTestPainter(test)
+	picture := draw2d.NewBlankImage(64, 64)
+	var path draw2d.Path
+	path.MoveTo(0, 0)
+	path.CurveTo(10, 30, 40, 30, 50, 0)
+	var list draw2d.List
+	step := 0
+	frame := func() {
+		list.Reset()
+		list.Stroke(&path, float32(10+step%5), 20, 1, 2, draw2d.MustHex("#000000"))
+		list.Image(picture, draw2d.Rectangle{X: 100, Y: 100, Width: 64, Height: 64}, 8, draw2d.Color{1, 1, 1, 1})
+		list.SpriteLight(picture, draw2d.Rectangle{X: 10, Y: 10, Width: 32, Height: 32}, draw2d.Color{1, 1, 1, 1})
+		list.Lighting(draw2d.Color{0.5, 0.5, 0.5, 1})
+		list.Text("Score", float32(step%30), 40, 13, draw2d.Regular, draw2d.MustHex("#000000"))
+		step++
+		painter.Paint(&scene.Overlay{Drawing: &list}, nil, testFrame())
+	}
+	frame()
+	frame()
+	if allocations := testing.AllocsPerRun(10, frame); allocations != 0 {
+		test.Errorf("a draw list filled anew allocated %v times a frame", allocations)
+	}
+}

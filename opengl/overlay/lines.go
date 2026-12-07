@@ -200,13 +200,12 @@ const ellipsis = '…'
 // frame, so the caller passes the same slice back and fitting allocates nothing once it is large
 // enough. Most texts fit whole, so it measures the line first and returns it as it is when it
 // fits; only a text too long is walked again, keeping a running width and the last place a cut
-// with an ellipsis still fits. It cuts only between grapheme clusters, so a flag, a letter and
-// its accents or an emoji sequence stay whole.
+// with an ellipsis still fits. Its characters are read as painted text's are (appendRunes, which
+// joins a letter and its accent), and it cuts only between grapheme clusters, so a flag, a letter
+// and its accents or an emoji sequence stay whole.
 func (loaded *fonts) fitText(into []rune, text string, name faceName, size, maximumWidth int) ([]rune, float32) {
 	start := len(into)
-	for _, character := range text {
-		into = append(into, character)
-	}
+	into = appendRunes(into, text)
 	width := loaded.lineWidth(into[start:], name, size)
 	if maximumWidth <= 0 || fits(width, maximumWidth) {
 		return into, width
