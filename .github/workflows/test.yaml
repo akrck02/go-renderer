@@ -96,7 +96,7 @@ jobs:
     container:
       image: devkitpro/devkitarm
     env:
-      TINYGO_VERSION: 0.42.0-3ds.1
+      TINYGO_VERSION: 0.42.0-3ds.2
       TINYGO_SHA256: e5ec2276b30fdae1ced2b36e0b507a7d2fe733fc046ce03860b1efa9998d626a
     steps:
       - uses: actions/checkout@v6

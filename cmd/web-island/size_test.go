@@ -11,10 +11,11 @@ import (
 // The most the island's program may weigh, built as the web guide builds it. The guide promises a
 // page that arrives in under two seconds on a 10 Mbit/s line once a host compresses it; these
 // leave room for the program to grow a little and fail when a change drags in a large dependency
-// or a whole font again.
+// or a whole font again. Go 1.27's runtime made every WebAssembly program about 14 % larger than
+// 1.26's, with no change of ours, so the limits rose from 7 000 000 and 2 000 000 with it.
 const (
-	islandMostBytes           = 7_000_000
-	islandMostCompressedBytes = 2_000_000 // 1.6 s at 10 Mbit/s
+	islandMostBytes           = 8_000_000
+	islandMostCompressedBytes = 2_200_000 // 1.76 s at 10 Mbit/s
 )
 
 // The island's page stays light enough to load quickly: a regression in its size shows here, not
