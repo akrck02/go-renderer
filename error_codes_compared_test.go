@@ -106,3 +106,31 @@ func moduleTestFiles(test *testing.T) []string {
 	}
 	return paths
 }
+
+// TestTestsCheckAnErrorsCodeWithErrorsIs knows an error only by its name (err, readErr) and a
+// code only by the name failure.Define gave it, so the shapes the module's own tests write slip
+// past it: browser's tests call an error stopped and opengl's wrapped, a table holds its code in a
+// field (each.want, as gles's program test does), and parentheses hide either side. Each
+// comparison below is a test holding an error to its code with ==, which the guard's condition
+// must find.
+func TestEveryShapeOfAnErrorComparedToItsCodeIsFound(test *testing.T) {
+	test.Skip("hunter: the guard finds an error compared to a code only when it is named err or ...Err and the code by its own name (round 237)")
+	codes := declaredCodeNames(test)
+	for _, comparison := range []string{
+		"err != InvalidShader", // the shape the guard was written for, as a control
+		"stopped != WebGL2Missing",
+		"wrapped == FramebufferIncomplete",
+		"err != each.want",
+		"(err) == InvalidShader",
+	} {
+		expression, err := parser.ParseExpr(comparison)
+		if err != nil {
+			test.Fatal(err)
+		}
+		binary := expression.(*ast.BinaryExpr)
+		found := codes[lastName(binary.X)] && isError(binary.Y) || codes[lastName(binary.Y)] && isError(binary.X)
+		if !found {
+			test.Errorf("%s compares an error to its code with %s, and the guard does not find it", comparison, binary.Op)
+		}
+	}
+}

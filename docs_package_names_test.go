@@ -154,3 +154,33 @@ func addExportedSpecNames(spec ast.Spec, names map[string]bool) {
 		}
 	}
 }
+
+// TestEveryPackageNameTheGuidesWriteIsDeclared reads names in spans of one backtick only, so a
+// guide's Go snippet, in a fenced block, is not read: a guide's snippets that are not whole
+// programs (about 245 package names across the docs) are compiled by nothing either, and a
+// renamed name stays in them. A method written on its pointer type, (*scene.Mesh).Method, is read
+// as scene.Mesh alone. Each name below is undeclared, and the guard's reading must find it.
+func TestEveryPackageNameInAGuidesCodeIsRead(test *testing.T) {
+	test.Skip("hunter: the docs guard reads neither fenced Go blocks nor the method of (*package.Type).Method (round 237)")
+	declared := declaredNamesByPackage(test)
+	page := "Inline, `scene.InlineMissing` (a control).\n\n" +
+		"```go\nworld := scene.FencedMissing()\n```\n\n" +
+		"Call `(*scene.Mesh).MethodMissing` on it.\n"
+	reported := map[string]bool{}
+	for _, span := range backticked.FindAllString(page, -1) {
+		for _, found := range packageName.FindAllStringSubmatch(span, -1) {
+			written := found[2]
+			if found[3] != "" && declared[found[1]][found[2]+"."] {
+				written = found[2] + "." + found[3]
+			}
+			if !declared[found[1]][written] {
+				reported[found[1]+"."+written] = true
+			}
+		}
+	}
+	for _, missing := range []string{"scene.InlineMissing", "scene.FencedMissing", "scene.Mesh.MethodMissing"} {
+		if !reported[missing] {
+			test.Errorf("a page naming %s, which scene does not declare, passes the guard", missing)
+		}
+	}
+}
