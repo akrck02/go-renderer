@@ -176,7 +176,8 @@ const straightBytesPerPixel = 4
 // what its header declares: its pixels as decoded (8 bytes each for 16-bit colour, 3 for a JPEG's
 // YCbCr, 1 for a palette) and, unless they are 8-bit RGBA (straight already, or premultiplied and
 // made straight where they lie), the straight RGBA copy kept, and for a progressive JPEG the
-// coefficients kept until its last scan (4 bytes a pixel of each component). A program counting
+// coefficients kept until its last scan (4 bytes a pixel of each component), and for an
+// interlaced PNG its passes, which together hold its pixels once more. A program counting
 // what a picture will take counts this, not 4 bytes a pixel: a 16-bit PNG takes three times that
 // while it is turned. It refuses what PictureSize refuses.
 func DecodingBytes(content []byte) (int64, error) {
@@ -188,11 +189,29 @@ func DecodingBytes(content []byte) (int64, error) {
 	if err != nil {
 		return 0, failure.Wrap(ImageNotDecoded, "its header", err)
 	}
-	perPixel := decodedBytesPerPixel(header.ColorModel)
+	decoded := decodedBytesPerPixel(header.ColorModel)
+	perPixel := decoded
+	if isInterlacedPNG(content) {
+		perPixel += decoded // its passes, each decoded into a picture of its own, then laid together
+	}
 	if header.ColorModel != color.NRGBAModel && header.ColorModel != color.RGBAModel {
 		perPixel += straightBytesPerPixel
 	}
 	return int64(width)*int64(height)*int64(perPixel) + progressiveCoefficientBytes(content), nil
+}
+
+// pngSignature starts every PNG file, and its header chunk (IHDR) follows it.
+const pngSignature = "\x89PNG\r\n\x1a\n"
+
+// pngInterlaceOffset is where a PNG's header chunk says how its rows are laid out: after the
+// signature, the chunk's length and kind, and its width, height, depth, colour type, compression
+// and filter. 1 is Adam7, seven passes over the picture.
+const pngInterlaceOffset = len(pngSignature) + 8 + 12
+
+// isInterlacedPNG says whether content is a PNG whose header says it is interlaced (Adam7).
+func isInterlacedPNG(content []byte) bool {
+	return len(content) > pngInterlaceOffset && string(content[:len(pngSignature)]) == pngSignature &&
+		string(content[len(pngSignature)+4:len(pngSignature)+8]) == "IHDR" && content[pngInterlaceOffset] == 1
 }
 
 // decodedBytesPerPixel is how many bytes image.Decode keeps a pixel of a colour model in.

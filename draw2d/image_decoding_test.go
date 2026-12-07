@@ -287,7 +287,6 @@ func interlacedTranslucentPNG(side int) []byte {
 // its own, before it lays them into the whole: twice the pixels DecodingBytes counts for
 // straight RGBA, so a file of interlaced textures takes twice what it is allowed.
 func TestDecodingBytesCoverAnInterlacedPNG(test *testing.T) {
-	test.Skip("hunter: an interlaced RGBA PNG takes twice what DecodingBytes counts, its seven passes decoded apart before they are laid together (round 245)")
 	content := interlacedTranslucentPNG(pictureSide)
 	counted, err := DecodingBytes(content)
 	if err != nil {
