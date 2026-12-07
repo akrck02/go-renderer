@@ -1,7 +1,9 @@
 package opengl
 
 import (
+	"errors"
 	"image"
+	"strings"
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -173,5 +175,21 @@ func TestAReplacedSetOfInstancesIsDeletedFromTheGPU(test *testing.T) {
 	}
 	if _, kept := renderer.made.batches[oldBatch]; kept {
 		test.Error("the replaced set's batch is still kept for Release")
+	}
+}
+
+// A seabed map that cannot be made says it is the seabed's, not the shadow's: a program, or
+// whoever reads its log, looks for the fault where the error points.
+func TestASeabedMapThatCannotBeMadeSaysSo(test *testing.T) {
+	owner := handlesTestOwner(test)
+	var largestSide int32
+	gl.GetIntegerv(gl.MAX_TEXTURE_SIZE, &largestSide)
+	seabed, err := newSeabedMap(2*largestSide, owner)
+	if err == nil {
+		seabed.delete()
+		test.Fatal("a seabed map larger than any texture was made")
+	}
+	if !errors.Is(err, FramebufferIncomplete) || !strings.Contains(err.Error(), "seabed map") {
+		test.Errorf("the seabed map's failure reads %q, want %s naming the seabed map", err, FramebufferIncomplete.Name())
 	}
 }

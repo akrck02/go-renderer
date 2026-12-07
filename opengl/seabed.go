@@ -30,7 +30,8 @@ func newSeabedMap(resolution int32, owner contextOwner) (*seabedMap, error) {
 	}
 	seabed := &seabedMap{resolution: resolution, programs: programs, owner: owner}
 	seabed.depthTexture = newDepthTexture(resolution)
-	if seabed.framebuffer, err = newDepthFramebuffer(seabed.depthTexture); err != nil {
+	if seabed.framebuffer, err = newDepthFramebuffer(seabed.depthTexture, "seabed map"); err != nil {
+		seabed.delete()
 		return nil, err
 	}
 	return seabed, nil

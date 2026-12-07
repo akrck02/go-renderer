@@ -86,14 +86,24 @@ type contextOwner = weak.Pointer[SceneRenderer]
 // seabed maps, and the overlay, whose text is drawn in fonts (overlay.Fonts{} for the default
 // ones). Call it after the context exists; Release deletes what it made.
 func NewSceneRenderer(fonts overlay.Fonts) (*SceneRenderer, error) {
+	return newSceneRenderer(fonts, seabedResolution)
+}
+
+// newSceneRenderer makes a scene renderer whose seabed map is seabedSide pixels a side. When a
+// step fails, what the steps before it made is deleted: a program that tries again with other
+// settings, or goes on without a scene, keeps nothing on the GPU it cannot reach.
+func newSceneRenderer(fonts overlay.Fonts, seabedSide int32) (*SceneRenderer, error) {
+	var made undoList
 	sceneProgram, err := newShaderProgram(sceneVertexShader, sceneFragmentShader)
 	if err != nil {
 		return nil, err
 	}
+	made.add(func() { gl.DeleteProgram(sceneProgram.handle) })
 	sky, err := newSkyRenderer()
 	if err != nil {
-		return nil, err
+		return nil, made.undo(err)
 	}
+	made.add(sky.delete)
 	renderer := &SceneRenderer{sceneProgram: sceneProgram, sky: sky, Shadows: DefaultShadowSettings(), profiler: newPassProfiler(),
 		releasedMeshes: &handles.Released[*meshBuffers]{}, releasedBatches: &handles.Released[*instanceBatch]{},
 		made: newMadeObjects()}
@@ -101,15 +111,19 @@ func NewSceneRenderer(fonts overlay.Fonts) (*SceneRenderer, error) {
 	renderer.planner = sceneplan.NewPlanner(instanceBatches{owner: renderer.self})
 	sky.owner = renderer.self
 	if renderer.shadow, err = newShadowMap(renderer.Shadows.EffectiveResolution()); err != nil {
-		return nil, err
+		return nil, made.undo(err)
 	}
-	if renderer.seabed, err = newSeabedMap(seabedResolution, renderer.self); err != nil {
-		return nil, err
+	made.add(renderer.shadow.delete)
+	if renderer.seabed, err = newSeabedMap(seabedSide, renderer.self); err != nil {
+		return nil, made.undo(err)
 	}
+	made.add(renderer.seabed.delete)
 	renderer.levelVariation = newLevelVariationTexture(renderer.self)
+	made.add(func() { gl.DeleteTextures(1, &renderer.levelVariation.placeholder) })
 	renderer.textures = newTextureStore()
+	made.add(renderer.textures.deleteAll)
 	if renderer.overlay, err = NewFlatRenderer(fonts); err != nil {
-		return nil, err
+		return nil, made.undo(err)
 	}
 	return renderer, nil
 }

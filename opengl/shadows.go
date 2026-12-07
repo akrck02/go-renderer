@@ -24,7 +24,7 @@ func newShadowMap(resolution int32) (*shadowMap, error) {
 	shadow := &shadowMap{resolution: resolution, programs: programs}
 	shadow.depthTexture = newDepthTexture(resolution)
 	enableDepthComparison(shadow.depthTexture)
-	if shadow.framebuffer, err = newDepthFramebuffer(shadow.depthTexture); err != nil {
+	if shadow.framebuffer, err = newDepthFramebuffer(shadow.depthTexture, "shadow map"); err != nil {
 		shadow.delete()
 		return nil, err
 	}
@@ -65,8 +65,9 @@ func enableDepthComparison(texture uint32) {
 	gl.BindTexture(gl.TEXTURE_2D, 0)
 }
 
-// newDepthFramebuffer creates a framebuffer that renders only into the given depth texture.
-func newDepthFramebuffer(depthTexture uint32) (uint32, error) {
+// newDepthFramebuffer creates a framebuffer that renders only into the given depth texture. purpose
+// names the map in its error ("shadow map"), so a failure points at the map that failed.
+func newDepthFramebuffer(depthTexture uint32, purpose string) (uint32, error) {
 	var framebuffer uint32
 	gl.GenFramebuffers(1, &framebuffer)
 	gl.BindFramebuffer(gl.FRAMEBUFFER, framebuffer)
@@ -77,7 +78,7 @@ func newDepthFramebuffer(depthTexture uint32) (uint32, error) {
 	gl.BindFramebuffer(gl.FRAMEBUFFER, 0)
 	if status != gl.FRAMEBUFFER_COMPLETE {
 		gl.DeleteFramebuffers(1, &framebuffer)
-		return 0, failure.Wrap(FramebufferIncomplete, "shadow map, status 0x"+strconv.FormatUint(uint64(status), 16), nil)
+		return 0, failure.Wrap(FramebufferIncomplete, purpose+", status 0x"+strconv.FormatUint(uint64(status), 16), nil)
 	}
 	return framebuffer, nil
 }

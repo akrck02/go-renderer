@@ -56,6 +56,7 @@ func newSkyRenderer() (*skyRenderer, error) {
 	}
 	constellationProgram, err := newShaderProgram(constellationVertexShader, constellationFragmentShader)
 	if err != nil {
+		gl.DeleteProgram(program.handle)
 		return nil, err
 	}
 	renderer := &skyRenderer{program: program, constellationProgram: constellationProgram, placeholders: newPlaceholderTextures()}

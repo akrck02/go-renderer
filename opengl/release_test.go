@@ -1,6 +1,7 @@
 package opengl
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/akrck02/go-renderer/internal/handles"
@@ -62,4 +63,44 @@ func TestAReleasedRendererLeavesNothingAndASecondReleaseDeletesNothingElse(test 
 		test.Error("a second Release of the first renderer deleted the second's program or mesh")
 	}
 	second.Release()
+}
+
+// largestNameLooked is how many names of each kind liveNames looks at: far more than one scene
+// renderer makes, so whatever a failed one leaves is among them.
+const largestNameLooked = 2048
+
+// liveNames is every program, texture, buffer, vertex array and framebuffer name the context holds
+// up to largestNameLooked, each kind with its own prefix.
+func liveNames() map[string]bool {
+	kinds := map[string]func(uint32) bool{"program": gl.IsProgram, "texture": gl.IsTexture,
+		"buffer": gl.IsBuffer, "vertex array": gl.IsVertexArray, "framebuffer": gl.IsFramebuffer}
+	live := map[string]bool{}
+	for kind, isLive := range kinds {
+		for name := uint32(1); name <= largestNameLooked; name++ {
+			if isLive(name) {
+				live[kind+" "+strconv.FormatUint(uint64(name), 10)] = true
+			}
+		}
+	}
+	return live
+}
+
+// A scene renderer that cannot be made (here its seabed map, larger than any texture) deletes
+// what the steps before the failing one made: a program that tries again with other settings, or
+// goes on without a scene, keeps nothing on the GPU it cannot reach.
+func TestASceneRendererThatCannotBeMadeLeavesNothingBehind(test *testing.T) {
+	openTestContext(test, lightTestSide, lightTestSide)
+	var largestSide int32
+	gl.GetIntegerv(gl.MAX_TEXTURE_SIZE, &largestSide)
+	before := liveNames()
+	renderer, err := newSceneRenderer(overlay.Fonts{}, 2*largestSide)
+	if err == nil {
+		renderer.Release()
+		test.Fatal("a seabed map larger than any texture was made")
+	}
+	for name := range liveNames() {
+		if !before[name] {
+			test.Errorf("the %s is left on the GPU by a renderer that was never made", name)
+		}
+	}
 }

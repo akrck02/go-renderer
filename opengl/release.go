@@ -62,6 +62,22 @@ func (renderer *SceneRenderer) deleteMadeObjects() {
 	clear(renderer.made.variations)
 }
 
+// undoList is what a constructor made so far, to delete when a later step fails.
+type undoList []func()
+
+// add keeps a deletion for what a step just made.
+func (list *undoList) add(deletion func()) { *list = append(*list, deletion) }
+
+// undo deletes everything made so far, newest first, and returns the error that stopped it. A
+// program in use is only marked for deletion, so none is left in use first.
+func (list undoList) undo(err error) error {
+	gl.UseProgram(0)
+	for index := len(list) - 1; index >= 0; index-- {
+		list[index]()
+	}
+	return err
+}
+
 // deleteReleasedBatches deletes the batches of instance sets drawn whole (wholeInstances) that the
 // program let go of since the last frame (and the collector freed): a program that builds its
 // instances anew again and again would otherwise fill the GPU's memory, and made.batches, with
