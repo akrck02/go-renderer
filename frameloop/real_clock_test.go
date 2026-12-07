@@ -8,9 +8,9 @@ import (
 	"github.com/akrck02/go-renderer/window"
 )
 
-// Android's pace tests run on a fake clock that copies Clock; this one runs StepFrame on the real
-// clock, so a change to either that broke the pace on a phone still fails here. A resized first frame borrows a step; a frame 100 milliseconds later runs the
-// 6 steps of 1/60 of a second that time holds, less the borrowed one (a loaded machine only makes
+// The pace tests run a Clock on a time they move; this one runs StepFrame on the real time, so a
+// change that broke the pace on a phone still fails here. A resized first frame borrows a step; a
+// frame 100 milliseconds later runs the 6 steps of 1/60 of a second that time holds, less the borrowed one (a loaded machine only makes
 // it later, and never more than the clock's quarter of a second).
 func TestTheRealClockRunsAsManyStepsAsALateFrameHolds(test *testing.T) {
 	updates := 0

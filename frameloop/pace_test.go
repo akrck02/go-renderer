@@ -8,58 +8,7 @@ import (
 	"github.com/akrck02/go-renderer/window"
 )
 
-// fakeClock steps as Clock does, on a time the test moves instead of the real one, so
-// a loaded machine cannot make a step late.
-type fakeClock struct {
-	now, previous time.Time
-	accumulated   time.Duration
-	steps         int
-}
-
-const fakeStep = time.Second / 60
-
-func (clock *fakeClock) Steps() int { return clock.steps }
-
-func (clock *fakeClock) UntilNextStep() time.Duration {
-	return max(fakeStep-clock.accumulated-clock.now.Sub(clock.previous), 0)
-}
-
-func (clock *fakeClock) Advance(app *window.Application) error {
-	clock.accumulated += clock.now.Sub(clock.previous)
-	clock.previous = clock.now
-	for clock.accumulated >= fakeStep {
-		clock.accumulated -= fakeStep
-		clock.steps++
-		if err := app.Update(app, fakeStep.Seconds()); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// BorrowStepOwingAtMost runs a step taken from the next ones' time, unless more than mostOwedSeconds
-// is owed already, as Clock's does.
-func (clock *fakeClock) BorrowStepOwingAtMost(app *window.Application, mostOwedSeconds float64) error {
-	if -clock.accumulated.Seconds() > mostOwedSeconds {
-		return nil
-	}
-	clock.accumulated -= fakeStep
-	clock.steps++
-	return app.Update(app, fakeStep.Seconds())
-}
-
-// ForgiveDebtLongerThanAStep forgets the steps owed when they are more than one, as
-// Clock's does; that one also counts them against later drags, which no test here has.
-func (clock *fakeClock) ForgiveDebtLongerThanAStep() {
-	if -clock.accumulated > fakeStep {
-		clock.accumulated = 0
-	}
-}
-
-// NextFrameAnswersInput is a no-op: no program here has input, so none waits for it.
-func (clock *fakeClock) NextFrameAnswersInput(bool) {}
-
-// runFrames runs a drawing thread's frames for a while of the fake clock's time, as a loop held to
+// runFrames runs a drawing thread's frames for a while of a clock's time the test moves, as a loop held to
 // a cap does: a frame each interval, which runs its update steps. It returns the updates and the
 // frames.
 func runFrames(test *testing.T, framesPerSecond int, onDemand bool, length time.Duration) (updates, frames int) {
@@ -67,9 +16,10 @@ func runFrames(test *testing.T, framesPerSecond int, onDemand bool, length time.
 	app := &window.Application{Options: window.Options{DrawOnDemand: onDemand}}
 	app.Update = func(*window.Application, float64) error { updates++; return nil }
 	start := time.Unix(0, 0)
-	clock := &fakeClock{now: start, previous: start}
+	now := start
+	clock := clockAt(&now)
 	interval := time.Second / time.Duration(framesPerSecond)
-	for ; clock.now.Sub(start) < length; clock.now = clock.now.Add(interval) {
+	for ; now.Sub(start) < length; now = now.Add(interval) {
 		frames++
 		if _, err := StepFrame(clock, app, false); err != nil {
 			test.Fatal(err)
@@ -120,10 +70,11 @@ func TestAFramePaintedAfterAResizeIsLaidOutForItsSize(test *testing.T) {
 			laidOut = size{app.Input.FramebufferWidth, app.Input.FramebufferHeight}
 			return nil
 		}
-		clock := &fakeClock{now: time.Unix(0, 0), previous: time.Unix(0, 0)}
+		now := time.Unix(0, 0)
+		clock := clockAt(&now)
 		surface, window := sizes[0], sizes[0]
 		for frame := range 20 {
-			clock.now = clock.now.Add(time.Second / 120)
+			now = now.Add(time.Second / 120)
 			if change := frame - 4 - start; change >= 0 && change < len(sizes) {
 				window = sizes[change]
 			}

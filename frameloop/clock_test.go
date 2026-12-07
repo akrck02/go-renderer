@@ -27,6 +27,15 @@ func stoppedClock(step float64) *Clock {
 	return clock
 }
 
+// clockAt is a Clock of steps of 1/60 of a second whose time is *at, which the test moves, so a
+// loaded machine cannot make a step late.
+func clockAt(at *time.Time) *Clock {
+	clock := NewClock(1.0 / 60)
+	clock.now = func() time.Time { return *at }
+	clock.previous = *at
+	return clock
+}
+
 func TestAdvanceCatchesUpAtMostAQuarterOfASecond(test *testing.T) {
 	updates := 0
 	app := countingApplication(&updates)

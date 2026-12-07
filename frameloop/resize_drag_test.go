@@ -20,11 +20,12 @@ func staleFrames(framesPerSecond int, sizes []size) []int {
 		laidOut = size{app.Input.FramebufferWidth, app.Input.FramebufferHeight}
 		return nil
 	}
-	clock := &fakeClock{now: time.Unix(0, 0), previous: time.Unix(0, 0)}
+	now := time.Unix(0, 0)
+	clock := clockAt(&now)
 	surface, window := sizes[0], sizes[0]
 	var stale []int
 	for frame := range 30 {
-		clock.now = clock.now.Add(time.Second / time.Duration(framesPerSecond))
+		now = now.Add(time.Second / time.Duration(framesPerSecond))
 		if change := frame - 4; change >= 0 && change < len(sizes) {
 			window = sizes[change]
 		}
