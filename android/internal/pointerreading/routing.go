@@ -10,17 +10,30 @@ import "github.com/akrck02/go-renderer/input"
 // (ACTION_DOWN, ACTION_POINTER_UP, ACTION_HOVER_MOVE...).
 type Action int
 
+// The actions, each named after Android's own.
 const (
+	// ActionOther is an action the reader has no use for (ACTION_OUTSIDE, the buttons' own...).
 	ActionOther Action = iota
+	// ActionDown is the first finger or button down (ACTION_DOWN).
 	ActionDown
+	// ActionMove is pointers that moved while down (ACTION_MOVE).
 	ActionMove
+	// ActionUp is the last finger or button up (ACTION_UP).
 	ActionUp
+	// ActionCancel is a gesture the system took away (ACTION_CANCEL).
 	ActionCancel
+	// ActionPointerDown is another finger down while one already is (ACTION_POINTER_DOWN).
 	ActionPointerDown
+	// ActionPointerUp is one finger up while another stays (ACTION_POINTER_UP).
 	ActionPointerUp
+	// ActionHoverEnter is a mouse or stylus that came over the view without touching it
+	// (ACTION_HOVER_ENTER).
 	ActionHoverEnter
+	// ActionHoverMove is a hovering pointer that moved (ACTION_HOVER_MOVE).
 	ActionHoverMove
+	// ActionHoverExit is a hovering pointer that left the view (ACTION_HOVER_EXIT).
 	ActionHoverExit
+	// ActionScroll is a wheel or touchpad scroll (ACTION_SCROLL).
 	ActionScroll
 )
 

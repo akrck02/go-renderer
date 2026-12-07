@@ -48,7 +48,7 @@ that breaks one fails before anyone reads it:
 | A test lives in the package whose behaviour it tests, beside its code | `tests_beside_code_test.go` |
 | A function, a test's included, fits in about 40 lines | `function_length_test.go`, `test_function_length_test.go` |
 | A package comment's map of its files names each file, by its whole name, and no other | `file_maps_test.go` |
-| A public name's comment starts with the name | `doc_comments_name_test.go` |
+| Every public name has a comment, and it starts with the name | `doc_comments_name_test.go` |
 | A name a comment gives is declared | `comment_names_declared_test.go` (skipped until no comment names what nothing declares) |
 | An error carries a code | `error_codes_test.go` |
 | Names are whole words; no file passes 400 lines, no package 25 files; an exported name of an `internal/` package is used by another package | `structure_rules_test.go` (skipped until the whole module passes) |

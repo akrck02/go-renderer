@@ -38,8 +38,10 @@ func PanelWithTarget(width, height int, target func() (gles.Framebuffer, error))
 	return &Panel{width: width, height: height, acquire: target}
 }
 
-// Width and Height are the panel's picture in pixels, what it was made with.
-func (panel *Panel) Width() int  { return panel.width }
+// Width is the panel's picture's width in pixels, what it was made with.
+func (panel *Panel) Width() int { return panel.width }
+
+// Height is the panel's picture's height in pixels, what it was made with.
 func (panel *Panel) Height() int { return panel.height }
 
 // FitWidth makes the panel metres wide and as tall as its pixels' proportions say.

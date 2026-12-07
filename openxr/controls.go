@@ -22,7 +22,9 @@ type Hand struct {
 type Side int
 
 const (
+	// LeftHand is the controller in the left hand.
 	LeftHand Side = iota
+	// RightHand is the controller in the right hand.
 	RightHand
 )
 

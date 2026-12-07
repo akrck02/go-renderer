@@ -166,9 +166,9 @@ type Panel struct {
 | `func DetachedPanel(width, height int) *Panel` | DetachedPanel is a panel of width × height pixels no session made: it cannot be drawn (Target fails), only placed, for working out what a panel shows and where off the headset, as in tests. |
 | `func PanelWithTarget(width, height int, target func() (gles.Framebuffer, error)) *Panel` | PanelWithTarget is a panel of width × height pixels whose picture is drawn where target says: for a program that composes panels itself, as one that stands in for a headset on a computer does. |
 | `func (panel *Panel) FitWidth(metres float32)` | FitWidth makes the panel metres wide and as tall as its pixels' proportions say. |
-| `func (panel *Panel) Height() int` |  |
+| `func (panel *Panel) Height() int` | Height is the panel's picture's height in pixels, what it was made with. |
 | `func (panel *Panel) Target() (gles.Framebuffer, error)` | Target takes the panel's image for this frame and hands out its framebuffer, Width × Height pixels with no depth buffer (gles.FlatRenderer draws into it). |
-| `func (panel *Panel) Width() int` | Width and Height are the panel's picture in pixels, what it was made with. |
+| `func (panel *Panel) Width() int` | Width is the panel's picture's width in pixels, what it was made with. |
 
 ### Session
 
@@ -208,7 +208,9 @@ type Side int
 
 ```go
 const (
+	// LeftHand is the controller in the left hand.
 	LeftHand Side = iota
+	// RightHand is the controller in the right hand.
 	RightHand
 )
 ```

@@ -124,3 +124,71 @@ func commentStartsWith(comment, name string) bool {
 	}
 	return false
 }
+
+// TestEveryPublicNameHasAComment holds the other half of the rule: the test above reads a
+// comment only where there is one, and constants and variables not at all, so a public name with
+// no comment (a method beside its twin under one comment, an enumeration's values) passes it.
+// A value in a group may lean on the group's comment, as an enumeration's often do.
+func TestEveryPublicNameHasAComment(test *testing.T) {
+	for _, path := range moduleSources(test) {
+		if isAuthors(path) {
+			continue
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ParseComments)
+		if err != nil {
+			test.Fatal(err)
+		}
+		if file.Name.Name == "main" {
+			continue
+		}
+		for _, name := range uncommentedPublicNames(file) {
+			test.Errorf("%s: %s is public and has no comment", path, name)
+		}
+	}
+}
+
+// uncommentedPublicNames are a file's exported functions, methods of exported types, types,
+// constants and variables that have no comment of their own nor one over their group.
+func uncommentedPublicNames(file *ast.File) []string {
+	var names []string
+	for _, declaration := range file.Decls {
+		switch declared := declaration.(type) {
+		case *ast.FuncDecl:
+			isPublic := ast.IsExported(declared.Name.Name) &&
+				(declared.Recv == nil || ast.IsExported(receiverType(declared.Recv)))
+			if isPublic && declared.Doc == nil {
+				names = append(names, declared.Name.Name)
+			}
+		case *ast.GenDecl:
+			if declared.Doc != nil {
+				continue // the declaration's comment covers it, or every value of its group
+			}
+			names = append(names, uncommentedSpecs(declared.Specs)...)
+		}
+	}
+	return names
+}
+
+// uncommentedSpecs are the exported names of a declaration's types, constants and variables that
+// have no comment above them or at the end of their line.
+func uncommentedSpecs(specs []ast.Spec) []string {
+	var names []string
+	for _, spec := range specs {
+		switch declared := spec.(type) {
+		case *ast.TypeSpec:
+			if ast.IsExported(declared.Name.Name) && declared.Doc == nil && declared.Comment == nil {
+				names = append(names, declared.Name.Name)
+			}
+		case *ast.ValueSpec:
+			if declared.Doc != nil || declared.Comment != nil {
+				continue
+			}
+			for _, name := range declared.Names {
+				if ast.IsExported(name.Name) {
+					names = append(names, name.Name)
+				}
+			}
+		}
+	}
+	return names
+}
