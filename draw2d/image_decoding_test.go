@@ -2,6 +2,7 @@ package draw2d
 
 import (
 	"bytes"
+	"compress/zlib"
 	"encoding/binary"
 	"errors"
 	"hash/crc32"
@@ -233,5 +234,68 @@ func BenchmarkDecodingATexture(benchmark *testing.B) {
 				}
 			}
 		})
+	}
+}
+
+// adam7Passes are where each of an interlaced PNG's seven passes starts, and its steps across and
+// down (the PNG specification, 8.2).
+var adam7Passes = [7][4]int{{0, 0, 8, 8}, {4, 0, 8, 8}, {0, 4, 4, 8}, {2, 0, 4, 4}, {0, 2, 2, 4}, {1, 0, 2, 2}, {0, 1, 1, 2}}
+
+// interlacedTranslucentPNG is an interlaced (Adam7) 8-bit RGBA PNG of a side, every pixel the same
+// translucent grey. Go's encoder writes no interlaced PNG, so it is written here.
+func interlacedTranslucentPNG(side int) []byte {
+	var content bytes.Buffer
+	content.WriteString("\x89PNG\r\n\x1a\n")
+	chunk := func(kind string, data []byte) {
+		_ = binary.Write(&content, binary.BigEndian, uint32(len(data))) // a bytes.Buffer takes every write
+		content.WriteString(kind)
+		content.Write(data)
+		_ = binary.Write(&content, binary.BigEndian, crc32.ChecksumIEEE(append([]byte(kind), data...)))
+	}
+	const rgbaColour, adam7, bytesPerPixel = 6, 1, 4
+	header := make([]byte, 13)
+	binary.BigEndian.PutUint32(header[0:], uint32(side))
+	binary.BigEndian.PutUint32(header[4:], uint32(side))
+	header[8], header[9], header[12] = 8, rgbaColour, adam7
+	chunk("IHDR", header)
+	var rows bytes.Buffer
+	for _, pass := range adam7Passes {
+		width := (side - pass[0] + pass[2] - 1) / pass[2]
+		height := (side - pass[1] + pass[3] - 1) / pass[3]
+		row := bytes.Repeat([]byte{128}, 1+width*bytesPerPixel)
+		row[0] = 0 // no filter
+		for range max(height, 0) * min(width, 1) {
+			rows.Write(row)
+		}
+	}
+	var compressed bytes.Buffer
+	writer := zlib.NewWriter(&compressed)
+	_, _ = writer.Write(rows.Bytes()) // a bytes.Buffer takes every write
+	_ = writer.Close()
+	chunk("IDAT", compressed.Bytes())
+	chunk("IEND", nil)
+	return content.Bytes()
+}
+
+// DecodingBytes promises the most decoding takes, and loaders counts a picture's pixels against a
+// file's allowance by it. Go decodes an interlaced PNG one pass at a time, each into a picture of
+// its own, before it lays them into the whole: twice the pixels DecodingBytes counts for
+// straight RGBA, so a file of interlaced textures takes twice what it is allowed.
+func TestDecodingBytesCoverAnInterlacedPNG(test *testing.T) {
+	test.Skip("hunter: an interlaced RGBA PNG takes twice what DecodingBytes counts, its seven passes decoded apart before they are laid together (round 245)")
+	content := interlacedTranslucentPNG(pictureSide)
+	counted, err := DecodingBytes(content)
+	if err != nil {
+		test.Fatal(err)
+	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	if _, err := DecodeImage(bytes.NewReader(content)); err != nil {
+		test.Fatal(err)
+	}
+	runtime.ReadMemStats(&after)
+	allocated := int64(after.TotalAlloc-before.TotalAlloc) - int64(len(content)) // its copy, read whole
+	if allocated > counted+decoderWorkingBytes {
+		test.Errorf("an interlaced PNG: decoding allocated %d bytes, %d were counted", allocated, counted)
 	}
 }

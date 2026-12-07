@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
+	"image/gif"
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -170,6 +173,70 @@ func TestAPictureInADataURIIsNotQuotedWholeInItsError(test *testing.T) {
 		_, err := ReadScene(bytes.NewReader(glbContainer([]byte(document), nil)))
 		if !errors.Is(err, ImageNotDecoded) || len(err.Error()) > len(uri)/10 {
 			test.Errorf("%s: %.120s…; want %s, naming the picture in a few words", name, err, ImageNotDecoded.Name())
+		}
+	}
+}
+
+// A file's text is named in a few words in errors, as a picture in a data URI is
+// (TestAPictureInADataURIIsNotQuotedWholeInItsError), whatever part of the file it is: a
+// picture's file name, an extension's, an accessor's type, a water variation's count. Each is
+// quoted whole today, so a name of 100 KB makes an error of 100 KB, and one read with LoadScene
+// twice that (the name, and the path the system could not open).
+func TestALongNameInAFileIsNotQuotedWholeInItsError(test *testing.T) {
+	test.Skip("hunter: a long file name, extension, accessor type or water count is quoted whole in its error (round 245)")
+	long := strings.Repeat("a", 100_000)
+	documents := map[string]string{
+		"a sky image's file": `{"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [],
+			"extras": {"environment": {"sky": {"nightImage": "` + long + `.png"}}}}]}`,
+		"a texture's file": `{"asset": {"version": "2.0"}, "scene": 0,
+			"scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
+			"meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
+			"materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
+			"textures": [{"source": 0}], "images": [{"uri": "` + long + `.png"}]}`,
+		"a required extension": `{"asset": {"version": "2.0"}, "extensionsRequired": ["` + long + `"]}`,
+		"an accessor's type": `{"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
+			"meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
+			"accessors": [{"componentType": 5126, "count": 3, "type": "` + long + `"}]}`,
+		"a water variation's columns": `{"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [], "extras": {"environment":
+			{"water": {"level": 1, "variation": {"minimum": [0, 0], "maximum": [1, 1], "columns": "` + long + `", "rows": 1}}}}}]}`,
+	}
+	for name, document := range documents {
+		_, err := ReadScene(bytes.NewReader(glbContainer([]byte(document), nil)))
+		if err == nil || len(err.Error()) > len(long)/10 {
+			test.Errorf("ReadScene, %s of %d bytes: an error of %d bytes; want a few words", name, len(long), len(fmt.Sprint(err)))
+		}
+	}
+	path := filepath.Join(test.TempDir(), "sky.gltf")
+	if err := os.WriteFile(path, []byte(documents["a sky image's file"]), 0o600); err != nil {
+		test.Fatal(err)
+	}
+	if _, err := LoadScene(path); err == nil || len(err.Error()) > len(long)/10 {
+		test.Errorf("LoadScene, a sky image's file of %d bytes: an error of %d bytes; want a few words", len(long), len(fmt.Sprint(err)))
+	}
+}
+
+// ImageNotDecoded is a picture "that is not a PNG or JPEG", and the extras guide says a sky image
+// is a PNG or a JPEG, as glTF says a texture's picture is. draw2d decodes GIF too, and the loader
+// reads one as a sky and as a texture: a file the guide calls broken loads.
+func TestAPictureThatIsNotAPNGOrAJPEGIsImageNotDecoded(test *testing.T) {
+	test.Skip("hunter: a GIF reads as a sky image and as a texture, though ImageNotDecoded and the extras guide say only PNG and JPEG do (round 245)")
+	var encoded bytes.Buffer
+	if err := gif.Encode(&encoded, image.NewPaletted(image.Rect(0, 0, 2, 2), color.Palette{color.White}), nil); err != nil {
+		test.Fatal(err)
+	}
+	uri := "data:image/gif;base64," + base64.StdEncoding.EncodeToString(encoded.Bytes())
+	documents := map[string]string{
+		"a sky image": `{"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [],
+			"extras": {"environment": {"sky": {"nightImage": "` + uri + `"}}}}]}`,
+		"a texture's picture": `{"asset": {"version": "2.0"}, "scene": 0,
+			"scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
+			"meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
+			"materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
+			"textures": [{"source": 0}], "images": [{"uri": "` + uri + `"}]}`,
+	}
+	for name, document := range documents {
+		if _, err := ReadScene(bytes.NewReader(glbContainer([]byte(document), nil))); !errors.Is(err, ImageNotDecoded) {
+			test.Errorf("%s in a GIF: %v; want %s", name, err, ImageNotDecoded.Name())
 		}
 	}
 }
