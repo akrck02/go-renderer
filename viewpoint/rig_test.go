@@ -135,11 +135,10 @@ func insideClip(clip graphics.Vector) bool {
 }
 
 // CoveringLens plans a headset's frame, so it runs at every frame: the Meta Quest's programs call
-// it in their frame callback, after the eyes' poses. It gathers the eyes in the world and their
-// frustums' corners into lists made at each call, two allocations a frame where the rest of the
-// lens's work (TestALensesMatricesAndARayToTheGroundAllocateNothing) makes none.
+// it in their frame callback, after the eyes' poses. Like the rest of the lens's work
+// (TestALensesMatricesAndARayToTheGroundAllocateNothing), it allocates nothing: the eyes in the
+// world and their frustums' corners are gathered on the stack.
 func TestPlanningAHeadsetsFrameFromItsEyesAllocatesNothing(test *testing.T) {
-	test.Skip("hunter: CoveringLens makes two lists at every call, and a headset calls it every frame (round 246)")
 	eyes, fields := headsetEyes(graphics.IdentityQuaternion())
 	rig := Rig{Position: graphics.Vector{0, 0, 0, 1}}
 	plan := func() { _, _ = CoveringLens(rig, eyes, fields, 0.1, 100) }

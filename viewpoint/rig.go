@@ -63,6 +63,13 @@ func (rig Rig) worldPose(pose graphics.Pose) graphics.Pose {
 // eye's picture.
 const coveringMargin = 1.001
 
+// eyesKeptOnStack is how many eyes CoveringLens works on without allocating: two for most
+// headsets, four for those that draw a sharper inset in each eye. More are still covered.
+const eyesKeptOnStack = 4
+
+// cornersPerEye are the corners of an eye's frustum: four on its near plane, four on its far one.
+const cornersPerEye = 8
+
 // CoveringLens is one symmetric camera that sees everything the eyes see, for planning a frame
 // (culling, levels of detail, the order of translucent surfaces) once for all of them; aspect is
 // the width over the height of its picture. eyes and fields go in pairs, as the headset reports
@@ -71,19 +78,22 @@ const coveringMargin = 1.001
 // It stands on the line through the middle of the eyes, looking the head's way. The eyes are
 // apart, so a camera exactly between them would need a much wider angle to take in what each sees
 // right in front of it; instead it steps back just enough (a few centimetres for a person) that
-// both eyes' views fit in the angles they themselves have.
+// both eyes' views fit in the angles they themselves have. A headset calls it every frame, so for
+// up to four eyes it allocates nothing.
 func CoveringLens(rig Rig, eyes []graphics.Pose, fields []graphics.FieldOfView, near, far float32) (lens Lens, aspect float32) {
 	count := min(len(eyes), len(fields))
 	if count == 0 {
 		return rigLens(rig, near, far), 1
 	}
-	worldEyes := make([]graphics.Pose, count)
+	var keptEyes [eyesKeptOnStack]graphics.Pose
+	worldEyes := keptEyes[:0]
 	for index := range count {
-		worldEyes[index] = rig.worldPose(eyes[index])
+		worldEyes = append(worldEyes, rig.worldPose(eyes[index]))
 	}
 	middle, forward, up := averageEye(worldEyes)
 	view := graphics.LookAt(middle, middle.Add(forward), up)
-	corners := eyeCornersSeenFrom(view, worldEyes, fields[:count], near, far)
+	var keptCorners [eyesKeptOnStack * cornersPerEye]graphics.Vector
+	corners := appendEyeCorners(keptCorners[:0], view, worldEyes, fields[:count], near, far)
 	return coveringFrom(corners, middle, forward, up, near, far)
 }
 
@@ -107,11 +117,10 @@ func averageEye(eyes []graphics.Pose) (middle, forward, up graphics.Vector) {
 	return middle, forward.Normalize(), up.Normalize()
 }
 
-// eyeCornersSeenFrom returns the corners of every eye's frustum (on its near and far planes) in
-// the space of view. A frustum is the convex hull of its corners, so a camera that contains them
-// contains all the eye sees.
-func eyeCornersSeenFrom(view graphics.Matrix, eyes []graphics.Pose, fields []graphics.FieldOfView, near, far float32) []graphics.Vector {
-	corners := make([]graphics.Vector, 0, len(eyes)*8)
+// appendEyeCorners appends to corners those of every eye's frustum (on its near and far planes)
+// in the space of view. A frustum is the convex hull of its corners, so a camera that contains
+// them contains all the eye sees.
+func appendEyeCorners(corners []graphics.Vector, view graphics.Matrix, eyes []graphics.Pose, fields []graphics.FieldOfView, near, far float32) []graphics.Vector {
 	for index, eye := range eyes {
 		toView := view.Multiply(eye.Matrix())
 		for _, corner := range frustumCorners(fields[index], near, far) {
@@ -123,10 +132,10 @@ func eyeCornersSeenFrom(view graphics.Matrix, eyes []graphics.Pose, fields []gra
 
 // frustumCorners returns the eight corners of the space an eye with this field of view sees
 // between near and far, in the eye's own space (looking down -z): the near four, then the far four.
-func frustumCorners(field graphics.FieldOfView, near, far float32) [8]graphics.Vector {
+func frustumCorners(field graphics.FieldOfView, near, far float32) [cornersPerEye]graphics.Vector {
 	horizontal := [2]float64{float64(field.LeftRadians), float64(field.RightRadians)}
 	vertical := [2]float64{float64(field.DownRadians), float64(field.UpRadians)}
-	var corners [8]graphics.Vector
+	var corners [cornersPerEye]graphics.Vector
 	for plane, distance := range [2]float32{near, far} {
 		for side := range 2 {
 			for height := range 2 {
