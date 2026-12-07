@@ -175,3 +175,22 @@ func TestLosingTheFocusLetsGoOfAShortcutsModifierAtOnce(test *testing.T) {
 		test.Fatal("a shortcut's modifier came back after the focus was lost")
 	}
 }
+
+// Keys are fed on every event and read on every frame: neither may allocate, or a game that holds
+// a key down makes garbage for as long as it is held.
+func TestFeedingAndReadingKeysAllocatesNothing(test *testing.T) {
+	state := NewState()
+	feed := state.Feed()
+	allocations := allocationsAfterWarmUp(state, func() {
+		feed.SetKey(KeyShift, true)
+		feed.SetKey(KeyA, true)
+		feed.RepeatKey(KeyA)
+		_ = state.Down(KeyA) && state.Pressed(KeyA) && state.PressedTwice(KeyA) && state.Typed(KeyA)
+		_ = state.KeyAxis(KeyLeft, KeyRight)
+		feed.SetKey(KeyA, false)
+		feed.SetKey(KeyShift, false)
+	})
+	if allocations != 0 {
+		test.Errorf("feeding and reading keys allocated %v times a step", allocations)
+	}
+}

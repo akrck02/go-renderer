@@ -349,3 +349,28 @@ func TestLiftingAFingerFromTheCopyLeavesTheState(test *testing.T) {
 		test.Errorf("the next copy has %d fingers, want 2", len(next.Touches()))
 	}
 }
+
+// Fingers move on every event of a gesture, and the pointer and the two-finger follower read
+// them every step: once the list of touches has grown, none of it allocates.
+func TestFingersAndTheirGesturesAllocateNothing(test *testing.T) {
+	state := NewState()
+	feed := state.Feed()
+	var pointer TouchPointer
+	var fingers TwoFingers
+	allocations := allocationsAfterWarmUp(state, func() {
+		pointer.Begin(state, 1, 10, 10, 1)
+		pointer.Move(state, 1, 12, 12, 1)
+		pointer.End(state, 1, 12, 12, 1)
+		feed.SetTouch(1, 10, 10)
+		feed.SetTouch(2, 20, 20)
+		_, _ = fingers.Step(state)
+		feed.SetTouch(2, 30, 30)
+		_, _ = fingers.Step(state)
+		_ = state.Touches()
+		feed.LiftTouch(2)
+		feed.ClearTouches()
+	})
+	if allocations != 0 {
+		test.Errorf("fingers and their gestures allocated %v times a step", allocations)
+	}
+}

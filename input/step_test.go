@@ -232,3 +232,18 @@ func TestFeedingTheStateAllocatesNothing(test *testing.T) {
 		test.Fatalf("feeding a frame allocated %v times", allocations)
 	}
 }
+
+// A step's end and the questions a loop asks of it (was there input, is anything held), and
+// letting go of everything when the window loses the focus, allocate nothing.
+func TestEndingAStepAndReleasingEverythingAllocateNothing(test *testing.T) {
+	state := NewState()
+	feed := state.Feed()
+	allocations := allocationsAfterWarmUp(state, func() {
+		feed.SetKey(KeyB, true)
+		_ = feed.HasInput() && state.AnyHeld()
+		feed.ReleaseEverything()
+	})
+	if allocations != 0 {
+		test.Errorf("ending a step and releasing everything allocated %v times", allocations)
+	}
+}

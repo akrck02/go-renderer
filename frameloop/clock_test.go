@@ -153,3 +153,27 @@ func TestAnAnimatingProgramOnDemandFollowsTheClockAtEveryCap(test *testing.T) {
 		}
 	}
 }
+
+// The clock runs every frame of every loop: stepping it, borrowing a step for a resized frame,
+// looking at the program's request and asking how long to wait allocate nothing.
+func TestAFrameOfTheClockAllocatesNothing(test *testing.T) {
+	at := time.Now()
+	clock := clockAt(&at)
+	updates := 0
+	app := countingApplication(&updates)
+	app.DrawOnDemand = true
+	frame := func() {
+		at = at.Add(time.Second / 60)
+		_, _ = StepFrame(clock, app, false)
+		at = at.Add(time.Second / 240)
+		_, _ = StepFrame(clock, app, true)
+		app.Input.RequestFrame(time.Millisecond)
+		NoteFrameRequest(clock, app)
+		_ = clock.UntilNextStep()
+		_ = PaintWanted(app, true, false, true)
+	}
+	frame()
+	if allocations := testing.AllocsPerRun(100, frame); allocations != 0 {
+		test.Errorf("a frame of the clock allocated %v times", allocations)
+	}
+}

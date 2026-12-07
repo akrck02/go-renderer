@@ -139,3 +139,16 @@ func countMethods(jobs [][]string) int {
 	}
 	return count
 }
+
+// allocationsAfterWarmUp is how many times run allocates in a step, as a backend feeds and a
+// program reads every frame, measured once a few steps have grown the buffers the state reuses.
+func allocationsAfterWarmUp(state *State, run func()) float64 {
+	step := func() {
+		run()
+		state.Feed().EndFrame()
+	}
+	for range 5 {
+		step()
+	}
+	return testing.AllocsPerRun(100, step)
+}

@@ -321,3 +321,25 @@ func TestCancellingAButtonTheStateDoesNotKnowIsIgnored(test *testing.T) {
 	state.Feed().SetButton(MouseButton(99), false)
 	state.Feed().CancelButton(MouseButton(99))
 }
+
+// The mouse is fed on every move and read on every frame, so neither may allocate.
+func TestFeedingAndReadingTheMouseAllocatesNothing(test *testing.T) {
+	state := NewState()
+	feed := state.Feed()
+	allocations := allocationsAfterWarmUp(state, func() {
+		feed.MoveCursor(10, 20)
+		feed.SetButton(MouseLeft, true)
+		feed.MoveCursor(11, 20)
+		feed.SetButton(MouseLeft, false)
+		feed.CancelButton(MouseRight)
+		feed.AddScroll(1)
+		feed.AddHorizontalScroll(-1)
+		_ = state.Button(MouseLeft) && state.ButtonPressed(MouseLeft) && state.ButtonReleased(MouseLeft)
+		_ = state.Clicked(MouseLeft)
+		_ = state.Clicks(MouseLeft)
+		feed.PointerLeaves()
+	})
+	if allocations != 0 {
+		test.Errorf("feeding and reading the mouse allocated %v times a step", allocations)
+	}
+}

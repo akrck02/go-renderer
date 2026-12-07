@@ -82,3 +82,24 @@ func BenchmarkReadingAPadForAFrame(benchmark *testing.B) {
 		benchmark.Fatal("no button was read as pressed")
 	}
 }
+
+// A pad is read every frame of a game, its sticks included: feeding and reading it allocates
+// nothing, so a regression fails here and not only in the benchmark above.
+func TestFeedingAndReadingAPadAllocatesNothing(test *testing.T) {
+	state := NewState()
+	feed := state.Feed()
+	allocations := allocationsAfterWarmUp(state, func() {
+		feed.SetPadLayout(XboxLayout)
+		feed.SetPadButton(PadA, true)
+		feed.SetStick(0.3, 0.2)
+		feed.SetRightStick(-1, 1)
+		_ = state.PadDown(PadA) && state.PadPressed(PadA)
+		_, _ = state.Stick()
+		_, _ = state.RightStick()
+		_ = state.PadLayout()
+		feed.SetPadButton(PadA, false)
+	})
+	if allocations != 0 {
+		test.Errorf("feeding and reading a pad allocated %v times a step", allocations)
+	}
+}

@@ -125,3 +125,17 @@ func TestATextTypedAtOnceIsKeptWholePastTheEventsBound(test *testing.T) {
 		test.Errorf("after a flood a text typed at once reached the step as %q…, %d characters", typed[len(typed)-10:], len(typed))
 	}
 }
+
+// Typing feeds characters one event at a time: once the step's buffer has grown, typing
+// allocates nothing (reading a typed text makes its string, and only on a step that typed).
+func TestTypingAllocatesNothingOnceItsBufferHasGrown(test *testing.T) {
+	state := NewState()
+	feed := state.Feed()
+	allocations := allocationsAfterWarmUp(state, func() {
+		feed.AddCharacter('a')
+		feed.TypeText("bc\r\n")
+	})
+	if allocations != 0 {
+		test.Errorf("typing allocated %v times a step", allocations)
+	}
+}
