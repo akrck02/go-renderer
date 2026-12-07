@@ -147,3 +147,21 @@ func TestTwoScenesInOneFrameDeleteTheMeshesAndPicturesTheyLetGoOf(test *testing.
 			gl.IsVertexArray(old.vertexArray), gl.IsTexture(oldTexture))
 	}
 }
+
+// A mesh a program changes every frame (water, a flag in the wind, a growing trail) is uploaded
+// every frame. Its vertices are packed into a slice the renderer keeps, so the frame makes no
+// garbage for it, as gles' meshStore does.
+func TestAMeshChangedEveryFrameIsUploadedWithoutGarbage(test *testing.T) {
+	renderer := newTextureTestRenderer(test)
+	world, lens := twoTintedQuads()
+	mesh := world.Nodes[0].Mesh
+	changeAndDraw := func() {
+		mesh.Positions[1] += 0.001
+		mesh.Dirty = true
+		renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
+	}
+	changeAndDraw()
+	if allocations := testing.AllocsPerRun(5, changeAndDraw); allocations != 0 {
+		test.Errorf("a frame that uploads a changed mesh allocated %v times", allocations)
+	}
+}

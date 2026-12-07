@@ -47,6 +47,7 @@ type SceneRenderer struct {
 	frameLights         []sceneplan.FrameLight                     // the frame's point lights, which each draw takes a few of
 	lightValues         [2][4 * sceneplan.MaxLightsPerDraw]float32 // the draw's lights as uniforms: positions, colours
 	matrices            sceneplan.CameraMatrices                   // the last DrawIn's camera, which the overlay places labels with
+	interleaved         []float32                                  // the vertices of the mesh last uploaded, packed (interleavedVertices)
 	// releasedMeshes holds the buffers of meshes the program let go of, deleted at the next frame;
 	// letGo is the slice they are taken into, reused.
 	releasedMeshes *handles.Released[*meshBuffers]

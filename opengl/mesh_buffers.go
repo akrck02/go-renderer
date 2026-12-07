@@ -19,10 +19,10 @@ type meshBuffers struct {
 
 const bytesPerFloat = 4
 
-// firstFloat points GL at a slice's first value, or at nothing for an empty slice. gl.Ptr does
+// firstValue points GL at a slice's first value, or at nothing for an empty slice. gl.Ptr does
 // the same, but takes an interface: handing it the slice copies the slice's header to the heap
 // on every call, which a frame cannot afford.
-func firstFloat(values []float32) unsafe.Pointer {
+func firstValue[Value any](values []Value) unsafe.Pointer {
 	if len(values) == 0 {
 		return nil
 	}
@@ -71,7 +71,7 @@ func uploadMesh(owner contextOwner, mesh *scene.Mesh) *meshBuffers {
 	}
 	contexts.Set(owner, buffers, mesh.Version())
 	gl.BindVertexArray(buffers.vertexArray)
-	fillVertexBuffer(buffers.vertexBuffer, sceneplan.InterleaveVertices(mesh))
+	fillVertexBuffer(buffers.vertexBuffer, interleavedVertices(owner, mesh))
 	describeVertexLayout()
 	fillIndexBuffer(buffers, mesh)
 	uvs := sceneplan.UVsToDraw(mesh, mesh.Material)
@@ -84,6 +84,18 @@ func uploadMesh(owner contextOwner, mesh *scene.Mesh) *meshBuffers {
 	}
 	gl.BindVertexArray(0)
 	return buffers
+}
+
+// interleavedVertices packs a mesh's vertices for its vertex buffer into a slice the owner keeps,
+// so a mesh changed every frame (water, a flag in the wind) is uploaded without making garbage.
+// The slice is only read until the next upload, which writes over it.
+func interleavedVertices(owner contextOwner, mesh *scene.Mesh) []float32 {
+	renderer := owner.Value()
+	if renderer == nil { // only a renderer that draws uploads, so it lives, as uploadMesh also assumes
+		return sceneplan.InterleaveVertices(mesh)
+	}
+	renderer.interleaved = sceneplan.AppendInterleavedVertices(renderer.interleaved[:0], mesh)
+	return renderer.interleaved
 }
 
 // uvAttribute is the vertex attribute of the UVs. They have a buffer of their own, so a mesh
@@ -154,7 +166,7 @@ func newMeshBuffers() *meshBuffers {
 func fillVertexBuffer(buffer uint32, data []float32) {
 	gl.BindBuffer(gl.ARRAY_BUFFER, buffer)
 	if len(data) > 0 {
-		gl.BufferData(gl.ARRAY_BUFFER, len(data)*bytesPerFloat, gl.Ptr(data), gl.STATIC_DRAW)
+		gl.BufferData(gl.ARRAY_BUFFER, len(data)*bytesPerFloat, firstValue(data), gl.STATIC_DRAW)
 	}
 }
 
@@ -175,14 +187,14 @@ func fillIndexBuffer(buffers *meshBuffers, mesh *scene.Mesh) {
 		return
 	}
 	gl.BindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.indexBuffer)
-	gl.BufferData(gl.ELEMENT_ARRAY_BUFFER, len(mesh.Indices)*4, gl.Ptr(mesh.Indices), gl.STATIC_DRAW)
+	gl.BufferData(gl.ELEMENT_ARRAY_BUFFER, len(mesh.Indices)*4, firstValue(mesh.Indices), gl.STATIC_DRAW)
 	buffers.elementCount = int32(len(mesh.Indices))
 }
 
 func fillInstanceBuffer(buffer uint32, data []float32) {
 	gl.BindBuffer(gl.ARRAY_BUFFER, buffer)
 	if len(data) > 0 {
-		gl.BufferData(gl.ARRAY_BUFFER, len(data)*bytesPerFloat, firstFloat(data), gl.DYNAMIC_DRAW)
+		gl.BufferData(gl.ARRAY_BUFFER, len(data)*bytesPerFloat, firstValue(data), gl.DYNAMIC_DRAW)
 	}
 }
 
