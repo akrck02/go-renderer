@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/akrck02/go-renderer/failure"
@@ -72,5 +73,37 @@ func TestAFileRequiringAnUnreadExtensionIsExtensionRequired(test *testing.T) {
 	document["extensionsRequired"] = []string{"KHR_mesh_quantization", "KHR_draco_mesh_compression"}
 	if _, err := LoadScene(writeGLB(test, document, data)); !errors.Is(err, ExtensionRequired) {
 		test.Errorf("%v, not %s", err, ExtensionRequired.Name())
+	}
+}
+
+// troubleshootingPage is the page a person searches for the message they were shown.
+const troubleshootingPage = "../docs/7-troubleshooting.md"
+
+// The page heads each entry with the message as a person sees it, so the message a file gives is
+// a heading of the page, word for word: a small file declaring millions of instances, and a file
+// requiring Draco compression.
+func TestTheLoadersMessagesAreHeadingsOfTheTroubleshootingPage(test *testing.T) {
+	page, err := os.ReadFile(troubleshootingPage)
+	if err != nil {
+		test.Fatal(err)
+	}
+	positions := littleEndianFloats(0, 0, 0, 10, 0, 0, 0, 10, 10)
+	instanced := triangleDocument(positions)
+	instancedNodes(instanced, 8, 1<<22)
+	draco := triangleDocument(positions)
+	draco["extensionsUsed"] = []string{"KHR_draco_mesh_compression"}
+	draco["extensionsRequired"] = []string{"KHR_draco_mesh_compression"}
+	for name, document := range map[string]map[string]any{"millions of instances": instanced, "Draco": draco} {
+		content, err := os.ReadFile(writeGLB(test, document, positions))
+		if err != nil {
+			test.Fatal(err)
+		}
+		_, err = ReadScene(bytes.NewReader(content))
+		if err == nil {
+			test.Fatalf("%s: the file was read", name)
+		}
+		if heading := "### `" + err.Error() + "`"; !strings.Contains(string(page), heading+"\n") {
+			test.Errorf("%s: the page has no heading %q", name, heading)
+		}
 	}
 }

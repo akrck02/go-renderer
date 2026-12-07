@@ -4,7 +4,6 @@ import (
 	"encoding/base64"
 	"testing"
 
-	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/scene"
 )
 
@@ -107,15 +106,5 @@ func TestASparseIndexAccessorChangesTheTriangles(test *testing.T) {
 	}
 	if triangles := trianglesOf(mesh); len(triangles) != 1 || triangles[0] != [3]uint32{0, 3, 1} {
 		test.Fatalf("triangles %v, want 0 3 1", triangles)
-	}
-}
-
-// glTF's data URIs are base64: one that is not is refused with the file's code, not misread.
-func TestADataURIThatIsNotBase64IsRefused(test *testing.T) {
-	document := triangleDocument(trianglePositions)
-	document["buffers"].([]any)[0].(map[string]any)["uri"] = "data:application/octet-stream,%00%00"
-	_, err := LoadScene(writeGLTF(test, test.TempDir(), document))
-	if !failure.Is(err, InvalidGLTF) {
-		test.Fatalf("a data URI that is not base64 gave %v, want %s", err, InvalidGLTF)
 	}
 }

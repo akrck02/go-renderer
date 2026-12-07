@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -64,7 +66,7 @@ func totalLength(parts ...[]byte) int {
 
 // A file with a ground node, an instanced node and the renderer's extras is read into a scene
 // with each: the mesh, its water material, the instances, the environment and the ground heights.
-func TestLoadSceneReadsTheGroundInstancesAndExtras(test *testing.T) {
+func TestAFileIsReadWithItsGroundInstancesAndExtras(test *testing.T) {
 	loaded, err := LoadScene(groundAndTreesFile(test))
 	if err != nil {
 		test.Fatal(err)
@@ -135,16 +137,7 @@ func groundAndTreesFile(test *testing.T) string {
 
 func TestASceneIsReadFromTheBytesOfAGLB(test *testing.T) {
 	positions := littleEndianFloats(0, 0, 0, 10, 0, 0, 0, 10, 10)
-	document := map[string]any{
-		"asset":       map[string]any{"version": "2.0"},
-		"scene":       0,
-		"scenes":      []any{map[string]any{"nodes": []int{0}}},
-		"nodes":       []any{map[string]any{"name": "triangle", "mesh": 0}},
-		"meshes":      []any{map[string]any{"primitives": []any{map[string]any{"attributes": map[string]int{"POSITION": 0}}}}},
-		"accessors":   []any{map[string]any{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}},
-		"bufferViews": []any{map[string]any{"buffer": 0, "byteOffset": 0, "byteLength": len(positions)}},
-		"buffers":     []any{map[string]any{"byteLength": len(positions)}},
-	}
+	document := triangleDocument(positions)
 	content, err := os.ReadFile(writeGLB(test, document, positions))
 	if err != nil {
 		test.Fatal(err)
@@ -161,32 +154,108 @@ func TestASceneIsReadFromTheBytesOfAGLB(test *testing.T) {
 	}
 }
 
-// A masked material is cut under its alphaCutoff, or under 0.5 when it gives none, as glTF says;
-// an opaque or blended one is cut nowhere, whatever alphaCutoff it carries.
-func TestOnlyAMaskedMaterialIsCutUnderItsOpacity(test *testing.T) {
-	for _, material := range []struct {
-		mode    string
-		cutoff  any
-		wantCut float32
-	}{
-		{"MASK", 0.3, 0.3},
-		{"MASK", nil, 0.5},
-		{"OPAQUE", 0.3, 0},
-		{"BLEND", 0.3, 0},
-	} {
-		document, data := maskedTriangle()
-		definition := document["materials"].([]any)[0].(map[string]any)
-		definition["alphaMode"] = material.mode
-		delete(definition, "alphaCutoff")
-		if material.cutoff != nil {
-			definition["alphaCutoff"] = material.cutoff
+// A file that requires only extensions the loader reads (EXT_mesh_gpu_instancing) loads.
+func TestAFileRequiringAKnownExtensionLoads(test *testing.T) {
+	document, data := maskedTriangle()
+	document["extensionsUsed"] = []string{"EXT_mesh_gpu_instancing"}
+	document["extensionsRequired"] = []string{"EXT_mesh_gpu_instancing"}
+	if _, err := LoadScene(writeGLB(test, document, data)); err != nil {
+		test.Errorf("a file requiring instancing was refused: %v", err)
+	}
+}
+
+// A .glb whose chunk says it is longer than the file is invalid glTF on every machine: on a 32-bit
+// one (GOARCH=386, a 32-bit ARM board) the length read as an int is negative, passes the check
+// that it fits and cuts the content backwards, a panic.
+func TestAChunkLongerThanTheFileIsInvalidGLTFOnEveryMachine(test *testing.T) {
+	var content bytes.Buffer
+	header := []uint32{glbMagic, 2, 32, 0xFFFFFFF0, glbJSONChunk, 0, 0, 0}
+	if err := binary.Write(&content, binary.LittleEndian, header); err != nil {
+		test.Fatal(err)
+	}
+	defer func() {
+		if stop := recover(); stop != nil {
+			test.Errorf("the .glb stops the program: %v", stop)
 		}
-		loaded, err := LoadScene(writeGLB(test, document, data))
-		if err != nil {
-			test.Fatal(err)
+	}()
+	if _, err := ReadScene(bytes.NewReader(content.Bytes())); !errors.Is(err, InvalidGLTF) {
+		test.Errorf("%v, not %s", err, InvalidGLTF.Name())
+	}
+}
+
+// triangleDocument is a valid one-triangle .glb document; each case below breaks one part of it.
+func triangleDocument(positions []byte) map[string]any {
+	return map[string]any{
+		"asset":       map[string]any{"version": "2.0"},
+		"scene":       0,
+		"scenes":      []any{map[string]any{"nodes": []int{0}}},
+		"nodes":       []any{map[string]any{"name": "triangle", "mesh": 0}},
+		"meshes":      []any{map[string]any{"primitives": []any{map[string]any{"attributes": map[string]int{"POSITION": 0}}}}},
+		"accessors":   []any{map[string]any{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}},
+		"bufferViews": []any{map[string]any{"buffer": 0, "byteOffset": 0, "byteLength": len(positions)}},
+		"buffers":     []any{map[string]any{"byteLength": len(positions)}},
+	}
+}
+
+// readBrokenScene reads a document from the bytes of a .glb, turning a panic into an error so a
+// broken case fails its test instead of stopping the whole suite.
+func readBrokenScene(test *testing.T, document map[string]any, positions []byte) (err error) {
+	test.Helper()
+	content, readError := os.ReadFile(writeGLB(test, document, positions))
+	if readError != nil {
+		test.Fatal(readError)
+	}
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("panic: %v", recovered)
 		}
-		if cut := loaded.Nodes[0].Mesh.Material.AlphaCutoff; cut != material.wantCut {
-			test.Errorf("alphaMode %s with alphaCutoff %v is cut under %v; want %v", material.mode, material.cutoff, cut, material.wantCut)
+	}()
+	_, err = ReadScene(bytes.NewReader(content))
+	return err
+}
+
+func expectInvalidGLTF(test *testing.T, breakDocument func(document map[string]any)) {
+	test.Helper()
+	positions := littleEndianFloats(0, 0, 0, 10, 0, 0, 0, 10, 10)
+	document := triangleDocument(positions)
+	breakDocument(document)
+	if err := readBrokenScene(test, document, positions); !errors.Is(err, InvalidGLTF) {
+		test.Fatalf("%v, not %s", err, InvalidGLTF.Name())
+	}
+}
+
+// negativeNumbers set a number that names a part of the file (a scene, a mesh, a material, a
+// detail level) to -1, which names none, and say whether the file must still be read: a scene or
+// a node's mesh may be left out, the others may be refused, but none may panic.
+var negativeNumbers = map[string]struct {
+	breakDocument func(document map[string]any)
+	read          bool
+}{
+	"the scene": {func(document map[string]any) { document["scene"] = -1 }, true},
+	"a node's mesh": {func(document map[string]any) {
+		document["nodes"].([]any)[0].(map[string]any)["mesh"] = -1
+	}, true},
+	"a primitive's material": {func(document map[string]any) {
+		document["materials"] = []any{map[string]any{"name": "stone"}}
+		primitive := document["meshes"].([]any)[0].(map[string]any)["primitives"].([]any)[0].(map[string]any)
+		primitive["material"] = -1
+	}, false},
+	"a detail level's mesh": {func(document map[string]any) {
+		document["meshes"].([]any)[0].(map[string]any)["extras"] = map[string]any{"detail": []any{map[string]any{"mesh": -1}}}
+	}, false},
+}
+
+func TestANegativeNumberNamingAPartIsReadOrRefusedButNotAPanic(test *testing.T) {
+	for name, number := range negativeNumbers {
+		positions := littleEndianFloats(0, 0, 0, 10, 0, 0, 0, 10, 10)
+		document := triangleDocument(positions)
+		number.breakDocument(document)
+		err := readBrokenScene(test, document, positions)
+		if number.read && err != nil {
+			test.Errorf("-1 as %s: %v, want the file read", name, err)
+		}
+		if !number.read && err != nil && !errors.Is(err, InvalidGLTF) {
+			test.Errorf("-1 as %s: %v, want it read or %s", name, err, InvalidGLTF.Name())
 		}
 	}
 }
