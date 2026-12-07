@@ -87,3 +87,19 @@ func TestShadowsArePlannedOnlyWhenEnabled(test *testing.T) {
 		test.Fatal("no shadows planned with the default settings")
 	}
 }
+
+// A scene written as a literal leaves the sun out, and is lit as if it had the default one
+// (Environment.EffectiveLight): its shadows must fall away from that sun too. Fitted to a sun
+// direction of zero, the region would look nowhere, and the ground under a tower would get no
+// shadow while the tower is lit from the side.
+func TestALiteralScenesShadowsFallFromTheDefaultSun(test *testing.T) {
+	literal := &scene.Scene{Nodes: []*scene.Node{{Transform: graphics.Identity(), Mesh: cube(2)}}}
+	withTheSun := &scene.Scene{Nodes: literal.Nodes}
+	withTheSun.Environment.SunDirection = scene.DefaultEnvironment().SunDirection
+	planned := NewPlanner(MergingStore{}).Plan(literal, lookingDownMinusZ, 800, 600, DefaultShadowSettings())
+	sunlit := NewPlanner(MergingStore{}).Plan(withTheSun, lookingDownMinusZ, 800, 600, DefaultShadowSettings())
+	if planned.Shadow.Region.LightView != sunlit.Shadow.Region.LightView {
+		test.Errorf("a literal scene's shadows look along %v; with the default sun, along %v",
+			planned.Shadow.Region.LightView, sunlit.Shadow.Region.LightView)
+	}
+}

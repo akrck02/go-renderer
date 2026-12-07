@@ -105,3 +105,49 @@ func TestTheForestSwaysForItsConesHeight(test *testing.T) {
 		}
 	}
 }
+
+// Lesson 5 shows its pieces before "The whole program", which the build test compiles; the pieces
+// themselves are not built. Each must be the whole program's code as it is there (a function as
+// is, code of main indented by a tab), so it compiles as the reader copies it, and a block that
+// describes a type of the viewer's must be its declaration, as an outsider writes it.
+func TestEveryPieceOfLessonFiveIsInItsWholeProgram(test *testing.T) {
+	pieces, whole, found := strings.Cut(readLesson(test, "5-editing-with-the-pointer.md"), "## The whole program")
+	if !found {
+		test.Fatal("lesson 5 has no whole program")
+	}
+	pieces, _, _ = strings.Cut(pieces, "## Bonus")
+	program := regexp.MustCompile("(?s)```go\n(.*?)```").FindStringSubmatch(whole)[1]
+	for _, match := range regexp.MustCompile("(?s)```go\n(.*?)```").FindAllStringSubmatch(pieces, -1) {
+		block := match[1]
+		if describesAType(block) {
+			if !declaresViewerType(test, block) {
+				test.Errorf("lesson 5 shows a type the viewer does not declare so:\n%s", block)
+			}
+			continue
+		}
+		if !strings.Contains(program, block) && !strings.Contains(program, indented(block)) {
+			test.Errorf("lesson 5 shows code its whole program does not hold:\n%s", block)
+		}
+	}
+}
+
+// declaresViewerType tells whether a type a page shows, written as a program outside the package
+// writes it (viewer.View), is declared so in the viewer's own files.
+func declaresViewerType(test *testing.T, block string) bool {
+	test.Helper()
+	declaration := strings.TrimSpace(strings.ReplaceAll(block, "viewer.", ""))
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		test.Fatal(err)
+	}
+	for _, file := range files {
+		source, err := os.ReadFile(file)
+		if err != nil {
+			test.Fatal(err)
+		}
+		if !strings.HasSuffix(file, "_test.go") && strings.Contains(string(source), declaration) {
+			return true
+		}
+	}
+	return false
+}
