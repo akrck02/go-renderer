@@ -67,7 +67,6 @@ func TestNoPackageHoldsMoreThanTwentyFiveFiles(test *testing.T) {
 // A file longer than about 400 lines holds several parts of its package: split by part (node,
 // scene, errors), each is read whole. A generated file is a table no one reads through.
 func TestNoFileIsLongerThanFourHundredLines(test *testing.T) {
-	test.Skip("hunter: no guard measures a file, and eleven files pass 400 lines (round 224)")
 	for _, path := range moduleGoFiles(test) {
 		lines, generated := fileLines(test, path)
 		if !generated && lines > mostFileLines {

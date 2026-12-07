@@ -149,7 +149,7 @@ func BenchmarkFillingPackedInstances(benchmark *testing.B) {
 	}
 }
 
-// BenchmarkSortingCommandsByLayer is the stable sort by layer done every frame (drawing.go:32).
+// BenchmarkSortingCommandsByLayer is the stable sort by layer done every frame (listPainter.drawingOrder).
 func BenchmarkSortingCommandsByLayer(benchmark *testing.B) {
 	var list draw2d.List
 	busyEditorList(&list, 8, 100)

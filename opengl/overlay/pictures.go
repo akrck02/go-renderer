@@ -6,6 +6,7 @@ import (
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/internal/fitting"
+	"github.com/akrck02/go-renderer/scene"
 	scaling "golang.org/x/image/draw"
 )
 
@@ -188,4 +189,100 @@ func (pictures *Pictures) bounds(picture *draw2d.Image) (image.Rectangle, bool) 
 		return image.Rectangle{}, false
 	}
 	return entry.bounds, true
+}
+
+// preparePictures puts the pictures an overlay shows in the picture atlas before anything is laid
+// out, so none moves while the frame's quads point at it: the drawing's images, and the emoji in
+// every text.
+func (painter *Painter) preparePictures(overlay *scene.Overlay, scale float32) {
+	shown := painter.shown[:0]
+	for index, line := range overlay.Header {
+		shown = painter.emojiPictures(line.Text, headerStyleOf(index), scale, shown)
+	}
+	for _, notice := range overlay.Notices {
+		shown = painter.emojiPictures(notice.Text, noticeStyle, scale, shown)
+	}
+	for _, label := range overlay.Labels {
+		if label != nil {
+			shown = painter.emojiPictures(label.Text, labelStyleFor(label), scale, shown)
+			shown = painter.emojiPictures(label.Badge, badgeStyle, scale, shown)
+		}
+	}
+	if overlay.Drawing != nil {
+		shown = painter.drawingPictures(overlay.Drawing, scale, shown)
+	}
+	painter.shown = shown
+	if len(shown) > 0 {
+		painter.pictures.prepare(shown)
+	}
+}
+
+// drawingPictures adds the pictures a draw list shows to a list: its images and its texts' emoji.
+func (painter *listPainter) drawingPictures(list *draw2d.List, scale float32, shown []*draw2d.Image) []*draw2d.Image {
+	for index := range list.Commands {
+		command := &list.Commands[index]
+		switch {
+		case (command.Kind == draw2d.ImageKind || command.Kind == draw2d.SpriteLightKind) && command.Picture != nil:
+			shown = append(shown, command.Picture)
+		case command.Kind == draw2d.TextKind:
+			style := pillStyle{face: faceForWeight(command.Weight), textSize: command.Size}
+			shown = painter.emojiPictures(command.Text, style, scale, shown)
+		}
+	}
+	return shown
+}
+
+// emojiPictures adds the pictures of a text's emoji, in a style's face and size, to a list.
+func (painter *listPainter) emojiPictures(text string, style pillStyle, scale float32, shown []*draw2d.Image) []*draw2d.Image {
+	if isASCII(text) {
+		return shown // no emoji in it: most texts
+	}
+	size, _ := textSize(style.textSize, scale) // the size it is drawn at, stretched from there
+	if size == 0 {
+		return shown
+	}
+	characters := painter.runesOf(text)
+	for index, character := range characters {
+		if emoji, coloured := painter.fonts.colourFor(style.face, size, character, presentationAt(characters, index)); coloured {
+			shown = append(shown, emoji.picture)
+		}
+	}
+	return shown
+}
+
+// paintImage fills a rounded rectangle with a picture: the corners' coverage from the grey atlas
+// as for any fill, the colours from the picture atlas, cropped to cover the rectangle.
+func (painter *atlasPainter) paintImage(command *draw2d.Command, scale float32) {
+	area := screenArea(command.Area, scale)
+	if area.width() <= 0 || area.height() <= 0 {
+		return
+	}
+	bounds, found := painter.pictures.bounds(command.Picture)
+	if !found {
+		return
+	}
+	first := len(painter.quads)
+	painter.paintFill(area, cornerPixels(command.Radius, area, scale), colourOf(command.Fill))
+	painter.pictureQuads(first, area, coverCrop(bounds, area))
+	for index := first; index < len(painter.quads); index++ {
+		painter.quads[index].Sharp = command.Picture.Sharp
+	}
+}
+
+// coverCrop is the part of a picture that covers an area of another shape: all of it along one
+// axis, the middle of it along the other.
+func coverCrop(bounds image.Rectangle, area rectangle) [4]float32 {
+	left, top := float32(bounds.Min.X), float32(bounds.Min.Y)
+	width, height := float32(bounds.Dx()), float32(bounds.Dy())
+	areaShape := float32(area.width()) / float32(area.height())
+	if width/height > areaShape {
+		kept := height * areaShape
+		left += (width - kept) / 2
+		width = kept
+	} else {
+		kept := width / areaShape
+		top += (height - kept) / 2
+		height = kept
+	}
+	return [4]float32{left, top, left + width, top + height}
 }

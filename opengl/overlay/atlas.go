@@ -373,3 +373,22 @@ func smoothStep(edgeLow, edgeHigh, value float64) float64 {
 	amount := clamp01((value - edgeLow) / (edgeHigh - edgeLow))
 	return amount * amount * (3 - 2*amount)
 }
+
+// paintGlyph draws one character with its dot at (x, y) and returns its entry.
+func (painter *atlasPainter) paintGlyph(face faceName, size int, character rune, x, y int, colour [4]float32) Entry {
+	return painter.placeGlyph(painter.atlas.glyph(painter.fonts, face, size, character), x, y, colour)
+}
+
+// atlasPainter draws what is kept in the atlas and the pictures, in pixels on the frame: glyphs
+// and lines of text, colour emoji, icons looked up by name (findIcon), filled, bordered or shadowed
+// rounded rectangles, images, backdrops and pills. Each part of the painter draws through it, and
+// it reports nothing: what it could not draw, its callers tell the program of.
+type atlasPainter struct {
+	frameQuads
+	atlas    *Atlas
+	pictures *Pictures
+	fonts    *fonts
+	// missingIcons are the icons the frame asked for that could not be drawn, for the Painter to
+	// report once the frame is laid out, reused.
+	missingIcons []missingIcon
+}
