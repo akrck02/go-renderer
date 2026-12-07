@@ -118,13 +118,19 @@ jobs:
           echo /tmp/tinygo/bin >> "$GITHUB_PATH"
       - name: The shader binaries are the ones their sources make
         # go:embed builds with the .shbin files kept in git, so a .v.pica changed without go
-        # generate would pass every other step. Checkout's safe directory does not outlast its own
-        # step, so git is told again that the workspace is safe.
+        # generate would pass every other step, and so would a new binary never added (the build
+        # below would embed the one just made). git diff shows a changed binary; git status
+        # --porcelain also names one git does not keep. Checkout's safe directory does not outlast
+        # its own step, so git is told again, for this step, that the workspace is safe (the
+        # container's path, which only $GITHUB_WORKSPACE inside it gives).
         run: |
           export PATH="$PATH:${DEVKITPRO:-/opt/devkitpro}/tools/bin"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="$GITHUB_WORKSPACE"
           go generate ./nintendo3ds
           go generate -tags nintendo3ds ./cmd/triangle3ds
-          git -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code
+          git diff --exit-code
+          changed=$(git status --porcelain)
+          if [ -n "$changed" ]; then echo "made but not kept in git:"; echo "$changed"; exit 1; fi
       - name: Build every 3DS program
         env:
           GOFLAGS: -buildvcs=false
