@@ -74,6 +74,27 @@ func TestABackspaceTakesAWaitingAccentBackAndDeletesNothing(test *testing.T) {
 	}
 }
 
+// The Backspace that takes a waiting accent back leaves the program nothing to read in its step,
+// press or release: no key held, typed or let go, and no input to wake for. Its release is the
+// release of a key the program never saw go down.
+func TestABackspaceThatTakesAnAccentBackLeavesNoTraceOfItsPressOrItsRelease(test *testing.T) {
+	state, reader := input.NewState(), Reader{}
+	pressAndLetGo(&reader, state, Press{}, types(deadAcute))
+	state.Feed().EndFrame()
+	reader.Pass(state, Press{Key: input.KeyBackspace, Pressed: true}, types(0))
+	if state.Down(input.KeyBackspace) || state.Feed().HasInput() {
+		test.Error("the press that took the accent back reached the program")
+	}
+	reader.Pass(state, Press{Key: input.KeyBackspace}, types(0))
+	if state.Down(input.KeyBackspace) || state.Typed(input.KeyBackspace) || state.Feed().HasInput() {
+		test.Error("the release of the Backspace that took the accent back reached the program")
+	}
+	pressAndLetGo(&reader, state, Press{Key: input.KeyBackspace}, types(0))
+	if !state.Typed(input.KeyBackspace) {
+		test.Error("the next Backspace, with no accent waiting, did not reach the text field")
+	}
+}
+
 // The system's Back (a key, or the gesture) goes back once in the program, not once more for each
 // repeat while it is held; Android is told the program took it.
 func TestTheBackKeyGoesBackOnceWhileHeld(test *testing.T) {

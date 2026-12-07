@@ -19,9 +19,6 @@ type Press struct {
 // accents of dead keys put on the letters after them.
 type Reader struct {
 	accents accentComposer
-	// swallowed is a key whose press took a waiting accent back (Backspace), so its release is not
-	// passed on either; input.KeyUnknown when none
-	swallowed input.Key
 	// typing holds what one key types, at most an accent and a letter, so typing allocates nothing
 	typing [2]rune
 }
@@ -63,16 +60,9 @@ func (reader *Reader) Pass(state *input.State, press Press, character func() int
 }
 
 // swallowsBackspace tells whether a key is a Backspace that takes a waiting accent back, as
-// Android's own fields do, or its release: the text field deletes nothing then. Android gives a
-// Backspace no character, so the composer cannot see it among the characters typed.
+// Android's own fields do: the text field deletes nothing then. Android gives a Backspace no
+// character, so the composer cannot see it among the characters typed. Its release is passed on
+// as any other, and is nothing to the program: input.State lets go only of a key it saw go down.
 func (reader *Reader) swallowsBackspace(press Press) bool {
-	if !press.Pressed && press.Key == reader.swallowed && press.Key != input.KeyUnknown {
-		reader.swallowed = input.KeyUnknown
-		return true
-	}
-	if press.Pressed && !press.Repeated && press.Key == input.KeyBackspace && reader.accents.takeBack() {
-		reader.swallowed = press.Key
-		return true
-	}
-	return false
+	return press.Pressed && !press.Repeated && press.Key == input.KeyBackspace && reader.accents.takeBack()
 }
