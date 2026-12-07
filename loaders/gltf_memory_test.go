@@ -7,8 +7,7 @@ import (
 	"errors"
 	"hash/crc32"
 	"image"
-	"image/color"
-	"image/gif"
+	"image/jpeg"
 	"log/slog"
 	"math"
 	"os"
@@ -116,20 +115,25 @@ func TestVerticesThatAreNotFiniteAreReportedOnceAndTheFileRead(test *testing.T) 
 // A sky picture whose header declares more pixels than are read is refused before they are
 // allocated, as a texture's is: the sky reads its panorama through draw2d.DecodePicture too.
 func TestASkyPictureDeclaringTooManyPixelsIsRefused(test *testing.T) {
+	// a JPEG: a 32-bit machine reads its header at any size, and refuses a PNG's past 16,384²
 	var encoded bytes.Buffer
-	if err := gif.Encode(&encoded, image.NewPaletted(image.Rect(0, 0, 1, 1), color.Palette{color.Black}), nil); err != nil {
+	if err := jpeg.Encode(&encoded, image.NewGray(image.Rect(0, 0, 1, 1)), nil); err != nil {
 		test.Fatal(err)
 	}
 	content := encoded.Bytes()
-	const side = 20000
-	binary.LittleEndian.PutUint16(content[6:], side) // the logical screen's width, then its height
-	binary.LittleEndian.PutUint16(content[8:], side)
+	const side, frameMarker = 20000, "\xff\xc0" // the frame: length, precision, height, width
+	frame := bytes.Index(content, []byte(frameMarker))
+	if frame < 0 {
+		test.Fatal("the encoded JPEG has no baseline frame")
+	}
+	binary.BigEndian.PutUint16(content[frame+5:], side)
+	binary.BigEndian.PutUint16(content[frame+7:], side)
 	directory := test.TempDir()
-	if err := os.WriteFile(filepath.Join(directory, "sky.gif"), content, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(directory, "sky.jpg"), content, 0o600); err != nil {
 		test.Fatal(err)
 	}
 	file := &gltfFile{content: gltfContent{directory: directory}}
-	if _, err := file.content.readImage("sky.gif"); !errors.Is(err, ImageNotDecoded) || !errors.Is(err, draw2d.PictureTooLarge) {
+	if _, err := file.content.readImage("sky.jpg"); !errors.Is(err, ImageNotDecoded) || !errors.Is(err, draw2d.PictureTooLarge) {
 		test.Errorf("%v, not %s over %s", err, ImageNotDecoded.Name(), draw2d.PictureTooLarge.Name())
 	}
 }

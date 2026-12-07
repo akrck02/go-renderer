@@ -241,7 +241,7 @@ and pictures inside.
 ### `draw2d.image-not-decoded`, `svg.not-an-svg` or `svg.bad-path`
 
 A picture that is not a PNG, JPEG or GIF, or is damaged (`draw2d.image-not-decoded`; under the
-loader, `loaders.image-not-decoded`); a document that is not XML with `<svg>` at its root; a path
+loader, `loaders.image-not-decoded`, which a GIF gets too: glTF's pictures are PNG or JPEG); a document that is not XML with `<svg>` at its root; a path
 whose `d` breaks SVG's grammar. Open the file in another program to see whether it is whole, and
 save it again.
 

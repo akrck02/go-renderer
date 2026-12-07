@@ -2,6 +2,7 @@ package loaders
 
 import (
 	"bytes"
+	"image"
 	"math"
 	"slices"
 	"strconv"
@@ -180,7 +181,7 @@ func (textures *gltfTextures) picture(content *gltfContent, number int) (*draw2d
 	if err != nil {
 		return nil, err
 	}
-	if err := content.reservePixels(encoded, "texture picture "+name); err != nil {
+	if err := content.admitPicture(encoded, "texture picture "+name); err != nil {
 		return nil, err
 	}
 	picture, err := draw2d.DecodeImage(bytes.NewReader(encoded))
@@ -192,6 +193,31 @@ func (textures *gltfTextures) picture(content *gltfContent, number int) (*draw2d
 	}
 	textures.pictures[number] = picture
 	return picture, nil
+}
+
+// admitPicture refuses a picture glTF does not allow, and counts what decoding one it allows takes
+// against the file's allowance, before it is decoded.
+func (content *gltfContent) admitPicture(encoded []byte, name string) error {
+	if err := checkPictureFormat(encoded, name); err != nil {
+		return err
+	}
+	return content.reservePixels(encoded, name)
+}
+
+// gltfPictureFormats are the formats glTF allows a picture in, as image.DecodeConfig names them.
+var gltfPictureFormats = []string{"png", "jpeg"}
+
+// checkPictureFormat refuses a picture that is not a PNG or a JPEG, the formats glTF allows,
+// though draw2d decodes a GIF too: a scene another viewer cannot show is not read here either.
+func checkPictureFormat(encoded []byte, name string) error {
+	_, format, err := image.DecodeConfig(bytes.NewReader(encoded))
+	if err != nil {
+		return wrap(ImageNotDecoded, name, err)
+	}
+	if !slices.Contains(gltfPictureFormats, format) {
+		return wrap(ImageNotDecoded, name+": a "+format+" picture, where glTF allows PNG or JPEG", nil)
+	}
+	return nil
 }
 
 // reservePixels counts what decoding a picture takes against the file's allowance, from what its

@@ -218,7 +218,6 @@ func TestALongNameInAFileIsNotQuotedWholeInItsError(test *testing.T) {
 // is a PNG or a JPEG, as glTF says a texture's picture is. draw2d decodes GIF too, and the loader
 // reads one as a sky and as a texture: a file the guide calls broken loads.
 func TestAPictureThatIsNotAPNGOrAJPEGIsImageNotDecoded(test *testing.T) {
-	test.Skip("hunter: a GIF reads as a sky image and as a texture, though ImageNotDecoded and the extras guide say only PNG and JPEG do (round 245)")
 	var encoded bytes.Buffer
 	if err := gif.Encode(&encoded, image.NewPaletted(image.Rect(0, 0, 2, 2), color.Palette{color.White}), nil); err != nil {
 		test.Fatal(err)

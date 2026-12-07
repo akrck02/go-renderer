@@ -171,7 +171,7 @@ func (content *gltfContent) readImage(uri string) (image.Image, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := content.reservePixels(encoded, "sky image "+name); err != nil {
+	if err := content.admitPicture(encoded, "sky image "+name); err != nil {
 		return nil, err
 	}
 	decoded, err := draw2d.DecodePicture(bytes.NewReader(encoded))
