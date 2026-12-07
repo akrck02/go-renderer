@@ -17,7 +17,9 @@ go run ./cmd/visor -benchmark 120 scene.glb       # CPU and GPU times per pass, 
 Flags go before the scene: Go reads them only up to the first argument that is not one, so
 `visor scene.glb -walk` is refused (`visor.extra-arguments`), as are two scenes, or a file beside
 `-sample`; only `-h` after the scene still lists the options. A scene whose name starts with `-`
-goes after `--`, which ends the flags: `visor -walk -- -scene.glb`.
+goes after `--`, which ends the flags: `visor -walk -- -scene.glb`. Go reads `-scene.glb` as a
+flag it does not know, so when a refused flag names a file that is there, the visor says so and
+shows the `--` way to open it.
 
 <table>
 <tr><th width="50%">Orbit (the default)</th><th width="50%">Walking (<code>-walk</code>, or <code>Tab</code>)</th></tr>

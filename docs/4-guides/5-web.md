@@ -108,7 +108,7 @@ They use **only what OpenGL ES 2.0 has**, so the same code runs on any phone and
 the shaders are GLSL ES 1.00 and the atlas is a `LUMINANCE` texture. Where they are
 offered, vertex array objects are used too (`gles.VertexArrays`, which WebGL2 has): each mesh's
 vertices are described once and bound in one call a draw, so an unchanged frame of the island
-makes 132 calls into the page instead of 194. Without them, each draw describes its vertices,
+makes 142 calls into the page instead of 204. Without them, each draw describes its vertices,
 a handful of calls. The normal matrix is worked out on the processor (GLSL ES 1.00 has no
 `inverse`). The fragment shaders ask for high precision only where the GPU has it
 (`GL_FRAGMENT_PRECISION_HIGH`), and a texture keeps its sampling, so a picture drawn both smooth
@@ -165,6 +165,12 @@ once.
   of the keys pressed while it was held. A mouse button pressed or let go while another is held arrives
   only in the event's `buttons`, which the canvas follows, so a right click inside a left drag
   works as on the desktop; a drag that began outside the canvas presses nothing.
+- **The wheel.** Browsers count a turn of the wheel in different units: most in pixels,
+  Firefox in lines of text, and a wheel event may come in whole pages. A program should not care which, so every
+  unit becomes the input's notches, as GLFW reports them: 100 pixels to a notch
+  (`input.PixelsPerScrollLine`), three lines to one, and a page is one screen, the window's
+  `innerHeight` (the canvas's height if the window does not say, 600 pixels if neither has a
+  size yet), whatever element the pointer is over, as the UI Events standard defines it.
 - **Locking the pointer.** `State.LockCursor(true)` locks the pointer to the canvas through the
   Pointer Lock API, as the desktop's `CursorLock` disables GLFW's cursor: the pointer disappears,
   and its movement (`movementX`, `movementY`) moves the cursor on past the canvas's edges, so a

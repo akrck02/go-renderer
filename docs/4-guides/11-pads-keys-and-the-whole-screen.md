@@ -46,7 +46,10 @@ app.Update = func(app *window.Application, seconds float64) error {
 | `Typed(key)` | it went down or the system repeated it: Backspace held in a text field |
 
 `input.Key` holds letters, digits, arrows, Space, Tab, Enter, Escape, Shift, Control, Alt, the
-Command or Windows key (`KeySuper`), and `KeyF1` to `KeyF12`. Characters typed (an "ñ", an "€")
+Command or Windows key (`KeySuper`), and `KeyF1` to `KeyF12`. Two keys that pull opposite ways (Left and
+Right for turning, Minus and Plus for zoom) make an axis like a stick's: `KeyAxis(negative,
+positive)` is -1 or 1 while one is held, and 0 with neither or both, so a camera written for a
+stick reads the keys with the same code (`ExampleState_KeyAxis`). Characters typed (an "ñ", an "€")
 come from `TypedText()`, after the keyboard layout. A field of many lines reads
 `TypedTextWithLineBreaks()` instead: the same characters with a `'\n'` for each Enter, where it came
 among them, so a fast typist's lines keep their order even when several arrive in one step. When an interface has the keyboard (a text
@@ -132,6 +135,8 @@ Leaving needs no such moment, anywhere.
 | Desktop window (GLFW) | yes | first pad | first pad | from the GUID | yes |
 | Web page | yes, no F keys yet | not yet | not yet | from the pad's name | on the next press |
 | Nintendo 3DS (`nintendo3ds`) | its buttons, as keys | — | circle pad, C-stick | — | always |
+| Android (`android`) | a keyboard's, F1–F12 too | not yet | not yet | — | — |
+| Headset (`openxr`) | — | A, B, X, Y and the sticks' clicks | both thumbsticks | — | — |
 
 On the desktop, GLFW gives every known pad Xbox's order, so one program reads them all the same
 way. GLFW raises no event for a pad, so a window that draws on demand looks at a connected pad
