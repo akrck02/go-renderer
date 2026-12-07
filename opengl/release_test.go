@@ -37,8 +37,10 @@ func TestAReleasedRendererLeavesNothingAndASecondReleaseDeletesNothingElse(test 
 	world, lens := twoTintedQuads()
 	first.Draw(world, lens, texturedWidth, texturedHeight, 0)
 	var textures []uint32
-	for _, uploaded := range first.textures.bySampling {
-		textures = append(textures, uploaded.handle)
+	for _, node := range world.Nodes {
+		if uploaded, _, _ := first.textures.textures.Find(node.Mesh.Material.Texture); uploaded != nil {
+			textures = append(textures, uploaded.Handle)
+		}
 	}
 	program := first.sceneProgram.handle
 	first.Release()

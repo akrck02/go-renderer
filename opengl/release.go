@@ -92,10 +92,7 @@ func (renderer *SceneRenderer) deleteReleasedBatches() {
 
 // deleteAll deletes every texture of the store and its placeholder.
 func (store *textureStore) deleteAll() {
-	for key, uploaded := range store.bySampling {
-		gl.DeleteTextures(1, &uploaded.handle)
-		delete(store.bySampling, key)
-	}
+	store.textures.DeleteAll()
 	gl.DeleteTextures(1, &store.placeholder)
 }
 

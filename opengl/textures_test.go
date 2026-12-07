@@ -10,6 +10,7 @@ import (
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/collectortest"
+	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/viewpoint"
@@ -129,9 +130,9 @@ func TestAPictureDrawnTwoWaysIsTwoTexturesEachSampledOnce(test *testing.T) {
 	for frame := range 3 {
 		renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
 		store := renderer.textures
-		if len(store.bySampling) != 2 || store.uploads != 2 || store.samplings != 2 {
+		if store.textures.Len() != 2 || store.uploads != 2 || store.samplings != 2 {
 			test.Errorf("after frame %d of one picture drawn two ways: %d textures, %d uploads, %d samplings; want 2 of each",
-				frame+1, len(store.bySampling), store.uploads, store.samplings)
+				frame+1, store.textures.Len(), store.uploads, store.samplings)
 		}
 	}
 }
@@ -181,16 +182,16 @@ func TestAMaterialGivenNewPicturesDeletesTheTexturesItLetGoOf(test *testing.T) {
 	renderer := newTextureTestRenderer(test)
 	world, lens := twoTintedQuads()
 	material := world.Nodes[0].Mesh.Material
-	var handles []uint32
+	var textureHandles []uint32
 	for range pictures {
 		material.Texture = &scene.Texture{Picture: draw2d.NewBlankImage(16, 16)}
 		renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
-		handles = append(handles, renderer.textures.bySampling[keyOf(material.Texture)].handle)
+		textureHandles = append(textureHandles, findTexture(renderer, material.Texture).Handle)
 	}
 	// a picture's texture goes once the collector frees the picture
-	collectortest.WaitFor(func() bool { return liveTextures(handles) <= spare },
+	collectortest.WaitFor(func() bool { return liveTextures(textureHandles) <= spare },
 		func() { renderer.Draw(world, lens, texturedWidth, texturedHeight, 0) })
-	if live := liveTextures(handles); live > spare {
+	if live := liveTextures(textureHandles); live > spare {
 		test.Errorf("%d of the %d pictures' textures are still on the GPU", live, pictures)
 	}
 }
@@ -204,4 +205,10 @@ func liveTextures(handles []uint32) int {
 		}
 	}
 	return live
+}
+
+// findTexture is the texture a renderer drew a scene texture with.
+func findTexture(renderer *SceneRenderer, texture *scene.Texture) *handles.Uploaded[uint32] {
+	uploaded, _, _ := renderer.textures.textures.Find(texture)
+	return uploaded
 }

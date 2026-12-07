@@ -1,8 +1,6 @@
 package opengl
 
 import (
-	"weak"
-
 	"github.com/go-gl/gl/v4.1-core/gl"
 
 	"github.com/akrck02/go-renderer/draw2d"
@@ -14,44 +12,17 @@ import (
 // surfaceTextureUnit is the texture unit of the texture a draw lays over its surface.
 const surfaceTextureUnit = 12
 
-// textureStore keeps the scene's textures on the GPU, by picture and sampling: one upload for any
-// number of meshes, and again only after the picture changed. A picture drawn two ways (smooth on
-// one mesh, sharp on another) is two textures, each sampled once, so a frame that only draws sets
-// nothing again. It binds a texture only when the draw before had another.
+// textureStore keeps the scene's textures on the GPU (handles.Textures keeps the account of them)
+// and the white pixel bound when a draw has none.
 type textureStore struct {
-	bySampling  map[textureKey]*uploadedTexture
-	placeholder uint32     // a white pixel, bound when no texture is: drivers check every sampler
-	bound       textureKey // the texture bound now; the zero key, the placeholder
-	uploads     int        // pictures uploaded so far, which tests count
-	samplings   int        // samplings set so far, which tests count
-	// watched are the pictures with textures here, whose collection released tells; letGo is
-	// the slice their IDs are taken into, reused
-	watched  map[uint64]bool
-	released *handles.Released[uint64]
-	letGo    []uint64
-}
-
-// textureKey names a texture on the GPU: a picture, and how it is sampled.
-type textureKey struct {
-	picture uint64
-	wrap    scene.Wrap
-	sharp   bool
-}
-
-// keyOf is the key of the texture a scene texture is drawn with.
-func keyOf(texture *scene.Texture) textureKey {
-	return textureKey{picture: texture.Picture.ID(), wrap: texture.Wrap, sharp: texture.Sharp}
-}
-
-// uploadedTexture is a picture on the GPU, sampled one way, and which version of it.
-type uploadedTexture struct {
-	handle  uint32
-	version uint64
+	textures    *handles.Textures[uint32]
+	placeholder uint32 // a white pixel, bound when no texture is: drivers check every sampler
+	uploads     int    // pictures uploaded so far, which tests count
+	samplings   int    // samplings set so far, which tests count
 }
 
 func newTextureStore() *textureStore {
-	store := &textureStore{bySampling: map[textureKey]*uploadedTexture{}, watched: map[uint64]bool{},
-		released: &handles.Released[uint64]{}}
+	store := &textureStore{textures: handles.NewTextures(deleteTexture)}
 	gl.GenTextures(1, &store.placeholder)
 	white := [4]uint8{255, 255, 255, 255}
 	gl.BindTexture(gl.TEXTURE_2D, store.placeholder)
@@ -61,24 +32,24 @@ func newTextureStore() *textureStore {
 	return store
 }
 
+func deleteTexture(handle uint32) { gl.DeleteTextures(1, &handle) }
+
 // beginFrame deletes the textures of pictures the program let go of, and binds the placeholder:
 // other passes may have used the unit since the last frame.
 func (store *textureStore) beginFrame(program *shaderProgram) {
-	store.deleteReleased()
+	store.textures.DeleteReleased()
 	program.setInteger("surfaceTexture", surfaceTextureUnit)
 	gl.ActiveTexture(gl.TEXTURE0 + surfaceTextureUnit)
 	gl.BindTexture(gl.TEXTURE_2D, store.placeholder)
 	gl.ActiveTexture(gl.TEXTURE0)
-	store.bound = textureKey{}
+	store.textures.ForgetBound()
 }
 
 // bind makes a material's texture the one draws read, uploading it first when new or changed.
 func (store *textureStore) bind(material *scene.Material) {
 	texture := material.Texture
-	key := keyOf(texture)
-	uploaded := store.bySampling[key]
-	current := uploaded != nil && uploaded.version == texture.Picture.Version()
-	if current && store.bound == key {
+	uploaded, current, bound := store.textures.Find(texture)
+	if bound {
 		return
 	}
 	gl.ActiveTexture(gl.TEXTURE0 + surfaceTextureUnit)
@@ -86,53 +57,26 @@ func (store *textureStore) bind(material *scene.Material) {
 	if !current {
 		uploaded = store.upload(texture, uploaded)
 	}
-	gl.BindTexture(gl.TEXTURE_2D, uploaded.handle)
-	store.bound = key
+	gl.BindTexture(gl.TEXTURE_2D, uploaded.Handle)
+	store.textures.SetBound(texture)
 }
 
 // upload sends a texture's pixels and its sampling to the GPU, into the texture it had if any.
 // bind calls it only when the texture is new or its picture changed, never in a frame that only
 // draws.
-func (store *textureStore) upload(texture *scene.Texture, uploaded *uploadedTexture) *uploadedTexture {
-	picture := texture.Picture
+func (store *textureStore) upload(texture *scene.Texture, uploaded *handles.Uploaded[uint32]) *handles.Uploaded[uint32] {
 	if uploaded == nil {
-		uploaded = &uploadedTexture{}
-		gl.GenTextures(1, &uploaded.handle)
-		store.bySampling[keyOf(texture)] = uploaded
-		store.watch(picture)
+		var handle uint32
+		gl.GenTextures(1, &handle)
+		uploaded = store.textures.Add(texture, handle)
 	}
-	gl.BindTexture(gl.TEXTURE_2D, uploaded.handle)
-	uploadPixels(picture)
+	gl.BindTexture(gl.TEXTURE_2D, uploaded.Handle)
+	uploadPixels(texture.Picture)
 	store.uploads++
 	setSampling(texture)
 	store.samplings++
-	uploaded.version = picture.Version()
+	uploaded.Version = texture.Picture.Version()
 	return uploaded
-}
-
-// watch arranges for a picture's textures to be deleted once the program lets go of the picture: a
-// material given a new picture every second (a video, a minimap) would otherwise fill the GPU
-// with the old ones.
-func (store *textureStore) watch(picture *draw2d.Image) {
-	if store.watched[picture.ID()] {
-		return
-	}
-	store.watched[picture.ID()] = true
-	handles.ReleaseWhenCollected(picture, weak.Make(store.released), picture.ID())
-}
-
-// deleteReleased deletes the textures of the pictures collected since the last frame.
-func (store *textureStore) deleteReleased() {
-	store.letGo = store.released.Take(store.letGo)
-	for _, picture := range store.letGo {
-		for key, uploaded := range store.bySampling {
-			if key.picture == picture {
-				gl.DeleteTextures(1, &uploaded.handle)
-				delete(store.bySampling, key)
-			}
-		}
-		delete(store.watched, picture)
-	}
 }
 
 // uploadPixels fills the bound texture with a picture, and its smaller copies for smooth sampling

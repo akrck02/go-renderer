@@ -2,7 +2,6 @@ package gles
 
 import (
 	"image"
-	"weak"
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/internal/fitting"
@@ -14,48 +13,22 @@ import (
 // surfaceTextureUnit is the texture unit of the texture a draw lays over its surface.
 const surfaceTextureUnit = 4
 
-// textureStore keeps the scene's textures on the GPU, by picture and sampling: one upload for any
-// number of meshes, and again only after the picture changed. OpenGL ES 2 keeps the sampling in
-// the texture, so a picture drawn two ways (smooth on one mesh, sharp on another) is two textures,
-// each sampled once: a frame that only draws sets nothing again. It binds a texture only when the
-// draw before had another. It belongs to one renderer, so a graphics context made again (a
-// phone's application back from the background) starts with an empty store.
+// textureStore keeps the scene's textures on the GPU (handles.Textures keeps the account of
+// them), and the copies of pictures shrunk to fit the device. OpenGL ES 2 keeps the sampling in
+// the texture, as handles.Textures keeps one texture per sampling. It belongs to one renderer, so
+// a graphics context made again (a phone's application back from the background) starts with an
+// empty store.
 type textureStore struct {
 	functions Functions
+	textures  *handles.Textures[Texture]
 	limits    Limits   // a picture larger than the device's largest texture is shrunk to fit
 	notices   *notices // which says so, once
 	// shrunk are the pictures shrunk to fit, by picture: one shrink a version, however many
 	// samplings upload it
-	shrunk     map[uint64]shrunkPicture
-	shrinks    int // pictures shrunk so far, which tests count
-	bySampling map[textureKey]*uploadedTexture
-	bound      textureKey // the texture bound now; the zero key, none since the frame began
-	uploads    int        // pictures uploaded so far, which tests count
-	packed     []byte     // a picture's rows packed together, for pictures whose rows are not
-	// watched are the pictures with textures here, whose collection released tells; letGo is
-	// the slice their IDs are taken into, reused
-	watched  map[uint64]bool
-	released *handles.Released[uint64]
-	letGo    []uint64
-}
-
-// textureKey names a texture on the GPU: a picture, and how it is sampled.
-type textureKey struct {
-	picture uint64
-	wrap    scene.Wrap
-	sharp   bool
-}
-
-// keyOf is the key of the texture a scene texture is drawn with.
-func keyOf(texture *scene.Texture) textureKey {
-	return textureKey{picture: texture.Picture.ID(), wrap: texture.Wrap, sharp: texture.Sharp}
-}
-
-// uploadedTexture is a picture on the GPU, sampled one way, and which version of it.
-type uploadedTexture struct {
-	handle        Texture
-	version       uint64
-	width, height int // the size uploaded, smaller than the picture's when it was shrunk
+	shrunk  map[uint64]shrunkPicture
+	shrinks int    // pictures shrunk so far, which tests count
+	uploads int    // pictures uploaded so far, which tests count
+	packed  []byte // a picture's rows packed together, for pictures whose rows are not
 }
 
 // shrunkPicture is a picture's pixels shrunk to fit the device, and which version of it.
@@ -65,17 +38,18 @@ type shrunkPicture struct {
 }
 
 func newTextureStore(functions Functions, limits Limits, told *notices) *textureStore {
-	return &textureStore{functions: functions, limits: limits, notices: told,
-		bySampling: map[textureKey]*uploadedTexture{}, shrunk: map[uint64]shrunkPicture{},
-		watched: map[uint64]bool{}, released: &handles.Released[uint64]{}}
+	return &textureStore{functions: functions, textures: handles.NewTextures(functions.DeleteTexture),
+		limits: limits, notices: told, shrunk: map[uint64]shrunkPicture{}}
 }
 
-// beginFrame deletes the textures of pictures the program let go of, and forgets what was bound:
-// other passes may have used the unit since the last frame.
+// beginFrame deletes the textures and shrunk copies of the pictures the program let go of, and
+// forgets what was bound: other passes may have used the unit since the last frame.
 func (store *textureStore) beginFrame(program *program) {
-	store.deleteReleased()
+	for _, picture := range store.textures.DeleteReleased() {
+		delete(store.shrunk, picture)
+	}
 	program.setInteger("surfaceTexture", surfaceTextureUnit)
-	store.bound = textureKey{}
+	store.textures.ForgetBound()
 }
 
 // setTexture tells the scene program whether a draw is textured, and how; it binds the texture.
@@ -92,10 +66,8 @@ func (store *textureStore) setTexture(program *program, material *scene.Material
 
 // bind makes a texture the one draws read, uploading it first when new or changed.
 func (store *textureStore) bind(texture *scene.Texture) {
-	key := keyOf(texture)
-	uploaded := store.bySampling[key]
-	current := uploaded != nil && uploaded.version == texture.Picture.Version()
-	if current && store.bound == key {
+	uploaded, current, bound := store.textures.Find(texture)
+	if bound {
 		return
 	}
 	functions := store.functions
@@ -103,65 +75,33 @@ func (store *textureStore) bind(texture *scene.Texture) {
 	if !current {
 		uploaded = store.upload(texture, uploaded)
 	}
-	functions.BindTexture(Texture2D, uploaded.handle)
+	functions.BindTexture(Texture2D, uploaded.Handle)
 	functions.SelectTextureUnit(TextureUnit0)
-	store.bound = key
+	store.textures.SetBound(texture)
 }
 
 // upload sends a texture's pixels and its sampling to the GPU, into the texture it had if any.
 // bind calls it only when the texture is new or its picture changed, never in a frame that only
 // draws.
-func (store *textureStore) upload(texture *scene.Texture, uploaded *uploadedTexture) *uploadedTexture {
+func (store *textureStore) upload(texture *scene.Texture, uploaded *handles.Uploaded[Texture]) *handles.Uploaded[Texture] {
 	functions, picture := store.functions, texture.Picture
 	if uploaded == nil {
-		uploaded = &uploadedTexture{handle: functions.CreateTexture()}
-		store.bySampling[keyOf(texture)] = uploaded
-		store.watch(picture)
+		uploaded = store.textures.Add(texture, functions.CreateTexture())
 	}
-	functions.BindTexture(Texture2D, uploaded.handle)
+	functions.BindTexture(Texture2D, uploaded.Handle)
 	pixels := store.fit(picture)
-	uploaded.width, uploaded.height = pixels.Rect.Dx(), pixels.Rect.Dy()
+	width, height := pixels.Rect.Dx(), pixels.Rect.Dy() // smaller than the picture's when shrunk
 	functions.SetPixelStorage(UnpackAlignment, 1)
-	functions.SetTextureImage(Texture2D, 0, RGBA, uploaded.width, uploaded.height, RGBA, UnsignedByte, store.rows(pixels))
+	functions.SetTextureImage(Texture2D, 0, RGBA, width, height, RGBA, UnsignedByte, store.rows(pixels))
 	store.uploads++
-	setSampling(functions, texture, uploaded.width, uploaded.height)
-	uploaded.version = picture.Version()
+	setSampling(functions, texture, width, height)
+	uploaded.Version = picture.Version()
 	return uploaded
-}
-
-// watch arranges for a picture's textures, and its shrunk copy, to be let go of once the program
-// lets go of the picture: a material given a new picture every second (a video, a minimap) would
-// otherwise fill the GPU with the old ones.
-func (store *textureStore) watch(picture *draw2d.Image) {
-	if store.watched[picture.ID()] {
-		return
-	}
-	store.watched[picture.ID()] = true
-	handles.ReleaseWhenCollected(picture, weak.Make(store.released), picture.ID())
-}
-
-// deleteReleased deletes the textures and shrunk copies of the pictures collected since the last
-// frame.
-func (store *textureStore) deleteReleased() {
-	store.letGo = store.released.Take(store.letGo)
-	for _, picture := range store.letGo {
-		for key, uploaded := range store.bySampling {
-			if key.picture == picture {
-				store.functions.DeleteTexture(uploaded.handle)
-				delete(store.bySampling, key)
-			}
-		}
-		delete(store.shrunk, picture)
-		delete(store.watched, picture)
-	}
 }
 
 // deleteAll deletes every texture the store made, for Release.
 func (store *textureStore) deleteAll() {
-	for _, uploaded := range store.bySampling {
-		store.functions.DeleteTexture(uploaded.handle)
-	}
-	clear(store.bySampling)
+	store.textures.DeleteAll()
 	clear(store.shrunk)
 }
 

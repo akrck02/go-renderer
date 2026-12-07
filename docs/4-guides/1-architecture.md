@@ -80,14 +80,14 @@ and the tags that change the overlay's fonts and icons), and writes the diagram 
 6  cmd/web-emoji · cmd/web-island · metal · opengl · openxr
 5  android · browser · cmd/lamps3ds · cmd/lights3ds · cmd/triangle3ds · windowloop
 4  frameloop · gles · nintendo3ds · software · vulkan · webgpu
-3  internal/sceneplan · loaders · opengl/overlay · scene/sample · window
+3  internal/handles · internal/sceneplan · loaders · opengl/overlay · scene/sample · window
 2  android/internal/keyreading · camera · scene · svg
 1  android/internal/orientation · android/internal/pointerreading · draw2d · immediate ·
    internal/colourfont · internal/deadkeys · internal/fontfiles · viewpoint
 0  android/callmain · android/internal/crashreport · android/internal/emojipicture ·
    android/internal/framepacing · android/internal/videoframe · android/java · failure · graphics ·
    input · internal/collectortest · internal/colourfont/colourfonttest · internal/fitting ·
-   internal/grapheme · internal/handles · internal/shading · opengl/overlay/lucide
+   internal/grapheme · internal/shading · opengl/overlay/lucide
 ```
 
 <!-- end of floors -->

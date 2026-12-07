@@ -10,6 +10,9 @@
 //
 // Each handle also keeps the version of the thing it holds (a mesh's Version): the first renderer
 // to upload a changed thing clears its Dirty mark, so the others tell the change by the version.
+//
+// Textures is the account one renderer keeps of its textures of the scene's pictures, by
+// picture and sampling, which every backend drawing pictures keeps alike.
 package handles
 
 import (

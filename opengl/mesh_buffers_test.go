@@ -129,11 +129,11 @@ func TestTwoScenesInOneFrameDeleteTheMeshesAndPicturesTheyLetGoOf(test *testing.
 	}
 	old := *buffers
 	material := top.Nodes[0].Mesh.Material
-	uploaded, found := renderer.textures.bySampling[keyOf(material.Texture)]
-	if !found {
+	uploaded, _, _ := renderer.textures.textures.Find(material.Texture)
+	if uploaded == nil {
 		test.Fatal("the top scene's picture has no texture")
 	}
-	oldTexture := uploaded.handle
+	oldTexture := uploaded.Handle
 	top.Nodes = []*scene.Node{texturedQuad(1.1, &scene.Material{Texture: &scene.Texture{Picture: draw2d.NewBlankImage(4, 4)}})}
 	material = nil
 	for range framesUntilPlannerLetsGo {
