@@ -51,6 +51,8 @@ import "C"
 import (
 	"strconv"
 	"unsafe"
+
+	"github.com/akrck02/go-renderer/failure"
 )
 
 // uploadPictures sends the pictures' colours to the GPU when pictures were added or changed,
@@ -67,7 +69,7 @@ func (renderer *FlatRenderer) uploadPictures() {
 	}
 	if size > largestTexture {
 		if !renderer.picturesTooLarge {
-			renderer.painter.Report("nintendo3ds: the overlay's pictures outgrew the largest texture: " + strconv.Itoa(size))
+			renderer.painter.Report(failure.Wrap(PicturesTooLarge, strconv.Itoa(size)+" pixels a side", nil).Error())
 			renderer.picturesTooLarge = true
 		}
 		pictures.Uploaded()
@@ -100,7 +102,7 @@ func (renderer *FlatRenderer) uploadAtlas() bool {
 	size := atlas.Size()
 	if size > largestTexture {
 		if !renderer.tooLarge {
-			renderer.painter.Report("nintendo3ds: the overlay's atlas outgrew the largest texture: " + strconv.Itoa(size))
+			renderer.painter.Report(failure.Wrap(AtlasTooLarge, strconv.Itoa(size)+" pixels a side", nil).Error())
 			renderer.tooLarge = true
 		}
 		return renderer.texture != nil // draw with what the texture still has
