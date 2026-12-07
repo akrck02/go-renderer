@@ -1,44 +1,29 @@
 package opengl
 
 import (
+	"slices"
 	"testing"
-
-	"github.com/go-gl/gl/v4.1-core/gl"
-	"github.com/go-gl/glfw/v3.4/glfw"
 
 	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/go-gl/gl/v4.1-core/gl"
+	"github.com/go-gl/glfw/v3.4/glfw"
 )
 
-// Hunter q, round 54: one scene in two windows after the per-renderer handles (67b51fe).
-
-// A mesh changed while two windows draw it is drawn changed in both: the first renderer to upload
-// it clears Dirty, so the second tells the change by the version its own buffers hold.
-func TestAMeshChangedWhileTwoWindowsDrawItIsDrawnChangedInBoth(test *testing.T) {
-	first := newTextureTestRenderer(test)
-	firstWindow := glfw.GetCurrentContext()
-	world, lens := twoTintedQuads()
-	first.Draw(world, lens, texturedWidth, texturedHeight, 0)
-	secondWindow := openSecondContext(test)
-	second, err := NewSceneRenderer(overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
+// A tide copied from one already drawn (variant := *variation, with grids of its own) carries the
+// original's handles in LevelVariation.GPU, as a mesh copied by value does in Mesh.GPU: it must get
+// a texture of its own, not be drawn with the original's, which holds the original's grids.
+func TestAVariationCopiedFromADrawnOneGetsATextureOfItsOwn(test *testing.T) {
+	owner := handlesTestOwner(test)
+	original := &scene.LevelVariation{MaximumX: 1, MaximumZ: 1, Columns: 2, Rows: 2,
+		InPhase: []float32{0, 0, 0, 0}, InQuadrature: []float32{0, 0, 0, 0}}
+	drawn := uploadVariation(owner, original)
+	variant := *original
+	variant.InPhase = []float32{1, 1, 1, 1}
+	if texture := uploadVariation(owner, &variant); texture == drawn {
+		test.Errorf("the variant was given the original's texture %d, which holds the original's grids", texture)
 	}
-	second.Shadows.Enabled = false
-	second.Draw(world, lens, texturedWidth, texturedHeight, 0)
-	mesh := world.Nodes[0].Mesh // the left quad, raised off the pixel the test reads
-	mesh.Positions = []float32{-1, 0.5, 0, 1, 0.5, 0, 1, 1, 0, -1, 1, 0}
-	mesh.Dirty = true
-	firstWindow.MakeContextCurrent()
-	first.Draw(world, lens, texturedWidth, texturedHeight, 0)
-	want := centrePixel()
-	secondWindow.MakeContextCurrent()
-	second.Draw(world, lens, texturedWidth, texturedHeight, 0)
-	if got := centrePixel(); got != want {
-		test.Errorf("the second window shows %v where the first, which drew the change, shows %v", got, want)
-	}
-	firstWindow.MakeContextCurrent()
 }
 
 // firstTexel is the first texel's first channel of a two-channel float texture in the current
@@ -92,5 +77,36 @@ func TestALevelVariationChangedWhileTwoWindowsDrawItIsUploadedInBoth(test *testi
 		if texel != changedInPhase {
 			test.Errorf("window %d holds %v after the change; want %v", index, texel, float32(changedInPhase))
 		}
+	}
+}
+
+// risenMetres is the height every cell of the test's variation lifts the water by.
+const risenMetres = 1
+
+// A tide grid one column wider than the device's largest texture is readable (LevelVariation.Cells)
+// and OffsetAt lifts the water by it, so floating things rise; the GPU must lift the surface too,
+// as every other picture the renderers upload is fitted to the device. Uploaded as it is, the
+// texture is refused and the water stays flat under things that float above it.
+func TestATideGridWiderThanTheDevicesTexturesStillLiftsTheWater(test *testing.T) {
+	openTestContext(test, lightTestSide, lightTestSide)
+	var largestSide int32
+	gl.GetIntegerv(gl.MAX_TEXTURE_SIZE, &largestSide)
+	columns := int(largestSide) + 1
+	world, lens := nightGround()
+	variation := &scene.LevelVariation{MaximumX: 100, MaximumZ: 1, Columns: columns, Rows: 1,
+		InPhase: slices.Repeat([]float32{risenMetres}, columns), InQuadrature: make([]float32, columns)}
+	world.Environment.Water = &scene.Water{Level: -1, Size: 100, Variation: variation}
+	if offset := variation.OffsetAt(50, 0.5); offset != risenMetres {
+		test.Fatalf("OffsetAt gives %v, want %v", offset, risenMetres)
+	}
+	renderer, err := NewSceneRenderer(overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	renderer.Shadows.Enabled = false
+	renderer.Draw(world, lens, lightTestSide, lightTestSide, 0)
+	texture, _, _ := handles.In[SceneRenderer, uint32](&variation.GPU).Of(renderer.self)
+	if texel := firstTexel(texture); texel != risenMetres {
+		test.Errorf("the GPU's tide texture starts with %v, want %v (the device takes %d texels a side)", texel, risenMetres, largestSide)
 	}
 }

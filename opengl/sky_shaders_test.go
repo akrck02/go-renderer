@@ -5,14 +5,11 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/go-gl/gl/v4.1-core/gl"
-
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/viewpoint"
+	"github.com/go-gl/gl/v4.1-core/gl"
 )
-
-// Hunter q, round 83: sky images turned linear by the power 2.2, as pictures on meshes are.
 
 // greyImage is a small square image of one grey (a cube face must be square).
 func greyImage(grey uint8) image.Image {
@@ -40,8 +37,8 @@ func skyOfOneGrey(skyImage *scene.SkyImage) (*scene.Scene, viewpoint.Lens) {
 }
 
 // A sky image shows its greys as they are, the dark ones too: the sky's shader turns them linear
-// by the same power 2.2 the frame's end undoes, as for a picture on a mesh. With the GPU's sRGB
-// decoding, grey 10 came out as about 16.
+// by the same power 2.2 the frame's end undoes, as for a picture on a mesh, not by the GPU's sRGB
+// decoding, which shows grey 10 as about 16.
 func TestASkyImagesGreyShowsAsItIs(test *testing.T) {
 	renderer := newTextureTestRenderer(test)
 	for _, grey := range []uint8{10, 64, 200} {

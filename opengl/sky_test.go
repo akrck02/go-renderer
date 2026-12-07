@@ -3,10 +3,9 @@ package opengl
 import (
 	"testing"
 
-	"github.com/go-gl/gl/v4.1-core/gl"
-
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/go-gl/gl/v4.1-core/gl"
 )
 
 // triangleSky is a sky of its own with one constellation of three stars.
@@ -37,7 +36,7 @@ func constellationsOf(renderer *SceneRenderer, sky *scene.Sky) *constellationBuf
 
 // Two scenes under different skies drawn into one frame (a preview of a console's two screens)
 // keep their constellations uploaded from frame to frame: drawing one does not upload the other's
-// again, which allocated in every frame and left the old buffers on the GPU.
+// again, which would allocate in every frame and leave the old buffers on the GPU.
 func TestTwoScenesInOneFrameKeepTheirConstellationsUploaded(test *testing.T) {
 	renderer := newTextureTestRenderer(test)
 	_, lens := twoTintedQuads()
@@ -57,7 +56,7 @@ func TestTwoScenesInOneFrameKeepTheirConstellationsUploaded(test *testing.T) {
 }
 
 // A sky replaced (a program trying skies) takes its constellations' buffers off the GPU: kept,
-// every sky ever drawn held two buffers for as long as the renderer lived.
+// every sky ever drawn would hold two buffers for as long as the renderer lives.
 func TestTheConstellationsOfASkyReplacedAreDeletedFromTheGPU(test *testing.T) {
 	renderer := newTextureTestRenderer(test)
 	_, lens := twoTintedQuads()

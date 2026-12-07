@@ -2,12 +2,14 @@ package opengl
 
 import (
 	"image/color"
+	"math"
 	"testing"
 
 	"github.com/go-gl/gl/v4.1-core/gl"
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/internal/collectortest"
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/viewpoint"
@@ -58,6 +60,8 @@ func twoTintedQuads() (*scene.Scene, viewpoint.Lens) {
 	return world, lens
 }
 
+// newTextureTestRenderer opens a context of the textured frame's size and makes a scene renderer
+// in it, without shadows.
 func newTextureTestRenderer(test testing.TB) *SceneRenderer {
 	test.Helper()
 	openTestContext(test, texturedWidth, texturedHeight)
@@ -116,17 +120,88 @@ func TestAFrameWithTexturesAllocatesNothing(test *testing.T) {
 	}
 }
 
-// A picture drawn smooth on one mesh and sharp on another is sampled two ways. Once the first
-// frame has set both, the frames after it set no sampling again: each way is a texture of its own,
-// as in gles, not one texture whose sampling is reset at every switch.
-func TestAPictureDrawnTwoWaysSetsItsSamplingOnlyOnTheFirstFrame(test *testing.T) {
+// A picture drawn smooth on one mesh and sharp on another is two textures, as in gles, each
+// uploaded and sampled once on the first frame: not one texture whose sampling is reset at every
+// switch, and the frames after the first upload and set nothing again.
+func TestAPictureDrawnTwoWaysIsTwoTexturesEachSampledOnce(test *testing.T) {
 	renderer := newTextureTestRenderer(test)
 	world, lens := twoTintedQuads() // one picture, smooth on the left quad and sharp on the right
-	renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
-	first := renderer.textures.samplings
-	renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
-	renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
-	if later := renderer.textures.samplings - first; later != 0 {
-		test.Errorf("two more frames set the sampling %d times, want none after the first frame's %d", later, first)
+	for frame := range 3 {
+		renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
+		store := renderer.textures
+		if len(store.bySampling) != 2 || store.uploads != 2 || store.samplings != 2 {
+			test.Errorf("after frame %d of one picture drawn two ways: %d textures, %d uploads, %d samplings; want 2 of each",
+				frame+1, len(store.bySampling), store.uploads, store.samplings)
+		}
 	}
+}
+
+// plainPicture is a small picture of one grey.
+func plainPicture(grey uint8) *draw2d.Image {
+	picture := draw2d.NewBlankImage(4, 4)
+	for y := range 4 {
+		for x := range 4 {
+			picture.Pixels.SetNRGBA(x, y, color.NRGBA{grey, grey, grey, 255})
+		}
+	}
+	return picture
+}
+
+// A picture's grey shows as a material of that grey turned linear does, as gles shows it: both
+// turn the screen's colours linear by the power 2.2 that the frame's end undoes (gles's
+// textureColor). Pictures are not uploaded as sRGB, whose curve is not the power 2.2 the shader
+// writes back with: a dark picture would come out about twice as light as the same colour given
+// as a material, grey 10 as 16, beside 8.
+func TestAPicturesGreyShowsAsTheSameGreyGivenAsAColour(test *testing.T) {
+	renderer := newTextureTestRenderer(test)
+	world, lens := twoTintedQuads()
+	pictured, plain := world.Nodes[0].Mesh.Material, world.Nodes[1].Mesh.Material
+	pictured.Kind, plain.Kind = scene.UnlitKind, scene.UnlitKind
+	pictured.BaseColor, plain.Texture = graphics.Vector{1, 1, 1, 1}, nil
+	for _, grey := range []uint8{10, 64} {
+		pictured.Texture = &scene.Texture{Picture: plainPicture(grey)}
+		linear := float32(math.Pow(float64(grey)/255, 2.2))
+		plain.BaseColor = graphics.Vector{linear, linear, linear, 1}
+		renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
+		var left, right [4]byte
+		gl.ReadPixels(texturedWidth/4, texturedHeight/2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, gl.Ptr(&left[0]))
+		gl.ReadPixels(3*texturedWidth/4, texturedHeight/2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, gl.Ptr(&right[0]))
+		if difference := int(left[0]) - int(right[0]); difference > 1 || difference < -1 {
+			test.Errorf("grey %d shows as %d in a picture and %d as a colour", grey, left[0], right[0])
+		}
+	}
+}
+
+// A program that gives a material a new picture again and again keeps one texture on the GPU:
+// the texture of each picture it let go of is deleted once the picture is collected, rather than
+// kept by its picture's ID for as long as the renderer lives.
+func TestAMaterialGivenNewPicturesDeletesTheTexturesItLetGoOf(test *testing.T) {
+	const pictures, spare = 50, 2
+	collectortest.Settle(test)
+	renderer := newTextureTestRenderer(test)
+	world, lens := twoTintedQuads()
+	material := world.Nodes[0].Mesh.Material
+	var handles []uint32
+	for range pictures {
+		material.Texture = &scene.Texture{Picture: draw2d.NewBlankImage(16, 16)}
+		renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
+		handles = append(handles, renderer.textures.bySampling[keyOf(material.Texture)].handle)
+	}
+	// a picture's texture goes once the collector frees the picture
+	collectortest.WaitFor(func() bool { return liveTextures(handles) <= spare },
+		func() { renderer.Draw(world, lens, texturedWidth, texturedHeight, 0) })
+	if live := liveTextures(handles); live > spare {
+		test.Errorf("%d of the %d pictures' textures are still on the GPU", live, pictures)
+	}
+}
+
+// liveTextures counts the textures among handles the driver still holds.
+func liveTextures(handles []uint32) int {
+	live := 0
+	for _, handle := range handles {
+		if gl.IsTexture(handle) {
+			live++
+		}
+	}
+	return live
 }

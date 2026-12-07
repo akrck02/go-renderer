@@ -3,18 +3,10 @@ package opengl
 import (
 	"testing"
 
-	"github.com/go-gl/gl/v4.1-core/gl"
-
 	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/opengl/overlay"
+	"github.com/go-gl/gl/v4.1-core/gl"
 )
-
-// Hunter q, round 226: gles's SceneRenderer has Release, "for a program that makes a renderer
-// again on a context that lives on (a renderer made again with other fonts)", and a87 made a
-// released one let go of the meshes it drew. opengl's has neither: a desktop program that makes
-// its scene renderer again in a window that stays open (other fonts, a view closed and opened)
-// leaves the old one's programs, mesh buffers and textures on the GPU for as long as the window
-// lives, as no cleanup of a renderer deletes them.
 
 // A scene renderer the program is done with deletes what it made in a context that lives on.
 func TestASceneRendererCanLetGoOfWhatItMadeInALivingContext(test *testing.T) {
