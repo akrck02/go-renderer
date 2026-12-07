@@ -18,7 +18,6 @@ const earlierCleanups, earlierCleanupTime = 4, 200 * time.Millisecond
 
 // Cleanups queued before Settle have all finished when it returns, slow ones too.
 func TestSettleWaitsForSlowCleanupsQueuedBeforeIt(test *testing.T) {
-	test.Skip("hunter: Settle waits for its marker only, and returns while earlier, slower cleanups still run (round 226)")
 	var finished atomic.Int32
 	for range earlierCleanups {
 		object := new([16]byte)
@@ -26,7 +25,7 @@ func TestSettleWaitsForSlowCleanupsQueuedBeforeIt(test *testing.T) {
 		runtime.KeepAlive(object)
 	}
 	runtime.GC() // the earlier test's objects are collected and their cleanups queued
-	Settle()
+	Settle(test)
 	if done := finished.Load(); done != earlierCleanups {
 		test.Errorf("Settle returned with %d of the %d cleanups queued before it finished", done, earlierCleanups)
 	}

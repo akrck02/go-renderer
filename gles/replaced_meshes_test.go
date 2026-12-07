@@ -44,7 +44,7 @@ const plannerLetsGoAfterFrames, collectionAttempts = 2*60 + 2, 50
 // object table kept each one from JavaScript's collector too.
 func TestAMeshLetGoOfLeavesNothingOnTheGPU(test *testing.T) {
 	const replacements, spare = 50, 8
-	collectortest.Settle() // cleanups left by earlier tests do not eat into this one's wait
+	collectortest.Settle(test) // cleanups left by earlier tests do not eat into this one's wait
 	counter := &objectCounter{vertexArrayModel: &vertexArrayModel{vertexModel: newVertexModel()}}
 	renderer, err := NewSceneRenderer(counter, overlay.Fonts{})
 	if err != nil {

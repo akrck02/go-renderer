@@ -18,7 +18,7 @@ import (
 // stayed, by its picture's ID, for as long as the renderer lived.
 func TestAMaterialGivenNewPicturesDeletesTheTexturesItLetGoOf(test *testing.T) {
 	const pictures, spare = 50, 2
-	collectortest.Settle()
+	collectortest.Settle(test)
 	renderer := newTextureTestRenderer(test)
 	world, lens := twoTintedQuads()
 	material := world.Nodes[0].Mesh.Material

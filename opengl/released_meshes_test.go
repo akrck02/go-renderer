@@ -17,7 +17,7 @@ const framesUntilPlannerLetsGo = 2*60 + 2
 // A mesh the program replaced is deleted from the GPU once it is collected: its vertex array and
 // buffers name nothing any more. Before, they stayed for as long as the context lived.
 func TestAReplacedMeshIsDeletedFromTheGPU(test *testing.T) {
-	collectortest.Settle() // cleanups left by earlier tests do not eat into this one's wait
+	collectortest.Settle(test) // cleanups left by earlier tests do not eat into this one's wait
 	renderer := newTextureTestRenderer(test)
 	world, lens := twoTintedQuads()
 	renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)

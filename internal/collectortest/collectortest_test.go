@@ -41,10 +41,46 @@ func TestSettleWaitsForCleanupsQueuedBeforeIt(test *testing.T) {
 	runtime.AddCleanup(object, func(ran chan struct{}) { close(ran) }, ran)
 	runtime.KeepAlive(object)
 	object = nil
-	Settle()
+	Settle(test)
 	select {
 	case <-ran:
 	default:
 		test.Error("an earlier object's cleanup had not run when Settle returned")
+	}
+}
+
+// failingTest records a failure in place of the test it stands for, and ends the goroutine as
+// testing.T's Fatalf does.
+type failingTest struct {
+	testing.TB
+	failed bool
+}
+
+func (test *failingTest) Helper() {}
+
+func (test *failingTest) Fatalf(string, ...any) {
+	test.failed = true
+	runtime.Goexit()
+}
+
+// When cleanups queued before a test are still running at the deadline, Settle fails the test
+// instead of returning as if they had run: the test would count their leftovers.
+func TestSettleFailsTheTestWhenItsDeadlinePasses(test *testing.T) {
+	const shortDeadline = 50 * time.Millisecond
+	release := make(chan struct{})
+	object := new([16]byte)
+	runtime.AddCleanup(object, func(release chan struct{}) { <-release }, release)
+	runtime.KeepAlive(object)
+	object = nil
+	recorder := &failingTest{TB: test}
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		settleWithin(recorder, shortDeadline)
+	}()
+	<-ended
+	close(release) // let the cleanup end, so later tests settle
+	if !recorder.failed {
+		test.Error("Settle returned without failing while a cleanup queued before it still ran")
 	}
 }

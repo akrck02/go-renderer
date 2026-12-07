@@ -147,7 +147,7 @@ func TestARendererReleasedTwiceDeletesNoOtherRenderersObjects(test *testing.T) {
 // on one canvas) each delete only their own buffers and textures, once: when the mesh and picture
 // are collected, when one renderer is released, and when the other lets go of the next ones.
 func TestRenderersSharingAContextDeleteOnlyTheirOwnMeshesAndPictures(test *testing.T) {
-	collectortest.Settle()
+	collectortest.Settle(test)
 	context := newSharedContext()
 	_, _, lens := newTexturedScene(test)
 	first := sharedSceneRenderer(test, context, "first")
@@ -215,7 +215,7 @@ func (context *sharedContext) liveTextures() int {
 // own, whenever the collector gets to it) is deleted at the start of a later frame, by the
 // renderer that made its texture, once.
 func TestAPictureCollectedWhileFramesDrawIsDeletedOnce(test *testing.T) {
-	collectortest.Settle()
+	collectortest.Settle(test)
 	context := newSharedContext()
 	_, _, lens := newTexturedScene(test)
 	renderer := sharedSceneRenderer(test, context, "only")

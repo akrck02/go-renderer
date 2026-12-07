@@ -28,7 +28,7 @@ func keepCleanupsBusy() {
 // does, and returns how many more objects the context holds than with the first mesh.
 func replacedMeshesLeft(test *testing.T, beforeWaiting func()) int {
 	const replacements, spare = 50, 8
-	collectortest.Settle()
+	collectortest.Settle(test)
 	counter := &objectCounter{vertexArrayModel: &vertexArrayModel{vertexModel: newVertexModel()}}
 	renderer, err := NewSceneRenderer(counter, overlay.Fonts{})
 	if err != nil {

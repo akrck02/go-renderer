@@ -6,12 +6,15 @@ package collectortest
 
 import (
 	"runtime"
+	"runtime/metrics"
+	"testing"
 	"time"
 )
 
 // Deadline is the longest a test waits for the collector. A test that passes waits only as long
-// as the cleanups take; one that fails waits this long, so it is generous.
-const Deadline = 30 * time.Second
+// as the cleanups take; one that fails waits this long. It is generous for a loaded machine, and
+// short enough that a few dozen failing waits stay within go test's ten-minute limit.
+const Deadline = 10 * time.Second
 
 // pause is how long WaitFor lets the cleanups run between two collections.
 const pause = time.Millisecond
@@ -30,24 +33,39 @@ func WaitFor(done func() bool, step func()) bool {
 	return done()
 }
 
-// Settle runs the collector and waits, up to Deadline, until a marker let go of now has had its
-// cleanup run: cleanups queued by earlier tests (another run's meshes, a loaded collector) have
-// then been reached, so they do not land in the next test's counts or eat into its wait.
-func Settle() {
-	ran := make(chan struct{})
-	marker := new([16]byte)
-	runtime.AddCleanup(marker, func(ran chan struct{}) { close(ran) }, ran)
-	runtime.KeepAlive(marker)
-	marker = nil // let go of, so the collector frees it
-	deadline := time.After(Deadline)
-	for {
-		runtime.GC()
-		select {
-		case <-ran:
-			return
-		case <-deadline:
-			return
-		case <-time.After(pause):
+// Settle runs the collector and waits until every cleanup queued so far has run, and fails the
+// test when Deadline passes first. Cleanups queued by earlier tests (another run's meshes, a
+// loaded collector) then neither land in the next test's counts nor eat into its wait. The
+// runtime runs cleanups on several goroutines at once, so waiting for one marker's cleanup is not
+// enough: Settle compares the runtime's counts of cleanups queued and executed.
+func Settle(test testing.TB) {
+	test.Helper()
+	settleWithin(test, Deadline)
+}
+
+// settleWithin is Settle with a deadline of its own.
+func settleWithin(test testing.TB, deadline time.Duration) {
+	test.Helper()
+	runtime.GC()
+	runtime.GC() // a second cycle queues the cleanups of what the first one's freed held
+	queued := cleanupCount(queuedCleanups)
+	for started := time.Now(); cleanupCount(executedCleanups) < queued; {
+		if time.Since(started) > deadline {
+			test.Fatalf("cleanups queued before the test were still running after %v", deadline)
 		}
+		time.Sleep(pause)
 	}
+}
+
+// The runtime's counts of the cleanups it has queued and run (runtime/metrics).
+const (
+	queuedCleanups   = "/gc/cleanups/queued:cleanups"
+	executedCleanups = "/gc/cleanups/executed:cleanups"
+)
+
+// cleanupCount reads one of the runtime's cleanup counts.
+func cleanupCount(name string) uint64 {
+	sample := []metrics.Sample{{Name: name}}
+	metrics.Read(sample)
+	return sample[0].Value.Uint64()
 }

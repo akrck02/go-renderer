@@ -1,7 +1,6 @@
 package gles
 
 import (
-	"runtime"
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
@@ -64,10 +63,9 @@ func liveObjects(counter *gpuCounter) int {
 }
 
 // collect runs the collector until what nothing refers to is gone, as a long-running program's
-// would have, and waits for the cleanups it queued (which run on a goroutine of their own).
-func collect() {
-	collectortest.Settle()
-	runtime.Gosched() // cleanups queued alongside the marker's may run on another goroutine
+// would have, and waits for the cleanups it queued (which run on goroutines of their own).
+func collect(test *testing.T) {
+	collectortest.Settle(test)
 }
 
 // A program that gives a material a new picture again and again (a video, a minimap drawn each
@@ -90,7 +88,7 @@ func TestAMaterialGivenNewPicturesKeepsOneTextureOnTheGPU(test *testing.T) {
 		material.Texture = &scene.Texture{Picture: draw2d.NewBlankImage(16, 16)}
 		renderer.Draw(world, lens, 640, 480)
 	}
-	collect()
+	collect(test)
 	renderer.Draw(world, lens, 640, 480)
 	if grown := counter.live("texture") - before; grown > spareObjects {
 		test.Errorf("after %d new pictures the context holds %d more textures than with the first", pictures, grown)
@@ -144,12 +142,12 @@ func TestARendererLetGoOfLeavesNothingOnTheContext(test *testing.T) {
 		renderer.Release()
 	}
 	drawOnce()
-	collect()
+	collect(test)
 	before := liveObjects(counter)
 	for range renderers {
 		drawOnce()
 	}
-	collect()
+	collect(test)
 	drawOnce()
 	// the last renderer may still be held: at most one renderer's objects more than at first
 	if after := liveObjects(counter); after > 2*before+spareObjects {
