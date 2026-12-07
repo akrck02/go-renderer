@@ -144,7 +144,7 @@ jobs:
           for program in $(grep -l '^//go:build nintendo3ds' cmd/*/main.go | xargs -n1 dirname); do
             tinygo build -target=nintendo3ds -o /tmp/program.3dsx "./$program"
           done
-      - name: The planner makes no garbage under TinyGo
+      - name: The planner and the overlay make no per-frame garbage under TinyGo
         # Go's compiler keeps on the stack closures TinyGo puts on the heap, so the allocation
         # tests of the other jobs cannot see the 3DS's garbage: this test reads TinyGo's own report
         # of where it allocates, and skips where no TinyGo is installed, as in every other job.

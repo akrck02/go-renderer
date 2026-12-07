@@ -361,3 +361,20 @@ func TestAnUnknownIconInADrawListWarnsOnce(test *testing.T) {
 		test.Errorf("expected one warning, got %v", warnings)
 	}
 }
+
+// A list whose layers come out of order (a dialog added before the panel under it) is sorted
+// every frame, and sorting it allocates nothing: under TinyGo, on the 3DS, a closure capturing
+// the list would be made on the heap at every frame.
+func TestSortingALayeredListAgainAllocatesNothing(test *testing.T) {
+	painter := newTestPainter(test)
+	var list draw2d.List
+	list.SetLayer(1)
+	list.Rectangle(draw2d.Rectangle{X: 20, Y: 20, Width: 100, Height: 60}, 8, draw2d.Color{1, 1, 1, 1}, draw2d.Transparent, 0)
+	list.SetLayer(0)
+	list.Rectangle(draw2d.Rectangle{Width: 200, Height: 100}, 0, draw2d.Color{0, 0, 0, 1}, draw2d.Transparent, 0)
+	overlay := &scene.Overlay{Drawing: &list}
+	painter.Paint(overlay, nil, testFrame())
+	if allocations := testing.AllocsPerRun(10, func() { painter.Paint(overlay, nil, testFrame()) }); allocations != 0 {
+		test.Errorf("painting a list whose layers are out of order allocated %v times a frame", allocations)
+	}
+}

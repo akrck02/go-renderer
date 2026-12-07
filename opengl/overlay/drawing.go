@@ -1,10 +1,10 @@
 package overlay
 
 import (
+	"cmp"
 	"image"
 	"math"
 	"slices"
-	"sort"
 
 	"github.com/akrck02/go-renderer/draw2d"
 )
@@ -20,8 +20,9 @@ type listPainter struct {
 	atlasPainter
 	snapshots snapshotList
 	lights    frameLights
-	order     []int  // the drawing's commands sorted by layer, reused every frame
-	runes     []rune // a text's characters, reused: converting every text every frame is garbage
+	order     []int            // the drawing's commands sorted by layer, reused every frame
+	layered   []layeredCommand // the commands with their layers, sorted when the layers are out of order
+	runes     []rune           // a text's characters, reused: converting every text every frame is garbage
 }
 
 // paintDrawing lays out a draw list (see draw2d) as quads over everything painted so far, layer by
@@ -57,12 +58,29 @@ func (painter *listPainter) drawingOrder(list *draw2d.List) []int {
 	}
 	painter.order = order
 	if sorted {
-		return order // most lists are drawn layer by layer already: no sort, no closure
+		return order // most lists are drawn layer by layer already: no sort
 	}
-	sort.SliceStable(order, func(first, second int) bool {
-		return list.Commands[order[first]].Layer < list.Commands[order[second]].Layer
-	})
+	layered := slices.Grow(painter.layered[:0], len(commands))
+	for index := range commands {
+		layered = append(layered, layeredCommand{layer: commands[index].Layer, index: index})
+	}
+	slices.SortFunc(layered, compareLayered) // a function that captures nothing: no garbage under TinyGo
+	for position, command := range layered {
+		order[position] = command.index
+	}
+	painter.layered = layered
 	return order
+}
+
+// layeredCommand is a command's layer and its place in the list, sorted by both so commands of
+// one layer keep their order without a stable sort.
+type layeredCommand struct{ layer, index int }
+
+func compareLayered(first, second layeredCommand) int {
+	if first.layer != second.layer {
+		return cmp.Compare(first.layer, second.layer)
+	}
+	return cmp.Compare(first.index, second.index)
 }
 
 func (painter *listPainter) paintCommand(command *draw2d.Command, scale float32) {
