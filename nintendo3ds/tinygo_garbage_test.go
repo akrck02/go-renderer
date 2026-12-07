@@ -72,7 +72,7 @@ var textMadeOnceOrOnGrowth = map[string]string{
 	"scriptNames":        "a fallback is looked for once per character, and what is found is kept",
 	"NewFallbacks":       "made once",
 	"list":               "the font folders are listed once",
-	"ReadAt":             "only a mapped system font is read so, and the 3DS has no system font folders",
+	"ReadAt":             "TinyGo keeps on the heap the closure it hands ReadMapped, which Go keeps on the stack; only a fallback font is read so, and the 3DS finds none",
 	"NewAtlas":           "made once",
 	"discMask":           "a disc of a new size is drawn into the atlas",
 	"ringMask":           "a ring of a new size is drawn into the atlas",

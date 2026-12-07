@@ -12,6 +12,7 @@ import (
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/opengl/overlay/lucide"
+	"github.com/akrck02/go-renderer/scene"
 	"golang.org/x/image/font/gofont/goregular"
 )
 
@@ -190,5 +191,35 @@ func TestMeasurersOnSeveralGoroutinesShareTheSystemFontsSafely(test *testing.T) 
 		if width != widths[0] || width <= 0 {
 			test.Errorf("goroutine %d measured %v, goroutine 0 %v", index, width, widths[0])
 		}
+	}
+}
+
+// A character only a system font has is read from that font's mapped file (fontfiles.MapFile)
+// each time it is measured, as an interface's layout does every frame. Once its font is found and
+// its glyph is in the atlas, a frame that measures and draws it again allocates nothing.
+func TestTextFromAMappedFallbackFontDrawnAgainAllocatesNothing(test *testing.T) {
+	const bolt = '⚡'
+	fonts := withFontFolder(test, map[string][]byte{"Bolt-Regular.ttf": goRegularDrawing(test, bolt)})
+	painter, err := NewPainter(fonts)
+	if err != nil {
+		test.Fatal(err)
+	}
+	measurer, err := NewMeasurer(fonts)
+	if err != nil {
+		test.Fatal(err)
+	}
+	var list draw2d.List
+	list.Text("Storm ⚡ ahead", 0, 20, 16, draw2d.Regular, white)
+	overlay, frame := &scene.Overlay{Drawing: &list}, testFrame()
+	frameWithBolt := func() {
+		measurer.MeasureText("Storm ⚡ ahead", 16, draw2d.Regular, 1)
+		painter.Paint(overlay, nil, frame)
+	}
+	frameWithBolt()
+	if width := measurer.MeasureText(string(bolt), 16, draw2d.Regular, 1).Width; width <= 0 {
+		test.Fatalf("the bolt measures %v: the fallback font was not found", width)
+	}
+	if allocations := testing.AllocsPerRun(10, frameWithBolt); allocations != 0 {
+		test.Errorf("a frame with a fallback font's character allocated %v times", allocations)
 	}
 }
