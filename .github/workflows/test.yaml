@@ -97,7 +97,7 @@ jobs:
       image: devkitpro/devkitarm
     env:
       TINYGO_VERSION: 0.42.0-3ds.2
-      TINYGO_SHA256: e5ec2276b30fdae1ced2b36e0b507a7d2fe733fc046ce03860b1efa9998d626a
+      TINYGO_SHA256: 61d19b2fc5f98e562c87e85afd1e785cd8472cd4a9803a71e094ff0b9a8d7104
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-go@v6
