@@ -183,7 +183,6 @@ func TestAPictureInADataURIIsNotQuotedWholeInItsError(test *testing.T) {
 // quoted whole today, so a name of 100 KB makes an error of 100 KB, and one read with LoadScene
 // twice that (the name, and the path the system could not open).
 func TestALongNameInAFileIsNotQuotedWholeInItsError(test *testing.T) {
-	test.Skip("hunter: a long file name, extension, accessor type or water count is quoted whole in its error (round 245)")
 	long := strings.Repeat("a", 100_000)
 	documents := map[string]string{
 		"a sky image's file": `{"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [],

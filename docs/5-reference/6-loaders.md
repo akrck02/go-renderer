@@ -28,7 +28,8 @@ Where each part of a file is read:
   - model.go: LoadModel, for the immediate-mode contract
   - files.go and presized.go: reading a whole file safely, and lists made at
     their length
-  - errors.go: the failure codes
+  - errors.go and quoted.go: the failure codes, and the one place errors are
+    made, quoting at most largestQuotedBytes of a name
 
 ### Functions
 

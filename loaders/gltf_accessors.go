@@ -7,8 +7,6 @@ import (
 	"math"
 	"slices"
 	"strconv"
-
-	"github.com/akrck02/go-renderer/failure"
 )
 
 // maximumZeroElements is how many elements an accessor without a buffer view may hold: it reads
@@ -40,20 +38,20 @@ func (values *accessorBytes) at(element, component int) []byte {
 func (content *gltfContent) findAccessor(accessorNumber int) (accessorBytes, error) {
 	name := "accessor " + strconv.Itoa(accessorNumber)
 	if accessorNumber < 0 || accessorNumber >= len(content.document.Accessors) {
-		return accessorBytes{}, failure.Wrap(InvalidGLTF, name+" does not exist", nil)
+		return accessorBytes{}, wrap(InvalidGLTF, name+" does not exist", nil)
 	}
 	accessor := content.document.Accessors[accessorNumber]
 	found := accessorBytes{gltfAccessorDefinition: accessor, start: accessor.ByteOffset,
 		components: componentsPerElement[accessor.Type], valueSize: bytesPerComponent[accessor.ComponentType]}
 	if found.components == 0 || found.valueSize == 0 {
-		return accessorBytes{}, failure.Wrap(UnsupportedAccessor, fmt.Sprintf("%s: %s of component type %d", name, accessor.Type, accessor.ComponentType), nil)
+		return accessorBytes{}, wrap(UnsupportedAccessor, fmt.Sprintf("%s: %s of component type %d", name, accessor.Type, accessor.ComponentType), nil)
 	}
 	if accessor.Count < 0 {
-		return accessorBytes{}, failure.Wrap(InvalidGLTF, name+" has a negative count", nil)
+		return accessorBytes{}, wrap(InvalidGLTF, name+" has a negative count", nil)
 	}
 	if accessor.BufferView == nil {
 		if accessor.Count > maximumZeroElements {
-			return accessorBytes{}, failure.Wrap(InvalidGLTF, name+" asks for more zeros than the loader makes", nil)
+			return accessorBytes{}, wrap(InvalidGLTF, name+" asks for more zeros than the loader makes", nil)
 		}
 		return found, nil
 	}
@@ -65,10 +63,10 @@ func (content *gltfContent) findAccessor(accessorNumber int) (accessorBytes, err
 	element := found.valueSize * found.components
 	found.stride = cmp.Or(content.document.BufferViews[*accessor.BufferView].ByteStride, element)
 	if found.stride < element { // glTF's ACCESSOR_SMALL_BYTESTRIDE: elements would overlap
-		return accessorBytes{}, failure.Wrap(InvalidGLTF, fmt.Sprintf("%s: a stride of %d is shorter than its elements of %d bytes", name, found.stride, element), nil)
+		return accessorBytes{}, wrap(InvalidGLTF, fmt.Sprintf("%s: a stride of %d is shorter than its elements of %d bytes", name, found.stride, element), nil)
 	}
 	if accessor.Count > 0 && !fitsAfter(len(data), found.start, element, found.stride, accessor.Count) {
-		return accessorBytes{}, failure.Wrap(InvalidGLTF, name+" runs past its buffer view", nil)
+		return accessorBytes{}, wrap(InvalidGLTF, name+" runs past its buffer view", nil)
 	}
 	return found, nil
 }
@@ -177,7 +175,7 @@ func (content *gltfContent) readIndices(accessorNumber, vertexCount int) ([]uint
 	place := func(position int, values *accessorBytes, element int) error {
 		index, isIndex := readIndex(values.at(element, 0), values.ComponentType)
 		if !isIndex || index >= uint32(vertexCount) {
-			return failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" holds an index that names no vertex", nil)
+			return wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" holds an index that names no vertex", nil)
 		}
 		indices[position] = index
 		return nil
@@ -202,7 +200,7 @@ func (content *gltfContent) readIndices(accessorNumber, vertexCount int) ([]uint
 // and counts them against the file's allowance.
 func (content *gltfContent) checkIndices(accessorNumber int, accessor accessorBytes, vertexCount int) error {
 	if accessor.components != 1 {
-		return failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" holds indices that are not single numbers", nil)
+		return wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" holds indices that are not single numbers", nil)
 	}
 	if err := content.memory.reserve(int64(accessor.Count), bytesPerIndex, "accessor "+strconv.Itoa(accessorNumber)); err != nil {
 		return err
@@ -210,7 +208,7 @@ func (content *gltfContent) checkIndices(accessorNumber int, accessor accessorBy
 	if vertexCount == 0 && accessor.Count > 0 {
 		// no index names a vertex of none, the zeros of an accessor with no buffer view too,
 		// which are not read below
-		return failure.Wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" holds indices of a primitive with no vertices", nil)
+		return wrap(InvalidGLTF, "accessor "+strconv.Itoa(accessorNumber)+" holds indices of a primitive with no vertices", nil)
 	}
 	return nil
 }
@@ -247,12 +245,12 @@ func (content *gltfContent) readVertexColors(accessorNumber int) ([]float32, err
 // bufferViewBytes are the bytes of a buffer view.
 func (content *gltfContent) bufferViewBytes(number int) ([]byte, error) {
 	if number < 0 || number >= len(content.document.BufferViews) {
-		return nil, failure.Wrap(InvalidGLTF, "buffer view "+strconv.Itoa(number)+" does not exist", nil)
+		return nil, wrap(InvalidGLTF, "buffer view "+strconv.Itoa(number)+" does not exist", nil)
 	}
 	view := content.document.BufferViews[number]
 	if view.Buffer < 0 || view.Buffer >= len(content.buffers) || view.ByteOffset < 0 || view.ByteLength < 0 ||
 		view.ByteLength > len(content.buffers[view.Buffer])-view.ByteOffset {
-		return nil, failure.Wrap(InvalidGLTF, "buffer view "+strconv.Itoa(number)+" lies past its buffer", nil)
+		return nil, wrap(InvalidGLTF, "buffer view "+strconv.Itoa(number)+" lies past its buffer", nil)
 	}
 	return content.buffers[view.Buffer][view.ByteOffset : view.ByteOffset+view.ByteLength], nil
 }
@@ -330,7 +328,7 @@ func (content *gltfContent) findSparse(accessorNumber int, accessor accessorByte
 	}
 	name := "accessor " + strconv.Itoa(accessorNumber) + "'s sparse "
 	if sparse.Count < 0 || sparse.Count > accessor.Count {
-		return sparseSubstitutes{}, failure.Wrap(InvalidGLTF, name+"count is out of range", nil)
+		return sparseSubstitutes{}, wrap(InvalidGLTF, name+"count is out of range", nil)
 	}
 	indices, err := content.packedValues(sparse.Indices.BufferView, sparse.Indices.ByteOffset, sparse.Count,
 		gltfAccessorDefinition{ComponentType: sparse.Indices.ComponentType}, 1, name+"indices")
@@ -345,7 +343,7 @@ func (content *gltfContent) findSparse(accessorNumber int, accessor accessorByte
 	for substitute := range sparse.Count {
 		element, isIndex := readIndex(indices.at(substitute, 0), indices.ComponentType)
 		if !isIndex || element >= uint32(accessor.Count) {
-			return sparseSubstitutes{}, failure.Wrap(InvalidGLTF, name+"indices name an element the accessor does not have", nil)
+			return sparseSubstitutes{}, wrap(InvalidGLTF, name+"indices name an element the accessor does not have", nil)
 		}
 	}
 	return sparseSubstitutes{count: sparse.Count, indices: indices, values: values}, nil
@@ -360,7 +358,7 @@ func (content *gltfContent) packedValues(view, offset, count int, definition glt
 	valueSize := bytesPerComponent[definition.ComponentType]
 	stride := valueSize * components
 	if valueSize == 0 || offset < 0 || offset > len(data) || count > (len(data)-offset)/max(stride, 1) {
-		return accessorBytes{}, failure.Wrap(InvalidGLTF, name+" do not fit in buffer view "+strconv.Itoa(view), nil)
+		return accessorBytes{}, wrap(InvalidGLTF, name+" do not fit in buffer view "+strconv.Itoa(view), nil)
 	}
 	return accessorBytes{gltfAccessorDefinition: definition, data: data, start: offset, stride: stride,
 		components: components, valueSize: valueSize}, nil

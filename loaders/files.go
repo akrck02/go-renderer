@@ -5,8 +5,6 @@ import (
 	"math"
 	"os"
 	"strconv"
-
-	"github.com/akrck02/go-renderer/failure"
 )
 
 // largestFileBytes is the largest file the loader reads: the longest slice a 32-bit program (the
@@ -25,7 +23,7 @@ func readWholeFile(path, what string) ([]byte, error) {
 	}
 	opened, err := os.Open(path)
 	if err != nil {
-		return nil, failure.Wrap(FileNotRead, what, err)
+		return nil, wrap(FileNotRead, what, err)
 	}
 	defer opened.Close() // only read: closing has nothing to report
 	information, err = opened.Stat()
@@ -34,7 +32,7 @@ func readWholeFile(path, what string) ([]byte, error) {
 	}
 	content := make([]byte, information.Size())
 	if _, err := io.ReadFull(opened, content); err != nil {
-		return nil, failure.Wrap(FileNotRead, what, err)
+		return nil, wrap(FileNotRead, what, err)
 	}
 	return content, nil
 }
@@ -53,19 +51,19 @@ func readAllOf(reader io.Reader, what string) ([]byte, error) {
 		length := sized.Len()
 		switch {
 		case length < 0:
-			return nil, failure.Wrap(FileNotRead, what+": its reader says it holds "+strconv.Itoa(length)+" bytes", nil)
+			return nil, wrap(FileNotRead, what+": its reader says it holds "+strconv.Itoa(length)+" bytes", nil)
 		case length > largestFileBytes:
-			return nil, failure.Wrap(FileTooLarge, what+" ("+strconv.Itoa(length)+" bytes)", nil)
+			return nil, wrap(FileTooLarge, what+" ("+strconv.Itoa(length)+" bytes)", nil)
 		}
 		firstGuess = min(length, trustedLengthBytes)
 	}
 	// one more byte than the guess, so the read that finds the end needs no larger list
 	content, err := readGrowing(io.LimitReader(reader, largestFileBytes+1), make([]byte, 0, firstGuess+1))
 	if err != nil {
-		return nil, failure.Wrap(FileNotRead, what, err)
+		return nil, wrap(FileNotRead, what, err)
 	}
 	if len(content) > largestFileBytes {
-		return nil, failure.Wrap(FileTooLarge, what+" (more than "+strconv.Itoa(largestFileBytes)+" bytes)", nil)
+		return nil, wrap(FileTooLarge, what+" (more than "+strconv.Itoa(largestFileBytes)+" bytes)", nil)
 	}
 	return content, nil
 }
@@ -102,11 +100,11 @@ func readGrowing(reader io.Reader, content []byte) ([]byte, error) {
 func checkRegularFile(information os.FileInfo, err error, what string) error {
 	switch {
 	case err != nil:
-		return failure.Wrap(FileNotRead, what, err)
+		return wrap(FileNotRead, what, err)
 	case !information.Mode().IsRegular():
-		return failure.Wrap(NotAFile, what+" is "+kindOf(information.Mode()), nil)
+		return wrap(NotAFile, what+" is "+kindOf(information.Mode()), nil)
 	case information.Size() > largestFileBytes:
-		return failure.Wrap(FileTooLarge, what+" ("+strconv.FormatInt(information.Size(), 10)+" bytes)", nil)
+		return wrap(FileTooLarge, what+" ("+strconv.FormatInt(information.Size(), 10)+" bytes)", nil)
 	}
 	return nil
 }

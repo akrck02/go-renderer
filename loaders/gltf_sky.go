@@ -7,7 +7,6 @@ import (
 	"strconv"
 
 	"github.com/akrck02/go-renderer/draw2d"
-	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -149,7 +148,7 @@ func (file *gltfFile) skyImageFromExtras(value any) (*scene.SkyImage, error) {
 func (file *gltfFile) cubeFromExtras(definition map[string]any) (*scene.SkyImage, error) {
 	paths, _ := definition["faces"].([]any)
 	if len(paths) != 6 {
-		return nil, failure.Wrap(InvalidGLTF, "a sky cube needs 6 faces, found "+strconv.Itoa(len(paths)), nil)
+		return nil, wrap(InvalidGLTF, "a sky cube needs 6 faces, found "+strconv.Itoa(len(paths)), nil)
 	}
 	skyImage := &scene.SkyImage{}
 	for faceNumber, path := range paths {
@@ -177,7 +176,7 @@ func (content *gltfContent) readImage(uri string) (image.Image, error) {
 	}
 	decoded, err := draw2d.DecodePicture(bytes.NewReader(encoded))
 	if err != nil {
-		return nil, failure.Wrap(ImageNotDecoded, "sky image "+name, err)
+		return nil, wrap(ImageNotDecoded, "sky image "+name, err)
 	}
 	return decoded, nil
 }

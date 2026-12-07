@@ -18,7 +18,8 @@
 //     with gltf_extras.go reading their numbers
 //   - model.go: LoadModel, for the immediate-mode contract
 //   - files.go and presized.go: reading a whole file safely, and lists made at their length
-//   - errors.go: the failure codes
+//   - errors.go and quoted.go: the failure codes, and the one place errors are made, quoting at
+//     most largestQuotedBytes of a name
 package loaders
 
 import (
@@ -29,7 +30,6 @@ import (
 	"slices"
 
 	"github.com/akrck02/go-renderer/draw2d"
-	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/scene"
 )
 
@@ -202,7 +202,7 @@ func ReadScene(reader io.Reader) (*scene.Scene, error) {
 		return nil, err
 	}
 	if !isGLBContainer(content) {
-		return nil, failure.Wrap(InvalidGLTF, "not a .glb file", nil)
+		return nil, wrap(InvalidGLTF, "not a .glb file", nil)
 	}
 	file := &gltfFile{content: gltfContent{memory: memoryAllowance{fileBytes: int64(len(content))}}}
 	if err := file.content.parseGLBContainer(content); err != nil {
@@ -244,7 +244,7 @@ func (content *gltfContent) parseGLBContainer(container []byte) error {
 		// compared before it is added to anything: on a 32-bit machine a length past 2 GiB read
 		// as an int is negative, and would pass
 		if uint64(length) > uint64(len(container)-offset-8) {
-			return failure.Wrap(InvalidGLTF, "a .glb chunk is cut short", nil)
+			return wrap(InvalidGLTF, "a .glb chunk is cut short", nil)
 		}
 		data := container[offset+8 : offset+8+int(length)]
 		switch chunkType {
@@ -262,11 +262,11 @@ func (content *gltfContent) parseGLBContainer(container []byte) error {
 // readDocument reads a glTF document's JSON.
 func readDocument(content []byte, document *gltfDocument) error {
 	if err := json.Unmarshal(content, document); err != nil {
-		return failure.Wrap(InvalidGLTF, "its JSON", err)
+		return wrap(InvalidGLTF, "its JSON", err)
 	}
 	for _, extension := range document.ExtensionsRequired {
 		if !readExtensions[extension] { // glTF: "the loader must not load the asset"
-			return failure.Wrap(ExtensionRequired, extension, nil)
+			return wrap(ExtensionRequired, extension, nil)
 		}
 	}
 	return nil
@@ -313,7 +313,7 @@ func (file *gltfFile) buildTrees(rootNodes []int, holdsEveryNode bool, meshes []
 		trees = append(trees, node)
 	}
 	if holdsEveryNode && slices.Contains(built, false) {
-		return nil, failure.Wrap(InvalidGLTF, "nodes that are their own ancestors have no root", nil)
+		return nil, wrap(InvalidGLTF, "nodes that are their own ancestors have no root", nil)
 	}
 	return trees, nil
 }

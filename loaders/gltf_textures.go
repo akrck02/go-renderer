@@ -7,7 +7,6 @@ import (
 	"strconv"
 
 	"github.com/akrck02/go-renderer/draw2d"
-	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/scene"
 )
 
@@ -134,11 +133,11 @@ func (textures *gltfTextures) texture(content *gltfContent, number int) (*scene.
 		return texture, nil
 	}
 	if number < 0 || number >= len(content.document.Textures) {
-		return nil, failure.Wrap(InvalidGLTF, "texture "+strconv.Itoa(number)+" does not exist", nil)
+		return nil, wrap(InvalidGLTF, "texture "+strconv.Itoa(number)+" does not exist", nil)
 	}
 	definition := content.document.Textures[number]
 	if definition.Source == nil || *definition.Source < 0 || *definition.Source >= len(content.document.Images) {
-		return nil, failure.Wrap(InvalidGLTF, "texture "+strconv.Itoa(number)+" has no picture", nil)
+		return nil, wrap(InvalidGLTF, "texture "+strconv.Itoa(number)+" has no picture", nil)
 	}
 	picture, err := textures.picture(content, *definition.Source)
 	if err != nil {
@@ -186,7 +185,7 @@ func (textures *gltfTextures) picture(content *gltfContent, number int) (*draw2d
 	}
 	picture, err := draw2d.DecodeImage(bytes.NewReader(encoded))
 	if err != nil {
-		return nil, failure.Wrap(ImageNotDecoded, "texture picture "+name, err)
+		return nil, wrap(ImageNotDecoded, "texture picture "+name, err)
 	}
 	if textures.pictures == nil {
 		textures.pictures = map[int]*draw2d.Image{}
@@ -202,7 +201,7 @@ func (textures *gltfTextures) picture(content *gltfContent, number int) (*draw2d
 func (content *gltfContent) reservePixels(encoded []byte, name string) error {
 	decodingBytes, err := draw2d.DecodingBytes(encoded)
 	if err != nil {
-		return failure.Wrap(ImageNotDecoded, name, err)
+		return wrap(ImageNotDecoded, name, err)
 	}
 	return content.memory.reserve(decodingBytes, bytesPerByte, "the pixels of "+name)
 }

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -27,7 +26,7 @@ func (file *gltfFile) applyLevelVariation(environment *scene.Environment, extras
 	columns, columnsCounted := extraCount(definition, "columns")
 	rows, rowsCounted := extraCount(definition, "rows")
 	if !columnsCounted || !rowsCounted {
-		return failure.Wrap(InvalidGLTF, fmt.Sprintf("water variation: %v×%v cells, want whole numbers from 1 to %d", definition["columns"], definition["rows"], largestGridSide), nil)
+		return wrap(InvalidGLTF, fmt.Sprintf("water variation: %v×%v cells, want whole numbers from 1 to %d", definition["columns"], definition["rows"], largestGridSide), nil)
 	}
 	variation := &scene.LevelVariation{
 		MinimumX: minimum[0], MinimumZ: minimum[1], MaximumX: maximum[0], MaximumZ: maximum[1],
@@ -48,14 +47,14 @@ func (file *gltfFile) applyLevelVariation(environment *scene.Environment, extras
 func (file *gltfFile) readGrid(definition map[string]any, key string, variation *scene.LevelVariation) ([]float32, error) {
 	accessor, isNumber := definition[key].(float64)
 	if !isNumber {
-		return nil, failure.Wrap(InvalidGLTF, "water variation: "+key+" needs an accessor", nil)
+		return nil, wrap(InvalidGLTF, "water variation: "+key+" needs an accessor", nil)
 	}
 	values, _, err := file.content.ownedAccessor(int(accessor))
 	if err != nil {
-		return nil, failure.Wrap(InvalidGLTF, "water variation "+key, err)
+		return nil, wrap(InvalidGLTF, "water variation "+key, err)
 	}
 	if int64(len(values)) != int64(variation.Columns)*int64(variation.Rows) { // in 64 bits: two sides past 65,536 wrap a 32-bit int
-		return nil, failure.Wrap(InvalidGLTF, fmt.Sprintf("water variation %s: %d values for %d×%d cells", key, len(values), variation.Columns, variation.Rows), nil)
+		return nil, wrap(InvalidGLTF, fmt.Sprintf("water variation %s: %d values for %d×%d cells", key, len(values), variation.Columns, variation.Rows), nil)
 	}
 	return values, nil
 }

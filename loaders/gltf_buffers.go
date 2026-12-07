@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-
-	"github.com/akrck02/go-renderer/failure"
 )
 
 // dataURIBase64Start is where a data URI's base64 bytes begin, after its media type.
@@ -26,25 +24,25 @@ func isDataURI(uri string) bool {
 func (content *gltfContent) uriContent(uri, what string) ([]byte, error) {
 	// an empty name names no file: joined to the folder it would read the folder itself
 	if uri == "" {
-		return nil, failure.Wrap(InvalidGLTF, what+": names no file", nil)
+		return nil, wrap(InvalidGLTF, what+": names no file", nil)
 	}
 	if isDataURI(uri) {
 		start := strings.Index(uri, dataURIBase64Start)
 		if start < 0 {
-			return nil, failure.Wrap(InvalidGLTF, what+": a data URI that is not base64", nil)
+			return nil, wrap(InvalidGLTF, what+": a data URI that is not base64", nil)
 		}
 		decoded, err := base64.StdEncoding.DecodeString(uri[start+len(dataURIBase64Start):])
 		if err != nil {
-			return nil, failure.Wrap(InvalidGLTF, what+"'s data URI", err)
+			return nil, wrap(InvalidGLTF, what+"'s data URI", err)
 		}
 		return decoded, nil
 	}
 	if content.directory == "" {
-		return nil, failure.Wrap(NamedFileRefused, what+" ("+uri+"): open the scene with LoadScene", nil)
+		return nil, wrap(NamedFileRefused, what+" ("+uri+"): open the scene with LoadScene", nil)
 	}
 	name, err := url.PathUnescape(uri)
 	if err != nil {
-		return nil, failure.Wrap(InvalidGLTF, what+": a URI that is not percent-encoded ("+uri+")", err)
+		return nil, wrap(InvalidGLTF, what+": a URI that is not percent-encoded ("+uri+")", err)
 	}
 	return readWholeFile(filepath.Join(content.directory, filepath.FromSlash(name)), what+" ("+uri+")")
 }

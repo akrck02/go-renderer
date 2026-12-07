@@ -3,7 +3,6 @@ package loaders
 import (
 	"unsafe"
 
-	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/scene"
 )
 
@@ -44,7 +43,7 @@ type memoryAllowance struct {
 func (memory *memoryAllowance) reserve(count, bytesEach int64, what string) error {
 	allowance := max(smallestAllowance, memory.fileBytes*allowancePerFileByte)
 	if count > (allowance-memory.allocated)/bytesEach {
-		return failure.Wrap(DeclaresTooMuch, what, nil)
+		return wrap(DeclaresTooMuch, what, nil)
 	}
 	memory.allocated += count * bytesEach
 	return nil

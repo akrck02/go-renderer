@@ -3,7 +3,6 @@ package loaders
 import (
 	"strconv"
 
-	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -40,13 +39,13 @@ func (file *gltfFile) buildTree(rootNumber int, built []bool, meshes [][]*scene.
 // both are invalid, and building either would copy it once per listing, or forever.
 func (file *gltfFile) buildNode(nodeNumber, depth int, built []bool, meshes [][]*scene.Mesh) (*scene.Node, error) {
 	if nodeNumber < 0 || nodeNumber >= len(file.content.document.Nodes) {
-		return nil, failure.Wrap(InvalidGLTF, "node "+strconv.Itoa(nodeNumber)+" does not exist", nil)
+		return nil, wrap(InvalidGLTF, "node "+strconv.Itoa(nodeNumber)+" does not exist", nil)
 	}
 	if depth > largestNodeDepth {
-		return nil, failure.Wrap(NodesTooDeep, "node "+strconv.Itoa(nodeNumber)+" is more than "+strconv.Itoa(largestNodeDepth)+" levels down", nil)
+		return nil, wrap(NodesTooDeep, "node "+strconv.Itoa(nodeNumber)+" is more than "+strconv.Itoa(largestNodeDepth)+" levels down", nil)
 	}
 	if built[nodeNumber] {
-		return nil, failure.Wrap(InvalidGLTF, "node "+strconv.Itoa(nodeNumber)+" is listed twice in the tree", nil)
+		return nil, wrap(InvalidGLTF, "node "+strconv.Itoa(nodeNumber)+" is listed twice in the tree", nil)
 	}
 	built[nodeNumber] = true
 	definition := file.content.document.Nodes[nodeNumber]
