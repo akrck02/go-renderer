@@ -25,8 +25,7 @@ func TestThePackageTableNamesEveryPackageOfTheFloors(test *testing.T) {
 		test.Fatal(err)
 	}
 	for name := range floor {
-		// the root's small program is told of beside the diagram itself
-		if name != "." && !rows[name] {
+		if !rows[name] {
 			test.Errorf("%s is in the floors but has no row in the package table", name)
 		}
 	}

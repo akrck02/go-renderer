@@ -48,6 +48,19 @@ func moduleGoFiles(test *testing.T) []string {
 	return paths
 }
 
+// The root holds the community and configuration files a newcomer opens first (README, LICENSE,
+// go.mod), and no Go: a program at the root makes the module's own path a command, and its
+// files sit among the folders as if they were one more concept. Programs live in cmd/.
+func TestTheRootHoldsNoGoFiles(test *testing.T) {
+	sources, err := filepath.Glob("*.go")
+	if err != nil {
+		test.Fatal(err)
+	}
+	for _, source := range sources {
+		test.Errorf("%s is at the root: move it to a folder of cmd/", source)
+	}
+}
+
 // A package of more than about 25 files is several concepts in one folder: split into packages
 // each named for one, a reader finds a part by its name.
 func TestNoPackageHoldsMoreThanTwentyFiveFiles(test *testing.T) {

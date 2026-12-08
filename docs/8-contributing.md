@@ -203,7 +203,7 @@ direction. In the author's words:
   `Renderer` contract and `models` (split into `immediate`, `window` and the camera's `Lens`,
   `viewpoint.Lens` since December 2026), the
   `graphics` maths (`Vec4`/`Mat4` became `Vector`/`Matrix`), the first OpenGL work
-  (`opengl.Window`, `opengl.Renderer`), `gltf.LoadModel`, the root `main.go` and the stubs:
+  (`opengl.Window`, `opengl.Renderer`), `gltf.LoadModel`, the small program now in `cmd/triangle` and the stubs:
   whole-word names, comments, coded errors instead of panics and prints. This refactoring is
   pending his review.
 - **AI-written work** goes on a `feature/…` branch, never on `main`. Its commits end with a

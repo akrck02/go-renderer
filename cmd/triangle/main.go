@@ -1,8 +1,8 @@
-// Command go-renderer draws a triangle and a rectangle with the immediate-mode Renderer: the
+// Command triangle draws a triangle and a rectangle with the immediate-mode Renderer: the
 // smallest program of the module. Choose the backend with -backend (only opengl draws today; the
 // others say they are not implemented yet).
 //
-//	go run . -backend opengl
+//	go run ./cmd/triangle -backend opengl
 package main
 
 import (

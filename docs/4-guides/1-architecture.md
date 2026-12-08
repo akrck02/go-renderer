@@ -58,6 +58,7 @@ scene, and it shows the result.
 | `viewpoint` | Where a scene is seen from, as maths alone: the `Lens` (an eye, where it looks, how the view is projected), the ray through a point of the window (`RayThrough`) and where it meets a plane or the ground, and for a headset the room's place in the scene (`Rig`) and one lens that holds every eye's view (`CoveringLens`, [headsets](14-headsets.md)). It reads no input, so what plans or draws a frame from a `Lens` needs none |
 | `viewpoint/camera` | The controllers that move a viewpoint from input: orbit, walk and map, and a headset's rig walked with a pad's sticks (`RigWalk`). Each reports the way it faces as a heading and can be turned to one (`Heading`, `Face`), so a switch between controllers keeps the view's direction |
 | `viewer` | The interactive explorer behind `cmd/visor` |
+| `cmd/triangle` | The smallest immediate-mode program: a triangle and a rectangle, drawn by the backend `-backend` names |
 | `cmd/visor` | The viewer as a program |
 | `cmd/web-island`, `cmd/web-emoji` | Programs for a web browser, through WebGL2: the sample island to turn around, and labels with emoji drawn in colour |
 | `cmd/triangle3ds`, `cmd/lights3ds`, `cmd/lamps3ds` | Programs for the Nintendo 3DS: a first triangle with frame times, 2D lights on panels, and point lights over a floor at night |
@@ -71,13 +72,13 @@ the code from the bottom up and never meet a name you have not seen yet.
 
 The floors are not chosen by taste: the imports decide them. `docs/4-guides/floors.py` reads them
 with `go list`, for every build a package has (the desktop, the browser, Android, macOS, the 3DS,
-and the tags that change the overlay's fonts and icons), and writes the diagram below. `.` is the small program at the module's root (`main.go`).
+and the tags that change the overlay's fonts and icons), and writes the diagram below.
 
 <!-- floors: written by docs/4-guides/floors.py -->
 
 ```
 7  cmd/visor
-6  . · cmd/web-emoji · cmd/web-island · openxr · viewer
+6  cmd/triangle · cmd/web-emoji · cmd/web-island · openxr · viewer
 5  android · browser · cmd/lamps3ds · cmd/lights3ds · cmd/triangle3ds · opengl
 4  gles · metal · nintendo3ds
 3  gltf · internal/handles · internal/sceneplan · overlay · scene/sample · software · vulkan ·
@@ -126,6 +127,8 @@ type Renderer interface {
 ```
 
 Coordinates can be given in local, world or viewport space; the backend does the transformations.
+The smallest program that does it is `cmd/triangle`: `go run ./cmd/triangle` draws a triangle and
+a rectangle through OpenGL (`-backend` names another, which says it is not built yet).
 `window.Application.Update` runs at a fixed time step before every frame, so motion does not
 depend on the frame rate.
 
