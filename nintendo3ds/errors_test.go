@@ -184,3 +184,42 @@ func isIdentifier(expression ast.Expr, name string) bool {
 	identifier, isIdent := expression.(*ast.Ident)
 	return isIdent && identifier.Name == name
 }
+
+// citro3d deletes a render target only outside a frame: inside one, C3D_RenderTargetDelete stops
+// the console (svcBreak). A flat renderer that has drawn lights holds one, and its Release
+// deletes it, so a program that calls Release where it decides to leave a menu, inside the frame
+// it draws, stops the console. Release's comment, which a program reads, must say where in the
+// frame loop it may be called. flat_textures.go builds only for the 3DS, so the test reads it.
+func TestFlatRenderersReleaseSaysItIsCalledBetweenFrames(test *testing.T) {
+	test.Skip("hunter: FlatRenderer.Release deletes the lights' render target, which citro3d refuses inside a frame with a panic, and nothing tells a program to call it between frames (round 256)")
+	if comment := releaseComment(test, "flat_textures.go"); !saysWhenInTheFrame(comment) {
+		test.Errorf("FlatRenderer.Release's comment does not say where in the frame loop it may be called:\n%s", comment)
+	}
+}
+
+// releaseComment is the comment of the Release method declared in the file at path.
+func releaseComment(test *testing.T, path string) string {
+	test.Helper()
+	parsed, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ParseComments)
+	if err != nil {
+		test.Fatal(err)
+	}
+	for _, declaration := range parsed.Decls {
+		function, isFunction := declaration.(*ast.FuncDecl)
+		if isFunction && function.Name.Name == "Release" && function.Doc != nil {
+			return function.Doc.Text()
+		}
+	}
+	test.Fatalf("%s declares no documented Release", path)
+	return ""
+}
+
+// saysWhenInTheFrame tells whether a comment places a call in the frame loop.
+func saysWhenInTheFrame(comment string) bool {
+	for _, timing := range []string{"EndFrame", "BeginFrame", "between frames", "outside a frame"} {
+		if strings.Contains(comment, timing) {
+			return true
+		}
+	}
+	return false
+}
