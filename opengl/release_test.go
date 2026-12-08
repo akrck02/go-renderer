@@ -52,11 +52,7 @@ func TestAReleasedRendererLeavesNothingAndASecondReleaseDeletesNothingElse(test 
 	if gl.IsProgram(program) {
 		test.Error("a released renderer's scene program is still on the GPU")
 	}
-	second, err := NewSceneRenderer(overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
-	second.Shadows.Enabled = false
+	second := newTestSceneRenderer(test)
 	world, lens = twoTintedQuads()
 	second.Draw(world, lens, texturedWidth, texturedHeight, 0)
 	buffers, _, _ := (*handles.In[SceneRenderer, *meshBuffers](&world.Nodes[0].Mesh.GPU)).Of(second.self)

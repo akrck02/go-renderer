@@ -9,7 +9,6 @@ import (
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
-	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/go-gl/gl/v4.1-core/gl"
 )
@@ -87,10 +86,7 @@ func mixedCaster(index int) *scene.Node {
 func framePixels(test *testing.T, world *scene.Scene) []byte {
 	test.Helper()
 	openTestContext(test, orderTestSide, orderTestSide)
-	renderer, err := NewSceneRenderer(overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := newTestSceneRenderer(test)
 	renderer.Shadows.Enabled = true
 	_, lens := nightGround()
 	lens.Position = graphics.Vector{0, 20, 0.001, 1}
@@ -135,10 +131,7 @@ const alternatingCasters = 1000
 // pixels, the GPU's work waited for.
 func BenchmarkAlternatingMaskedAndOpaqueCasters(benchmark *testing.B) {
 	openTestContext(benchmark, lightTestSide, lightTestSide)
-	renderer, err := NewSceneRenderer(overlay.Fonts{})
-	if err != nil {
-		benchmark.Fatal(err)
-	}
+	renderer := newTestSceneRenderer(benchmark)
 	renderer.Shadows.Enabled = true
 	world, lens := nightGround()
 	picture := evenPicture(255)
@@ -191,10 +184,7 @@ func evenPicture(alpha uint8) *draw2d.Image {
 func floorBesideCard(test *testing.T, card *scene.Node, frames int) (without, with [4]byte) {
 	test.Helper()
 	openTestContext(test, lightTestSide, lightTestSide)
-	renderer, err := NewSceneRenderer(overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := newTestSceneRenderer(test)
 	renderer.Shadows.Enabled = true
 	world, lens := nightGround()
 	world.Environment.SunDirection = graphics.Vector{-0.5, 1, 0, 0}

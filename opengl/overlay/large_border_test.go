@@ -71,10 +71,7 @@ func TestALargeBorderIsACrispLineOnItsCircle(test *testing.T) {
 			angle := degrees * math.Pi / 180
 			middle := radius - width/2
 			centreX, centreY := 400-middle*math.Cos(angle), 300-middle*math.Sin(angle)
-			painter, err := NewPainter(Fonts{})
-			if err != nil {
-				test.Fatal(err)
-			}
+			painter := newTestPainter(test)
 			circle := &draw2d.List{}
 			circle.Rectangle(draw2d.Rectangle{X: float32(centreX - radius), Y: float32(centreY - radius), Width: 2 * radius, Height: 2 * radius},
 				radius, draw2d.Color{}, draw2d.Color{0, 0, 0, 1}, float32(width))
@@ -101,10 +98,7 @@ func TestALargeBorderIsACrispLineOnItsCircle(test *testing.T) {
 // A large border costs only the strips the frame shows: a circle far past the frame draws a few
 // hundred quads, not one for every strip around it.
 func TestALargeBorderDrawsOnlyWhatTheFrameShows(test *testing.T) {
-	painter, err := NewPainter(Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	painter := newTestPainter(test)
 	const side = 24000
 	circle := &draw2d.List{}
 	circle.Rectangle(draw2d.Rectangle{X: -side + 400, Y: 300 - side/2, Width: side, Height: side}, side/2,
@@ -119,10 +113,7 @@ func TestALargeBorderDrawsOnlyWhatTheFrameShows(test *testing.T) {
 // apart, not one for each width.
 func TestAZoomThroughAThickeningBorderKeepsFewPictures(test *testing.T) {
 	const mostPictures = 1 + (thickestCutRing-alwaysCutRing)/cutWidthStep + 1
-	painter, err := NewPainter(Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	painter := newTestPainter(test)
 	for side := float32(1500); side <= 4000; side += 20 {
 		marker := &draw2d.List{}
 		marker.Rectangle(draw2d.Rectangle{X: 400 - side/2, Y: 300 - side/4, Width: side, Height: side}, side/2,
@@ -150,10 +141,7 @@ func TestALargeThinBorderKeepsItsStrengthWhereItsStripsMeet(test *testing.T) {
 			angle := degrees * math.Pi / 180
 			middle := radius - width/2
 			centreX, centreY := 400+shift-middle*math.Cos(angle), 300+shift/2-middle*math.Sin(angle)
-			painter, err := NewPainter(Fonts{})
-			if err != nil {
-				test.Fatal(err)
-			}
+			painter := newTestPainter(test)
 			circle := &draw2d.List{}
 			circle.Rectangle(draw2d.Rectangle{X: float32(centreX - radius), Y: float32(centreY - radius), Width: 2 * radius, Height: 2 * radius},
 				radius, draw2d.Color{}, draw2d.Color{0, 0, 0, 1}, width)
@@ -186,10 +174,7 @@ func TestCornersRounderThanTheLargestDiscShareOne(test *testing.T) {
 // A corner rounder than the largest disc stretches the disc's quarter over it: the corner's quad
 // covers the corner on the screen and the whole quarter in the atlas.
 func TestALargeCornerStretchesTheDiscsQuarter(test *testing.T) {
-	painter, err := NewPainter(Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	painter := newTestPainter(test)
 	const side = 8 * largestDiscRadius
 	marker := &draw2d.List{}
 	marker.Rectangle(draw2d.Rectangle{Width: side, Height: side}, side/2, draw2d.Color{1, 0, 0, 1}, draw2d.Color{}, 0)
@@ -246,10 +231,7 @@ func TestAThinBorderOnAHugeCircleIsNotDropped(test *testing.T) {
 // and the atlas grows to 8192 × 8192 pixels for one marker.
 func TestAZoomThroughABorderOfOneWidthKeepsFewPictures(test *testing.T) {
 	const mostPictures = 16
-	painter, err := NewPainter(Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	painter := newTestPainter(test)
 	for side := float32(600); side < 24000; side += 40 {
 		marker := &draw2d.List{}
 		marker.Rectangle(draw2d.Rectangle{X: 400 - side/2, Y: 300 - side/2, Width: side, Height: side}, side/2,
@@ -285,10 +267,7 @@ func TestAThinBorderOnALargeCircleKeepsItsStrength(test *testing.T) {
 // allocated, in bytes, and how long it took.
 func paintedCost(test *testing.T, list *draw2d.List) (uint64, time.Duration) {
 	test.Helper()
-	painter, err := NewPainter(Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	painter := newTestPainter(test)
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
 	started := time.Now()

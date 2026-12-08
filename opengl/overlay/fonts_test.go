@@ -20,10 +20,7 @@ import (
 // A glyph too large for the device's atlas is drawn once, found missing, and remembered: later
 // frames neither draw it again nor warn again, and the frame allocates nothing for it.
 func TestAGlyphThatCannotFitIsTriedOnceAndRemembered(test *testing.T) {
-	painter, err := NewPainter(Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	painter := newTestPainter(test)
 	var warnings []string
 	painter.Warn = func(message string) { warnings = append(warnings, message) }
 	painter.SetLargestTextureSide(64)
@@ -90,10 +87,7 @@ func BenchmarkRasterisingAGlyph(benchmark *testing.B) {
 
 // BenchmarkFindingAGlyph isolates the per-rune font lookup drawable does.
 func BenchmarkFindingAGlyph(benchmark *testing.B) {
-	painter, err := NewPainter(Fonts{})
-	if err != nil {
-		benchmark.Fatal(err)
-	}
+	painter := newTestPainter(benchmark)
 	benchmark.ReportAllocs()
 	for index := range benchmark.N {
 		painter.fonts.hasGlyph(regularFace, 26, rune('a'+index%26))

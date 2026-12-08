@@ -35,10 +35,7 @@ func nightGround() (*scene.Scene, viewpoint.Lens) {
 func handlesTestOwner(test *testing.T) contextOwner {
 	test.Helper()
 	openTestContext(test, lightTestSide, lightTestSide)
-	renderer, err := NewSceneRenderer(overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := newTestSceneRenderer(test)
 	test.Cleanup(func() { _ = renderer }) // kept alive while its weak pointer is asked
 	return weak.Make(renderer)
 }
@@ -56,11 +53,7 @@ type desktopRenderer struct {
 func desktopRenderers(test *testing.T) []desktopRenderer {
 	test.Helper()
 	openTestContext(test, lightTestSide, lightTestSide)
-	desktop, err := NewSceneRenderer(overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
-	desktop.Shadows.Enabled = false
+	desktop := newTestSceneRenderer(test)
 	portable, err := gles.NewSceneRenderer(newDesktopFunctions(), overlay.Fonts{})
 	if err != nil {
 		test.Fatal(err)
@@ -298,10 +291,8 @@ func TestGlesDrawsAZeroEnvironmentAsTheDefaultLight(test *testing.T) {
 // mark left would make every later frame upload the mesh, or prepare the instances, again.
 func TestAFrameTakesEveryMarkOfWhatItDraws(test *testing.T) {
 	openTestContext(test, lightTestSide, lightTestSide)
-	renderer, err := NewSceneRenderer(overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := newTestSceneRenderer(test)
+	renderer.Shadows.Enabled = true // the shadow pass draws the meshes too, and must leave no mark
 	world, lens := nightGround()
 	post := &scene.Mesh{Positions: []float32{0, 0, 0, 1, 0, 0, 0, 1, 0}, Indices: []uint32{0, 1, 2}}
 	posts := &scene.Instances{}
@@ -339,10 +330,8 @@ func BenchmarkDrawingTheSampleIslandWithoutTextures(benchmark *testing.B) {
 // measureSceneFrame measures a frame of a scene seen by islandCamera, drawn again and again.
 func measureSceneFrame(benchmark *testing.B, world *scene.Scene) {
 	openTestContext(benchmark, measuredWidth, measuredHeight)
-	renderer, err := NewSceneRenderer(overlay.Fonts{})
-	if err != nil {
-		benchmark.Fatal(err)
-	}
+	renderer := newTestSceneRenderer(benchmark)
+	renderer.Shadows.Enabled = true // a whole frame, as a program draws it
 	lens := islandCamera()
 	renderer.Draw(world, lens, measuredWidth, measuredHeight, 1)
 	benchmark.ReportAllocs()

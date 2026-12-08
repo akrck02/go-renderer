@@ -20,10 +20,7 @@ const smallDeviceSide = 256
 // and returns the painter and every warning it gave.
 func paintOnASmallDevice(test *testing.T, list *draw2d.List, frames int) (*Painter, []string) {
 	test.Helper()
-	painter, err := NewPainter(Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	painter := newTestPainter(test)
 	var warnings []string
 	painter.Warn = func(message string) { warnings = append(warnings, message) }
 	painter.SetLargestTextureSide(smallDeviceSide)
@@ -101,10 +98,7 @@ func TestAnOverlayThatFitsWarnsNothing(test *testing.T) {
 func TestANegativeSideHoldsNothing(test *testing.T) {
 	var list draw2d.List
 	list.Text("Harbour", 0, 40, 20, draw2d.Regular, white)
-	painter, err := NewPainter(Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	painter := newTestPainter(test)
 	var warnings []string
 	painter.Warn = func(message string) { warnings = append(warnings, message) }
 	painter.SetLargestTextureSide(-64)
@@ -162,10 +156,7 @@ func textQuads(test *testing.T, painter *Painter, list *draw2d.List) int {
 // The setter called after glyphs are in a larger atlas starts it again within the side, and the
 // next frame draws the same text from it.
 func TestTextDrawnBeforeTheLimitIsDrawnAgainWithinIt(test *testing.T) {
-	painter, err := NewPainter(Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	painter := newTestPainter(test)
 	painter.Warn = func(string) {}
 	var list draw2d.List
 	list.Text("Harbour", 0, 40, 20, draw2d.Regular, white)
@@ -184,10 +175,7 @@ func TestTextDrawnBeforeTheLimitIsDrawnAgainWithinIt(test *testing.T) {
 // A side smaller than one glyph or one picture draws neither, says so once, and goes on.
 func TestASideSmallerThanAGlyphOrAPictureWarnsOnceAndGoesOn(test *testing.T) {
 	for _, side := range []int{1, 2, 8} {
-		painter, err := NewPainter(Fonts{})
-		if err != nil {
-			test.Fatal(err)
-		}
+		painter := newTestPainter(test)
 		var warnings []string
 		painter.Warn = func(message string) { warnings = append(warnings, message) }
 		painter.SetLargestTextureSide(side)
@@ -205,10 +193,7 @@ func TestASideSmallerThanAGlyphOrAPictureWarnsOnceAndGoesOn(test *testing.T) {
 
 // A device that answers no largest side at all (Limits' zero value) must not stop the program.
 func TestASideOfZeroDoesNotHangThePainter(test *testing.T) {
-	painter, err := NewPainter(Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	painter := newTestPainter(test)
 	painter.Warn = func(string) {}
 	painter.SetLargestTextureSide(0)
 	var list draw2d.List
@@ -235,15 +220,9 @@ func TestTitlesInSeveralFacesAndSizesAreDrawnWhole(test *testing.T) {
 	list.Text("Ærøskøbing", 0, 520, 100, draw2d.Medium, white)
 	list.Text("½ · ¾ · ±", 0, 600, 80, draw2d.Mono, white)
 	list.Text("The harbour opens at nine.", 0, 640, 18, draw2d.Regular, white)
-	unlimited, err := NewPainter(Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	unlimited := newTestPainter(test)
 	want := textQuads(test, unlimited, &list)
-	painter, err := NewPainter(Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	painter := newTestPainter(test)
 	var warnings []string
 	painter.Warn = func(message string) { warnings = append(warnings, message) }
 	painter.SetLargestTextureSide(2048)

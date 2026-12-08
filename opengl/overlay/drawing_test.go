@@ -134,10 +134,7 @@ func TestEachLayerWithBackdropsTakesItsOwnSnapshot(test *testing.T) {
 // paintWithLights lays out a list at a scale and gives its quads, lights and lightings.
 func paintWithLights(test *testing.T, list *draw2d.List, scale float32) ([]Quad, []LightQuad, []Lighting) {
 	test.Helper()
-	painter, err := NewPainter(Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	painter := newTestPainter(test)
 	quads := painter.Paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600, Scale: scale})
 	return quads, painter.Lights(), painter.Lightings()
 }
@@ -309,10 +306,7 @@ func BenchmarkSortingCommandsByLayer(benchmark *testing.B) {
 func BenchmarkSortingAnApplicationFrameByLayer(benchmark *testing.B) {
 	for _, hiddenRows := range []int{0, 1000} {
 		benchmark.Run(fmt.Sprintf("hiddenRows=%d", hiddenRows), func(benchmark *testing.B) {
-			painter, err := NewPainter(Fonts{})
-			if err != nil {
-				benchmark.Fatal(err)
-			}
+			painter := newTestPainter(benchmark)
 			list := applicationList(hiddenRows)
 			benchmark.ReportAllocs()
 			benchmark.ResetTimer()

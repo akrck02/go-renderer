@@ -9,7 +9,6 @@ import (
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/collectortest"
 	"github.com/akrck02/go-renderer/internal/handles"
-	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/go-gl/gl/v4.1-core/gl"
 	"github.com/go-gl/glfw/v3.4/glfw"
@@ -20,11 +19,7 @@ import (
 // change, which the main pass needs to see the tile where it now is.
 func TestInstancesMovedIntoViewOverWaterAreDrawn(test *testing.T) {
 	openTestContext(test, lightTestSide, lightTestSide)
-	renderer, err := NewSceneRenderer(overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
-	renderer.Shadows.Enabled = false
+	renderer := newTestSceneRenderer(test)
 	world, camera := nightGround()
 	world.Environment.Water = &scene.Water{Level: -1, Size: 100}
 	tile := world.Nodes[0]
@@ -47,11 +42,7 @@ func TestInstancesMovedIntoViewOverWaterAreDrawn(test *testing.T) {
 func waterOverCard(test *testing.T, card *scene.Node) [4]byte {
 	test.Helper()
 	openTestContext(test, lightTestSide, lightTestSide)
-	renderer, err := NewSceneRenderer(overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
-	renderer.Shadows.Enabled = false
+	renderer := newTestSceneRenderer(test)
 	world, lens := nightGround()
 	world.Environment.SunDirection = graphics.Vector{-1, 0.6, 0.4, 0} // slanted, so the sun's glint misses the middle
 	world.Environment.Ambient = 0.3
@@ -115,11 +106,7 @@ func TestASkyImageVariationAndSeabedInstancesHaveHandlesInEachWindow(test *testi
 	renderers := make([]*SceneRenderer, 0, 2)
 	for _, makeCurrent := range []func(){firstWindow.MakeContextCurrent, func() { openSecondContext(test) }} {
 		makeCurrent()
-		renderer, err := NewSceneRenderer(overlay.Fonts{})
-		if err != nil {
-			test.Fatal(err)
-		}
-		renderer.Shadows.Enabled = false
+		renderer := newTestSceneRenderer(test)
 		renderer.Draw(world, lens, lightTestSide, lightTestSide, 0)
 		renderers = append(renderers, renderer)
 	}
@@ -146,12 +133,8 @@ func TestASkyImageVariationAndSeabedInstancesHaveHandlesInEachWindow(test *testi
 func TestAReplacedSetOfInstancesIsDeletedFromTheGPU(test *testing.T) {
 	collectortest.Settle(test)
 	openTestContext(test, lightTestSide, lightTestSide)
-	renderer, err := NewSceneRenderer(overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := newTestSceneRenderer(test)
 	test.Cleanup(renderer.Release)
-	renderer.Shadows.Enabled = false
 	world, camera := nightGround()
 	world.Environment.Water = &scene.Water{Level: -1, Size: 100}
 	tile := world.Nodes[0]

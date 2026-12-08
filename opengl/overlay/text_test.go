@@ -54,10 +54,7 @@ func TestTextAtASecondSizeIsDrawnAtThatSize(test *testing.T) {
 // BenchmarkPaintingALineOfText is painting one 12-character line: per rune a glyph presence
 // check through the font (drawable), an atlas map lookup and a quad.
 func BenchmarkPaintingALineOfText(benchmark *testing.B) {
-	painter, err := NewPainter(Fonts{})
-	if err != nil {
-		benchmark.Fatal(err)
-	}
+	painter := newTestPainter(benchmark)
 	command := draw2d.Command{Kind: draw2d.TextKind, Text: "North Point!", Size: 13, Baseline: 30, Fill: applicationInk}
 	painter.paintText(&command, 2)
 	benchmark.ReportAllocs()
@@ -112,10 +109,7 @@ func TestTextOfNoRealSizeDrawsAndMeasuresNothing(test *testing.T) {
 // first side; its measure grows with its size, as a smaller one's does.
 func TestHugeTextIsDrawnFullSizeFromAGlyphOfBoundedSize(test *testing.T) {
 	const size = 10000
-	painter, err := NewPainter(Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	painter := newTestPainter(test)
 	firstSide := painter.atlas.Image.Rect.Dx()
 	list := &draw2d.List{}
 	list.Text("H", 0, size, size, draw2d.Regular, white)
@@ -159,10 +153,7 @@ func TestAMeasurerHasOnlyTheIconsItsIconFontDraws(test *testing.T) {
 // paintedHeadline paints a line at a size on a frame large enough to hold it, and gives its quads.
 func paintedHeadline(test *testing.T, text string, size float32) []Quad {
 	test.Helper()
-	painter, err := NewPainter(Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	painter := newTestPainter(test)
 	return paintAt(painter, text, size)
 }
 

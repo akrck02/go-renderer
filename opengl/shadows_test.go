@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
-	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/go-gl/gl/v4.1-core/gl"
 )
@@ -25,10 +24,7 @@ func liftedCard(bias float32) *scene.Node {
 // a biased caster is pulled towards it, so its shadow shrinks and slides off where it belongs.
 func TestADepthBiasLeavesACastersShadowWhereItFalls(test *testing.T) {
 	openTestContext(test, lightTestSide, lightTestSide)
-	renderer, err := NewSceneRenderer(overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := newTestSceneRenderer(test)
 	renderer.Shadows.Enabled = true
 	world, lens := nightGround()
 	world.Environment.SunDirection = graphics.Vector{-0.5, 1, 0, 0}

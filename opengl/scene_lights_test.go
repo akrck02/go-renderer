@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
-	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 )
 
@@ -12,11 +11,7 @@ import (
 // is much brighter than without the lamp, and a corner out of its reach is as dark.
 func TestALampLightsTheGroundAroundIt(test *testing.T) {
 	openTestContext(test, lightTestSide, lightTestSide)
-	renderer, err := NewSceneRenderer(overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
-	renderer.Shadows.Enabled = false
+	renderer := newTestSceneRenderer(test)
 	world, camera := nightGround()
 	renderer.Draw(world, camera, lightTestSide, lightTestSide, 0)
 	darkMiddle, darkCorner := redAt(lightTestSide/2, lightTestSide/2), redAt(2, 2)

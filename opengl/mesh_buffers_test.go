@@ -6,7 +6,6 @@ import (
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/internal/collectortest"
 	"github.com/akrck02/go-renderer/internal/handles"
-	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/go-gl/gl/v4.1-core/gl"
 	"github.com/go-gl/glfw/v3.4/glfw"
@@ -67,11 +66,7 @@ func TestAMeshChangedWhileTwoWindowsDrawItIsDrawnChangedInBoth(test *testing.T) 
 	world, lens := twoTintedQuads()
 	first.Draw(world, lens, texturedWidth, texturedHeight, 0)
 	secondWindow := openSecondContext(test)
-	second, err := NewSceneRenderer(overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
-	second.Shadows.Enabled = false
+	second := newTestSceneRenderer(test)
 	second.Draw(world, lens, texturedWidth, texturedHeight, 0)
 	mesh := world.Nodes[0].Mesh // the left quad, raised off the pixel the test reads
 	mesh.Positions = []float32{-1, 0.5, 0, 1, 0.5, 0, 1, 1, 0, -1, 1, 0}
@@ -96,11 +91,7 @@ func TestASceneDrawnInTwoWindowsLooksTheSameInBoth(test *testing.T) {
 	first.Draw(world, lens, texturedWidth, texturedHeight, 0)
 	want := centrePixel()
 	openSecondContext(test)
-	second, err := NewSceneRenderer(overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
-	second.Shadows.Enabled = false
+	second := newTestSceneRenderer(test)
 	second.Draw(world, lens, texturedWidth, texturedHeight, 0)
 	if got := centrePixel(); got != want {
 		test.Errorf("the second window shows %v where the first shows %v", got, want)

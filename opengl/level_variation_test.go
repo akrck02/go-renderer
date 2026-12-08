@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/internal/handles"
-	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/go-gl/gl/v4.1-core/gl"
 	"github.com/go-gl/glfw/v3.4/glfw"
@@ -55,11 +54,7 @@ func TestALevelVariationChangedWhileTwoWindowsDrawItIsUploadedInBoth(test *testi
 	renderers := make([]*SceneRenderer, 0, len(windows))
 	for _, window := range windows {
 		window.MakeContextCurrent()
-		renderer, err := NewSceneRenderer(overlay.Fonts{})
-		if err != nil {
-			test.Fatal(err)
-		}
-		renderer.Shadows.Enabled = false
+		renderer := newTestSceneRenderer(test)
 		renderer.Draw(world, lens, lightTestSide, lightTestSide, 0)
 		renderers = append(renderers, renderer)
 	}
@@ -99,11 +94,7 @@ func TestATideGridWiderThanTheDevicesTexturesStillLiftsTheWater(test *testing.T)
 	if offset := variation.OffsetAt(50, 0.5); offset != risenMetres {
 		test.Fatalf("OffsetAt gives %v, want %v", offset, risenMetres)
 	}
-	renderer, err := NewSceneRenderer(overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
-	renderer.Shadows.Enabled = false
+	renderer := newTestSceneRenderer(test)
 	renderer.Draw(world, lens, lightTestSide, lightTestSide, 0)
 	texture, _, _ := handles.In[SceneRenderer, uint32](&variation.GPU).Of(renderer.self)
 	if texel := firstTexel(texture); texel != risenMetres {

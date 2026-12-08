@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
-	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/viewpoint"
 )
@@ -178,11 +177,7 @@ func TestLessonOnesBackwardsTrianglesShowAsThePageSays(test *testing.T) {
 		test.Fatal("lesson 1 no longer says a backwards surface vanishes; this test checks that claim")
 	}
 	openTestContext(test, lightTestSide, lightTestSide)
-	renderer, err := NewSceneRenderer(overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
-	renderer.Shadows.Enabled = false
+	renderer := newTestSceneRenderer(test)
 	world, lens := nightGround()
 	world.Environment = scene.DefaultEnvironment()
 	drawn := func(nodes ...*scene.Node) [4]byte {
@@ -221,11 +216,7 @@ func closeColours(first, second [4]byte) bool {
 // is then 0, its handedness is read from the cofactors too (sceneplan's handedness).
 func TestAFloorMirroredOrFlattenedIsLitAsItWas(test *testing.T) {
 	openTestContext(test, lightTestSide, lightTestSide)
-	renderer, err := NewSceneRenderer(overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
-	renderer.Shadows.Enabled = false
+	renderer := newTestSceneRenderer(test)
 	transforms := map[string]graphics.Matrix{
 		"mirrored left for right":    graphics.Scale(graphics.Vector{-1, 1, 1, 1}),
 		"flattened along its height": graphics.Scale(graphics.Vector{1, 0, 1, 1}),

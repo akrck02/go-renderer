@@ -11,7 +11,6 @@ import (
 
 	"github.com/akrck02/go-renderer/internal/collectortest"
 	"github.com/akrck02/go-renderer/internal/handles"
-	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 )
 
@@ -138,7 +137,7 @@ func TestTwoScenesInOneFrameKeepTheirSkyImagesUploaded(test *testing.T) {
 // only its own, and the second goes on drawing with the texture it has.
 func TestTwoRenderersDrawingOneSkyImageKeepTheirOwnTextures(test *testing.T) {
 	first := newTextureTestRenderer(test)
-	second := newTestSceneRendererOnCurrentContext(test)
+	second := newTestSceneRenderer(test)
 	world, image := skyWorld()
 	_, lens := twoTintedQuads()
 	for range 2 {
@@ -166,18 +165,6 @@ func TestTwoRenderersDrawingOneSkyImageKeepTheirOwnTextures(test *testing.T) {
 	if texture, _ := skyTexture(second, image); texture != secondTexture {
 		test.Errorf("the second renderer uploaded the image again, as texture %d", texture)
 	}
-}
-
-// newTestSceneRendererOnCurrentContext makes another scene renderer on the context already
-// current, without shadows, as newTextureTestRenderer does.
-func newTestSceneRendererOnCurrentContext(test *testing.T) *SceneRenderer {
-	test.Helper()
-	renderer, err := NewSceneRenderer(overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
-	renderer.Shadows.Enabled = false
-	return renderer
 }
 
 // halfAreas are the top and bottom halves of the test window, for two scenes in one frame.

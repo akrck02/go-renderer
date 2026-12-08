@@ -204,10 +204,7 @@ func applicationList(hiddenRows int) *draw2d.List {
 func BenchmarkPaintingAnApplicationFrame(benchmark *testing.B) {
 	for _, hiddenRows := range []int{0, 1000} {
 		benchmark.Run(fmt.Sprintf("hiddenRows=%d", hiddenRows), func(benchmark *testing.B) {
-			painter, err := NewPainter(Fonts{})
-			if err != nil {
-				benchmark.Fatal(err)
-			}
+			painter := newTestPainter(benchmark)
 			list := applicationList(hiddenRows)
 			layer := &scene.Overlay{Drawing: list}
 			frame := Frame{Width: 2560, Height: 1440, Scale: 2}
@@ -230,10 +227,7 @@ func BenchmarkPaintingAnApplicationFrame(benchmark *testing.B) {
 func BenchmarkPaintingLabels(benchmark *testing.B) {
 	for _, count := range []int{1, 100} {
 		benchmark.Run(fmt.Sprintf("labels=%d", count), func(benchmark *testing.B) {
-			painter, err := NewPainter(Fonts{})
-			if err != nil {
-				benchmark.Fatal(err)
-			}
+			painter := newTestPainter(benchmark)
 			overlay := &scene.Overlay{}
 			for index := range count {
 				overlay.AddLabel(&scene.Label{Text: fmt.Sprintf("Harbour %d", index), Badge: "12",

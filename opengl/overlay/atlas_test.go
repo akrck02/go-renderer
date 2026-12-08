@@ -79,10 +79,7 @@ func TestThePackersSidesAreTheSmallerOfItsOwnAndTheDevices(test *testing.T) {
 // A disc, a ring, a shadow and a glyph given the same numbers are four pictures, each its own
 // shape: the key's kind keeps them apart.
 func TestShapesAndAGlyphWithTheSameNumbersAreDifferentPictures(test *testing.T) {
-	painter, err := NewPainter(Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	painter := newTestPainter(test)
 	atlas := painter.atlas
 	const number = 12
 	entries := []Entry{atlas.disc(number), atlas.ring(number, 0), atlas.shadow(number, 0),

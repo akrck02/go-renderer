@@ -11,7 +11,6 @@ import (
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/collectortest"
 	"github.com/akrck02/go-renderer/internal/handles"
-	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/viewpoint"
 )
@@ -66,12 +65,7 @@ func twoTintedQuads() (*scene.Scene, viewpoint.Lens) {
 func newTextureTestRenderer(test testing.TB) *SceneRenderer {
 	test.Helper()
 	openTestContext(test, texturedWidth, texturedHeight)
-	renderer, err := NewSceneRenderer(overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
-	renderer.Shadows.Enabled = false
-	return renderer
+	return newTestSceneRenderer(test)
 }
 
 // TestATintedTextureRepeatsAcrossItsSurface draws one picture eight times across each of two quads,

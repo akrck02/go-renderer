@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/go-gl/gl/v4.1-core/gl"
 	"github.com/go-gl/glfw/v3.4/glfw"
 )
@@ -34,6 +35,18 @@ func openTestContext(test testing.TB, width, height int) {
 	if err := gl.Init(); err != nil {
 		test.Fatal(err)
 	}
+}
+
+// newTestSceneRenderer makes a scene renderer on the context already current, without shadows,
+// which most tests do not look at: a test of shadows turns them on.
+func newTestSceneRenderer(test testing.TB) *SceneRenderer {
+	test.Helper()
+	renderer, err := NewSceneRenderer(overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	renderer.Shadows.Enabled = false
+	return renderer
 }
 
 // openSecondContext opens another hidden window, with a context of its own, and makes it current.
