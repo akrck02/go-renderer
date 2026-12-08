@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/akrck02/go-renderer/gles"
+	"github.com/akrck02/go-renderer/backend/gles"
 )
 
 func TestFittingAPanelsWidthKeepsItsPixelsSquare(test *testing.T) {

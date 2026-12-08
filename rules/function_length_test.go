@@ -17,9 +17,9 @@ const mostFunctionLines = 40
 
 // authorsFolders and authorsFiles hold code the author wrote by hand, which these rules do not
 // reshape.
-var authorsFolders = []string{"immediate", "software", "vulkan", "metal", "webgpu"}
+var authorsFolders = []string{"immediate", "backend/software", "backend/vulkan", "backend/metal", "backend/webgpu"}
 
-var authorsFiles = []string{"opengl/opengl.go", "opengl/renderer.go", "opengl/window.go"}
+var authorsFiles = []string{"backend/opengl/opengl.go", "backend/opengl/renderer.go", "backend/opengl/window.go"}
 
 // Every function of the module, programs included, does one job, so it fits on a screen and its
 // name says what it does.

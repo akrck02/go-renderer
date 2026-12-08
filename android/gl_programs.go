@@ -34,7 +34,7 @@ import "C"
 import (
 	"unsafe"
 
-	"github.com/akrck02/go-renderer/gles"
+	"github.com/akrck02/go-renderer/backend/gles"
 )
 
 // CreateShader implements gles.Functions.

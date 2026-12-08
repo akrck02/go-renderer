@@ -23,9 +23,9 @@ takes a minute; later ones are quick.
 cgo is off, or there is no C compiler. Install one (`gcc`, or Xcode's command line tools on macOS
 with `xcode-select --install`) and check that `go env CGO_ENABLED` prints `1`.
 
-Packages that need no window (`scene`, `draw2d`, `input`, `gltf`, `gles`, `overlay`)
-build without cgo. Only `opengl`, `window/desktop`, `viewer`, `metal` (on macOS), `cmd/visor` and
-`cmd/triangle` need it.
+Packages that need no window (`scene`, `draw2d`, `input`, `gltf`, `backend/gles`, `overlay`) build
+without cgo. Only `backend/opengl`, `window/desktop`, `viewer`, `backend/metal` (on macOS),
+`cmd/visor` and `cmd/triangle` need it.
 
 ### Warnings on macOS: `'glClear' is deprecated`, `MTLStorageModeManaged is deprecated`
 
@@ -34,8 +34,8 @@ They are warnings, not errors: the program still builds and runs.
 - **OpenGL** has been deprecated on macOS since 2018. Every OpenGL call warns when GLFW and
   go-gl compile. On a Mac, the viewer draws through Metal by default; see
   [Metal](4-guides/7-metal.md).
-- **Metal**: newer SDKs (macOS 27) mark `MTLStorageModeManaged` as deprecated. Only reading a
-  frame back uses it (`metal/readback_darwin.h`), and only on Intel Macs, which need it; Apple
+- **Metal**: newer SDKs (macOS 27) mark `MTLStorageModeManaged` as deprecated. Only reading a frame
+  back uses it (`backend/metal/readback_darwin.h`), and only on Intel Macs, which need it; Apple
   silicon uses shared memory. The file silences the warning, so you should not see it; if you do,
   the build is still fine.
 
@@ -312,11 +312,11 @@ pictures are not drawn yet. The other backends are stubs, to be built later (see
 
 ## Other platforms
 
-### In a browser: `build constraints exclude all Go files in …/opengl`
+### In a browser: `build constraints exclude all Go files in …/backend/opengl`
 
-`opengl`, `window/desktop` and `viewer` need GLFW, which does not exist in a browser. A web page uses
-`browser` and `gles` instead; see [in a web browser](4-guides/5-web.md). The CI vets every package a
-page can use with `GOOS=js GOARCH=wasm`.
+`backend/opengl`, `window/desktop` and `viewer` need GLFW, which does not exist in a browser. A web
+page uses `browser` and `backend/gles` instead; see [in a web browser](4-guides/5-web.md). The CI
+vets every package a page can use with `GOOS=js GOARCH=wasm`.
 
 ### In a browser: `browser.canvas-not-found` or `browser.webgl2-missing`
 

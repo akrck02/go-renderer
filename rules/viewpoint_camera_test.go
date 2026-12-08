@@ -7,7 +7,7 @@ import (
 
 // framePlanners plan or draw a frame for any device from a scene and a viewpoint's Lens, and read
 // no input of their own.
-var framePlanners = []string{"internal/sceneplan", "gles"}
+var framePlanners = []string{"internal/sceneplan", "backend/gles"}
 
 // A Lens is maths: where the eye is, where it looks, how wide. The controllers that move one
 // (orbit, walk, map, a headset's rig walk) read input.State. The Lens lives in viewpoint and the

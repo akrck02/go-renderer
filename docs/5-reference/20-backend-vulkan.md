@@ -1,7 +1,7 @@
-# vulkan
+# backend/vulkan
 
 ```go
-import "github.com/akrck02/go-renderer/vulkan"
+import "github.com/akrck02/go-renderer/backend/vulkan"
 ```
 
 Package vulkan is the beginning of a Vulkan backend for the immediate-mode

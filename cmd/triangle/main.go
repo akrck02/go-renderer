@@ -12,14 +12,14 @@ import (
 	"os"
 	"runtime"
 
+	"github.com/akrck02/go-renderer/backend/metal"
+	"github.com/akrck02/go-renderer/backend/opengl"
+	"github.com/akrck02/go-renderer/backend/software"
+	"github.com/akrck02/go-renderer/backend/vulkan"
+	"github.com/akrck02/go-renderer/backend/webgpu"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/immediate"
-	"github.com/akrck02/go-renderer/metal"
-	"github.com/akrck02/go-renderer/opengl"
-	"github.com/akrck02/go-renderer/software"
 	"github.com/akrck02/go-renderer/viewpoint"
-	"github.com/akrck02/go-renderer/vulkan"
-	"github.com/akrck02/go-renderer/webgpu"
 	"github.com/akrck02/go-renderer/window"
 )
 

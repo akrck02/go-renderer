@@ -1,8 +1,8 @@
 package viewer
 
 import (
+	"github.com/akrck02/go-renderer/backend/opengl"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
-	"github.com/akrck02/go-renderer/opengl"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/viewpoint"
 	"github.com/akrck02/go-renderer/window"

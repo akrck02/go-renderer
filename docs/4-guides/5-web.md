@@ -205,10 +205,10 @@ servers usually do on the fly. The fonts and icons are inside it, so the page lo
 
 ## Testing
 
-- `go test ./gles ./window` on any computer: the renderers against the fake (shaders are
+- `go test ./backend/gles ./window` on any computer: the renderers against the fake (shaders are
   GLSL ES 1.00 with nothing newer, one draw call for an interface, the atlas and meshes uploaded only when they
   change).
-- `GOOS=js GOARCH=wasm go test ./browser ./gles ./overlay` runs the tests under Node.js
+- `GOOS=js GOARCH=wasm go test ./browser ./backend/gles ./overlay` runs the tests under Node.js
   (key, wheel and button mapping, and the overlay, which reads emoji from font files there, as
   Node has no canvas); it needs `$(go env GOROOT)/lib/wasm` in the `PATH`.
 - In a browser: the island, turning and zooming, and the idle check above, were looked at in

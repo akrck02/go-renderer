@@ -1,7 +1,7 @@
-# metal
+# backend/metal
 
 ```go
-import "github.com/akrck02/go-renderer/metal"
+import "github.com/akrck02/go-renderer/backend/metal"
 ```
 
 > Shown as built with `GOOS=darwin`. On other systems the package builds as a stub whose windows return `metal.unavailable`.

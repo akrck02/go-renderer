@@ -29,17 +29,17 @@ PACKAGES = [
     ("window", "8-window.md", "", ""),
     ("immediate", "22-immediate.md", "", ""),
     ("scene/sample", "9-scene-sample.md", "", ""),
-    ("opengl", "16-opengl.md", "", ""),
+    ("backend/opengl", "16-backend-opengl.md", "", ""),
     ("overlay", "15-overlay.md", "", ""),
-    ("metal", "14-metal.md", "darwin", "arm64"),  # macOS: elsewhere it is a stub that says so
-    ("gles", "13-gles.md", "", ""),
+    ("backend/metal", "14-backend-metal.md", "darwin", "arm64"),  # macOS: elsewhere it is a stub that says so
+    ("backend/gles", "13-backend-gles.md", "", ""),
     ("browser", "11-browser.md", "js", "wasm"),
     ("android", "10-android.md", "android", "arm64"),
     ("window/desktop", "17-window-desktop.md", "", ""),
     ("failure", "18-failure.md", "", ""),
-    ("software", "19-software.md", "", ""),
-    ("vulkan", "20-vulkan.md", "", ""),
-    ("webgpu", "21-webgpu.md", "", ""),
+    ("backend/software", "19-backend-software.md", "", ""),
+    ("backend/vulkan", "20-backend-vulkan.md", "", ""),
+    ("backend/webgpu", "21-backend-webgpu.md", "", ""),
     ("platform/nintendo3ds", "24-platform-nintendo3ds.md", "linux", "arm"),
     ("openxr", "25-openxr.md", "android", "arm64"),
     ("overlay/lucide", "26-overlay-lucide.md", "", ""),
@@ -53,8 +53,8 @@ BUILD_TAGS = {"platform/nintendo3ds": "nintendo3ds"}
 # What a page says of the build it shows, for a package that builds everywhere but differs by
 # system: its page is read for one system, so it reads the same whoever runs the script.
 BUILD_NOTES = {
-    "metal": "Shown as built with `GOOS=darwin`. On other systems the package builds as a stub "
-             "whose windows return `metal.unavailable`.",
+    "backend/metal": "Shown as built with `GOOS=darwin`. On other systems the package builds as a stub "
+                     "whose windows return `metal.unavailable`.",
 }
 
 def first_sentence(text):

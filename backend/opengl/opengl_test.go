@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/akrck02/go-renderer/backend/opengl"
 	"github.com/akrck02/go-renderer/input"
-	"github.com/akrck02/go-renderer/opengl"
 	"github.com/akrck02/go-renderer/window"
 	"github.com/akrck02/go-renderer/window/desktop"
 )

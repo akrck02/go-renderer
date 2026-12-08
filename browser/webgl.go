@@ -5,7 +5,7 @@ package browser
 import (
 	"syscall/js"
 
-	"github.com/akrck02/go-renderer/gles"
+	"github.com/akrck02/go-renderer/backend/gles"
 )
 
 // The WebGL2 parameters this file asks for.

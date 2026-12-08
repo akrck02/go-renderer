@@ -154,8 +154,8 @@ func TestEveryFunctionHeldByAPackageVariableIsShort(test *testing.T) {
 // isAuthors tells whether a file is the author's own, which these rules leave alone.
 func isAuthors(path string) bool {
 	path = filepath.ToSlash(path)
-	first, _, _ := strings.Cut(path, "/")
-	return slices.Contains(authorsFolders, first) || slices.Contains(authorsFiles, path)
+	inAuthorsFolder := slices.ContainsFunc(authorsFolders, func(folder string) bool { return isInside(path, folder) })
+	return inAuthorsFolder || slices.Contains(authorsFiles, path)
 }
 
 // packageFunctionValues are the functions a file's package variables are given as values.

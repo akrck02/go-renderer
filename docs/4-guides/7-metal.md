@@ -58,10 +58,10 @@ func (renderer *FlatRenderer) Draw(list *draw2d.List, background draw2d.Color, w
 
 | Piece | Where |
 |---|---|
-| The window's `CAMetalLayer`, the pipeline, the atlases, instanced quads, the frame, captures | `metal/flat_darwin.m` (Objective-C), `metal/flat_darwin.go` (cgo) |
-| Packing the painter's quads into instances | `metal/instances.go`, with tests |
-| The window's loop through Metal, and one-frame captures | `metal/window_darwin.go` (`FlatWindow`) |
-| The `metal.unavailable` code (`metal.Unavailable`), and a `FlatWindow` that returns it outside macOS | `metal/errors.go`, `metal/flat_other.go` |
+| The window's `CAMetalLayer`, the pipeline, the atlases, instanced quads, the frame, captures | `backend/metal/flat_darwin.m` (Objective-C), `backend/metal/flat_darwin.go` (cgo) |
+| Packing the painter's quads into instances | `backend/metal/instances.go`, with tests |
+| The window's loop through Metal, and one-frame captures | `backend/metal/window_darwin.go` (`FlatWindow`) |
+| The `metal.unavailable` code (`metal.Unavailable`), and a `FlatWindow` that returns it outside macOS | `backend/metal/errors.go`, `backend/metal/flat_other.go` |
 | Choosing the backend: `Options.Backend`, `-backend automatic|metal|opengl`, falling back to OpenGL | Go UI's `window` |
 
 How it differs from the OpenGL path, and why:
@@ -91,18 +91,18 @@ the author's decision.
 - **One plan, two backends.** What a frame draws (commands in order, culling, levels of detail,
   instance batches, the shadow and seabed regions) is decided in `internal/sceneplan`, which makes
   no graphics calls; `opengl.SceneRenderer` and `metal.SceneRenderer` draw the same plan.
-- **Shaders translated one to one** (`metal/scene_shaders.go`), compiled at start with precise
-  maths: the noise behind the stars and clouds takes sines of large numbers, and fast
-  maths would round them differently. The uniform blocks are mirrored in Go byte for byte, checked
-  by tests on both sides.
+- **Shaders translated one to one** (`backend/metal/scene_shaders.go`), compiled at start with
+  precise maths: the noise behind the stars and clouds takes sines of large numbers, and fast maths
+  would round them differently. The uniform blocks are mirrored in Go byte for byte, checked by
+  tests on both sides.
 - **A thin Objective-C layer** (`scene_darwin.m`): buffers, textures, pipelines, passes and draw
   calls; the logic stays in Go. A frame waits for the previous one, so buffers can be rewritten in
   place (a simulation moving instances).
-- **Textures** (`metal/scene_textures_darwin.go`): uploaded once per picture and version, in sRGB
-  with their smaller copies; UVs in a buffer of their own. Metal's samplers are declared in the
-  shader, so the six ways of reading a texture (repeated, clamped or mirrored; smooth or sharp)
-  are six samplers, and each draw names one. Written without a Mac: still to be built and looked
-  at on one.
+- **Textures** (`backend/metal/scene_textures_darwin.go`): uploaded once per picture and version, in
+  sRGB with their smaller copies; UVs in a buffer of their own. Metal's samplers are declared in the
+  shader, so the six ways of reading a texture (repeated, clamped or mirrored; smooth or sharp) are
+  six samplers, and each draw names one. Written without a Mac: still to be built and looked at on
+  one.
 - **Memoryless depth buffer** where the GPU allows it (Apple silicon): nothing reads it after the
   frame, so it takes no memory.
 - **The viewer** chooses with `-backend` (Metal on macOS, falling back to OpenGL), and the visor

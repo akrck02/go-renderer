@@ -9,7 +9,7 @@ import (
 
 // sceneShaderSources are the files that hold a scene fragment shader written from another: opengl's
 // first, then gles's and metal's, each in its own language.
-var sceneShaderSources = []string{"opengl/scene_shaders.go", "gles/shaders.go", "metal/scene_shaders.go"}
+var sceneShaderSources = []string{"backend/opengl/scene_shaders.go", "backend/gles/shaders.go", "backend/metal/scene_shaders.go"}
 
 // copiedFormulas start the lines each scene shader repeats from the others: the glow of a glowing
 // material at night and the fog over every surface. Each is matched from its start to the end of

@@ -4,8 +4,8 @@ import (
 	"testing"
 	"weak"
 
+	"github.com/akrck02/go-renderer/backend/gles"
 	"github.com/akrck02/go-renderer/draw2d"
-	"github.com/akrck02/go-renderer/gles"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/overlay"
 	"github.com/akrck02/go-renderer/scene"

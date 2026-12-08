@@ -23,14 +23,14 @@ Each folder is one idea, and dependencies point one way: the scene knows nothing
 | `internal/handles`, `internal/fitting` | What each renderer made on the GPU for a scene's thing (a mesh's buffers, a sky image's texture), kept once for each renderer that draws it; and fitting an upload to a device, a picture shrunk to its largest texture and a mesh split where its indices run out | plain Go |
 | `overlay/internal/fontfiles`, `overlay/internal/colourfont`, `overlay/internal/colourfont/colourfonttest` | Reading font files, colour (emoji) fonts, and the small colour font their tests draw with | plain Go |
 | `input`, `viewpoint`, `viewpoint/camera`, `draw2d`, `svg` | Input (what programs read, and the `Feed` backends write), where a scene is seen from (the `Lens`), the camera controllers that move it, 2D draw lists, SVG pictures | plain Go |
-| `opengl`, `window/desktop` | The desktop backend: GLFW and OpenGL 4.1 | cgo |
+| `backend/opengl`, `window/desktop` | The desktop backend: GLFW and OpenGL 4.1 | cgo |
 | `overlay` (with its icon font in `overlay/lucide`) | The overlay every backend draws its 2D lists with: text, icons, pictures | plain Go |
-| `metal` | The Metal backend on macOS (Objective-C) | cgo, macOS |
-| `gles` | The OpenGL ES renderers, shared by the web page, Android and headsets | plain Go |
+| `backend/metal` | The Metal backend on macOS (Objective-C) | cgo, macOS |
+| `backend/gles` | The OpenGL ES renderers, shared by the web page, Android and headsets | plain Go |
 | `android/java` | The Java an Android program carries as source, for what Android only offers to Java | the Android SDK |
 | `browser`, `android` (with `android/callmain`), `openxr` | The web page, the Android activity, headsets through OpenXR | WebAssembly or the NDK |
 | `platform/nintendo3ds` | The Nintendo 3DS, through citro3d | TinyGo |
-| `software`, `vulkan`, `webgpu` | Backends of the immediate-mode contract, to be built later: every function returns `<backend>.not-implemented` | — |
+| `backend/software`, `backend/vulkan`, `backend/webgpu` | Backends of the immediate-mode contract, to be built later: every function returns `<backend>.not-implemented` | — |
 | `failure` | Error codes shared by every package | — |
 | `viewer`, `cmd/…` | The viewer and the programs | cgo |
 | `docs/` | These pages; `docs/5-reference` is generated | — |
@@ -48,8 +48,8 @@ and reads the whole module from its root:
 
 | Rule | Checked by |
 |---|---|
-| Imports point down the floors; no backend or platform imports another; the scene and what fills it import nothing that draws; `internal/` packages import nothing above them | `rules/architecture_test.go` |
-| Only the OpenGL backend and the programs that pick a backend (the viewer, the commands) import a package under `opengl/` | `rules/opengl_imports_test.go` |
+| Imports point down the floors; every backend sits in `backend/`; no backend or platform imports another; the scene and what fills it import nothing that draws; `internal/` packages import nothing above them | `rules/architecture_test.go` |
+| Only the OpenGL backend and the programs that pick a backend (the viewer, the commands) import a package under `backend/opengl/` | `rules/opengl_imports_test.go` |
 | A test lives in the package whose behaviour it tests, beside its code | `rules/tests_beside_code_test.go` |
 | A function, a test's included, fits in about 40 lines | `rules/function_length_test.go`, `rules/test_function_length_test.go` |
 | A package comment's map of its files names each file, by its whole name, and no other | `rules/file_maps_test.go` |
@@ -73,10 +73,10 @@ go vet ./...
 go test ./...
 ```
 
-Tests that need OpenGL open a hidden window, and skip themselves without a display. To run them
-on a computer with no screen, use Xvfb (`xvfb-run go test ./opengl`), as the CI does. Tests that
-take the screen (a window put on the whole screen and back, the visor run as a person runs it)
-run only when asked, on a desktop or under Xvfb:
+Tests that need OpenGL open a hidden window, and skip themselves without a display. To run them on a
+computer with no screen, use Xvfb (`xvfb-run go test ./backend/opengl`), as the CI does. Tests that
+take the screen (a window put on the whole screen and back, the visor run as a person runs it) run
+only when asked, on a desktop or under Xvfb:
 
 ```sh
 GO_RENDERER_SCREEN_TESTS=1 xvfb-run -a go test ./window/desktop ./cmd/visor
@@ -103,7 +103,7 @@ at what they wrote before committing it:
 
 | Flag | Writes |
 |---|---|
-| `go test ./opengl -run Texture -update` | the reference pictures in `opengl/testdata` |
+| `go test ./backend/opengl -run Texture -update` | the reference pictures in `backend/opengl/testdata` |
 | `go test ./gltf -run TutorialsIsland -update-island` | lesson 6's `docs/3-the-quest/island.glb` |
 | `GO_RENDERER_TUTORIAL_TESTS=1 xvfb-run -a go test ./viewer -run Tutorial -update-tutorial-pictures` | every lesson's picture, drawn from its code |
 
@@ -144,12 +144,12 @@ in the platform's guide.
 
 ```sh
 # a web page: vet what a page can import, then run its tests under Node (the CI does both)
-GOOS=js GOARCH=wasm go vet ./browser ./cmd/web-island ./gles ./input ./draw2d ./graphics \
+GOOS=js GOARCH=wasm go vet ./browser ./cmd/web-island ./backend/gles ./input ./draw2d ./graphics \
   ./viewpoint/... ./gltf ./immediate ./window ./scene/... ./internal/... ./overlay/...
-GOOS=js GOARCH=wasm go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" -count=2 ./browser ./gles \
+GOOS=js GOARCH=wasm go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" -count=2 ./browser ./backend/gles \
   ./input ./draw2d ./window ./graphics ./viewpoint/... ./scene/... ./internal/... ./overlay/... ./svg ./failure
 # 32-bit: the 3DS and old phones have a 32-bit int (the CI runs this too)
-GOARCH=386 go test ./gles ./internal/... ./overlay/... ./gltf ./input ./scene/... ./failure
+GOARCH=386 go test ./backend/gles ./internal/... ./overlay/... ./gltf ./input ./scene/... ./failure
 # Android and headsets: vet with the NDK's compiler for 64-bit ARM (API level 29 here; the CI does too)
 CC=<ndk>/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang \
   GOOS=android GOARCH=arm64 CGO_ENABLED=1 go vet ./android/... ./openxr/...
@@ -182,7 +182,7 @@ direction. In the author's words:
     `loaders` (now `gltf`) and the first `models` package;
   - since October 2026: the shared window loop (now `window/desktop`), the frame planning both scene
     renderers share (`internal/sceneplan`), the sample island (`scene/sample`) and the Metal
-    renderers in `metal/` (flat and 3D: `FlatWindow`, `FlatRenderer`, `SceneWindow`,
+    renderers in `backend/metal/` (flat and 3D: `FlatWindow`, `FlatRenderer`, `SceneWindow`,
     `SceneRenderer`, the Objective-C files and the translated shaders), next to the hand-written
     `metal` stubs, which it left as they were;
   - the first step towards browsers and phones: the OpenGL ES renderers (`gles`), the browser

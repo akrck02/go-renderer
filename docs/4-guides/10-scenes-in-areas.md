@@ -20,7 +20,7 @@ import (
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
-	"github.com/akrck02/go-renderer/opengl"
+	"github.com/akrck02/go-renderer/backend/opengl"
 	"github.com/akrck02/go-renderer/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
@@ -89,8 +89,8 @@ func middleAndSize(world *scene.Scene) (graphics.Vector, float32) {
 }
 ```
 
-The body of `main` is `ExampleSceneRenderer_DrawIn` in `opengl/example_test.go`, with the three
-helpers next to it; `go test ./opengl` checks that it compiles.
+The body of `main` is `ExampleSceneRenderer_DrawIn` in `backend/opengl/example_test.go`, with the
+three helpers next to it; `go test ./backend/opengl` checks that it compiles.
 
 ## What an area is
 

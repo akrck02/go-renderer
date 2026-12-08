@@ -1,7 +1,7 @@
 package opengl
 
 import (
-	"github.com/akrck02/go-renderer/gles"
+	"github.com/akrck02/go-renderer/backend/gles"
 	"github.com/akrck02/go-renderer/overlay"
 )
 

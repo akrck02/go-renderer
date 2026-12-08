@@ -23,10 +23,10 @@ scene, and it shows the result.
 | `graphics` | Vectors, matrices, coordinate spaces and transformations |
 | `window` | A program in a window: what the window is (`Options`), what runs every frame (`Callbacks`: a fixed-step `Update`, `Draw`) and what both share (`Application`); and what the desktop, browser and Android loops share: the fixed-step clock and update step, `Settle` for a capture at rest, `PaintWanted`, which tells whether a frame is painted, and `FollowedAtOnce`, whether the next one comes at once |
 | `immediate` | The hand-written immediate-mode contract: `Renderer`, `Mesh`, `Model` |
-| `opengl`, `metal` | Backends behind the contract (`opengl.Window` and `opengl.Renderer`); OpenGL is the complete one. `metal` also has `FlatWindow` and `FlatRenderer` for a flat interface, and `SceneWindow` and `SceneRenderer` for a scene, through Metal on macOS ([how](7-metal.md)) |
-| `software`, `vulkan`, `webgpu` | Backends behind the contract that will be built later. Until then every function returns its package's `NotImplemented` code (`software.not-implemented`, `vulkan.not-implemented`, `webgpu.not-implemented`), checked with `errors.Is` |
+| `backend/opengl`, `backend/metal` | Backends behind the contract (`opengl.Window` and `opengl.Renderer`); OpenGL is the complete one. `metal` also has `FlatWindow` and `FlatRenderer` for a flat interface, and `SceneWindow` and `SceneRenderer` for a scene, through Metal on macOS ([how](7-metal.md)) |
+| `backend/software`, `backend/vulkan`, `backend/webgpu` | Backends behind the contract that will be built later. Until then every function returns its package's `NotImplemented` code (`software.not-implemented`, `vulkan.not-implemented`, `webgpu.not-implemented`), checked with `errors.Is` |
 | `failure` | Error codes: `failure.Define` declares one, `failure.Wrap` adds details; check them with `errors.Is` |
-| `internal/shading` | What the backends' shaders agree on (a sharp picture's offset, ambient light, the backdrop blur's weights); each backend keeps its own shader sources (OpenGL's 3D scene in `opengl/*_shaders.go`; the overlay's, for OpenGL and OpenGL ES alike, in `gles/shaders.go`) |
+| `internal/shading` | What the backends' shaders agree on (a sharp picture's offset, ambient light, the backdrop blur's weights); each backend keeps its own shader sources (OpenGL's 3D scene in `backend/opengl/*_shaders.go`; the overlay's, for OpenGL and OpenGL ES alike, in `backend/gles/shaders.go`) |
 | `internal/sceneplan` | Decides what a frame of a scene draws, for any backend: the draw commands in order, culling and levels of detail, instance batches, where the shadow and seabed maps look |
 | `internal/handles` | What a backend made on the GPU for a scene's thing (a mesh's buffers, a sky image's texture), kept in its `GPU` field once for each renderer that draws it: two windows each have their own graphics context, and each draws with its own names. gles and opengl use it; Metal keeps one handle per thing, and the 3DS its own records |
 | `overlay/internal/colourfont`, `overlay/internal/colourfont/colourfonttest` | Reads colour emoji fonts whose emoji are PNG pictures (CBDT and CBLC tables), which `x/image` does not: the overlay draws its emoji with it. `colourfonttest` makes small such fonts for tests |
@@ -38,7 +38,7 @@ scene, and it shows the result.
 | `internal/collectortest` | Helps tests wait for the garbage collector: until what they expect is freed, up to a deadline long enough for a loaded machine, after the cleanups earlier tests left have run |
 | `overlay/internal/fontfiles` | Finds and reads the system's font files: the interface fonts `overlay.SystemFonts` hands out (named by the desktop through fontconfig, or found by name), the fallback fonts for the characters a program's fonts lack, mapped rather than copied, and read through a guard so a file another program writes over costs a glyph, not the program |
 | `scene/sample` | A made-up island that uses every feature the renderers draw, for tests and comparisons |
-| `gles` | Renderers written once for OpenGL ES (WebGL2 in browsers, Android): a flat `FlatRenderer` and a simple `SceneRenderer`, over a small interface each platform implements ([in a browser](5-web.md)). The desktop's OpenGL implements it too, and draws its overlay and `opengl.FlatRenderer` through it |
+| `backend/gles` | Renderers written once for OpenGL ES (WebGL2 in browsers, Android): a flat `FlatRenderer` and a simple `SceneRenderer`, over a small interface each platform implements ([in a browser](5-web.md)). The desktop's OpenGL implements it too, and draws its overlay and `opengl.FlatRenderer` through it |
 | `browser` | Built only for WebAssembly: a canvas as the window, its events as input, WebGL2, and the loop over `requestAnimationFrame` |
 | `platform/nintendo3ds` | Draws through the Nintendo 3DS's graphics chip with citro3d, built only for the `nintendo3ds` target (TinyGo); its matrix conversions are plain Go, tested on any computer ([on the 3DS](8-3ds.md)) |
 | `android` | Built only for Android: the program as a NativeActivity's shared library, its window, touches and drawing thread, direct OpenGL ES calls ([on Android](6-android.md)) |
@@ -79,10 +79,10 @@ and the tags that change the overlay's fonts and icons), and writes the diagram 
 ```
 7  cmd/visor
 6  cmd/triangle · cmd/web-emoji · cmd/web-island · openxr · viewer
-5  android · browser · cmd/lamps3ds · cmd/lights3ds · cmd/triangle3ds · opengl
-4  gles · metal · platform/nintendo3ds
-3  gltf · internal/handles · internal/sceneplan · overlay · scene/sample · software · vulkan ·
-   webgpu · window/desktop
+5  android · backend/opengl · browser · cmd/lamps3ds · cmd/lights3ds · cmd/triangle3ds
+4  backend/gles · backend/metal · platform/nintendo3ds
+3  backend/software · backend/vulkan · backend/webgpu · gltf · internal/handles · internal/sceneplan ·
+   overlay · scene/sample · window/desktop
 2  android/internal/keyreading · scene · svg · viewpoint/camera · window
 1  android/internal/orientation · android/internal/pointerreading · draw2d · immediate ·
    internal/deadkeys · overlay/internal/colourfont · overlay/internal/fontfiles · viewpoint
@@ -99,10 +99,11 @@ When a change makes a package climb, it has started to lean on something above i
 worth a second look. `rules/architecture_test.go` checks that this diagram still holds.
 It also checks the rules that matter most:
 
-- No backend or platform imports another, nor a package inside another. `opengl`, `metal`,
-  `software`, `vulkan`, `webgpu`, `android`, `browser` and `platform/nintendo3ds` share what they have in
-  common through the packages below them (`gles`, `internal/sceneplan`, `overlay`), never through
-  each other.
+- Every backend sits in `backend/`, none at the root.
+- No backend or platform imports another, nor a package inside another. The backends in
+  `backend/` other than `gles`, and `android`, `browser` and `platform/nintendo3ds`, share what they have
+  in common through the packages below them (`backend/gles`, `internal/sceneplan`, `overlay`),
+  never through each other.
 - The scene and what a program fills it with (`graphics`, `scene`, `gltf`, `svg`, `draw2d`,
   `input`, `viewpoint` and its `camera`, `failure`) import no backend, platform or window: they
   work in a test, on any device.

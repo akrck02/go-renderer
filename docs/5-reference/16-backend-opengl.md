@@ -1,7 +1,7 @@
-# opengl
+# backend/opengl
 
 ```go
-import "github.com/akrck02/go-renderer/opengl"
+import "github.com/akrck02/go-renderer/backend/opengl"
 ```
 
 Package opengl draws with OpenGL 4.1 on the desktop. Window runs a

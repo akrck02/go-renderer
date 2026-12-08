@@ -10,8 +10,8 @@ import (
 	"testing"
 )
 
-// drawingBackends are the module's packages that draw a scene: the viewer's own two and those it
-// may add.
+// drawingBackends are the packages in the module's backend/ folder that draw a scene: the viewer's
+// own two and those it may add.
 var drawingBackends = []string{"opengl", "metal", "gles", "software", "vulkan", "webgpu"}
 
 // wiringFiles are the only files allowed to import each backend: its wiring, which makes its
@@ -50,7 +50,7 @@ func TestOnlyABackendsWiringFileImportsIt(test *testing.T) {
 
 // backendOf is the backend an import path is, or is inside, and false for any other package.
 func backendOf(path string) (string, bool) {
-	inside, isOurs := strings.CutPrefix(path, "github.com/akrck02/go-renderer/")
+	inside, isOurs := strings.CutPrefix(path, "github.com/akrck02/go-renderer/backend/")
 	if !isOurs {
 		return "", false
 	}

@@ -15,7 +15,7 @@ static void delete_framebuffer(GLuint name) { glDeleteFramebuffers(1, &name); }
 */
 import "C"
 
-import "github.com/akrck02/go-renderer/gles"
+import "github.com/akrck02/go-renderer/backend/gles"
 
 // CreateTexture implements gles.Functions.
 func (GL) CreateTexture() gles.Texture { return gles.Texture(C.one_texture()) }

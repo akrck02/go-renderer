@@ -5,7 +5,7 @@ package viewer
 import (
 	"errors"
 
-	"github.com/akrck02/go-renderer/metal"
+	"github.com/akrck02/go-renderer/backend/metal"
 	"github.com/akrck02/go-renderer/window"
 )
 

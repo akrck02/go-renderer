@@ -46,11 +46,11 @@ Programs rarely use these directly: `viewer` and go-ui's `window` choose and dri
 
 | Package | What it is |
 |---|---|
-| [`opengl`](16-opengl.md) | The OpenGL 4.1 backend: the window, the scene renderer, the flat renderer |
+| [`backend/opengl`](16-backend-opengl.md) | The OpenGL 4.1 backend: the window, the scene renderer, the flat renderer |
 | [`overlay`](15-overlay.md) | Lays the overlay out as quads of one atlas: fonts, icons, the text measurer |
 | [`overlay/lucide`](26-overlay-lucide.md) | The Lucide icon font and the table from icon names to its characters |
-| [`metal`](14-metal.md) | Metal on macOS: flat and scene windows and renderers |
-| [`gles`](13-gles.md) | Renderers written once for OpenGL ES: WebGL2 in browsers, Android |
+| [`backend/metal`](14-backend-metal.md) | Metal on macOS: flat and scene windows and renderers |
+| [`backend/gles`](13-backend-gles.md) | Renderers written once for OpenGL ES: WebGL2 in browsers, Android |
 | [`browser`](11-browser.md) | A canvas as the window, built with `GOOS=js GOARCH=wasm` |
 | [`android`](10-android.md) | The program as a NativeActivity: window, touches, keyboard, screen reader, built with `GOOS=android` |
 | [`android/java`](27-android-java.md) | The Java an Android program carries (the screen reader's, the emoji's, the file chooser's), for the packaging tool |
@@ -58,7 +58,7 @@ Programs rarely use these directly: `viewer` and go-ui's `window` choose and dri
 | [`openxr`](25-openxr.md) | A scene in a headset through OpenXR: the session, its frames, panels and controllers, built with `GOOS=android` |
 | [`platform/nintendo3ds`](24-platform-nintendo3ds.md) | The Nintendo 3DS's graphics chip: its screens, a flat and a scene renderer, built with the `nintendo3ds` tag |
 | [`window/desktop`](17-window-desktop.md) | The desktop's GLFW window and loop, which OpenGL and Metal share |
-| [`software`](19-software.md), [`vulkan`](20-vulkan.md), [`webgpu`](21-webgpu.md) | Backends of the immediate-mode contract, to be built later: every function returns `<backend>.not-implemented` |
+| [`backend/software`](19-backend-software.md), [`backend/vulkan`](20-backend-vulkan.md), [`backend/webgpu`](21-backend-webgpu.md) | Backends of the immediate-mode contract, to be built later: every function returns `<backend>.not-implemented` |
 
 The backends also share two packages of the module's own, which programs cannot import:
 `internal/sceneplan` (what a frame of a scene draws, worked out once for every backend) and

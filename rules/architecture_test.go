@@ -29,16 +29,26 @@ var builds = []struct {
 	{[]string{"GOOS=linux"}, "smallfonts"},        // the small built-in fonts
 }
 
+// backendFolder holds the backends: what draws through one graphics interface, on any device that
+// has it.
+const backendFolder = "backend"
+
+// backends are the backends a program picks from. sharedBackend, OpenGL ES, is the one the
+// platforms draw through, so it is no peer of theirs.
+var backends = []string{"backend/opengl", "backend/metal", "backend/software", "backend/vulkan", "backend/webgpu"}
+
+const sharedBackend = "backend/gles"
+
 // The backends and platforms: what draws, on which device. None of them imports another, nor a
 // package inside another.
-var backendsAndPlatforms = []string{"opengl", "metal", "software", "vulkan", "webgpu", "android", "browser", "platform/nintendo3ds"}
+var backendsAndPlatforms = append(slices.Clone(backends), "android", "browser", "platform/nintendo3ds")
 
 // The scene and what a program fills it with: they work in a test, on any device, so they import
 // nothing that opens a window or draws.
 var deviceFree = []string{"graphics", "scene", "gltf", "svg", "draw2d", "input", "viewpoint/camera", "viewpoint", "failure"}
 
 // What opens a window or draws, which deviceFree packages never import.
-var drawing = append(slices.Clone(backendsAndPlatforms), "gles", "openxr", "window", "window/desktop", "viewer")
+var drawing = append(slices.Clone(backendsAndPlatforms), sharedBackend, "openxr", "window", "window/desktop", "viewer")
 
 // modulePackage is one package of the module, as every build sees it: the module's packages it
 // imports, and those it depends on directly or not. A build a package is not made for (the desktop's
@@ -118,6 +128,28 @@ func nameInModule(path string) string {
 		return "."
 	}
 	return strings.TrimPrefix(path, module+"/")
+}
+
+// A newcomer looking for what draws opens one folder: every backend sits in backend/, and none at
+// the root among the scene's packages, where a backend's name says nothing of what it is.
+func TestEveryBackendSitsInTheBackendFolder(test *testing.T) {
+	all := append(slices.Clone(backends), sharedBackend)
+	for _, backend := range all {
+		atTheRoot := strings.TrimPrefix(backend, backendFolder+"/")
+		if _, err := os.Stat(atTheRoot); err == nil {
+			test.Errorf("%s sits at the root: move it into %s/", atTheRoot, backendFolder)
+		}
+	}
+	for name := range modulePackages(test) {
+		if isInside(name, backendFolder) && !slices.ContainsFunc(all, func(backend string) bool { return isInside(name, backend) }) {
+			test.Errorf("%s is in %s/ but not in backends, so the floors' rules skip it", name, backendFolder)
+		}
+	}
+	for _, backend := range all {
+		if modulePackages(test)[backend] == nil {
+			test.Errorf("%s is in backends but holds no package", backend)
+		}
+	}
 }
 
 func TestNoBackendOrPlatformImportsAnother(test *testing.T) {

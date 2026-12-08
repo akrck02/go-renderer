@@ -1,7 +1,7 @@
-# gles
+# backend/gles
 
 ```go
-import "github.com/akrck02/go-renderer/gles"
+import "github.com/akrck02/go-renderer/backend/gles"
 ```
 
 Package gles draws go-renderer's flat interfaces and a simple 3D scene through

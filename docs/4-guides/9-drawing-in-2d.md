@@ -20,7 +20,7 @@ import (
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/input"
-	"github.com/akrck02/go-renderer/opengl"
+	"github.com/akrck02/go-renderer/backend/opengl"
 	"github.com/akrck02/go-renderer/overlay"
 	"github.com/akrck02/go-renderer/window"
 )
@@ -67,8 +67,8 @@ func main() {
 }
 ```
 
-`go run .` opens the window above. Its body is `ExampleFlatRenderer` in `opengl/example_test.go`,
-so `go test ./opengl` checks that it still compiles.
+`go run .` opens the window above. Its body is `ExampleFlatRenderer` in
+`backend/opengl/example_test.go`, so `go test ./backend/opengl` checks that it still compiles.
 
 A few things to notice:
 

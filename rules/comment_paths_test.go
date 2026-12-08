@@ -15,7 +15,7 @@ import (
 var commentPath = regexp.MustCompile(`[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+\.(?:go|md|py|java|c|h)\b`)
 
 // handWritten are the author's own packages, which these hunts leave alone.
-var handWritten = map[string]bool{"metal": true, "software": true, "vulkan": true, "webgpu": true, "immediate": true}
+var handWritten = map[string]bool{"backend/metal": true, "backend/software": true, "backend/vulkan": true, "backend/webgpu": true, "immediate": true}
 
 // A comment that names a file sends the reader there to learn the rest. The repository is public
 // so that anyone can follow it, so a file a comment names is one the repository holds: from the
@@ -28,7 +28,7 @@ func TestEveryFileACommentNamesIsInTheRepository(test *testing.T) {
 		if err != nil {
 			return err
 		}
-		if entry.IsDir() && path != "." && (strings.HasPrefix(entry.Name(), ".") || entry.Name() == "testdata" || handWritten[path]) {
+		if entry.IsDir() && path != "." && (strings.HasPrefix(entry.Name(), ".") || entry.Name() == "testdata" || handWritten[filepath.ToSlash(path)]) {
 			return filepath.SkipDir
 		}
 		if entry.IsDir() || !strings.HasSuffix(path, ".go") {

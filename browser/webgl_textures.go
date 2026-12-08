@@ -5,7 +5,7 @@ package browser
 import (
 	"syscall/js"
 
-	"github.com/akrck02/go-renderer/gles"
+	"github.com/akrck02/go-renderer/backend/gles"
 )
 
 // CreateTexture implements gles.Functions.

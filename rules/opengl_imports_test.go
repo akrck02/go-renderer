@@ -12,7 +12,7 @@ var backendPickers = []string{".", "viewer", "cmd/"}
 // The overlay (text, icons, pictures and 2D lights as quads) knows no OpenGL: gles, Metal and the
 // 3DS draw it too. A backend reaching into another backend's folder says the overlay, or whatever
 // it takes, is OpenGL's, and ties every backend to the desktop one's path: only the OpenGL backend
-// itself and the programs that pick a backend import packages under opengl/.
+// itself and the programs that pick a backend import packages under backend/opengl/.
 func TestNoOtherBackendImportsAPackageUnderOpenGL(test *testing.T) {
 	for name, found := range modulePackages(test) {
 		if isUnderOpenGL(name) || picksABackend(name) {
@@ -29,7 +29,7 @@ func TestNoOtherBackendImportsAPackageUnderOpenGL(test *testing.T) {
 // isUnderOpenGL tells whether a package, by its path in the module, is the OpenGL backend or one
 // of its packages.
 func isUnderOpenGL(name string) bool {
-	return name == "opengl" || strings.HasPrefix(name, "opengl/")
+	return isInside(name, "backend/opengl")
 }
 
 // picksABackend tells whether a package, by its path in the module, is one of backendPickers, or

@@ -6,7 +6,7 @@ import (
 
 	"github.com/go-gl/gl/v4.1-core/gl"
 
-	"github.com/akrck02/go-renderer/gles"
+	"github.com/akrck02/go-renderer/backend/gles"
 )
 
 // desktopFunctions is gles.Functions over the desktop's OpenGL 4.1 core profile, so the overlay

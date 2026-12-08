@@ -8,8 +8,8 @@ import (
 	"syscall/js"
 	"testing"
 
+	"github.com/akrck02/go-renderer/backend/gles"
 	"github.com/akrck02/go-renderer/draw2d"
-	"github.com/akrck02/go-renderer/gles"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/overlay"

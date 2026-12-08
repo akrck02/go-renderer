@@ -152,7 +152,7 @@ func TestASingleSidedCardSeenFromBehindIsNotDrawn(test *testing.T) {
 }
 
 // lessonOne is the tutorial's first lesson, which teaches which way a triangle faces.
-const lessonOne = "../docs/3-the-quest/1-meshes-and-nodes.md"
+const lessonOne = "../../docs/3-the-quest/1-meshes-and-nodes.md"
 
 // litFloorWound is a grey lit floor under the camera of nightGround, its triangles listed in the
 // given order (counter-clockwise from above faces up), with the normals that order gives.

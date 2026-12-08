@@ -84,7 +84,7 @@ func TestTheBrowserJobTestsEveryPackageAWebPageImports(test *testing.T) {
 // phone's keys, pointers and crash reports: both pass with GOARCH=386, and no job would see them
 // stop. The 32-bit job tests the plain-Go parts of the platforms it is there for.
 func TestTheThirtyTwoBitJobTestsThePlatformsItIsFor(test *testing.T) {
-	listed := listedPackages(test, "./gles ./internal/...")
+	listed := listedPackages(test, "./backend/gles ./internal/...")
 	for _, folder := range testedPackagesOf(test, []string{"GOARCH=386", "CGO_ENABLED=0"}, "./platform/nintendo3ds/...", "./android/internal/...") {
 		if strings.HasPrefix(folder, "./platform/") || strings.HasPrefix(folder, "./android/") {
 			if !coveredBy(folder, listed) {

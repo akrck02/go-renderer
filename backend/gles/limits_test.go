@@ -11,7 +11,7 @@ import (
 )
 
 // moduleRoot is the folder of go.mod, seen from this package's folder.
-const moduleRoot = ".."
+const moduleRoot = "../.."
 
 // usesOfUnlimited tells whether the module's code, tests left out, declares gles.Unlimited, and
 // counts the places that read it: as gles.Unlimited from another package, or as Unlimited in this
@@ -33,7 +33,7 @@ func usesOfUnlimited(test *testing.T) (declared bool, uses int) {
 		if err != nil {
 			return nil // a file this machine cannot parse reads nothing we count
 		}
-		fileDeclares, fileUses := unlimitedIn(parsed, filepath.Dir(path) == filepath.Join(moduleRoot, "gles"))
+		fileDeclares, fileUses := unlimitedIn(parsed, filepath.Dir(path) == filepath.Join(moduleRoot, "backend", "gles"))
 		declared, uses = declared || fileDeclares, uses+fileUses
 		return nil
 	})

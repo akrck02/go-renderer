@@ -12,7 +12,7 @@ import (
 var pointPlusDirection = regexp.MustCompile(`Target\s*[:=]\s*[\w.]+\.Add\(|LookAt\([^,]+,\s*[\w.]+\.Add\(`)
 
 // authorsPackages are the backends the author writes by hand, which this guard leaves to him.
-var authorsPackages = []string{"immediate/", "software/", "vulkan/", "metal/", "webgpu/"}
+var authorsPackages = []string{"immediate/", "backend/software/", "backend/vulkan/", "backend/metal/", "backend/webgpu/"}
 
 // A view aimed through a point one unit ahead of another turns as float32 rounds that point: 50 km
 // from the origin, by thousandths of a radian, more than a lens's margin and more than a walker's

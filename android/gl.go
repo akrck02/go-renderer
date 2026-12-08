@@ -23,7 +23,7 @@ import "C"
 import (
 	"unsafe"
 
-	"github.com/akrck02/go-renderer/gles"
+	"github.com/akrck02/go-renderer/backend/gles"
 )
 
 // GL is OpenGL ES 2, called directly on the drawing thread, for go-renderer's gles renderers.

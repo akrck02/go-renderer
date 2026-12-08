@@ -3,8 +3,8 @@ package viewer
 import (
 	"errors"
 
+	"github.com/akrck02/go-renderer/backend/metal"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
-	"github.com/akrck02/go-renderer/metal"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/viewpoint"
 	"github.com/akrck02/go-renderer/window"
