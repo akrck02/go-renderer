@@ -39,11 +39,11 @@ var (
 Codes of the errors the 3DS screens and renderers return.
 
 ```go
-var LightsUnlit = failure.Define("nintendo3ds.lights-unlit",
+var FlatUnpainted = failure.Define("nintendo3ds.flat-unpainted",
 ```
 
 ```go
-var ListsUnpainted = failure.Define("nintendo3ds.lists-unpainted",
+var LightsUnlit = failure.Define("nintendo3ds.lights-unlit",
 ```
 
 ```go

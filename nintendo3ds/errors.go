@@ -25,11 +25,12 @@ var TextureLosesTransparency = failure.Define("nintendo3ds.texture-loses-transpa
 var LightsUnlit = failure.Define("nintendo3ds.lights-unlit",
 	"there is no room for the 2D lights' textures, so lists are drawn unlit")
 
-// ListsUnpainted is no room in the GPU's memory for a 2D list's corners, the atlas's texture or
-// the rectangles' indices, reported once for each flat renderer through the painter's Report: the
-// lists that do not fit are not painted, and each frame tries again, as memory may have been freed.
-var ListsUnpainted = failure.Define("nintendo3ds.lists-unpainted",
-	"there is no room in the GPU's memory for a 2D list, so it is not painted")
+// FlatUnpainted is no room in the GPU's memory for what a flat renderer paints: a list's corners,
+// the atlas's texture, the rectangles' indices (the list is not painted) or the pictures' texture
+// (the list is painted without its pictures). It is reported once for each flat renderer, through
+// the painter's Report, and each frame tries again, as memory may have been freed.
+var FlatUnpainted = failure.Define("nintendo3ds.flat-unpainted",
+	"there is no room in the GPU's memory for 2D drawing, so a list or its pictures is not painted")
 
 // reporter tells a program of a problem a frame works around: the overlay's painter
 // (overlay.Painter.Report), through its Warn or, without one, a warning line on the console.

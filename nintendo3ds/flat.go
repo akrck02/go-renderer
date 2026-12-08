@@ -137,7 +137,7 @@ type FlatRenderer struct {
 	listsFrame uint32 // the frame nextList counts in
 	nextList   int
 
-	unpainted toldOnce // ListsUnpainted, told the first time a list does not fit
+	unpainted toldOnce // FlatUnpainted, told the first time a list or its pictures do not fit
 }
 
 // paintedList is a list's corners in linear memory, and what they were made for.
@@ -261,7 +261,7 @@ func indicesFrom(first int) unsafe.Pointer { return unsafe.Pointer(C.indicesFrom
 // paintList lays the list out as rectangles and writes their corners into the painted list's
 // own linear memory, which the GPU has finished reading: a frame begins once it is done with the
 // one before. False when there is nothing to paint, or no room in the GPU's memory for it, which
-// is told once (ListsUnpainted).
+// is told once (FlatUnpainted).
 func (renderer *FlatRenderer) paintList(painted *paintedList, width, height int) bool {
 	painted.vertices.data, painted.runs, painted.quadCount = nil, painted.runs[:0], 0
 	quads := renderer.painter.Paint(&renderer.layer, nil, overlay.Frame{Width: width, Height: height, Scale: 1})
@@ -289,10 +289,10 @@ func (renderer *FlatRenderer) paintList(painted *paintedList, width, height int)
 	return true
 }
 
-// noRoom tells the program, the first time, that a list did not fit the GPU's memory; it is
-// false, for paintList to give back.
+// noRoom tells the program, the first time, that a list or its pictures did not fit the GPU's
+// memory; it is false, for paintList to give back.
 func (renderer *FlatRenderer) noRoom() bool {
-	renderer.unpainted.tell(renderer.painter, ListsUnpainted)
+	renderer.unpainted.tell(renderer.painter, FlatUnpainted)
 	return false
 }
 

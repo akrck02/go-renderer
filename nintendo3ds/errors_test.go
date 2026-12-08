@@ -18,7 +18,7 @@ func TestEachCodeHasItsOwnName(test *testing.T) {
 		OutOfLinearMemory:        "nintendo3ds.out-of-linear-memory",
 		TextureLosesTransparency: "nintendo3ds.texture-loses-transparency",
 		LightsUnlit:              "nintendo3ds.lights-unlit",
-		ListsUnpainted:           "nintendo3ds.lists-unpainted",
+		FlatUnpainted:            "nintendo3ds.flat-unpainted",
 	}
 	for code, want := range codes {
 		if code.Name() != want {
@@ -37,10 +37,10 @@ func TestAListWithNoRoomIsToldOnceThroughThePainter(test *testing.T) {
 	painter.Warn = func(message string) { warnings = append(warnings, message) }
 	var unpainted toldOnce
 	for range 3 {
-		unpainted.tell(painter, ListsUnpainted)
+		unpainted.tell(painter, FlatUnpainted)
 	}
-	if len(warnings) != 1 || !strings.HasPrefix(warnings[0], "nintendo3ds.lists-unpainted") {
-		test.Errorf("a list with no room was told as %q, want nintendo3ds.lists-unpainted once", warnings)
+	if len(warnings) != 1 || !strings.HasPrefix(warnings[0], "nintendo3ds.flat-unpainted") {
+		test.Errorf("a list with no room was told as %q, want nintendo3ds.flat-unpainted once", warnings)
 	}
 }
 
@@ -50,7 +50,6 @@ func TestAListWithNoRoomIsToldOnceThroughThePainter(test *testing.T) {
 // interface's images go missing with nothing said. The texture is made in flat_textures.go, which
 // only builds for the 3DS, so the test reads its code: where the texture is found missing, it tells.
 func TestAPicturesTextureWithNoRoomIsTold(test *testing.T) {
-	test.Skip("hunter: uploadPictures returns in silence when the pictures' texture cannot be made, and the list is painted without its images (round 254)")
 	if !missingPicturesAreTold(test, "flat_textures.go") {
 		test.Error("uploadPictures leaves a pictures' texture that cannot be made untold")
 	}

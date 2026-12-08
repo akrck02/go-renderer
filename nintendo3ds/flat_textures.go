@@ -52,7 +52,8 @@ import "unsafe"
 
 // uploadPictures sends the pictures' colours to the GPU when pictures were added or changed,
 // tiled. The painter keeps the pictures within the chip's largest texture (newFlatPainter), and
-// tells the program itself (overlay.atlas-full) of a picture that finds no room.
+// tells the program itself (overlay.atlas-full) of a picture that finds no room there; a texture
+// the GPU's memory has no room for is told once (FlatUnpainted), and tried for again next frame.
 func (renderer *FlatRenderer) uploadPictures() {
 	pictures := renderer.painter.Pictures()
 	size := pictures.Size()
@@ -70,6 +71,7 @@ func (renderer *FlatRenderer) uploadPictures() {
 		renderer.pictures = C.newPicturesTexture(C.int(size))
 		renderer.picturesSize = size
 		if renderer.pictures == nil {
+			renderer.unpainted.tell(renderer.painter, FlatUnpainted)
 			return
 		}
 	}
