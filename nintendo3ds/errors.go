@@ -1,6 +1,9 @@
 package nintendo3ds
 
-import "github.com/akrck02/go-renderer/failure"
+import (
+	"github.com/akrck02/go-renderer/failure"
+	"github.com/akrck02/go-renderer/opengl/overlay"
+)
 
 // Codes of the errors the 3DS screens and renderers return.
 var (
@@ -33,12 +36,6 @@ var LightsUnlit = failure.Define("nintendo3ds.lights-unlit",
 var FlatUnpainted = failure.Define("nintendo3ds.flat-unpainted",
 	"there is no room in the GPU's memory for 2D drawing, so a list or its pictures is not painted")
 
-// reporter tells a program of a problem a frame works around: the overlay's painter
-// (overlay.Painter.Report), through its Warn or, without one, a warning line on the console.
-type reporter interface {
-	Report(message string)
-}
-
 // toldOnce tells a program of a failure the first time it happens and keeps quiet after it: a
 // failure that comes back at every frame (a GPU's memory still full) would otherwise write a
 // line at every frame.
@@ -46,11 +43,12 @@ type toldOnce struct {
 	told bool
 }
 
-// tell reports the error's message through to, unless it was told already.
-func (once *toldOnce) tell(to reporter, err error) {
+// tell reports the error's message through the painter (overlay.Painter.Report: its Warn or,
+// without one, a warning line on the console), unless it was told already.
+func (once *toldOnce) tell(painter *overlay.Painter, err error) {
 	if once.told {
 		return
 	}
 	once.told = true
-	to.Report(err.Error())
+	painter.Report(err.Error())
 }
