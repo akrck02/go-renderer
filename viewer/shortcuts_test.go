@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
+	"github.com/akrck02/go-renderer/viewpoint/camera"
 	"github.com/akrck02/go-renderer/window"
 )
 

@@ -18,7 +18,7 @@ import (
 
 // documentedPackages are the folders of the packages the docs name, by the name they use.
 var documentedPackages = map[string]string{
-	"scene": "scene", "viewer": "viewer", "input": "input", "camera": "camera", "draw2d": "draw2d",
+	"scene": "scene", "viewer": "viewer", "input": "input", "camera": "viewpoint/camera", "draw2d": "draw2d",
 	"svg": "svg", "gltf": "gltf", "graphics": "graphics", "window": "window",
 	"immediate": "immediate", "sample": "scene/sample", "opengl": "opengl", "overlay": "overlay",
 	"gles": "gles", "browser": "browser", "android": "android", "desktop": "window/desktop",

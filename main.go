@@ -12,12 +12,12 @@ import (
 	"os"
 	"runtime"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/immediate"
 	"github.com/akrck02/go-renderer/metal"
 	"github.com/akrck02/go-renderer/opengl"
 	"github.com/akrck02/go-renderer/software"
+	"github.com/akrck02/go-renderer/viewpoint"
 	"github.com/akrck02/go-renderer/vulkan"
 	"github.com/akrck02/go-renderer/webgpu"
 	"github.com/akrck02/go-renderer/window"
@@ -42,7 +42,7 @@ func main() {
 		},
 		Callbacks: window.Callbacks{Draw: draw},
 		Renderer:  renderer,
-		Camera: camera.Lens{
+		Camera: viewpoint.Lens{
 			Position: graphics.Vector{0, 0, 2, 1}, // far enough back to see the triangle at the top
 			Up:       graphics.Vector{0, 1, 0, 0},
 		},

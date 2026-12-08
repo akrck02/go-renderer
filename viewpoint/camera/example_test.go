@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/viewpoint"
+	"github.com/akrck02/go-renderer/viewpoint/camera"
 )
 
 // rounded keeps two decimals and turns -0 into 0, so the examples print what a reader expects.

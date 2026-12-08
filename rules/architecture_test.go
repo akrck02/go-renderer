@@ -35,7 +35,7 @@ var backendsAndPlatforms = []string{"opengl", "metal", "software", "vulkan", "we
 
 // The scene and what a program fills it with: they work in a test, on any device, so they import
 // nothing that opens a window or draws.
-var deviceFree = []string{"graphics", "scene", "gltf", "svg", "draw2d", "input", "camera", "viewpoint", "failure"}
+var deviceFree = []string{"graphics", "scene", "gltf", "svg", "draw2d", "input", "viewpoint/camera", "viewpoint", "failure"}
 
 // What opens a window or draws, which deviceFree packages never import.
 var drawing = append(slices.Clone(backendsAndPlatforms), "gles", "openxr", "window", "window/desktop", "viewer")

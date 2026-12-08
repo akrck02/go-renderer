@@ -56,7 +56,7 @@ scene, and it shows the result.
 | `draw2d` | A list of flat shapes (rounded rectangles, shadows, text, icons, pictures, clips, layers) to paint over the view, filled by a program or an interface library |
 | `input` | A backend-independent snapshot of what a person does: held keys and buttons, presses and releases, double clicks, typed characters, touches and pinches, game pads and what their buttons are printed with, the system's back, and what an interface claimed. Backends write it through `Feed`; what a program asks of its window (clipboard, pointer shape and lock, whole screen) is `Requests` |
 | `viewpoint` | Where a scene is seen from, as maths alone: the `Lens` (an eye, where it looks, how the view is projected), the ray through a point of the window (`RayThrough`) and where it meets a plane or the ground, and for a headset the room's place in the scene (`Rig`) and one lens that holds every eye's view (`CoveringLens`, [headsets](14-headsets.md)). It reads no input, so what plans or draws a frame from a `Lens` needs none |
-| `camera` | The controllers that move a viewpoint from input: orbit, walk and map, and a headset's rig walked with a pad's sticks (`RigWalk`). Each reports the way it faces as a heading and can be turned to one (`Heading`, `Face`), so a switch between controllers keeps the view's direction. The old names of `viewpoint`'s types stay here as deprecated aliases |
+| `viewpoint/camera` | The controllers that move a viewpoint from input: orbit, walk and map, and a headset's rig walked with a pad's sticks (`RigWalk`). Each reports the way it faces as a heading and can be turned to one (`Heading`, `Face`), so a switch between controllers keeps the view's direction |
 | `viewer` | The interactive explorer behind `cmd/visor` |
 | `cmd/visor` | The viewer as a program |
 | `cmd/web-island`, `cmd/web-emoji` | Programs for a web browser, through WebGL2: the sample island to turn around, and labels with emoji drawn in colour |
@@ -82,7 +82,7 @@ and the tags that change the overlay's fonts and icons), and writes the diagram 
 4  gles · metal · nintendo3ds
 3  gltf · internal/handles · internal/sceneplan · overlay · scene/sample · software · vulkan ·
    webgpu · window/desktop
-2  android/internal/keyreading · camera · scene · svg · window
+2  android/internal/keyreading · scene · svg · viewpoint/camera · window
 1  android/internal/orientation · android/internal/pointerreading · draw2d · immediate ·
    internal/deadkeys · overlay/internal/colourfont · overlay/internal/fontfiles · viewpoint
 0  android/callmain · android/internal/crashreport · android/internal/emojipicture ·
@@ -103,8 +103,8 @@ It also checks the rules that matter most:
   common through the packages below them (`gles`, `internal/sceneplan`, `overlay`), never through
   each other.
 - The scene and what a program fills it with (`graphics`, `scene`, `gltf`, `svg`, `draw2d`,
-  `input`, `camera`, `viewpoint`, `failure`) import no backend, platform or window: they work in a
-  test, on any device.
+  `input`, `viewpoint` and its `camera`, `failure`) import no backend, platform or window: they
+  work in a test, on any device.
 - What sits in an `internal/` folder (the module's, or a package's own, as
   `android/internal/keyreading`) serves the packages above it and imports none of them: only the
   packages of the rule before and other `internal/` ones.

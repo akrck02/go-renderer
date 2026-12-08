@@ -16,12 +16,12 @@ import (
 
 	"github.com/go-gl/glfw/v3.4/glfw"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/overlay"
 	"github.com/akrck02/go-renderer/scene"
+	camera "github.com/akrck02/go-renderer/viewpoint" // the parameters named camera keep their type
 )
 
 // SceneRenderer draws a scene.Scene through Metal: the same frame as the OpenGL scene renderer

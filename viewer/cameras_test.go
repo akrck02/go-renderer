@@ -4,12 +4,12 @@ import (
 	"math"
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
 	"github.com/akrck02/go-renderer/viewpoint"
+	"github.com/akrck02/go-renderer/viewpoint/camera"
 )
 
 // The orbit's target, walking from it, the map from it and back: the walker starts where the orbit

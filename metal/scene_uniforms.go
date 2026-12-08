@@ -1,10 +1,10 @@
 package metal
 
 import (
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/scene"
+	camera "github.com/akrck02/go-renderer/viewpoint" // the parameters named camera keep their type
 )
 
 // The uniform blocks of the scene shaders (scene_shaders.go), byte for byte: every field is four

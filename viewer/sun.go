@@ -3,10 +3,10 @@ package viewer
 import (
 	"math"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint/camera"
 )
 
 // The sun's limits and speed, in radians.

@@ -1,7 +1,7 @@
-# camera
+# viewpoint/camera
 
 ```go
-import "github.com/akrck02/go-renderer/camera"
+import "github.com/akrck02/go-renderer/viewpoint/camera"
 ```
 
 Package camera is the controllers that move where a scene is seen from:
@@ -18,7 +18,6 @@ each one faces, in the one rule the sun and the map use too.
 
 | Function | |
 |---|---|
-| `func Aspect(width, height int) float64` | Aspect is viewpoint.Aspect. |
 | `func DirectionHeading(x, z float64) float64` | DirectionHeading is the heading that faces a direction along the ground; the direction need not be of unit length. |
 | `func HeadingDirection(heading float64) (x, z float64)` | HeadingDirection is the direction along the ground, x and z of unit length, a heading faces. |
 | `func LensHeading(lens viewpoint.Lens) float64` | LensHeading is the way a lens looks along the ground, whichever controller placed it: from its position towards its target, its height left out. |
@@ -34,16 +33,6 @@ const (
 
 Defaults of a RigWalk, used where its fields are zero.
 
-```go
-const (
-	DefaultFieldOfViewRadians = viewpoint.DefaultFieldOfViewRadians
-	DefaultNear               = viewpoint.DefaultNear
-	DefaultFar                = viewpoint.DefaultFar
-)
-```
-
-Default projection values, used where a Lens's fields are zero.
-
 ### GroundFunc
 
 GroundFunc returns the ground height at (x, z) in world units, and false when there is no ground there.
@@ -51,18 +40,6 @@ GroundFunc returns the ground height at (x, z) in world units, and false when th
 ```go
 type GroundFunc func(x, z float32) (float32, bool)
 ```
-
-### Lens
-
-Lens is viewpoint.Lens. Deprecated: use viewpoint.Lens.
-
-```go
-type Lens = viewpoint.Lens
-```
-
-| Function or method | |
-|---|---|
-| `func CoveringLens(rig Rig, eyes []graphics.Pose, fields []graphics.FieldOfView, near, far float32) (lens Lens, aspect float32)` | CoveringLens is viewpoint.CoveringLens. |
 
 ### Map
 
@@ -119,26 +96,6 @@ type Orbit struct {
 | `func (orbit *Orbit) Gesture(gesture input.Gesture, windowWidth, windowHeight int)` | Gesture applies what two fingers did (input.TwoFingers), as a map does: the ground that was between the fingers stays between them while they spread (closer), turn (the view turns with them) and move together. |
 | `func (orbit *Orbit) Heading() float64` | Heading is the way the orbit's camera faces along the ground. |
 | `func (orbit *Orbit) Update(state *input.State, seconds float64, camera *viewpoint.Lens)` | Update applies this frame's input and places the camera. |
-
-### Ray
-
-Ray is viewpoint.Ray. Deprecated: use viewpoint.Ray.
-
-```go
-type Ray = viewpoint.Ray
-```
-
-| Function or method | |
-|---|---|
-| `func RayThrough(view Lens, width, height int, x, y float64) (Ray, bool)` | RayThrough is viewpoint.RayThrough. |
-
-### Rig
-
-Rig is viewpoint.Rig. Deprecated: use viewpoint.Rig.
-
-```go
-type Rig = viewpoint.Rig
-```
 
 ### RigWalk
 

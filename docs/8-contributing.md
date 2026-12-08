@@ -22,7 +22,7 @@ Each folder is one idea, and dependencies point one way: the scene knows nothing
 | `android/internal/crashreport`, `android/internal/emojipicture`, `android/internal/orientation`, `android/internal/videoframe` | What the `android` package gets from the system, read in plain Go: the last crash's report, an emoji picture from Java, the rotation sensor's reading as the screen's orientation, a film's decoded frame as RGBA | plain Go |
 | `internal/handles`, `internal/fitting` | What each renderer made on the GPU for a scene's thing (a mesh's buffers, a sky image's texture), kept once for each renderer that draws it; and fitting an upload to a device, a picture shrunk to its largest texture and a mesh split where its indices run out | plain Go |
 | `overlay/internal/fontfiles`, `overlay/internal/colourfont`, `overlay/internal/colourfont/colourfonttest` | Reading font files, colour (emoji) fonts, and the small colour font their tests draw with | plain Go |
-| `input`, `viewpoint`, `camera`, `draw2d`, `svg` | Input (what programs read, and the `Feed` backends write), where a scene is seen from (the `Lens`), the camera controllers that move it, 2D draw lists, SVG pictures | plain Go |
+| `input`, `viewpoint`, `viewpoint/camera`, `draw2d`, `svg` | Input (what programs read, and the `Feed` backends write), where a scene is seen from (the `Lens`), the camera controllers that move it, 2D draw lists, SVG pictures | plain Go |
 | `opengl`, `window/desktop` | The desktop backend: GLFW and OpenGL 4.1 | cgo |
 | `overlay` (with its icon font in `overlay/lucide`) | The overlay every backend draws its 2D lists with: text, icons, pictures | plain Go |
 | `metal` | The Metal backend on macOS (Objective-C) | cgo, macOS |
@@ -145,9 +145,9 @@ in the platform's guide.
 ```sh
 # a web page: vet what a page can import, then run its tests under Node (the CI does both)
 GOOS=js GOARCH=wasm go vet ./browser ./cmd/web-island ./gles ./input ./draw2d ./graphics \
-  ./camera ./gltf ./immediate ./window ./scene/... ./internal/... ./overlay/...
+  ./viewpoint/... ./gltf ./immediate ./window ./scene/... ./internal/... ./overlay/...
 GOOS=js GOARCH=wasm go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" -count=2 ./browser ./gles \
-  ./input ./draw2d ./window ./graphics ./camera ./scene/... ./internal/... ./overlay/... ./svg ./failure
+  ./input ./draw2d ./window ./graphics ./viewpoint/... ./scene/... ./internal/... ./overlay/... ./svg ./failure
 # 32-bit: the 3DS and old phones have a 32-bit int (the CI runs this too)
 GOARCH=386 go test ./gles ./internal/... ./overlay/... ./gltf ./input ./scene/... ./failure
 # Android and headsets: vet with the NDK's compiler for 64-bit ARM (API level 29 here; the CI does too)
@@ -200,8 +200,8 @@ direction. In the author's words:
     and the dead keys' composer, moved out of `android` (`internal/deadkeys`); the viewpoint's
     maths moved out of `camera` (`viewpoint`).
 - **Hand-written parts, refactored by the AI at the author's request (2026-10-22):** the
-  `Renderer` contract and `models` (split into `immediate`, `window` and `camera.Lens`, since
-  December 2026 `viewpoint.Lens`), the
+  `Renderer` contract and `models` (split into `immediate`, `window` and the camera's `Lens`,
+  `viewpoint.Lens` since December 2026), the
   `graphics` maths (`Vec4`/`Mat4` became `Vector`/`Matrix`), the first OpenGL work
   (`opengl.Window`, `opengl.Renderer`), `gltf.LoadModel`, the root `main.go` and the stubs:
   whole-word names, comments, coded errors instead of panics and prints. This refactoring is

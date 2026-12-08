@@ -70,13 +70,13 @@ jobs:
         env:
           GOOS: js
           GOARCH: wasm
-        run: go vet ./browser ./cmd/web-island ./cmd/web-emoji ./gles ./input ./draw2d ./graphics ./camera ./viewpoint ./failure ./gltf ./immediate ./window ./scene/... ./internal/... ./overlay/...
+        run: go vet ./browser ./cmd/web-island ./cmd/web-emoji ./gles ./input ./draw2d ./graphics ./viewpoint/... ./failure ./gltf ./immediate ./window ./scene/... ./internal/... ./overlay/...
       - name: Test as WebAssembly, twice, so a test that leaves the page changed fails
         env:
           GOOS: js
           GOARCH: wasm
         # gltf is left out: one of its tests runs a child process, which WebAssembly cannot start
-        run: go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" -count=2 ./browser ./gles ./input ./draw2d ./window ./graphics ./camera ./viewpoint ./scene/... ./internal/... ./overlay/... ./svg ./failure
+        run: go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" -count=2 ./browser ./gles ./input ./draw2d ./window ./graphics ./viewpoint/... ./scene/... ./internal/... ./overlay/... ./svg ./failure
   android:
     # The Android and headset packages, vetted with cgo through the runner's NDK: they build only
     # for Android, so the desktop job never compiles them.

@@ -3,11 +3,11 @@ package viewer
 import (
 	"math"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/viewpoint"
+	"github.com/akrck02/go-renderer/viewpoint/camera"
 )
 
 // cameraModes are the session's three ways of looking at the scene (the orbit, walking and the
