@@ -76,7 +76,7 @@ const cutWidthStep = 25
 // paintLargeRingSides draws the four straight sides between the corners, each the drawn ring's
 // middle row or column, stretched along the side only, so the line keeps its width: its outer
 // half read from the drawn ring's outer edge and its inner half from its inner edge.
-func (quads *frameQuads) paintLargeRingSides(entry Entry, area rectangle, corner ringCorner, colour [4]float32) {
+func (quads *frameQuads) paintLargeRingSides(entry atlasEntry, area rectangle, corner ringCorner, colour [4]float32) {
 	side := float32(largestDiscRadius)
 	left, top := float32(entry.Bounds.Min.X), float32(entry.Bounds.Min.Y)
 	middleX, middleY := side-0.5, side-0.5
@@ -111,7 +111,7 @@ type ringCorner struct {
 // paintLargeRingCorner draws a corner in strips: rows from the side to the 45° point, columns from
 // there to the top or bottom, so that no pixel is drawn twice. Distances are measured inward from
 // the corner of the area, along and across (see ringCorner.pieces).
-func (quads *frameQuads) paintLargeRingCorner(entry Entry, area rectangle, corner ringCorner, colour [4]float32) {
+func (quads *frameQuads) paintLargeRingCorner(entry atlasEntry, area rectangle, corner ringCorner, colour [4]float32) {
 	diagonal := float64(corner.radius) * (1 - 1/math.Sqrt2) // where the outer edge meets the 45° line
 	for _, column := range [2]bool{false, true} {
 		for start := diagonal; start < float64(corner.radius); start += largeRingStrip {
@@ -204,7 +204,7 @@ func edgeAcross(radius, edge, along float64) float64 {
 // addRingQuad places a piece of a strip of a large border's corner on screen and reads it from the
 // drawn ring. A row strip runs along the side's height, a column strip along its width; the right
 // and bottom corners are mirrored, on screen and in the drawn ring alike.
-func (quads *frameQuads) addRingQuad(entry Entry, area rectangle, corner ringCorner, along span, piece ringPiece, column bool, colour [4]float32) {
+func (quads *frameQuads) addRingQuad(entry atlasEntry, area rectangle, corner ringCorner, along span, piece ringPiece, column bool, colour [4]float32) {
 	middle := (along.screenStart + along.screenEnd) / 2
 	drawnMiddle := float32(piece.drawnMiddle)
 	drawnLong := span{along.screenStart, along.screenEnd, drawnMiddle - (middle - along.screenStart), drawnMiddle + (along.screenEnd - middle)}

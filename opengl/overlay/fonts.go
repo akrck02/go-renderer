@@ -332,7 +332,7 @@ func (loaded *fonts) hasOwnGlyph(face font.Face, character rune) bool {
 
 // glyph returns the picture of a character in a face of the fonts, drawing it into the atlas the
 // first time. The entry's offset places the picture relative to the dot on the baseline.
-func (atlas *Atlas) glyph(loaded *fonts, name faceName, size int, character rune) Entry {
+func (atlas *Atlas) glyph(loaded *fonts, name faceName, size int, character rune) atlasEntry {
 	key := entryKey{kind: glyphEntry, face: name, size: size, character: character}
 	if entry, found := atlas.entries[key]; found {
 		return entry
@@ -341,15 +341,15 @@ func (atlas *Atlas) glyph(loaded *fonts, name faceName, size int, character rune
 	return atlas.store(key, mask, entry)
 }
 
-func rasteriseGlyph(face font.Face, character rune) (*image.Alpha, Entry) {
+func rasteriseGlyph(face font.Face, character rune) (*image.Alpha, atlasEntry) {
 	if face == nil {
-		return nil, Entry{}
+		return nil, atlasEntry{}
 	}
 	bounds, mask, maskPoint, advance, found := face.Glyph(fixed.Point26_6{}, character)
 	if !found {
-		return nil, Entry{}
+		return nil, atlasEntry{}
 	}
-	entry := Entry{Offset: bounds.Min, Advance: toPixels(advance)}
+	entry := atlasEntry{Offset: bounds.Min, Advance: toPixels(advance)}
 	if bounds.Empty() {
 		return nil, entry
 	}

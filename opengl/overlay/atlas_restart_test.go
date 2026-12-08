@@ -154,7 +154,7 @@ func TestTwoSizesInTurnSettleInTheAtlas(test *testing.T) {
 // as the painter's first pass over a frame lets it.
 func storeInAFrame(atlas *Atlas, key entryKey, mask *image.Alpha) {
 	atlas.beginFrame()
-	atlas.store(key, mask, Entry{})
+	atlas.store(key, mask, atlasEntry{})
 	atlas.restartable, atlas.restarted = false, false
 }
 
@@ -162,7 +162,7 @@ func storeInAFrame(atlas *Atlas, key entryKey, mask *image.Alpha) {
 // starts again, as a zoom passing through sizes would; the second time running, the atlas grows
 // so both settle in it, rather than emptying it at every frame.
 func TestTheAtlasGrowsOnlyWhenAPictureComesBackTwiceRunning(test *testing.T) {
-	atlas := NewAtlas()
+	atlas := newAtlas()
 	const side = initialAtlasSize * 3 / 5 // two cannot share the atlas, across or down
 	mask := image.NewAlpha(image.Rect(0, 0, side, side))
 	first, second := entryKey{kind: 1, size: side}, entryKey{kind: 2, size: side}

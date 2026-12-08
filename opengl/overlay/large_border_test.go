@@ -159,7 +159,7 @@ func TestALargeThinBorderKeepsItsStrengthWhereItsStripsMeet(test *testing.T) {
 // A zoom through round corners larger than largestDiscRadius draws one disc for all of them, not
 // one for each radius: the atlas does not fill up while a map's pin grows.
 func TestCornersRounderThanTheLargestDiscShareOne(test *testing.T) {
-	atlas := NewAtlas()
+	atlas := newAtlas()
 	first := atlas.disc(largestDiscRadius)
 	for radius := largestDiscRadius + 1; radius < 4*largestDiscRadius; radius += 37 {
 		if entry := atlas.disc(radius); entry != first {
@@ -192,7 +192,7 @@ func TestALargeCornerStretchesTheDiscsQuarter(test *testing.T) {
 // fixed, as a map's pin in layout pixels) the ring of its width it is cut from, a thick one (its
 // width growing with the radius) and a shadow the one they are stretched from.
 func TestABorderAndAShadowZoomedWithTheirCircleShareOnePicture(test *testing.T) {
-	atlas := NewAtlas()
+	atlas := newAtlas()
 	thin, thick := atlas.ring(2*largestDiscRadius, 8), atlas.ring(2*largestDiscRadius, 2*(thickestCutRing+1))
 	shadow := atlas.shadow(2*largestDiscRadius-8, 8)
 	for factor := 3; factor <= 24; factor++ {
@@ -248,7 +248,7 @@ func TestAZoomThroughABorderOfOneWidthKeepsFewPictures(test *testing.T) {
 // a radius of 6,000 and stretched 23 times: a black outline becomes a grey haze, 6% at its darkest.
 func TestAThinBorderOnALargeCircleKeepsItsStrength(test *testing.T) {
 	const halfStrength = 128
-	atlas := NewAtlas()
+	atlas := newAtlas()
 	for _, radius := range []int{2048, 6000} {
 		entry := atlas.ring(radius, 1)
 		darkest := uint8(0)
@@ -324,7 +324,7 @@ func TestARoundMarkerZoomedFarPastTheFrameCostsWhatTheFrameShows(test *testing.T
 // pin, every frame of the zoom), costs no allocation: the stretched picture is looked up by its
 // key, not drawn or keyed anew.
 func TestAStretchedRingOrShadowFoundAgainAllocatesNothing(test *testing.T) {
-	atlas := NewAtlas()
+	atlas := newAtlas()
 	const radius, thickBorder, blur = 1000, thickestCutRing + 10, 24
 	if cutIntoStrips(radius, thickBorder) {
 		test.Fatalf("a %d-pixel border on a %d-pixel corner is cut into strips, not stretched", thickBorder, radius)

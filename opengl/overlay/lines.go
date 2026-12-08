@@ -36,7 +36,7 @@ type placedGlyphs struct {
 	// are stale once it changes. A painter's fonts draw into its one atlas.
 	emptied int
 	known   [asciiCharacters]bool
-	entries [asciiCharacters]Entry
+	entries [asciiCharacters]atlasEntry
 }
 
 // lineFace returns what a face at a size keeps, for a line of text written in it.
@@ -65,7 +65,7 @@ func (line *lineFace) ownAdvance(character rune) (float32, bool) {
 // glyph is the atlas entry of a character in the line's face, drawing it into the atlas the
 // first time, as Atlas.glyph does. What was kept is let go when the atlas has been emptied since;
 // a character outside ASCII is looked up in the atlas itself.
-func (line *lineFace) glyph(atlas *Atlas, loaded *fonts, character rune) Entry {
+func (line *lineFace) glyph(atlas *Atlas, loaded *fonts, character rune) atlasEntry {
 	if character < 0 || character >= asciiCharacters {
 		return atlas.glyph(loaded, line.name, line.size, character)
 	}

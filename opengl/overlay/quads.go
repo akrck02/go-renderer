@@ -26,7 +26,7 @@ func (quads *frameQuads) addSpanQuad(column, row span, colour [4]float32) {
 }
 
 // placeGlyph adds the quad of a glyph's atlas entry with its dot at x, y, and returns the entry.
-func (quads *frameQuads) placeGlyph(entry Entry, x, y int, colour [4]float32) Entry {
+func (quads *frameQuads) placeGlyph(entry atlasEntry, x, y int, colour [4]float32) atlasEntry {
 	if entry.Bounds.Empty() {
 		return entry
 	}
@@ -48,7 +48,7 @@ func rectangleOf(bounds image.Rectangle) [4]float32 {
 // keep their size, or are stretched from a picture whose corners are smaller; the middle row and
 // column of the picture stretch along the edges, and its centre pixel fills the middle when
 // fillCentre is set.
-func (quads *frameQuads) ninePatch(entry Entry, area rectangle, corner int, colour [4]float32, fillCentre bool) {
+func (quads *frameQuads) ninePatch(entry atlasEntry, area rectangle, corner int, colour [4]float32, fillCentre bool) {
 	if entry.Bounds.Empty() || colour[3] <= 0 {
 		return
 	}

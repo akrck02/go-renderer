@@ -82,7 +82,7 @@ func TestShapesAndAGlyphWithTheSameNumbersAreDifferentPictures(test *testing.T) 
 	painter := newTestPainter(test)
 	atlas := painter.atlas
 	const number = 12
-	entries := []Entry{atlas.disc(number), atlas.ring(number, 0), atlas.shadow(number, 0),
+	entries := []atlasEntry{atlas.disc(number), atlas.ring(number, 0), atlas.shadow(number, 0),
 		atlas.glyph(painter.fonts, textFace, number, rune(0))}
 	entries = append(entries, atlas.ring(number, number), atlas.glyph(painter.fonts, textFace, number, 'A'))
 	for first := range entries {
@@ -197,7 +197,7 @@ func BenchmarkMakingAShadowMask(benchmark *testing.B) {
 func BenchmarkGrowingTheAtlas(benchmark *testing.B) {
 	benchmark.ReportAllocs()
 	for range benchmark.N {
-		atlas := NewAtlas() // 512
+		atlas := newAtlas() // 512
 		atlas.resize(1024)
 		atlas.resize(2048)
 	}

@@ -96,7 +96,7 @@ func TestAChangedPictureIsCopiedAgainInPlace(test *testing.T) {
 }
 
 func TestAFullAtlasKeepsOnlyThisFramesPictures(test *testing.T) {
-	pictures := NewPictures()
+	pictures := newPictures()
 	large := func() *draw2d.Image { return draw2d.NewImage(image.NewNRGBA(image.Rect(0, 0, 2000, 2000))) }
 	first := []*draw2d.Image{large(), large(), large(), large()}
 	pictures.prepare(first)
@@ -129,7 +129,7 @@ func TestALargePictureIsScaledDown(test *testing.T) {
 		{1 << 20, 1, maximumPictureSide, 1},
 	}
 	for _, each := range cases {
-		width, height := keptSize(draw2d.NewBlankImage(each.width, each.height), NewPictures().longestPicture())
+		width, height := keptSize(draw2d.NewBlankImage(each.width, each.height), newPictures().longestPicture())
 		if width != each.keptWidth || height != each.keptHeight {
 			test.Errorf("a %d × %d picture is kept at %d × %d; want %d × %d",
 				each.width, each.height, width, height, each.keptWidth, each.keptHeight)

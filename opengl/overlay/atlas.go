@@ -23,7 +23,7 @@ type Atlas struct {
 	Version int
 
 	shelves shelves
-	entries map[entryKey]Entry
+	entries map[entryKey]atlasEntry
 	full    bool // a picture found no room at the largest side: it is not drawn
 	// restartable says the atlas may start again, empty, rather than grow, for a picture that
 	// finds no room (the painter's first pass over a frame); restarted says it did
@@ -31,7 +31,7 @@ type Atlas struct {
 	// dropped holds the entries the last start again let go, and cameBackLastTime says whether
 	// the picture that caused that start was among those of the start before: two such starts
 	// running grow the atlas instead, so pictures it keeps coming back to settle in it
-	dropped          map[entryKey]Entry
+	dropped          map[entryKey]atlasEntry
 	cameBackLastTime bool
 	// emptied counts the times the entries were all let go: a copy of some kept elsewhere
 	// (lineFace) is stale once it changes
@@ -42,9 +42,9 @@ type Atlas struct {
 	changed image.Rectangle
 }
 
-// Entry is a picture in the atlas: where its pixels are, and where to draw them relative to a
+// atlasEntry is a picture in the atlas: where its pixels are, and where to draw them relative to a
 // pen position (for glyphs, the dot on the baseline).
-type Entry struct {
+type atlasEntry struct {
 	Bounds  image.Rectangle // pixels in the atlas
 	Offset  image.Point     // top-left corner of the picture relative to the pen
 	Advance float32         // how far the pen moves after a glyph, in pixels
@@ -81,10 +81,11 @@ const entryPadding = 1
 const initialAtlasSize = 512
 const maximumAtlasSize = 8192
 
-// NewAtlas returns an empty atlas.
-func NewAtlas() *Atlas {
-	atlas := &Atlas{Image: image.NewAlpha(image.Rect(0, 0, initialAtlasSize, initialAtlasSize)), entries: map[entryKey]Entry{},
-		dropped: map[entryKey]Entry{}, Version: 1, whole: true, shelves: shelves{side: initialAtlasSize, margin: entryPadding}}
+// newAtlas returns an empty atlas.
+func newAtlas() *Atlas {
+	atlas := &Atlas{Image: image.NewAlpha(image.Rect(0, 0, initialAtlasSize, initialAtlasSize)),
+		entries: map[entryKey]atlasEntry{}, dropped: map[entryKey]atlasEntry{}, Version: 1, whole: true,
+		shelves: shelves{side: initialAtlasSize, margin: entryPadding}}
 	atlas.shelves.limit(initialAtlasSize, maximumAtlasSize, maximumAtlasSize)
 	return atlas
 }
@@ -186,7 +187,7 @@ func (atlas *Atlas) Uploaded() { atlas.whole, atlas.changed = false, image.Recta
 // store keeps a picture just drawn under its key: its mask copied into free space, and the entry
 // that says how to place it. Each picture's method looks its key up first and draws only on a
 // miss, so a frame that asks for pictures it has drawn draws and allocates nothing.
-func (atlas *Atlas) store(key entryKey, mask *image.Alpha, entry Entry) Entry {
+func (atlas *Atlas) store(key entryKey, mask *image.Alpha, entry atlasEntry) atlasEntry {
 	if mask != nil && !mask.Bounds().Empty() {
 		entry.Bounds = atlas.place(key, mask)
 	}
@@ -264,13 +265,13 @@ const largestDiscRadius = 256
 
 // disc returns a filled circle of a radius, anti-aliased, no larger than largestDiscRadius; its
 // quarters are the corners of pills.
-func (atlas *Atlas) disc(radius int) Entry {
+func (atlas *Atlas) disc(radius int) atlasEntry {
 	radius = min(radius, largestDiscRadius)
 	key := entryKey{kind: discEntry, size: radius}
 	if entry, found := atlas.entries[key]; found {
 		return entry
 	}
-	return atlas.store(key, discMask(radius), Entry{})
+	return atlas.store(key, discMask(radius), atlasEntry{})
 }
 
 // discMask, ringMask and shadowMask draw the shapes. They are functions of their own, not written
@@ -282,7 +283,7 @@ func discMask(radius int) *image.Alpha {
 
 // ring returns the outline of a circle, width pixels thick inside the radius: the pill borders.
 // A ring rounder than largestDiscRadius is drawn at it and stretched (stretchedRing).
-func (atlas *Atlas) ring(radius, width int) Entry {
+func (atlas *Atlas) ring(radius, width int) atlasEntry {
 	if radius > largestDiscRadius && !cutIntoStrips(radius, width) {
 		return atlas.stretchedRing(radius, width)
 	}
@@ -293,20 +294,20 @@ func (atlas *Atlas) ring(radius, width int) Entry {
 	if entry, found := atlas.entries[key]; found {
 		return entry
 	}
-	return atlas.store(key, ringMask(radius, float64(width)), Entry{})
+	return atlas.store(key, ringMask(radius, float64(width)), atlasEntry{})
 }
 
 // stretchedRing is a ring drawn at largestDiscRadius with its width shrunk by as much, which the
 // nine-patch stretches back over the corner: the border keeps its weight, a thin one blurred over
 // radius/largestDiscRadius pixels. A zoom that grows width with the radius finds the same one.
-func (atlas *Atlas) stretchedRing(radius, width int) Entry {
+func (atlas *Atlas) stretchedRing(radius, width int) atlasEntry {
 	shrunk := float64(width) * largestDiscRadius / float64(radius)
 	// at least a sixteenth, so a thin border on a huge circle stays faint rather than gone
 	key := entryKey{kind: stretchedRingEntry, size: largestDiscRadius, extra: max(1, int(math.Round(shrunk*sixteenths)))}
 	if entry, found := atlas.entries[key]; found {
 		return entry
 	}
-	return atlas.store(key, ringMask(largestDiscRadius, float64(key.extra)/sixteenths), Entry{})
+	return atlas.store(key, ringMask(largestDiscRadius, float64(key.extra)/sixteenths), atlasEntry{})
 }
 
 func ringMask(radius int, width float64) *image.Alpha {
@@ -320,7 +321,7 @@ func ringMask(radius int, width float64) *image.Alpha {
 // shadow returns a soft disc: solid up to radius minus blur, fading out to radius plus blur. Its
 // side is 2·(radius+blur), so its corners are radius+blur wide.
 // A shadow wider than largestDiscRadius is drawn at it and stretched (stretchedShadow).
-func (atlas *Atlas) shadow(radius, blur int) Entry {
+func (atlas *Atlas) shadow(radius, blur int) atlasEntry {
 	if radius+blur > largestDiscRadius {
 		return atlas.stretchedShadow(radius, blur)
 	}
@@ -328,19 +329,19 @@ func (atlas *Atlas) shadow(radius, blur int) Entry {
 	if entry, found := atlas.entries[key]; found {
 		return entry
 	}
-	return atlas.store(key, shadowMask(float64(radius), float64(blur)), Entry{})
+	return atlas.store(key, shadowMask(float64(radius), float64(blur)), atlasEntry{})
 }
 
 // stretchedShadow is a shadow drawn largestDiscRadius wide, its radius and blur shrunk by as
 // much, which the nine-patch stretches back: a soft edge loses nothing to the stretch.
-func (atlas *Atlas) stretchedShadow(radius, blur int) Entry {
+func (atlas *Atlas) stretchedShadow(radius, blur int) atlasEntry {
 	shrunk := float64(blur) * largestDiscRadius / float64(radius+blur)
 	key := entryKey{kind: stretchedShadowEntry, size: largestDiscRadius, extra: int(math.Round(shrunk * sixteenths))}
 	if entry, found := atlas.entries[key]; found {
 		return entry
 	}
 	blurDrawn := float64(key.extra) / sixteenths
-	return atlas.store(key, shadowMask(largestDiscRadius-blurDrawn, blurDrawn), Entry{})
+	return atlas.store(key, shadowMask(largestDiscRadius-blurDrawn, blurDrawn), atlasEntry{})
 }
 
 // shadowMask draws a soft disc whose side is 2·(radius+blur), rounded to whole pixels.
@@ -377,7 +378,7 @@ func smoothStep(edgeLow, edgeHigh, value float64) float64 {
 }
 
 // paintGlyph draws one character with its dot at (x, y) and returns its entry.
-func (painter *atlasPainter) paintGlyph(face faceName, size int, character rune, x, y int, colour [4]float32) Entry {
+func (painter *atlasPainter) paintGlyph(face faceName, size int, character rune, x, y int, colour [4]float32) atlasEntry {
 	return painter.placeGlyph(painter.atlas.glyph(painter.fonts, face, size, character), x, y, colour)
 }
 

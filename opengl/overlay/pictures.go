@@ -49,8 +49,8 @@ const (
 	pictureBorder = 1
 )
 
-// NewPictures returns an empty picture atlas, with no image yet.
-func NewPictures() *Pictures {
+// newPictures returns an empty picture atlas, with no image yet.
+func newPictures() *Pictures {
 	pictures := &Pictures{entries: map[uint64]*pictureEntry{}, shelves: shelves{margin: pictureBorder}}
 	pictures.shelves.limit(initialPicturesSize, maximumPicturesSize, maximumPicturesSize)
 	return pictures

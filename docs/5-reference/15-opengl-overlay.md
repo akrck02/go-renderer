@@ -79,22 +79,9 @@ type Atlas struct {
 
 | Function or method | |
 |---|---|
-| `func NewAtlas() *Atlas` | NewAtlas returns an empty atlas. |
 | `func (atlas *Atlas) Pending() (whole bool, area image.Rectangle)` | Pending tells what to upload: the whole image, or only the area pictures were copied into since the last upload (empty when nothing changed). |
 | `func (atlas *Atlas) Size() int` | Size returns the side of the square image, in pixels. |
 | `func (atlas *Atlas) Uploaded()` | Uploaded forgets what Pending told. |
-
-### Entry
-
-Entry is a picture in the atlas: where its pixels are, and where to draw them relative to a pen position (for glyphs, the dot on the baseline).
-
-```go
-type Entry struct {
-	Bounds  image.Rectangle // pixels in the atlas
-	Offset  image.Point     // top-left corner of the picture relative to the pen
-	Advance float32         // how far the pen moves after a glyph, in pixels
-}
-```
 
 ### Fonts
 
@@ -227,7 +214,6 @@ type Pictures struct {
 
 | Function or method | |
 |---|---|
-| `func NewPictures() *Pictures` | NewPictures returns an empty picture atlas, with no image yet. |
 | `func (pictures *Pictures) Pending() (whole bool, areas []image.Rectangle)` | Pending tells what to upload: the whole image, or only some areas of it (none when nothing changed). |
 | `func (pictures *Pictures) Size() int` | Size returns the side of the square image, in pixels: 0 before the first picture. |
 | `func (pictures *Pictures) Uploaded()` | Uploaded forgets what Pending told. |

@@ -77,7 +77,7 @@ var textMadeOnceOrOnGrowth = []allowedHeapSite{
 	{heapSite{"internal/fontfiles/mapped.go", "ReadAt", "data"}, "TinyGo keeps on the heap the closure it hands ReadMapped, which Go keeps on the stack; only a fallback font is read so, and the 3DS finds none"},
 	{heapSite{"internal/fontfiles/mapped.go", "ReadAt", "into"}, "TinyGo keeps on the heap the closure it hands ReadMapped, which Go keeps on the stack; only a fallback font is read so, and the 3DS finds none"},
 	{heapSite{"internal/fontfiles/mapped.go", "ReadAt", "offset"}, "TinyGo keeps on the heap the closure it hands ReadMapped, which Go keeps on the stack; only a fallback font is read so, and the 3DS finds none"},
-	{heapSite{"opengl/overlay/atlas.go", "NewAtlas", "Atlas{…}"}, "made once"},
+	{heapSite{"opengl/overlay/atlas.go", "newAtlas", "Atlas{…}"}, "made once"},
 	{heapSite{"opengl/overlay/atlas.go", "discMask", "radius"}, "a disc of a new size is drawn into the atlas"},
 	{heapSite{"opengl/overlay/atlas.go", "ringMask", "(func(distance float64) float64 literal)"}, "a ring of a new size is drawn into the atlas"},
 	{heapSite{"opengl/overlay/atlas.go", "ringMask", "radius"}, "a ring of a new size is drawn into the atlas"},
@@ -107,7 +107,7 @@ var textMadeOnceOrOnGrowth = []allowedHeapSite{
 	{heapSite{"opengl/overlay/lines.go", "glyph", "placedGlyphs{…}"}, "a face's glyph entries are made once"},
 	{heapSite{"opengl/overlay/lines.go", "lineFace", "lineFace{…}"}, "a face is kept once per size"},
 	{heapSite{"opengl/overlay/painter.go", "NewPainter", "Painter{…}"}, "made once"},
-	{heapSite{"opengl/overlay/pictures.go", "NewPictures", "Pictures{…}"}, "made once"},
+	{heapSite{"opengl/overlay/pictures.go", "newPictures", "Pictures{…}"}, "made once"},
 	{heapSite{"opengl/overlay/pictures.go", "keep", "pictureEntry{…}"}, "a picture is kept the first frame it is drawn"},
 }
 

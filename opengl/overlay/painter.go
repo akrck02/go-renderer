@@ -91,7 +91,7 @@ func NewPainter(chosen Fonts) (*Painter, error) {
 	}
 	painter := &Painter{
 		labelPainter: labelPainter{listPainter: listPainter{
-			atlasPainter: atlasPainter{atlas: NewAtlas(), pictures: NewPictures(), fonts: loaded}}},
+			atlasPainter: atlasPainter{atlas: newAtlas(), pictures: newPictures(), fonts: loaded}}},
 		warned:   map[string]bool{},
 		anchored: map[*scene.Node]bool{}, anchors: map[*scene.Node]graphics.Matrix{},
 	}
