@@ -1,7 +1,12 @@
 package nintendo3ds
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -77,4 +82,72 @@ func TestAReleasedRenderersMemoryGoesAroundTheNextFramesBegin(test *testing.T) {
 	if !slices.Equal(steps, want) {
 		test.Errorf("the steps around two frames' begins were %v, want %v", steps, want)
 	}
+}
+
+// citro3d stops the console on a render target deleted inside a frame, so the 2D lights' target
+// is deleted only by releaseTarget, and that only by releaseOutsideFrame, which the release queue
+// runs before the frame begins. A target deleted on any other path, such as the lights failing to
+// be made in the middle of a Paint, would stop the console.
+func TestTheLightsRenderTargetIsDeletedOnlyOutsideAFrame(test *testing.T) {
+	test.Skip("hunter: lightPass.release deletes the render target too, and prepare calls it when the discs' texture cannot be made, inside the Paint that first has lights (round 258)")
+	checkRenderTargetsDeletedOutsideAFrame(test, ".")
+}
+
+// checkRenderTargetsDeletedOutsideAFrame fails the test unless, in the package's sources in
+// folder, only releaseTarget deletes the lights' render target and only releaseOutsideFrame calls
+// releaseTarget.
+func checkRenderTargetsDeletedOutsideAFrame(test *testing.T, folder string) {
+	test.Helper()
+	for callee, onlyCaller := range map[string]string{"freeLightTarget": "releaseTarget", "releaseTarget": "releaseOutsideFrame"} {
+		if callers := functionsCalling(test, folder, callee); !slices.Equal(callers, []string{onlyCaller}) {
+			test.Errorf("%s is called by %v, want only %s", callee, callers, onlyCaller)
+		}
+	}
+}
+
+// functionsCalling names, sorted, the functions of the package's sources in folder whose bodies
+// call a function or method named callee.
+func functionsCalling(test *testing.T, folder, callee string) []string {
+	test.Helper()
+	paths, err := filepath.Glob(filepath.Join(folder, "*.go"))
+	if err != nil {
+		test.Fatal(err)
+	}
+	var callers []string
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+		if err != nil {
+			test.Fatal(err)
+		}
+		for _, declaration := range file.Decls {
+			function, isFunction := declaration.(*ast.FuncDecl)
+			if isFunction && function.Body != nil && calls(function.Body, callee) {
+				callers = append(callers, function.Name.Name)
+			}
+		}
+	}
+	slices.Sort(callers)
+	return callers
+}
+
+// calls says whether body calls a function or method named callee.
+func calls(body ast.Node, callee string) bool {
+	found := false
+	ast.Inspect(body, func(node ast.Node) bool {
+		call, isCall := node.(*ast.CallExpr)
+		if !isCall {
+			return !found
+		}
+		switch function := call.Fun.(type) {
+		case *ast.Ident:
+			found = found || function.Name == callee
+		case *ast.SelectorExpr:
+			found = found || function.Sel.Name == callee
+		}
+		return !found
+	})
+	return found
 }

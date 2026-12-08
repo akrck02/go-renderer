@@ -94,3 +94,14 @@ func TestTheOldPatternExtrasStillGiveTheirTextureWithCellsOfTheirSize(test *test
 		test.Errorf("street: texture %p (cobbles %p), scale %v", materials[0].Texture, cobbles, materials[0].TextureScale)
 	}
 }
+
+// A primitive's material number must name a material, as a texture's sampler number must name a
+// sampler: one that names none is refused, not drawn in the default material as if none were set.
+func TestAPrimitiveWhoseMaterialDoesNotExistIsInvalid(test *testing.T) {
+	test.Skip("hunter: a material number past the file's materials still gives the default material, where a sampler number past its samplers is refused (round 258)")
+	expectInvalidGLTF(test, func(document map[string]any) {
+		document["materials"] = []any{map[string]any{"name": "stone"}}
+		primitive := document["meshes"].([]any)[0].(map[string]any)["primitives"].([]any)[0].(map[string]any)
+		primitive["material"] = 5
+	})
+}

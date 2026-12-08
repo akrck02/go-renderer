@@ -111,6 +111,23 @@ func TestTheCoveringLensKeepsItsMarginForTheCornerItStepsBackFor(test *testing.T
 	checkCoversEveryEye(test, "six eyes 0.6 radians apart", eyes, fields)
 }
 
+// Eyes that between them see nearly all around (two pairs turned 0.78 radians apart each way, as
+// a rig of side cameras does) make the lens step back kilometres to fit them. Its direction is
+// then written as Target = Position + forward, a unit step from a point thousands of metres out,
+// and float32 keeps that step only to about 5e-4: the lens turns by more than its margin, and the
+// outermost corners fall 4.7e-5 past the edge. The margin must hold however far the lens steps
+// back.
+func TestTheCoveringLensKeepsItsMarginWhenItStepsFarBack(test *testing.T) {
+	test.Skip("hunter: a lens kilometres back aims through Position + forward, which float32 rounds by more than coveringMargin, so with eyes 0.78 radians apart a corner falls past the edge (round 258)")
+	var eyes []graphics.Pose
+	var fields []graphics.FieldOfView
+	for _, yawRadians := range []float64{-0.78, 0.78} {
+		turned, turnedFields := headsetEyes(graphics.QuaternionAroundY(yawRadians))
+		eyes, fields = append(eyes, turned...), append(fields, turnedFields...)
+	}
+	checkCoversEveryEye(test, "two pairs of eyes 0.78 radians apart", eyes, fields)
+}
+
 // checkCoversEveryEye fails the test when a corner of an eye's view, from its near plane to its
 // far one, lies outside the lens CoveringLens plans for the eyes.
 func checkCoversEveryEye(test *testing.T, name string, eyes []graphics.Pose, fields []graphics.FieldOfView) {
