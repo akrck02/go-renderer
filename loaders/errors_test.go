@@ -143,3 +143,47 @@ func TestEveryAllowanceMessageIsNamedOnTheTroubleshootingPage(test *testing.T) {
 		test.Error("no reservation found in the loader's code: the pattern no longer matches it")
 	}
 }
+
+// loaderCodes are the codes errors.go declares, by name; a test below keeps the list whole.
+var loaderCodes = map[string]*failure.Code{
+	"FileNotRead": FileNotRead, "NotAFile": NotAFile, "NodesTooDeep": NodesTooDeep, "FileTooLarge": FileTooLarge,
+	"InvalidGLTF": InvalidGLTF, "UnsupportedAccessor": UnsupportedAccessor, "ImageNotDecoded": ImageNotDecoded,
+	"DeclaresTooMuch": DeclaresTooMuch, "NamedFileRefused": NamedFileRefused, "ExtensionRequired": ExtensionRequired,
+	"VertexNotFinite": VertexNotFinite,
+}
+
+// The loader makes every error through wrap, so wrap must give each code back as its own and
+// as no other, even with a cause underneath and details long enough to be cut: a program checks
+// the code with errors.Is, and a person searches for its name at the start of the message.
+func TestWrapGivesEveryErrorTheCodeItIsMadeWith(test *testing.T) {
+	cause := errors.New(strings.Repeat("underneath ", largestQuotedBytes))
+	for name, code := range loaderCodes {
+		err := wrap(code, strings.Repeat("detail ", largestQuotedBytes), cause)
+		if failure.CodeOf(err) != code || !errors.Is(err, cause) || !strings.HasPrefix(err.Error(), code.Name()+": ") {
+			test.Errorf("%s: %v (code %v), want its own code over the cause", name, err, failure.CodeOf(err))
+		}
+		for otherName, other := range loaderCodes {
+			if other != code && errors.Is(err, other) {
+				test.Errorf("%s is also %s", name, otherName)
+			}
+		}
+	}
+}
+
+// The list above is the one errors.go declares: a code added there and not here would go
+// unchecked by the test above.
+func TestTheListOfCodesIsTheOneErrorsGoDeclares(test *testing.T) {
+	source, err := os.ReadFile("errors.go")
+	if err != nil {
+		test.Fatal(err)
+	}
+	declared := regexp.MustCompile(`(?m)^\s*([A-Z][A-Za-z]*)\s*=\s*failure\.Define\(`).FindAllSubmatch(source, -1)
+	if len(declared) != len(loaderCodes) {
+		test.Errorf("errors.go declares %d codes, the list holds %d", len(declared), len(loaderCodes))
+	}
+	for _, match := range declared {
+		if _, listed := loaderCodes[string(match[1])]; !listed {
+			test.Errorf("errors.go declares %s, which the list leaves out", match[1])
+		}
+	}
+}
