@@ -14,6 +14,9 @@ in one colour.
 Where each part is read or drawn:
   - read.go: Read and the Drawing it returns
   - document.go: the XML elements, their groups, uses and definitions
+  - percents.go: lengths in percent, read as shares of the viewport an element
+    is drawn in
+  - gradients.go: gradients, painted as the average of their stops
   - shapes.go, pathdata.go, arc.go and transform.go: basic shapes, path data,
     elliptic arcs and transforms, read into outlines
   - look.go: fills, strokes and their colours, as an element inherits them
