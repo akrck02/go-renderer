@@ -133,19 +133,28 @@ func (content *gltfContent) readImage(uri string) (image.Image, error) {
 // pictureMediaTypeStart starts the media types that name a picture's format, image/png's.
 const pictureMediaTypeStart = "image/"
 
+// pictureMediaTypeAliases are names exporters write for a format that are not its registered
+// one, which browsers read as that format: a JPEG in data:image/jpg is a JPEG declared as one.
+var pictureMediaTypeAliases = map[string]string{
+	"image/jpg": "image/jpeg", "image/pjpeg": "image/jpeg", "image/x-png": "image/png",
+}
+
 // declaredFormat is the format a document declares for a picture: its mimeType, which glTF says
 // to prefer, or else the media type of the data URI it is in (data:image/png;base64,...), or ""
 // if neither names one. A data URI's media type that names no picture (none, or
-// application/octet-stream, which buffers carry) declares nothing.
+// application/octet-stream, which buffers carry) declares nothing. A common alias of a format's
+// name (image/jpg) declares that format, so only a picture of another format is refused.
 func declaredFormat(mimeType, uri string) string {
-	if mimeType != "" || !isDataURI(uri) {
-		return mimeType
+	if mimeType == "" && isDataURI(uri) {
+		mimeType, _, _ = strings.Cut(uri[len(dataScheme):], ",")
+		mimeType, _, _ = strings.Cut(mimeType, ";")
+		if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(mimeType)), pictureMediaTypeStart) {
+			return ""
+		}
 	}
-	mediaType, _, _ := strings.Cut(uri[len(dataScheme):], ",")
-	mediaType, _, _ = strings.Cut(mediaType, ";")
-	mediaType = strings.ToLower(strings.TrimSpace(mediaType))
-	if !strings.HasPrefix(mediaType, pictureMediaTypeStart) {
-		return ""
+	mimeType = strings.ToLower(strings.TrimSpace(mimeType))
+	if registered, isAlias := pictureMediaTypeAliases[mimeType]; isAlias {
+		return registered
 	}
-	return mediaType
+	return mimeType
 }

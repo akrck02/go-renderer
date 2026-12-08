@@ -197,8 +197,9 @@ func TestAPictureInADataURIOfAnotherMediaTypeIsInvalid(test *testing.T) {
 }
 
 // A picture's declared format is its mimeType when it has one, which glTF says to prefer, else
-// its data URI's media type when that names a picture (in any case); a buffer's octet-stream, an
-// empty media type or a file's name declares nothing.
+// its data URI's media type when that names a picture (in any case), with a common alias read as
+// the format it stands for; a buffer's octet-stream, an empty media type or a file's name
+// declares nothing.
 func TestAPicturesDeclaredFormatIsItsMimeTypeOrElseItsDataURIs(test *testing.T) {
 	for _, declaration := range []struct{ mimeType, uri, want string }{
 		{"image/jpeg", "data:image/png;base64,AA==", "image/jpeg"},
@@ -206,6 +207,9 @@ func TestAPicturesDeclaredFormatIsItsMimeTypeOrElseItsDataURIs(test *testing.T) 
 		{"", "DATA:Image/JPEG;base64,AA==", "image/jpeg"},
 		{"", "data:application/octet-stream;base64,AA==", ""},
 		{"", "data:;base64,AA==", ""},
+		{"", "data:image/jpg;base64,AA==", "image/jpeg"},
+		{"image/JPG", "", "image/jpeg"},
+		{"", "data:image/x-png;base64,AA==", "image/png"},
 		{"", "grass.png", ""},
 	} {
 		if got := declaredFormat(declaration.mimeType, declaration.uri); got != declaration.want {
@@ -219,7 +223,6 @@ func TestAPicturesDeclaredFormatIsItsMimeTypeOrElseItsDataURIs(test *testing.T) 
 // data:image/jpg URI says truly what it is, loaded before data URIs declared a format, and must
 // still load.
 func TestAJPEGInADataURIOfMediaTypeImageJPGLoads(test *testing.T) {
-	test.Skip("hunter: a JPEG in a data:image/jpg URI is refused as another format (round 252)")
 	var picture bytes.Buffer
 	if err := jpeg.Encode(&picture, image.NewGray(image.Rect(0, 0, 2, 2)), nil); err != nil {
 		test.Fatal(err)
