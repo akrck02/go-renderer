@@ -7,7 +7,7 @@ program.
 
 | Mission | Pieces | Time |
 |---|---|---|
-| The island from a file | `loaders.LoadScene`, extras, `ReadScene` | 10 min |
+| The island from a file | `gltf.LoadScene`, extras, `ReadScene` | 10 min |
 
 #### The idea
 
@@ -28,7 +28,7 @@ pages in the Go Renderer folder. It holds lesson 1's hill (walkable, in grass), 
 `main`, instead of building the scene by hand:
 
 ```go
-world, err := loaders.LoadScene("island.glb")
+world, err := gltf.LoadScene("island.glb")
 if err != nil {
 	log.Fatal(err)
 }
@@ -129,7 +129,7 @@ import (
 	"flag"
 	"log"
 
-	"github.com/akrck02/go-renderer/loaders"
+	"github.com/akrck02/go-renderer/gltf"
 	"github.com/akrck02/go-renderer/viewer"
 )
 
@@ -141,7 +141,7 @@ func main() {
 	options.RegisterFlags(flag.CommandLine)
 	flag.Parse()
 
-	world, err := loaders.ReadScene(bytes.NewReader(islandFile))
+	world, err := gltf.ReadScene(bytes.NewReader(islandFile))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -153,7 +153,7 @@ func main() {
 
 The buffers and pictures must be inside the file, as a `.glb`'s are, or written into it as
 `data:` URIs. `ReadScene` refuses any other file the scene names, with the error code
-`loaders.NamedFileRefused`, and here is why: bytes that came over a network have no folder of their
+`gltf.NamedFileRefused`, and here is why: bytes that came over a network have no folder of their
 own, and a name like `../../secrets.txt` could reach anywhere on the disk. `LoadScene` does read
 the files beside a scene, even in a folder above it (`../textures/grass.png`), because you chose
 that file yourself: the trust follows whoever picked it.
@@ -166,7 +166,7 @@ that file yourself: the trust follows whoever picked it.
 
 ## What you learnt
 
-- `loaders.LoadScene` opens a `.glb` or `.gltf`; `ReadScene` reads embedded bytes.
+- `gltf.LoadScene` opens a `.glb` or `.gltf`; `ReadScene` reads embedded bytes.
 - Extras carry what glTF cannot: the environment, the ground, material kinds, labels.
 - A loaded scene is an ordinary `scene.Scene`: find nodes by name and change them.
 

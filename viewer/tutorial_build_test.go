@@ -299,7 +299,7 @@ func lessonSix(test *testing.T, blocks []string) string {
 	opening, findNode, call := blocks[0], blocks[1], blocks[2]
 	opening = strings.Replace(opening, "if err := viewer.Run", call+"_ = lamp\nif err := viewer.Run", 1)
 	return "package main\n\nimport (\n\t\"flag\"\n\t\"log\"\n\n" +
-		"\t\"github.com/akrck02/go-renderer/loaders\"\n\t\"github.com/akrck02/go-renderer/scene\"\n\t\"github.com/akrck02/go-renderer/viewer\"\n)\n\n" +
+		"\t\"github.com/akrck02/go-renderer/gltf\"\n\t\"github.com/akrck02/go-renderer/scene\"\n\t\"github.com/akrck02/go-renderer/viewer\"\n)\n\n" +
 		findNode + "func main() {\n\toptions := viewer.DefaultOptions()\n\toptions.RegisterFlags(flag.CommandLine)\n\tflag.Parse()\n\n" +
 		indented(opening) + "}\n"
 }

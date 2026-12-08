@@ -11,7 +11,7 @@ root), so they say exactly what `go doc` says; for the whole comment of anything
 |---|---|
 | Show a scene in a window, with cameras, a sun and captures | [`viewer`](2-viewer.md) |
 | Describe a scene: nodes, meshes, materials, instances, sky, water, labels | [`scene`](1-scene.md) |
-| Open a `.glb` or `.gltf` | [`loaders`](6-loaders.md) |
+| Open a `.glb` or `.gltf` | [`gltf`](6-gltf.md) |
 | Read the keyboard, the mouse and fingers | [`input`](3-input.md) |
 | Move a camera from the keyboard, mouse, fingers or a pad | [`camera`](4-camera.md) |
 | Say where a scene is seen from, or find what is under the pointer | [`viewpoint`](29-viewpoint.md) |
@@ -33,7 +33,7 @@ root), so they say exactly what `go doc` says; for the whole comment of anything
 | [`camera`](4-camera.md) | Orbit, walking, map and headset controllers that move a viewpoint from input |
 | [`draw2d`](5-draw2d.md) | A list of flat shapes in layout pixels, which the backends paint over everything |
 | [`svg`](23-svg.md) | SVG documents read and drawn into pictures, as icon sets need |
-| [`loaders`](6-loaders.md) | glTF 2.0 with the renderer's extras |
+| [`gltf`](6-gltf.md) | glTF 2.0 with the renderer's extras |
 | [`graphics`](7-graphics.md) | `Vector`, `Matrix`, transformations and projections |
 | [`window`](8-window.md) | A program in a window: its `Options`, its `Callbacks` (update, draw) and the `Application` they make |
 | [`immediate`](22-immediate.md) | The immediate-mode `Renderer` contract: shapes drawn at once, every frame |

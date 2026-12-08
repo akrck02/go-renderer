@@ -23,7 +23,7 @@ takes a minute; later ones are quick.
 cgo is off, or there is no C compiler. Install one (`gcc`, or Xcode's command line tools on macOS
 with `xcode-select --install`) and check that `go env CGO_ENABLED` prints `1`.
 
-Packages that need no window (`scene`, `draw2d`, `input`, `loaders`, `gles`, `opengl/overlay`)
+Packages that need no window (`scene`, `draw2d`, `input`, `gltf`, `gles`, `opengl/overlay`)
 build without cgo. Only `opengl`, `windowloop`, `viewer`, `metal` (on macOS), `cmd/visor` and the
 root's `main.go` need it.
 

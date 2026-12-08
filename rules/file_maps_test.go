@@ -13,7 +13,7 @@ import (
 )
 
 // fileMapHeading starts the list in a package comment that says where each part of the package
-// is: loaders, scene and svg have one, so a newcomer finds where the sky or a stroke is without
+// is: gltf, scene and svg have one, so a newcomer finds where the sky or a stroke is without
 // opening every file.
 const fileMapHeading = "Where each part"
 

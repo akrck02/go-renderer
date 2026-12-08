@@ -24,7 +24,7 @@ PACKAGES = [
     ("viewpoint", "29-viewpoint.md", "", ""),
     ("draw2d", "5-draw2d.md", "", ""),
     ("svg", "23-svg.md", "", ""),
-    ("loaders", "6-loaders.md", "", ""),
+    ("gltf", "6-gltf.md", "", ""),
     ("graphics", "7-graphics.md", "", ""),
     ("window", "8-window.md", "", ""),
     ("immediate", "22-immediate.md", "", ""),

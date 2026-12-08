@@ -23,7 +23,7 @@ import (
 	"time"
 
 	"github.com/akrck02/go-renderer/failure"
-	"github.com/akrck02/go-renderer/loaders"
+	"github.com/akrck02/go-renderer/gltf"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
 	"github.com/akrck02/go-renderer/viewer"
@@ -179,7 +179,7 @@ func openScene(sampleName string, arguments []string) (*scene.Scene, string, err
 		return nil, "", NoScene
 	}
 	path := arguments[0]
-	world, err := loaders.LoadScene(path)
+	world, err := gltf.LoadScene(path)
 	if err != nil {
 		return nil, "", failure.Wrap(SceneNotLoaded, path, err)
 	}

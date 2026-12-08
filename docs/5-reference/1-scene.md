@@ -113,7 +113,7 @@ type DetailLevel struct {
 
 ### Environment
 
-Environment holds the lighting and atmosphere. Its zero value is daylight, as DefaultEnvironment gives: each light field left zero means the default one (EffectiveLight), and every other field says what its zero means, so a Scene literal is lit. A light whose zeros mean none (a cave, a night lit only by lamps) says so with ExactLight, which DefaultEnvironment, scene.New and the loaders' scenes already set.
+Environment holds the lighting and atmosphere. Its zero value is daylight, as DefaultEnvironment gives: each light field left zero means the default one (EffectiveLight), and every other field says what its zero means, so a Scene literal is lit. A light whose zeros mean none (a cave, a night lit only by lamps) says so with ExactLight, which DefaultEnvironment, scene.New and gltf's scenes already set.
 
 ```go
 type Environment struct {

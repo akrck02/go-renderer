@@ -59,7 +59,7 @@ func meanLinearBrightness(texture *Texture) float64 {
 }
 
 // TestABuiltInTextureAskedForFromSeveralGoroutinesIsMadeOnce asks for every built-in texture from
-// eight goroutines at once, as loaders reading several files in parallel do: each name must give
+// eight goroutines at once, as gltf reading several files in parallel does: each name must give
 // one shared texture, and an unknown name none.
 func TestABuiltInTextureAskedForFromSeveralGoroutinesIsMadeOnce(test *testing.T) {
 	const goroutines = 8

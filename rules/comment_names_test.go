@@ -9,13 +9,13 @@ import (
 	"testing"
 )
 
-// commentName is a package's name and one of its names, as a comment writes it: loaders.FileNotRead.
+// commentName is a package's name and one of its names, as a comment writes it: gltf.FileNotRead.
 var commentName = regexp.MustCompile(`\b([a-z][a-z0-9]*)\.([A-Z]\w*)`)
 
 // A comment that names another package's type, function or error code teaches it: go doc shows
-// the comment, and the reference prints it. failure's package comment teaches checking an error
-// with loaders.ModelNotFound, a code loaders never declared (its file codes are FileNotRead and
-// NotAFile), so the example a reader copies does not build. Every name of the module's packages a
+// the comment, and the reference prints it. failure's package comment once taught checking an
+// error with loaders.ModelNotFound, a code the package (gltf now) never declared (its file codes
+// are FileNotRead and NotAFile), so the example a reader copied did not build. Every name of the module's packages a
 // comment writes as package.Name is one the package declares.
 func TestEveryNameACommentGivesAPackageIsDeclaredThere(test *testing.T) {
 	declared := namesByPackage(test)

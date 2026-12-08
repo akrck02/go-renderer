@@ -15,7 +15,7 @@ var (
 	// beside -sample, or a flag after the scene, which Go's flag package reads as one more
 	// argument (flags go before the scene). Its words name what was left over.
 	ExtraArguments = failure.Define("visor.extra-arguments", "the visor opens one scene, with its flags before it")
-	// SceneNotLoaded is a scene file the loaders could not read; its cause says why.
+	// SceneNotLoaded is a scene file gltf could not read; its cause says why.
 	SceneNotLoaded = failure.Define("visor.scene-not-loaded", "the scene file cannot be loaded")
 	// ProfileNotStarted is a -cpu-profile that cannot be written or started.
 	ProfileNotStarted = failure.Define("visor.profile-not-started", "the CPU profile cannot be written")

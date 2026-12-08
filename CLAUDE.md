@@ -8,7 +8,7 @@ with `docs/4-guides/1-architecture.md`; the viewer controls are in `docs/4-guide
 
 ```bash
 go vet ./...
-go test ./camera ./opengl ./graphics ./loaders ./scene
+go test ./camera ./opengl ./graphics ./gltf ./scene
 go run ./cmd/visor scene.glb                     # needs a display and OpenGL 4.1
 go run ./cmd/visor -capture frame.png scene.glb  # one frame to PNG
 ```

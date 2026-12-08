@@ -282,7 +282,7 @@ func interlacedTranslucentPNG(side int) []byte {
 	return content.Bytes()
 }
 
-// DecodingBytes promises the most decoding takes, and loaders counts a picture's pixels against a
+// DecodingBytes promises the most decoding takes, and gltf counts a picture's pixels against a
 // file's allowance by it. Go decodes an interlaced PNG one pass at a time, each into a picture of
 // its own, before it lays them into the whole: twice the pixels DecodingBytes counts for
 // straight RGBA, so a file of interlaced textures takes twice what it is allowed.

@@ -54,7 +54,7 @@ Emoji joined by U+200D (a family, a skin tone) still show as their parts, as eve
 ## What was already portable
 
 Most of Go Renderer is plain Go and builds for WebAssembly as it is: the scene (`scene`), the
-frame planning (`internal/sceneplan`), cameras (`camera`), glTF loading (`loaders`), input (`input`), the
+frame planning (`internal/sceneplan`), cameras (`camera`), glTF loading (`gltf`), input (`input`), the
 2D draw lists (`draw2d`) and the overlay painter with its atlas and fonts (`opengl/overlay`, which
 rasterises on the processor and embeds its fonts with `go:embed`). Only three packages are tied to
 the desktop, through GLFW and cgo: `opengl`, `windowloop` and `viewer`.
@@ -221,7 +221,7 @@ servers usually do on the fly. The fonts and icons are inside it, so the page lo
   wind and snow (textures are drawn already, as on the desktop). It is a translation of the desktop shaders to GLSL ES, a larger piece of
   work.
 - True instanced drawing, so that very large forests do not cost a copy of each mesh.
-- Fetching a `.glb` from the page: `loaders.ReadScene` reads its bytes, but `browser` has no
+- Fetching a `.glb` from the page: `gltf.ReadScene` reads its bytes, but `browser` has no
   `fetch` for them yet, so a program brings its own (`syscall/js`) or embeds the file.
 - The on-screen keyboard, and the system clipboard at any time.
 - WebGPU, and smaller files with TinyGo.

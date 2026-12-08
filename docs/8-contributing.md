@@ -10,7 +10,7 @@ Each folder is one idea, and dependencies point one way: the scene knows nothing
 | Folder | What lives there | Needs |
 |---|---|---|
 | `graphics`, `immediate`, `window` | Vectors and matrices, the immediate-mode `Renderer` contract, a program's window and loop | plain Go |
-| `scene`, `scene/sample`, `loaders` | The retained scene, glTF files, the sample island | plain Go |
+| `scene`, `scene/sample`, `gltf` | The retained scene, glTF files, the sample island | plain Go |
 | `internal/shading` | What every backend's shaders agree on; the sources live in each backend | plain Go |
 | `internal/sceneplan` | What a frame draws, decided once for every backend; internal, as only the module's backends use it | plain Go |
 | `internal/grapheme` | What Unicode says of where a text may be cut (accents, conjuncts, Hangul, flags), and its compositions of a letter and an accent, for the overlay and dead keys | plain Go |
@@ -103,7 +103,7 @@ at what they wrote before committing it:
 | Flag | Writes |
 |---|---|
 | `go test ./opengl -run Texture -update` | the reference pictures in `opengl/testdata` |
-| `go test ./loaders -run TutorialsIsland -update-island` | lesson 6's `docs/3-the-quest/island.glb` |
+| `go test ./gltf -run TutorialsIsland -update-island` | lesson 6's `docs/3-the-quest/island.glb` |
 | `GO_RENDERER_TUTORIAL_TESTS=1 xvfb-run -a go test ./viewer -run Tutorial -update-tutorial-pictures` | every lesson's picture, drawn from its code |
 
 After changing a public name or its comment, regenerate the reference:
@@ -127,7 +127,7 @@ python3 docs/4-guides/floors.py
 |---|---|
 | `test` | `gofmt`, `go vet ./...` and `go test ./...` on Ubuntu, with the OpenGL, X11 and Wayland headers, under Xvfb with Mesa's software driver and `GO_RENDERER_SCREEN_TESTS=1`, so the tests that draw and those that take the screen run |
 | `tutorial` | the tutorial's build test (`GO_RENDERER_TUTORIAL_TESTS=1`): every lesson, bonus, Get started's first scene and the guides' whole programs, built from the pages; under Xvfb with `GO_RENDERER_SCREEN_TESTS=1`, each lesson's picture drawn from its program and compared with the page's |
-| `browser` | `go vet` with `GOOS=js GOARCH=wasm` of every package a web page uses, then their tests under Node, twice (`-count=2`), so a test that leaves the page changed fails; `loaders` is left out, as one of its tests starts a child process |
+| `browser` | `go vet` with `GOOS=js GOARCH=wasm` of every package a web page uses, then their tests under Node, twice (`-count=2`), so a test that leaves the page changed fails; `gltf` is left out, as one of its tests starts a child process |
 | `android` | `go vet` of `android` and `openxr` for arm64, with the runner's NDK (`$ANDROID_NDK_LATEST_HOME`) |
 | `nintendo3ds` | the shader binaries (`.shbin`) made again from their `.v.pica` sources with `go generate` and checked with `git diff --exit-code` and `git status --porcelain` (a binary changed, or made and not kept); then the 3DS programs (each `cmd/*/main.go` with a `//go:build nintendo3ds` line) built with the author's TinyGo (`0.42.0-3ds.2`, downloaded and checked against its checksum) in devkitPro's image, by the same step that checks the garbage of the planner, of the overlay and its font packages, and of `nintendo3ds` under TinyGo (`go test -timeout 20m -run UnderTinyGo ./nintendo3ds`, which builds those programs and `nintendo3ds/testdata/everypath`, a program that calls every export of `nintendo3ds`, with `-print-allocs`; holds each allocation, by its function and what it allocates, to code that runs when something is made or grows; and skips where TinyGo is missing, but fails here, where `GO_RENDERER_TINYGO_REQUIRED=1` says TinyGo must be there) |
 | `thirty-two-bit` | `go test` with `GOARCH=386` of the plain-Go packages, where `int` has 32 bits as on the 3DS and older phones |
@@ -144,11 +144,11 @@ in the platform's guide.
 ```sh
 # a web page: vet what a page can import, then run its tests under Node (the CI does both)
 GOOS=js GOARCH=wasm go vet ./browser ./cmd/web-island ./gles ./frameloop ./input ./draw2d ./graphics \
-  ./camera ./loaders ./immediate ./window ./scene/... ./internal/... ./opengl/overlay/...
+  ./camera ./gltf ./immediate ./window ./scene/... ./internal/... ./opengl/overlay/...
 GOOS=js GOARCH=wasm go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" -count=2 ./browser ./gles \
   ./input ./draw2d ./frameloop ./graphics ./camera ./scene/... ./internal/... ./opengl/overlay/... ./svg ./failure
 # 32-bit: the 3DS and old phones have a 32-bit int (the CI runs this too)
-GOARCH=386 go test ./gles ./internal/... ./opengl/overlay ./loaders ./input ./scene/... ./failure
+GOARCH=386 go test ./gles ./internal/... ./opengl/overlay ./gltf ./input ./scene/... ./failure
 # Android and headsets: vet with the NDK's compiler for 64-bit ARM (API level 29 here; the CI does too)
 CC=<ndk>/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang \
   GOOS=android GOARCH=arm64 CGO_ENABLED=1 go vet ./android/... ./openxr/...
@@ -178,7 +178,7 @@ direction. In the author's words:
     instancing, levels of detail, the overlay of labels and notices with its font and icon atlas
     in `opengl/overlay`, and the 2D draw lists of `draw2d` it paints), `camera`, `input`,
     `viewer`, `cmd/visor` and the documentation in `docs/`; it also extended `graphics`,
-    `loaders` and the first `models` package;
+    `loaders` (now `gltf`) and the first `models` package;
   - since October 2026: the shared window loop (`windowloop`), the frame planning both scene
     renderers share (`internal/sceneplan`), the sample island (`scene/sample`) and the Metal
     renderers in `metal/` (flat and 3D: `FlatWindow`, `FlatRenderer`, `SceneWindow`,
@@ -202,7 +202,7 @@ direction. In the author's words:
   `Renderer` contract and `models` (split into `immediate`, `window` and `camera.Lens`, since
   December 2026 `viewpoint.Lens`), the
   `graphics` maths (`Vec4`/`Mat4` became `Vector`/`Matrix`), the first OpenGL work
-  (`opengl.Window`, `opengl.Renderer`), `loaders.LoadModel`, the root `main.go` and the stubs:
+  (`opengl.Window`, `opengl.Renderer`), `gltf.LoadModel`, the root `main.go` and the stubs:
   whole-word names, comments, coded errors instead of panics and prints. This refactoring is
   pending his review.
 - **AI-written work** goes on a `feature/…` branch, never on `main`. Its commits end with a

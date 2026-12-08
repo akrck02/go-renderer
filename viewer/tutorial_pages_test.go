@@ -68,7 +68,7 @@ func TestTheWindCardSitsInTheBottomLeftCornerOfAnyWindow(test *testing.T) {
 const tutorialIsland = "docs/3-the-quest/island.glb"
 
 // Lesson 6 opens island.glb and its checkpoint runs the visor on it. No step made that file and
-// the repository held none; now the lesson names the one beside its pages, which the loaders'
+// the repository held none; now the lesson names the one beside its pages, which gltf's
 // tests write and check.
 func TestLessonSixsFileIsOneANewcomerHas(test *testing.T) {
 	if !strings.Contains(readLesson(test, "6-scenes-from-files.md"), "go run ./cmd/visor "+tutorialIsland) {

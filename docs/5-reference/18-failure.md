@@ -18,7 +18,7 @@ that happens while loading or building, never in a frame.
 
 Callers check an error by its code, wrapped or not:
 
-    if failure.Is(err, loaders.FileNotRead) { … }
+    if failure.Is(err, gltf.FileNotRead) { … }
 
 errors.Is works the same way, since an error made by Wrap answers to its code.
 

@@ -13,7 +13,7 @@ The renderer only draws. It does not know what a town or a season is: other prog
 scene, and it shows the result.
 
 <p align="center">
-  <img alt="Immediate mode: your program's Update and Draw call the hand-written immediate.Renderer contract, drawn by the software, opengl, vulkan, metal or webgpu backend. A retained scene: glTF 2.0 through loaders into scene and sceneplan, drawn by the scene renderers: opengl and metal on the desktop, gles in browsers and on Android" src="../images/two-ways.svg" width="880">
+  <img alt="Immediate mode: your program's Update and Draw call the hand-written immediate.Renderer contract, drawn by the software, opengl, vulkan, metal or webgpu backend. A retained scene: glTF 2.0 through gltf into scene and sceneplan, drawn by the scene renderers: opengl and metal on the desktop, gles in browsers and on Android" src="../images/two-ways.svg" width="880">
 </p>
 
 ## Packages
@@ -50,7 +50,7 @@ scene, and it shows the result.
 | `frameloop` | What the desktop, browser and Android loops share: the fixed-step clock and update step, `Settle` for a capture at rest, `PaintWanted`, which tells whether a frame is painted, and `FollowedAtOnce`, whether the next one comes at once |
 | `windowloop` | The window loop both OpenGL and Metal use: GLFW events and input, drawing on demand, the fixed-step clock, redrawing while resizing, the pointer's shape and lock |
 | `scene` | The retained, backend-independent scene, with its overlay (labels, header, notices). A program tells the renderers what it changed through change marks (`Mesh.Version`, `Instances.Dirty` and `Changed`, taken with `TakeChanges`), which every renderer reads (`scene/changes.go` says who sets and who takes each) |
-| `loaders` | glTF 2.0 loading, including the renderer's extras |
+| `gltf` | glTF 2.0 loading, including the renderer's extras |
 | `opengl/overlay` | Lays out the overlay as rectangles of one atlas of glyphs, icons and rounded corners (no graphics context needed) |
 | `opengl/overlay/lucide` | The Lucide icon font and its table from icon names ("anchor", "clock"…) to characters, embedded so the overlay draws icons by name |
 | `svg` | Reads SVG pictures, the format icon sets are drawn in, and draws them at any size: paths and shapes, groups, transforms, fills and strokes in plain colours; what icons do not use is left out without failing |
@@ -81,7 +81,7 @@ and the tags that change the overlay's fonts and icons), and writes the diagram 
 6  . · cmd/web-emoji · cmd/web-island · openxr · viewer
 5  android · browser · cmd/lamps3ds · cmd/lights3ds · cmd/triangle3ds · metal · opengl
 4  gles · nintendo3ds · windowloop
-3  frameloop · internal/handles · internal/sceneplan · loaders · opengl/overlay · scene/sample ·
+3  frameloop · gltf · internal/handles · internal/sceneplan · opengl/overlay · scene/sample ·
    software · vulkan · webgpu
 2  android/internal/keyreading · camera · scene · svg · window
 1  android/internal/orientation · android/internal/pointerreading · draw2d · immediate ·
@@ -102,7 +102,7 @@ It also checks the rules that matter most:
   `software`, `vulkan`, `webgpu`, `android`, `browser` and `nintendo3ds` share what they have in
   common through the packages below them (`gles`, `internal/sceneplan`), never through each other.
   `opengl/overlay` is let through for now: it holds no OpenGL, and waits for a home of its own.
-- The scene and what a program fills it with (`graphics`, `scene`, `loaders`, `svg`, `draw2d`,
+- The scene and what a program fills it with (`graphics`, `scene`, `gltf`, `svg`, `draw2d`,
   `input`, `camera`, `viewpoint`, `failure`) import no backend, platform or window: they work in a
   test, on any device.
 - What sits in an `internal/` folder (the module's, or a package's own, as
@@ -188,7 +188,7 @@ nothing. A program that sets one of those callbacks itself should call the one i
   derives, from the sun's height, the sky colours and the light of the moment (sun by day, moon by
   night). An `Environment` written by hand may leave its light out: `EffectiveLight()` gives
   each zero field its default, unless `ExactLight` says the zeros were meant (as `New` and the
-  loaders set it).
+  gltf sets it).
 
 Meshes and instances can be marked `Dirty` so a simulation changes them and the backend uploads
 them again; `Instances.MarkChanged(indices...)` uploads only the instances that changed. One
@@ -217,13 +217,13 @@ pays for the raft's triangles, not the island's.
 
 ## Loading
 
-`loaders.LoadScene` reads glTF 2.0 (`.glb` or `.gltf`): the node hierarchy, `COLOR_0`, quantized
+`gltf.LoadScene` reads glTF 2.0 (`.glb` or `.gltf`): the node hierarchy, `COLOR_0`, quantized
 attributes (`KHR_mesh_quantization`: integer positions, normals, colours and indices),
 `EXT_mesh_gpu_instancing` (with a `_COLOR` per instance), and the renderer's
 [extras](4-gltf-extras.md): environment, sky, water, material kinds, levels of detail and walkable
 ground.
 
-`loaders.ReadScene` reads the same from a `.glb`'s content (any `io.Reader`), for programs with no file system
+`gltf.ReadScene` reads the same from a `.glb`'s content (any `io.Reader`), for programs with no file system
 (a web page) or that carry their scene inside them.
 
 ## The scene renderers

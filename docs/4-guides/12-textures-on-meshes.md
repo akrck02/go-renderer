@@ -76,7 +76,7 @@ picture's colours are sRGB, as a PNG's are, and come out as they went in under w
 
 ## Models that bring their own
 
-`loaders.LoadScene` and `ReadScene` read a glTF's materials' base colour texture: a PNG or JPEG
+`gltf.LoadScene` and `ReadScene` read a glTF's materials' base colour texture: a PNG or JPEG
 inside the `.glb`, in a data URI (`data:`, in any case), or beside a `.gltf` (`LoadScene` only, as
 a scene read from bytes has no folder to look in). A mesh may carry several sets of UVs, and the
 texture says which one it is laid by (its `texCoord`, `TEXCOORD_0` when it names none), so that is

@@ -225,12 +225,12 @@ func TestEveryTestFileRunsInOneOfTheCIsTestRuns(test *testing.T) {
 // A build constraint is not enough: the CI's tagged runs test only the overlay, and only the
 // tests their -run filter names ("Small", "OwnFontsBuild" or "OwnIconsBuild"), and its
 // WebAssembly run tests only the packages it lists. A smallfonts test in the overlay whose name
-// lacks "Small", or a browser-only test in loaders, which the WebAssembly run leaves out, runs
+// lacks "Small", or a browser-only test in gltf, which the WebAssembly run leaves out, runs
 // nowhere, and the guard says so.
 func TestATestTheCIsFiltersLeaveOutIsNotCountedAsRun(test *testing.T) {
 	files := map[string]string{
 		"opengl/overlay/cut_fonts_test.go": "//go:build smallfonts\n\npackage overlay\n\nimport \"testing\"\n\nfunc TestTheCutFontsLackNothing(test *testing.T) {}\n",
-		"loaders/fetched_test.go":          "//go:build js && wasm\n\npackage loaders\n\nimport \"testing\"\n\nfunc TestAFetchedFileIsRead(test *testing.T) {}\n",
+		"gltf/fetched_test.go":             "//go:build js && wasm\n\npackage gltf\n\nimport \"testing\"\n\nfunc TestAFetchedFileIsRead(test *testing.T) {}\n",
 	}
 	runs, root := workflowTestRuns(test), test.TempDir()
 	for name, source := range files {
