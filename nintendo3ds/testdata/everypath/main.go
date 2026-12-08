@@ -30,6 +30,8 @@ func main() {
 		return
 	}
 	defer screen.Close()
+	defer top.Release()
+	defer bottom.Release()
 	nintendo3ds.OpenSecondScreenConsole()
 	nintendo3ds.StartMotionControls()
 	defer nintendo3ds.StopMotionControls()

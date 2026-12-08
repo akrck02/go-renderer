@@ -24,3 +24,24 @@ func TestBakesUnderLampsKeepAPlaceForEachNode(test *testing.T) {
 		test.Fatalf("a new turn replaces bake %d; wanted the oldest without lamps, 1", got)
 	}
 }
+
+// A renderer's Release lets go of everything it holds, once: a second Release frees nothing again,
+// since the memory may have gone to another renderer's textures or meshes since.
+func TestReleasingTwiceLetsGoOfEverythingHeldOnce(test *testing.T) {
+	held := map[string]*int{"harbour": new(int), "lighthouse": new(int), "pier": new(int)}
+	var once releaseOnce
+	freed := map[*int]int{}
+	for range 2 {
+		if once.first() {
+			letGoOfAll(held, func(kept *int) { freed[kept]++ })
+		}
+	}
+	if len(freed) != 3 || len(held) != 0 {
+		test.Errorf("%d of 3 things were freed, and %d are still held", len(freed), len(held))
+	}
+	for _, times := range freed {
+		if times != 1 {
+			test.Errorf("a thing was freed %d times, want once", times)
+		}
+	}
+}

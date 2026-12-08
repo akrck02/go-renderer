@@ -84,6 +84,7 @@ type SceneRenderer struct {
 	bound          *Shader
 	frame          sceneplan.Frame
 	viewProjection graphics.Matrix // of the eye being drawn, in the PICA200's clip space
+	release        releaseOnce
 }
 
 // waterLocations are where scene.v.pica reads each uniform.
@@ -271,4 +272,21 @@ func (renderer *SceneRenderer) bind(shader *Shader) {
 	setVector(places.fogColour, shading.fogColour)
 	setVector(places.settings, shading.settings)
 	setVector(places.fog, shading.fog)
+}
+
+// Release lets go of everything the renderer made in the GPU's memory: its shaders, its meshes'
+// bakes and uploads and its textures, for a program that makes another renderer and goes on (a
+// menu, then a game). It also lets go of the planner and the frame it planned, so a released
+// renderer the program still holds keeps no mesh of its scene from the collector. The renderer
+// must not draw again; releasing it again does nothing.
+func (renderer *SceneRenderer) Release() {
+	if !renderer.release.first() {
+		return
+	}
+	renderer.water.Free()
+	renderer.baked.Free()
+	renderer.textured.Free()
+	renderer.meshes.releaseAll()
+	renderer.textures.releaseAll()
+	renderer.planner, renderer.frame = nil, sceneplan.Frame{}
 }

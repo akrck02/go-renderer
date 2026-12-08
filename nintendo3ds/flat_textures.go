@@ -105,3 +105,28 @@ func (renderer *FlatRenderer) uploadAtlas() bool {
 	renderer.atlasVersion = atlas.Version
 	return true
 }
+
+// Release lets go of everything the renderer made in the GPU's memory: its shader, the atlas's and
+// the pictures' textures, the 2D lights' textures and each list's corners, for a program that
+// makes another renderer and goes on (a menu, then a game). The renderer must not paint again;
+// releasing it again does nothing. The rectangles' indices, which every flat renderer shares, are
+// kept.
+func (renderer *FlatRenderer) Release() {
+	if !renderer.release.first() {
+		return
+	}
+	renderer.shader.Free()
+	if renderer.texture != nil {
+		C.freeTexture(renderer.texture)
+	}
+	if renderer.pictures != nil {
+		C.freeTexture(renderer.pictures)
+	}
+	renderer.texture, renderer.pictures = nil, nil
+	renderer.lights.release()
+	for index := range renderer.lists {
+		freeLinearMemory(renderer.lists[index].memory.data)
+		freeLinearMemory(renderer.lists[index].lightMemory.data)
+	}
+	renderer.lists = nil
+}

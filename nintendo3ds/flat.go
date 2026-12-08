@@ -138,6 +138,7 @@ type FlatRenderer struct {
 	nextList   int
 
 	unpainted toldOnce // FlatUnpainted, told the first time a list or its pictures do not fit
+	release   releaseOnce
 }
 
 // paintedList is a list's corners in linear memory, and what they were made for.

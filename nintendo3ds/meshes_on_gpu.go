@@ -91,6 +91,17 @@ func (meshes *meshesOnGPU) nextFrame() {
 	}
 }
 
+// releaseAll lets go of every mesh on the GPU, baked or shaded, and of the merged forests.
+func (meshes *meshesOnGPU) releaseAll() {
+	letGoOfAll(meshes.baked, func(baked *bakedMesh) {
+		for _, variant := range baked.variants {
+			variant.onGPU.free()
+		}
+	})
+	letGoOfAll(meshes.shaded, func(shaded *shadedMesh) { shaded.onGPU.free() })
+	clear(meshes.forests)
+}
+
 // bakedMesh is a mesh's baked versions on the GPU: usually one, more when the mesh is drawn by
 // nodes turned differently or with different materials.
 type bakedMesh struct {

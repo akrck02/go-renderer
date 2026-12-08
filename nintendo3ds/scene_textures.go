@@ -124,6 +124,14 @@ func (store *textureStore) free(kept *surfaceTexture) {
 	C.freeSurfaceTexture(kept.texture)
 }
 
+// releaseAll lets go of every texture the store holds.
+func (store *textureStore) releaseAll() {
+	for key, kept := range store.byTexture {
+		store.free(kept)
+		delete(store.byTexture, key)
+	}
+}
+
 // beginEye forgets the colour stage: prepareScene and the overlay set it between eyes.
 func (store *textureStore) beginEye() { store.stageSet, store.bound = false, nil }
 
