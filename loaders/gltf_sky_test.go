@@ -21,7 +21,7 @@ func TestASceneFilesSkyExtrasGiveItsSky(test *testing.T) {
 		"stars": {"density": 0.6, "daytimeVisibility": 0.2},
 		"moon": {"size": 2, "phase": 0.25},
 		"clouds": {"coverage": 0.4},
-		"constellations": [{"name": "arc", "stars": [[0, 1, 0], [0.2, 1, 0]], "lines": [[0, 1], [0, 7]]}],
+		"constellations": [{"name": "arc", "stars": [[0, 1, 0], [0.2, 1, 0]], "lines": [[0, 1], [1, 0]]}],
 		"nightImage": "night.png"}}}}]}`
 	path := filepath.Join(directory, "sky.gltf")
 	if err := os.WriteFile(path, []byte(document), 0o644); err != nil {
@@ -158,7 +158,6 @@ func TestALongNameInAFileIsNotQuotedWholeInItsError(test *testing.T) {
 // level's mesh 0.5 names no mesh (partNumber): the file may be refused or the line left out, but
 // the line must not be drawn to star 1, which the file never named.
 func TestAConstellationLineToAStarNumberThatIsNotWholeIsNotDrawnToTheStarBelow(test *testing.T) {
-	test.Skip("hunter: linesFromExtras cuts each end with int(), so [0, 1.5] becomes a line from star 0 to star 1 (round 260)")
 	directory := test.TempDir()
 	document := `{"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [], "extras": {"environment": {"sky": {
 		"constellations": [{"name": "arc", "stars": [[0, 1, 0], [0.2, 1, 0]], "lines": [[0, 1.5]]}]}}}}]}`
@@ -173,6 +172,23 @@ func TestAConstellationLineToAStarNumberThatIsNotWholeIsNotDrawnToTheStarBelow(t
 	for _, constellation := range world.Environment.Sky.Constellations {
 		if slices.Contains(constellation.Lines, [2]int{0, 1}) {
 			test.Errorf("the line [0, 1.5] was read as %v", constellation.Lines)
+		}
+	}
+}
+
+// A constellation's line whose end names a star the constellation does not have, -1 or past its
+// last, names nothing, as any number naming a part (partNumber): the file is refused, as one
+// whose mesh names a material it lacks is, rather than the line left for the renderer to skip.
+func TestAConstellationLineToAStarThatDoesNotExistIsInvalid(test *testing.T) {
+	for _, line := range []string{"[0, 7]", "[-1, 1]"} {
+		path := filepath.Join(test.TempDir(), "sky.gltf")
+		document := `{"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [], "extras": {"environment": {"sky": {
+			"constellations": [{"name": "arc", "stars": [[0, 1, 0], [0.2, 1, 0]], "lines": [` + line + `]}]}}}}]}`
+		if err := os.WriteFile(path, []byte(document), 0o644); err != nil {
+			test.Fatal(err)
+		}
+		if _, err := LoadScene(path); !errors.Is(err, InvalidGLTF) {
+			test.Errorf("the line %s: %v, not %s", line, err, InvalidGLTF.Name())
 		}
 	}
 }

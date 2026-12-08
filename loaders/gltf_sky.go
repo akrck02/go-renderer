@@ -26,8 +26,10 @@ func (file *gltfFile) applySky(environment *scene.Environment, extras map[string
 	applyStars(&sky.Stars, definition)
 	applyMoon(sky, definition)
 	applyClouds(&sky.Clouds, definition)
-	sky.Constellations = constellationsFromExtras(definition["constellations"])
 	var err error
+	if sky.Constellations, err = constellationsFromExtras(definition["constellations"]); err != nil {
+		return err
+	}
 	if sky.DayImage, err = file.skyImageFromExtras(definition["dayImage"]); err != nil {
 		return err
 	}
@@ -85,7 +87,7 @@ func applyClouds(clouds *scene.Clouds, definition map[string]any) {
 	clouds.Scale = extraNumber(values, "scale", clouds.Scale)
 }
 
-func constellationsFromExtras(value any) []scene.Constellation {
+func constellationsFromExtras(value any) ([]scene.Constellation, error) {
 	list, _ := value.([]any)
 	var constellations []scene.Constellation
 	for _, entry := range list {
@@ -94,14 +96,17 @@ func constellationsFromExtras(value any) []scene.Constellation {
 			continue
 		}
 		name, _ := values["name"].(string)
+		stars := directionsFromExtras(values["stars"])
+		lines, err := linesFromExtras(values["lines"], len(stars))
+		if err != nil {
+			return nil, err
+		}
 		constellations = append(constellations, scene.Constellation{
-			Name:  name,
-			Stars: directionsFromExtras(values["stars"]),
-			Lines: linesFromExtras(values["lines"]),
+			Name: name, Stars: stars, Lines: lines,
 			Color: extraVector(values, "color", graphics.Vector{0.75, 0.85, 1, 1}),
 		})
 	}
-	return constellations
+	return constellations, nil
 }
 
 func directionsFromExtras(value any) []graphics.Vector {
@@ -113,7 +118,10 @@ func directionsFromExtras(value any) []graphics.Vector {
 	return directions
 }
 
-func linesFromExtras(value any) [][2]int {
+// linesFromExtras reads a constellation's lines, each two of its starCount stars by number. An
+// end that names no star, or is not whole, is refused, as any number naming a part is
+// (partNumber); an entry that is not two numbers is left out.
+func linesFromExtras(value any, starCount int) ([][2]int, error) {
 	list, _ := value.([]any)
 	var lines [][2]int
 	for _, entry := range list {
@@ -123,11 +131,20 @@ func linesFromExtras(value any) [][2]int {
 		}
 		first, firstIsNumber := pair[0].(float64)
 		second, secondIsNumber := pair[1].(float64)
-		if firstIsNumber && secondIsNumber {
-			lines = append(lines, [2]int{int(first), int(second)})
+		if !firstIsNumber || !secondIsNumber {
+			continue
 		}
+		var line [2]int
+		var err error
+		if line[0], err = partNumber("constellation star", first, starCount); err != nil {
+			return nil, err
+		}
+		if line[1], err = partNumber("constellation star", second, starCount); err != nil {
+			return nil, err
+		}
+		lines = append(lines, line)
 	}
-	return lines
+	return lines, nil
 }
 
 // skyImageFromExtras loads a panorama from a path, or six cube faces from {faces: [...]}.

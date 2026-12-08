@@ -43,11 +43,12 @@ breaks its rules instead of drawing something half broken:
   the first is shown. A file without scenes shows every node, from those no other node lists as
   a child; then every node must be reached from them, so a loop with no root is refused.
 * **Numbers that name something** (a scene, a node, a mesh, a material, a buffer, a buffer view,
-  an accessor, a texture, its picture or its sampler, a mesh in the `detail` extras and the
-  accessors of a water variation) must name one that exists. All are held to it alike: one that
-  names none, -1, past the last or not whole (`0.5`), is refused, not read as if it were not
-  there or cut to the number below. A `detail` level naming a mesh with no triangles is left
-  out: that mesh has nothing to draw in the finer one's place.
+  an accessor, a texture, its picture or its sampler, a mesh in the `detail` extras, the
+  accessors of a water variation and the two stars of a constellation's line) must name one that
+  exists. All are held to it alike: one that names none, -1, past the last or not whole (`0.5`),
+  is refused, not read as if it were not there or cut to the number below. A `detail` level
+  naming a mesh with no triangles is left out: that mesh has nothing to draw in the finer one's
+  place.
 * **A picture says what it is.** One in a buffer view declares its `mimeType`, and any picture's
   `mimeType` is its own format (`image/png` for a PNG, `image/jpeg` for a JPEG): a PNG declared
   `image/jpeg` is refused, as a viewer that trusts the declaration would read it wrong. A picture

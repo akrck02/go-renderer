@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"math"
 	"os"
 	"path/filepath"
@@ -259,4 +262,89 @@ func TestANumberThatNamesNoPartIsRefused(test *testing.T) {
 			}
 		}
 	}
+}
+
+// floatsTurnedToIntsElsewhere are the functions that may turn a JSON number into an int without
+// partNumber, each with why: partNumber holds the rule, and extraCount reads a count, not a
+// part's number, with its own rule (whole, from 1).
+var floatsTurnedToIntsElsewhere = map[string]string{
+	"partNumber": "the rule itself",
+	"extraCount": "a count of cells, held whole and from 1 there",
+}
+
+// A number in the extras is a float64, and int() cuts 1.5 to 1: a number naming a part read that
+// way names the part below instead of none. Every such number goes through partNumber, so no
+// function of the loader turns a float64 it read from JSON into an int by itself.
+func TestEveryJSONNumberTurnedIntoAnIntGoesThroughPartNumber(test *testing.T) {
+	paths, err := filepath.Glob("*.go")
+	if err != nil {
+		test.Fatal(err)
+	}
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		parsed, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+		if err != nil {
+			test.Fatal(err)
+		}
+		for _, declaration := range parsed.Decls {
+			function, isFunction := declaration.(*ast.FuncDecl)
+			if !isFunction || function.Body == nil || floatsTurnedToIntsElsewhere[function.Name.Name] != "" {
+				continue
+			}
+			for _, name := range floatsCutToInts(function.Body) {
+				test.Errorf("%s: %s turns %s, a JSON number, into an int: use partNumber", path, function.Name.Name, name)
+			}
+		}
+	}
+}
+
+// floatsCutToInts are the names a body reads as float64 from JSON (name, ok := value.(float64))
+// and then gives to int().
+func floatsCutToInts(body *ast.BlockStmt) []string {
+	fromJSON := map[string]bool{}
+	var cut []string
+	ast.Inspect(body, func(node ast.Node) bool {
+		if name, found := floatAsserted(node); found {
+			fromJSON[name] = true
+		}
+		if name, found := intConverted(node); found && fromJSON[name] {
+			cut = append(cut, name)
+		}
+		return true
+	})
+	return cut
+}
+
+// floatAsserted is the name an assignment gives a value asserted to be a float64.
+func floatAsserted(node ast.Node) (string, bool) {
+	assignment, isAssignment := node.(*ast.AssignStmt)
+	if !isAssignment || len(assignment.Rhs) != 1 {
+		return "", false
+	}
+	assertion, isAssertion := assignment.Rhs[0].(*ast.TypeAssertExpr)
+	if !isAssertion {
+		return "", false
+	}
+	typeName, isTypeName := assertion.Type.(*ast.Ident)
+	name, isName := assignment.Lhs[0].(*ast.Ident)
+	if !isTypeName || typeName.Name != "float64" || !isName {
+		return "", false
+	}
+	return name.Name, true
+}
+
+// intConverted is the name a call int(name) converts.
+func intConverted(node ast.Node) (string, bool) {
+	call, isCall := node.(*ast.CallExpr)
+	if !isCall || len(call.Args) != 1 {
+		return "", false
+	}
+	function, isFunctionName := call.Fun.(*ast.Ident)
+	argument, isArgumentName := ast.Unparen(call.Args[0]).(*ast.Ident)
+	if !isFunctionName || function.Name != "int" || !isArgumentName {
+		return "", false
+	}
+	return argument.Name, true
 }
