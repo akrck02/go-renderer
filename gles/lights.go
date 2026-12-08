@@ -35,6 +35,7 @@ func newLightLayer(functions Functions) (*lightLayer, error) {
 	}
 	multiplyProgram, err := newProgram(functions, lightAreaVertexShader, lightMultiplyShader, backdropAttributes)
 	if err != nil {
+		addProgram.deleteProgram() // made, and no layer will hold it for Release
 		return nil, err
 	}
 	layer := &lightLayer{functions: functions, addProgram: addProgram, multiplyProgram: multiplyProgram,

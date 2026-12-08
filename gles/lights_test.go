@@ -83,7 +83,6 @@ func TestTheLightOfAnUnlimitedDeviceEndsWhereIntHasThirtyTwoBits(test *testing.T
 // pass goes on without lights and keeps no layer to delete, so Release, which "deletes everything
 // the renderer made in its context: its programs", would never reach a program left here.
 func TestALightLayerThatCannotBeMadeLeavesNoProgramBehind(test *testing.T) {
-	test.Skip("hunter: a light layer whose multiply program fails to link leaves its add program on the context, out of Release's reach (round 247)")
 	const programsInALightLayer = 2
 	for failAt := 1; failAt <= programsInALightLayer; failAt++ {
 		fake := &failingLinks{recorder: newRecorder(), failAt: failAt, live: map[Program]bool{}}
