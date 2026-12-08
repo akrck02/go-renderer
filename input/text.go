@@ -54,7 +54,9 @@ func (state *State) addCharacter(character rune) {
 	state.characters = append(state.characters, character)
 }
 
-// TypedText returns the characters typed during this step, in order.
+// TypedText returns the characters typed during this step, in order, without line breaks: a
+// field of one line takes an Enter, or a pasted text's '\n', as no character.
+// TypedTextWithLineBreaks keeps them.
 func (state *State) TypedText() string {
 	if len(state.characters) == 0 {
 		return "" // most steps type nothing: then nothing is made

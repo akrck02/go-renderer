@@ -8,5 +8,7 @@
 // fonts instead, as every system's own text does: a phone carries a Noto font for every script.
 // The fonts are found by their file names, which name their script (NotoSansArabic,
 // NotoSansCJK); a character no font is named for is looked for in every font, the last resort.
-// Each file is read only when a character needs it, and once.
+// A file is read only when a character needs it. One whose font has the character is kept; one
+// whose fonts lack it is let go, and read again when a later character is looked for in it.
+// The font found for each character is remembered, so each is searched for once.
 package fontfiles
