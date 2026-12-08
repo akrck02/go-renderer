@@ -151,3 +151,12 @@ func TestManyPrimitivesTimesManyDetailLevelsAreRefused(test *testing.T) {
 		test.Errorf("the child ended with %v and printed:\n%.600s", err, printed)
 	}
 }
+
+// A detail level's mesh is a number in the extras, where JSON allows 0.5 as well as 0. A number
+// that is not whole names no mesh, as -1 does, so it is refused rather than cut to the mesh below.
+func TestADetailLevelWhoseMeshNumberIsNotWholeIsInvalid(test *testing.T) {
+	test.Skip("hunter: detailLevels turns \"mesh\": 0.5 into mesh 0 with int(), and the file is read (round 259)")
+	expectInvalidGLTF(test, func(document map[string]any) {
+		document["meshes"].([]any)[0].(map[string]any)["extras"] = map[string]any{"detail": []any{map[string]any{"mesh": 0.5}}}
+	})
+}

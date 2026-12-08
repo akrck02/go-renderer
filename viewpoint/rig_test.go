@@ -126,6 +126,28 @@ func TestTheCoveringLensKeepsItsMarginWhenItStepsFarBack(test *testing.T) {
 	checkCoversEveryEye(test, "two pairs of eyes 0.78 radians apart", eyes, fields)
 }
 
+// A world tens of kilometres wide puts the rig far from the origin. There a point one unit from
+// the eyes is rounded in float32 by millimetres, which turns a lens aimed through it by more than
+// coveringMargin, so the far corners of the eyes' views must still fall inside the lens.
+func TestTheCoveringLensKeepsItsMarginFarFromTheOrigin(test *testing.T) {
+	test.Skip("hunter: 50 km from the origin, middle + forward is rounded by about 4 mm and turns the lens past coveringMargin (round 259)")
+	rig := Rig{Position: graphics.Vector{50000, 0, 35000, 1}, YawRadians: 0.6, Scale: 2}
+	eyes, fields := headsetEyes(graphics.QuaternionAroundY(0.3))
+	const near, far = 0.1, 500
+	covering, aspect := CoveringLens(rig, eyes, fields, near, far)
+	coveringView := covering.ProjectionMatrix(float64(aspect)).
+		Multiply(graphics.LookAt(covering.Position, covering.Target, covering.Up))
+	for index, eye := range eyes {
+		eyeToWorld := rig.worldPose(eye).Matrix()
+		corners := frustumCorners(fields[index], far, far)
+		for _, corner := range corners[:4] {
+			if clip := coveringView.Apply(eyeToWorld.Apply(corner)); !insideClip(clip) {
+				test.Fatalf("eye %d's far corner is outside the covering lens (clip %v)", index, clip)
+			}
+		}
+	}
+}
+
 // checkCoversEveryEye fails the test when a corner of an eye's view, from its near plane to its
 // far one, lies outside the lens CoveringLens plans for the eyes.
 func checkCoversEveryEye(test *testing.T, name string, eyes []graphics.Pose, fields []graphics.FieldOfView) {
