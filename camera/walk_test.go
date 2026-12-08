@@ -182,3 +182,24 @@ func TestAWalkerCoversItsSpeedAheadAndNoMoreAtAnAngle(test *testing.T) {
 		}
 	}
 }
+
+// A walker's lens looks where the walker faces wherever the walker stands: LensHeading, and every
+// view built from the lens, read the direction from Position to Target. Fifty kilometres from the
+// origin, a target one unit ahead is rounded in float32 by millimetres, turning that direction by
+// thousandths of a radian, so a lens a few kilometres out would face a heading the walker does not.
+func TestAWalkersLensFacesItsHeadingFarFromTheOrigin(test *testing.T) {
+	test.Skip("hunter: Walk.Update sets Target to eye + viewDirection, which 50 km out float32 rounds by millimetres, as aimedTarget avoids in viewpoint (round 261)")
+	const toleranceRadians = 1e-4
+	worst := 0.0
+	for step := range 20 {
+		walk := NewWalk(50000, 35000, 1.7, 2)
+		walk.Yaw = wrapAngle(float64(step) * 0.31)
+		var lens viewpoint.Lens
+		walk.Update(nil, 0, &lens)
+		turned := math.Abs(wrapAngle(LensHeading(lens) - walk.Heading()))
+		worst = max(worst, turned)
+	}
+	if worst > toleranceRadians {
+		test.Errorf("the lens faced up to %v radians away from the walker's heading, want under %v", worst, toleranceRadians)
+	}
+}

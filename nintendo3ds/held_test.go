@@ -5,6 +5,7 @@ import (
 	"go/parser"
 	"go/token"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -131,6 +132,50 @@ func TestEveryFreeInsideAFrameIsOfMemoryNoDrawOfTheFrameReads(test *testing.T) {
 	graph := callGraphOf(test, ".")
 	for _, path := range pathsToFrees(graph) {
 		test.Errorf("%s frees GPU memory inside a frame: retire it, or say in freedSafelyInAFrame why no draw reads it", strings.Join(path, " → "))
+	}
+}
+
+// A shader or buffer freed in the middle of a frame is freed while a draw of the frame may read it,
+// whatever the name of the method that frees it. The search for frees must find such a call, so a
+// copy of the package whose PaintOver frees its renderer's shader must show a path to a free.
+func TestTheSearchForFreesInsideAFrameSeesAShaderFreedInAPaint(test *testing.T) {
+	test.Skip("hunter: pathsToFrees stops at any function named Free, as if it were a frame's boundary, so Shader.Free called inside PaintOver is never seen (round 261)")
+	folder := test.TempDir()
+	copyPackageWith(test, folder, "flat.go", "\trenderer.layer.Drawing = list\n", "\trenderer.layer.Drawing = list\n\trenderer.shader.Free()\n")
+	for _, path := range pathsToFrees(callGraphOf(test, folder)) {
+		if slices.Contains(path, "PaintOver") {
+			return
+		}
+	}
+	test.Errorf("a PaintOver that frees its shader shows no path to a free")
+}
+
+// copyPackageWith copies the package's sources into folder, with old replaced by new in the file
+// named.
+func copyPackageWith(test *testing.T, folder, name, old, new string) {
+	test.Helper()
+	paths, err := filepath.Glob("*.go")
+	if err != nil {
+		test.Fatal(err)
+	}
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		content, err := os.ReadFile(path)
+		if err != nil {
+			test.Fatal(err)
+		}
+		text := string(content)
+		if path == name {
+			if !strings.Contains(text, old) {
+				test.Fatalf("%s does not say %q", name, old)
+			}
+			text = strings.Replace(text, old, new, 1)
+		}
+		if err := os.WriteFile(filepath.Join(folder, path), []byte(text), 0o600); err != nil {
+			test.Fatal(err)
+		}
 	}
 }
 
