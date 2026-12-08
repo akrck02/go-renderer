@@ -229,6 +229,28 @@ func TestAGuideThatWritesAPackagesFormerNameIsTold(test *testing.T) {
 	}
 }
 
+// Hunter q, round 269: S9 moved android (with java and callmain) and browser into platform/ and
+// sent openxr to go-meta-quest, but added none of their old paths to formerPackages. A guide that
+// imports them, or runs a command on the old folder, passes every guard: the web guide still says
+// `GOOS=js GOARCH=wasm go test ./browser ./backend/gles ./overlay`, which fails with "directory not
+// found" since S9. Each of these is told.
+func TestAGuideThatWritesAPlatformMovedInS9ByItsOldPathIsTold(test *testing.T) {
+	test.Skip("hunter q, round 269: S9 added no old path to formerPackages, so `go test ./browser` and `go-renderer/android` pass")
+	pages := []string{
+		"Import `github.com/akrck02/go-renderer/android` first.\n",
+		"Import `github.com/akrck02/go-renderer/android/java` first.\n",
+		"Import `github.com/akrck02/go-renderer/android/callmain` first.\n",
+		"Import `github.com/akrck02/go-renderer/browser` first.\n",
+		"Import `github.com/akrck02/go-renderer/openxr` first.\n",
+		"- `GOOS=js GOARCH=wasm go test ./browser ./backend/gles ./overlay` runs the tests under Node.js\n",
+	}
+	for _, page := range pages {
+		if len(formerPathsOn(page)) == 0 {
+			test.Errorf("a guide that writes %q passes, though S9 moved that path", strings.TrimSpace(page))
+		}
+	}
+}
+
 // The README and CLAUDE.md are the first pages a newcomer and an assistant read, and they name
 // packages and paths too: the guards read them with the guides.
 func TestTheGuardsReadTheReadmeAndClaudeMd(test *testing.T) {
