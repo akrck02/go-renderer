@@ -152,6 +152,10 @@ func frustumCorners(field graphics.FieldOfView, near, far float32) [cornersPerEy
 // eyes. Its angles are the widest the eyes see; it steps back along forward until the corners near
 // the eyes fit in those angles too, and only then widens them by coveringMargin: widened before,
 // the step back would spend the margin, leaving the deciding corner exactly on the edge.
+//
+// The lens aims through the eyes' middle plus forward, not its own position plus forward: stepped
+// back kilometres, a unit step from its position is rounded in float32 to about 5e-4 and would
+// turn it by more than coveringMargin, while a point back+1 away turns it by about 1e-7.
 func coveringFrom(corners []graphics.Vector, middle, forward, up graphics.Vector, near, far float32) (Lens, float32) {
 	tangentX, tangentY := widestTangents(corners)
 	back := float32(0)
@@ -166,7 +170,7 @@ func coveringFrom(corners []graphics.Vector, middle, forward, up graphics.Vector
 	}
 	lens := Lens{
 		Position:           position,
-		Target:             position.Add(forward),
+		Target:             middle.Add(forward),
 		Up:                 up,
 		FieldOfViewRadians: float32(2 * math.Atan(float64(tangentY*coveringMargin))),
 		Near:               min(near, (closest+back)/coveringMargin),
