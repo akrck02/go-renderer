@@ -25,10 +25,7 @@ const moduleRoot = ".."
 // allocates (-print-allocs): the seabed plan, run at every frame of a scene with water, is not
 // one of those places. It runs in the CI's nintendo3ds job, the one with TinyGo.
 func TestTheSeabedPlanOfASteadyFrameMakesNoGarbageUnderTinyGo(test *testing.T) {
-	tinygo, err := exec.LookPath("tinygo")
-	if err != nil {
-		test.Skip("no tinygo to build the 3DS program with")
-	}
+	tinygo := tinyGoOrSkip(test)
 	command := exec.Command(tinygo, "build", "-target=nintendo3ds", "-print-allocs=internal/sceneplan",
 		"-o", filepath.Join(test.TempDir(), "island.3dsx"), "./cmd/island3ds")
 	command.Dir = moduleRoot
@@ -123,10 +120,7 @@ var textFolders = []string{"opengl/overlay", "internal/grapheme", "internal/dead
 // and holds each place to one that runs only when something is made or grows. It runs in the
 // CI's nintendo3ds job, the one with TinyGo.
 func TestTheOverlayMakesGarbageOnlyWhereSomethingIsMadeOrGrowsUnderTinyGo(test *testing.T) {
-	tinygo, err := exec.LookPath("tinygo")
-	if err != nil {
-		test.Skip("no tinygo to build the 3DS programs with")
-	}
+	tinygo := tinyGoOrSkip(test)
 	checkHeapSites(test, tinygo, textFolders, textMadeOnceOrOnGrowth)
 }
 
@@ -136,8 +130,6 @@ func TestTheOverlayMakesGarbageOnlyWhereSomethingIsMadeOrGrowsUnderTinyGo(test *
 // then, not the functions, so an allocation added to their lookup, in a copy of the module, must
 // be told (addedWhereAFrameRuns).
 func TestAnAllocationAddedToAFaceLookupIsToldUnderTinyGo(test *testing.T) {
-	if _, err := exec.LookPath("tinygo"); err != nil {
-		test.Skip("TinyGo is not on the PATH: the CI's 3DS job runs this test")
-	}
+	tinyGoOrSkip(test)
 	checkTold(test, "face", "faceFor")
 }

@@ -50,10 +50,7 @@ var madeOnceOrOnGrowth = []allowedHeapSite{
 // that runs only when something is made or grows. It needs TinyGo with the nintendo3ds target
 // and devkitPro, as the CI's 3DS job has; elsewhere it is skipped.
 func TestThisPackageMakesGarbageOnlyWhereSomethingIsMadeOrGrowsUnderTinyGo(test *testing.T) {
-	tinygo, err := exec.LookPath("tinygo")
-	if err != nil {
-		test.Skip("TinyGo is not on the PATH: the CI's 3DS job runs this test")
-	}
+	tinygo := tinyGoOrSkip(test)
 	checkHeapSites(test, tinygo, []string{"nintendo3ds"}, madeOnceOrOnGrowth)
 }
 
@@ -144,9 +141,7 @@ func checkTold(test *testing.T, names ...string) {
 // each allocation by what it allocates, and builds the program that calls every export, so each,
 // put in a copy of the module, must be told.
 func TestAnAllocationAddedWhereAFrameRunsIsToldUnderTinyGo(test *testing.T) {
-	if _, err := exec.LookPath("tinygo"); err != nil {
-		test.Skip("TinyGo is not on the PATH: the CI's 3DS job runs this test")
-	}
+	tinyGoOrSkip(test)
 	checkTold(test, "bakedFor", "Apply")
 }
 

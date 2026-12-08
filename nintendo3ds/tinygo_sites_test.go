@@ -19,6 +19,25 @@ import (
 // this package exports, so TinyGo compiles and reports the paths no program of cmd takes.
 const everyPathProgram = "nintendo3ds/testdata/everypath"
 
+// tinyGoRequired is the environment variable the CI's 3DS job sets: there a missing TinyGo fails
+// the tests instead of skipping them, so a broken install cannot leave the job green with nothing
+// built.
+const tinyGoRequired = "GO_RENDERER_TINYGO_REQUIRED"
+
+// tinyGoOrSkip is the path of TinyGo, to build the 3DS programs with. Without it the test is
+// skipped, as on most computers and in every other job, or fails where tinyGoRequired is set.
+func tinyGoOrSkip(test *testing.T) string {
+	tinygo, err := exec.LookPath("tinygo")
+	if err == nil {
+		return tinygo
+	}
+	if os.Getenv(tinyGoRequired) != "" {
+		test.Fatalf("%s is set, and TinyGo is not on the PATH: %v", tinyGoRequired, err)
+	}
+	test.Skip("TinyGo is not on the PATH: the CI's 3DS job runs this test")
+	return ""
+}
+
 // heapSite is a place TinyGo puts something on the heap, named so that it stays the same when
 // lines move: the file from the module's root, the function (or package variable) it is in, and
 // the expression allocated, as go/types writes it (a composite literal's fields as "…").

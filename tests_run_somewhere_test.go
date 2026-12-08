@@ -30,6 +30,7 @@ type testRun struct {
 var toolTests = map[string]string{
 	"nintendo3ds/tinygo_garbage_test.go":       "nintendo3ds",
 	"nintendo3ds/tinygo_frame_garbage_test.go": "nintendo3ds",
+	"nintendo3ds/tinygo_sites_test.go":         "nintendo3ds",
 }
 
 // manualTests are test files run by hand on purpose, with what they need.
@@ -287,16 +288,16 @@ func TestEveryTestFileThatLooksForTinyGoIsTiedToTheJobThatHasIt(test *testing.T)
 }
 
 // tinyGoCommand is a workflow line that runs TinyGo itself, which fails the step where TinyGo is
-// missing: tinygo version, tinygo build.
-var tinyGoCommand = regexp.MustCompile(`(?m)^\s*(- )?(run: )?tinygo `)
+// missing (tinygo version, tinygo build), or that sets the variable which makes the TinyGo tests
+// fail rather than skip without it (nintendo3ds's tinyGoRequired).
+var tinyGoCommand = regexp.MustCompile(`(?m)^\s*((- )?(run: )?tinygo |GO_RENDERER_TINYGO_REQUIRED: "1"$)`)
 
 // The 3DS job builds every 3DS program, so a program that does not build fails it: TinyGo must be
 // there for that, and its tests skip where it is not, as in every other job. The job's own build
 // step once ran tinygo, and failed without it; its tests alone pass with every one skipped, a
-// TinyGo download that put nothing on the PATH included. A step that runs tinygo keeps the job
-// honest.
+// TinyGo download that put nothing on the PATH included. A step that runs tinygo, or tells the
+// tests that TinyGo must be there, keeps the job honest.
 func TestTheThreeDSJobFailsWithoutTinyGo(test *testing.T) {
-	test.Skip("hunter: since 280d1bd no step of the 3DS job runs tinygo, so without it on the PATH every UnderTinyGo test skips and the job passes having built nothing (round 250)")
 	workflow, err := os.ReadFile(testWorkflow)
 	if err != nil {
 		test.Fatal(err)

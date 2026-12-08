@@ -136,11 +136,14 @@ jobs:
         # of the other jobs cannot see the 3DS's garbage: these tests build every 3DS program
         # (each cmd/*/main.go with a //go:build nintendo3ds line) and nintendo3ds/testdata/everypath
         # with TinyGo, fail if one does not build, and read TinyGo's own report of where it
-        # allocates. They skip where no TinyGo is installed, as in every other job. They took
+        # allocates. They skip where no TinyGo is installed, as in every other job, but not here. They took
         # 151 s here (December 2026), and the hunter tests build everything again in a copy of
         # the module: the timeout leaves room past go test's default ten minutes.
+        # GO_RENDERER_TINYGO_REQUIRED makes them fail, not skip, if the download above put no
+        # TinyGo on the PATH: otherwise the job would pass having built nothing.
         env:
           GOFLAGS: -buildvcs=false
+          GO_RENDERER_TINYGO_REQUIRED: "1"
         run: go test -count=1 -timeout 20m -run UnderTinyGo ./nintendo3ds
   thirty-two-bit:
     # The plain-Go packages with a 32-bit int, as on the 3DS and older phones: sizes and lengths
