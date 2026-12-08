@@ -61,13 +61,13 @@ func (rig Rig) worldPose(pose graphics.Pose) graphics.Pose {
 
 // coveringMargin widens the covering camera a little past the angles and depths its corners need,
 // after it has stepped back for them, so rounding never leaves out the edge of an eye's picture.
-// The picture's edges keep the whole 0.1%. The far plane keeps it in distance but hardly in clip
-// depth, which perspective squeezes there: a corner 0.1% inside Far lies only about
-// 2·near·0.001/Far inside it in clip depth (4e-7 for 0.1 and 500 m), so float32 rounding can clip
-// a hair of what lies exactly at the eyes' far plane. Widening Far until that margin were real
-// would cost the whole scene's depth precision, growing with Far/near, for that hair. The near
-// plane cannot keep it far from the origin, whatever the lens: 50 km out, float32 rounds a corner
-// 0.1 m from an eye by about 4 mm, 4% of its distance.
+// The picture's edges keep the whole 0.1%, to about 4,000 km from the origin. The far plane keeps
+// it in distance but hardly in clip depth, which perspective squeezes there: a corner 0.1% inside
+// Far lies only about 2·near·0.001/Far inside it in clip depth (4e-7 for 0.1 and 500 m), so float32
+// rounding can clip a hair of what lies exactly at the eyes' far plane. Widening Far until that
+// margin were real would cost the whole scene's depth precision, growing with Far/near, for that
+// hair. The near plane cannot keep it far from the origin, whatever the lens: 50 km out, float32
+// rounds a corner 0.1 m from an eye by about 4 mm, 4% of its distance.
 const coveringMargin = 1.001
 
 // eyesKeptOnStack is how many eyes CoveringLens works on without allocating: two for most

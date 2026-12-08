@@ -135,6 +135,27 @@ func TestTheCoveringLensKeepsItsMarginFarFromTheOrigin(test *testing.T) {
 	checkCoversFarCorners(test, rig, eyes, fields)
 }
 
+// The headsets guide tells builders of large worlds that the covering lens keeps its margin to
+// about 4,000 km from the origin. Further out, float32 rounds a far corner 500 m from the eyes by
+// as much as the margin (0.5 m), so not even the corners can be measured against it.
+func TestTheCoveringLensKeepsItsMarginFourThousandKilometresFromTheOrigin(test *testing.T) {
+	const metres = 4e6
+	rig := Rig{Position: graphics.Vector{metres * 0.8, 0, metres * 0.6, 1}, YawRadians: 0.6, Scale: 2}
+	eyes, fields := headsetEyes(graphics.QuaternionAroundY(0.3))
+	checkCoversFarCorners(test, rig, eyes, fields)
+}
+
+// The headsets guide and coveringMargin say that 50 km out float32 rounds a corner 0.1 m from an
+// eye by about 4 mm, which is why the near plane cannot keep its margin there: float32 numbers of
+// that size are about 4 mm apart.
+func TestFloat32NumbersFiftyKilometresOutAreAboutFourMillimetresApart(test *testing.T) {
+	const metres = 50000
+	step := math.Nextafter32(metres, math.MaxFloat32) - metres
+	if step < 0.003 || step > 0.005 {
+		test.Fatalf("float32 numbers 50 km out are %v m apart, want about 4 mm", step)
+	}
+}
+
 // Eyes that see further to one side than the other measure their corners in a view of their own
 // before the lens is built. Far from the origin, a view aimed one unit ahead is turned by the
 // rounding of that point, and a lopsided view measured turned is narrowed on its wide side, past

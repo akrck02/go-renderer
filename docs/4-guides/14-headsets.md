@@ -105,6 +105,30 @@ culling stays as tight as for a single eye. The tests check that every corner of
 from the near plane to the far one, is inside the covering lens, also with the head turned, tilted
 or looking up.
 
+### Large worlds: stay near the origin
+
+Positions are `float32`, which keeps about seven digits. Near the origin that is far more than a
+headset needs; kilometres out, the digits left for the last few centimetres run short, and the
+covering lens's margin (0.1% past the angles and depths its corners need) runs short with them:
+
+- **The picture's edges** keep their margin to about 4,000 km from the origin. Further out,
+  `float32` rounds a corner 500 m from the eyes by as much as the margin itself (0.5 m).
+- **The near plane** cannot keep its margin far out, whatever the lens: 50 km from the origin,
+  `float32` numbers are about 4 mm apart, so a corner 0.1 m from an eye is rounded by about 4 mm,
+  4% of its distance. What lies right at the eyes' near plane may be clipped by a hair.
+- **The far plane** keeps its margin in distance but hardly in clip depth, which perspective
+  squeezes there: a corner 0.1% inside Far lies only about 2·near·0.001/Far inside it (4e-7 for a
+  near of 0.1 and a far of 500 m), so a hair of what lies exactly at the eyes' far plane may be
+  clipped. This one does not depend on where you stand.
+
+The tests check the first two numbers; the third is the projection's own arithmetic. The practical
+advice for a large world: **keep what the player sees near the origin.** Build the world in tiles
+or areas and load the one around the player with its own origin, or move the origin with the
+player, shifting the scene and the rig back towards zero when the player walks far out.
+
+TODO(akrck02): the module has no way to move the origin with the player yet; a program that needs
+it must shift the scene's nodes and the rig's `Position` by the same amount itself.
+
 ## Drawing the views: DrawViews
 
 `gles.SceneRenderer.DrawViews` draws the planned frame in every view:
