@@ -224,38 +224,38 @@ func expectInvalidGLTF(test *testing.T, breakDocument func(document map[string]a
 	}
 }
 
-// negativeNumbers set a number that names a part of the file (a scene, a mesh, a material, a
-// detail level) to -1, which names none, and say whether the file must still be read: a scene or
-// a node's mesh may be left out, the others may be refused, but none may panic.
-var negativeNumbers = map[string]struct {
-	breakDocument func(document map[string]any)
-	read          bool
-}{
-	"the scene": {func(document map[string]any) { document["scene"] = -1 }, true},
-	"a node's mesh": {func(document map[string]any) {
-		document["nodes"].([]any)[0].(map[string]any)["mesh"] = -1
-	}, true},
-	"a primitive's material": {func(document map[string]any) {
+// numbersNamingNothing set a number that names a part of the file (a scene, a node's mesh, a
+// primitive's material, a detail level, a buffer view's buffer) to one that names none.
+var numbersNamingNothing = map[string]func(document map[string]any, number int){
+	"the scene": func(document map[string]any, number int) { document["scene"] = number },
+	"a node's mesh": func(document map[string]any, number int) {
+		document["nodes"].([]any)[0].(map[string]any)["mesh"] = number
+	},
+	"a primitive's material": func(document map[string]any, number int) {
 		document["materials"] = []any{map[string]any{"name": "stone"}}
 		primitive := document["meshes"].([]any)[0].(map[string]any)["primitives"].([]any)[0].(map[string]any)
-		primitive["material"] = -1
-	}, false},
-	"a detail level's mesh": {func(document map[string]any) {
-		document["meshes"].([]any)[0].(map[string]any)["extras"] = map[string]any{"detail": []any{map[string]any{"mesh": -1}}}
-	}, false},
+		primitive["material"] = number
+	},
+	"a detail level's mesh": func(document map[string]any, number int) {
+		document["meshes"].([]any)[0].(map[string]any)["extras"] = map[string]any{"detail": []any{map[string]any{"mesh": number}}}
+	},
+	"a buffer view's buffer": func(document map[string]any, number int) {
+		document["bufferViews"].([]any)[0].(map[string]any)["buffer"] = number
+	},
 }
 
-func TestANegativeNumberNamingAPartIsReadOrRefusedButNotAPanic(test *testing.T) {
-	for name, number := range negativeNumbers {
-		positions := littleEndianFloats(0, 0, 0, 10, 0, 0, 0, 10, 10)
-		document := triangleDocument(positions)
-		number.breakDocument(document)
-		err := readBrokenScene(test, document, positions)
-		if number.read && err != nil {
-			test.Errorf("-1 as %s: %v, want the file read", name, err)
-		}
-		if !number.read && err != nil && !errors.Is(err, InvalidGLTF) {
-			test.Errorf("-1 as %s: %v, want it read or %s", name, err, InvalidGLTF.Name())
+// glTF says every number naming a part names one that exists, and the loader keeps it alike for
+// all of them: -1, or a number past the last, is refused as invalid-gltf, never read as if the
+// number were not there, and never a panic.
+func TestANumberThatNamesNoPartIsRefused(test *testing.T) {
+	for name, setNumber := range numbersNamingNothing {
+		for _, number := range []int{-1, 5} {
+			positions := littleEndianFloats(0, 0, 0, 10, 0, 0, 0, 10, 10)
+			document := triangleDocument(positions)
+			setNumber(document, number)
+			if err := readBrokenScene(test, document, positions); !errors.Is(err, InvalidGLTF) {
+				test.Errorf("%d as %s: %v, want %s", number, name, err, InvalidGLTF.Name())
+			}
 		}
 	}
 }

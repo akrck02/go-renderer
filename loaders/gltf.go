@@ -30,6 +30,7 @@ import (
 	"io"
 	"path/filepath"
 	"slices"
+	"strconv"
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/scene"
@@ -38,7 +39,7 @@ import (
 // Subset of the glTF 2.0 document used by LoadScene. Field names follow the specification. Each
 // part's definition (gltfNodeDefinition, gltfAccessorDefinition…) is in the file that reads it.
 type gltfDocument struct {
-	Scene       int                                    `json:"scene"`
+	Scene       *int                                   `json:"scene"`
 	Scenes      presizedList[gltfSceneDefinition]      `json:"scenes"`
 	Nodes       presizedList[gltfNodeDefinition]       `json:"nodes"`
 	Meshes      presizedList[gltfMeshDefinition]       `json:"meshes"`
@@ -53,6 +54,17 @@ type gltfDocument struct {
 	// ExtensionsUsed are all those the file uses.
 	ExtensionsRequired []string `json:"extensionsRequired"`
 	ExtensionsUsed     []string `json:"extensionsUsed"`
+}
+
+// checkNumber refuses a number that names none of the count things of a kind the document holds:
+// glTF says every number that names a node, mesh, material, texture, sampler, accessor, buffer
+// view, buffer or scene names one that exists, and a file that breaks it is refused, not read
+// as if the number were not there.
+func checkNumber(kind string, number, count int) error {
+	if number < 0 || number >= count {
+		return wrap(InvalidGLTF, kind+" "+strconv.Itoa(number)+" does not exist", nil)
+	}
+	return nil
 }
 
 // readExtensions are the extensions the loader reads, which a file may require.
@@ -222,6 +234,11 @@ func (file *gltfFile) buildScene() (*scene.Scene, error) {
 	}
 	if err := file.attachDetailLevels(meshes); err != nil {
 		return nil, err
+	}
+	if chosen := file.content.document.Scene; chosen != nil {
+		if err := checkNumber("scene", *chosen, len(file.content.document.Scenes)); err != nil {
+			return nil, err
+		}
 	}
 	rootNodes, sceneExtras, holdsEveryNode := file.rootNodesAndExtras()
 	if result.Nodes, err = file.buildTrees(rootNodes, holdsEveryNode, meshes); err != nil {

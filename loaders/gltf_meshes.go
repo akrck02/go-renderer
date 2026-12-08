@@ -32,7 +32,10 @@ func (file *gltfFile) buildMeshes(materials []*scene.Material) ([][]*scene.Mesh,
 // them: they count against the file's memory (DeclaresTooMuch), as nodes and instances do.
 func (file *gltfFile) attachDetailLevels(meshes [][]*scene.Mesh) error {
 	for meshNumber, definition := range file.content.document.Meshes {
-		levels := detailLevels(definition, meshes)
+		levels, err := detailLevels(definition, meshes)
+		if err != nil {
+			return err
+		}
 		if len(levels) == 0 {
 			continue
 		}
@@ -47,20 +50,26 @@ func (file *gltfFile) attachDetailLevels(meshes [][]*scene.Mesh) error {
 	return nil
 }
 
-// detailLevels reads the simpler meshes a mesh's "detail" extras list, leaving out entries that
-// name no built mesh.
-func detailLevels(definition gltfMeshDefinition, meshes [][]*scene.Mesh) []scene.DetailLevel {
+// detailLevels reads the simpler meshes a mesh's "detail" extras list. A mesh number that names
+// no mesh is refused, as any number is (checkNumber); an entry with no number, or naming a mesh
+// of no triangles, is left out.
+func detailLevels(definition gltfMeshDefinition, meshes [][]*scene.Mesh) ([]scene.DetailLevel, error) {
 	entries, _ := definition.Extras["detail"].([]any)
 	var levels []scene.DetailLevel
 	for _, entry := range entries {
 		level, isObject := entry.(map[string]any)
 		simplerNumber, hasMesh := level["mesh"].(float64)
-		if !isObject || !hasMesh || simplerNumber < 0 || int(simplerNumber) >= len(meshes) || len(meshes[int(simplerNumber)]) == 0 {
+		if !isObject || !hasMesh {
 			continue
 		}
-		levels = append(levels, scene.DetailLevel{Mesh: meshes[int(simplerNumber)][0], ScreenSize: extraNumber(level, "screenSize", 0)})
+		if err := checkNumber("detail mesh", int(simplerNumber), len(meshes)); err != nil {
+			return nil, err
+		}
+		if simpler := meshes[int(simplerNumber)]; len(simpler) > 0 {
+			levels = append(levels, scene.DetailLevel{Mesh: simpler[0], ScreenSize: extraNumber(level, "screenSize", 0)})
+		}
 	}
-	return levels
+	return levels, nil
 }
 
 func (file *gltfFile) buildPrimitive(mesh gltfMeshDefinition, primitive gltfPrimitiveDefinition, materials []*scene.Material) (*scene.Mesh, error) {
@@ -92,10 +101,22 @@ func (file *gltfFile) buildPrimitive(mesh gltfMeshDefinition, primitive gltfPrim
 			return nil, err
 		}
 	}
-	if primitive.Material != nil && *primitive.Material >= 0 && *primitive.Material < len(materials) {
-		result.Material = materials[*primitive.Material]
+	if result.Material, err = primitiveMaterial(primitive, materials); err != nil {
+		return nil, err
 	}
 	return result, nil
+}
+
+// primitiveMaterial is the material a primitive names; nil, the renderer's default, if it names
+// none, and refused if its number names no material of the file.
+func primitiveMaterial(primitive gltfPrimitiveDefinition, materials []*scene.Material) (*scene.Material, error) {
+	if primitive.Material == nil {
+		return nil, nil
+	}
+	if err := checkNumber("material", *primitive.Material, len(materials)); err != nil {
+		return nil, err
+	}
+	return materials[*primitive.Material], nil
 }
 
 func isGround(extras map[string]any) bool { return extras["ground"] == true }

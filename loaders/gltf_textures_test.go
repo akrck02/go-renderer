@@ -274,3 +274,25 @@ func TestATextureWhoseSamplerDoesNotExistIsInvalid(test *testing.T) {
 		test.Errorf("a texture of sampler 5, of one, gave %v, want %s", err, InvalidGLTF.Name())
 	}
 }
+
+// A texture lays its picture by the UV set it names (texCoord), which glTF says the primitive
+// has: a texture laid by TEXCOORD_1 on a primitive with only TEXCOORD_0 has nothing to lie on,
+// and is refused rather than drawn with no UVs at all.
+func TestATextureLaidByAUVSetItsPrimitiveLacksIsInvalid(test *testing.T) {
+	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
+	uvs := littleEndianFloats(0, 0, 1, 0, 0, 1)
+	picture := twoPixelPNG(test)
+	document := texturedTriangle(uvs, positions, map[string]any{"bufferView": 2, "mimeType": "image/png"})
+	secondSet := map[string]any{"pbrMetallicRoughness": map[string]any{"baseColorTexture": map[string]any{"index": 0, "texCoord": 1}}}
+	document["materials"] = []any{secondSet, secondSet}
+	document["bufferViews"].([]any)[2].(map[string]any)["byteLength"] = len(picture)
+	binaryData := slices.Concat(positions, uvs, picture)
+	document["buffers"] = []any{map[string]any{"byteLength": len(binaryData)}}
+	content, err := os.ReadFile(writeGLB(test, document, binaryData))
+	if err != nil {
+		test.Fatal(err)
+	}
+	if _, err := ReadScene(bytes.NewReader(content)); !errors.Is(err, InvalidGLTF) {
+		test.Errorf("a texture laid by TEXCOORD_1 on a primitive without it gave %v, want %s", err, InvalidGLTF.Name())
+	}
+}

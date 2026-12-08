@@ -39,12 +39,13 @@ breaks its rules instead of drawing something half broken:
 * **Nodes form trees.** No node has two parents, and none is its own ancestor. A node listed twice
   (by two parents, or in a loop) is refused: built as written, it would be copied once per listing,
   or forever.
-* **The scene.** `scene` chooses one of `scenes`, whose `nodes` are the roots. A file without one
-  (or with a `scene` that names none) shows every node, from those no other node lists as a child;
-  then every node must be reached from them, so a loop with no root is refused.
-* **Numbers that name something** (a node, a buffer, a buffer view, an accessor, a texture, its
-  picture or its sampler) must name one that exists. A material, mesh or detail mesh that names
-  none is left out instead.
+* **The scene.** `scene` chooses one of `scenes`, whose `nodes` are the roots; without `scene`,
+  the first is shown. A file without scenes shows every node, from those no other node lists as
+  a child; then every node must be reached from them, so a loop with no root is refused.
+* **Numbers that name something** (a scene, a node, a mesh, a material, a buffer, a buffer view,
+  an accessor, a texture, its picture or its sampler, and a mesh in the `detail` extras) must
+  name one that exists. All are held to it alike: one that names none, -1 or past the last, is
+  refused, not read as if it were not there.
 * **A picture says what it is.** One in a buffer view declares its `mimeType`, and any picture's
   `mimeType` is its own format (`image/png` for a PNG, `image/jpeg` for a JPEG): a PNG declared
   `image/jpeg` is refused, as a viewer that trusts the declaration would read it wrong. A picture
@@ -82,7 +83,8 @@ The three it reads are `KHR_mesh_quantization`, `EXT_mesh_gpu_instancing` and
 `KHR_texture_transform`. A base colour texture's transform (offset, rotation and scale; gltfpack
 writes one to undo the UVs it quantized) is applied at load to a copy of the UVs for each mesh,
 so meshes sharing a UV accessor are each moved once. The UV set laid is the one the texture names
-(`texCoord`), or its transform's, `TEXCOORD_0` unless either says otherwise. `LoadModel` reads no
+(`texCoord`), or its transform's, `TEXCOORD_0` unless either says otherwise; a primitive without
+that set is refused, as its texture would have nothing to lie on. `LoadModel` reads no
 nodes, and a quantized file's positions only come right through its nodes' transforms, so it
 refuses such a file with `loaders.extension-required`: `LoadScene` reads it.
 

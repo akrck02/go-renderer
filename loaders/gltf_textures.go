@@ -34,9 +34,13 @@ type gltfTextureTransform struct {
 // set is a copy of its own, since a UV accessor may be shared by meshes whose materials move it
 // differently, or not at all.
 func (file *gltfFile) primitiveUVs(primitive gltfPrimitiveDefinition) ([]float32, error) {
-	usage := file.baseColorUsage(primitive)
+	usage, textured := file.baseColorUsage(primitive)
 	transform := usage.Extensions.Transform
-	accessor, found := primitive.Attributes["TEXCOORD_"+strconv.Itoa(usage.uvSet())]
+	set := "TEXCOORD_" + strconv.Itoa(usage.uvSet())
+	accessor, found := primitive.Attributes[set]
+	if !found && textured { // a texture with nothing to lie on: glTF says the set must be there
+		return nil, wrap(InvalidGLTF, "a texture laid by "+set+", which its primitive does not have", nil)
+	}
 	if !found {
 		return nil, nil
 	}
@@ -65,16 +69,17 @@ func (usage gltfTextureUsage) uvSet() int {
 	return usage.UVSet
 }
 
-// baseColorUsage is how a primitive's material lays its base colour texture; with no material or
-// texture, the first UV set as it is.
-func (file *gltfFile) baseColorUsage(primitive gltfPrimitiveDefinition) gltfTextureUsage {
+// baseColorUsage is how a primitive's material lays its base colour texture, and whether it has
+// one; with no material or texture, the first UV set as it is. A material number that names none
+// is refused where the primitive is built (primitiveMaterial).
+func (file *gltfFile) baseColorUsage(primitive gltfPrimitiveDefinition) (gltfTextureUsage, bool) {
 	if primitive.Material == nil || *primitive.Material < 0 || *primitive.Material >= len(file.content.document.Materials) {
-		return gltfTextureUsage{}
+		return gltfTextureUsage{}, false
 	}
 	if usage := file.content.document.Materials[*primitive.Material].PbrMetallicRoughness.BaseColorTexture; usage != nil {
-		return *usage
+		return *usage, true
 	}
-	return gltfTextureUsage{}
+	return gltfTextureUsage{}, false
 }
 
 // apply moves UVs (u, v pairs) where a texture transform reads them, in place, as the
@@ -125,8 +130,8 @@ func (textures *gltfTextures) texture(content *gltfContent, number int) (*scene.
 	if texture, made := textures.made[number]; made {
 		return texture, nil
 	}
-	if number < 0 || number >= len(content.document.Textures) {
-		return nil, wrap(InvalidGLTF, "texture "+strconv.Itoa(number)+" does not exist", nil)
+	if err := checkNumber("texture", number, len(content.document.Textures)); err != nil {
+		return nil, err
 	}
 	definition := content.document.Textures[number]
 	if definition.Source == nil || *definition.Source < 0 || *definition.Source >= len(content.document.Images) {
@@ -154,8 +159,8 @@ func applySampler(content *gltfContent, texture *scene.Texture, number *int) err
 	if number == nil {
 		return nil
 	}
-	if *number < 0 || *number >= len(content.document.Samplers) {
-		return wrap(InvalidGLTF, "sampler "+strconv.Itoa(*number)+" does not exist", nil)
+	if err := checkNumber("sampler", *number, len(content.document.Samplers)); err != nil {
+		return err
 	}
 	sampler := content.document.Samplers[*number]
 	texture.Sharp = sampler.MagFilter == nearestFilter

@@ -37,8 +37,8 @@ func (values *accessorBytes) at(element, component int) []byte {
 // buffer view, so its values can then be read without checking each one.
 func (content *gltfContent) findAccessor(accessorNumber int) (accessorBytes, error) {
 	name := "accessor " + strconv.Itoa(accessorNumber)
-	if accessorNumber < 0 || accessorNumber >= len(content.document.Accessors) {
-		return accessorBytes{}, wrap(InvalidGLTF, name+" does not exist", nil)
+	if err := checkNumber("accessor", accessorNumber, len(content.document.Accessors)); err != nil {
+		return accessorBytes{}, err
 	}
 	accessor := content.document.Accessors[accessorNumber]
 	found := accessorBytes{gltfAccessorDefinition: accessor, start: accessor.ByteOffset,
@@ -244,11 +244,14 @@ func (content *gltfContent) readVertexColors(accessorNumber int) ([]float32, err
 
 // bufferViewBytes are the bytes of a buffer view.
 func (content *gltfContent) bufferViewBytes(number int) ([]byte, error) {
-	if number < 0 || number >= len(content.document.BufferViews) {
-		return nil, wrap(InvalidGLTF, "buffer view "+strconv.Itoa(number)+" does not exist", nil)
+	if err := checkNumber("buffer view", number, len(content.document.BufferViews)); err != nil {
+		return nil, err
 	}
 	view := content.document.BufferViews[number]
-	if view.Buffer < 0 || view.Buffer >= len(content.buffers) || view.ByteOffset < 0 || view.ByteLength < 0 ||
+	if err := checkNumber("buffer", view.Buffer, len(content.buffers)); err != nil {
+		return nil, err
+	}
+	if view.ByteOffset < 0 || view.ByteLength < 0 ||
 		view.ByteLength > len(content.buffers[view.Buffer])-view.ByteOffset {
 		return nil, wrap(InvalidGLTF, "buffer view "+strconv.Itoa(number)+" lies past its buffer", nil)
 	}

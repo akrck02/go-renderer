@@ -39,8 +39,8 @@ func (file *gltfFile) buildTree(rootNumber int, built []bool, meshes [][]*scene.
 // glTF's nodes form trees, so a node met a second time has two parents, or is its own ancestor:
 // both are invalid, and building either would copy it once per listing, or forever.
 func (file *gltfFile) buildNode(nodeNumber, depth int, built []bool, meshes [][]*scene.Mesh) (*scene.Node, error) {
-	if nodeNumber < 0 || nodeNumber >= len(file.content.document.Nodes) {
-		return nil, wrap(InvalidGLTF, "node "+strconv.Itoa(nodeNumber)+" does not exist", nil)
+	if err := checkNumber("node", nodeNumber, len(file.content.document.Nodes)); err != nil {
+		return nil, err
 	}
 	if depth > largestNodeDepth {
 		return nil, wrap(NodesTooDeep, "node "+strconv.Itoa(nodeNumber)+" is more than "+strconv.Itoa(largestNodeDepth)+" levels down", nil)
@@ -55,7 +55,10 @@ func (file *gltfFile) buildNode(nodeNumber, depth int, built []bool, meshes [][]
 	if err != nil {
 		return nil, err
 	}
-	if definition.Mesh != nil && *definition.Mesh >= 0 && *definition.Mesh < len(meshes) {
+	if definition.Mesh != nil {
+		if err := checkNumber("mesh", *definition.Mesh, len(meshes)); err != nil {
+			return nil, err
+		}
 		attachPrimitives(node, meshes[*definition.Mesh], instances, isGround(definition.Extras))
 	}
 	return node, nil
@@ -165,12 +168,16 @@ func vectorOrDefault(values []float32, fallback graphics.Vector) graphics.Vector
 	return result
 }
 
-// rootNodesAndExtras are the chosen scene's roots and extras. A file without one shows every
-// node, from its parentless nodes: holdsEveryNode says so, and that the tree must reach them all.
+// rootNodesAndExtras are the chosen scene's roots and extras: the one scene names (checked by
+// then), or else the first. A file without scenes shows every node, from its parentless nodes:
+// holdsEveryNode says so, and that the tree must reach them all.
 func (file *gltfFile) rootNodesAndExtras() (roots []int, extras map[string]any, holdsEveryNode bool) {
 	document := file.content.document
-	if document.Scene >= 0 && document.Scene < len(document.Scenes) {
-		chosen := document.Scenes[document.Scene]
+	if len(document.Scenes) > 0 {
+		chosen := document.Scenes[0]
+		if document.Scene != nil {
+			chosen = document.Scenes[*document.Scene]
+		}
 		return chosen.Nodes, chosen.Extras, false
 	}
 	return parentlessNodes(document.Nodes), nil, true
