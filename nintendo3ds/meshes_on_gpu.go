@@ -57,8 +57,9 @@ func (meshes *meshesOnGPU) wholeForest(node *scene.Node) *scene.Mesh {
 	return forest.merged
 }
 
-// forgetAfter is how many frames a mesh, or a texture (textureStore), stays on the GPU without
-// being drawn: a program that makes its scene again (a plan whose machines change colour) leaves
+// forgetAfter is how many frames a mesh, or a texture (textureStore), stays on the GPU at least
+// without being drawn; the sweep runs every forgetAfter frames, so it is let go within twice
+// that: a program that makes its scene again (a plan whose machines change colour) leaves
 // its old meshes and pictures behind, and their memory, in the Go heap and in linear memory, would
 // never come back.
 const forgetAfter = 60
