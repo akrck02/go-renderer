@@ -40,6 +40,8 @@ var formerPackages = []string{
 	"loaders",
 	"opengl/overlay",
 	"opengl/overlay/lucide",
+	"frameloop",
+	"windowloop",
 }
 
 // formerPath is a former package's path in backticks: alone, as an import path, or with a file.
