@@ -284,6 +284,35 @@ func TestAFrameAskedForJustUnderAWaitIsOwedItsTimeAndJustOverIsNot(test *testing
 	}
 }
 
+// stepTakes is how long the test below lets a frame's step take on input's clock: a few
+// milliseconds, what a slow Update, a collection or a busy browser tab costs.
+const stepTakes = 2 * time.Millisecond
+
+// A frame asked for just over shortestWait ahead is a wait, however long the step that asked for
+// it took: the program asked for a wait, and the frame rule (window.Options.DrawOnDemand) judges
+// what it asked. Here input's clock moves on stepTakes each time it is read, as a real clock does
+// while a step runs, and the frame clock stands still, as in the test above, which passes only
+// while the real time between the request and the loop's look at it stays under a millisecond:
+// the wasm run in CI once took longer, and the frame ran 5 steps.
+func TestAFrameAskedForJustOverAWaitIsAWaitHoweverLongItsStepTook(test *testing.T) {
+	test.Skip("hunter: input's real clock runs between RequestFrame and the loop's look, so a 101 ms request read 2 ms later is taken for an animation and owed 5 steps (round 249)")
+	updates := 0
+	fromUpdate, fromDraw := shortestWait+time.Millisecond, noRequest
+	app := askingApplication(&updates, &fromUpdate, &fromDraw)
+	inputTime := time.Unix(0, 0)
+	app.Input.Now = func() time.Time {
+		inputTime = inputTime.Add(stepTakes)
+		return inputTime
+	}
+	clock := stoppedClock(1.0 / 60)
+	onDemandFrame(test, clock, app, 0)
+	updates = 0
+	onDemandFrame(test, clock, app, fromUpdate)
+	if updates != 1 {
+		test.Errorf("a frame asked for %v ahead, by a step of %v, ran %d steps, want 1", fromUpdate, stepTakes, updates)
+	}
+}
+
 // A program that asks for a frame from Update and from Draw (a caret's blink from one, an
 // animation from the other) is owed the time of the nearer request, whichever callback made it.
 func TestRequestsFromUpdateAndDrawCountByTheNearer(test *testing.T) {
