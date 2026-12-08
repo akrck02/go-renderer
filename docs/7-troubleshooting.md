@@ -390,6 +390,11 @@ and devkitPro's libctru and citro3d. See [on the Nintendo 3DS](4-guides/8-3ds.md
   list with lights early, before the scene fills the memory. On the 3DS the overlay's images
   stay within the largest texture (1024 pixels a side); more than fits is
   `overlay.atlas-full`, above.
+- **`nintendo3ds.lists-unpainted`:** reported once for each `FlatRenderer` when there is no room
+  in the GPU's memory for a 2D list: its corners, the atlas's texture or the rectangles' indices.
+  The list is not painted, and each frame tries again, so it comes back once memory is freed.
+  Make room as for `nintendo3ds.lights-unlit`: fewer or smaller textures and meshes, or paint the
+  interface before the scene fills the memory.
 - **`nintendo3ds.screen-not-opened`:** citro3d could not prepare the screen. Try the program in
   the Azahar emulator, and open an issue with what it prints.
 

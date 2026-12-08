@@ -212,7 +212,7 @@ func (renderer *FlatRenderer) light(surface Surface, painted *paintedList, index
 }
 
 // writeLights writes a painted list's lights, and the rectangles of its lightings' areas after
-// them; false when there is no memory for them, and the list is drawn unlit.
+// them; false when there is no memory for them, and the list is not painted.
 func (renderer *FlatRenderer) writeLights(painted *paintedList) bool {
 	painted.lightings, painted.lightRuns, painted.lightVertices.data = painted.lightings[:0], painted.lightRuns[:0], nil
 	lightings := renderer.painter.Lightings()

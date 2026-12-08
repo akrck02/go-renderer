@@ -43,6 +43,10 @@ var LightsUnlit = failure.Define("nintendo3ds.lights-unlit",
 ```
 
 ```go
+var ListsUnpainted = failure.Define("nintendo3ds.lists-unpainted",
+```
+
+```go
 var TextureLosesTransparency = failure.Define("nintendo3ds.texture-loses-transparency",
 ```
 

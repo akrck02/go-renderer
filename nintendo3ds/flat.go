@@ -136,6 +136,8 @@ type FlatRenderer struct {
 	lists      []paintedList
 	listsFrame uint32 // the frame nextList counts in
 	nextList   int
+
+	unpainted toldOnce // ListsUnpainted, told the first time a list does not fit
 }
 
 // paintedList is a list's corners in linear memory, and what they were made for.
@@ -258,21 +260,22 @@ func indicesFrom(first int) unsafe.Pointer { return unsafe.Pointer(C.indicesFrom
 
 // paintList lays the list out as rectangles and writes their corners into the painted list's
 // own linear memory, which the GPU has finished reading: a frame begins once it is done with the
-// one before.
+// one before. False when there is nothing to paint, or no room in the GPU's memory for it, which
+// is told once (ListsUnpainted).
 func (renderer *FlatRenderer) paintList(painted *paintedList, width, height int) bool {
 	painted.vertices.data, painted.runs, painted.quadCount = nil, painted.runs[:0], 0
 	quads := renderer.painter.Paint(&renderer.layer, nil, overlay.Frame{Width: width, Height: height, Scale: 1})
 	if !renderer.uploadAtlas() {
-		return false
+		return renderer.noRoom()
 	}
 	renderer.uploadPictures()
 	quads = quads[:min(len(quads), maxQuadsPerList)]
-	if len(quads) == 0 && len(renderer.painter.Lightings()) == 0 || C.makeQuadIndices(maxQuadsPerList) == 0 {
+	if len(quads) == 0 && len(renderer.painter.Lightings()) == 0 {
 		return false
 	}
 	floats := len(quads) * 4 * floatsPerQuadVertex
-	if !growLinear(&painted.memory, max(floats, 1)*4) {
-		return false
+	if C.makeQuadIndices(maxQuadsPerList) == 0 || !growLinear(&painted.memory, max(floats, 1)*4) {
+		return renderer.noRoom()
 	}
 	if len(quads) > 0 {
 		painted.runs = writeQuadVertices(unsafe.Slice((*float32)(painted.memory.data), floats), painted.runs, quads, renderer.textureSize, renderer.picturesSize)
@@ -280,10 +283,17 @@ func (renderer *FlatRenderer) paintList(painted *paintedList, width, height int)
 	}
 	painted.quadCount, painted.sharp = len(quads), anySharp(quads)
 	if !renderer.writeLights(painted) {
-		return false
+		return renderer.noRoom()
 	}
 	painted.vertices = painted.memory
 	return true
+}
+
+// noRoom tells the program, the first time, that a list did not fit the GPU's memory; it is
+// false, for paintList to give back.
+func (renderer *FlatRenderer) noRoom() bool {
+	renderer.unpainted.tell(renderer.painter, ListsUnpainted)
+	return false
 }
 
 // packedColour packs a draw2d colour (in the screen's gamma already) as 0xRRGGBBAA.
