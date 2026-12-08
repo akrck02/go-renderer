@@ -5,6 +5,7 @@ import (
 	"image"
 	"math/bits"
 
+	"github.com/akrck02/go-renderer/internal/etc1"
 	"github.com/akrck02/go-renderer/scene"
 )
 
@@ -160,3 +161,33 @@ func mortonInTile(x, y int) int {
 
 // largestTexture is the PICA200's largest texture side.
 const largestTexture = 1024
+
+// encodeETC1 writes a picture's ETC1 blocks into into, eight bytes each, as the PICA200 reads them:
+// each block a little-endian word, in 8 × 8 tiles of four, bottom-left first as the picture's other
+// formats are tiled.
+func encodeETC1(into []byte, picture *image.NRGBA) {
+	width, height := picture.Rect.Dx(), picture.Rect.Dy()
+	var block [16][3]uint8
+	written := 0
+	for tileTop := 0; tileTop < height; tileTop += 8 {
+		for tileLeft := 0; tileLeft < width; tileLeft += 8 {
+			for _, corner := range [4][2]int{{0, 0}, {4, 0}, {0, 4}, {4, 4}} {
+				readBlock(&block, picture, tileLeft+corner[0], tileTop+corner[1])
+				binary.LittleEndian.PutUint64(into[written:], etc1.EncodeBlock(&block))
+				written += 8
+			}
+		}
+	}
+}
+
+// readBlock reads the 4 × 4 block at (left, top) of the picture turned upside down, which is how
+// the PICA200 counts rows; pixel (x, y) of the block goes to [y*4+x].
+func readBlock(block *[16][3]uint8, picture *image.NRGBA, left, top int) {
+	height := picture.Rect.Dy()
+	for y := range 4 {
+		for x := range 4 {
+			pixel := picture.NRGBAAt(picture.Rect.Min.X+left+x, picture.Rect.Min.Y+height-1-(top+y))
+			block[y*4+x] = [3]uint8{pixel.R, pixel.G, pixel.B}
+		}
+	}
+}

@@ -1,63 +1,31 @@
-package nintendo3ds
-
-import (
-	"encoding/binary"
-	"image"
-)
-
-// ETC1 keeps a 4 × 4 block of pixels in 64 bits: the block cut in two halves (left and right, or
-// top and bottom), each half one base colour, and each pixel that colour moved up or down by one of
-// four steps from a table of eight. The bits are the specification's (Khronos'
-// OES_compressed_ETC1_RGB8_texture); the PICA200 reads each block as a little-endian word, and the
-// blocks in 8 × 8 tiles of four, bottom-left first as the picture's other formats are tiled.
+// Package etc1 encodes 4 × 4 blocks of pixels in ETC1, the compressed texture format of Khronos'
+// OES_compressed_ETC1_RGB8_texture.
 //
-// This encoder tries each way of cutting the block, with the base colours as 4 bits each or as 5
+// ETC1 keeps a block in 64 bits: the block cut in two halves (left and right, or top and bottom),
+// each half one base colour, and each pixel that colour moved up or down by one of four steps from
+// a table of eight. The bits here are the specification's; how a GPU lays the blocks out in memory
+// (the 3DS's PICA200 reads each as a little-endian word, in tiles of four) is the backend's.
+//
+// The encoder tries each way of cutting the block, with the base colours as 4 bits each or as 5
 // bits and a small difference, and keeps what is closest: slower than the best tools, which also
 // search around the averages, but a texture is encoded once, when it is uploaded.
+package etc1
 
-// etc1Modifiers are the specification's eight tables: the small and the large step, which a pixel
-// adds or takes away.
-var etc1Modifiers = [8][2]int{{2, 8}, {5, 17}, {9, 29}, {13, 42}, {18, 60}, {24, 80}, {33, 106}, {47, 183}}
+// modifierTables are the specification's eight tables: the small and the large step, which a
+// pixel adds or takes away.
+var modifierTables = [8][2]int{{2, 8}, {5, 17}, {9, 29}, {13, 42}, {18, 60}, {24, 80}, {33, 106}, {47, 183}}
 
-// encodeETC1 writes a picture's blocks into into, eight bytes each, as the PICA200 reads them.
-func encodeETC1(into []byte, picture *image.NRGBA) {
-	width, height := picture.Rect.Dx(), picture.Rect.Dy()
-	var block [16][3]uint8
-	written := 0
-	for tileTop := 0; tileTop < height; tileTop += 8 {
-		for tileLeft := 0; tileLeft < width; tileLeft += 8 {
-			for _, corner := range [4][2]int{{0, 0}, {4, 0}, {0, 4}, {4, 4}} {
-				readBlock(&block, picture, tileLeft+corner[0], tileTop+corner[1])
-				binary.LittleEndian.PutUint64(into[written:], encodeETC1Block(&block))
-				written += 8
-			}
-		}
-	}
-}
-
-// readBlock reads the 4 × 4 block at (left, top) of the picture turned upside down, which is how
-// the PICA200 counts rows; pixel (x, y) of the block goes to [y*4+x].
-func readBlock(block *[16][3]uint8, picture *image.NRGBA, left, top int) {
-	height := picture.Rect.Dy()
-	for y := range 4 {
-		for x := range 4 {
-			pixel := picture.NRGBAAt(picture.Rect.Min.X+left+x, picture.Rect.Min.Y+height-1-(top+y))
-			block[y*4+x] = [3]uint8{pixel.R, pixel.G, pixel.B}
-		}
-	}
-}
-
-// etc1Half is how one half of a block is encoded: its base colour as stored and as expanded to 8
+// encodedHalf is how one half of a block is encoded: its base colour as stored and as expanded to 8
 // bits, its table, each of its pixels' step, and how far it is from the pixels.
-type etc1Half struct {
+type encodedHalf struct {
 	stored, expanded [3]int
 	table            int
 	steps            [16]int // by pixel, for the pixels in the half
 	distance         int     // squared, summed over the half's pixels
 }
 
-// encodeETC1Block encodes a block of pixels, (x, y) at [y*4+x], as the specification's 64 bits.
-func encodeETC1Block(block *[16][3]uint8) uint64 {
+// EncodeBlock encodes a block of pixels, (x, y) at [y*4+x], as the specification's 64 bits.
+func EncodeBlock(block *[16][3]uint8) uint64 {
 	best, bestError := uint64(0), -1
 	for _, flipped := range [...]bool{false, true} {
 		averages := halfAverages(block, flipped)
@@ -121,7 +89,7 @@ func quantized(channel float64, levels int) int {
 // encodeWithBases encodes a block cut one way, its base colours in one mode, and says how far the
 // result is from the pixels.
 func encodeWithBases(block *[16][3]uint8, flipped, differential bool, averages [2][3]float64) (uint64, int) {
-	var halves [2]etc1Half
+	var halves [2]encodedHalf
 	for half := range 2 {
 		for channel := range 3 {
 			if differential {
@@ -134,15 +102,15 @@ func encodeWithBases(block *[16][3]uint8, flipped, differential bool, averages [
 		}
 		chooseTable(&halves[half], block, flipped, half == 0)
 	}
-	return packETC1(halves, flipped, differential), halves[0].distance + halves[1].distance
+	return pack(halves, flipped, differential), halves[0].distance + halves[1].distance
 }
 
 // chooseTable finds the table, and each pixel's step, that bring a half's base colour closest to
 // its pixels.
-func chooseTable(half *etc1Half, block *[16][3]uint8, flipped, first bool) {
+func chooseTable(half *encodedHalf, block *[16][3]uint8, flipped, first bool) {
 	half.distance = -1
 	var steps [16]int
-	for table, modifiers := range etc1Modifiers {
+	for table, modifiers := range modifierTables {
 		total := 0
 		for index, pixel := range block {
 			if inFirstHalf(index%4, index/4, flipped) != first {
@@ -178,8 +146,8 @@ func nearestStep(base [3]int, modifiers [2]int, pixel [3]uint8) (int, int) {
 	return bestStep, bestError
 }
 
-// packETC1 writes two encoded halves into the specification's 64 bits.
-func packETC1(halves [2]etc1Half, flipped, differential bool) uint64 {
+// pack writes two encoded halves into the specification's 64 bits.
+func pack(halves [2]encodedHalf, flipped, differential bool) uint64 {
 	var word uint64
 	for channel := range 3 {
 		shift := uint(56 - 8*channel)

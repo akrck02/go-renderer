@@ -33,6 +33,7 @@ scene, and it shows the result.
 | `internal/deadkeys` | What a keyboard's dead keys type: the accent goes on the next character, as Unicode composes them (´ then e is é, through `internal/grapheme`). Plain Go, so Android's keys and any other platform's are tested on any computer |
 | `internal/fitting` | Fits what a program hands a device to what it can take, when a backend uploads: a picture larger than the largest texture is shrunk, a mesh with more vertices than its indices can number is split |
 | `internal/grapheme` | What Unicode says of a character's place in a grapheme cluster, the stretch a reader sees as one character (an accent and its letter, a flag, a skin tone and its emoji), for whoever cuts a text to fit; and Unicode's compositions of a letter and an accent (e and ´ are é), from a table generated from Unicode's data, which the overlay draws whole and dead keys type |
+| `internal/etc1` | Encodes 4 × 4 blocks of pixels in ETC1, Khronos' compressed texture format. The 3DS keeps its ETC1 textures with it, laying the blocks out as its GPU reads them |
 | `internal/circlemask` | Draws anti-aliased circles as grey masks (a filled disc, a ring, a soft shadow), which the overlay keeps in its atlas and stretches into pills, borders and shadows |
 | `internal/collectortest` | Helps tests wait for the garbage collector: until what they expect is freed, up to a deadline long enough for a loaded machine, after the cleanups earlier tests left have run |
 | `internal/fontfiles` | Finds and reads the system's font files: the interface fonts `overlay.SystemFonts` hands out (named by the desktop through fontconfig, or found by name), the fallback fonts for the characters a program's fonts lack, mapped rather than copied, and read through a guard so a file another program writes over costs a glyph, not the program |
@@ -88,7 +89,7 @@ and the tags that change the overlay's fonts and icons), and writes the diagram 
 0  android/callmain · android/internal/crashreport · android/internal/emojipicture ·
    android/internal/framepacing · android/internal/videoframe · android/java · failure · graphics ·
    input · internal/circlemask · internal/collectortest · internal/colourfont/colourfonttest ·
-   internal/fitting · internal/grapheme · internal/shading · opengl/overlay/lucide
+   internal/etc1 · internal/fitting · internal/grapheme · internal/shading · opengl/overlay/lucide
 ```
 
 <!-- end of floors -->
