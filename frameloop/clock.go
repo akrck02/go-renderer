@@ -132,14 +132,12 @@ func NoteFrameRequest(clock *Clock, app *window.Application) {
 }
 
 // animating tells whether the program asked for a frame sooner than shortestWait, leaving the
-// request for the loop to take.
+// request for the loop to take. It judges the delay the program asked for, not the time left of
+// it: a wait asked just over shortestWait ahead is still a wait once the step that asked has run
+// a few milliseconds on.
 func animating(state *input.State) bool {
-	delay, asked := state.Feed().TakeFrameRequest()
-	if !asked {
-		return false
-	}
-	state.RequestFrame(delay)
-	return delay < shortestWait
+	delay, asked := state.Feed().AskedFrameDelay()
+	return asked && delay < shortestWait
 }
 
 // NextFrameAnswersInput tells the clock whether the next frame comes only for input: the program

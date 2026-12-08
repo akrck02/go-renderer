@@ -30,10 +30,14 @@ func onDemandFrame(test *testing.T, clock *Clock, app *window.Application, waite
 	return asked
 }
 
-// onDemandApplication is a program on demand that counts its update steps.
+// onDemandApplication is a program on demand that counts its update steps. Its input's clock
+// stands still, as the frame clock of stoppedClock does: what a request is judged by is what the
+// test asks, never the real time the test happens to take between asking and judging.
 func onDemandApplication(updates *int) *window.Application {
 	app := countingApplication(updates)
 	app.DrawOnDemand = true
+	stopped := time.Unix(0, 0)
+	app.Input.Now = func() time.Time { return stopped }
 	return app
 }
 
@@ -291,11 +295,10 @@ const stepTakes = 2 * time.Millisecond
 // A frame asked for just over shortestWait ahead is a wait, however long the step that asked for
 // it took: the program asked for a wait, and the frame rule (window.Options.DrawOnDemand) judges
 // what it asked. Here input's clock moves on stepTakes each time it is read, as a real clock does
-// while a step runs, and the frame clock stands still, as in the test above, which passes only
-// while the real time between the request and the loop's look at it stays under a millisecond:
-// the wasm run in CI once took longer, and the frame ran 5 steps.
+// while a step runs, and the frame clock stands still. Judged by the time left, a request read a
+// few milliseconds later fell under shortestWait, and the frame ran 5 steps: the wasm run in CI
+// once took that long.
 func TestAFrameAskedForJustOverAWaitIsAWaitHoweverLongItsStepTook(test *testing.T) {
-	test.Skip("hunter: input's real clock runs between RequestFrame and the loop's look, so a 101 ms request read 2 ms later is taken for an animation and owed 5 steps (round 249)")
 	updates := 0
 	fromUpdate, fromDraw := shortestWait+time.Millisecond, noRequest
 	app := askingApplication(&updates, &fromUpdate, &fromDraw)

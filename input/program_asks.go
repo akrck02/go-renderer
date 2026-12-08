@@ -6,10 +6,11 @@ import "time"
 // within a delay (RequestFrame), and the answer to the system's back (TakeBack). A State and every
 // Unclaimed copy of it share one, so whichever part of the program asks, the backend hears it.
 type programAsks struct {
-	frameWanted    time.Time // the earliest time a frame was asked for; zero = none
-	backPressed    bool      // the system's back, this step (PressBack)
-	backTaken      bool      // a part of the program answered it (TakeBack)
-	backUnanswered bool      // the last step had a back nobody answered (BackUnanswered)
+	frameWanted    time.Time     // the earliest time a frame was asked for; zero = none
+	frameDelay     time.Duration // the delay asked with it (AskedFrameDelay)
+	backPressed    bool          // the system's back, this step (PressBack)
+	backTaken      bool          // a part of the program answered it (TakeBack)
+	backUnanswered bool          // the last step had a back nobody answered (BackUnanswered)
 }
 
 // asks is the state's programAsks, made at its first use (a State's zero value works) and kept for
@@ -27,8 +28,17 @@ func (state *State) asks() *programAsks {
 func (state *State) RequestFrame(delay time.Duration) {
 	at, asks := state.now().Add(max(delay, 0)), state.asks()
 	if asks.frameWanted.IsZero() || at.Before(asks.frameWanted) {
-		asks.frameWanted = at
+		asks.frameWanted, asks.frameDelay = at, max(delay, 0)
 	}
+}
+
+// AskedFrameDelay is the delay the program asked for with the request TakeFrameRequest will
+// answer, as it asked it, however long ago, and leaves the request; false when none was made
+// (called by the backend). What the frame is for (an animation's next step, or a caret's blink a
+// wait ahead) is told by what was asked: the time left shrinks as the step that asked runs on.
+func (feed Feed) AskedFrameDelay() (time.Duration, bool) {
+	asks := feed.state.asks()
+	return asks.frameDelay, !asks.frameWanted.IsZero()
 }
 
 // TakeFrameRequest returns how long until the frame asked for with RequestFrame (0 when it is
@@ -39,7 +49,7 @@ func (feed Feed) TakeFrameRequest() (time.Duration, bool) {
 		return 0, false
 	}
 	delay := max(asks.frameWanted.Sub(feed.state.now()), 0)
-	asks.frameWanted = time.Time{}
+	asks.frameWanted, asks.frameDelay = time.Time{}, 0
 	return delay, true
 }
 

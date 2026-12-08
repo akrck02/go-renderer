@@ -98,6 +98,7 @@ type Feed struct {
 | `func (feed Feed) AddCharacter(character rune)` | AddCharacter records a character typed, after the keyboard layout and dead keys (called by the backend for each character event): "ñ" is one character, whatever keys made it. |
 | `func (feed Feed) AddHorizontalScroll(delta float64)` | AddHorizontalScroll records sideways scroll movement (called by the backend). |
 | `func (feed Feed) AddScroll(delta float64)` | AddScroll records scroll movement (called by the backend). |
+| `func (feed Feed) AskedFrameDelay() (time.Duration, bool)` | AskedFrameDelay is the delay the program asked for with the request TakeFrameRequest will answer, as it asked it, however long ago, and leaves the request; false when none was made (called by the backend). |
 | `func (feed Feed) BackUnanswered() bool` | BackUnanswered tells whether the last step had a back that nobody took, once, for the backend to leave the program. |
 | `func (feed Feed) CancelButton(button MouseButton)` | CancelButton lets go of a held mouse button without a click: the system took the pointer away (the window lost the focus, a second finger made a gesture, Android or the browser cancelled a press), the person did not let go (called by the backend). |
 | `func (feed Feed) ClearTouches()` | ClearTouches takes every finger off, when the system takes a gesture over (called by the backend). |
