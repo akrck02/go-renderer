@@ -213,3 +213,24 @@ func TestAPicturesDeclaredFormatIsItsMimeTypeOrElseItsDataURIs(test *testing.T) 
 		}
 	}
 }
+
+// Many exporters and web pages write a JPEG's media type as image/jpg, which is not the
+// registered name but which every browser and viewer reads as image/jpeg. A JPEG in a
+// data:image/jpg URI says truly what it is, loaded before data URIs declared a format, and must
+// still load.
+func TestAJPEGInADataURIOfMediaTypeImageJPGLoads(test *testing.T) {
+	test.Skip("hunter: a JPEG in a data:image/jpg URI is refused as another format (round 252)")
+	var picture bytes.Buffer
+	if err := jpeg.Encode(&picture, image.NewGray(image.Rect(0, 0, 2, 2)), nil); err != nil {
+		test.Fatal(err)
+	}
+	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
+	uvs := littleEndianFloats(0, 0, 1, 0, 0, 1)
+	uri := "data:image/jpg;base64," + base64.StdEncoding.EncodeToString(picture.Bytes())
+	document := texturedTriangle(uvs, positions, map[string]any{"uri": uri})
+	binaryData := slices.Concat(positions, uvs)
+	document["buffers"] = []any{map[string]any{"byteLength": len(binaryData)}}
+	if _, err := LoadScene(writeGLB(test, document, binaryData)); err != nil {
+		test.Errorf("a JPEG in a data:image/jpg URI gave %v, want it loaded", err)
+	}
+}
