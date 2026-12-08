@@ -128,9 +128,9 @@ type FlatRenderer struct {
 	tiledPictures []byte
 
 	lights lightPass // made the first time a list has lights
-	// retiredPictures are pictures' textures outgrown in the middle of a frame, which a list painted
-	// earlier in it may still read
-	retiredPictures retiredMemory[*C.C3D_Tex]
+	// retiredTextures are the atlas's and the pictures' textures outgrown in the middle of a frame,
+	// which a list painted earlier in it may still read
+	retiredTextures retiredMemory[*C.C3D_Tex]
 
 	// lists are the lists painted in a frame, in the order they are painted (a frame may paint
 	// several: the scene's drawing in each eye, then the interface), each with its corners kept:
@@ -185,7 +185,7 @@ func NewFlatRenderer(screen *SecondScreen, fonts overlay.Fonts) (*FlatRenderer, 
 		return nil, err
 	}
 	return &FlatRenderer{screen: screen, shader: shader, projection: shader.Uniform("projection"),
-		painter: painter, atlasVersion: -1, retiredPictures: retiredMemory[*C.C3D_Tex]{free: freeFlatTexture}}, nil
+		painter: painter, atlasVersion: -1, retiredTextures: retiredMemory[*C.C3D_Tex]{free: freeFlatTexture}}, nil
 }
 
 // Paint clears the bottom screen to the background and paints the list on it, in a frame begun
@@ -240,11 +240,11 @@ func (renderer *FlatRenderer) PaintOver(surface Surface, list *draw2d.List) {
 
 // nextPaintedList is where the next list painted this frame keeps its corners: the one painted
 // in the same place in the frame before, or a new one. The first list of a frame also frees the
-// pictures' textures earlier frames outgrew.
+// atlas's and pictures' textures earlier frames outgrew.
 func (renderer *FlatRenderer) nextPaintedList() *paintedList {
 	if renderer.listsFrame != frameNumber {
 		renderer.listsFrame, renderer.nextList = frameNumber, 0
-		renderer.retiredPictures.freeBefore(frameNumber)
+		renderer.retiredTextures.freeBefore(frameNumber)
 	}
 	if renderer.nextList == len(renderer.lists) {
 		renderer.lists = append(renderer.lists, paintedList{})

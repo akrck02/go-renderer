@@ -66,7 +66,7 @@ func (renderer *FlatRenderer) uploadPictures() {
 	}
 	if renderer.pictures == nil || renderer.picturesSize != size {
 		if renderer.pictures != nil {
-			renderer.retiredPictures.retire(renderer.pictures, frameNumber)
+			renderer.retiredTextures.retire(renderer.pictures, frameNumber)
 		}
 		renderer.pictures = C.newPicturesTexture(C.int(size))
 		renderer.picturesSize = size
@@ -92,7 +92,7 @@ func (renderer *FlatRenderer) uploadAtlas() bool {
 	size := atlas.Size()
 	if renderer.texture == nil || renderer.textureSize != size {
 		if renderer.texture != nil {
-			C.freeTexture(renderer.texture)
+			renderer.retiredTextures.retire(renderer.texture, frameNumber)
 		}
 		renderer.texture = C.newCoverageTexture(C.int(size))
 		renderer.textureSize = size
@@ -137,7 +137,7 @@ func (renderer *FlatRenderer) releaseAfterTheGPU() {
 		C.freeTexture(renderer.pictures)
 	}
 	renderer.texture, renderer.pictures = nil, nil
-	renderer.retiredPictures.freeAll()
+	renderer.retiredTextures.freeAll()
 	renderer.lights.releaseTextures()
 	for index := range renderer.lists {
 		freeLinearMemory(renderer.lists[index].memory.data)
