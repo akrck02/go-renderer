@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/internal/collectortest"
+	"github.com/akrck02/go-renderer/opengl/overlay"
 )
 
 // recorder is a fake graphics context: it hands out handles and remembers the calls the tests
@@ -250,3 +251,23 @@ func collect(test *testing.T) {
 // spareObjects is how many more objects a context may hold at the end than at the start of a
 // test: what a frame made in between may still hold, not one per change.
 const spareObjects = 4
+
+// sceneRendererOn is a SceneRenderer drawing with functions, a test's fake device, without fonts.
+func sceneRendererOn(test *testing.T, functions Functions) *SceneRenderer {
+	test.Helper()
+	renderer, err := NewSceneRenderer(functions, overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	return renderer
+}
+
+// flatRendererOn is a FlatRenderer drawing with functions, a test's fake device, without fonts.
+func flatRendererOn(test *testing.T, functions Functions) *FlatRenderer {
+	test.Helper()
+	renderer, err := NewFlatRenderer(functions, overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	return renderer
+}

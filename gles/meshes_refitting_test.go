@@ -8,7 +8,6 @@ import (
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
-	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/viewpoint"
 )
@@ -154,10 +153,7 @@ func TestEveryPieceOfAChangedSplitMeshReadsItsOwnVerticesUVs(test *testing.T) {
 	pieces := &pieceRecorder{recorder: newRecorder()}
 	pieces.limits = smallDevice
 	fake := &uvRecorder{pieceRecorder: pieces, data: map[Buffer][]byte{}}
-	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, fake)
 	renderer.quads.painter.Warn = func(string) {}
 	texture := &scene.Texture{Picture: draw2d.NewBlankImage(8, 8)}
 	mesh := gridMesh(260)

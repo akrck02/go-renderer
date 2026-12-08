@@ -9,7 +9,6 @@ import (
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
-	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
 	"github.com/akrck02/go-renderer/viewpoint"
@@ -21,10 +20,7 @@ func islandCamera() viewpoint.Lens {
 
 func TestTheSceneRendererDrawsTheSampleIsland(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, fake)
 	world := sample.Island()
 	renderer.Draw(world, islandCamera(), 1280, 800)
 	// the ground, the water and the other meshes, and the forest in a few batches
@@ -38,10 +34,7 @@ func TestTheSceneRendererDrawsTheSampleIsland(test *testing.T) {
 
 func TestASecondFrameSendsOnlyWhatChanged(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, fake)
 	world := sample.Island()
 	renderer.Draw(world, islandCamera(), 1280, 800)
 	firstValues := fake.uniformValues
@@ -79,10 +72,7 @@ func markedFloor() (*scene.Scene, viewpoint.Lens) {
 // A frame takes every change mark of what it draws (scene's contract, scene.UntakenMarks): a
 // mark left would make every later frame upload the mesh, or prepare the instances, again.
 func TestAFrameTakesEveryMarkOfWhatItDraws(test *testing.T) {
-	renderer, err := NewSceneRenderer(newRecorder(), overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, newRecorder())
 	world, lens := markedFloor()
 	renderer.Draw(world, lens, 640, 480)
 	world.Nodes[0].Mesh.Dirty = true
@@ -115,10 +105,7 @@ func twoEyes() ([]View, viewpoint.Lens, float32) {
 
 func TestDrawViewsPlansOnceAndDrawsEveryView(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, fake)
 	views, covering, aspect := twoEyes()
 	renderer.DrawViews(sample.Island(), covering, aspect, views)
 
@@ -153,10 +140,7 @@ func TestDrawViewsPlansOnceAndDrawsEveryView(test *testing.T) {
 
 func TestViewsSharingATargetClearItOnce(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, fake)
 	views, covering, aspect := twoEyes()
 	views[1].Target, views[1].X = views[0].Target, 640 // side by side in one target
 	renderer.DrawViews(sample.Island(), covering, aspect, views)
@@ -168,10 +152,7 @@ func TestViewsSharingATargetClearItOnce(test *testing.T) {
 func TestLinearOutputLeavesTheGammaOut(test *testing.T) {
 	for _, linear := range []bool{false, true} {
 		fake := newRecorder()
-		renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-		if err != nil {
-			test.Fatal(err)
-		}
+		renderer := sceneRendererOn(test, fake)
 		renderer.LinearOutput = linear
 		views, covering, aspect := twoEyes()
 		renderer.DrawViews(sample.Island(), covering, aspect, views)
@@ -188,10 +169,7 @@ func TestLinearOutputLeavesTheGammaOut(test *testing.T) {
 
 func TestDrawStillTurnsColoursToTheScreensGamma(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, fake)
 	renderer.Draw(sample.Island(), islandCamera(), 1280, 800)
 	if exponent, _ := fake.float("outputExponent"); math.Abs(float64(exponent-1/2.2)) > 1e-6 {
 		test.Fatalf("output exponent = %v, want 1/2.2", exponent)
@@ -203,10 +181,7 @@ func TestDrawStillTurnsColoursToTheScreensGamma(test *testing.T) {
 
 func TestNoViewsDrawNothing(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, fake)
 	renderer.DrawViews(sample.Island(), viewpoint.Lens{}, 1, nil)
 	if renderer.plans != 0 || len(fake.draws) != 0 {
 		test.Fatalf("planned %d frames and drew %d calls for no views", renderer.plans, len(fake.draws))
@@ -216,10 +191,7 @@ func TestNoViewsDrawNothing(test *testing.T) {
 func TestASeeThroughSceneClearsToNothingSoTheRoomShows(test *testing.T) {
 	for _, seeThrough := range []bool{false, true} {
 		fake := newRecorder()
-		renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-		if err != nil {
-			test.Fatal(err)
-		}
+		renderer := sceneRendererOn(test, fake)
 		renderer.SeeThrough = seeThrough
 		views, covering, aspect := twoEyes()
 		renderer.DrawViews(sample.Island(), covering, aspect, views)
@@ -285,10 +257,7 @@ func (quietRecorder) Clear(Enum) {}
 // unchangedFrameAllocations draws a world twice, then counts what a third unchanged frame allocates.
 func unchangedFrameAllocations(test *testing.T, world *scene.Scene, lens viewpoint.Lens) float64 {
 	test.Helper()
-	renderer, err := NewSceneRenderer(quietRecorder{newRecorder()}, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, quietRecorder{newRecorder()})
 	renderer.Draw(world, lens, 640, 480)
 	renderer.Draw(world, lens, 640, 480)
 	return testing.AllocsPerRun(10, func() { renderer.Draw(world, lens, 640, 480) })
@@ -318,10 +287,7 @@ func TestAnUnchangedFrameWithAMeshWithoutMaterialAllocatesNothing(test *testing.
 // The overlay's side of the same promise: a second unchanged frame of glass, a light and cards
 // allocates nothing.
 func TestASecondUnchangedOverlayFrameAllocatesNothing(test *testing.T) {
-	renderer, err := NewFlatRenderer(quietRecorder{newRecorder()}, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := flatRendererOn(test, quietRecorder{newRecorder()})
 	list, background := litPanelFrame(), draw2d.MustHex("#202020")
 	renderer.Draw(list, background, 800, 600, 1)
 	renderer.Draw(list, background, 800, 600, 1)
@@ -371,10 +337,7 @@ func commonFrameChanges() []frameChange {
 // draws sixty frames a second would otherwise feed the collector sixty times a second.
 func TestCommonChangesBetweenFramesAllocateNothing(test *testing.T) {
 	for _, each := range commonFrameChanges() {
-		renderer, err := NewSceneRenderer(quietRecorder{newRecorder()}, overlay.Fonts{})
-		if err != nil {
-			test.Fatal(err)
-		}
+		renderer := sceneRendererOn(test, quietRecorder{newRecorder()})
 		lens, step := islandCamera(), 0
 		frame := func() {
 			each.change(each.world, &lens, step)

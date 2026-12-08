@@ -8,7 +8,6 @@ import (
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
-	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 )
 
@@ -44,10 +43,7 @@ func newFittedScene(test *testing.T, limits Limits) (*pieceRecorder, *SceneRende
 	test.Helper()
 	fake := &pieceRecorder{recorder: newRecorder()}
 	fake.limits = limits
-	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, fake)
 	reported := &[]string{}
 	renderer.quads.painter.Warn = func(message string) { *reported = append(*reported, message) }
 	return fake, renderer, reported
@@ -163,10 +159,7 @@ func TestAMeshPastSixteenBitsIsDrawnWholeWhereTheDeviceReadsLargeIndices(test *t
 func TestAnUnchangedFrameOfFittedMeshesAndPicturesAllocatesNothing(test *testing.T) {
 	fake := quietRecorder{newRecorder()}
 	fake.limits = smallDevice
-	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, fake)
 	renderer.quads.painter.Warn = func(string) {}
 	_, _, lens := newTexturedScene(test)
 	world := scene.New()

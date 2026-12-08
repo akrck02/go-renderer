@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
-	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
 )
@@ -115,10 +114,7 @@ func (model *vertexArrayModel) BindVertexArray(array VertexArray) {
 // a mesh drawn with a texture, without one, with new vertices, then with a texture again.
 func drawVertexScenes(test *testing.T, functions Functions, model *vertexModel) (islandCalls int) {
 	test.Helper()
-	renderer, err := NewSceneRenderer(functions, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, functions)
 	island := sample.Island()
 	renderer.Draw(island, islandCamera(), 1280, 800)
 	model.calls = 0
@@ -221,10 +217,7 @@ func compareVertexReads(test *testing.T, frames func(test *testing.T, functions 
 // them again, textured and not, reads its own buffers and indices at every draw.
 func TestAMeshSentAgainAtOtherSizesReadsWhatItHolds(test *testing.T) {
 	compareVertexReads(test, func(test *testing.T, functions Functions, model *vertexModel) {
-		renderer, err := NewSceneRenderer(functions, overlay.Fonts{})
-		if err != nil {
-			test.Fatal(err)
-		}
+		renderer := sceneRendererOn(test, functions)
 		textured := &scene.Material{Texture: &scene.Texture{Picture: draw2d.NewBlankImage(16, 16)}}
 		node := triangle(textured, []float32{0, 0, 1, 0, 0, 1})
 		world := scene.New()
@@ -251,18 +244,9 @@ func TestAMeshSentAgainAtOtherSizesReadsWhatItHolds(test *testing.T) {
 // renderer's buffers.
 func TestTwoSceneRenderersAndAFlatOneOnOneContextReadTheirOwnVertices(test *testing.T) {
 	compareVertexReads(test, func(test *testing.T, functions Functions, model *vertexModel) {
-		first, err := NewSceneRenderer(functions, overlay.Fonts{})
-		if err != nil {
-			test.Fatal(err)
-		}
-		second, err := NewSceneRenderer(functions, overlay.Fonts{})
-		if err != nil {
-			test.Fatal(err)
-		}
-		flat, err := NewFlatRenderer(functions, overlay.Fonts{})
-		if err != nil {
-			test.Fatal(err)
-		}
+		first := sceneRendererOn(test, functions)
+		second := sceneRendererOn(test, functions)
+		flat := flatRendererOn(test, functions)
 		textured := &scene.Material{Texture: &scene.Texture{Picture: draw2d.NewBlankImage(16, 16)}}
 		node := triangle(textured, []float32{0, 0, 1, 0, 0, 1})
 		plain := triangle(&scene.Material{}, nil)
@@ -297,10 +281,7 @@ func TestAMeshCutIntoPiecesAndSentAgainReadsEachPiecesBuffers(test *testing.T) {
 	const manyTriangles = 30000 // 90,000 vertices: more than 16-bit indices number
 	compareVertexReads(test, func(test *testing.T, functions Functions, model *vertexModel) {
 		model.recorder.limits = Limits{LargestTextureSide: unlimited.LargestTextureSide}
-		renderer, err := NewSceneRenderer(functions, overlay.Fonts{})
-		if err != nil {
-			test.Fatal(err)
-		}
+		renderer := sceneRendererOn(test, functions)
 		node := triangle(&scene.Material{}, nil)
 		world := scene.New()
 		world.Nodes = []*scene.Node{node}

@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/akrck02/go-renderer/internal/collectortest"
-	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 )
 
@@ -30,10 +29,7 @@ func replacedMeshesLeft(test *testing.T, beforeWaiting func()) int {
 	const replacements, spare = 50, 8
 	collectortest.Settle(test)
 	counter := &objectCounter{vertexArrayModel: &vertexArrayModel{vertexModel: newVertexModel()}}
-	renderer, err := NewSceneRenderer(counter, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, counter)
 	world := scene.New()
 	_, _, lens := newTexturedScene(test)
 	world.Nodes = []*scene.Node{triangle(&scene.Material{}, nil)}
@@ -99,10 +95,7 @@ func TestAMeshLetGoOfLeavesNothingOnTheGPU(test *testing.T) {
 	const replacements, spare = 50, 8
 	collectortest.Settle(test) // cleanups left by earlier tests do not eat into this one's wait
 	counter := &objectCounter{vertexArrayModel: &vertexArrayModel{vertexModel: newVertexModel()}}
-	renderer, err := NewSceneRenderer(counter, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, counter)
 	world := scene.New()
 	_, _, lens := newTexturedScene(test)
 	world.Nodes = []*scene.Node{triangle(&scene.Material{}, nil)}

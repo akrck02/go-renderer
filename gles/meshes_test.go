@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
-	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
 	"github.com/akrck02/go-renderer/viewpoint"
@@ -14,10 +13,7 @@ import (
 
 func TestMeshesAreUploadedOnce(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, fake)
 	world := sample.Island()
 	renderer.Draw(world, islandCamera(), 1280, 800)
 	fake.forget()
@@ -32,10 +28,7 @@ func TestMeshesAreUploadedOnce(test *testing.T) {
 
 func TestADirtyMeshIsUploadedAgain(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, fake)
 	world := sample.Island()
 	renderer.Draw(world, islandCamera(), 1280, 800)
 	world.Nodes[0].Mesh.Dirty = true
@@ -48,17 +41,11 @@ func TestADirtyMeshIsUploadedAgain(test *testing.T) {
 
 func TestANewRendererUploadsTheMeshesAgain(test *testing.T) {
 	world := sample.Island()
-	first, err := NewSceneRenderer(newRecorder(), overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	first := sceneRendererOn(test, newRecorder())
 	first.Draw(world, islandCamera(), 1280, 800)
 	// a phone came back from the background: a new graphics context, a new renderer
 	fake := newRecorder()
-	second, err := NewSceneRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	second := sceneRendererOn(test, fake)
 	second.Draw(world, islandCamera(), 1280, 800)
 	if fake.bufferUploads[ElementArrayBuffer] == 0 {
 		test.Fatal("the new renderer drew the ground with the old context's buffers")
@@ -83,10 +70,7 @@ const unsignedShort Enum = 0x1403
 // Mali-400): a mesh small enough for 16-bit indices must be drawn with them there.
 func TestASmallMeshIsDrawnWithIndicesEveryES2GPUReads(test *testing.T) {
 	fake := &indexTypeRecorder{recorder: newRecorder()}
-	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, fake)
 	_, _, lens := newTexturedScene(test)
 	world := scene.New()
 	world.Nodes = []*scene.Node{triangle(&scene.Material{}, nil)}
@@ -182,10 +166,7 @@ func aForest() (*scene.Scene, viewpoint.Lens) {
 // thousand merged copies of a hundred-vertex mesh are one mesh of a hundred thousand.
 func TestEveryIndexOfAMergedBatchFitsInSixteenBits(test *testing.T) {
 	fake := &elementRecorder{recorder: newRecorder(), kinds: map[Enum]bool{}}
-	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, fake)
 	world, lens := aForest()
 	renderer.Draw(world, lens, 640, 480)
 	if len(fake.indexBuffers) == 0 {

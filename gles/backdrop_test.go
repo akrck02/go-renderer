@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
-	"github.com/akrck02/go-renderer/opengl/overlay"
 )
 
 // A window resized again and again, its panels blurring what is behind them, keeps one set of
@@ -13,10 +12,7 @@ import (
 func TestAWindowResizedManyTimesKeepsOneSetOfBlurTargets(test *testing.T) {
 	const sizes = 20
 	counter := newGPUCounter()
-	renderer, err := NewFlatRenderer(counter, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := flatRendererOn(test, counter)
 	var list draw2d.List
 	panel := draw2d.Rectangle{X: 20, Y: 20, Width: 200, Height: 100}
 	list.Backdrop(panel, 12, 24)

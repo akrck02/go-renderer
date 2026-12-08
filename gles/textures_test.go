@@ -8,7 +8,6 @@ import (
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
-	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/viewpoint"
 )
@@ -22,10 +21,7 @@ func triangle(material *scene.Material, uvs []float32) *scene.Node {
 func newTexturedScene(test *testing.T) (*recorder, *SceneRenderer, viewpoint.Lens) {
 	test.Helper()
 	fake := newRecorder()
-	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, fake)
 	lens := viewpoint.Lens{Position: graphics.Vector{0, 5, 5, 1}, Up: graphics.Vector{0, 1, 0, 0}, FieldOfViewRadians: 1, Near: 0.1, Far: 100}
 	return fake, renderer, lens
 }
@@ -119,10 +115,7 @@ func TestAMeshOnceDrawnTexturedKeepsItsUVsInStepWhenItChanges(test *testing.T) {
 func TestAMaterialGivenNewPicturesKeepsOneTextureOnTheGPU(test *testing.T) {
 	const pictures = 50
 	counter := newGPUCounter()
-	renderer, err := NewSceneRenderer(counter, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, counter)
 	material := &scene.Material{Texture: &scene.Texture{Picture: draw2d.NewBlankImage(16, 16)}}
 	world := scene.New()
 	world.Nodes = []*scene.Node{triangle(material, []float32{0, 0, 1, 0, 0, 1})}
@@ -159,10 +152,7 @@ func (fake *pictureUploadRecorder) SetTextureImage(target Enum, level int, inter
 func TestOnePictureUnderTwoSamplersIsShrunkOnceAndSentOnceASampling(test *testing.T) {
 	fake := &pictureUploadRecorder{recorder: newRecorder()}
 	fake.limits = smallDevice
-	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, fake)
 	renderer.quads.painter.Warn = func(string) {}
 	_, _, lens := newTexturedScene(test)
 	picture := draw2d.NewBlankImage(256, 256)
@@ -211,10 +201,7 @@ func fill(picture *draw2d.Image, red, green, blue byte) {
 func TestEachShrunkPictureUploadsItsOwnLatestColours(test *testing.T) {
 	fake := &pixelRecorder{recorder: newRecorder()}
 	fake.limits = smallDevice
-	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, fake)
 	renderer.quads.painter.Warn = func(string) {}
 	_, _, lens := newTexturedScene(test)
 	red, blue := filledPicture(256, 255, 0, 0), filledPicture(256, 0, 0, 255)
@@ -242,10 +229,7 @@ func TestEachShrunkPictureUploadsItsOwnLatestColours(test *testing.T) {
 func TestAPictureChangedAfterBeingDrawnTwoWaysIsSentOnceMoreASampling(test *testing.T) {
 	fake := &pictureUploadRecorder{recorder: newRecorder()}
 	fake.limits = smallDevice
-	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, fake)
 	renderer.quads.painter.Warn = func(string) {}
 	_, _, lens := newTexturedScene(test)
 	picture := draw2d.NewBlankImage(256, 256)

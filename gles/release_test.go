@@ -8,7 +8,6 @@ import (
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/internal/collectortest"
-	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 )
 
@@ -27,10 +26,7 @@ func overlayWithEverything() *draw2d.List {
 // framebuffer, whatever its frames needed (a textured mesh, text, a blurred backdrop).
 func TestAReleasedRendererLeavesNothingOnTheContext(test *testing.T) {
 	counter := newGPUCounter()
-	renderer, err := NewSceneRenderer(counter, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, counter)
 	material := &scene.Material{Texture: &scene.Texture{Picture: draw2d.NewBlankImage(16, 16)}}
 	world := scene.New()
 	world.Nodes = []*scene.Node{triangle(material, []float32{0, 0, 1, 0, 0, 1})}
@@ -38,10 +34,7 @@ func TestAReleasedRendererLeavesNothingOnTheContext(test *testing.T) {
 	_, _, lens := newTexturedScene(test)
 	renderer.Draw(world, lens, 640, 480)
 	renderer.Release()
-	flat, err := NewFlatRenderer(counter, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	flat := flatRendererOn(test, counter)
 	flat.Draw(overlayWithEverything(), draw2d.MustHex("#202020"), 640, 480, 1)
 	flat.Release()
 	if counter.made["framebuffer"] == 0 {
@@ -65,10 +58,7 @@ func TestARendererLetGoOfLeavesNothingOnTheContext(test *testing.T) {
 	world.Nodes = []*scene.Node{triangle(&scene.Material{}, nil)}
 	_, _, lens := newTexturedScene(test)
 	drawOnce := func() {
-		renderer, err := NewSceneRenderer(counter, overlay.Fonts{})
-		if err != nil {
-			test.Fatal(err)
-		}
+		renderer := sceneRendererOn(test, counter)
 		renderer.Draw(world, lens, 640, 480)
 		renderer.Release()
 	}
@@ -161,10 +151,7 @@ func (context *sharedContext) DeleteFramebuffer(framebuffer Framebuffer) {
 func sharedSceneRenderer(test *testing.T, context *sharedContext, name string) *SceneRenderer {
 	test.Helper()
 	context.acting = name
-	renderer, err := NewSceneRenderer(context, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, context)
 	return renderer
 }
 
@@ -194,10 +181,7 @@ func TestARendererReleasedTwiceDeletesNoOtherRenderersObjects(test *testing.T) {
 	flats := newSharedContext()
 	makeFlat := func(name string) *FlatRenderer {
 		flats.acting = name
-		renderer, err := NewFlatRenderer(flats, overlay.Fonts{})
-		if err != nil {
-			test.Fatal(err)
-		}
+		renderer := flatRendererOn(test, flats)
 		renderer.Draw(overlayWithEverything(), draw2d.MustHex("#202020"), 640, 480, 1)
 		return renderer
 	}

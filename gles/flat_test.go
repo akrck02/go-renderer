@@ -23,10 +23,7 @@ func card() *draw2d.List {
 
 func TestTheFlatRendererDrawsAFrameInOneCall(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewFlatRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := flatRendererOn(test, fake)
 	renderer.Draw(card(), draw2d.MustHex("#eef1f5"), 640, 480, 1)
 	if len(fake.draws) != 1 {
 		test.Fatalf("draw calls = %d, want 1", len(fake.draws))
@@ -41,10 +38,7 @@ func TestTheFlatRendererDrawsAFrameInOneCall(test *testing.T) {
 
 func TestTheAtlasIsUploadedOnlyWhenItChanges(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewFlatRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := flatRendererOn(test, fake)
 	renderer.Draw(card(), draw2d.MustHex("#eef1f5"), 640, 480, 1)
 	fake.forget()
 	renderer.Draw(card(), draw2d.MustHex("#eef1f5"), 640, 480, 1)
@@ -58,10 +52,7 @@ func TestTheAtlasIsUploadedOnlyWhenItChanges(test *testing.T) {
 
 func TestAnEmptyListDrawsNothing(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewFlatRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := flatRendererOn(test, fake)
 	renderer.Draw(&draw2d.List{}, draw2d.MustHex("#eef1f5"), 640, 480, 1)
 	if len(fake.draws) != 0 || fake.textureUploads != 0 {
 		test.Fatalf("draws %d, atlas uploads %d: an empty list should only clear", len(fake.draws), fake.textureUploads)
@@ -70,10 +61,7 @@ func TestAnEmptyListDrawsNothing(test *testing.T) {
 
 func TestAnImageIsDrawnInTheSameCallAndOnlyItsChangesAreSent(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewFlatRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := flatRendererOn(test, fake)
 	photo := draw2d.NewBlankImage(64, 48)
 	list := card()
 	list.Image(photo, draw2d.Rectangle{X: 20, Y: 100, Width: 120, Height: 90}, 12, draw2d.MustHex("#ffffff"))
@@ -95,10 +83,7 @@ func TestAnImageIsDrawnInTheSameCallAndOnlyItsChangesAreSent(test *testing.T) {
 
 func TestAFlatListWithoutBackdropsIsOneDrawAndNoSnapshot(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewFlatRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := flatRendererOn(test, fake)
 	var list draw2d.List
 	list.Rectangle(draw2d.Rectangle{X: 10, Y: 10, Width: 200, Height: 100}, 12, draw2d.MustHex("#ffffff20"), draw2d.Transparent, 0)
 	renderer.Draw(&list, draw2d.MustHex("#202020"), 800, 600, 1)
@@ -109,10 +94,7 @@ func TestAFlatListWithoutBackdropsIsOneDrawAndNoSnapshot(test *testing.T) {
 
 func TestPanelsOfOneLayerShareOneSnapshot(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewFlatRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := flatRendererOn(test, fake)
 	var list draw2d.List
 	list.Rectangle(draw2d.Rectangle{X: 0, Y: 0, Width: 800, Height: 600}, 0, draw2d.MustHex("#808080"), draw2d.Transparent, 0)
 	for row := float32(0); row < 4; row++ {
@@ -133,10 +115,7 @@ func TestPanelsOfOneLayerShareOneSnapshot(test *testing.T) {
 
 func TestALightingAddsItsLightsAndMultipliesTheScreenInTwoDraws(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewFlatRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := flatRendererOn(test, fake)
 	var list draw2d.List
 	list.Rectangle(draw2d.Rectangle{Width: 800, Height: 600}, 0, draw2d.MustHex("#808080"), draw2d.Transparent, 0)
 	list.PointLight(200, 200, 20, 80, draw2d.MustHex("#ffeeaa"))
@@ -158,10 +137,7 @@ func TestALightingAddsItsLightsAndMultipliesTheScreenInTwoDraws(test *testing.T)
 
 func TestLightsAndBackdropsDrawBackIntoTheRenderersTarget(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewFlatRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := flatRendererOn(test, fake)
 	renderer.Target = fake.CreateFramebuffer() // a picture the caller draws into, not the screen
 	var list draw2d.List
 	list.Rectangle(draw2d.Rectangle{Width: 800, Height: 600}, 0, draw2d.MustHex("#808080"), draw2d.Transparent, 0)
@@ -183,10 +159,7 @@ func TestLightsAndBackdropsDrawBackIntoTheRenderersTarget(test *testing.T) {
 // rectangles to have switched the positions on, or they are drawn nowhere.
 func TestLightsDrawnBeforeAnyRectangleReadTheirPositions(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewFlatRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := flatRendererOn(test, fake)
 	var list draw2d.List
 	list.PointLight(200, 200, 20, 80, draw2d.MustHex("#ffeeaa"))
 	list.Lighting(draw2d.Color{0, 0, 0, 1})
@@ -203,10 +176,7 @@ func TestLightsDrawnBeforeAnyRectangleReadTheirPositions(test *testing.T) {
 
 func TestALightingWithNoLightsOnlyMultipliesTheAmbient(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewFlatRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := flatRendererOn(test, fake)
 	var list draw2d.List
 	list.Lighting(draw2d.Color{1, 1, 1, 0.5})
 	renderer.Draw(&list, draw2d.MustHex("#202020"), 800, 600, 1)
@@ -217,10 +187,7 @@ func TestALightingWithNoLightsOnlyMultipliesTheAmbient(test *testing.T) {
 
 func TestADrawUnderALampGetsTheLampsUniforms(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, fake)
 	world := scene.New()
 	world.Nodes = []*scene.Node{{Name: "crate", Mesh: &scene.Mesh{Positions: []float32{-1, 0, -1, 1, 0, -1, 0, 0, 1},
 		Normals: []float32{0, 1, 0, 0, 1, 0, 0, 1, 0}, Indices: []uint32{0, 1, 2}}}}
@@ -236,10 +203,7 @@ func TestADrawUnderALampGetsTheLampsUniforms(test *testing.T) {
 
 func TestALinearFlatRendererUndoesTheScreensGamma(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewFlatRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := flatRendererOn(test, fake)
 	linearSources := 0
 	for _, source := range fake.sources {
 		if strings.Contains(source, linearOutputDefinition) {
@@ -265,10 +229,7 @@ func TestALinearFlatRendererUndoesTheScreensGamma(test *testing.T) {
 
 func TestAFlatBackgroundKeepsItsAlphaPremultiplied(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewFlatRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := flatRendererOn(test, fake)
 	renderer.Draw(card(), draw2d.Color{0.2, 0.4, 0.6, 1}, 640, 480, 1)
 	renderer.Draw(card(), draw2d.Color{0.2, 0.4, 0.6, 0.5}, 640, 480, 1)
 	renderer.Draw(card(), draw2d.Color{}, 640, 480, 1)
@@ -306,10 +267,7 @@ func drawnCorners(draws []recordedDraw) int {
 
 func TestWhenTheEffectShadersFailTheFrameIsDrawnPlainAndTheyAreNotTriedAgain(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewFlatRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := flatRendererOn(test, fake)
 	var warnings []string
 	renderer.quads.painter.Warn = func(message string) { warnings = append(warnings, message) }
 	fake.failCompile = true // the blur and the lights are made on the first frame that needs them
@@ -332,10 +290,7 @@ func TestWhenTheEffectShadersFailTheFrameIsDrawnPlainAndTheyAreNotTriedAgain(tes
 
 func TestABackdropThenALightingCutTheDrawingInTheirOrder(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewFlatRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := flatRendererOn(test, fake)
 	renderer.Draw(litPanelFrame(), draw2d.MustHex("#202020"), 800, 600, 1)
 	halvings := shading.BackdropHalvings(24)
 	// the ground; the blur; the glass and the panel; the light; the multiply; the card
@@ -356,10 +311,7 @@ func newSmallFlatRenderer(test *testing.T, side int) (*recorder, *FlatRenderer, 
 	test.Helper()
 	fake := newRecorder()
 	fake.limits = Limits{LargestTextureSide: side, ReadsLargeIndices: true}
-	renderer, err := NewFlatRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := flatRendererOn(test, fake)
 	reported := &[]string{}
 	renderer.quads.painter.Warn = func(message string) { *reported = append(*reported, message) }
 	return fake, renderer, reported

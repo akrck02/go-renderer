@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
-	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 )
 
@@ -33,10 +32,7 @@ func (fake *atlasBytesRecorder) ReplaceTexturePart(target Enum, level, x, y, wid
 // send a few kilobytes, less than a tenth of one atlas in all.
 func TestTypingSendsTheNewLettersNotTheWholeAtlas(test *testing.T) {
 	fake := &atlasBytesRecorder{recorder: newRecorder()}
-	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, fake)
 	_, _, lens := newTexturedScene(test)
 	world := scene.New()
 	var typed []rune

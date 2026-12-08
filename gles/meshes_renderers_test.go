@@ -6,7 +6,6 @@ import (
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/handles"
-	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 )
 
@@ -17,10 +16,7 @@ import (
 // original. A mesh the renderer has never drawn is uploaded, whatever it was copied from.
 func TestAVariantCopiedFromADrawnMeshIsUploadedWithItsOwnShape(test *testing.T) {
 	fake := newRecorder()
-	renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, fake)
 	world, lens := markedFloor()
 	renderer.Draw(world, lens, 640, 480)
 	variant := *world.Nodes[0].Mesh
@@ -52,11 +48,7 @@ func TestTwoLiveRenderersOfOneSceneMakeEachMeshsBuffersOnce(test *testing.T) {
 	contexts := []*bufferCounter{{recorder: newRecorder()}, {recorder: newRecorder()}}
 	var renderers []*SceneRenderer
 	for _, context := range contexts {
-		renderer, err := NewSceneRenderer(context, overlay.Fonts{})
-		if err != nil {
-			test.Fatal(err)
-		}
-		renderers = append(renderers, renderer)
+		renderers = append(renderers, sceneRendererOn(test, context))
 	}
 	_, _, lens := newTexturedScene(test)
 	world := scene.New()
@@ -86,11 +78,7 @@ func TestAChangedMeshIsSentAgainToEveryLiveRenderer(test *testing.T) {
 	fakes := []*recorder{newRecorder(), newRecorder()}
 	var renderers []*SceneRenderer
 	for _, fake := range fakes {
-		renderer, err := NewSceneRenderer(fake, overlay.Fonts{})
-		if err != nil {
-			test.Fatal(err)
-		}
-		renderers = append(renderers, renderer)
+		renderers = append(renderers, sceneRendererOn(test, fake))
 	}
 	_, _, lens := newTexturedScene(test)
 	world := scene.New()
@@ -121,10 +109,7 @@ func TestAGoneRenderersBuffersAreDroppedFromTheMesh(test *testing.T) {
 	mesh.Material = &scene.Material{BaseColor: graphics.Vector{1, 1, 1, 1}}
 	world.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: mesh}}
 	for range 3 {
-		renderer, err := NewSceneRenderer(newRecorder(), overlay.Fonts{})
-		if err != nil {
-			test.Fatal(err)
-		}
+		renderer := sceneRendererOn(test, newRecorder())
 		renderer.Draw(world, lens, 640, 480)
 		runtime.GC() // the renderer is no longer reachable: its store's weak pointer clears
 	}
@@ -147,10 +132,7 @@ func onlyBuffersOf(test *testing.T, mesh *scene.Mesh) *meshBuffers {
 func newCountedRenderer(test *testing.T) (*SceneRenderer, *bufferCounter) {
 	test.Helper()
 	context := &bufferCounter{recorder: newRecorder()}
-	renderer, err := NewSceneRenderer(context, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	renderer := sceneRendererOn(test, context)
 	return renderer, context
 }
 
@@ -232,14 +214,8 @@ func TestAReplacedRenderersBuffersLeaveTheMeshOnceItIsCollected(test *testing.T)
 func TestAMeshSharedByTwoRenderersIsDrawnWithoutAllocating(test *testing.T) {
 	_, _, lens := newTexturedScene(test)
 	world, _ := oneMeshScene()
-	first, err := NewSceneRenderer(quietRecorder{newRecorder()}, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
-	second, err := NewSceneRenderer(quietRecorder{newRecorder()}, overlay.Fonts{})
-	if err != nil {
-		test.Fatal(err)
-	}
+	first := sceneRendererOn(test, quietRecorder{newRecorder()})
+	second := sceneRendererOn(test, quietRecorder{newRecorder()})
 	first.Draw(world, lens, 640, 480)
 	second.Draw(world, lens, 640, 480)
 	if allocations := testing.AllocsPerRun(10, func() { second.Draw(world, lens, 640, 480) }); allocations != 0 {
