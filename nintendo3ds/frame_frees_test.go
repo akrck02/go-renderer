@@ -275,3 +275,25 @@ func functionFieldsOf(files []*ast.File) map[string]bool {
 	}
 	return fields
 }
+
+// A function or a method kept in a local variable and called through it frees as much as when it
+// is called by name: the walk must see the free behind the variable too. drawCommand already keeps
+// drawBaked or drawShaded in a local, draw, so a free in drawBaked must be found as well. Each
+// change is a file of the copy, what it says, and what it says instead.
+var freesThroughALocal = map[string][3]string{
+	"a function in a local": {"flat.go", "\trenderer.layer.Drawing = list\n", "\trenderer.layer.Drawing = list\n\tletGo := freeFlatTexture\n\tletGo(renderer.texture)\n"},
+	"a method value":        {"flat.go", "\trenderer.layer.Drawing = list\n", "\trenderer.layer.Drawing = list\n\tletGo := renderer.shader.Free\n\tletGo()\n"},
+	"drawCommand's draw":    {"scene_commands.go", "\tkey := bakeKey{\n", "\tC.freeTexture(nil)\n\tkey := bakeKey{\n"},
+}
+
+func TestTheSearchForFreesFollowsAFunctionKeptInALocal(test *testing.T) {
+	test.Skip("hunter: the walk counts a function as a value only as a call's argument or a field's value, so it never reaches drawBaked or drawShaded, which drawCommand calls through draw (round 265)")
+	passing := map[string]string{"flat.go": "PaintOver", "scene_commands.go": "drawBaked"}
+	for name, change := range freesThroughALocal {
+		test.Run(name, func(test *testing.T) {
+			folder := test.TempDir()
+			copyPackageWith(test, folder, change[0], change[1], change[2])
+			checkAPathPasses(test, folder, passing[change[0]])
+		})
+	}
+}
