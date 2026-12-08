@@ -102,3 +102,26 @@ func TestTheMapsHeadingIsTheWayTheTopOfItsScreenFaces(test *testing.T) {
 		test.Errorf("the map says it faces %v, (%.3f, %.3f), and its screen's top faces (%.3f, %.3f)", view.Heading(), wantX, wantZ, upX, upZ)
 	}
 }
+
+// A program shares one lens between its cameras and switches between them (the viewer's walk,
+// orbit and map). A walker looks along a direction, with a focus a unit ahead; an orbit and a map
+// look at their target. Switched back from walking, the lens's focus must be the orbit's or the
+// map's distance again, or a frame's shadows, sized by it, stay the walker's.
+func TestSwitchingFromWalkingBringsTheFocusBackToTheTarget(test *testing.T) {
+	cameras := map[string]interface {
+		Update(*input.State, float64, *viewpoint.Lens)
+	}{
+		"orbit": NewOrbit(graphics.Vector{0, 0, 0, 1}, 100),
+		"map":   NewMap(graphics.Vector{0, 0, 0, 1}, 100),
+	}
+	for name, looking := range cameras {
+		var lens viewpoint.Lens
+		NewWalk(30, 40, 1.7, 1).Update(nil, 0, &lens)
+		looking.Update(nil, 0, &lens)
+		toTarget := lens.Target.Add(graphics.Vector{-lens.Position[0], -lens.Position[1], -lens.Position[2], 0})
+		want := math.Sqrt(float64(toTarget.Dot(toTarget)))
+		if focus := float64(lens.FocusDistance()); math.Abs(focus-want) > 1e-3*want {
+			test.Errorf("after walking, the %s's lens focuses %v ahead, want its target's %v", name, focus, want)
+		}
+	}
+}

@@ -16,8 +16,10 @@ var authorsPackages = []string{"immediate/", "software/", "vulkan/", "metal/", "
 
 // A view aimed through a point one unit ahead of another turns as float32 rounds that point: 50 km
 // from the origin, by thousandths of a radian, more than a lens's margin and more than a walker's
-// heading allows. Every view the module builds is aimed with viewpoint.Lens.Facing, which places
-// its target as far ahead as the lens stands from the origin, so rounding cannot turn it.
+// heading allows. A view the module aims along a direction (a walker, a headset's covering lens)
+// is aimed with viewpoint.Lens.Facing, which places its target as far ahead as the lens stands
+// from the origin. A view that looks at a point (an orbit, a map, the examples) sets Target to
+// that point, which rounding moves by no more than it moves the point itself.
 //
 // The guard reads lines, not meaning: it finds a Target or a LookAt's target written on one line as
 // a point's .Add(…). A target built in two statements, added up by hand in a Vector{…} or a loop,

@@ -53,7 +53,7 @@ that breaks one fails before anyone reads it:
 | Every public name has a comment, and it starts with the name | `doc_comments_name_test.go` |
 | A `package.Name` a guide writes, in backticks or in a block of Go, is declared by that package | `docs_package_names_test.go` |
 | A name a comment gives is declared | `comment_names_declared_test.go` |
-| A view is aimed with `viewpoint.Lens.Facing`, never a target set to a point plus a direction, which float32 turns far from the origin | `aimed_views_test.go` |
+| A view aimed along a direction uses `viewpoint.Lens.Facing`, never a target set to a point plus a direction, which float32 turns far from the origin; a view of a point sets Target to the point | `aimed_views_test.go` |
 | An error carries a code | `error_codes_test.go` |
 | A test checks an error's code with `errors.Is`, as a program would, not with `==` | `error_codes_compared_test.go` |
 | No file passes 400 lines, no package 25 files; an exported name of an `internal/` package is used by another package | `structure_rules_test.go` |

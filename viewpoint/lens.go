@@ -34,8 +34,9 @@ type Lens struct {
 	// use it; 0 keeps the perspective of FieldOfViewRadians.
 	OrthographicHeight float32
 	// Focus is how far ahead the lens looks at what it shows, which what is sized to the view goes
-	// by (a frame's shadowed region); 0 is the distance to Target, the place an orbit or a map
-	// looks at. Facing sets it to 1, as its Target is no place but a direction's far point.
+	// by (a frame's shadowed region, and where it is centred); 0, or below 0, is the distance to
+	// Target, the place an orbit or a map looks at. Facing sets it to 1, as its Target is no place
+	// but a direction's far point.
 	Focus float32
 }
 
@@ -83,7 +84,8 @@ func (camera Lens) ViewMatrix() graphics.Matrix {
 // is placed as far ahead as the lens stands from the origin (aimedTarget): a target one unit ahead
 // is rounded in float32 by millimetres 50 km out, which turns the view by thousandths of a radian.
 // That Target is no place, so Facing sets Focus to 1, the distance a unit target had: set Focus
-// after it for another. Aim a view with Facing rather than setting Target to Position plus a
+// after it for another, as an orthographic lens standing high must, or what it shows is taken to
+// lie a unit in front of it. Aim a view with Facing rather than setting Target to Position plus a
 // direction.
 func (camera Lens) Facing(direction graphics.Vector) Lens {
 	camera.Target = aimedTarget(camera.Position, direction)
@@ -92,7 +94,7 @@ func (camera Lens) Facing(direction graphics.Vector) Lens {
 }
 
 // FocusDistance is how far ahead the lens looks at what it shows: Focus, or the distance to
-// Target when Focus is 0.
+// Target when Focus is 0 or below.
 func (camera Lens) FocusDistance() float32 {
 	if camera.Focus > 0 {
 		return camera.Focus

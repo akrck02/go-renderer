@@ -56,7 +56,8 @@ const orthographicShadowReach = 0.95
 // shadowCenter places the shadowed region in front of the camera, along its view direction: half
 // an extent ahead, or at its focus (what it looks at) when that is nearer. The region then covers
 // what is closest to the viewer, including the ground under a walking camera. An orthographic
-// camera's focus is the middle of the screen: its Target, when it looks at one (Focus 0).
+// camera centres it on its focus whatever the extent: its Target when it looks at one (Focus 0),
+// or the point Focus ahead when it is aimed with Facing, a unit unless it was given another.
 func shadowCenter(camera viewpoint.Lens, extent float32) graphics.Vector {
 	if camera.IsOrthographic() && camera.Focus == 0 {
 		return camera.Target

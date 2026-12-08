@@ -1,6 +1,7 @@
 package viewpoint
 
 import (
+	"math"
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -63,6 +64,26 @@ func TestAFramesAspectIsItsWidthOverItsHeightOrOneWithNoSize(test *testing.T) {
 	for _, size := range [][2]int{{400, 200}, {huge, 1}, {1, huge}} {
 		if aspect, want := Aspect(size[0], size[1]), float64(size[0])/float64(size[1]); aspect != want {
 			test.Errorf("a %d × %d frame has aspect %v, want %v", size[0], size[1], aspect, want)
+		}
+	}
+}
+
+// A lens's focus is how far ahead it looks at what it shows. One that looks at a point, with no
+// Focus or a Focus below 0, focuses on that point; one aimed with Facing focuses a unit ahead,
+// however far out its Target lies; and a Focus set after Facing is the one it keeps.
+func TestALensFocusesOnItsTargetUnlessItIsGivenAFocus(test *testing.T) {
+	atAPoint := Lens{Position: graphics.Vector{0, 3, 4, 1}, Target: graphics.Vector{0, 0, 0, 1}}
+	negative := atAPoint
+	negative.Focus = -5
+	facing := Lens{Position: graphics.Vector{40000, 2, 30000, 1}}.Facing(graphics.Vector{0, 0, -1, 0})
+	given := facing
+	given.Focus = 12
+	for name, check := range map[string]struct {
+		lens Lens
+		want float32
+	}{"at a point": {atAPoint, 5}, "a Focus below 0": {negative, 5}, "facing": {facing, 1}, "given a focus": {given, 12}} {
+		if focus := check.lens.FocusDistance(); math.Abs(float64(focus-check.want)) > 1e-5 {
+			test.Errorf("%s: focuses %v ahead, want %v", name, focus, check.want)
 		}
 	}
 }

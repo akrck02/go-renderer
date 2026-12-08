@@ -47,8 +47,9 @@ type Lens struct {
 	// use it; 0 keeps the perspective of FieldOfViewRadians.
 	OrthographicHeight float32
 	// Focus is how far ahead the lens looks at what it shows, which what is sized to the view goes
-	// by (a frame's shadowed region); 0 is the distance to Target, the place an orbit or a map
-	// looks at. Facing sets it to 1, as its Target is no place but a direction's far point.
+	// by (a frame's shadowed region, and where it is centred); 0, or below 0, is the distance to
+	// Target, the place an orbit or a map looks at. Facing sets it to 1, as its Target is no place
+	// but a direction's far point.
 	Focus float32
 }
 ```
@@ -58,7 +59,7 @@ type Lens struct {
 | `func CoveringLens(rig Rig, eyes []graphics.Pose, fields []graphics.FieldOfView, near, far float32) (lens Lens, aspect float32)` | CoveringLens is one symmetric camera that sees everything the eyes see, for planning a frame (culling, levels of detail, the order of translucent surfaces) once for all of them; aspect is the width over the height of its picture. |
 | `func (camera Lens) Direction() graphics.Vector` | Direction is the unit vector the lens looks along, from Position toward Target; zero when the two are the same point. |
 | `func (camera Lens) Facing(direction graphics.Vector) Lens` | Facing returns the lens looking from its Position along direction (a unit vector). |
-| `func (camera Lens) FocusDistance() float32` | FocusDistance is how far ahead the lens looks at what it shows: Focus, or the distance to Target when Focus is 0. |
+| `func (camera Lens) FocusDistance() float32` | FocusDistance is how far ahead the lens looks at what it shows: Focus, or the distance to Target when Focus is 0 or below. |
 | `func (camera Lens) IsOrthographic() bool` | IsOrthographic tells whether the camera has no perspective. |
 | `func (camera Lens) Projection() (fieldOfViewRadians, near, far float32)` | Projection returns the camera's field of view (radians) and clipping planes, with the defaults where its fields are zero. |
 | `func (camera Lens) ProjectionMatrix(aspect float64) graphics.Matrix` | ProjectionMatrix returns the camera's projection for OpenGL, perspective or orthographic, for a screen of this width over height. |
