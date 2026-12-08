@@ -109,7 +109,6 @@ func isPicturesMissing(condition ast.Expr) bool {
 // Either an unchanged list must not count as the same while the texture is missing, or the
 // pictures must be uploaded whether the list is laid out again or not.
 func TestAnUnchangedListTriesItsPicturesTextureAgain(test *testing.T) {
-	test.Skip("hunter: a list painted without its pictures' texture is drawn again from its corners, and the texture is never tried again while the list stays the same (round 255)")
 	if !missingPicturesAreTriedAgain(test, "flat.go") {
 		test.Error("PaintOver tries the pictures' texture again only when the list changes")
 	}

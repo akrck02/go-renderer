@@ -205,14 +205,7 @@ func (renderer *FlatRenderer) PaintOver(surface Surface, list *draw2d.List) {
 	if renderer.layer.IsEmpty() {
 		return
 	}
-	if renderer.listsFrame != frameNumber {
-		renderer.listsFrame, renderer.nextList = frameNumber, 0
-	}
-	if renderer.nextList == len(renderer.lists) {
-		renderer.lists = append(renderer.lists, paintedList{})
-	}
-	painted := &renderer.lists[renderer.nextList]
-	renderer.nextList++
+	painted := renderer.nextPaintedList()
 	fingerprint := quickFingerprint(list)
 	same := painted.vertices.data != nil && painted.made == layoutOf(fingerprint, width, height, renderer.painter, renderer.picturesSize)
 	if !same {
@@ -220,6 +213,11 @@ func (renderer *FlatRenderer) PaintOver(surface Surface, list *draw2d.List) {
 			return
 		}
 		painted.made = layoutOf(fingerprint, width, height, renderer.painter, renderer.picturesSize) // after the glyphs it added
+	}
+	if same && renderer.pictures == nil {
+		// a pictures' texture that found no room is tried again, though the list did not change:
+		// its corners were made for the pictures' size, and are drawn with them once it is made
+		renderer.uploadPictures()
 	}
 	renderer.shader.Use()
 	if renderer.pictures != nil {
@@ -234,6 +232,19 @@ func (renderer *FlatRenderer) PaintOver(surface Surface, list *draw2d.List) {
 		drawn = lighting.At
 	}
 	renderer.drawQuads(painted, drawn, painted.quadCount, width, height)
+}
+
+// nextPaintedList is where the next list painted this frame keeps its corners: the one painted
+// in the same place in the frame before, or a new one.
+func (renderer *FlatRenderer) nextPaintedList() *paintedList {
+	if renderer.listsFrame != frameNumber {
+		renderer.listsFrame, renderer.nextList = frameNumber, 0
+	}
+	if renderer.nextList == len(renderer.lists) {
+		renderer.lists = append(renderer.lists, paintedList{})
+	}
+	renderer.nextList++
+	return &renderer.lists[renderer.nextList-1]
 }
 
 // drawQuads draws a painted list's rectangles from first up to (not including) last, run by run.
