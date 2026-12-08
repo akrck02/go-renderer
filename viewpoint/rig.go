@@ -59,8 +59,8 @@ func (rig Rig) worldPose(pose graphics.Pose) graphics.Pose {
 	}
 }
 
-// coveringMargin widens the covering camera a little, so rounding never leaves out the edge of an
-// eye's picture.
+// coveringMargin widens the covering camera a little past the angles and depths its corners need,
+// after it has stepped back for them, so rounding never leaves out the edge of an eye's picture.
 const coveringMargin = 1.001
 
 // eyesKeptOnStack is how many eyes CoveringLens works on without allocating: two for most
@@ -149,8 +149,9 @@ func frustumCorners(field graphics.FieldOfView, near, far float32) [cornersPerEy
 }
 
 // coveringFrom builds the covering camera from the eyes' corners, seen from the middle of the
-// eyes. Its angles are the widest the eyes see; it then steps back along forward until the corners
-// near the eyes fit in those angles too.
+// eyes. Its angles are the widest the eyes see; it steps back along forward until the corners near
+// the eyes fit in those angles too, and only then widens them by coveringMargin: widened before,
+// the step back would spend the margin, leaving the deciding corner exactly on the edge.
 func coveringFrom(corners []graphics.Vector, middle, forward, up graphics.Vector, near, far float32) (Lens, float32) {
 	tangentX, tangentY := widestTangents(corners)
 	back := float32(0)
@@ -167,7 +168,7 @@ func coveringFrom(corners []graphics.Vector, middle, forward, up graphics.Vector
 		Position:           position,
 		Target:             position.Add(forward),
 		Up:                 up,
-		FieldOfViewRadians: float32(2 * math.Atan(float64(tangentY))),
+		FieldOfViewRadians: float32(2 * math.Atan(float64(tangentY*coveringMargin))),
 		Near:               min(near, (closest+back)/coveringMargin),
 		Far:                max(far, (farthest+back)*coveringMargin),
 	}
@@ -175,7 +176,7 @@ func coveringFrom(corners []graphics.Vector, middle, forward, up graphics.Vector
 }
 
 // widestTangents returns the tangents of the widest half angles, sideways and up or down, at which
-// the far corners are seen (the near ones are left to stepping back), with a small margin.
+// the far corners are seen (the near ones are left to stepping back).
 func widestTangents(corners []graphics.Vector) (tangentX, tangentY float32) {
 	_, farthest := depthRange(corners)
 	for _, corner := range corners {
@@ -186,9 +187,7 @@ func widestTangents(corners []graphics.Vector) (tangentX, tangentY float32) {
 		tangentX = max(tangentX, abs32(corner[0])/depth)
 		tangentY = max(tangentY, abs32(corner[1])/depth)
 	}
-	tangentX = max(tangentX, 1e-3) * coveringMargin
-	tangentY = max(tangentY, 1e-3) * coveringMargin
-	return tangentX, tangentY
+	return max(tangentX, 1e-3), max(tangentY, 1e-3)
 }
 
 // depthRange returns how near and how far in front of the camera the corners are.

@@ -98,12 +98,10 @@ func TestTheCoveringLensContainsTheEyesPastTheFourItKeepsOnTheStack(test *testin
 }
 
 // coveringMargin widens the lens so that rounding never leaves out the edge of an eye's picture,
-// but the lens then steps back until the corner that sets how far lies exactly on its edge, the
-// margin spent: with eyes spread far apart (one looking 0.6 radians out, as a wide headset's
-// side camera does) float32 rounding puts that corner a hair past the edge. The margin must
-// still be there after the step back, so a spread as wide as this is covered too.
+// and it is still there after the lens steps back for the corner nearest its edge: with eyes
+// spread far apart (one looking 0.6 radians out, as a wide headset's side camera does), that
+// corner would otherwise lie exactly on the edge, and float32 rounding would put it a hair past.
 func TestTheCoveringLensKeepsItsMarginForTheCornerItStepsBackFor(test *testing.T) {
-	test.Skip("hunter: coveringFrom steps back until the deciding corner lies exactly on the edge, spending coveringMargin, so with eyes 0.6 radians apart a corner falls 2.5e-5 past it (round 257)")
 	var eyes []graphics.Pose
 	var fields []graphics.FieldOfView
 	for _, yawRadians := range []float64{0, 0.1, -0.1, 0.05, -0.6, 0.6} {
