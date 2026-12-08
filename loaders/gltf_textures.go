@@ -104,6 +104,9 @@ type gltfTextureDefinition struct {
 type gltfImageDefinition struct {
 	URI        string `json:"uri"`
 	BufferView *int   `json:"bufferView"`
+	// MimeType is the picture's format, image/png or image/jpeg: required with a buffer view,
+	// and the picture's own format whenever it is given
+	MimeType string `json:"mimeType"`
 }
 
 type gltfSamplerDefinition struct {
@@ -177,11 +180,12 @@ func (textures *gltfTextures) picture(content *gltfContent, number int) (*draw2d
 	if picture, decoded := textures.pictures[number]; decoded {
 		return picture, nil
 	}
-	encoded, name, err := content.imageContent(content.document.Images[number])
+	definition := content.document.Images[number]
+	encoded, name, err := content.imageContent(definition)
 	if err != nil {
 		return nil, err
 	}
-	if err := content.admitPicture(encoded, "texture picture "+name); err != nil {
+	if err := content.admitPicture(encoded, "texture picture "+name, definition.MimeType); err != nil {
 		return nil, err
 	}
 	picture, err := draw2d.DecodeImage(bytes.NewReader(encoded))
@@ -195,10 +199,11 @@ func (textures *gltfTextures) picture(content *gltfContent, number int) (*draw2d
 	return picture, nil
 }
 
-// admitPicture refuses a picture glTF does not allow, and counts what decoding one it allows takes
+// admitPicture refuses a picture glTF does not allow, or that is not in the format the document
+// declares for it (declared, a mimeType; "" if none), and counts what decoding one it allows takes
 // against the file's allowance, before it is decoded.
-func (content *gltfContent) admitPicture(encoded []byte, name string) error {
-	if err := checkPictureFormat(encoded, name); err != nil {
+func (content *gltfContent) admitPicture(encoded []byte, name, declared string) error {
+	if err := checkPictureFormat(encoded, name, declared); err != nil {
 		return err
 	}
 	return content.reservePixels(encoded, name)
@@ -209,13 +214,18 @@ var gltfPictureFormats = []string{"png", "jpeg"}
 
 // checkPictureFormat refuses a picture that is not a PNG or a JPEG, the formats glTF allows,
 // though draw2d decodes a GIF too: a scene another viewer cannot show is not read here either.
-func checkPictureFormat(encoded []byte, name string) error {
+// A document that declares a format other than the picture's own is invalid, as glTF says: a
+// viewer that trusts the declaration would decode it as what it is not.
+func checkPictureFormat(encoded []byte, name, declared string) error {
 	_, format, err := image.DecodeConfig(bytes.NewReader(encoded))
 	if err != nil {
 		return wrap(ImageNotDecoded, name, err)
 	}
 	if !slices.Contains(gltfPictureFormats, format) {
 		return wrap(ImageNotDecoded, name+": a "+format+" picture, where glTF allows PNG or JPEG", nil)
+	}
+	if declared != "" && declared != "image/"+format {
+		return wrap(InvalidGLTF, name+": a "+format+" picture declared "+declared, nil)
 	}
 	return nil
 }
@@ -235,8 +245,12 @@ func (content *gltfContent) reservePixels(encoded []byte, name string) error {
 // imageContent is an image's encoded bytes, and a name for it in errors.
 func (content *gltfContent) imageContent(definition gltfImageDefinition) ([]byte, string, error) {
 	if definition.BufferView != nil {
+		name := "in buffer view " + strconv.Itoa(*definition.BufferView)
+		if definition.MimeType == "" { // glTF requires it: nothing else says what the bytes are
+			return nil, name, wrap(InvalidGLTF, "a texture's picture "+name+" declares no mimeType", nil)
+		}
 		encoded, err := content.bufferViewBytes(*definition.BufferView)
-		return encoded, "in buffer view " + strconv.Itoa(*definition.BufferView), err
+		return encoded, name, err
 	}
 	return content.uriPicture(definition.URI, "a texture's picture")
 }

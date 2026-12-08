@@ -290,7 +290,6 @@ func TestABaseColourOnTheSecondUVSetReadsTEXCOORD1(test *testing.T) {
 // says it must be the picture's own: a PNG declared a JPEG breaks the file's rules, and is
 // refused as such, as a picture in a format glTF does not allow is (ImageNotDecoded).
 func TestAPictureDeclaredInAnotherFormatThanItsOwnIsInvalid(test *testing.T) {
-	test.Skip("hunter: a PNG whose image declares mimeType image/jpeg is read; the loader never looks at mimeType (round 248)")
 	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
 	uvs := littleEndianFloats(0, 0, 1, 0, 0, 1)
 	picture := twoPixelPNG(test)
@@ -304,5 +303,31 @@ func TestAPictureDeclaredInAnotherFormatThanItsOwnIsInvalid(test *testing.T) {
 	}
 	if _, err := ReadScene(bytes.NewReader(content)); !errors.Is(err, InvalidGLTF) {
 		test.Errorf("a PNG declared image/jpeg gave %v, want %s", err, InvalidGLTF.Name())
+	}
+}
+
+// glTF requires a picture in a buffer view to say what it is, and any picture's mimeType to be
+// its own format: a PNG with no mimeType in a buffer view, or one declared a GIF, is invalid.
+func TestAPictureInABufferViewMustDeclareItsOwnFormat(test *testing.T) {
+	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
+	uvs := littleEndianFloats(0, 0, 1, 0, 0, 1)
+	picture := twoPixelPNG(test)
+	for name, image := range map[string]map[string]any{
+		"no mimeType":        {"bufferView": 2},
+		"declared image/gif": {"bufferView": 2, "mimeType": "image/gif"},
+		"declared image/png": {"bufferView": 2, "mimeType": "image/png"},
+	} {
+		document := texturedTriangle(uvs, positions, image)
+		document["bufferViews"].([]any)[2].(map[string]any)["byteLength"] = len(picture)
+		binaryData := slices.Concat(positions, uvs, picture)
+		document["buffers"] = []any{map[string]any{"byteLength": len(binaryData)}}
+		content, err := os.ReadFile(writeGLB(test, document, binaryData))
+		if err != nil {
+			test.Fatal(err)
+		}
+		_, err = ReadScene(bytes.NewReader(content))
+		if valid := image["mimeType"] == "image/png"; valid != (err == nil) || (!valid && !errors.Is(err, InvalidGLTF)) {
+			test.Errorf("a PNG %s gave %v; want it read only when declared image/png, else %s", name, err, InvalidGLTF.Name())
+		}
 	}
 }
