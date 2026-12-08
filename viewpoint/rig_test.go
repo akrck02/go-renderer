@@ -132,6 +132,29 @@ func TestTheCoveringLensKeepsItsMarginWhenItStepsFarBack(test *testing.T) {
 func TestTheCoveringLensKeepsItsMarginFarFromTheOrigin(test *testing.T) {
 	rig := Rig{Position: graphics.Vector{50000, 0, 35000, 1}, YawRadians: 0.6, Scale: 2}
 	eyes, fields := headsetEyes(graphics.QuaternionAroundY(0.3))
+	checkCoversFarCorners(test, rig, eyes, fields)
+}
+
+// Eyes that see further to one side than the other measure their corners in a view of their own
+// before the lens is built. Far from the origin, a view aimed one unit ahead is turned by the
+// rounding of that point, and a lopsided view measured turned is narrowed on its wide side, past
+// coveringMargin, whichever way the lens itself is aimed.
+func TestTheCoveringLensKeepsItsMarginForLopsidedEyesFarFromTheOrigin(test *testing.T) {
+	test.Skip("hunter: CoveringLens measures the corners in LookAt(middle, middle + forward), which 50 km out is turned by millimetres, so a lopsided view loses its wide edge (round 260)")
+	rig := Rig{Position: graphics.Vector{50000, 0, 35000, 1}, YawRadians: 0.6, Scale: 2}
+	eyes, fields := headsetEyes(graphics.IdentityQuaternion())
+	for index := range fields {
+		fields[index].RightRadians = 0.4
+	}
+	checkCoversFarCorners(test, rig, eyes, fields)
+}
+
+// checkCoversFarCorners fails the test when a far corner of an eye's view lies outside the picture
+// of the lens CoveringLens plans for the eyes. Only the far corners, and only the picture's edges:
+// far from the origin, float32 rounds a corner near the eye by more than the margin, and a far
+// corner's clip depth, half a metre inside the far plane, by more than the 4e-7 that leaves.
+func checkCoversFarCorners(test *testing.T, rig Rig, eyes []graphics.Pose, fields []graphics.FieldOfView) {
+	test.Helper()
 	const near, far = 0.1, 500
 	covering, aspect := CoveringLens(rig, eyes, fields, near, far)
 	coveringView := covering.ProjectionMatrix(float64(aspect)).
@@ -140,8 +163,9 @@ func TestTheCoveringLensKeepsItsMarginFarFromTheOrigin(test *testing.T) {
 		eyeToWorld := rig.worldPose(eye).Matrix()
 		corners := frustumCorners(fields[index], far, far)
 		for _, corner := range corners[:4] {
-			if clip := coveringView.Apply(eyeToWorld.Apply(corner)); !insideClip(clip) {
-				test.Fatalf("eye %d's far corner is outside the covering lens (clip %v)", index, clip)
+			clip := coveringView.Apply(eyeToWorld.Apply(corner))
+			if limit := clip[3] * 1.00001; clip[3] <= 0 || abs32(clip[0]) > limit || abs32(clip[1]) > limit {
+				test.Fatalf("eye %d's far corner is outside the covering lens's picture (clip %v)", index, clip)
 			}
 		}
 	}

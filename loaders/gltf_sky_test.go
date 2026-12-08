@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -150,5 +151,28 @@ func TestALongNameInAFileIsNotQuotedWholeInItsError(test *testing.T) {
 	}
 	if _, err := LoadScene(path); err == nil || len(err.Error()) > len(long)/10 {
 		test.Errorf("LoadScene, a sky image's file of %d bytes: an error of %d bytes; want a few words", len(long), len(fmt.Sprint(err)))
+	}
+}
+
+// A constellation's line names two of its stars by number, and 1.5 names no star, as a detail
+// level's mesh 0.5 names no mesh (partNumber): the file may be refused or the line left out, but
+// the line must not be drawn to star 1, which the file never named.
+func TestAConstellationLineToAStarNumberThatIsNotWholeIsNotDrawnToTheStarBelow(test *testing.T) {
+	test.Skip("hunter: linesFromExtras cuts each end with int(), so [0, 1.5] becomes a line from star 0 to star 1 (round 260)")
+	directory := test.TempDir()
+	document := `{"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [], "extras": {"environment": {"sky": {
+		"constellations": [{"name": "arc", "stars": [[0, 1, 0], [0.2, 1, 0]], "lines": [[0, 1.5]]}]}}}}]}`
+	path := filepath.Join(directory, "sky.gltf")
+	if err := os.WriteFile(path, []byte(document), 0o644); err != nil {
+		test.Fatal(err)
+	}
+	world, err := LoadScene(path)
+	if err != nil {
+		return // refused: the line is not drawn
+	}
+	for _, constellation := range world.Environment.Sky.Constellations {
+		if slices.Contains(constellation.Lines, [2]int{0, 1}) {
+			test.Errorf("the line [0, 1.5] was read as %v", constellation.Lines)
+		}
 	}
 }

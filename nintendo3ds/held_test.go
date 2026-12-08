@@ -121,6 +121,23 @@ func TestNothingDrawnInAFrameIsFreedInThatFrame(test *testing.T) {
 	}
 }
 
+// The atlas of glyphs, icons and corners is read by every list a frame paints, and grows when a
+// later list in the frame adds glyphs: the outgrown texture may still be read by a list painted
+// before it, so uploadAtlas retires it, as uploadPictures does the pictures' texture.
+func TestAnAtlasOutgrownInAFrameIsNotFreedInThatFrame(test *testing.T) {
+	test.Skip("hunter: uploadAtlas, called by paintList inside a frame, still frees the outgrown atlas with C.freeTexture (round 260)")
+	checkAtlasRetired(test, ".")
+}
+
+// checkAtlasRetired fails the test when uploadAtlas, in the package's sources in folder, frees a
+// texture itself.
+func checkAtlasRetired(test *testing.T, folder string) {
+	test.Helper()
+	if callers := functionsCalling(test, folder, "freeTexture"); slices.Contains(callers, "uploadAtlas") {
+		test.Errorf("uploadAtlas, which runs inside a frame, calls freeTexture: retire it instead")
+	}
+}
+
 // citro3d stops the console on a render target deleted inside a frame, so the 2D lights' target
 // is deleted only by releaseTarget, and that only by releaseOutsideFrame, which the release queue
 // runs before the frame begins. A target deleted on any other path, such as the lights failing to
