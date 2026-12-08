@@ -100,7 +100,20 @@ func CoveringLens(rig Rig, eyes []graphics.Pose, fields []graphics.FieldOfView, 
 // rigLens is the camera of a headset that reports no eyes: at the rig, looking the rig's way.
 func rigLens(rig Rig, near, far float32) Lens {
 	forward := graphics.RotateY(float64(rig.YawRadians)).Apply(graphics.Vector{0, 0, -1, 0})
-	return Lens{Position: rig.Position, Target: rig.Position.Add(forward), Up: graphics.Vector{0, 1, 0, 0}, Near: near, Far: far}
+	return Lens{Position: rig.Position, Target: aimedTarget(rig.Position, forward), Up: graphics.Vector{0, 1, 0, 0}, Near: near, Far: far}
+}
+
+// aimedTarget is a lens's target: the point ahead of from along direction (a unit vector) by as
+// far as from lies from the origin, plus a unit. float32 rounds a coordinate by about 6e-8 of its
+// size, so a point that much further ahead keeps the direction to about 2e-7, wherever the lens
+// stands and however far behind from it steps back, well inside coveringMargin.
+func aimedTarget(from, direction graphics.Vector) graphics.Vector {
+	ahead := float32(math.Sqrt(float64(from[0]*from[0]+from[1]*from[1]+from[2]*from[2]))) + 1
+	target := from
+	for axis := range 3 {
+		target[axis] += direction[axis] * ahead
+	}
+	return target
 }
 
 // averageEye returns the middle of the eyes and the directions they look and hold as up, on average.
@@ -153,9 +166,9 @@ func frustumCorners(field graphics.FieldOfView, near, far float32) [cornersPerEy
 // the eyes fit in those angles too, and only then widens them by coveringMargin: widened before,
 // the step back would spend the margin, leaving the deciding corner exactly on the edge.
 //
-// The lens aims through the eyes' middle plus forward, not its own position plus forward: stepped
-// back kilometres, a unit step from its position is rounded in float32 to about 5e-4 and would
-// turn it by more than coveringMargin, while a point back+1 away turns it by about 1e-7.
+// The lens aims through a point ahead of the eyes' middle (aimedTarget), not a unit step from its
+// own position: stepped back kilometres, or standing far from the origin, a unit step is rounded
+// in float32 by millimetres and would turn the lens by more than coveringMargin.
 func coveringFrom(corners []graphics.Vector, middle, forward, up graphics.Vector, near, far float32) (Lens, float32) {
 	tangentX, tangentY := widestTangents(corners)
 	back := float32(0)
@@ -170,7 +183,7 @@ func coveringFrom(corners []graphics.Vector, middle, forward, up graphics.Vector
 	}
 	lens := Lens{
 		Position:           position,
-		Target:             middle.Add(forward),
+		Target:             aimedTarget(middle, forward),
 		Up:                 up,
 		FieldOfViewRadians: float32(2 * math.Atan(float64(tangentY*coveringMargin))),
 		Near:               min(near, (closest+back)/coveringMargin),

@@ -130,7 +130,6 @@ func TestTheCoveringLensKeepsItsMarginWhenItStepsFarBack(test *testing.T) {
 // the eyes is rounded in float32 by millimetres, which turns a lens aimed through it by more than
 // coveringMargin, so the far corners of the eyes' views must still fall inside the lens.
 func TestTheCoveringLensKeepsItsMarginFarFromTheOrigin(test *testing.T) {
-	test.Skip("hunter: 50 km from the origin, middle + forward is rounded by about 4 mm and turns the lens past coveringMargin (round 259)")
 	rig := Rig{Position: graphics.Vector{50000, 0, 35000, 1}, YawRadians: 0.6, Scale: 2}
 	eyes, fields := headsetEyes(graphics.QuaternionAroundY(0.3))
 	const near, far = 0.1, 500
@@ -192,7 +191,8 @@ func TestTheCoveringLensStaysCloseToTheEyes(test *testing.T) {
 func TestACoveringLensWithoutEyesLooksTheRigsWay(test *testing.T) {
 	rig := Rig{Position: graphics.Vector{1, 2, 3, 1}}
 	lens, aspect := CoveringLens(rig, nil, nil, 0.1, 100)
-	if aspect != 1 || !sameSpot(lens.Position, rig.Position) || !sameSpot(lens.Target, graphics.Vector{1, 2, 2, 1}) {
+	looking := lens.Target.Add(graphics.Vector{-lens.Position[0], -lens.Position[1], -lens.Position[2], 0}).Normalize()
+	if aspect != 1 || !sameSpot(lens.Position, rig.Position) || !sameSpot(looking, graphics.Vector{0, 0, -1, 0}) {
 		test.Fatalf("lens = %+v, aspect %v", lens, aspect)
 	}
 }
