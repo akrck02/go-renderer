@@ -42,7 +42,7 @@ func TestAdvanceCatchesUpAtMostAQuarterOfASecond(test *testing.T) {
 	app := countingApplication(&updates)
 	clock := stoppedClock(0.05)
 	clock.previous = clock.now().Add(-10 * time.Second)
-	if err := clock.Advance(app); err != nil {
+	if err := clock.advance(app); err != nil {
 		test.Fatal(err)
 	}
 	if updates != 5 {
@@ -63,10 +63,10 @@ func TestAStepClearsTheStepsInput(test *testing.T) {
 	}
 }
 
-func TestUntilNextStepIsNeverNegative(test *testing.T) {
+func TestTheTimeUntilTheNextStepIsNeverNegative(test *testing.T) {
 	clock := stoppedClock(0.01)
 	clock.previous = clock.now().Add(-time.Second)
-	if wait := clock.UntilNextStep(); wait != 0 {
+	if wait := clock.untilNextStep(); wait != 0 {
 		test.Fatalf("wait = %v, want 0 for an overdue step", wait)
 	}
 }
@@ -78,7 +78,7 @@ func TestAStepThatIsNotANumberRunsAtTheDefaultStep(test *testing.T) {
 	app := countingApplication(&updates)
 	clock := stoppedClock(math.NaN())
 	clock.previous = clock.now().Add(-time.Second)
-	if err := clock.Advance(app); err != nil {
+	if err := clock.advance(app); err != nil {
 		test.Fatal(err)
 	}
 	if clock.Step() != 1.0/60 || updates == 0 {
@@ -169,7 +169,7 @@ func TestAFrameOfTheClockAllocatesNothing(test *testing.T) {
 		_, _ = StepFrame(clock, app, true)
 		app.Input.RequestFrame(time.Millisecond)
 		NoteFrameRequest(clock, app)
-		_ = clock.UntilNextStep()
+		_ = clock.untilNextStep()
 		_ = PaintWanted(app, true, false, true)
 	}
 	frame()

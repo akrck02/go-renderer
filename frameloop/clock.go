@@ -14,7 +14,9 @@ import (
 )
 
 // Clock runs Application.Update at a fixed time step, independent of the frame rate, so that
-// simulations advance the same way on fast and slow machines.
+// simulations advance the same way on fast and slow machines. A loop runs it through StepFrame
+// and NoteFrameRequest, which keep its rules for frames on demand, drags and resizes in one
+// place; Step and SleepUntilNextStep are all a loop reads of it.
 type Clock struct {
 	step        float64
 	now         func() time.Time // time.Now; a test stops it, to count only the time it simulates
@@ -40,19 +42,16 @@ func NewClock(step float64) *Clock {
 // Step is the clock's time step in seconds.
 func (clock *Clock) Step() float64 { return clock.step }
 
-// Steps is the number of update steps run so far.
-func (clock *Clock) Steps() int { return clock.steps }
-
 // mostSecondsCaughtUp is the most time one frame's steps make up for: after a stall, or a long
 // idle of a program that draws on demand, the program goes on from where it was instead of
 // running seconds of steps in a burst.
 const mostSecondsCaughtUp = 0.25
 
-// Advance runs as many update steps as the elapsed time requires (at most mostSecondsCaughtUp
+// advance runs as many update steps as the elapsed time requires (at most mostSecondsCaughtUp
 // worth, so a stall does not trigger a long catch-up). After a wait for input
-// (NextFrameAnswersInput), the time only pays back what is owed: a program idle on demand had
+// (NoteFrameRequest), the time only pays back what is owed: a program idle on demand had
 // nothing moving, and a press after 400 ms of it ran 14 steps where one answers it.
-func (clock *Clock) Advance(app *window.Application) error {
+func (clock *Clock) advance(app *window.Application) error {
 	now := clock.now()
 	elapsed := now.Sub(clock.previous).Seconds()
 	clock.previous = now
@@ -93,25 +92,25 @@ func (clock *Clock) Advance(app *window.Application) error {
 //     the frame is drawn (NoteFrameRequest), so a request made in Draw counts too.
 func StepFrame(clock *Clock, app *window.Application, resized bool) (bool, error) {
 	if !resized {
-		clock.ForgiveDebtLongerThanAStep()
+		clock.forgiveDebtLongerThanAStep()
 	}
-	before := clock.Steps()
-	if err := clock.Advance(app); err != nil {
+	before := clock.steps
+	if err := clock.advance(app); err != nil {
 		return false, err
 	}
-	if clock.Steps() == before && (resized || app.DrawOnDemand) {
+	if clock.steps == before && (resized || app.DrawOnDemand) {
 		mostOwed := 0.0
 		if resized {
 			mostOwed = mostSecondsCaughtUp
 		}
-		if err := clock.BorrowStepOwingAtMost(app, mostOwed); err != nil {
+		if err := clock.borrowStepOwingAtMost(app, mostOwed); err != nil {
 			return false, err
 		}
 	}
-	stepped := clock.Steps() > before
+	stepped := clock.steps > before
 	NoteFrameRequest(clock, app)
 	if !stepped && app.DrawOnDemand && app.Input != nil {
-		app.Input.RequestFrame(clock.UntilNextStep())
+		app.Input.RequestFrame(clock.untilNextStep())
 	}
 	return stepped, nil
 }
@@ -128,7 +127,7 @@ const shortestWait = 100 * time.Millisecond
 // so a frame asked for from Draw counts as one asked for from Update.
 func NoteFrameRequest(clock *Clock, app *window.Application) {
 	onDemand := app.DrawOnDemand && app.Input != nil
-	clock.NextFrameAnswersInput(onDemand && !animating(app.Input))
+	clock.waitedForInput = onDemand && !animating(app.Input)
 }
 
 // animating tells whether the program asked for a frame sooner than shortestWait, leaving the
@@ -140,20 +139,16 @@ func animating(state *input.State) bool {
 	return asked && delay < shortestWait
 }
 
-// NextFrameAnswersInput tells the clock whether the next frame comes only for input: the program
-// draws on demand and asked for none. Advance then counts the time until it as waited, not owed.
-func (clock *Clock) NextFrameAnswersInput(answersInput bool) { clock.waitedForInput = answersInput }
-
-// BorrowStepOwingAtMost runs one update step now, taken from the time of the next ones, unless more
+// borrowStepOwingAtMost runs one update step now, taken from the time of the next ones, unless more
 // than mostOwedSeconds of borrowed steps is owed already: then it does nothing. It is for a frame
 // that has to be laid out again (the window changed size) before a step is due; with 0 it borrows
 // one step at a time, so a window resized faster than the steps come never runs the world ahead
 // of the time that passed. A debt forgiven
-// after a drag (ForgiveDebtLongerThanAStep) still counts as owed here, unless mostOwedSeconds is
-// 0, a frame on demand's one step. Advance runs no step until what is owed is paid back, so the
+// after a drag (forgiveDebtLongerThanAStep) still counts as owed here, unless mostOwedSeconds is
+// 0, a frame on demand's one step. advance runs no step until what is owed is paid back, so the
 // program is never further ahead of its clock than mostOwedSeconds and one step, however many
 // drags come and go.
-func (clock *Clock) BorrowStepOwingAtMost(app *window.Application, mostOwedSeconds float64) error {
+func (clock *Clock) borrowStepOwingAtMost(app *window.Application, mostOwedSeconds float64) error {
 	owed := -clock.accumulated
 	if mostOwedSeconds > 0 {
 		owed += clock.forgiven
@@ -169,19 +164,19 @@ func (clock *Clock) BorrowStepOwingAtMost(app *window.Application, mostOwedSecon
 	return nil
 }
 
-// ForgiveDebtLongerThanAStep stops paying back the borrowed steps owed when they are more than
+// forgiveDebtLongerThanAStep stops paying back the borrowed steps owed when they are more than
 // one, as a drag leaves them: the program goes on at its pace, that far ahead of its clock, and
 // the next drag may borrow only what is left of the cap. One step owed, as a frame on demand
 // leaves it, is still paid back.
-func (clock *Clock) ForgiveDebtLongerThanAStep() {
+func (clock *Clock) forgiveDebtLongerThanAStep() {
 	if owed := -clock.accumulated; owed > clock.step {
 		clock.forgiven += owed
 		clock.accumulated = 0
 	}
 }
 
-// UntilNextStep is how long until the next update step is due.
-func (clock *Clock) UntilNextStep() time.Duration {
+// untilNextStep is how long until the next update step is due.
+func (clock *Clock) untilNextStep() time.Duration {
 	elapsed := clock.now().Sub(clock.previous).Seconds()
 	wait := clock.step - clock.accumulated - elapsed
 	if wait <= 0 {
@@ -192,7 +187,7 @@ func (clock *Clock) UntilNextStep() time.Duration {
 
 // SleepUntilNextStep waits until the next update step is due.
 func (clock *Clock) SleepUntilNextStep() {
-	if wait := clock.UntilNextStep(); wait > 0 {
+	if wait := clock.untilNextStep(); wait > 0 {
 		time.Sleep(wait)
 	}
 }

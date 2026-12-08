@@ -11,7 +11,7 @@ import (
 
 // frameloop.Clock is the loops' own clock, and no program outside the module calls it. Two of its
 // methods are called by no code at all, only by their tests: StepOnce, deprecated since the loops
-// step by StepFrame, and BorrowStep, a wrapper of BorrowStepOwingAtMost. A test that keeps a
+// step by StepFrame, and BorrowStep, a wrapper of the clock's own borrowing. A test that keeps a
 // method alive proves only the method. Each exported method of Clock is called by the module's
 // code.
 func TestEveryMethodOfTheLoopsClockIsCalledByTheModulesCode(test *testing.T) {
