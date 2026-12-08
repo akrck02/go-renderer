@@ -191,9 +191,9 @@ func TestALookAtThatIsNotANumberIsRefused(test *testing.T) {
 }
 
 // A capture ends soon whatever numbers the sun and the walker start at. With an infinite sun
-// elevation, or a pitch that is not a number, the view never comes to rest, and frameloop.Settle
-// counts each frame asked for at once as one millisecond of its two seconds: 2,000 frames,
-// 85 seconds under xvfb, before the picture is taken.
+// elevation, or a pitch that is not a number, the view never comes to rest, and
+// frameloop.Settle counted each frame asked for at once as one millisecond of its two
+// seconds: 2,000 frames, 85 seconds under xvfb, before the picture was taken.
 func TestACaptureWithNumbersThatNeverSettleEndsSoon(test *testing.T) {
 	binary := builtVisor(test)
 	capture := filepath.Join(test.TempDir(), "frame.png")

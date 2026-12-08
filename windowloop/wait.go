@@ -34,23 +34,20 @@ const padLookInterval = time.Second / 60
 // under the pointer) catches up with a layout that just changed. It returns whether the next
 // frame is such a follow-up.
 func waitForWork(window waiter, state *input.State, followUp, padPresent bool) (nextFollowUp, woken bool) {
-	delay, wanted := state.Feed().TakeFrameRequest()
+	delay, wanted := state.Feed().FrameDueIn()
 	woken = true
 	switch {
 	case followUp || wanted && delay == 0:
+		state.Feed().TakeFrameRequest() // the frame that comes now answers it
 		window.poll()
 	case wanted && (!padPresent || delay <= padLookInterval):
-		// asked for again while waiting: input or Wake may end the wait before its time, and the
-		// frame asked for must still come then; a wait that ran its course spends it
-		state.RequestFrame(delay)
+		// left while waiting, as the program asked it: input or Wake may end the wait before its
+		// time, and the frame asked for must still come then; a wait that ran its course spends it
 		if window.waitAtMost(delay) {
 			state.Feed().TakeFrameRequest()
 		}
 	case padPresent:
-		if wanted {
-			state.RequestFrame(delay) // kept for its time, after this look at the pad
-		}
-		woken = !window.waitAtMost(padLookInterval)
+		woken = !window.waitAtMost(padLookInterval) // a request is kept for its time
 	default:
 		sleepReleasingMemory(window)
 	}

@@ -2,16 +2,17 @@ package frameloop
 
 import "time"
 
-// How long a Headless application waits for its picture to stop moving: it goes on drawing while
-// the program asks for a frame within motionFrame (something eases into place), up to settleLimit.
-// A frame asked for later is not motion (a caret's next blink, a note's end) and is not waited for.
-const (
-	settleLimit = 2 * time.Second
-	motionFrame = 100 * time.Millisecond
-)
+// settleLimit is how long a Headless application waits for its picture to stop moving: it goes
+// on drawing while the program asks for a frame sooner than shortestWait (something eases into
+// place). A frame asked for later is not motion (a caret's next blink, a note's end) and is not
+// waited for.
+const settleLimit = 2 * time.Second
 
 // Settle draws frames while the program asks for the next one soon, so a capture shows the
-// interface at rest rather than half way through a motion.
+// interface at rest rather than half way through a motion. nextRequest takes the program's
+// request and gives the delay it asked for (input's Feed.AskedFrameDelay), as the loops judge it:
+// the time left (Feed.TakeFrameRequest) has been shortened by the frame that asked, and a draw of
+// 2 ms brings a caret's 101 ms blink under shortestWait, to be drawn again until the limit.
 //
 // The limit is real time as well as the sum of the delays asked for: a program that asks for every
 // frame at once, as one whose numbers never settle does, counted each frame as a millisecond and
@@ -20,7 +21,7 @@ func Settle(nextRequest func() (time.Duration, bool), drawFrame func() error, sl
 	started, waited := time.Now(), time.Duration(0)
 	for waited < settleLimit && time.Since(started) < settleLimit {
 		delay, requested := nextRequest()
-		if !requested || delay > motionFrame {
+		if !requested || delay >= shortestWait {
 			return nil
 		}
 		sleep(delay)

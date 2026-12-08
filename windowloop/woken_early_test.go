@@ -92,12 +92,11 @@ func TestAFrameAskedForInThePastIsDrawnAtOnce(test *testing.T) {
 
 // A frame asked for just over a wait ahead (a caret's blink at 101 ms) is still a wait after the
 // loop has waited for it and been woken early: frameloop tells a wait from an animation by the
-// delay the program asked (Feed.AskedFrameDelay), and the loop that puts the request back must
-// not turn it into the time that was left when it started waiting, 99 ms after a frame drawn in
-// 2 ms, under frameloop's shortestWait of 100 ms: the next frame would then be owed its time as
-// an animation's, the 5 steps of q249's test, by the loop's own doing.
+// delay the program asked (Feed.AskedFrameDelay), and the loop woken early must leave the
+// request as asked, not turn it into the time that was left when it started waiting, 99 ms after
+// a frame drawn in 2 ms, under frameloop's shortestWait of 100 ms: the next frame would then be
+// owed its time as an animation's, the 5 steps of q249's test, by the loop's own doing.
 func TestAWaitPutBackByAnEarlyWakeIsStillTheWaitAsked(test *testing.T) {
-	test.Skip("hunter: waitForWork puts a request back with the time left, so AskedFrameDelay gives 99 ms for a 101 ms wait and frameloop takes it for an animation (round 251)")
 	const asked = 101 * time.Millisecond
 	window, state := &pretendWindow{wokenEarly: true}, input.NewState()
 	now := time.Unix(1000, 0)

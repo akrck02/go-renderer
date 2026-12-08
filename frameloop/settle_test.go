@@ -7,6 +7,40 @@ import (
 	"github.com/akrck02/go-renderer/input"
 )
 
+// takeAsked takes each request of state, giving the delay asked, as opengl's capture does.
+func takeAsked(state *input.State) func() (time.Duration, bool) {
+	return func() (time.Duration, bool) {
+		delay, wanted := state.Feed().AskedFrameDelay()
+		state.Feed().TakeFrameRequest()
+		return delay, wanted
+	}
+}
+
+// stillInput is an input state whose clock stands still: a request's time left is what it asked.
+func stillInput() *input.State {
+	state := input.NewState()
+	stopped := time.Unix(1000, 0)
+	state.Now = func() time.Time { return stopped }
+	return state
+}
+
+// askingInTurn is a program's frame that asks for the next frame with each of delays in turn,
+// then for none, counting the frames drawn; the first delay is asked before the capture settles.
+func askingInTurn(state *input.State, delays []time.Duration, drawn *int) func() error {
+	if len(delays) > 0 {
+		state.RequestFrame(delays[0])
+		delays = delays[1:]
+	}
+	return func() error {
+		*drawn++
+		if len(delays) > 0 {
+			state.RequestFrame(delays[0])
+			delays = delays[1:]
+		}
+		return nil
+	}
+}
+
 func TestACaptureWaitsWhileTheProgramMovesButNotForALaterFrame(test *testing.T) {
 	cases := []struct {
 		name     string
@@ -18,16 +52,8 @@ func TestACaptureWaitsWhileTheProgramMovesButNotForALaterFrame(test *testing.T) 
 		{"a caret's blink is not motion", []time.Duration{500 * time.Millisecond}, 0},
 	}
 	for _, each := range cases {
-		requests, drawn := each.requests, 0
-		next := func() (time.Duration, bool) {
-			if len(requests) == 0 {
-				return 0, false
-			}
-			delay := requests[0]
-			requests = requests[1:]
-			return delay, true
-		}
-		err := Settle(next, func() error { drawn++; return nil }, func(time.Duration) {})
+		state, drawn := stillInput(), 0
+		err := Settle(takeAsked(state), askingInTurn(state, each.requests, &drawn), func(time.Duration) {})
 		if err != nil || drawn != each.drawn {
 			test.Errorf("%s: drew %d frames (err %v), not %d", each.name, drawn, err, each.drawn)
 		}
@@ -35,9 +61,10 @@ func TestACaptureWaitsWhileTheProgramMovesButNotForALaterFrame(test *testing.T) 
 }
 
 func TestACaptureStopsWaitingForAMotionThatNeverEnds(test *testing.T) {
-	drawn := 0
-	forever := func() (time.Duration, bool) { return 16 * time.Millisecond, true }
-	if err := Settle(forever, func() error { drawn++; return nil }, func(time.Duration) {}); err != nil {
+	state, drawn := stillInput(), 0
+	state.RequestFrame(16 * time.Millisecond)
+	forever := func() error { drawn++; state.RequestFrame(16 * time.Millisecond); return nil }
+	if err := Settle(takeAsked(state), forever, func(time.Duration) {}); err != nil {
 		test.Fatal(err)
 	}
 	if limit := int(settleLimit / (16 * time.Millisecond)); drawn != limit {
@@ -49,9 +76,11 @@ func TestACaptureStopsWaitingForAMotionThatNeverEnds(test *testing.T) {
 // as a millisecond each, 2,000 of them took over a minute of a capture.
 func TestFramesAskedForAtOnceStopAtTheLimitInRealTime(test *testing.T) {
 	const drawing = 5 * time.Millisecond
-	atOnce := func() (time.Duration, bool) { return 0, true }
+	state := stillInput()
+	state.RequestFrame(0)
+	atOnce := func() error { time.Sleep(drawing); state.RequestFrame(0); return nil }
 	started := time.Now()
-	if err := Settle(atOnce, func() error { time.Sleep(drawing); return nil }, func(time.Duration) {}); err != nil {
+	if err := Settle(takeAsked(state), atOnce, func(time.Duration) {}); err != nil {
 		test.Fatal(err)
 	}
 	if took := time.Since(started); took > settleLimit+time.Second {
@@ -59,15 +88,13 @@ func TestFramesAskedForAtOnceStopAtTheLimitInRealTime(test *testing.T) {
 	}
 }
 
-// A capture waits for motion, not for a wait: a frame asked for just over motionFrame ahead (a
-// caret's blink at 101 ms) is not waited for, however long the frame that asked took to draw. The
-// captures (opengl's and metal's) give Settle input's TakeFrameRequest, the time left of the
-// request, which a draw of 2 ms brings under motionFrame; Settle then sleeps and draws again
-// until its limit, as frameloop's own frames did before they judged the delay asked
-// (Feed.AskedFrameDelay).
+// A capture waits for motion, not for a wait: a frame asked for just over shortestWait ahead (a
+// caret's blink at 101 ms) is not waited for, however long the frame that asked took to draw.
+// Given input's TakeFrameRequest, the time left of the request, which a draw of 2 ms brings
+// under shortestWait, Settle drew again until its limit; given the delay asked
+// (Feed.AskedFrameDelay), it judges as frameloop's own frames do.
 func TestACaptureDoesNotWaitForAFrameAskedJustOverAMotionsAhead(test *testing.T) {
-	test.Skip("hunter: Settle is given the time left of a request, so a 101 ms wait read 2 ms later is taken for motion and drawn again and again (round 251)")
-	const asked = motionFrame + time.Millisecond
+	const asked = shortestWait + time.Millisecond
 	state := input.NewState()
 	now := time.Unix(1000, 0)
 	state.Now = func() time.Time {
@@ -81,7 +108,7 @@ func TestACaptureDoesNotWaitForAFrameAskedJustOverAMotionsAhead(test *testing.T)
 		return nil
 	}
 	state.RequestFrame(asked)
-	if err := Settle(state.Feed().TakeFrameRequest, drawFrame, func(time.Duration) {}); err != nil {
+	if err := Settle(takeAsked(state), drawFrame, func(time.Duration) {}); err != nil {
 		test.Fatal(err)
 	}
 	if drawn != 0 {

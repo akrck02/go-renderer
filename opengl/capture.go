@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/akrck02/go-renderer/frameloop"
+	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/window"
 	"github.com/go-gl/gl/v4.1-core/gl"
 	"github.com/go-gl/glfw/v3.4/glfw"
@@ -31,7 +32,7 @@ func (opengl *Window) capture(app *window.Application, clock *frameloop.Clock) e
 		}
 	}
 	if app.Input != nil {
-		if err := frameloop.Settle(app.Input.Feed().TakeFrameRequest, drawFrame, time.Sleep); err != nil {
+		if err := frameloop.Settle(takeAskedFrameDelay(app.Input.Feed()), drawFrame, time.Sleep); err != nil {
 			return err
 		}
 	}
@@ -87,4 +88,15 @@ func flipRows(pixels []byte, width, height int) *image.NRGBA {
 		picture.Pix[alpha] = 255
 	}
 	return picture
+}
+
+// takeAskedFrameDelay gives frameloop.Settle the delay the program asked for its next frame, then
+// takes the request: the time left, shortened by the frame that asked, would take a wait asked
+// just over a motion's delay for motion.
+func takeAskedFrameDelay(feed input.Feed) func() (time.Duration, bool) {
+	return func() (time.Duration, bool) {
+		delay, wanted := feed.AskedFrameDelay()
+		feed.TakeFrameRequest()
+		return delay, wanted
+	}
 }

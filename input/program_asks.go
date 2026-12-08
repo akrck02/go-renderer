@@ -7,7 +7,7 @@ import "time"
 // Unclaimed copy of it share one, so whichever part of the program asks, the backend hears it.
 type programAsks struct {
 	frameWanted    time.Time     // the earliest time a frame was asked for; zero = none
-	frameDelay     time.Duration // the delay asked with it (AskedFrameDelay)
+	frameDelay     time.Duration // the shortest delay asked since (AskedFrameDelay)
 	backPressed    bool          // the system's back, this step (PressBack)
 	backTaken      bool          // a part of the program answered it (TakeBack)
 	backUnanswered bool          // the last step had a back nobody answered (BackUnanswered)
@@ -26,31 +26,52 @@ func (state *State) asks() *programAsks {
 // next step of an animation, a caret's blink, a tooltip due. Backends that draw only on demand
 // sleep until input arrives or the earliest of these comes; the others draw every frame anyway.
 func (state *State) RequestFrame(delay time.Duration) {
-	at, asks := state.now().Add(max(delay, 0)), state.asks()
-	if asks.frameWanted.IsZero() || at.Before(asks.frameWanted) {
-		asks.frameWanted, asks.frameDelay = at, max(delay, 0)
+	delay = max(delay, 0)
+	at, asks := state.now().Add(delay), state.asks()
+	if asks.frameWanted.IsZero() {
+		asks.frameWanted, asks.frameDelay = at, delay
+		return
 	}
+	asks.frameWanted, asks.frameDelay = minTime(asks.frameWanted, at), min(asks.frameDelay, delay)
 }
 
-// AskedFrameDelay is the delay the program asked for with the request TakeFrameRequest will
-// answer, as it asked it, however long ago, and leaves the request; false when none was made
-// (called by the backend). What the frame is for (an animation's next step, or a caret's blink a
-// wait ahead) is told by what was asked: the time left shrinks as the step that asked runs on.
+// minTime is the earlier of two instants.
+func minTime(first, second time.Time) time.Time {
+	if second.Before(first) {
+		return second
+	}
+	return first
+}
+
+// AskedFrameDelay is the shortest delay the program asked for since the request was last taken,
+// as it asked it, however long ago, and leaves the request; false when none was made (called by
+// the backend). What the frame is for (an animation's next step, or a caret's blink a wait ahead)
+// is told by what was asked, not by the time left, which shrinks as the step that asked runs on;
+// and an animation that asks for its next frame is animating, even when a wait asked a moment
+// before falls due sooner.
 func (feed Feed) AskedFrameDelay() (time.Duration, bool) {
 	asks := feed.state.asks()
 	return asks.frameDelay, !asks.frameWanted.IsZero()
 }
 
-// TakeFrameRequest returns how long until the frame asked for with RequestFrame (0 when it is
-// due) and forgets the request; false when none was made (called by the backend).
-func (feed Feed) TakeFrameRequest() (time.Duration, bool) {
+// FrameDueIn is how long until the frame asked for with RequestFrame (0 when it is due), as
+// TakeFrameRequest gives it, but leaving the request: a loop that sleeps until then, and may be
+// woken sooner, takes the request only once its time has come.
+func (feed Feed) FrameDueIn() (time.Duration, bool) {
 	asks := feed.state.asks()
 	if asks.frameWanted.IsZero() {
 		return 0, false
 	}
-	delay := max(asks.frameWanted.Sub(feed.state.now()), 0)
+	return max(asks.frameWanted.Sub(feed.state.now()), 0), true
+}
+
+// TakeFrameRequest returns how long until the frame asked for with RequestFrame (0 when it is
+// due) and forgets the request; false when none was made (called by the backend).
+func (feed Feed) TakeFrameRequest() (time.Duration, bool) {
+	delay, wanted := feed.FrameDueIn()
+	asks := feed.state.asks()
 	asks.frameWanted, asks.frameDelay = time.Time{}, 0
-	return delay, true
+	return delay, wanted
 }
 
 // PressBack records the system's back: a phone's back gesture or button (called by the backend).

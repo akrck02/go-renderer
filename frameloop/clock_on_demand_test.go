@@ -318,11 +318,10 @@ func TestAFrameAskedForJustOverAWaitIsAWaitHoweverLongItsStepTook(test *testing.
 
 // An animation that asks for its next frame from Draw is owed its time even when Update asked for
 // a wait first that comes due a moment sooner: here Update asks for a blink 101 ms ahead, and Draw,
-// 3 ms later, for the animation's next frame 99 ms ahead. The blink's instant is the earlier, so
-// input keeps it, with its delay of 101 ms, and drops the 99 ms the animation asked: the frame,
-// which the animation asked for sooner than shortestWait, is judged a wait and runs one step.
+// 3 ms later, for the animation's next frame 99 ms ahead. The blink's instant is the earlier, but
+// the delay asked is the shortest of the two (Feed.AskedFrameDelay): the frame is an animation's,
+// and runs the steps its time owes, not one.
 func TestAnAnimationAskedFromDrawJustAfterAWaitFromUpdateIsOwedItsTime(test *testing.T) {
-	test.Skip("hunter: input keeps only the delay of the earliest instant, so an animation's 99 ms asked 3 ms after a 101 ms wait is lost and its frame runs one step (round 251)")
 	updates := 0
 	fromUpdate, fromDraw := shortestWait+time.Millisecond, shortestWait-time.Millisecond
 	app := askingApplication(&updates, &fromUpdate, &fromDraw)
