@@ -240,3 +240,31 @@ func TestAGuideThatWritesAPackagesFormerNameIsTold(test *testing.T) {
 		}
 	}
 }
+
+// Hunter q, round 268: formerPackages says "a step that moves or renames a package adds its old
+// path here", yet S7 (gles, opengl, metal, software, vulkan, webgpu into backend/) added none, and
+// S8 (nintendo3ds into platform/) added only internal/etc1. Even listed, a one-folder former path
+// would not be told: formerPathsOn keeps only paths with a slash, because a bare `opengl` may be
+// the package's name. An import path is not a name, though: a guide that still tells the reader
+// to import `github.com/akrck02/go-renderer/opengl` sends them to a package v0.5.0 no longer has,
+// and every guard passes. The import path of each package these two steps moved is told.
+func TestAGuideThatImportsAMovedBackendOrPlatformByItsOldPathIsTold(test *testing.T) {
+	test.Skip("hunter q, round 268: S7 and S8 left their old import paths out of formerPackages, and formerPathsOn drops one-folder paths")
+	for _, old := range []string{"gles", "opengl", "metal", "software", "vulkan", "webgpu", "nintendo3ds"} {
+		page := "Import `github.com/akrck02/go-renderer/" + old + "` first.\n"
+		if len(formerPathsOn(page)) == 0 {
+			test.Errorf("a guide that imports github.com/akrck02/go-renderer/%s, moved in v0.5.0, passes", old)
+		}
+	}
+}
+
+// The control: an import path a guide may write today, and one of S2's former paths, which the
+// guard already tells.
+func TestAGuideThatImportsAPackageWhereItIsNowPasses(test *testing.T) {
+	if found := formerPathsOn("Import `github.com/akrck02/go-renderer/backend/opengl` first.\n"); len(found) != 0 {
+		test.Errorf("backend/opengl, where the package is now, is told as former: %v", found)
+	}
+	if found := formerPathsOn("Import `github.com/akrck02/go-renderer/opengl/overlay` first.\n"); len(found) == 0 {
+		test.Error("opengl/overlay, a former path, is not told")
+	}
+}
