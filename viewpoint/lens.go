@@ -33,6 +33,10 @@ type Lens struct {
 	// many world units fit between the bottom and the top of the screen. Maps and isometric views
 	// use it; 0 keeps the perspective of FieldOfViewRadians.
 	OrthographicHeight float32
+	// Focus is how far ahead the lens looks at what it shows, which what is sized to the view goes
+	// by (a frame's shadowed region); 0 is the distance to Target, the place an orbit or a map
+	// looks at. Facing sets it to 1, as its Target is no place but a direction's far point.
+	Focus float32
 }
 
 // IsOrthographic tells whether the camera has no perspective.
@@ -78,10 +82,34 @@ func (camera Lens) ViewMatrix() graphics.Matrix {
 // Facing returns the lens looking from its Position along direction (a unit vector). Its Target
 // is placed as far ahead as the lens stands from the origin (aimedTarget): a target one unit ahead
 // is rounded in float32 by millimetres 50 km out, which turns the view by thousandths of a radian.
-// Aim a view with Facing rather than setting Target to Position plus a direction.
+// That Target is no place, so Facing sets Focus to 1, the distance a unit target had: set Focus
+// after it for another. Aim a view with Facing rather than setting Target to Position plus a
+// direction.
 func (camera Lens) Facing(direction graphics.Vector) Lens {
 	camera.Target = aimedTarget(camera.Position, direction)
+	camera.Focus = 1
 	return camera
+}
+
+// FocusDistance is how far ahead the lens looks at what it shows: Focus, or the distance to
+// Target when Focus is 0.
+func (camera Lens) FocusDistance() float32 {
+	if camera.Focus > 0 {
+		return camera.Focus
+	}
+	toward := camera.Target.Add(camera.negatedPosition())
+	return float32(math.Sqrt(float64(toward.Dot(toward))))
+}
+
+// Direction is the unit vector the lens looks along, from Position toward Target; zero when the
+// two are the same point.
+func (camera Lens) Direction() graphics.Vector {
+	return camera.Target.Add(camera.negatedPosition()).Normalize()
+}
+
+// negatedPosition is the lens's Position as a direction pointing back to the origin.
+func (camera Lens) negatedPosition() graphics.Vector {
+	return graphics.Vector{-camera.Position[0], -camera.Position[1], -camera.Position[2], -camera.Position[3]}
 }
 
 // aimedTarget is the target of a view built from two float32 points: the point ahead of from

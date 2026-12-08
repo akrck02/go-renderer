@@ -115,6 +115,7 @@ func (view *Map) place(camera *viewpoint.Lens) {
 		1,
 	}
 	camera.Target = view.Target
+	camera.Focus = 0 // it looks at its Target
 	// the screen's up: towards the heading, tilted up as the view tilts (straight above, it is
 	// the heading itself, which keeps it from being parallel to the line of sight)
 	camera.Up = graphics.Vector{float32(upX * vertical), float32(horizontal), float32(upZ * vertical), 0}

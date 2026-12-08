@@ -182,7 +182,9 @@ func coveringFrom(corners []graphics.Vector, middle, forward, up graphics.Vector
 		Near:               min(near, (closest+back)/coveringMargin),
 		Far:                max(far, (farthest+back)*coveringMargin),
 	}
-	return lens.Facing(forward), tangentX / tangentY
+	lens = lens.Facing(forward)
+	lens.Focus = back + 1 // the eyes' middle, a unit on: what a frame's shadows are sized by
+	return lens, tangentX / tangentY
 }
 
 // widestTangents returns the tangents of the widest half angles, sideways and up or down, at which

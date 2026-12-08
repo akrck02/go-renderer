@@ -109,7 +109,6 @@ func TestALiteralScenesShadowsFallFromTheDefaultSun(test *testing.T) {
 // Their target is no place on screen, so their shadows must not grow with where they stand: a
 // walker 400 units from the origin of a 1,000-unit valley keeps the sharp shadows it had beside it.
 func TestShadowsOfALensFacingADirectionDoNotGrowWithWhereItStands(test *testing.T) {
-	test.Skip("hunter: shadowExtent sizes the shadows by Position to Target, which Facing makes |Position| + 1, so 400 units out a walker's shadows grow from a half-size of 10 to 485 (round 262)")
 	const valleySide = 1000
 	ahead := graphics.Vector{0.6, 0, -0.8, 0}
 	nearTheOrigin := viewpoint.Lens{Position: graphics.Vector{2, 1.7, 2, 1}}.Facing(ahead)

@@ -245,8 +245,9 @@ forest of a hundred thousand trees costs a few draw calls. Every frame goes thro
 
 1. **Culling.** Instances are kept in grid cells; cells outside the view frustum are skipped, and
    each cell picks a level of detail by its size on screen.
-2. **Shadows.** A shadow map fitted around the camera target, rendered from the sun, filtered with
-   PCF (`ShadowSettings`).
+2. **Shadows.** A shadow map fitted around what the camera looks at, sized by its focus
+   (`Lens.FocusDistance`: an orbit's distance to its target, a unit for a walker), rendered
+   from the sun, filtered with PCF (`ShadowSettings`).
 3. **Scene.** The opaque surfaces: sun or moon light with sky ambient, fog, procedural surface
    patterns, glowing materials, snow on surfaces facing up, the season's tint on foliage, wind
    sway on plants.

@@ -18,6 +18,10 @@ var authorsPackages = []string{"immediate/", "software/", "vulkan/", "metal/", "
 // from the origin, by thousandths of a radian, more than a lens's margin and more than a walker's
 // heading allows. Every view the module builds is aimed with viewpoint.Lens.Facing, which places
 // its target as far ahead as the lens stands from the origin, so rounding cannot turn it.
+//
+// The guard reads lines, not meaning: it finds a Target or a LookAt's target written on one line as
+// a point's .Add(…). A target built in two statements, added up by hand in a Vector{…} or a loop,
+// or a LookAt broken over lines passes it. Catching those would take type analysis; review must.
 func TestEveryViewIsAimedSoRoundingCannotTurnIt(test *testing.T) {
 	for _, path := range moduleSources(test) {
 		if startsWithAny(path, authorsPackages) {

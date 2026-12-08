@@ -28,8 +28,10 @@ func (settings ShadowSettings) EffectiveResolution() int32 {
 	return settings.Resolution
 }
 
-// The shadowed region's half-size follows the camera's distance to its target, between a share of
-// the scene's size at the smallest and at the largest.
+// The shadowed region's half-size follows how far ahead the camera looks (Lens.FocusDistance: an
+// orbit's distance to its target, a walker's unit), between a share of the scene's size at the
+// smallest and at the largest. Never the distance to Target itself: a lens aimed with Facing has
+// its Target as far ahead as it stands from the origin.
 const (
 	shadowReachPerCameraDistance = 1.2
 	smallestShadowShareOfScene   = 0.01
@@ -38,7 +40,7 @@ const (
 
 // shadowExtent returns the half-size of the shadowed region for this camera and scene size.
 func shadowExtent(camera viewpoint.Lens, sceneSize float32) float32 {
-	reach := distance(camera.Position, camera.Target) * shadowReachPerCameraDistance
+	reach := camera.FocusDistance() * shadowReachPerCameraDistance
 	if camera.IsOrthographic() {
 		// without perspective the camera stands far away whatever it shows: what counts is the
 		// ground on screen, about this wide on a wide window
@@ -51,22 +53,23 @@ func shadowExtent(camera viewpoint.Lens, sceneSize float32) float32 {
 // orthographic camera shows: enough for the corners of a 16:10 screen.
 const orthographicShadowReach = 0.95
 
-// shadowCenter places the shadowed region in front of the camera: half an extent ahead along the
-// view direction, or at the target when it is nearer. The region then covers what is closest to
-// the viewer, including the ground under a walking camera whose target is only a direction.
+// shadowCenter places the shadowed region in front of the camera, along its view direction: half
+// an extent ahead, or at its focus (what it looks at) when that is nearer. The region then covers
+// what is closest to the viewer, including the ground under a walking camera. An orthographic
+// camera's focus is the middle of the screen: its Target, when it looks at one (Focus 0).
 func shadowCenter(camera viewpoint.Lens, extent float32) graphics.Vector {
-	if camera.IsOrthographic() {
-		return camera.Target // the middle of the screen
-	}
-	targetDistance := distance(camera.Position, camera.Target)
-	if targetDistance == 0 {
+	if camera.IsOrthographic() && camera.Focus == 0 {
 		return camera.Target
 	}
-	ahead := min(targetDistance, extent*0.5) / targetDistance
+	ahead := camera.FocusDistance()
+	if !camera.IsOrthographic() {
+		ahead = min(ahead, extent*0.5)
+	}
+	direction := camera.Direction()
 	return graphics.Vector{
-		camera.Position[0] + (camera.Target[0]-camera.Position[0])*ahead,
-		camera.Position[1] + (camera.Target[1]-camera.Position[1])*ahead,
-		camera.Position[2] + (camera.Target[2]-camera.Position[2])*ahead,
+		camera.Position[0] + direction[0]*ahead,
+		camera.Position[1] + direction[1]*ahead,
+		camera.Position[2] + direction[2]*ahead,
 		1,
 	}
 }

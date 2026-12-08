@@ -59,6 +59,7 @@ func (orbit *Orbit) Update(state *input.State, seconds float64, camera *viewpoin
 	orbit.Target = targetOnGround(orbit.Target, orbit.TargetLimits, orbit.Ground, orbit.VerticalScale)
 	camera.Position = orbit.cameraPositionAboveGround()
 	camera.Target = orbit.Target
+	camera.Focus = 0 // it looks at its Target
 	camera.Up = graphics.Vector{0, 1, 0, 0}
 }
 
