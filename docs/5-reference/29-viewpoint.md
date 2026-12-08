@@ -52,6 +52,7 @@ type Lens struct {
 | Function or method | |
 |---|---|
 | `func CoveringLens(rig Rig, eyes []graphics.Pose, fields []graphics.FieldOfView, near, far float32) (lens Lens, aspect float32)` | CoveringLens is one symmetric camera that sees everything the eyes see, for planning a frame (culling, levels of detail, the order of translucent surfaces) once for all of them; aspect is the width over the height of its picture. |
+| `func (camera Lens) Facing(direction graphics.Vector) Lens` | Facing returns the lens looking from its Position along direction (a unit vector). |
 | `func (camera Lens) IsOrthographic() bool` | IsOrthographic tells whether the camera has no perspective. |
 | `func (camera Lens) Projection() (fieldOfViewRadians, near, far float32)` | Projection returns the camera's field of view (radians) and clipping planes, with the defaults where its fields are zero. |
 | `func (camera Lens) ProjectionMatrix(aspect float64) graphics.Matrix` | ProjectionMatrix returns the camera's projection for OpenGL, perspective or orthographic, for a screen of this width over height. |

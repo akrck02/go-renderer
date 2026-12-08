@@ -75,6 +75,28 @@ func (camera Lens) ViewMatrix() graphics.Matrix {
 	return graphics.LookAt(camera.Position, camera.Target, camera.UpDirection())
 }
 
+// Facing returns the lens looking from its Position along direction (a unit vector). Its Target
+// is placed as far ahead as the lens stands from the origin (aimedTarget): a target one unit ahead
+// is rounded in float32 by millimetres 50 km out, which turns the view by thousandths of a radian.
+// Aim a view with Facing rather than setting Target to Position plus a direction.
+func (camera Lens) Facing(direction graphics.Vector) Lens {
+	camera.Target = aimedTarget(camera.Position, direction)
+	return camera
+}
+
+// aimedTarget is the target of a view built from two float32 points: the point ahead of from
+// along direction (a unit vector) by as far as from lies from the origin, plus a unit. float32
+// rounds a coordinate by about 6e-8 of its size, so a point that much further ahead keeps the
+// direction to about 2e-7, wherever the view stands, well inside a covering lens's margin.
+func aimedTarget(from, direction graphics.Vector) graphics.Vector {
+	ahead := float32(math.Sqrt(float64(from[0]*from[0]+from[1]*from[1]+from[2]*from[2]))) + 1
+	target := from
+	for axis := range 3 {
+		target[axis] += direction[axis] * ahead
+	}
+	return target
+}
+
 // Aspect returns a frame's width over its height, or 1 for a frame of no size (a minimized
 // window): nothing is drawn into it, but the projection stays made of numbers a GPU can take.
 func Aspect(width, height int) float64 {

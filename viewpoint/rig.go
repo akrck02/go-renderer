@@ -65,7 +65,9 @@ func (rig Rig) worldPose(pose graphics.Pose) graphics.Pose {
 // depth, which perspective squeezes there: a corner 0.1% inside Far lies only about
 // 2·near·0.001/Far inside it in clip depth (4e-7 for 0.1 and 500 m), so float32 rounding can clip
 // a hair of what lies exactly at the eyes' far plane. Widening Far until that margin were real
-// would cost the whole scene's depth precision, growing with Far/near, for that hair.
+// would cost the whole scene's depth precision, growing with Far/near, for that hair. The near
+// plane cannot keep it far from the origin, whatever the lens: 50 km out, float32 rounds a corner
+// 0.1 m from an eye by about 4 mm, 4% of its distance.
 const coveringMargin = 1.001
 
 // eyesKeptOnStack is how many eyes CoveringLens works on without allocating: two for most
@@ -105,20 +107,7 @@ func CoveringLens(rig Rig, eyes []graphics.Pose, fields []graphics.FieldOfView, 
 // rigLens is the camera of a headset that reports no eyes: at the rig, looking the rig's way.
 func rigLens(rig Rig, near, far float32) Lens {
 	forward := graphics.RotateY(float64(rig.YawRadians)).Apply(graphics.Vector{0, 0, -1, 0})
-	return Lens{Position: rig.Position, Target: aimedTarget(rig.Position, forward), Up: graphics.Vector{0, 1, 0, 0}, Near: near, Far: far}
-}
-
-// aimedTarget is a lens's target, or any view's built from two float32 points: the point ahead of from along direction (a unit vector) by as
-// far as from lies from the origin, plus a unit. float32 rounds a coordinate by about 6e-8 of its
-// size, so a point that much further ahead keeps the direction to about 2e-7, wherever the lens
-// stands and however far behind from it steps back, well inside coveringMargin.
-func aimedTarget(from, direction graphics.Vector) graphics.Vector {
-	ahead := float32(math.Sqrt(float64(from[0]*from[0]+from[1]*from[1]+from[2]*from[2]))) + 1
-	target := from
-	for axis := range 3 {
-		target[axis] += direction[axis] * ahead
-	}
-	return target
+	return Lens{Position: rig.Position, Up: graphics.Vector{0, 1, 0, 0}, Near: near, Far: far}.Facing(forward)
 }
 
 // averageEye returns the middle of the eyes and the directions they look and hold as up, on average.
@@ -171,9 +160,9 @@ func frustumCorners(field graphics.FieldOfView, near, far float32) [cornersPerEy
 // the eyes fit in those angles too, and only then widens them by coveringMargin: widened before,
 // the step back would spend the margin, leaving the deciding corner exactly on the edge.
 //
-// The lens aims through a point ahead of the eyes' middle (aimedTarget), not a unit step from its
-// own position: stepped back kilometres, or standing far from the origin, a unit step is rounded
-// in float32 by millimetres and would turn the lens by more than coveringMargin.
+// The lens is aimed with Facing, and the corners are measured in a view aimed the same way: a unit
+// step from a point kilometres back, or far from the origin, is rounded in float32 by millimetres
+// and would turn either by more than coveringMargin.
 func coveringFrom(corners []graphics.Vector, middle, forward, up graphics.Vector, near, far float32) (Lens, float32) {
 	tangentX, tangentY := widestTangents(corners)
 	back := float32(0)
@@ -188,13 +177,12 @@ func coveringFrom(corners []graphics.Vector, middle, forward, up graphics.Vector
 	}
 	lens := Lens{
 		Position:           position,
-		Target:             aimedTarget(middle, forward),
 		Up:                 up,
 		FieldOfViewRadians: float32(2 * math.Atan(float64(tangentY*coveringMargin))),
 		Near:               min(near, (closest+back)/coveringMargin),
 		Far:                max(far, (farthest+back)*coveringMargin),
 	}
-	return lens, tangentX / tangentY
+	return lens.Facing(forward), tangentX / tangentY
 }
 
 // widestTangents returns the tangents of the widest half angles, sideways and up or down, at which

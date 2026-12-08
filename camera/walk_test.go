@@ -188,7 +188,6 @@ func TestAWalkerCoversItsSpeedAheadAndNoMoreAtAnAngle(test *testing.T) {
 // origin, a target one unit ahead is rounded in float32 by millimetres, turning that direction by
 // thousandths of a radian, so a lens a few kilometres out would face a heading the walker does not.
 func TestAWalkersLensFacesItsHeadingFarFromTheOrigin(test *testing.T) {
-	test.Skip("hunter: Walk.Update sets Target to eye + viewDirection, which 50 km out float32 rounds by millimetres, as aimedTarget avoids in viewpoint (round 261)")
 	const toleranceRadians = 1e-4
 	worst := 0.0
 	for step := range 20 {
