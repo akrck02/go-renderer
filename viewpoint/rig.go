@@ -61,6 +61,11 @@ func (rig Rig) worldPose(pose graphics.Pose) graphics.Pose {
 
 // coveringMargin widens the covering camera a little past the angles and depths its corners need,
 // after it has stepped back for them, so rounding never leaves out the edge of an eye's picture.
+// The picture's edges keep the whole 0.1%. The far plane keeps it in distance but hardly in clip
+// depth, which perspective squeezes there: a corner 0.1% inside Far lies only about
+// 2·near·0.001/Far inside it in clip depth (4e-7 for 0.1 and 500 m), so float32 rounding can clip
+// a hair of what lies exactly at the eyes' far plane. Widening Far until that margin were real
+// would cost the whole scene's depth precision, growing with Far/near, for that hair.
 const coveringMargin = 1.001
 
 // eyesKeptOnStack is how many eyes CoveringLens works on without allocating: two for most
@@ -91,7 +96,7 @@ func CoveringLens(rig Rig, eyes []graphics.Pose, fields []graphics.FieldOfView, 
 		worldEyes = append(worldEyes, rig.worldPose(eyes[index]))
 	}
 	middle, forward, up := averageEye(worldEyes)
-	view := graphics.LookAt(middle, middle.Add(forward), up)
+	view := graphics.LookAt(middle, aimedTarget(middle, forward), up) // aimed as the lens is
 	var keptCorners [eyesKeptOnStack * cornersPerEye]graphics.Vector
 	corners := appendEyeCorners(keptCorners[:0], view, worldEyes, fields[:count], near, far)
 	return coveringFrom(corners, middle, forward, up, near, far)
@@ -103,7 +108,7 @@ func rigLens(rig Rig, near, far float32) Lens {
 	return Lens{Position: rig.Position, Target: aimedTarget(rig.Position, forward), Up: graphics.Vector{0, 1, 0, 0}, Near: near, Far: far}
 }
 
-// aimedTarget is a lens's target: the point ahead of from along direction (a unit vector) by as
+// aimedTarget is a lens's target, or any view's built from two float32 points: the point ahead of from along direction (a unit vector) by as
 // far as from lies from the origin, plus a unit. float32 rounds a coordinate by about 6e-8 of its
 // size, so a point that much further ahead keeps the direction to about 2e-7, wherever the lens
 // stands and however far behind from it steps back, well inside coveringMargin.

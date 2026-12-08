@@ -140,7 +140,6 @@ func TestTheCoveringLensKeepsItsMarginFarFromTheOrigin(test *testing.T) {
 // rounding of that point, and a lopsided view measured turned is narrowed on its wide side, past
 // coveringMargin, whichever way the lens itself is aimed.
 func TestTheCoveringLensKeepsItsMarginForLopsidedEyesFarFromTheOrigin(test *testing.T) {
-	test.Skip("hunter: CoveringLens measures the corners in LookAt(middle, middle + forward), which 50 km out is turned by millimetres, so a lopsided view loses its wide edge (round 260)")
 	rig := Rig{Position: graphics.Vector{50000, 0, 35000, 1}, YawRadians: 0.6, Scale: 2}
 	eyes, fields := headsetEyes(graphics.IdentityQuaternion())
 	for index := range fields {
