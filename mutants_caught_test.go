@@ -34,26 +34,6 @@ func TestEveryMutantOfRound248FailsItsPackagesTests(test *testing.T) {
 	checkEveryMutantIsCaught(test, mutantsTheTestsMissInRound248)
 }
 
-// mutantsTheTestsMissInRound253 move the line between a wait and an animation's next frame by
-// one tick: a frame asked exactly shortestWait ahead is a wait, for Settle as for the loops, and
-// no test asks for one.
-var mutantsTheTestsMissInRound253 = []mutant{
-	{"Settle takes a frame asked exactly shortestWait ahead for a wait, not motion",
-		"frameloop/settle.go",
-		"if !requested || delay >= shortestWait {",
-		"if !requested || delay > shortestWait {"},
-	{"a frame asked exactly shortestWait ahead is a wait, owed no time as an animation's",
-		"frameloop/clock.go",
-		"return asked && delay < shortestWait",
-		"return asked && delay <= shortestWait"},
-}
-
-// A frame asked exactly shortestWait ahead is a wait on both sides of the line.
-func TestEveryMutantOfRound253FailsItsPackagesTests(test *testing.T) {
-	test.Skip("hunter: no test asks for a frame exactly shortestWait ahead, so Settle and the loops may both take it for motion with every test passing (round 253)")
-	checkEveryMutantIsCaught(test, mutantsTheTestsMissInRound253)
-}
-
 // checkEveryMutantIsCaught runs each mutant's package tests with its line changed, and reports
 // each mutant they pass with.
 func checkEveryMutantIsCaught(test *testing.T, mutants []mutant) {

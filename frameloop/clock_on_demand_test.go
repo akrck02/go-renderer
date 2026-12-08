@@ -264,15 +264,17 @@ func askingApplication(updates *int, fromUpdate, fromDraw *time.Duration) *windo
 const noRequest = time.Duration(-1)
 
 // An animation that slows down asks for frames ever further apart: one asked for just under
-// shortestWait ahead is owed its time, as every frame of an animation is, and one just over is a
-// wait, answered with one step, as the frame rule says (window.Options.DrawOnDemand).
-func TestAFrameAskedForJustUnderAWaitIsOwedItsTimeAndJustOverIsNot(test *testing.T) {
+// shortestWait ahead is owed its time, as every frame of an animation is, and one exactly
+// shortestWait ahead, or just over, is a wait, answered with one step, as the frame rule says
+// (window.Options.DrawOnDemand).
+func TestAFrameAskedForJustUnderAWaitIsOwedItsTimeAndOneAtTheWaitIsNot(test *testing.T) {
 	for _, check := range []struct {
 		delay time.Duration
 		least int
 		most  int
 	}{
 		{shortestWait - time.Millisecond, 4, 6}, // one of its six steps borrowed by the frame before
+		{shortestWait, 1, 1},
 		{shortestWait + time.Millisecond, 1, 1},
 	} {
 		updates := 0

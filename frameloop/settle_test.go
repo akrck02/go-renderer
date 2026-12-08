@@ -50,6 +50,7 @@ func TestACaptureWaitsWhileTheProgramMovesButNotForALaterFrame(test *testing.T) 
 		{"nothing moves", nil, 0},
 		{"a motion of three frames", []time.Duration{16 * time.Millisecond, 16 * time.Millisecond, 16 * time.Millisecond}, 3},
 		{"a caret's blink is not motion", []time.Duration{500 * time.Millisecond}, 0},
+		{"a frame asked exactly shortestWait ahead is a wait", []time.Duration{shortestWait}, 0},
 	}
 	for _, each := range cases {
 		state, drawn := stillInput(), 0
