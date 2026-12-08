@@ -33,14 +33,14 @@ scene, and it shows the result.
 | `internal/deadkeys` | What a keyboard's dead keys type: the accent goes on the next character, as Unicode composes them (´ then e is é, through `internal/grapheme`). Plain Go, so Android's keys and any other platform's are tested on any computer |
 | `internal/fitting` | Fits what a program hands a device to what it can take, when a backend uploads: a picture larger than the largest texture is shrunk, a mesh with more vertices than its indices can number is split |
 | `internal/grapheme` | What Unicode says of a character's place in a grapheme cluster, the stretch a reader sees as one character (an accent and its letter, a flag, a skin tone and its emoji), for whoever cuts a text to fit; and Unicode's compositions of a letter and an accent (e and ´ are é), from a table generated from Unicode's data, which the overlay draws whole and dead keys type |
-| `internal/etc1` | Encodes 4 × 4 blocks of pixels in ETC1, Khronos' compressed texture format. The 3DS keeps its ETC1 textures with it, laying the blocks out as its GPU reads them |
+| `platform/nintendo3ds/internal/etc1` | Encodes 4 × 4 blocks of pixels in ETC1, Khronos' compressed texture format. The 3DS keeps its ETC1 textures with it, laying the blocks out as its GPU reads them |
 | `overlay/internal/circlemask` | Draws anti-aliased circles as grey masks (a filled disc, a ring, a soft shadow), which the overlay keeps in its atlas and stretches into pills, borders and shadows |
 | `internal/collectortest` | Helps tests wait for the garbage collector: until what they expect is freed, up to a deadline long enough for a loaded machine, after the cleanups earlier tests left have run |
 | `overlay/internal/fontfiles` | Finds and reads the system's font files: the interface fonts `overlay.SystemFonts` hands out (named by the desktop through fontconfig, or found by name), the fallback fonts for the characters a program's fonts lack, mapped rather than copied, and read through a guard so a file another program writes over costs a glyph, not the program |
 | `scene/sample` | A made-up island that uses every feature the renderers draw, for tests and comparisons |
 | `gles` | Renderers written once for OpenGL ES (WebGL2 in browsers, Android): a flat `FlatRenderer` and a simple `SceneRenderer`, over a small interface each platform implements ([in a browser](5-web.md)). The desktop's OpenGL implements it too, and draws its overlay and `opengl.FlatRenderer` through it |
 | `browser` | Built only for WebAssembly: a canvas as the window, its events as input, WebGL2, and the loop over `requestAnimationFrame` |
-| `nintendo3ds` | Draws through the Nintendo 3DS's graphics chip with citro3d, built only for the `nintendo3ds` target (TinyGo); its matrix conversions are plain Go, tested on any computer ([on the 3DS](8-3ds.md)) |
+| `platform/nintendo3ds` | Draws through the Nintendo 3DS's graphics chip with citro3d, built only for the `nintendo3ds` target (TinyGo); its matrix conversions are plain Go, tested on any computer ([on the 3DS](8-3ds.md)) |
 | `android` | Built only for Android: the program as a NativeActivity's shared library, its window, touches and drawing thread, direct OpenGL ES calls ([on Android](6-android.md)) |
 | `android/internal/keyreading`, `android/internal/pointerreading`, `android/internal/framepacing` | Android's keys, pointers and frame pacing in plain Go, so their rules are tested on any computer: a key by what the keyboard's layout writes on it, shortcuts and dead keys; a touch screen's fingers and pen, a mouse, and a touchpad's swipe and pinch; at most one frame per interval, and when the next is due. The android package reads the events in cgo and hands each over |
 | `android/internal/crashreport`, `android/internal/emojipicture`, `android/internal/orientation`, `android/internal/videoframe` | What the android package gets from the system, read in plain Go so it is tested on any computer: the last run's crash report (`LastCrash`), an emoji picture as Java hands it over, the rotation sensor's reading turned into the screen's orientation, and a film's decoded frame turned into RGBA |
@@ -80,7 +80,7 @@ and the tags that change the overlay's fonts and icons), and writes the diagram 
 7  cmd/visor
 6  cmd/triangle · cmd/web-emoji · cmd/web-island · openxr · viewer
 5  android · browser · cmd/lamps3ds · cmd/lights3ds · cmd/triangle3ds · opengl
-4  gles · metal · nintendo3ds
+4  gles · metal · platform/nintendo3ds
 3  gltf · internal/handles · internal/sceneplan · overlay · scene/sample · software · vulkan ·
    webgpu · window/desktop
 2  android/internal/keyreading · scene · svg · viewpoint/camera · window
@@ -88,9 +88,9 @@ and the tags that change the overlay's fonts and icons), and writes the diagram 
    internal/deadkeys · overlay/internal/colourfont · overlay/internal/fontfiles · viewpoint
 0  android/callmain · android/internal/crashreport · android/internal/emojipicture ·
    android/internal/framepacing · android/internal/videoframe · android/java · failure · graphics ·
-   input · internal/collectortest · internal/etc1 · internal/fitting · internal/grapheme ·
-   internal/shading · overlay/internal/circlemask · overlay/internal/colourfont/colourfonttest ·
-   overlay/lucide
+   input · internal/collectortest · internal/fitting · internal/grapheme · internal/shading ·
+   overlay/internal/circlemask · overlay/internal/colourfont/colourfonttest · overlay/lucide ·
+   platform/nintendo3ds/internal/etc1
 ```
 
 <!-- end of floors -->
@@ -100,7 +100,7 @@ worth a second look. `rules/architecture_test.go` checks that this diagram still
 It also checks the rules that matter most:
 
 - No backend or platform imports another, nor a package inside another. `opengl`, `metal`,
-  `software`, `vulkan`, `webgpu`, `android`, `browser` and `nintendo3ds` share what they have in
+  `software`, `vulkan`, `webgpu`, `android`, `browser` and `platform/nintendo3ds` share what they have in
   common through the packages below them (`gles`, `internal/sceneplan`, `overlay`), never through
   each other.
 - The scene and what a program fills it with (`graphics`, `scene`, `gltf`, `svg`, `draw2d`,

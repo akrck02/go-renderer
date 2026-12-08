@@ -111,7 +111,7 @@ func TestEveryClosedMeshOfTheSampleScenesFacesOutOnEverySide(test *testing.T) {
 // The island's trees are cones whose triangles go clockwise seen from outside, so the normals
 // ComputeNormals gives them point into the tree. The desktop, browser and Metal shaders turn a
 // normal round on a face seen from behind (gl_FrontFacing), which hides it; the 3DS bakes the
-// light into each vertex from its normal alone (nintendo3ds/bake.go), so there the side of a tree
+// light into each vertex from its normal alone (platform/nintendo3ds/bake.go), so there the side of a tree
 // facing the sun is dark and the side away from it lit. island3ds draws this island.
 func TestATreesNormalsPointOutOfIt(test *testing.T) {
 	fine := treeMesh()

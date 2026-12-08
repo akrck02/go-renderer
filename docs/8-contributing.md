@@ -17,7 +17,7 @@ Each folder is one idea, and dependencies point one way: the scene knows nothing
 | `overlay/internal/circlemask` | The overlay's circles drawn as masks: a disc, a ring, a soft shadow | plain Go |
 | `internal/collectortest` | Waiting in tests for the collector to free what they let go of, up to a generous deadline | plain Go |
 | `internal/deadkeys` | What a keyboard's dead keys type: the accent kept for the next letter, and Unicode's compositions (´ then e is é), for Android's keys | plain Go |
-| `internal/etc1` | Pixels encoded in ETC1, Khronos' compressed texture format, a 4 × 4 block at a time, for the 3DS's textures | plain Go |
+| `platform/nintendo3ds/internal/etc1` | Pixels encoded in ETC1, Khronos' compressed texture format, a 4 × 4 block at a time, for the 3DS's textures | plain Go |
 | `android/internal/keyreading`, `android/internal/pointerreading`, `android/internal/framepacing` | Android's key and pointer events read as input (a key by what the layout writes on it, Back, shortcuts, dead keys' accents, touches, pinches and the mouse), and when its loop paints and how long it waits; the `android` package reads the events in cgo and hands each over | plain Go |
 | `android/internal/crashreport`, `android/internal/emojipicture`, `android/internal/orientation`, `android/internal/videoframe` | What the `android` package gets from the system, read in plain Go: the last crash's report, an emoji picture from Java, the rotation sensor's reading as the screen's orientation, a film's decoded frame as RGBA | plain Go |
 | `internal/handles`, `internal/fitting` | What each renderer made on the GPU for a scene's thing (a mesh's buffers, a sky image's texture), kept once for each renderer that draws it; and fitting an upload to a device, a picture shrunk to its largest texture and a mesh split where its indices run out | plain Go |
@@ -29,7 +29,7 @@ Each folder is one idea, and dependencies point one way: the scene knows nothing
 | `gles` | The OpenGL ES renderers, shared by the web page, Android and headsets | plain Go |
 | `android/java` | The Java an Android program carries as source, for what Android only offers to Java | the Android SDK |
 | `browser`, `android` (with `android/callmain`), `openxr` | The web page, the Android activity, headsets through OpenXR | WebAssembly or the NDK |
-| `nintendo3ds` | The Nintendo 3DS, through citro3d | TinyGo |
+| `platform/nintendo3ds` | The Nintendo 3DS, through citro3d | TinyGo |
 | `software`, `vulkan`, `webgpu` | Backends of the immediate-mode contract, to be built later: every function returns `<backend>.not-implemented` | — |
 | `failure` | Error codes shared by every package | — |
 | `viewer`, `cmd/…` | The viewer and the programs | cgo |
@@ -130,7 +130,7 @@ python3 docs/4-guides/floors.py
 | `tutorial` | the tutorial's build test (`GO_RENDERER_TUTORIAL_TESTS=1`): every lesson, bonus, Get started's first scene and the guides' whole programs, built from the pages; under Xvfb with `GO_RENDERER_SCREEN_TESTS=1`, each lesson's picture drawn from its program and compared with the page's |
 | `browser` | `go vet` with `GOOS=js GOARCH=wasm` of every package a web page uses, then their tests under Node, twice (`-count=2`), so a test that leaves the page changed fails; `gltf` is left out, as one of its tests starts a child process |
 | `android` | `go vet` of `android` and `openxr` for arm64, with the runner's NDK (`$ANDROID_NDK_LATEST_HOME`) |
-| `nintendo3ds` | the shader binaries (`.shbin`) made again from their `.v.pica` sources with `go generate` and checked with `git diff --exit-code` and `git status --porcelain` (a binary changed, or made and not kept); then the 3DS programs (each `cmd/*/main.go` with a `//go:build nintendo3ds` line) built with the author's TinyGo (`0.42.0-3ds.2`, downloaded and checked against its checksum) in devkitPro's image, by the same step that checks the garbage of the planner, of the overlay and its font packages, and of `nintendo3ds` under TinyGo (`go test -timeout 20m -run UnderTinyGo ./nintendo3ds`, which builds those programs and `nintendo3ds/testdata/everypath`, a program that calls every export of `nintendo3ds`, with `-print-allocs`; holds each allocation, by its function and what it allocates, to code that runs when something is made or grows; and skips where TinyGo is missing, but fails here, where `GO_RENDERER_TINYGO_REQUIRED=1` says TinyGo must be there) |
+| `nintendo3ds` | the shader binaries (`.shbin`) made again from their `.v.pica` sources with `go generate` and checked with `git diff --exit-code` and `git status --porcelain` (a binary changed, or made and not kept); then the 3DS programs (each `cmd/*/main.go` with a `//go:build nintendo3ds` line) built with the author's TinyGo (`0.42.0-3ds.2`, downloaded and checked against its checksum) in devkitPro's image, by the same step that checks the garbage of the planner, of the overlay and its font packages, and of `nintendo3ds` under TinyGo (`go test -timeout 20m -run UnderTinyGo ./platform/nintendo3ds`, which builds those programs and `platform/nintendo3ds/testdata/everypath`, a program that calls every export of `nintendo3ds`, with `-print-allocs`; holds each allocation, by its function and what it allocates, to code that runs when something is made or grows; and skips where TinyGo is missing, but fails here, where `GO_RENDERER_TINYGO_REQUIRED=1` says TinyGo must be there) |
 | `thirty-two-bit` | `go test` with `GOARCH=386` of the plain-Go packages, where `int` has 32 bits as on the 3DS and older phones |
 
 It does not build Metal (macOS), and nothing runs on a phone, a headset or a 3DS: a vet or a
@@ -191,7 +191,7 @@ direction. In the author's words:
     reader's side on Android (`android/screenreader*`, with the Java class in `android/java`),
     the phone's own emoji on Android (`android/emoji*`, with `EmojiPicture.java`), the file
     chooser on Android (`android/files*`, with `FileChooser.java`), and the first drawing on the
-    Nintendo 3DS (`nintendo3ds`, with its C, and `cmd/triangle3ds`);
+    Nintendo 3DS (`platform/nintendo3ds`, with its C, and `cmd/triangle3ds`);
   - on 2026-10-22, with the audit, the error codes (`failure`) and what the shaders agree on
     (`internal/shading`); from October 2026, the other 3DS programs (`cmd/*3ds`);
   - in November 2026, the SVG reader and drawer (`svg`) and headsets through OpenXR (`openxr`);

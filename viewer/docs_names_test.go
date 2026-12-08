@@ -24,7 +24,7 @@ var documentedPackages = map[string]string{
 	"gles": "gles", "browser": "browser", "android": "android", "desktop": "window/desktop",
 	"lucide": "overlay/lucide", "failure": "failure",
 	"metal": "metal", "vulkan": "vulkan", "software": "software", "webgpu": "webgpu",
-	"openxr": "openxr", "nintendo3ds": "nintendo3ds", "viewpoint": "viewpoint",
+	"openxr": "openxr", "nintendo3ds": "platform/nintendo3ds", "viewpoint": "viewpoint",
 	"sceneplan": "internal/sceneplan", "handles": "internal/handles", "fitting": "internal/fitting",
 	"shading": "internal/shading",
 }

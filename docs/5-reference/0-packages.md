@@ -56,7 +56,7 @@ Programs rarely use these directly: `viewer` and go-ui's `window` choose and dri
 | [`android/java`](27-android-java.md) | The Java an Android program carries (the screen reader's, the emoji's, the file chooser's), for the packaging tool |
 | [`android/callmain`](28-android-callmain.md) | Starts a program's `main` inside the shared library Android loads |
 | [`openxr`](25-openxr.md) | A scene in a headset through OpenXR: the session, its frames, panels and controllers, built with `GOOS=android` |
-| [`nintendo3ds`](24-nintendo3ds.md) | The Nintendo 3DS's graphics chip: its screens, a flat and a scene renderer, built with the `nintendo3ds` tag |
+| [`platform/nintendo3ds`](24-platform-nintendo3ds.md) | The Nintendo 3DS's graphics chip: its screens, a flat and a scene renderer, built with the `nintendo3ds` tag |
 | [`window/desktop`](17-window-desktop.md) | The desktop's GLFW window and loop, which OpenGL and Metal share |
 | [`software`](19-software.md), [`vulkan`](20-vulkan.md), [`webgpu`](21-webgpu.md) | Backends of the immediate-mode contract, to be built later: every function returns `<backend>.not-implemented` |
 

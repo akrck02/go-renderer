@@ -40,7 +40,7 @@ PACKAGES = [
     ("software", "19-software.md", "", ""),
     ("vulkan", "20-vulkan.md", "", ""),
     ("webgpu", "21-webgpu.md", "", ""),
-    ("nintendo3ds", "24-nintendo3ds.md", "linux", "arm"),
+    ("platform/nintendo3ds", "24-platform-nintendo3ds.md", "linux", "arm"),
     ("openxr", "25-openxr.md", "android", "arm64"),
     ("overlay/lucide", "26-overlay-lucide.md", "", ""),
     ("android/java", "27-android-java.md", "android", "arm64"),
@@ -48,7 +48,7 @@ PACKAGES = [
 ]
 
 # The build tags a package is made only with, for go doc to read its files.
-BUILD_TAGS = {"nintendo3ds": "nintendo3ds"}
+BUILD_TAGS = {"platform/nintendo3ds": "nintendo3ds"}
 
 # What a page says of the build it shows, for a package that builds everywhere but differs by
 # system: its page is read for one system, so it reads the same whoever runs the script.

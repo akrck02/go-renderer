@@ -5,7 +5,7 @@ import (
 	"image"
 	"math/bits"
 
-	"github.com/akrck02/go-renderer/internal/etc1"
+	"github.com/akrck02/go-renderer/platform/nintendo3ds/internal/etc1"
 	"github.com/akrck02/go-renderer/scene"
 )
 

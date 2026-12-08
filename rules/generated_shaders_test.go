@@ -35,7 +35,7 @@ func TestTheThreeDSJobChecksEveryGeneratedShaderAgainstItsSource(test *testing.T
 	}
 }
 
-// picassoFolders are the package folders (./nintendo3ds) whose files assemble shaders with picasso.
+// picassoFolders are the package folders (./platform/nintendo3ds) whose files assemble shaders with picasso.
 func picassoFolders(test *testing.T) []string {
 	var folders []string
 	for _, path := range moduleSources(test) {

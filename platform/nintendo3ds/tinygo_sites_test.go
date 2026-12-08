@@ -17,7 +17,7 @@ import (
 
 // everyPathProgram is the folder, from the module's root, of a program that calls everything
 // this package exports, so TinyGo compiles and reports the paths no program of cmd takes.
-const everyPathProgram = "nintendo3ds/testdata/everypath"
+const everyPathProgram = "platform/nintendo3ds/testdata/everypath"
 
 // tinyGoRequired is the environment variable the CI's 3DS job sets: there a missing TinyGo fails
 // the tests instead of skipping them, so a broken install cannot leave the job green with nothing

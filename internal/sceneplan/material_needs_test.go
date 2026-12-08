@@ -14,9 +14,9 @@ import (
 	"github.com/akrck02/go-renderer/scene"
 )
 
-// sceneRenderers are the folders of the renderers that draw a scene.Scene, as the guide's table
-// names them in its columns.
-var sceneRenderers = []string{"opengl", "gles", "metal", "nintendo3ds"}
+// sceneRenderers are the folders of the renderers that draw a scene.Scene; the guide's table
+// names each in its columns by its package, the folder's last part.
+var sceneRenderers = []string{"opengl", "gles", "metal", "platform/nintendo3ds"}
 
 // moduleFolder is the module's root, seen from this package's folder.
 const moduleFolder = "../.."
@@ -177,7 +177,11 @@ func materialNeedsTable(test *testing.T) string {
 		honoured[folder] = honouredNeeds(test, folder)
 	}
 	var table strings.Builder
-	table.WriteString("| Field | What it asks | Worked out by | " + strings.Join(sceneRenderers, " | ") + " |\n")
+	var columns []string
+	for _, folder := range sceneRenderers {
+		columns = append(columns, filepath.Base(folder))
+	}
+	table.WriteString("| Field | What it asks | Worked out by | " + strings.Join(columns, " | ") + " |\n")
 	table.WriteString("|---|---|---|" + strings.Repeat("---|", len(sceneRenderers)) + "\n")
 	for _, need := range materialNeeds {
 		answeredBy := "each renderer"

@@ -17,30 +17,30 @@ import (
 // a function listed here (bakedFor runs at every draw of every mesh) is told too, and must be
 // shown not to run every frame before it is added.
 var madeOnceOrOnGrowth = []allowedHeapSite{
-	{heapSite{"nintendo3ds/bake.go", "gammaTable", "table"}, "the table is made once, when the program starts"},
-	{heapSite{"nintendo3ds/bake.go", "gammaTable", "table"}, "the table is made once, when the program starts"},
-	{heapSite{"nintendo3ds/bake.go", "grownTo", "make([]Element, size)"}, "a buffer grows, once, to the largest mesh"},
-	{heapSite{"nintendo3ds/flat.go", "NewFlatRenderer", "FlatRenderer{…}"}, "made once"},
-	{heapSite{"nintendo3ds/light_layout.go", "lightDiscs", "make([]byte, discTextureSide * discTextureSide)"}, "the discs' texture is made once, with the 2D lights"},
-	{heapSite{"nintendo3ds/lights.go", "writeLights", "make([]float32, cornersPerLight)"}, "a list's room for one light's corners is made once"},
-	{heapSite{"nintendo3ds/meshes_on_gpu.go", "bakedFor", "bakedMesh{…}"}, "a mesh's bakes are kept the first frame it is drawn"},
-	{heapSite{"nintendo3ds/meshes_on_gpu.go", "uploadPieces", "meshOnGPU{}"}, "a mesh is uploaded the first frame it is drawn, or after it changed"},
-	{heapSite{"nintendo3ds/meshes_on_gpu.go", "uploadShaded", "shadedMesh{…}"}, "a mesh is uploaded the first frame it is drawn, or after it changed"},
-	{heapSite{"nintendo3ds/meshes_on_gpu.go", "wholeForest", "mergedForest{…}"}, "a forest is merged the first frame it is drawn"},
-	{heapSite{"nintendo3ds/meshes_on_gpu.go", "wholeForest", "scene.Mesh{}"}, "a forest is merged the first frame it is drawn"},
-	{heapSite{"nintendo3ds/nintendo3ds.go", "OpenScreen", "Screen{…}"}, "made once"},
-	{heapSite{"nintendo3ds/scene.go", "NewSceneRenderer", "SceneRenderer{…}"}, "made once"},
-	{heapSite{"nintendo3ds/scene_textures.go", "newTextureStore", "textureStore{…}"}, "made once"},
-	{heapSite{"nintendo3ds/scene_textures.go", "upload", "surfaceTexture{…}"}, "a texture is uploaded the first frame it is drawn, or after it changed"},
-	{heapSite{"nintendo3ds/second_screen.go", "OpenSecondScreen", "SecondScreen{…}"}, "made once"},
-	{heapSite{"nintendo3ds/shader.go", "LoadShader", "Shader{}"}, "made once"},
-	{heapSite{"nintendo3ds/shader.go", "NewVertexBuffer", "VertexBuffer{…}"}, "made once"},
-	{heapSite{"nintendo3ds/split.go", "splitForShortIndices", "[]meshPiece{…}"}, "a mesh is cut as it is uploaded"},
-	{heapSite{"nintendo3ds/split.go", "splitForShortIndices", "[]meshPiece{…}"}, "a mesh is cut as it is uploaded"},
-	{heapSite{"nintendo3ds/split.go", "splitForShortIndices", "make([]meshPiece, len(shared))"}, "a mesh is cut as it is uploaded"},
-	{heapSite{"nintendo3ds/split.go", "splitForShortIndices", "make([]uint32, vertexCount)"}, "a mesh is cut as it is uploaded"},
-	{heapSite{"nintendo3ds/texture_encoding.go", "tileForPICA", "make([]byte, size * size)"}, "a texture's buffer grows, once, to the largest texture"},
-	{heapSite{"nintendo3ds/texture_encoding.go", "tileRGBAForPICA", "make([]byte, size * size * 4)"}, "the pictures' buffer grows, once, to the largest atlas"},
+	{heapSite{"platform/nintendo3ds/bake.go", "gammaTable", "table"}, "the table is made once, when the program starts"},
+	{heapSite{"platform/nintendo3ds/bake.go", "gammaTable", "table"}, "the table is made once, when the program starts"},
+	{heapSite{"platform/nintendo3ds/bake.go", "grownTo", "make([]Element, size)"}, "a buffer grows, once, to the largest mesh"},
+	{heapSite{"platform/nintendo3ds/flat.go", "NewFlatRenderer", "FlatRenderer{…}"}, "made once"},
+	{heapSite{"platform/nintendo3ds/light_layout.go", "lightDiscs", "make([]byte, discTextureSide * discTextureSide)"}, "the discs' texture is made once, with the 2D lights"},
+	{heapSite{"platform/nintendo3ds/lights.go", "writeLights", "make([]float32, cornersPerLight)"}, "a list's room for one light's corners is made once"},
+	{heapSite{"platform/nintendo3ds/meshes_on_gpu.go", "bakedFor", "bakedMesh{…}"}, "a mesh's bakes are kept the first frame it is drawn"},
+	{heapSite{"platform/nintendo3ds/meshes_on_gpu.go", "uploadPieces", "meshOnGPU{}"}, "a mesh is uploaded the first frame it is drawn, or after it changed"},
+	{heapSite{"platform/nintendo3ds/meshes_on_gpu.go", "uploadShaded", "shadedMesh{…}"}, "a mesh is uploaded the first frame it is drawn, or after it changed"},
+	{heapSite{"platform/nintendo3ds/meshes_on_gpu.go", "wholeForest", "mergedForest{…}"}, "a forest is merged the first frame it is drawn"},
+	{heapSite{"platform/nintendo3ds/meshes_on_gpu.go", "wholeForest", "scene.Mesh{}"}, "a forest is merged the first frame it is drawn"},
+	{heapSite{"platform/nintendo3ds/nintendo3ds.go", "OpenScreen", "Screen{…}"}, "made once"},
+	{heapSite{"platform/nintendo3ds/scene.go", "NewSceneRenderer", "SceneRenderer{…}"}, "made once"},
+	{heapSite{"platform/nintendo3ds/scene_textures.go", "newTextureStore", "textureStore{…}"}, "made once"},
+	{heapSite{"platform/nintendo3ds/scene_textures.go", "upload", "surfaceTexture{…}"}, "a texture is uploaded the first frame it is drawn, or after it changed"},
+	{heapSite{"platform/nintendo3ds/second_screen.go", "OpenSecondScreen", "SecondScreen{…}"}, "made once"},
+	{heapSite{"platform/nintendo3ds/shader.go", "LoadShader", "Shader{}"}, "made once"},
+	{heapSite{"platform/nintendo3ds/shader.go", "NewVertexBuffer", "VertexBuffer{…}"}, "made once"},
+	{heapSite{"platform/nintendo3ds/split.go", "splitForShortIndices", "[]meshPiece{…}"}, "a mesh is cut as it is uploaded"},
+	{heapSite{"platform/nintendo3ds/split.go", "splitForShortIndices", "[]meshPiece{…}"}, "a mesh is cut as it is uploaded"},
+	{heapSite{"platform/nintendo3ds/split.go", "splitForShortIndices", "make([]meshPiece, len(shared))"}, "a mesh is cut as it is uploaded"},
+	{heapSite{"platform/nintendo3ds/split.go", "splitForShortIndices", "make([]uint32, vertexCount)"}, "a mesh is cut as it is uploaded"},
+	{heapSite{"platform/nintendo3ds/texture_encoding.go", "tileForPICA", "make([]byte, size * size)"}, "a texture's buffer grows, once, to the largest texture"},
+	{heapSite{"platform/nintendo3ds/texture_encoding.go", "tileRGBAForPICA", "make([]byte, size * size * 4)"}, "the pictures' buffer grows, once, to the largest atlas"},
 }
 
 // The allocation tests run on the computer's Go, whose escape analysis is not TinyGo's: a local
@@ -51,7 +51,7 @@ var madeOnceOrOnGrowth = []allowedHeapSite{
 // and devkitPro, as the CI's 3DS job has; elsewhere it is skipped.
 func TestThisPackageMakesGarbageOnlyWhereSomethingIsMadeOrGrowsUnderTinyGo(test *testing.T) {
 	tinygo := tinyGoOrSkip(test)
-	checkHeapSites(test, tinygo, []string{"nintendo3ds"}, madeOnceOrOnGrowth)
+	checkHeapSites(test, tinygo, []string{"platform/nintendo3ds"}, madeOnceOrOnGrowth)
 }
 
 // frameAllocation is an allocation put where a frame runs, in a copy of the module: in file, from
@@ -65,12 +65,12 @@ type frameAllocation struct {
 // addedWhereAFrameRuns are the allocations the hunter tests add, all in one copy of the module, so
 // TinyGo builds the programs once for all of them, not once for each.
 var addedWhereAFrameRuns = []frameAllocation{
-	{name: "bakedFor", file: "nintendo3ds/meshes_on_gpu.go", anchor: "\tbaked.lastDrawn = meshes.frames\n",
+	{name: "bakedFor", file: "platform/nintendo3ds/meshes_on_gpu.go", anchor: "\tbaked.lastDrawn = meshes.frames\n",
 		allocation: "\tframeList := make([]int, meshes.frames%8+1)\n\tframeList[0] = meshes.frames\n\tbaked.lastDrawn = frameList[meshes.frames%len(frameList)]\n",
-		told:       "in bakedFor (nintendo3ds/meshes_on_gpu.go)"},
-	{name: "Apply", file: "nintendo3ds/controls.go", anchor: "\tchanged := reading.Held ^ controls.previous.Held\n",
+		told:       "in bakedFor (platform/nintendo3ds/meshes_on_gpu.go)"},
+	{name: "Apply", file: "platform/nintendo3ds/controls.go", anchor: "\tchanged := reading.Held ^ controls.previous.Held\n",
 		allocation: "\tframeList := make([]float32, int(changed)%8+1)\n\tframeList[0] = controls.touchX\n\tcontrols.touchX = frameList[int(changed)%len(frameList)]\n",
-		told:       "in Apply (nintendo3ds/controls.go)"},
+		told:       "in Apply (platform/nintendo3ds/controls.go)"},
 	{name: "face", file: "overlay/fonts.go", anchor: "func (loaded *fonts) face(name faceName, size int) font.Face {\n\tkey := faceKey{name, size}\n",
 		allocation: "\tframeSizes := make([]int, size%8+1)\n\tframeSizes[0] = size\n\tkey.size = frameSizes[size%len(frameSizes)]\n",
 		told:       "in face (overlay/fonts.go)"},
@@ -96,7 +96,7 @@ func toldOfTheAddedAllocations(test *testing.T) string {
 			addAllocation(test, module, allocation)
 		}
 		command := exec.Command("go", "test", "-count=1", "-run",
-			"^(TestThisPackageMakesGarbageOnlyWhereSomethingIsMadeOrGrowsUnderTinyGo|TestTheOverlayMakesGarbageOnlyWhereSomethingIsMadeOrGrowsUnderTinyGo)$", "./nintendo3ds")
+			"^(TestThisPackageMakesGarbageOnlyWhereSomethingIsMadeOrGrowsUnderTinyGo|TestTheOverlayMakesGarbageOnlyWhereSomethingIsMadeOrGrowsUnderTinyGo)$", "./platform/nintendo3ds")
 		command.Dir = module
 		printed, _ := command.CombinedOutput() // it must fail: what it prints says how
 		told.printed = string(printed)
@@ -148,7 +148,7 @@ func TestAnAllocationAddedWhereAFrameRunsIsToldUnderTinyGo(test *testing.T) {
 // copyOfTheModule copies the module this package is in, without its history, to a folder of its
 // own, and gives the folder.
 func copyOfTheModule(test *testing.T) string {
-	root, err := filepath.Abs("..")
+	root, err := filepath.Abs(moduleRoot)
 	if err != nil {
 		test.Fatal(err)
 	}

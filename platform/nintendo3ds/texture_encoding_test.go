@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
-	"github.com/akrck02/go-renderer/internal/etc1"
+	"github.com/akrck02/go-renderer/platform/nintendo3ds/internal/etc1"
 	"github.com/akrck02/go-renderer/scene"
 )
 

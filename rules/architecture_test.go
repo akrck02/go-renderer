@@ -31,7 +31,7 @@ var builds = []struct {
 
 // The backends and platforms: what draws, on which device. None of them imports another, nor a
 // package inside another.
-var backendsAndPlatforms = []string{"opengl", "metal", "software", "vulkan", "webgpu", "android", "browser", "nintendo3ds"}
+var backendsAndPlatforms = []string{"opengl", "metal", "software", "vulkan", "webgpu", "android", "browser", "platform/nintendo3ds"}
 
 // The scene and what a program fills it with: they work in a test, on any device, so they import
 // nothing that opens a window or draws.

@@ -15,7 +15,7 @@ import (
 // programs from there, and the paths it reports are read from there. These tests live here, not
 // at the root, because the root package needs the desktop's window headers to build, which the
 // CI's devkitPro image does not have.
-const moduleRoot = ".."
+const moduleRoot = "../.."
 
 // The 3DS guide says the scene planner makes no garbage in a steady frame, and the 3DS is where
 // that matters: TinyGo's collector stops the program and does not move what it keeps. The

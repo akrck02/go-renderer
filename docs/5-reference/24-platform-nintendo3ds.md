@@ -1,7 +1,7 @@
-# nintendo3ds
+# platform/nintendo3ds
 
 ```go
-import "github.com/akrck02/go-renderer/nintendo3ds"
+import "github.com/akrck02/go-renderer/platform/nintendo3ds"
 ```
 
 > Built only with the `nintendo3ds` build tag.

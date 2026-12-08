@@ -85,8 +85,8 @@ func TestTheBrowserJobTestsEveryPackageAWebPageImports(test *testing.T) {
 // stop. The 32-bit job tests the plain-Go parts of the platforms it is there for.
 func TestTheThirtyTwoBitJobTestsThePlatformsItIsFor(test *testing.T) {
 	listed := listedPackages(test, "./gles ./internal/...")
-	for _, folder := range testedPackagesOf(test, []string{"GOARCH=386", "CGO_ENABLED=0"}, "./nintendo3ds", "./android/internal/...") {
-		if strings.HasPrefix(folder, "./nintendo3ds") || strings.HasPrefix(folder, "./android/") {
+	for _, folder := range testedPackagesOf(test, []string{"GOARCH=386", "CGO_ENABLED=0"}, "./platform/nintendo3ds/...", "./android/internal/...") {
+		if strings.HasPrefix(folder, "./platform/") || strings.HasPrefix(folder, "./android/") {
 			if !coveredBy(folder, listed) {
 				test.Errorf("%s, for a 32-bit platform, is not in the 32-bit job", folder)
 			}
