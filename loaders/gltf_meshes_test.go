@@ -155,8 +155,26 @@ func TestManyPrimitivesTimesManyDetailLevelsAreRefused(test *testing.T) {
 // A detail level's mesh is a number in the extras, where JSON allows 0.5 as well as 0. A number
 // that is not whole names no mesh, as -1 does, so it is refused rather than cut to the mesh below.
 func TestADetailLevelWhoseMeshNumberIsNotWholeIsInvalid(test *testing.T) {
-	test.Skip("hunter: detailLevels turns \"mesh\": 0.5 into mesh 0 with int(), and the file is read (round 259)")
 	expectInvalidGLTF(test, func(document map[string]any) {
 		document["meshes"].([]any)[0].(map[string]any)["extras"] = map[string]any{"detail": []any{map[string]any{"mesh": 0.5}}}
 	})
+}
+
+// A detail level that names a mesh with no triangles (one whose only primitive draws points) is
+// left out, not refused: the file is valid glTF, and such a mesh has nothing to draw in the
+// place of the finer one, so the finer mesh keeps being drawn at every distance.
+func TestADetailLevelNamingAMeshWithNoTrianglesIsLeftOut(test *testing.T) {
+	positions := littleEndianFloats(0, 0, 0, 10, 0, 0, 0, 10, 10)
+	document := triangleDocument(positions)
+	meshes := document["meshes"].([]any)
+	points := map[string]any{"primitives": []any{map[string]any{"attributes": map[string]any{"POSITION": 0}, "mode": 0}}}
+	meshes[0].(map[string]any)["extras"] = map[string]any{"detail": []any{map[string]any{"mesh": 1, "screenSize": 0.05}}}
+	document["meshes"] = append(meshes, points)
+	world, err := LoadScene(writeGLB(test, document, positions))
+	if err != nil {
+		test.Fatal(err)
+	}
+	if details := world.Nodes[0].Mesh.Details; len(details) != 0 {
+		test.Errorf("a mesh of points became a detail level: %+v", details)
+	}
 }

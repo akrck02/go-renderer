@@ -28,6 +28,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"io"
+	"math"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -61,10 +62,19 @@ type gltfDocument struct {
 // view, buffer or scene names one that exists, and a file that breaks it is refused, not read
 // as if the number were not there.
 func checkNumber(kind string, number, count int) error {
-	if number < 0 || number >= count {
-		return wrap(InvalidGLTF, kind+" "+strconv.Itoa(number)+" does not exist", nil)
+	_, err := partNumber(kind, float64(number), count)
+	return err
+}
+
+// partNumber is checkNumber for a number decoded as a JSON number of any kind, as the extras are:
+// one that is not whole, such as 0.5, names no part either, and is refused rather than cut to the
+// part below. The range is checked before the number becomes an int, as Go leaves the int of a
+// float past an int's range to the processor.
+func partNumber(kind string, number float64, count int) (int, error) {
+	if number != math.Trunc(number) || number < 0 || number >= float64(count) {
+		return 0, wrap(InvalidGLTF, kind+" "+strconv.FormatFloat(number, 'g', -1, 64)+" does not exist", nil)
 	}
-	return nil
+	return int(number), nil
 }
 
 // readExtensions are the extensions the loader reads, which a file may require.

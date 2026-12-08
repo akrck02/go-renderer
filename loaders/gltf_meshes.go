@@ -51,8 +51,8 @@ func (file *gltfFile) attachDetailLevels(meshes [][]*scene.Mesh) error {
 }
 
 // detailLevels reads the simpler meshes a mesh's "detail" extras list. A mesh number that names
-// no mesh is refused, as any number is (checkNumber); an entry with no number, or naming a mesh
-// of no triangles, is left out.
+// no mesh, or is not whole, is refused, as any number is (partNumber); an entry with no number,
+// or naming a mesh of no triangles, is left out: such a mesh has nothing to draw in its place.
 func detailLevels(definition gltfMeshDefinition, meshes [][]*scene.Mesh) ([]scene.DetailLevel, error) {
 	entries, _ := definition.Extras["detail"].([]any)
 	var levels []scene.DetailLevel
@@ -62,10 +62,11 @@ func detailLevels(definition gltfMeshDefinition, meshes [][]*scene.Mesh) ([]scen
 		if !isObject || !hasMesh {
 			continue
 		}
-		if err := checkNumber("detail mesh", int(simplerNumber), len(meshes)); err != nil {
+		meshNumber, err := partNumber("detail mesh", simplerNumber, len(meshes))
+		if err != nil {
 			return nil, err
 		}
-		if simpler := meshes[int(simplerNumber)]; len(simpler) > 0 {
+		if simpler := meshes[meshNumber]; len(simpler) > 0 {
 			levels = append(levels, scene.DetailLevel{Mesh: simpler[0], ScreenSize: extraNumber(level, "screenSize", 0)})
 		}
 	}

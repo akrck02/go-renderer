@@ -41,6 +41,12 @@ func TestAWaterVariationWithNegativeSidesIsRefused(test *testing.T) {
 // rows, over an accessor of four heights.
 func waterVariationFile(test *testing.T, columns, rows any) string {
 	test.Helper()
+	document, positions := waterVariationDocument(columns, rows)
+	return writeGLB(test, document, positions)
+}
+
+// waterVariationDocument is waterVariationFile's document, with its binary chunk.
+func waterVariationDocument(columns, rows any) (map[string]any, []byte) {
 	document, _ := maskedTriangle()
 	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
 	document["accessors"] = []any{
@@ -52,7 +58,19 @@ func waterVariationFile(test *testing.T, columns, rows any) string {
 	variation := map[string]any{"minimum": []float32{0, 0}, "maximum": []float32{10, 10},
 		"columns": columns, "rows": rows, "inPhase": 1, "inQuadrature": 1}
 	document["scenes"] = []any{map[string]any{"nodes": []int{0}, "extras": map[string]any{"environment": map[string]any{"water": map[string]any{"level": 0, "variation": variation}}}}}
-	return writeGLB(test, document, positions)
+	return document, positions
+}
+
+// A water variation's heights are an accessor named by a number in the extras, where JSON allows
+// 1.5 as well as 1: one that is not whole names no accessor, and is refused rather than cut to
+// accessor 1, as a number in glTF's own fields is.
+func TestAWaterVariationWhoseAccessorNumberIsNotWholeIsInvalid(test *testing.T) {
+	document, positions := waterVariationDocument(2, 2)
+	water := document["scenes"].([]any)[0].(map[string]any)["extras"].(map[string]any)["environment"].(map[string]any)["water"]
+	water.(map[string]any)["variation"].(map[string]any)["inPhase"] = 1.5
+	if _, err := LoadScene(writeGLB(test, document, positions)); !errors.Is(err, InvalidGLTF) {
+		test.Errorf("inPhase 1.5: %v, not %s", err, InvalidGLTF.Name())
+	}
 }
 
 // A water grid's sides are whole numbers of cells from 1 to what a 32-bit int holds: anything
