@@ -78,22 +78,41 @@ func TestTheCoveringLensContainsEveryEyesView(test *testing.T) {
 		"looking up":  graphics.QuaternionAroundY(-0.4).Multiply(graphics.Quaternion{X: float32(math.Sin(0.35)), W: float32(math.Cos(0.35))}),
 		"head tilted": graphics.Quaternion{Z: float32(math.Sin(0.2)), W: float32(math.Cos(0.2))},
 	}
-	near, far := float32(0.1), float32(500)
 	for name, head := range heads {
-		rig := testRig()
 		eyes, fields := headsetEyes(head)
-		covering, aspect := CoveringLens(rig, eyes, fields, near, far)
-		coveringView := covering.ProjectionMatrix(float64(aspect)).
-			Multiply(graphics.LookAt(covering.Position, covering.Target, covering.Up))
-		for index, eye := range eyes {
-			eyeToWorld := rig.worldPose(eye).Matrix()
-			for _, distance := range []float32{near, 0.5, 10, far} {
-				corners := frustumCorners(fields[index], distance, distance)
-				for _, corner := range corners[:4] {
-					clip := coveringView.Apply(eyeToWorld.Apply(corner))
-					if !insideClip(clip) {
-						test.Fatalf("%s: eye %d's corner at %v is outside the covering lens (clip %v)", name, index, distance, clip)
-					}
+		checkCoversEveryEye(test, name, eyes, fields)
+	}
+}
+
+// A headset of more eyes than CoveringLens keeps on the stack (a wide one, with a camera for each
+// side) is still covered whole: the eyes past eyesKeptOnStack count too. The two looking furthest
+// out come last, so a lens that read only the first eyes would miss them.
+func TestTheCoveringLensContainsTheEyesPastTheFourItKeepsOnTheStack(test *testing.T) {
+	var eyes []graphics.Pose
+	var fields []graphics.FieldOfView
+	for _, yawRadians := range []float64{0, 0.1, -0.1, 0.05, -0.3, 0.3} {
+		turned, turnedFields := headsetEyes(graphics.QuaternionAroundY(yawRadians))
+		eyes, fields = append(eyes, turned[0]), append(fields, turnedFields[0])
+	}
+	checkCoversEveryEye(test, "six eyes", eyes, fields)
+}
+
+// checkCoversEveryEye fails the test when a corner of an eye's view, from its near plane to its
+// far one, lies outside the lens CoveringLens plans for the eyes.
+func checkCoversEveryEye(test *testing.T, name string, eyes []graphics.Pose, fields []graphics.FieldOfView) {
+	test.Helper()
+	near, far := float32(0.1), float32(500)
+	rig := testRig()
+	covering, aspect := CoveringLens(rig, eyes, fields, near, far)
+	coveringView := covering.ProjectionMatrix(float64(aspect)).
+		Multiply(graphics.LookAt(covering.Position, covering.Target, covering.Up))
+	for index, eye := range eyes {
+		eyeToWorld := rig.worldPose(eye).Matrix()
+		for _, distance := range []float32{near, 0.5, 10, far} {
+			corners := frustumCorners(fields[index], distance, distance)
+			for _, corner := range corners[:4] {
+				if clip := coveringView.Apply(eyeToWorld.Apply(corner)); !insideClip(clip) {
+					test.Fatalf("%s: eye %d's corner at %v is outside the covering lens (clip %v)", name, index, distance, clip)
 				}
 			}
 		}
@@ -136,13 +155,21 @@ func insideClip(clip graphics.Vector) bool {
 
 // CoveringLens plans a headset's frame, so it runs at every frame: the Meta Quest's programs call
 // it in their frame callback, after the eyes' poses. Like the rest of the lens's work
-// (TestALensesMatricesAndARayToTheGroundAllocateNothing), it allocates nothing: the eyes in the
-// world and their frustums' corners are gathered on the stack.
+// (TestALensesMatricesAndARayToTheGroundAllocateNothing), it allocates nothing for up to
+// eyesKeptOnStack eyes: the eyes in the world and their frustums' corners are gathered on the
+// stack. Headsets have two eyes; some have four (a narrow and a wide view for each).
 func TestPlanningAHeadsetsFrameFromItsEyesAllocatesNothing(test *testing.T) {
-	eyes, fields := headsetEyes(graphics.IdentityQuaternion())
+	two, twoFields := headsetEyes(graphics.IdentityQuaternion())
+	turned, turnedFields := headsetEyes(graphics.QuaternionAroundY(0.2))
+	four, fourFields := append(two[:2:2], turned...), append(twoFields[:2:2], turnedFields...)
 	rig := Rig{Position: graphics.Vector{0, 0, 0, 1}}
-	plan := func() { _, _ = CoveringLens(rig, eyes, fields, 0.1, 100) }
-	if allocations := testing.AllocsPerRun(100, plan); allocations != 0 {
-		test.Errorf("planning a frame from two eyes allocated %v times", allocations)
+	for _, headset := range []struct {
+		eyes   []graphics.Pose
+		fields []graphics.FieldOfView
+	}{{two, twoFields}, {four, fourFields}} {
+		plan := func() { _, _ = CoveringLens(rig, headset.eyes, headset.fields, 0.1, 100) }
+		if allocations := testing.AllocsPerRun(100, plan); allocations != 0 {
+			test.Errorf("planning a frame from %d eyes allocated %v times", len(headset.eyes), allocations)
+		}
 	}
 }
