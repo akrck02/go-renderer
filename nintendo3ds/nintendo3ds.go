@@ -132,7 +132,8 @@ func OpenScreen() (*Screen, error) {
 	return &Screen{target: target}, nil
 }
 
-// Close stops the graphics system.
+// Close stops the graphics system. Call it after the last EndFrame, outside a frame: it deletes
+// the screens' render targets, and citro3d stops the console on one deleted inside a frame.
 func (screen *Screen) Close() {
 	if screen.right != nil {
 		C.C3D_RenderTargetDelete(screen.right)

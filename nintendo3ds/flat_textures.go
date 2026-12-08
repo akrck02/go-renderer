@@ -134,7 +134,7 @@ func (renderer *FlatRenderer) releaseAfterTheGPU() {
 		C.freeTexture(renderer.pictures)
 	}
 	renderer.texture, renderer.pictures = nil, nil
-	renderer.lights.release()
+	renderer.lights.releaseTextures()
 	for index := range renderer.lists {
 		freeLinearMemory(renderer.lists[index].memory.data)
 		freeLinearMemory(renderer.lists[index].lightMemory.data)

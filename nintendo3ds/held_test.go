@@ -89,7 +89,6 @@ func TestAReleasedRenderersMemoryGoesAroundTheNextFramesBegin(test *testing.T) {
 // runs before the frame begins. A target deleted on any other path, such as the lights failing to
 // be made in the middle of a Paint, would stop the console.
 func TestTheLightsRenderTargetIsDeletedOnlyOutsideAFrame(test *testing.T) {
-	test.Skip("hunter: lightPass.release deletes the render target too, and prepare calls it when the discs' texture cannot be made, inside the Paint that first has lights (round 258)")
 	checkRenderTargetsDeletedOutsideAFrame(test, ".")
 }
 

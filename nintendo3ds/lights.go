@@ -167,26 +167,28 @@ func (pass *lightPass) prepare(painter *overlay.Painter) bool {
 		return false
 	}
 	pass.texture = C.newLightTexture(lightTextureWidth, lightTextureHeight)
-	if pass.texture != nil {
-		pass.target = C.newLightTarget(pass.texture)
-	}
 	tiled := tileForPICA(nil, lightDiscs(), discTextureSide)
 	pass.discs = C.newDiscTexture(discTextureSide, unsafe.Pointer(&tiled[0]))
-	if pass.target == nil || pass.discs == nil {
+	// the render target last, once nothing else can fail: prepare runs inside a Paint, and
+	// citro3d stops the console on a target deleted inside a frame
+	if pass.texture != nil && pass.discs != nil {
+		pass.target = C.newLightTarget(pass.texture)
+	}
+	if pass.target == nil {
 		painter.Report(LightsUnlit.Error())
-		pass.release()
+		pass.releaseTextures() // never drawn with, so they may go inside a frame
 		pass.failed = true
 		return false
 	}
 	return true
 }
 
-// release lets go of whatever of the pass's textures were made.
-func (pass *lightPass) release() {
-	C.freeLightTarget(pass.target)
+// releaseTextures lets go of whatever of the pass's textures were made. The render target, which
+// draws into one of them, goes first, through releaseTarget.
+func (pass *lightPass) releaseTextures() {
 	C.freeLightTexture(pass.texture)
 	C.freeLightTexture(pass.discs)
-	pass.target, pass.texture, pass.discs = nil, nil, nil
+	pass.texture, pass.discs = nil, nil
 }
 
 // releaseTarget deletes the pass's render target, which citro3d does only outside a frame.
