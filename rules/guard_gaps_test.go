@@ -40,8 +40,8 @@ func moduleSources(test *testing.T) []string {
 }
 
 // TestNoBackendOrPlatformImportsAnother reads only the backend's own package. A package inside a
-// backend that the backend does not import (android/java) may import another backend unseen:
-// android/java importing opengl passes every other guard.
+// backend that the backend does not import (platform/android/java) may import another backend
+// unseen: platform/android/java importing opengl passes every other guard.
 func TestNoPackageInsideABackendImportsAnotherBackend(test *testing.T) {
 	for name, found := range modulePackages(test) {
 		for _, backend := range backendsAndPlatforms {

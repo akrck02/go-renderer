@@ -235,7 +235,6 @@ func TestAGuideThatWritesAPackagesFormerNameIsTold(test *testing.T) {
 // `GOOS=js GOARCH=wasm go test ./browser ./backend/gles ./overlay`, which fails with "directory not
 // found" since S9. Each of these is told.
 func TestAGuideThatWritesAPlatformMovedInS9ByItsOldPathIsTold(test *testing.T) {
-	test.Skip("hunter q, round 269: S9 added no old path to formerPackages, so `go test ./browser` and `go-renderer/android` pass")
 	pages := []string{
 		"Import `github.com/akrck02/go-renderer/android` first.\n",
 		"Import `github.com/akrck02/go-renderer/android/java` first.\n",

@@ -27,6 +27,11 @@ var formerPackages = []string{
 	"vulkan",
 	"webgpu",
 	"nintendo3ds",
+	"android",
+	"android/java",
+	"android/callmain",
+	"browser",
+	"openxr",
 }
 
 // moduleFolders is what a page writes before the module's folders in a path of the module.
@@ -116,22 +121,5 @@ func TestAGuideMayStillNameAMovedPackageByItsName(test *testing.T) {
 		"and Go for 3DS keeps go-3ds/nintendo3ds/ and a go-metal/ folder of its own.\n"
 	if found := formerPathsOn(page); len(found) != 0 {
 		test.Errorf("a guide that names moved packages by their names or new paths is told: %v", found)
-	}
-}
-
-// S9 moved android (with android/java and android/callmain) and browser under platform/, and
-// openxr left for Go for Meta Quest. A guide that still imports one by its old path, or runs
-// `go test ./browser`, sends the reader to a package v0.5.0 no longer has.
-func TestAGuideThatImportsAMovedPlatformByItsOldPathIsTold(test *testing.T) {
-	for _, page := range []string{
-		"Import `github.com/akrck02/go-renderer/android` first.\n",
-		"Import `github.com/akrck02/go-renderer/openxr` first.\n",
-		"The packaging tool reads `android/java`.\n",
-		"Programs start through `github.com/akrck02/go-renderer/android/callmain`.\n",
-		"Run `GOOS=js GOARCH=wasm go test ./browser` first.\n",
-	} {
-		if len(formerPathsOn(page)) == 0 {
-			test.Errorf("a guide that writes %q, a path moved in v0.5.0, passes", page)
-		}
 	}
 }

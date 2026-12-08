@@ -206,7 +206,7 @@ func TestNoBackendOrPlatformImportsAnother(test *testing.T) {
 }
 
 // isInternal tells whether a package sits in an internal folder, the module's own or a package's
-// (android/internal/keyreading): plain Go that serves the packages above it.
+// (platform/android/internal/keyreading): plain Go that serves the packages above it.
 func isInternal(name string) bool {
 	return strings.HasPrefix(name, "internal/") || strings.Contains(name, "/internal/")
 }
