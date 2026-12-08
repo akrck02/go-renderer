@@ -2,10 +2,12 @@ package loaders
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/binary"
 	"errors"
 	"image"
 	"image/color"
+	"image/jpeg"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -329,5 +331,27 @@ func TestAPictureInABufferViewMustDeclareItsOwnFormat(test *testing.T) {
 		if valid := image["mimeType"] == "image/png"; valid != (err == nil) || (!valid && !errors.Is(err, InvalidGLTF)) {
 			test.Errorf("a PNG %s gave %v; want it read only when declared image/png, else %s", name, err, InvalidGLTF.Name())
 		}
+	}
+}
+
+// A data URI says what its bytes are in its own media type (data:image/png;base64,...), which is
+// the picture's declared format when the image gives no mimeType: a JPEG in a data URI that says
+// it is a PNG is declared another format than its own, as a PNG declared image/jpeg by its
+// mimeType is, and is refused the same way. A mimeType, when given, is the one glTF says to
+// prefer, and is checked as it is.
+func TestAPictureInADataURIOfAnotherMediaTypeIsInvalid(test *testing.T) {
+	test.Skip("hunter: a data URI's media type is never read, so a JPEG in data:image/png with no mimeType is read (round 250)")
+	var picture bytes.Buffer
+	if err := jpeg.Encode(&picture, image.NewGray(image.Rect(0, 0, 2, 2)), nil); err != nil {
+		test.Fatal(err)
+	}
+	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
+	uvs := littleEndianFloats(0, 0, 1, 0, 0, 1)
+	uri := "data:image/png;base64," + base64.StdEncoding.EncodeToString(picture.Bytes())
+	document := texturedTriangle(uvs, positions, map[string]any{"uri": uri})
+	binaryData := slices.Concat(positions, uvs)
+	document["buffers"] = []any{map[string]any{"byteLength": len(binaryData)}}
+	if _, err := LoadScene(writeGLB(test, document, binaryData)); !errors.Is(err, InvalidGLTF) {
+		test.Errorf("a JPEG in a data:image/png URI gave %v, want %s", err, InvalidGLTF.Name())
 	}
 }

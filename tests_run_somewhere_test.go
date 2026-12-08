@@ -285,3 +285,32 @@ func TestEveryTestFileThatLooksForTinyGoIsTiedToTheJobThatHasIt(test *testing.T)
 		test.Fatal(err)
 	}
 }
+
+// tinyGoCommand is a workflow line that runs TinyGo itself, which fails the step where TinyGo is
+// missing: tinygo version, tinygo build.
+var tinyGoCommand = regexp.MustCompile(`(?m)^\s*(- )?(run: )?tinygo `)
+
+// The 3DS job builds every 3DS program, so a program that does not build fails it: TinyGo must be
+// there for that, and its tests skip where it is not, as in every other job. The job's own build
+// step once ran tinygo, and failed without it; its tests alone pass with every one skipped, a
+// TinyGo download that put nothing on the PATH included. A step that runs tinygo keeps the job
+// honest.
+func TestTheThreeDSJobFailsWithoutTinyGo(test *testing.T) {
+	test.Skip("hunter: since 280d1bd no step of the 3DS job runs tinygo, so without it on the PATH every UnderTinyGo test skips and the job passes having built nothing (round 250)")
+	workflow, err := os.ReadFile(testWorkflow)
+	if err != nil {
+		test.Fatal(err)
+	}
+	text := string(workflow)
+	start := strings.Index(text, "\n  nintendo3ds:\n")
+	if start < 0 {
+		test.Fatal("the workflow has no nintendo3ds job")
+	}
+	job := text[start+1:]
+	if next := regexp.MustCompile(`\n  [\w-]+:\n`).FindStringIndex(job[1:]); next != nil {
+		job = job[:next[0]+1]
+	}
+	if !tinyGoCommand.MatchString(job) {
+		test.Error("no step of the nintendo3ds job runs tinygo: without it the job passes with its TinyGo tests skipped")
+	}
+}

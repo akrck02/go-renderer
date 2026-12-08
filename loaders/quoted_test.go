@@ -37,3 +37,19 @@ func TestANameWithAByteThatIsNoCharacterKeepsWhatFollowsItUpToTheCut(test *testi
 		test.Errorf("the error %q quotes nothing of the file's name", err.Error())
 	}
 }
+
+// The cut steps back to a character's start "at most three bytes", as no character is longer than
+// four: a name of bytes that start no character (continuation bytes, which Linux allows in a
+// file's name) is still quoted up to the cut, not cut back to the folder before it.
+func TestANameOfBytesThatStartNoCharacterIsStillQuotedUpToTheCut(test *testing.T) {
+	test.Skip("hunter: shortened steps back over every continuation byte, not at most three, so a name made of them is cut away whole (round 250)")
+	continuation := "\x80"
+	name := strings.Repeat(continuation, 240) + ".gltf" // within the 255 bytes a name may take
+	_, err := LoadScene(filepath.Join(test.TempDir(), name))
+	if !errors.Is(err, fs.ErrNotExist) {
+		test.Fatalf("%v; want an error over a file that does not exist", err)
+	}
+	if !strings.Contains(err.Error(), strings.Repeat(continuation, 50)) {
+		test.Errorf("the error %q quotes nothing of the file's name", err.Error())
+	}
+}
