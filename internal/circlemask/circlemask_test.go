@@ -2,6 +2,7 @@ package circlemask
 
 import (
 	"image"
+	"math"
 	"testing"
 )
 
@@ -20,6 +21,20 @@ func TestADiscCoversItsCentreAndLeavesItsCornersEmpty(test *testing.T) {
 	}
 	if corner := coverage(mask, 0, 0); corner != 0 {
 		test.Errorf("the corner is covered %d, want 0", corner)
+	}
+}
+
+// A disc's anti-aliased edge lies on its radius, so it covers the area of its circle, πr²: a
+// pill's fill must meet a ring of the same radius, its border, with no gap between them.
+func TestADiscCoversTheAreaOfItsCircle(test *testing.T) {
+	const radius, tolerance = 16, 0.01 // a disc half a pixel small covers 6% less
+	covered := 0.0
+	for _, alpha := range Disc(radius).Pix {
+		covered += float64(alpha) / 255
+	}
+	want := math.Pi * radius * radius
+	if math.Abs(covered-want) > tolerance*want {
+		test.Errorf("a disc of radius %d covers %.1f pixels, want πr² = %.1f", radius, covered, want)
 	}
 }
 
@@ -67,6 +82,23 @@ func TestAShadowIsSolidInsideAndFadesToNothingOutside(test *testing.T) {
 	for x := 1; x <= middle; x++ {
 		if coverage(mask, x, middle) < coverage(mask, x-1, middle) {
 			test.Fatalf("the shadow grows weaker toward its centre at x = %d", x)
+		}
+	}
+}
+
+// A shadow fades smoothly, as a soft light does: its coverage follows 1 - (3t² - 2t³), where t
+// goes from 0 at radius-blur to 1 at radius+blur, flat at both ends rather than a straight line.
+func TestAShadowFadesAlongASmoothCurve(test *testing.T) {
+	const radius, blur = 20, 8
+	mask := Shadow(radius, blur)
+	middle := mask.Bounds().Dx() / 2
+	inner, outer := float64(radius-blur), float64(radius+blur)
+	for x := range mask.Bounds().Dx() {
+		distance := math.Hypot(float64(x)+0.5-float64(middle), 0.5)
+		along := math.Max(0, math.Min(1, (distance-inner)/(outer-inner)))
+		want := 255 * (1 - along*along*(3-2*along))
+		if got := float64(coverage(mask, x, middle)); math.Abs(got-want) > 1 {
+			test.Fatalf("at %.2f pixels from the centre the shadow covers %v, want %.1f", distance, got, want)
 		}
 	}
 }
