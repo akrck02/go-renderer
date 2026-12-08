@@ -31,7 +31,7 @@ func (scene *Scene) GroundHeight(x, z float32) (float32, bool) {
 }
 
 // GroundHeights returns the lowest and highest walkable surface anywhere, before vertical
-// scaling, as the ground is now: a search along a ray for the ground (camera.Ray.PointOnGround)
+// scaling, as the ground is now: a search along a ray for the ground (viewpoint.Ray.PointOnGround)
 // covers only those heights, and a program that edits its ground moves them. It is false when
 // the scene has no walkable surface.
 func (scene *Scene) GroundHeights() (lowest, highest float32, found bool) {

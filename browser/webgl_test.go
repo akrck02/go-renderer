@@ -8,7 +8,6 @@ import (
 	"syscall/js"
 	"testing"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/gles"
 	"github.com/akrck02/go-renderer/graphics"
@@ -16,6 +15,7 @@ import (
 	"github.com/akrck02/go-renderer/opengl/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // A browser gives a lost context back only to a page that asked for it, by cancelling the
@@ -151,7 +151,7 @@ func TestFramesDrawnWhileTheContextIsLostDoNotPanic(test *testing.T) {
 		test.Fatal(err)
 	}
 	world := sample.Island()
-	lens := camera.Lens{Position: graphics.Vector{0, 600, 900, 1}, Target: graphics.Vector{0, 0, 0, 1}, Up: graphics.Vector{0, 1, 0, 0}, Far: 20000}
+	lens := viewpoint.Lens{Position: graphics.Vector{0, 600, 900, 1}, Target: graphics.Vector{0, 0, 0, 1}, Up: graphics.Vector{0, 1, 0, 0}, Far: 20000}
 	renderer.Draw(world, lens, 640, 480)
 	context.Set("lost", true)
 	list := &draw2d.List{}
@@ -269,7 +269,7 @@ func islandOverWebGL(test testing.TB, arrays bool) (draw func(), calls func() in
 		test.Fatal(err)
 	}
 	world := sample.Island()
-	lens := camera.Lens{Position: graphics.Vector{0, 600, 900, 1}, Target: graphics.Vector{0, 0, 0, 1}, Up: graphics.Vector{0, 1, 0, 0}, Far: 20000}
+	lens := viewpoint.Lens{Position: graphics.Vector{0, 600, 900, 1}, Target: graphics.Vector{0, 0, 0, 1}, Up: graphics.Vector{0, 1, 0, 0}, Far: 20000}
 	draw = func() { renderer.Draw(world, lens, 1280, 800) }
 	draw() // the first frame uploads
 	return draw, func() int { return context.Get("calls").Int() }

@@ -5,10 +5,10 @@
 package window
 
 import (
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/immediate"
 	"github.com/akrck02/go-renderer/input"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // Kind says whether a window is shown.
@@ -89,7 +89,7 @@ type Application struct {
 	// Renderer draws immediate-mode shapes; the backend fills it.
 	Renderer immediate.Renderer
 	// Camera is where the immediate-mode shapes are seen from.
-	Camera camera.Lens
+	Camera viewpoint.Lens
 	// Stop, when set by Update or Draw, ends the application after the current frame.
 	Stop bool
 	// ModelMatrix, ViewMatrix and ProjectionMatrix are the immediate-mode matrices: the backend

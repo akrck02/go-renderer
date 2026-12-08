@@ -1,6 +1,12 @@
 package main
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
 
 // framePlanners plan or draw a frame for any device from a scene and a camera's Lens, and read
 // no input of their own.
@@ -19,6 +25,29 @@ func TestWhatPlansAFrameFromALensDependsOnNoInput(test *testing.T) {
 		}
 		if all[name].dependencies["input"] {
 			test.Errorf("%s depends on input, which it never imports: a Lens brings it", name)
+		}
+	}
+}
+
+// namesMovedToViewpoint are the names camera keeps only as aliases of viewpoint's, for programs
+// written before the Lens moved (camera/viewpoint_names.go).
+var namesMovedToViewpoint = regexp.MustCompile(`\bcamera\.(Lens|Rig|Ray|RayThrough|CoveringLens|Aspect|DefaultFieldOfViewRadians|DefaultNear|DefaultFar)\b`)
+
+// The module's own code and comments name a Lens where it lives, in viewpoint. A field typed with
+// camera's alias makes its package import camera, and through it input, for nothing; a comment
+// that names the alias sends a reader to a file of deprecated names instead of the code. Only the
+// aliases' own file says the old names, and the root main.go, which is the author's.
+func TestEveryUseOfALensNameSaysViewpoint(test *testing.T) {
+	for _, path := range moduleGoFiles(test) {
+		if path == filepath.Join("camera", "viewpoint_names.go") || path == "main.go" {
+			continue
+		}
+		content, err := os.ReadFile(path)
+		if err != nil {
+			test.Fatal(err)
+		}
+		for _, found := range namesMovedToViewpoint.FindAllString(string(content), -1) {
+			test.Errorf("%s says %s: say viewpoint.%s", path, found, strings.TrimPrefix(found, "camera."))
 		}
 	}
 }

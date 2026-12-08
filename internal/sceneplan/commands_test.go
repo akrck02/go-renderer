@@ -200,7 +200,7 @@ func TestWaterAddsAnOpaqueFloorAndATransparentSeaSurface(test *testing.T) {
 }
 
 // A Lens with no Up is seen as one with +y up, as its zero field of view and clipping planes take
-// their defaults and as camera.RayThrough already reads it: the view matrix of a zero up is a
+// their defaults and as viewpoint.RayThrough already reads it: the view matrix of a zero up is a
 // cross product of nothing, every vertex lands on the screen's middle, and the frame is empty
 // while a pick through the same Lens finds the ground.
 func TestALensWithNoUpIsSeenWithYUp(test *testing.T) {

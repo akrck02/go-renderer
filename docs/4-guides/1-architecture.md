@@ -77,13 +77,13 @@ and the tags that change the overlay's fonts and icons), and writes the diagram 
 <!-- floors: written by docs/4-guides/floors.py -->
 
 ```
-8  cmd/visor
-7  . · viewer
-6  cmd/web-emoji · cmd/web-island · metal · opengl · openxr
-5  android · browser · cmd/lamps3ds · cmd/lights3ds · cmd/triangle3ds · windowloop
-4  frameloop · gles · nintendo3ds · software · vulkan · webgpu
-3  internal/handles · internal/sceneplan · loaders · opengl/overlay · scene/sample · window
-2  android/internal/keyreading · camera · scene · svg
+7  cmd/visor
+6  . · cmd/web-emoji · cmd/web-island · openxr · viewer
+5  android · browser · cmd/lamps3ds · cmd/lights3ds · cmd/triangle3ds · metal · opengl
+4  gles · nintendo3ds · windowloop
+3  frameloop · internal/handles · internal/sceneplan · loaders · opengl/overlay · scene/sample ·
+   software · vulkan · webgpu
+2  android/internal/keyreading · camera · scene · svg · window
 1  android/internal/orientation · android/internal/pointerreading · draw2d · immediate ·
    internal/colourfont · internal/deadkeys · internal/fontfiles · viewpoint
 0  android/callmain · android/internal/crashreport · android/internal/emojipicture ·

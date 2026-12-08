@@ -349,7 +349,7 @@ type SceneRenderer struct {
 |---|---|
 | `func NewSceneRenderer(functions Functions, fonts overlay.Fonts) (*SceneRenderer, error)` | NewSceneRenderer compiles the shaders and prepares the overlay's atlas; the overlay's text is drawn in fonts (overlay.Fonts{} for the default ones). |
 | `func (renderer *SceneRenderer) Draw(world *scene.Scene, camera viewpoint.Lens, width, height int)` | Draw draws a frame of the scene seen by the camera, in the target framebuffer of width × height pixels. |
-| `func (renderer *SceneRenderer) DrawViews(world *scene.Scene, covering viewpoint.Lens, aspect float32, views []View)` | DrawViews plans the frame once, from covering (see camera.CoveringLens) and its aspect (width over height), and draws it in every view with the view's own matrices and eye. |
+| `func (renderer *SceneRenderer) DrawViews(world *scene.Scene, covering viewpoint.Lens, aspect float32, views []View)` | DrawViews plans the frame once, from covering (see viewpoint.CoveringLens) and its aspect (width over height), and draws it in every view with the view's own matrices and eye. |
 | `func (renderer *SceneRenderer) Release()` | Release deletes everything the renderer made in its context: its programs, its meshes' buffers, its textures, the overlay's atlases and buffers. |
 
 ### Shader
@@ -410,7 +410,7 @@ type View struct {
 	Target Framebuffer
 	// X, Y, Width and Height are its viewport in the target, in pixels from the bottom-left.
 	X, Y, Width, Height int
-	// View and Projection are the eye's matrices (see camera.Rig and
+	// View and Projection are the eye's matrices (see viewpoint.Rig and
 	// graphics.PerspectiveFromFieldOfView).
 	View, Projection graphics.Matrix
 	// Eye is the eye in the world: lighting, fog and the water's reflection are worked out from it.

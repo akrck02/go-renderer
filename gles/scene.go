@@ -93,7 +93,7 @@ type View struct {
 	Target Framebuffer
 	// X, Y, Width and Height are its viewport in the target, in pixels from the bottom-left.
 	X, Y, Width, Height int
-	// View and Projection are the eye's matrices (see camera.Rig and
+	// View and Projection are the eye's matrices (see viewpoint.Rig and
 	// graphics.PerspectiveFromFieldOfView).
 	View, Projection graphics.Matrix
 	// Eye is the eye in the world: lighting, fog and the water's reflection are worked out from it.
@@ -104,7 +104,7 @@ type View struct {
 // from the size, so any height will do.
 const planHeight = 1000
 
-// DrawViews plans the frame once, from covering (see camera.CoveringLens) and its aspect (width
+// DrawViews plans the frame once, from covering (see viewpoint.CoveringLens) and its aspect (width
 // over height), and draws it in every view with the view's own matrices and eye. There is no
 // overlay (labels, header, notices, draw list): a headset has no screen to pin it to.
 func (renderer *SceneRenderer) DrawViews(world *scene.Scene, covering viewpoint.Lens, aspect float32, views []View) {
