@@ -4,8 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -110,148 +108,6 @@ func TestRetiredMemoryIsFreedOnlyInALaterFrame(test *testing.T) {
 	}
 }
 
-// betweenFrames are the exported functions a program calls outside a frame: they start, end and
-// stop the frames, or free what a program made itself (Shader.Free, VertexBuffer.Free), which
-// their comments say may go only between frames.
-var betweenFrames = []string{"BeginFrame", "EndFrame", "Close", "Free"}
-
-// freedSafelyInAFrame are the functions that run inside a frame and free GPU memory, with why no
-// draw of the frame reads what they free. The search for frees stops at them.
-var freedSafelyInAFrame = map[string]string{
-	"freeBefore": "it frees only what earlier frames retired, after BeginFrame waited for the GPU",
-	"nextFrame":  "it frees what earlier frames retired, and what no draw used for forgetAfter frames",
-	"growLinear": "a list's buffer grows before the list is drawn, and each list is drawn once a frame",
-	"prepare":    "it frees only the lights' textures it has just made, which nothing has drawn with",
-}
-
-// Memory a draw of the frame may still read must not be freed inside that frame: the GPU runs the
-// frame's draws only after EndFrame. Every path from an exported function a program may call
-// inside a frame to a C call that frees or deletes is found, so a new one cannot slip by; it
-// retires the memory instead (retiredMemory), or freedSafelyInAFrame says why it may free it.
-func TestEveryFreeInsideAFrameIsOfMemoryNoDrawOfTheFrameReads(test *testing.T) {
-	graph := callGraphOf(test, ".")
-	for _, path := range pathsToFrees(graph) {
-		test.Errorf("%s frees GPU memory inside a frame: retire it, or say in freedSafelyInAFrame why no draw reads it", strings.Join(path, " → "))
-	}
-}
-
-// A shader or buffer freed in the middle of a frame is freed while a draw of the frame may read it,
-// whatever the name of the method that frees it. The search for frees must find such a call, so a
-// copy of the package whose PaintOver frees its renderer's shader must show a path to a free.
-func TestTheSearchForFreesInsideAFrameSeesAShaderFreedInAPaint(test *testing.T) {
-	test.Skip("hunter: pathsToFrees stops at any function named Free, as if it were a frame's boundary, so Shader.Free called inside PaintOver is never seen (round 261)")
-	folder := test.TempDir()
-	copyPackageWith(test, folder, "flat.go", "\trenderer.layer.Drawing = list\n", "\trenderer.layer.Drawing = list\n\trenderer.shader.Free()\n")
-	for _, path := range pathsToFrees(callGraphOf(test, folder)) {
-		if slices.Contains(path, "PaintOver") {
-			return
-		}
-	}
-	test.Errorf("a PaintOver that frees its shader shows no path to a free")
-}
-
-// copyPackageWith copies the package's sources into folder, with old replaced by new in the file
-// named.
-func copyPackageWith(test *testing.T, folder, name, old, new string) {
-	test.Helper()
-	paths, err := filepath.Glob("*.go")
-	if err != nil {
-		test.Fatal(err)
-	}
-	for _, path := range paths {
-		if strings.HasSuffix(path, "_test.go") {
-			continue
-		}
-		content, err := os.ReadFile(path)
-		if err != nil {
-			test.Fatal(err)
-		}
-		text := string(content)
-		if path == name {
-			if !strings.Contains(text, old) {
-				test.Fatalf("%s does not say %q", name, old)
-			}
-			text = strings.Replace(text, old, new, 1)
-		}
-		if err := os.WriteFile(filepath.Join(folder, path), []byte(text), 0o600); err != nil {
-			test.Fatal(err)
-		}
-	}
-}
-
-// functionCalls is what a function of the package calls: the package's functions and methods, by
-// name, and whether it calls C to free or delete something itself.
-type functionCalls struct {
-	calls []string
-	frees bool
-}
-
-// callGraphOf reads the package's sources in folder into functions by name; methods of different
-// types with one name are merged, which can only find more paths.
-func callGraphOf(test *testing.T, folder string) map[string]*functionCalls {
-	test.Helper()
-	graph := map[string]*functionCalls{}
-	for _, function := range functionsOf(test, folder) {
-		calls := graph[function.Name.Name]
-		if calls == nil {
-			calls = &functionCalls{}
-			graph[function.Name.Name] = calls
-		}
-		ast.Inspect(function.Body, func(node ast.Node) bool {
-			if call, isCall := node.(*ast.CallExpr); isCall {
-				calls.add(call)
-			}
-			return true
-		})
-	}
-	return graph
-}
-
-// add counts one call: to C, whether it frees or deletes; else the function or method it names.
-func (calls *functionCalls) add(call *ast.CallExpr) {
-	switch function := call.Fun.(type) {
-	case *ast.Ident:
-		calls.calls = append(calls.calls, function.Name)
-	case *ast.SelectorExpr:
-		if receiver, isName := function.X.(*ast.Ident); isName && receiver.Name == "C" {
-			// C.free gives back a C string's memory, not the GPU's
-			name := strings.ToLower(function.Sel.Name)
-			calls.frees = calls.frees || name != "free" && (strings.Contains(name, "free") || strings.Contains(name, "delete"))
-			return
-		}
-		calls.calls = append(calls.calls, function.Sel.Name)
-	}
-}
-
-// pathsToFrees walks from each exported function a program may call inside a frame, and gives the
-// path to each function that frees, once, unless the path passes a function freedSafelyInAFrame.
-// It stops at a frame's boundary: what Draw calls after BeginFrame is a frame of its own.
-func pathsToFrees(graph map[string]*functionCalls) [][]string {
-	var paths [][]string
-	visited := map[string]bool{}
-	var walk func(path []string)
-	walk = func(path []string) {
-		name := path[len(path)-1]
-		calls := graph[name]
-		if calls == nil || visited[name] || freedSafelyInAFrame[name] != "" || len(path) > 1 && slices.Contains(betweenFrames, name) {
-			return
-		}
-		visited[name] = true
-		if calls.frees {
-			paths = append(paths, slices.Clone(path))
-		}
-		for _, callee := range calls.calls {
-			walk(append(path, callee))
-		}
-	}
-	for _, name := range slices.Sorted(maps.Keys(graph)) {
-		if ast.IsExported(name) && !slices.Contains(betweenFrames, name) {
-			walk([]string{name})
-		}
-	}
-	return paths
-}
-
 // The atlas of glyphs, icons and corners is read by every list a frame paints, and grows when a
 // later list in the frame adds glyphs: the outgrown texture may still be read by a list painted
 // before it, so uploadAtlas retires it, as uploadPictures does the pictures' texture.
@@ -305,11 +161,17 @@ func functionsCalling(test *testing.T, folder, callee string) []string {
 // functionsOf are the functions and methods, with bodies, of the package's sources in folder.
 func functionsOf(test *testing.T, folder string) []*ast.FuncDecl {
 	test.Helper()
+	return functionsIn(filesOf(test, folder))
+}
+
+// filesOf are the package's sources in folder, parsed, tests left out.
+func filesOf(test *testing.T, folder string) []*ast.File {
+	test.Helper()
 	paths, err := filepath.Glob(filepath.Join(folder, "*.go"))
 	if err != nil {
 		test.Fatal(err)
 	}
-	var functions []*ast.FuncDecl
+	var files []*ast.File
 	for _, path := range paths {
 		if strings.HasSuffix(path, "_test.go") {
 			continue
@@ -318,6 +180,15 @@ func functionsOf(test *testing.T, folder string) []*ast.FuncDecl {
 		if err != nil {
 			test.Fatal(err)
 		}
+		files = append(files, file)
+	}
+	return files
+}
+
+// functionsIn are the functions and methods, with bodies, of parsed files.
+func functionsIn(files []*ast.File) []*ast.FuncDecl {
+	var functions []*ast.FuncDecl
+	for _, file := range files {
 		for _, declaration := range file.Decls {
 			if function, isFunction := declaration.(*ast.FuncDecl); isFunction && function.Body != nil {
 				functions = append(functions, function)

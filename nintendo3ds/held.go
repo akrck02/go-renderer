@@ -60,8 +60,8 @@ func placeFor(variants []bakedVariant, underLamps bool) int {
 	return oldest
 }
 
-// releaseOnce guards a renderer's Release: the first lets go of what the renderer made, and a
-// second does nothing, as its memory may belong to something else since.
+// releaseOnce guards a renderer's Release, and a Shader's or a VertexBuffer's Free: the first lets
+// go of what was made, and a second does nothing, as its memory may belong to something else since.
 type releaseOnce struct {
 	released bool
 }

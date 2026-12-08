@@ -72,6 +72,7 @@ type Shader struct {
 	program *C.shaderProgram_s
 	parsed  *C.DVLB_s
 	copy    unsafe.Pointer
+	freed   releaseOnce
 }
 
 // LoadShader reads a .shbin binary. The bytes are copied, so the slice can be dropped.
@@ -101,9 +102,11 @@ func (shader *Shader) Uniform(name string) int {
 
 // Free releases the shader. Call it between frames, once a BeginFrame after the last frame that
 // drew with it has waited for the GPU, or when the program ends: the GPU runs a frame's draws only
-// after EndFrame.
+// after EndFrame. A second Free does nothing, as the memory may belong to something else since.
 func (shader *Shader) Free() {
-	C.freeShader(shader.program, shader.parsed, shader.copy)
+	if shader.freed.first() {
+		C.freeShader(shader.program, shader.parsed, shader.copy)
+	}
 }
 
 // SetMatrix sets a 4×4 matrix uniform of the vertex shader in use.
@@ -122,6 +125,7 @@ type VertexBuffer struct {
 	sizes    []uint8 // floats of each attribute, in input register order
 	stride   int     // bytes per vertex
 	vertices int
+	freed    releaseOnce
 }
 
 // NewVertexBuffer copies interleaved float attributes to linear memory. sizes gives how many
@@ -145,7 +149,10 @@ func (buffer *VertexBuffer) DrawTriangles() {
 }
 
 // Free releases the buffer's linear memory. Call it between frames, once a BeginFrame after the
-// last frame that drew it has waited for the GPU, or when the program ends, as Shader.Free.
+// last frame that drew it has waited for the GPU, or when the program ends, as Shader.Free. A
+// second Free does nothing.
 func (buffer *VertexBuffer) Free() {
-	C.linearFree(buffer.data)
+	if buffer.freed.first() {
+		C.linearFree(buffer.data)
+	}
 }
