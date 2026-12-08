@@ -30,7 +30,7 @@ PACKAGES = [
     ("immediate", "22-immediate.md", "", ""),
     ("scene/sample", "9-scene-sample.md", "", ""),
     ("opengl", "16-opengl.md", "", ""),
-    ("opengl/overlay", "15-opengl-overlay.md", "", ""),
+    ("overlay", "15-overlay.md", "", ""),
     ("metal", "14-metal.md", "darwin", "arm64"),  # macOS: elsewhere it is a stub that says so
     ("gles", "13-gles.md", "", ""),
     ("browser", "11-browser.md", "js", "wasm"),
@@ -43,7 +43,7 @@ PACKAGES = [
     ("webgpu", "21-webgpu.md", "", ""),
     ("nintendo3ds", "24-nintendo3ds.md", "linux", "arm"),
     ("openxr", "25-openxr.md", "android", "arm64"),
-    ("opengl/overlay/lucide", "26-opengl-overlay-lucide.md", "", ""),
+    ("overlay/lucide", "26-overlay-lucide.md", "", ""),
     ("android/java", "27-android-java.md", "android", "arm64"),
     ("android/callmain", "28-android-callmain.md", "android", "arm64"),
 ]

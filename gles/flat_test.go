@@ -8,7 +8,7 @@ import (
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/shading"
-	"github.com/akrck02/go-renderer/opengl/overlay"
+	"github.com/akrck02/go-renderer/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/viewpoint"
 )

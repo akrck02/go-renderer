@@ -5,7 +5,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/akrck02/go-renderer/opengl/overlay"
+	"github.com/akrck02/go-renderer/overlay"
 	"github.com/go-gl/gl/v4.1-core/gl"
 	"github.com/go-gl/glfw/v3.4/glfw"
 )

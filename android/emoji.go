@@ -13,7 +13,7 @@ import (
 	"unsafe"
 
 	"github.com/akrck02/go-renderer/android/internal/emojipicture"
-	"github.com/akrck02/go-renderer/opengl/overlay"
+	"github.com/akrck02/go-renderer/overlay"
 )
 
 // useSystemEmoji lets the overlay ask Android for the emoji no font file it reads has, when the

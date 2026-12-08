@@ -55,7 +55,7 @@ Emoji joined by U+200D (a family, a skin tone) still show as their parts, as eve
 
 Most of Go Renderer is plain Go and builds for WebAssembly as it is: the scene (`scene`), the
 frame planning (`internal/sceneplan`), cameras (`camera`), glTF loading (`gltf`), input (`input`), the
-2D draw lists (`draw2d`) and the overlay painter with its atlas and fonts (`opengl/overlay`, which
+2D draw lists (`draw2d`) and the overlay painter with its atlas and fonts (`overlay`, which
 rasterises on the processor and embeds its fonts with `go:embed`). Only three packages are tied to
 the desktop, through GLFW and cgo: `opengl`, `windowloop` and `viewer`.
 
@@ -208,7 +208,7 @@ servers usually do on the fly. The fonts and icons are inside it, so the page lo
 - `go test ./gles ./frameloop` on any computer: the renderers against the fake (shaders are
   GLSL ES 1.00 with nothing newer, one draw call for an interface, the atlas and meshes uploaded only when they
   change).
-- `GOOS=js GOARCH=wasm go test ./browser ./gles ./opengl/overlay` runs the tests under Node.js
+- `GOOS=js GOARCH=wasm go test ./browser ./gles ./overlay` runs the tests under Node.js
   (key, wheel and button mapping, and the overlay, which reads emoji from font files there, as
   Node has no canvas); it needs `$(go env GOROOT)/lib/wasm` in the `PATH`.
 - In a browser: the island, turning and zooming, and the idle check above, were looked at in

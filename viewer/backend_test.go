@@ -11,11 +11,8 @@ import (
 )
 
 // drawingBackends are the module's packages that draw a scene: the viewer's own two and those it
-// may add. opengl/overlay lays out the overlay for every backend and is no backend's own.
+// may add.
 var drawingBackends = []string{"opengl", "metal", "gles", "software", "vulkan", "webgpu"}
-
-// sharedWithEveryBackend are packages inside a backend's folder that the session may import.
-var sharedWithEveryBackend = []string{"opengl/overlay"}
 
 // wiringFiles are the only files allowed to import each backend: its wiring, which makes its
 // renderer a sceneDrawer and runs its window. A backend with none may not be imported at all.
@@ -51,11 +48,10 @@ func TestOnlyABackendsWiringFileImportsIt(test *testing.T) {
 	}
 }
 
-// backendOf is the backend an import path is, or is inside, and false for any other package or
-// one every backend shares.
+// backendOf is the backend an import path is, or is inside, and false for any other package.
 func backendOf(path string) (string, bool) {
 	inside, isOurs := strings.CutPrefix(path, "github.com/akrck02/go-renderer/")
-	if !isOurs || slices.Contains(sharedWithEveryBackend, inside) {
+	if !isOurs {
 		return "", false
 	}
 	for _, backend := range drawingBackends {

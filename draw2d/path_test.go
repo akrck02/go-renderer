@@ -139,7 +139,7 @@ func TestAStrokeOfZeroWidthAddsNoCommand(test *testing.T) {
 	}
 }
 
-// largestUsefulPicture is the longest side the overlay keeps of a picture (opengl/overlay's
+// largestUsefulPicture is the longest side the overlay keeps of a picture (overlay's
 // maximumPictureSide): a larger one is scaled down, and a thin line in it with it.
 const largestUsefulPicture = 2048
 

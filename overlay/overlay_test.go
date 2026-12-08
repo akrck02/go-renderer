@@ -233,12 +233,14 @@ func TestEachPainterMethodSitsOnTheLowestPartItNeeds(test *testing.T) {
 const module = "github.com/akrck02/go-renderer"
 
 // importsOfEveryPackage gives each package of the module with the packages it imports directly.
+// It lists them with -e: on a 32-bit build OpenGL's bindings are left out, and the module's
+// packages that import them are listed all the same.
 func importsOfEveryPackage(test *testing.T) map[string][]string {
 	test.Helper()
 	if runtime.GOOS == "js" {
 		test.Skip("the browser starts no processes, so go list cannot run")
 	}
-	command := exec.Command("go", "list", "-f", "{{.ImportPath}} {{join .Imports \" \"}}", module+"/...")
+	command := exec.Command("go", "list", "-e", "-f", "{{.ImportPath}} {{join .Imports \" \"}}", module+"/...")
 	output, err := command.Output()
 	if err != nil {
 		test.Fatalf("go list: %v", err)
@@ -257,7 +259,6 @@ func importsOfEveryPackage(test *testing.T) map[string][]string {
 // the programs that pick a backend (the viewer, the root package and the commands) import
 // packages under opengl/.
 func TestNoOtherBackendImportsAPackageUnderOpenGL(test *testing.T) {
-	test.Skip("hunter: the overlay knows no OpenGL, but it lives at opengl/overlay, so gles, metal and nintendo3ds import a package from the desktop backend's folder: a generic part named for one platform (severity 2, pre-existing)")
 	openGL := module + "/opengl"
 	pickers := []string{module, module + "/viewer", module + "/cmd/"}
 	for path, imported := range importsOfEveryPackage(test) {

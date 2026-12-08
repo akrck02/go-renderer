@@ -32,7 +32,7 @@ func TestTheLayoutTableNamesEveryPackageOfTheFloors(test *testing.T) {
 // The layout table's third column says what building a folder needs. A package it says needs
 // WebAssembly or the NDK that builds for the desktop with no cgo at all (gles, which the desktop's
 // OpenGL and every test build anywhere), or one it says needs cgo that uses none, itself or
-// through what it imports (opengl/overlay, which lays out rectangles with no graphics context, and
+// through what it imports (overlay, which lays out rectangles with no graphics context, and
 // its icon font), sends a changer to install what the package does not use.
 func TestWhatTheLayoutTableSaysAPackageNeedsItUses(test *testing.T) {
 	for name, needs := range layoutNeeds(test) {

@@ -3,7 +3,7 @@ package overlay
 import (
 	"runtime"
 
-	"github.com/akrck02/go-renderer/internal/fontfiles"
+	"github.com/akrck02/go-renderer/overlay/internal/fontfiles"
 )
 
 // SystemFonts are the fonts the system draws its own interface with, so a program reads like the

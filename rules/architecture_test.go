@@ -125,18 +125,13 @@ func TestNoBackendOrPlatformImportsAnother(test *testing.T) {
 	for _, name := range backendsAndPlatforms {
 		for _, other := range backendsAndPlatforms {
 			for dependency := range all[name].dependencies {
-				if other != name && isInside(dependency, other) && !sharedForNow[dependency] {
+				if other != name && isInside(dependency, other) {
 					test.Errorf("%s imports %s, directly or not: backends and platforms share through the packages below them", name, dependency)
 				}
 			}
 		}
 	}
 }
-
-// sharedForNow are packages inside a backend that the others may import until they have a home of
-// their own: opengl/overlay lays out the overlay with no OpenGL, for gles, metal, the 3DS and
-// Android alike. Where it goes is the author's call.
-var sharedForNow = map[string]bool{"opengl/overlay": true, "opengl/overlay/lucide": true}
 
 // isInternal tells whether a package sits in an internal folder, the module's own or a package's
 // (android/internal/keyreading): plain Go that serves the packages above it.

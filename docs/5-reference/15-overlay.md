@@ -1,7 +1,7 @@
-# opengl/overlay
+# overlay
 
 ```go
-import "github.com/akrck02/go-renderer/opengl/overlay"
+import "github.com/akrck02/go-renderer/overlay"
 ```
 
 Package overlay lays out what is drawn over a scene (scene.Overlay: labels that

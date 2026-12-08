@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/akrck02/go-renderer/draw2d"
-	"github.com/akrck02/go-renderer/internal/colourfont"
-	"github.com/akrck02/go-renderer/internal/fontfiles"
+	"github.com/akrck02/go-renderer/overlay/internal/colourfont"
+	"github.com/akrck02/go-renderer/overlay/internal/fontfiles"
 	scaling "golang.org/x/image/draw"
 )
 

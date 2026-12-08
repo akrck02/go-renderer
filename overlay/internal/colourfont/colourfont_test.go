@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akrck02/go-renderer/internal/colourfont/colourfonttest"
+	"github.com/akrck02/go-renderer/overlay/internal/colourfont/colourfonttest"
 )
 
 const wave = '🌊'

@@ -10,7 +10,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/akrck02/go-renderer/internal/colourfont/colourfonttest"
+	"github.com/akrck02/go-renderer/overlay/internal/colourfont/colourfonttest"
 )
 
 // emptiedLater writes a colour emoji font in a folder of its own and gives the emoji fonts of

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/failure"
-	"github.com/akrck02/go-renderer/opengl/overlay"
+	"github.com/akrck02/go-renderer/overlay"
 )
 
 // A shader the driver cannot compile, or a program it cannot link, is reported with its own code

@@ -9,8 +9,8 @@ import (
 	"strconv"
 
 	"github.com/akrck02/go-renderer/failure"
-	"github.com/akrck02/go-renderer/internal/fontfiles"
-	"github.com/akrck02/go-renderer/opengl/overlay/lucide"
+	"github.com/akrck02/go-renderer/overlay/internal/fontfiles"
+	"github.com/akrck02/go-renderer/overlay/lucide"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/fixed"

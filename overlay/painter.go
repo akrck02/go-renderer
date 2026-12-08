@@ -3,7 +3,7 @@ package overlay
 import (
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
-	"github.com/akrck02/go-renderer/opengl/overlay/lucide"
+	"github.com/akrck02/go-renderer/overlay/lucide"
 	"github.com/akrck02/go-renderer/scene"
 )
 

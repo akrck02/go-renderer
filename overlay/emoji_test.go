@@ -6,7 +6,7 @@ import (
 	"unicode"
 
 	"github.com/akrck02/go-renderer/draw2d"
-	"github.com/akrck02/go-renderer/internal/colourfont/colourfonttest"
+	"github.com/akrck02/go-renderer/overlay/internal/colourfont/colourfonttest"
 	"github.com/akrck02/go-renderer/scene"
 )
 

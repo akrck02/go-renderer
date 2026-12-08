@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
-	"github.com/akrck02/go-renderer/opengl/overlay"
+	"github.com/akrck02/go-renderer/overlay"
 )
 
 func TestADiscIsFullInsideAndDarkAtItsEdge(test *testing.T) {

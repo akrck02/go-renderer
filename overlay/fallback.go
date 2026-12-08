@@ -7,11 +7,11 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/akrck02/go-renderer/internal/fontfiles"
+	"github.com/akrck02/go-renderer/overlay/internal/fontfiles"
 )
 
 // A character the program's fonts lack is drawn with one of the system's fonts (see
-// internal/fontfiles, which finds and reads them).
+// overlay/internal/fontfiles, which finds and reads them).
 
 // DefaultFontFolders are where the system's fonts are looked for by default, for characters the
 // program's fonts lack: Android's own, or the usual folders of the desktop's system.

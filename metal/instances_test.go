@@ -5,7 +5,7 @@ import (
 	"unsafe"
 
 	"github.com/akrck02/go-renderer/internal/shading"
-	"github.com/akrck02/go-renderer/opengl/overlay"
+	"github.com/akrck02/go-renderer/overlay"
 )
 
 func TestAnInstanceIsFiftyTwoBytes(test *testing.T) {

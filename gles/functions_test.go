@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/internal/collectortest"
-	"github.com/akrck02/go-renderer/opengl/overlay"
+	"github.com/akrck02/go-renderer/overlay"
 )
 
 // recorder is a fake graphics context: it hands out handles and remembers the calls the tests

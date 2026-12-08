@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
-	"github.com/akrck02/go-renderer/opengl/overlay/lucide"
+	"github.com/akrck02/go-renderer/overlay/lucide"
 	"github.com/akrck02/go-renderer/scene"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/gofont/gomono"

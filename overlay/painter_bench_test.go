@@ -4,7 +4,7 @@ package overlay
 // no OpenGL context: the vertices are filled by AppendQuadVertices, as the OpenGL backends do,
 // without the upload.
 //
-//	go test ./opengl/overlay -run xxx -bench . -benchmem
+//	go test ./overlay -run xxx -bench . -benchmem
 
 import (
 	"fmt"
@@ -200,7 +200,7 @@ func applicationList(hiddenRows int) *draw2d.List {
 // emits: draw2d culls rectangles and icons that are wholly clipped away, but never text, so the
 // painter lays out every glyph and clipQuads throws the quads away. Run with:
 //
-//	go test ./opengl/overlay -run xxx -bench Application -benchmem
+//	go test ./overlay -run xxx -bench Application -benchmem
 func BenchmarkPaintingAnApplicationFrame(benchmark *testing.B) {
 	for _, hiddenRows := range []int{0, 1000} {
 		benchmark.Run(fmt.Sprintf("hiddenRows=%d", hiddenRows), func(benchmark *testing.B) {

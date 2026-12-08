@@ -2,7 +2,7 @@ package nintendo3ds
 
 import (
 	"github.com/akrck02/go-renderer/failure"
-	"github.com/akrck02/go-renderer/opengl/overlay"
+	"github.com/akrck02/go-renderer/overlay"
 )
 
 // Codes of the errors the 3DS screens and renderers return.

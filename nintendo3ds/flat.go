@@ -101,7 +101,7 @@ import (
 	"unsafe"
 
 	"github.com/akrck02/go-renderer/draw2d"
-	"github.com/akrck02/go-renderer/opengl/overlay"
+	"github.com/akrck02/go-renderer/overlay"
 	"github.com/akrck02/go-renderer/scene"
 )
 
@@ -109,7 +109,7 @@ import (
 var quadShaderBinary []byte
 
 // FlatRenderer paints a 2D draw list (an interface: go-ui's, or a program's own) on the bottom
-// screen, as gles.FlatRenderer does: opengl/overlay lays it out as rectangles of one atlas of
+// screen, as gles.FlatRenderer does: overlay lays it out as rectangles of one atlas of
 // glyphs, icons and rounded corners, drawn in runs, and its 2D lights light them (lights.go).
 type FlatRenderer struct {
 	screen     *SecondScreen

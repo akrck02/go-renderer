@@ -10,7 +10,7 @@ import (
 	"github.com/go-gl/glfw/v3.4/glfw"
 
 	"github.com/akrck02/go-renderer/frameloop"
-	"github.com/akrck02/go-renderer/opengl/overlay"
+	"github.com/akrck02/go-renderer/overlay"
 	"github.com/akrck02/go-renderer/window"
 	"github.com/akrck02/go-renderer/windowloop"
 )

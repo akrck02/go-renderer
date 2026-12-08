@@ -29,14 +29,14 @@ scene, and it shows the result.
 | `internal/shading` | What the backends' shaders agree on (a sharp picture's offset, ambient light, the backdrop blur's weights); each backend keeps its own shader sources (OpenGL's 3D scene in `opengl/*_shaders.go`; the overlay's, for OpenGL and OpenGL ES alike, in `gles/shaders.go`) |
 | `internal/sceneplan` | Decides what a frame of a scene draws, for any backend: the draw commands in order, culling and levels of detail, instance batches, where the shadow and seabed maps look |
 | `internal/handles` | What a backend made on the GPU for a scene's thing (a mesh's buffers, a sky image's texture), kept in its `GPU` field once for each renderer that draws it: two windows each have their own graphics context, and each draws with its own names. gles and opengl use it; Metal keeps one handle per thing, and the 3DS its own records |
-| `internal/colourfont`, `internal/colourfont/colourfonttest` | Reads colour emoji fonts whose emoji are PNG pictures (CBDT and CBLC tables), which `x/image` does not: the overlay draws its emoji with it. `colourfonttest` makes small such fonts for tests |
+| `overlay/internal/colourfont`, `overlay/internal/colourfont/colourfonttest` | Reads colour emoji fonts whose emoji are PNG pictures (CBDT and CBLC tables), which `x/image` does not: the overlay draws its emoji with it. `colourfonttest` makes small such fonts for tests |
 | `internal/deadkeys` | What a keyboard's dead keys type: the accent goes on the next character, as Unicode composes them (´ then e is é, through `internal/grapheme`). Plain Go, so Android's keys and any other platform's are tested on any computer |
 | `internal/fitting` | Fits what a program hands a device to what it can take, when a backend uploads: a picture larger than the largest texture is shrunk, a mesh with more vertices than its indices can number is split |
 | `internal/grapheme` | What Unicode says of a character's place in a grapheme cluster, the stretch a reader sees as one character (an accent and its letter, a flag, a skin tone and its emoji), for whoever cuts a text to fit; and Unicode's compositions of a letter and an accent (e and ´ are é), from a table generated from Unicode's data, which the overlay draws whole and dead keys type |
 | `internal/etc1` | Encodes 4 × 4 blocks of pixels in ETC1, Khronos' compressed texture format. The 3DS keeps its ETC1 textures with it, laying the blocks out as its GPU reads them |
-| `internal/circlemask` | Draws anti-aliased circles as grey masks (a filled disc, a ring, a soft shadow), which the overlay keeps in its atlas and stretches into pills, borders and shadows |
+| `overlay/internal/circlemask` | Draws anti-aliased circles as grey masks (a filled disc, a ring, a soft shadow), which the overlay keeps in its atlas and stretches into pills, borders and shadows |
 | `internal/collectortest` | Helps tests wait for the garbage collector: until what they expect is freed, up to a deadline long enough for a loaded machine, after the cleanups earlier tests left have run |
-| `internal/fontfiles` | Finds and reads the system's font files: the interface fonts `overlay.SystemFonts` hands out (named by the desktop through fontconfig, or found by name), the fallback fonts for the characters a program's fonts lack, mapped rather than copied, and read through a guard so a file another program writes over costs a glyph, not the program |
+| `overlay/internal/fontfiles` | Finds and reads the system's font files: the interface fonts `overlay.SystemFonts` hands out (named by the desktop through fontconfig, or found by name), the fallback fonts for the characters a program's fonts lack, mapped rather than copied, and read through a guard so a file another program writes over costs a glyph, not the program |
 | `scene/sample` | A made-up island that uses every feature the renderers draw, for tests and comparisons |
 | `gles` | Renderers written once for OpenGL ES (WebGL2 in browsers, Android): a flat `FlatRenderer` and a simple `SceneRenderer`, over a small interface each platform implements ([in a browser](5-web.md)). The desktop's OpenGL implements it too, and draws its overlay and `opengl.FlatRenderer` through it |
 | `browser` | Built only for WebAssembly: a canvas as the window, its events as input, WebGL2, and the loop over `requestAnimationFrame` |
@@ -51,8 +51,8 @@ scene, and it shows the result.
 | `windowloop` | The window loop both OpenGL and Metal use: GLFW events and input, drawing on demand, the fixed-step clock, redrawing while resizing, the pointer's shape and lock |
 | `scene` | The retained, backend-independent scene, with its overlay (labels, header, notices). A program tells the renderers what it changed through change marks (`Mesh.Version`, `Instances.Dirty` and `Changed`, taken with `TakeChanges`), which every renderer reads (`scene/changes.go` says who sets and who takes each) |
 | `gltf` | glTF 2.0 loading, including the renderer's extras |
-| `opengl/overlay` | Lays out the overlay as rectangles of one atlas of glyphs, icons and rounded corners (no graphics context needed) |
-| `opengl/overlay/lucide` | The Lucide icon font and its table from icon names ("anchor", "clock"…) to characters, embedded so the overlay draws icons by name |
+| `overlay` | Lays out the overlay as rectangles of one atlas of glyphs, icons and rounded corners (no graphics context needed) |
+| `overlay/lucide` | The Lucide icon font and its table from icon names ("anchor", "clock"…) to characters, embedded so the overlay draws icons by name |
 | `svg` | Reads SVG pictures, the format icon sets are drawn in, and draws them at any size: paths and shapes, groups, transforms, fills and strokes in plain colours; what icons do not use is left out without failing |
 | `draw2d` | A list of flat shapes (rounded rectangles, shadows, text, icons, pictures, clips, layers) to paint over the view, filled by a program or an interface library |
 | `input` | A backend-independent snapshot of what a person does: held keys and buttons, presses and releases, double clicks, typed characters, touches and pinches, game pads and what their buttons are printed with, the system's back, and what an interface claimed. Backends write it through `Feed`; what a program asks of its window (clipboard, pointer shape and lock, whole screen) is `Requests` |
@@ -81,15 +81,16 @@ and the tags that change the overlay's fonts and icons), and writes the diagram 
 6  . · cmd/web-emoji · cmd/web-island · openxr · viewer
 5  android · browser · cmd/lamps3ds · cmd/lights3ds · cmd/triangle3ds · metal · opengl
 4  gles · nintendo3ds · windowloop
-3  frameloop · gltf · internal/handles · internal/sceneplan · opengl/overlay · scene/sample ·
-   software · vulkan · webgpu
+3  frameloop · gltf · internal/handles · internal/sceneplan · overlay · scene/sample · software ·
+   vulkan · webgpu
 2  android/internal/keyreading · camera · scene · svg · window
 1  android/internal/orientation · android/internal/pointerreading · draw2d · immediate ·
-   internal/colourfont · internal/deadkeys · internal/fontfiles · viewpoint
+   internal/deadkeys · overlay/internal/colourfont · overlay/internal/fontfiles · viewpoint
 0  android/callmain · android/internal/crashreport · android/internal/emojipicture ·
    android/internal/framepacing · android/internal/videoframe · android/java · failure · graphics ·
-   input · internal/circlemask · internal/collectortest · internal/colourfont/colourfonttest ·
-   internal/etc1 · internal/fitting · internal/grapheme · internal/shading · opengl/overlay/lucide
+   input · internal/collectortest · internal/etc1 · internal/fitting · internal/grapheme ·
+   internal/shading · overlay/internal/circlemask · overlay/internal/colourfont/colourfonttest ·
+   overlay/lucide
 ```
 
 <!-- end of floors -->
@@ -100,8 +101,8 @@ It also checks the rules that matter most:
 
 - No backend or platform imports another, nor a package inside another. `opengl`, `metal`,
   `software`, `vulkan`, `webgpu`, `android`, `browser` and `nintendo3ds` share what they have in
-  common through the packages below them (`gles`, `internal/sceneplan`), never through each other.
-  `opengl/overlay` is let through for now: it holds no OpenGL, and waits for a home of its own.
+  common through the packages below them (`gles`, `internal/sceneplan`, `overlay`), never through
+  each other.
 - The scene and what a program fills it with (`graphics`, `scene`, `gltf`, `svg`, `draw2d`,
   `input`, `camera`, `viewpoint`, `failure`) import no backend, platform or window: they work in a
   test, on any device.

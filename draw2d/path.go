@@ -36,7 +36,7 @@ const curveSteps = 24
 const strokeDensity = 2
 
 // maximumStrokePictureSide is the longest side, in pixels, a stroke's picture may have: the
-// longest the overlay keeps of a picture (opengl/overlay's maximumPictureSide). A path zoomed so
+// longest the overlay keeps of a picture (overlay's maximumPictureSide). A path zoomed so
 // far that it would need more is drawn at a lower density instead, so its line turns soft rather
 // than the picture growing with the square of the zoom.
 const maximumStrokePictureSide = 2048

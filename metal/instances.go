@@ -4,7 +4,7 @@ import (
 	"math"
 
 	"github.com/akrck02/go-renderer/internal/shading"
-	"github.com/akrck02/go-renderer/opengl/overlay"
+	"github.com/akrck02/go-renderer/overlay"
 )
 
 // instance is one quad as the Metal shader reads it: 52 bytes, against the 240 of the OpenGL

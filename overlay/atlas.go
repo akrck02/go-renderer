@@ -4,7 +4,7 @@ import (
 	"image"
 	"math"
 
-	"github.com/akrck02/go-renderer/internal/circlemask"
+	"github.com/akrck02/go-renderer/overlay/internal/circlemask"
 )
 
 // Atlas is one grey image holding the shapes the overlay draws: the glyphs of the text, the

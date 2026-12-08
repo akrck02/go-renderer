@@ -2,7 +2,7 @@ package metal
 
 import (
 	"github.com/akrck02/go-renderer/internal/shading"
-	"github.com/akrck02/go-renderer/opengl/overlay"
+	"github.com/akrck02/go-renderer/overlay"
 )
 
 // The flat renderer's 2D lights (see overlay.Lighting), laid out for the Objective-C side

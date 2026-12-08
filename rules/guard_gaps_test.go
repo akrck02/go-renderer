@@ -50,7 +50,7 @@ func TestNoPackageInsideABackendImportsAnotherBackend(test *testing.T) {
 			}
 			for dependency := range found.dependencies {
 				for _, other := range backendsAndPlatforms {
-					if other != backend && isInside(dependency, other) && !sharedForNow[dependency] {
+					if other != backend && isInside(dependency, other) {
 						test.Errorf("%s, inside %s, imports %s", name, backend, dependency)
 					}
 				}

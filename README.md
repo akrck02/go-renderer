@@ -64,4 +64,4 @@ an AI assistant and is pending thorough review. [Which parts, and since when](do
 ## Licence
 
 MIT, see [LICENSE](LICENSE). The overlay embeds the Go fonts (BSD, through `golang.org/x/image`)
-and the [Lucide](https://lucide.dev) icon font (ISC, licence in `opengl/overlay/lucide/LICENSE`).
+and the [Lucide](https://lucide.dev) icon font (ISC, licence in `overlay/lucide/LICENSE`).

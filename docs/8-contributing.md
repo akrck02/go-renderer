@@ -14,17 +14,17 @@ Each folder is one idea, and dependencies point one way: the scene knows nothing
 | `internal/shading` | What every backend's shaders agree on; the sources live in each backend | plain Go |
 | `internal/sceneplan` | What a frame draws, decided once for every backend; internal, as only the module's backends use it | plain Go |
 | `internal/grapheme` | What Unicode says of where a text may be cut (accents, conjuncts, Hangul, flags), and its compositions of a letter and an accent, for the overlay and dead keys | plain Go |
-| `internal/circlemask` | The overlay's circles drawn as masks: a disc, a ring, a soft shadow | plain Go |
+| `overlay/internal/circlemask` | The overlay's circles drawn as masks: a disc, a ring, a soft shadow | plain Go |
 | `internal/collectortest` | Waiting in tests for the collector to free what they let go of, up to a generous deadline | plain Go |
 | `internal/deadkeys` | What a keyboard's dead keys type: the accent kept for the next letter, and Unicode's compositions (´ then e is é), for Android's keys | plain Go |
 | `internal/etc1` | Pixels encoded in ETC1, Khronos' compressed texture format, a 4 × 4 block at a time, for the 3DS's textures | plain Go |
 | `android/internal/keyreading`, `android/internal/pointerreading`, `android/internal/framepacing` | Android's key and pointer events read as input (a key by what the layout writes on it, Back, shortcuts, dead keys' accents, touches, pinches and the mouse), and when its loop paints and how long it waits; the `android` package reads the events in cgo and hands each over | plain Go |
 | `android/internal/crashreport`, `android/internal/emojipicture`, `android/internal/orientation`, `android/internal/videoframe` | What the `android` package gets from the system, read in plain Go: the last crash's report, an emoji picture from Java, the rotation sensor's reading as the screen's orientation, a film's decoded frame as RGBA | plain Go |
 | `internal/handles`, `internal/fitting` | What each renderer made on the GPU for a scene's thing (a mesh's buffers, a sky image's texture), kept once for each renderer that draws it; and fitting an upload to a device, a picture shrunk to its largest texture and a mesh split where its indices run out | plain Go |
-| `internal/fontfiles`, `internal/colourfont`, `internal/colourfont/colourfonttest` | Reading font files, colour (emoji) fonts, and the small colour font their tests draw with | plain Go |
+| `overlay/internal/fontfiles`, `overlay/internal/colourfont`, `overlay/internal/colourfont/colourfonttest` | Reading font files, colour (emoji) fonts, and the small colour font their tests draw with | plain Go |
 | `input`, `viewpoint`, `camera`, `draw2d`, `svg`, `frameloop` | Input (what programs read, and the `Feed` backends write), where a scene is seen from (the `Lens`), the camera controllers that move it, 2D draw lists, SVG pictures, the clock | plain Go |
 | `opengl`, `windowloop` | The desktop backend: GLFW and OpenGL 4.1 | cgo |
-| `opengl/overlay` (with its icon font in `opengl/overlay/lucide`) | The overlay every backend draws its 2D lists with: text, icons, pictures | plain Go |
+| `overlay` (with its icon font in `overlay/lucide`) | The overlay every backend draws its 2D lists with: text, icons, pictures | plain Go |
 | `metal` | The Metal backend on macOS (Objective-C) | cgo, macOS |
 | `gles` | The OpenGL ES renderers, shared by the web page, Android and headsets | plain Go |
 | `android/java` | The Java an Android program carries as source, for what Android only offers to Java | the Android SDK |
@@ -144,11 +144,11 @@ in the platform's guide.
 ```sh
 # a web page: vet what a page can import, then run its tests under Node (the CI does both)
 GOOS=js GOARCH=wasm go vet ./browser ./cmd/web-island ./gles ./frameloop ./input ./draw2d ./graphics \
-  ./camera ./gltf ./immediate ./window ./scene/... ./internal/... ./opengl/overlay/...
+  ./camera ./gltf ./immediate ./window ./scene/... ./internal/... ./overlay/...
 GOOS=js GOARCH=wasm go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" -count=2 ./browser ./gles \
-  ./input ./draw2d ./frameloop ./graphics ./camera ./scene/... ./internal/... ./opengl/overlay/... ./svg ./failure
+  ./input ./draw2d ./frameloop ./graphics ./camera ./scene/... ./internal/... ./overlay/... ./svg ./failure
 # 32-bit: the 3DS and old phones have a 32-bit int (the CI runs this too)
-GOARCH=386 go test ./gles ./internal/... ./opengl/overlay ./gltf ./input ./scene/... ./failure
+GOARCH=386 go test ./gles ./internal/... ./overlay/... ./gltf ./input ./scene/... ./failure
 # Android and headsets: vet with the NDK's compiler for 64-bit ARM (API level 29 here; the CI does too)
 CC=<ndk>/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang \
   GOOS=android GOARCH=arm64 CGO_ENABLED=1 go vet ./android/... ./openxr/...
@@ -176,7 +176,7 @@ direction. In the author's words:
   September 2026:**
   - the retained scene (`scene`), the glTF loader, the OpenGL scene renderer (sky, shadows, water,
     instancing, levels of detail, the overlay of labels and notices with its font and icon atlas
-    in `opengl/overlay`, and the 2D draw lists of `draw2d` it paints), `camera`, `input`,
+    in `overlay`, and the 2D draw lists of `draw2d` it paints), `camera`, `input`,
     `viewer`, `cmd/visor` and the documentation in `docs/`; it also extended `graphics`,
     `loaders` (now `gltf`) and the first `models` package;
   - since October 2026: the shared window loop (`windowloop`), the frame planning both scene

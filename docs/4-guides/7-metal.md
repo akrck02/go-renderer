@@ -31,7 +31,7 @@ Direct3D, but brings a large native library and young Go bindings.
 ## How it fits together
 
 <p align="center">
-  <img alt="An interface (a draw2d.List, what Go UI draws) goes through the painter (opengl/overlay: quads of one atlas, plain Go), then to metal.FlatRenderer on macOS or opengl.FlatRenderer elsewhere; one window loop (windowloop) serves both: GLFW events, drawing on demand, resizing" src="../images/metal-stack.svg" width="880">
+  <img alt="An interface (a draw2d.List, what Go UI draws) goes through the painter (overlay: quads of one atlas, plain Go), then to metal.FlatRenderer on macOS or opengl.FlatRenderer elsewhere; one window loop (windowloop) serves both: GLFW events, drawing on demand, resizing" src="../images/metal-stack.svg" width="880">
 </p>
 
 | Layer | What it does |
@@ -43,8 +43,8 @@ Direct3D, but brings a large native library and young Go bindings.
 | `windowloop` | Shared by both backends: GLFW events, drawing on demand, the resize follower |
 | GLFW | Creates the window; with Metal it creates no OpenGL context (`NoAPI`) |
 
-The painter lives in `opengl/overlay` but imports nothing from OpenGL, so the Metal renderer uses
-it as it is.
+The painter lives in `overlay`, apart from every backend, and imports nothing from OpenGL, so
+the Metal renderer uses it as it is.
 
 ## The flat renderer
 

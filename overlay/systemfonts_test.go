@@ -8,7 +8,7 @@ import (
 	"golang.org/x/image/font/gofont/gobold"
 	"golang.org/x/image/font/gofont/goregular"
 
-	"github.com/akrck02/go-renderer/internal/fontfiles"
+	"github.com/akrck02/go-renderer/overlay/internal/fontfiles"
 )
 
 // A system ships its interface font in a regular and a bold weight, with no medium: the medium,

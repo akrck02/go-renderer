@@ -83,7 +83,7 @@ does.
 The overlay is the last pass of the OpenGL scene renderer, after the scene, the sky and the water,
 in three steps.
 
-**1. Layout** (package `opengl/overlay`, plain Go, no graphics context). Every label's anchor is
+**1. Layout** (package `overlay`, plain Go, no graphics context). Every label's anchor is
 projected to the screen and the labels are sorted nearest first. Then the header, notices, labels
 and drawing are cut into rectangles of the atlas. Text is laid out as a draw list's is: the same
 kerning, emoji and fonts ([text and fonts](17-text-and-fonts.md)). A line is laid out only as far as

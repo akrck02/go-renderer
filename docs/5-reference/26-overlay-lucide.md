@@ -1,7 +1,7 @@
-# opengl/overlay/lucide
+# overlay/lucide
 
 ```go
-import "github.com/akrck02/go-renderer/opengl/overlay/lucide"
+import "github.com/akrck02/go-renderer/overlay/lucide"
 ```
 
 Package lucide embeds the Lucide icon font (https://lucide.dev, ISC licence,

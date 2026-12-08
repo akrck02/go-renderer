@@ -229,8 +229,8 @@ func TestEveryTestFileRunsInOneOfTheCIsTestRuns(test *testing.T) {
 // nowhere, and the guard says so.
 func TestATestTheCIsFiltersLeaveOutIsNotCountedAsRun(test *testing.T) {
 	files := map[string]string{
-		"opengl/overlay/cut_fonts_test.go": "//go:build smallfonts\n\npackage overlay\n\nimport \"testing\"\n\nfunc TestTheCutFontsLackNothing(test *testing.T) {}\n",
-		"gltf/fetched_test.go":             "//go:build js && wasm\n\npackage gltf\n\nimport \"testing\"\n\nfunc TestAFetchedFileIsRead(test *testing.T) {}\n",
+		"overlay/cut_fonts_test.go": "//go:build smallfonts\n\npackage overlay\n\nimport \"testing\"\n\nfunc TestTheCutFontsLackNothing(test *testing.T) {}\n",
+		"gltf/fetched_test.go":      "//go:build js && wasm\n\npackage gltf\n\nimport \"testing\"\n\nfunc TestAFetchedFileIsRead(test *testing.T) {}\n",
 	}
 	runs, root := workflowTestRuns(test), test.TempDir()
 	for name, source := range files {

@@ -71,13 +71,13 @@ var addedWhereAFrameRuns = []frameAllocation{
 	{name: "Apply", file: "nintendo3ds/controls.go", anchor: "\tchanged := reading.Held ^ controls.previous.Held\n",
 		allocation: "\tframeList := make([]float32, int(changed)%8+1)\n\tframeList[0] = controls.touchX\n\tcontrols.touchX = frameList[int(changed)%len(frameList)]\n",
 		told:       "in Apply (nintendo3ds/controls.go)"},
-	{name: "face", file: "opengl/overlay/fonts.go", anchor: "func (loaded *fonts) face(name faceName, size int) font.Face {\n\tkey := faceKey{name, size}\n",
+	{name: "face", file: "overlay/fonts.go", anchor: "func (loaded *fonts) face(name faceName, size int) font.Face {\n\tkey := faceKey{name, size}\n",
 		allocation: "\tframeSizes := make([]int, size%8+1)\n\tframeSizes[0] = size\n\tkey.size = frameSizes[size%len(frameSizes)]\n",
-		told:       "in face (opengl/overlay/fonts.go)"},
+		told:       "in face (overlay/fonts.go)"},
 	// before the lookup, so the character it looks up is the one made
-	{name: "faceFor", file: "opengl/overlay/fonts.go", anchor: "\tif _, found := face.GlyphAdvance(character); found || name == iconFace {\n",
+	{name: "faceFor", file: "overlay/fonts.go", anchor: "\tif _, found := face.GlyphAdvance(character); found || name == iconFace {\n",
 		allocation: "\tframeCharacters := make([]rune, int(character)%8+1)\n\tframeCharacters[0] = character\n\tcharacter = frameCharacters[int(character)%len(frameCharacters)]\n",
-		before:     true, told: "in faceFor (opengl/overlay/fonts.go)"},
+		before:     true, told: "in faceFor (overlay/fonts.go)"},
 }
 
 // told is what the TinyGo tests say of a copy of the module with every allocation of

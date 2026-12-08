@@ -4,7 +4,7 @@ import (
 	"math"
 
 	"github.com/akrck02/go-renderer/draw2d"
-	"github.com/akrck02/go-renderer/opengl/overlay"
+	"github.com/akrck02/go-renderer/overlay"
 )
 
 // newFlatPainter is the overlay painter of a FlatRenderer, its atlas and pictures image kept

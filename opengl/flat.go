@@ -2,7 +2,7 @@ package opengl
 
 import (
 	"github.com/akrck02/go-renderer/gles"
-	"github.com/akrck02/go-renderer/opengl/overlay"
+	"github.com/akrck02/go-renderer/overlay"
 )
 
 // FlatRenderer draws a 2D draw list on a plain background, with no scene, sky or camera: the

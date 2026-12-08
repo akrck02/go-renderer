@@ -17,7 +17,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/akrck02/go-renderer/opengl/overlay/lucide"
+	"github.com/akrck02/go-renderer/overlay/lucide"
 )
 
 // textFonts are the Go fonts the overlay draws text with, by their file names in golang.org/x/image.

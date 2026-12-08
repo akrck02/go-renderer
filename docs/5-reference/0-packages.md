@@ -47,8 +47,8 @@ Programs rarely use these directly: `viewer` and go-ui's `window` choose and dri
 | Package | What it is |
 |---|---|
 | [`opengl`](16-opengl.md) | The OpenGL 4.1 backend: the window, the scene renderer, the flat renderer |
-| [`opengl/overlay`](15-opengl-overlay.md) | Lays the overlay out as quads of one atlas: fonts, icons, the text measurer |
-| [`opengl/overlay/lucide`](26-opengl-overlay-lucide.md) | The Lucide icon font and the table from icon names to its characters |
+| [`overlay`](15-overlay.md) | Lays the overlay out as quads of one atlas: fonts, icons, the text measurer |
+| [`overlay/lucide`](26-overlay-lucide.md) | The Lucide icon font and the table from icon names to its characters |
 | [`metal`](14-metal.md) | Metal on macOS: flat and scene windows and renderers |
 | [`gles`](13-gles.md) | Renderers written once for OpenGL ES: WebGL2 in browsers, Android |
 | [`browser`](11-browser.md) | A canvas as the window, built with `GOOS=js GOARCH=wasm` |

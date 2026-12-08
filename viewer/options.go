@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/akrck02/go-renderer/failure"
-	"github.com/akrck02/go-renderer/opengl/overlay"
+	"github.com/akrck02/go-renderer/overlay"
 )
 
 // Options configure a viewing session, in three groups: where the view starts, how it is drawn,

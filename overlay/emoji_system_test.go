@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
-	"github.com/akrck02/go-renderer/internal/colourfont/colourfonttest"
+	"github.com/akrck02/go-renderer/overlay/internal/colourfont/colourfonttest"
 )
 
 // systemEmojiAdvance is how far the fake platform's emoji move the pen, in pixels at size 16.

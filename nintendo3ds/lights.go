@@ -143,7 +143,7 @@ import "C"
 import (
 	"unsafe"
 
-	"github.com/akrck02/go-renderer/opengl/overlay"
+	"github.com/akrck02/go-renderer/overlay"
 )
 
 // lightPass draws the 2D lights (see overlay.Lighting) on the PICA200: the lights are added into

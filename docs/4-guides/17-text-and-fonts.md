@@ -54,7 +54,7 @@ right-to-left text is not turned round.
 ## Emoji
 
 Emoji are drawn in their own colours. Each is a PNG in the system's colour emoji font (its `CBDT`
-table, found through `CBLC` and `cmap`), which `internal/colourfont` reads, as `x/image` does not.
+table, found through `CBLC` and `cmap`), which `overlay/internal/colourfont` reads, as `x/image` does not.
 An emoji becomes a picture in the picture atlas, scaled once to each size it is drawn at, and is
 drawn with the text, faded as the text is.
 
@@ -91,8 +91,8 @@ colour emoji keeps its own, a letter takes the fill's and is left to the text's 
 ## Icons
 
 The icons come from [Lucide](https://lucide.dev) (ISC licence), copied from the `lucide-static`
-npm package into `opengl/overlay/lucide`: the font `lucide.ttf`, its licence and a generated table
-from names to characters. `opengl/overlay/lucide/generate.go` explains how to update them.
+npm package into `overlay/lucide`: the font `lucide.ttf`, its licence and a generated table
+from names to characters. `overlay/lucide/generate.go` explains how to update them.
 
 An icon is a character of that font, so it is drawn as a letter is. Which icons draw is the icon
 font's to say. An icon the font lacks draws nothing and is reported once in the log: an unknown
@@ -114,7 +114,7 @@ compressed download, the icon font alone 416 KB. Two build tags trade that away.
 **`smallfonts`.** What a cut font keeps is drawn pixel for pixel as before, and a test checks that
 it is. What it leaves out goes to the system's fonts, as any missing character does; in a browser,
 which has none to read, it is a question mark. A brand's own fonts, given in `Fonts`, are kept
-whole. `opengl/overlay/smallfonts/cut.go` cuts the fonts again (with fontTools' `pyftsubset`)
+whole. `overlay/smallfonts/cut.go` cuts the fonts again (with fontTools' `pyftsubset`)
 after they or `SmallIcons` change. The sample island in a page goes from 2.75 MB compressed to
 2.10 MB.
 

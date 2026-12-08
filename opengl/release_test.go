@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/internal/handles"
-	"github.com/akrck02/go-renderer/opengl/overlay"
+	"github.com/akrck02/go-renderer/overlay"
 	"github.com/go-gl/gl/v4.1-core/gl"
 )
 
