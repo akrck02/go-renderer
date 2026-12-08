@@ -195,3 +195,23 @@ func TestAUseOfAShapeWithManyAttributesCostsNoMoreThanTheUse(test *testing.T) {
 		test.Errorf("a document of %d KB made %d MiB", len(source)>>10, allocated>>20)
 	}
 }
+
+// A document's area is its viewBox, or else its width and height, both: a width alone, or a
+// height alone, is no area, and the document takes SVG's 300 by 150, as a browser does.
+func TestADocumentWithoutAViewBoxNeedsBothItsWidthAndHeight(test *testing.T) {
+	for _, each := range []struct {
+		name string
+		all  attributes
+		want rectangle
+	}{
+		{"a viewBox", attributes{"viewBox": "1 2 30 40", "width": "8", "height": "9"}, rectangle{1, 2, 30, 40}},
+		{"a width and a height", attributes{"width": "64", "height": "32"}, rectangle{0, 0, 64, 32}},
+		{"a width alone", attributes{"width": "64"}, rectangle{0, 0, 300, 150}},
+		{"a height alone", attributes{"height": "32"}, rectangle{0, 0, 300, 150}},
+		{"neither", attributes{}, rectangle{0, 0, 300, 150}},
+	} {
+		if got := viewBoxOf(each.all); got != each.want {
+			test.Errorf("%s: the area is %v, want %v", each.name, got, each.want)
+		}
+	}
+}

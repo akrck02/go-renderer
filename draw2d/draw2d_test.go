@@ -51,3 +51,43 @@ func TestTwoRectanglesIntersectInTheAreaTheyShare(test *testing.T) {
 		test.Fatal("rectangles apart share nothing")
 	}
 }
+
+// A rectangle with no width, or no height, covers no area: a pane folded flat is empty, though
+// its other side is long.
+func TestARectangleWithNoWidthOrNoHeightIsEmpty(test *testing.T) {
+	for _, each := range []struct {
+		rectangle Rectangle
+		empty     bool
+	}{
+		{Rectangle{Width: 0, Height: 10}, true},
+		{Rectangle{Width: 10, Height: 0}, true},
+		{Rectangle{Width: -1, Height: 10}, true},
+		{Rectangle{Width: 10, Height: 10}, false},
+	} {
+		if each.rectangle.IsEmpty() != each.empty {
+			test.Errorf("%+v is empty %v, want %v", each.rectangle, each.rectangle.IsEmpty(), each.empty)
+		}
+	}
+}
+
+// A point is inside a rectangle when it is inside both across and down: left and top edges in,
+// right and bottom out, so two rectangles side by side never both hold a point.
+func TestAPointIsInsideARectangleOnlyWhenInsideBothWays(test *testing.T) {
+	area := Rectangle{X: 10, Y: 20, Width: 30, Height: 40}
+	for _, each := range []struct {
+		name   string
+		x, y   float32
+		inside bool
+	}{
+		{"its middle", 25, 40, true},
+		{"its top-left corner", 10, 20, true},
+		{"left of it, at its height", 5, 40, false},
+		{"above it, within its width", 25, 15, false},
+		{"its right edge", 40, 40, false},
+		{"its bottom edge", 25, 60, false},
+	} {
+		if area.Contains(each.x, each.y) != each.inside {
+			test.Errorf("%s (%v, %v): inside %v, want %v", each.name, each.x, each.y, !each.inside, each.inside)
+		}
+	}
+}

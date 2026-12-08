@@ -290,3 +290,15 @@ func TestAnEmptySceneHasNoGround(test *testing.T) {
 		test.Fatal("an empty scene has ground")
 	}
 }
+
+// A camera that keeps to the ground asks GroundHeight at every frame: while no node moved, the
+// question walks the scene to check the index still holds, and allocates nothing.
+func TestAskingForTheGroundAgainWhileNothingMovedAllocatesNothing(test *testing.T) {
+	world := New()
+	parent := &Node{Children: []*Node{{Mesh: bumpyGround(4)}, {Mesh: bumpyGround(4)}}}
+	world.Nodes = []*Node{{Mesh: bumpyGround(4)}, parent, {Mesh: bumpyGround(4)}}
+	world.GroundHeight(1, 1)
+	if allocations := testing.AllocsPerRun(10, func() { world.GroundHeight(1, 1) }); allocations != 0 {
+		test.Errorf("asking for the ground again allocated %v times", allocations)
+	}
+}

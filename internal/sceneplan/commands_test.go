@@ -323,3 +323,40 @@ func TestAnOpaqueSurfaceCastsAShadowAndASeeThroughOrUnlitOneDoesNot(test *testin
 		}
 	}
 }
+
+// A mesh whose versions differ in kind (a near tree solid, a far card see-through) is drawn with
+// the material of its finest version of each kind: the first opaque one and the first
+// transparent one, whatever versions come after, and none for a kind no version is.
+func TestAMeshsFirstLevelOfEachKindIsItsFinest(test *testing.T) {
+	solid, coarserSolid := &scene.Material{}, &scene.Material{}
+	card, coarserCard := &scene.Material{Transparent: true}, &scene.Material{Transparent: true}
+	mesh := cube(2)
+	mesh.Material = solid
+	mesh.Details = []scene.DetailLevel{{Mesh: &scene.Mesh{Material: card}}, {Mesh: &scene.Mesh{Material: coarserCard}},
+		{Mesh: &scene.Mesh{Material: coarserSolid}}}
+	if opaque, transparent := firstLevelOfEachKind(mesh); opaque != solid || transparent != card {
+		test.Errorf("the finest of each kind: got %p and %p, want %p and %p", opaque, transparent, solid, card)
+	}
+	mesh.Material, mesh.Details = card, []scene.DetailLevel{{Mesh: &scene.Mesh{Material: coarserCard}}}
+	if opaque, _ := firstLevelOfEachKind(mesh); opaque != nil {
+		test.Errorf("a mesh with no opaque version has the opaque material %p", opaque)
+	}
+}
+
+// The shaders divide by the wave length, so a scene without water, or with a sea of no size and
+// no wave length, waves by 1 rather than by nothing; a sea's own wave length is kept.
+func TestTheWaveLengthIsOneWithoutWaterAndTheSeasOwnWithIt(test *testing.T) {
+	for _, each := range []struct {
+		name  string
+		water *scene.Water
+		want  float32
+	}{
+		{"no water", nil, 1},
+		{"a sea of no size", &scene.Water{}, 1},
+		{"a sea with its wave length", &scene.Water{WaveLength: 8}, 8},
+	} {
+		if got := WaveLengthFor(each.water); got != each.want {
+			test.Errorf("%s: wave length %v, want %v", each.name, got, each.want)
+		}
+	}
+}

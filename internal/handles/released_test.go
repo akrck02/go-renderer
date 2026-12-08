@@ -29,3 +29,22 @@ func TestAThingLetGoOfReleasesItsHandleWhileItsOwnerLives(test *testing.T) {
 	}
 	_ = thing
 }
+
+// A renderer takes what was released once a frame, passing back the same slice: once it is large
+// enough, a frame's Take allocates nothing, whatever was released.
+func TestTakingWhatWasReleasedIntoTheSameSliceAllocatesNothing(test *testing.T) {
+	var released Released[int]
+	var into []int
+	frame := func() {
+		released.add(1)
+		released.add(2)
+		into = released.Take(into)
+	}
+	frame()
+	if allocations := testing.AllocsPerRun(10, frame); allocations != 0 {
+		test.Errorf("a frame's Take into the slice it passed back allocated %v times", allocations)
+	}
+	if len(into) != 2 {
+		test.Errorf("took %v, want the two released", into)
+	}
+}

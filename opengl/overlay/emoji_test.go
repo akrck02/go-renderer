@@ -257,3 +257,15 @@ func TestASelectorAsksForThePictureOverAnOutline(test *testing.T) {
 		test.Fatalf("followed by U+FE0F it is the picture: %v, the outline %v", picture, outline)
 	}
 }
+
+// Only the characters Unicode makes emoji by default come first as colour pictures, as a browser
+// draws them: ✅, ⭐, ❌ and a face do; ☺ and ✔, though they lie among the emoji, keep the font's
+// outline, as do letters.
+func TestOnlyEmojiByDefaultComeBeforeAFontsOutline(test *testing.T) {
+	for character, first := range map[rune]bool{'✅': true, '⭐': true, '❌': true, '😀': true,
+		'☺': false, '✔': false, 'A': false, 'é': false} {
+		if emojiFirst(character) != first {
+			test.Errorf("%q (U+%04X) comes first as an emoji: %v, want %v", character, character, !first, first)
+		}
+	}
+}
