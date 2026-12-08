@@ -85,6 +85,25 @@ The sampler's wrapping along u becomes `Wrap`, and a nearest magnification `Shar
 materials that name the same texture share one `scene.Texture`, and two textures that name the
 same image share one picture: it is decoded once.
 
+## What is refused
+
+A texture that cannot be shown as the file says is refused, with an error whose code says why,
+rather than drawn some other way. `draw2d.DecodeImage` refuses a picture it cannot decode
+(`draw2d.image-not-decoded`) and one that declares more than 16,384 × 16,384 pixels
+(`draw2d.picture-too-large`), before it decodes a single one. The glTF loader holds a model's
+textures to more:
+
+| What the file does | Code |
+|---|---|
+| A picture that is not a PNG or a JPEG (a GIF, say: glTF allows only those two), that cannot be decoded, or that declares more than 16,384 × 16,384 pixels (`draw2d.picture-too-large` under it) | `loaders.image-not-decoded` |
+| A picture whose `mimeType` (or data URI type) is another format than its own; one in a buffer view with no `mimeType` | `loaders.invalid-gltf` |
+| A texture, picture or sampler number that names none, or a texture laid by a `TEXCOORD_n` its primitive lacks | `loaders.invalid-gltf` |
+| Pictures whose pixels, as their headers declare them, take more memory than the file's size allows (64 bytes for each of its bytes, and at least 256 MiB, with everything else it declares) | `loaders.declares-too-much` |
+| A picture beside the file, in a scene read from bytes (`ReadScene`) | `loaders.named-file-refused` |
+
+The numbers and the `mimeType` rules are the same for every part of a glTF file: see
+[the glTF guide](4-gltf-extras.md).
+
 ## On each target
 
 | Target | What it does |

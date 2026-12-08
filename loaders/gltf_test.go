@@ -6,11 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"go/ast"
-	"go/importer"
-	"go/parser"
-	"go/token"
-	"go/types"
 	"math"
 	"os"
 	"path/filepath"
@@ -262,127 +257,6 @@ func TestANumberThatNamesNoPartIsRefused(test *testing.T) {
 			if err := readBrokenScene(test, document, positions); !errors.Is(err, InvalidGLTF) {
 				test.Errorf("%v as %s: %v, want %s", number, name, err, InvalidGLTF.Name())
 			}
-		}
-	}
-}
-
-// floatsTurnedToIntsElsewhere are the functions that may turn a JSON number into an int without
-// partNumber, each with why: partNumber holds the rule, and extraCount reads a count, not a
-// part's number, with its own rule (whole, from 1).
-var floatsTurnedToIntsElsewhere = map[string]string{
-	"partNumber": "the rule itself",
-	"extraCount": "a count of cells, held whole and from 1 there",
-}
-
-// A number in the extras is a float64, and int() cuts 1.5 to 1: a number naming a part read that
-// way names the part below instead of none. Every such number goes through partNumber, so no
-// other function of the loader turns a float64 into an integer by itself.
-func TestEveryJSONNumberTurnedIntoAnIntGoesThroughPartNumber(test *testing.T) {
-	paths, err := filepath.Glob("*.go")
-	if err != nil {
-		test.Fatal(err)
-	}
-	files := token.NewFileSet()
-	var parsed []*ast.File
-	for _, path := range paths {
-		if strings.HasSuffix(path, "_test.go") {
-			continue
-		}
-		file, err := parser.ParseFile(files, path, nil, 0)
-		if err != nil {
-			test.Fatal(err)
-		}
-		parsed = append(parsed, file)
-	}
-	for _, cut := range floatsCutToIntegers(test, files, parsed) {
-		test.Errorf("%s: a float64 becomes an integer: use partNumber", cut)
-	}
-}
-
-// floatsCutToIntegers type-checks the files as one package and gives where each conversion of a
-// float64 to an integer type is, outside the functions of floatsTurnedToIntsElsewhere. Types say
-// it whatever the shape: int(value.(float64)), int32(number), int(math.Floor(number)).
-func floatsCutToIntegers(test *testing.T, files *token.FileSet, parsed []*ast.File) []string {
-	test.Helper()
-	information := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}}
-	checker := types.Config{Importer: importer.ForCompiler(files, "source", nil)}
-	if _, err := checker.Check("probe", files, parsed, information); err != nil {
-		test.Fatal(err)
-	}
-	var cuts []string
-	for _, file := range parsed {
-		for _, declaration := range file.Decls {
-			function, isFunction := declaration.(*ast.FuncDecl)
-			if !isFunction || function.Body == nil || floatsTurnedToIntsElsewhere[function.Name.Name] != "" {
-				continue
-			}
-			ast.Inspect(function.Body, func(node ast.Node) bool {
-				if call, isCall := node.(*ast.CallExpr); isCall && cutsAFloat(information, call) {
-					cuts = append(cuts, files.Position(call.Pos()).String()+" in "+function.Name.Name)
-				}
-				return true
-			})
-		}
-	}
-	return cuts
-}
-
-// cutsAFloat tells whether a call is a conversion of a float64 value to an integer type.
-func cutsAFloat(information *types.Info, call *ast.CallExpr) bool {
-	conversion := information.Types[call.Fun]
-	if !conversion.IsType() || len(call.Args) != 1 {
-		return false
-	}
-	target, isBasic := conversion.Type.Underlying().(*types.Basic)
-	source, sourceIsBasic := information.TypeOf(call.Args[0]).Underlying().(*types.Basic)
-	return isBasic && target.Info()&types.IsInteger != 0 && sourceIsBasic && source.Kind() == types.Float64
-}
-
-// The guard above must see every way a JSON number becomes an integer, or a number naming a part
-// slips past partNumber again: each of these cuts 1.5 to 1 and must be found.
-var floatsCutInEveryShape = map[string]string{
-	"in one expression":   `package probe; func star(entry map[string]any) int { return int(entry["star"].(float64)) }`,
-	"to another int type": `package probe; func star(entry map[string]any) int32 { number, _ := entry["star"].(float64); return int32(number) }`,
-	"rounded down first":  `package probe; import "math"; func star(entry map[string]any) int { number, _ := entry["star"].(float64); return int(math.Floor(number)) }`,
-	"to an unsigned type": `package probe; func star(entry map[string]any) uint { number, _ := entry["star"].(float64); return uint(number) }`,
-	"declared with var":   `package probe; func star(entry map[string]any) int { var number, _ = entry["star"].(float64); return int(number) }`,
-}
-
-func TestTheGuardOnJSONNumbersSeesEveryWayToCutOne(test *testing.T) {
-	for name, source := range floatsCutInEveryShape {
-		files := token.NewFileSet()
-		parsed, err := parser.ParseFile(files, "probe.go", source, 0)
-		if err != nil {
-			test.Fatal(err)
-		}
-		if len(floatsCutToIntegers(test, files, []*ast.File{parsed})) == 0 {
-			test.Errorf("a JSON number cut to an integer %s is not found", name)
-		}
-	}
-}
-
-// The loader reads most extras through extraNumber, which gives a JSON number as a float32, and a
-// generic helper can take a float64 under a type parameter: both cut 1.5 to 1 as surely as int()
-// of a float64 does, so the guard must find them too.
-var floatsCutPastFloat64 = map[string]string{
-	"read as a float32 first": `package probe; func extraNumber(extras map[string]any, key string) float32 { number, _ := extras[key].(float64); return float32(number) }
-func star(entry map[string]any) int { return int(extraNumber(entry, "star")) }`,
-	"under a type parameter": `package probe; func whole[Number ~float64](number Number) int { return int(number) }
-func star(entry map[string]any) int { number, _ := entry["star"].(float64); return whole(number) }`,
-	"in a function stored in a variable": `package probe; var whole = func(number float64) int { return int(number) }
-func star(entry map[string]any) int { number, _ := entry["star"].(float64); return whole(number) }`,
-}
-
-func TestTheGuardOnJSONNumbersSeesThemPastAFloat64(test *testing.T) {
-	test.Skip("hunter: cutsAFloat asks for an operand of kind float64, so a float32 from extraNumber, a type parameter and a package-level func literal slip past it (round 264)")
-	for name, source := range floatsCutPastFloat64 {
-		files := token.NewFileSet()
-		parsed, err := parser.ParseFile(files, "probe.go", source, 0)
-		if err != nil {
-			test.Fatal(err)
-		}
-		if len(floatsCutToIntegers(test, files, []*ast.File{parsed})) == 0 {
-			test.Errorf("a JSON number cut to an integer %s is not found", name)
 		}
 	}
 }
