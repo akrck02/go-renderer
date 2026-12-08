@@ -108,13 +108,24 @@ func (renderer *FlatRenderer) uploadAtlas() bool {
 
 // Release lets go of everything the renderer made in the GPU's memory: its shader, the atlas's and
 // the pictures' textures, the 2D lights' textures and each list's corners, for a program that
-// makes another renderer and goes on (a menu, then a game). The renderer must not paint again;
-// releasing it again does nothing. The rectangles' indices, which every flat renderer shares, are
-// kept.
+// makes another renderer and goes on (a menu, then a game). It may be called anywhere, inside a
+// frame or between frames: the memory is let go of at the next BeginFrame, once the GPU has
+// finished the frames that read it (see releasing). The renderer must not paint again; releasing
+// it again does nothing. The rectangles' indices, which every flat renderer shares, are kept.
 func (renderer *FlatRenderer) Release() {
-	if !renderer.release.first() {
-		return
+	if renderer.release.first() {
+		released.add(renderer)
 	}
+}
+
+// releaseOutsideFrame deletes the 2D lights' render target, which citro3d deletes only outside a
+// frame, after waiting for the GPU.
+func (renderer *FlatRenderer) releaseOutsideFrame() {
+	renderer.lights.releaseTarget()
+}
+
+// releaseAfterTheGPU lets go of the rest, once the GPU has finished reading it.
+func (renderer *FlatRenderer) releaseAfterTheGPU() {
 	renderer.shader.Free()
 	if renderer.texture != nil {
 		C.freeTexture(renderer.texture)

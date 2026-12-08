@@ -276,17 +276,28 @@ func (renderer *SceneRenderer) bind(shader *Shader) {
 
 // Release lets go of everything the renderer made in the GPU's memory: its shaders, its meshes'
 // bakes and uploads and its textures, for a program that makes another renderer and goes on (a
-// menu, then a game). It also lets go of the planner and the frame it planned, so a released
-// renderer the program still holds keeps no mesh of its scene from the collector. The renderer
-// must not draw again; releasing it again does nothing.
+// menu, then a game). It may be called anywhere, inside a frame or between frames: the memory is
+// let go of at the next BeginFrame, once the GPU has finished the frames that read it (see
+// releasing). The planner and the frame it planned are let go of at once, so a released renderer
+// the program still holds keeps no mesh of its scene from the collector. The renderer must not
+// draw again; releasing it again does nothing.
 func (renderer *SceneRenderer) Release() {
 	if !renderer.release.first() {
 		return
 	}
+	renderer.planner, renderer.frame = nil, sceneplan.Frame{}
+	released.add(renderer)
+}
+
+// releaseOutsideFrame does nothing: a scene renderer holds no render target of its own.
+func (renderer *SceneRenderer) releaseOutsideFrame() {}
+
+// releaseAfterTheGPU lets go of the shaders, meshes and textures, once the GPU has finished
+// reading them.
+func (renderer *SceneRenderer) releaseAfterTheGPU() {
 	renderer.water.Free()
 	renderer.baked.Free()
 	renderer.textured.Free()
 	renderer.meshes.releaseAll()
 	renderer.textures.releaseAll()
-	renderer.planner, renderer.frame = nil, sceneplan.Frame{}
 }

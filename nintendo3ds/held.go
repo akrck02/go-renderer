@@ -82,3 +82,42 @@ func letGoOfAll[Key comparable, Held any](held map[Key]Held, free func(Held)) {
 		delete(held, key)
 	}
 }
+
+// releasing is a released renderer whose GPU memory is let go of at the next BeginFrame, in two
+// steps: what citro3d deletes only outside a frame (a render target, which waits for the GPU to
+// finish), then, once C3D_FrameBegin has waited for the frames before to finish, everything the
+// GPU may still have been reading (textures, shaders, linear memory). Freed sooner, inside the
+// frame that draws with it or just after EndFrame, the GPU would read memory that is gone, and
+// citro3d stops the console on a render target deleted inside a frame.
+type releasing interface {
+	releaseOutsideFrame()
+	releaseAfterTheGPU()
+}
+
+// releaseQueue holds the renderers released since the last BeginFrame. Only the main thread uses
+// it, as it draws.
+type releaseQueue struct {
+	waiting []releasing
+}
+
+// released is the program's release queue: there is one GPU, and one frame at a time.
+var released releaseQueue
+
+// add puts a released renderer in the queue.
+func (queue *releaseQueue) add(renderer releasing) {
+	queue.waiting = append(queue.waiting, renderer)
+}
+
+// beginFrame lets go of what the queued renderers hold around begin, which starts a frame and
+// waits for the GPU to finish the frames before, and empties the queue.
+func (queue *releaseQueue) beginFrame(begin func()) {
+	for _, renderer := range queue.waiting {
+		renderer.releaseOutsideFrame()
+	}
+	begin()
+	for _, renderer := range queue.waiting {
+		renderer.releaseAfterTheGPU()
+	}
+	clear(queue.waiting)
+	queue.waiting = queue.waiting[:0]
+}

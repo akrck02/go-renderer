@@ -141,11 +141,15 @@ func (screen *Screen) Close() {
 }
 
 // BeginFrame waits for the previous frame and starts one: the top screen and the bottom one are
-// drawn between it and EndFrame.
+// drawn between it and EndFrame. It also lets go of the memory of the renderers released since
+// the last one (see releasing).
 func BeginFrame() {
-	C.frameBegin()
+	released.beginFrame(beginFrameOnTheGPU)
 	frameNumber++
 }
+
+// beginFrameOnTheGPU starts citro3d's frame, waiting for the GPU to finish the frames before.
+func beginFrameOnTheGPU() { C.frameBegin() }
 
 // frameNumber counts the frames begun: what is kept for one frame knows when the next starts.
 var frameNumber uint32

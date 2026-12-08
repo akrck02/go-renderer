@@ -1,6 +1,9 @@
 package nintendo3ds
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestTheLeastRecentlyDrawnVariantIsTheOneReplaced(test *testing.T) {
 	variants := []bakedVariant{{lastUsed: 9}, {lastUsed: 3}, {lastUsed: 7}, {lastUsed: 5}}
@@ -43,5 +46,35 @@ func TestReleasingTwiceLetsGoOfEverythingHeldOnce(test *testing.T) {
 		if times != 1 {
 			test.Errorf("a thing was freed %d times, want once", times)
 		}
+	}
+}
+
+// releaseSteps records when a released renderer's two steps run, against the frame's begin.
+type releaseSteps struct {
+	steps *[]string
+}
+
+func (renderer releaseSteps) releaseOutsideFrame() {
+	*renderer.steps = append(*renderer.steps, "outside")
+}
+func (renderer releaseSteps) releaseAfterTheGPU() { *renderer.steps = append(*renderer.steps, "after") }
+
+// A renderer released inside a frame must not lose its memory there: citro3d stops the console on
+// a render target deleted inside a frame, and the GPU may still read a texture freed just after
+// EndFrame. What it holds goes at the next BeginFrame: the render target before the frame
+// begins, the rest after the begin has waited for the GPU, and once only.
+func TestAReleasedRenderersMemoryGoesAroundTheNextFramesBegin(test *testing.T) {
+	var steps []string
+	var queue releaseQueue
+	queue.add(releaseSteps{&steps})
+	if len(steps) != 0 {
+		test.Fatalf("releasing let go of %v at once, want nothing before the next frame", steps)
+	}
+	for range 2 {
+		queue.beginFrame(func() { steps = append(steps, "begin") })
+	}
+	want := []string{"outside", "begin", "after", "begin"}
+	if !slices.Equal(steps, want) {
+		test.Errorf("the steps around two frames' begins were %v, want %v", steps, want)
 	}
 }

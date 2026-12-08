@@ -191,7 +191,6 @@ func isIdentifier(expression ast.Expr, name string) bool {
 // it draws, stops the console. Release's comment, which a program reads, must say where in the
 // frame loop it may be called. flat_textures.go builds only for the 3DS, so the test reads it.
 func TestFlatRenderersReleaseSaysItIsCalledBetweenFrames(test *testing.T) {
-	test.Skip("hunter: FlatRenderer.Release deletes the lights' render target, which citro3d refuses inside a frame with a panic, and nothing tells a program to call it between frames (round 256)")
 	if comment := releaseComment(test, "flat_textures.go"); !saysWhenInTheFrame(comment) {
 		test.Errorf("FlatRenderer.Release's comment does not say where in the frame loop it may be called:\n%s", comment)
 	}

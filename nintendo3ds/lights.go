@@ -189,6 +189,12 @@ func (pass *lightPass) release() {
 	pass.target, pass.texture, pass.discs = nil, nil, nil
 }
 
+// releaseTarget deletes the pass's render target, which citro3d does only outside a frame.
+func (pass *lightPass) releaseTarget() {
+	C.freeLightTarget(pass.target)
+	pass.target = nil
+}
+
 // light lights what the surface shows, in its area, with the lighting of a painted list at index,
 // and leaves the next draws going to the surface again.
 func (renderer *FlatRenderer) light(surface Surface, painted *paintedList, index, width, height int) {
