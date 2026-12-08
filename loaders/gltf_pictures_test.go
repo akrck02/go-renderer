@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/color"
 	"image/gif"
+	"image/jpeg"
 	"os"
 	"path/filepath"
 	"slices"
@@ -170,6 +171,45 @@ func TestAPictureThatIsNotAPNGOrAJPEGIsImageNotDecoded(test *testing.T) {
 	for name, document := range documents {
 		if _, err := ReadScene(bytes.NewReader(glbContainer([]byte(document), nil))); !errors.Is(err, ImageNotDecoded) {
 			test.Errorf("%s in a GIF: %v; want %s", name, err, ImageNotDecoded.Name())
+		}
+	}
+}
+
+// A data URI says what its bytes are in its own media type (data:image/png;base64,...), which is
+// the picture's declared format when the image gives no mimeType: a JPEG in a data URI that says
+// it is a PNG is declared another format than its own, as a PNG declared image/jpeg by its
+// mimeType is, and is refused the same way. A mimeType, when given, is the one glTF says to
+// prefer, and is checked as it is.
+func TestAPictureInADataURIOfAnotherMediaTypeIsInvalid(test *testing.T) {
+	var picture bytes.Buffer
+	if err := jpeg.Encode(&picture, image.NewGray(image.Rect(0, 0, 2, 2)), nil); err != nil {
+		test.Fatal(err)
+	}
+	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
+	uvs := littleEndianFloats(0, 0, 1, 0, 0, 1)
+	uri := "data:image/png;base64," + base64.StdEncoding.EncodeToString(picture.Bytes())
+	document := texturedTriangle(uvs, positions, map[string]any{"uri": uri})
+	binaryData := slices.Concat(positions, uvs)
+	document["buffers"] = []any{map[string]any{"byteLength": len(binaryData)}}
+	if _, err := LoadScene(writeGLB(test, document, binaryData)); !errors.Is(err, InvalidGLTF) {
+		test.Errorf("a JPEG in a data:image/png URI gave %v, want %s", err, InvalidGLTF.Name())
+	}
+}
+
+// A picture's declared format is its mimeType when it has one, which glTF says to prefer, else
+// its data URI's media type when that names a picture (in any case); a buffer's octet-stream, an
+// empty media type or a file's name declares nothing.
+func TestAPicturesDeclaredFormatIsItsMimeTypeOrElseItsDataURIs(test *testing.T) {
+	for _, declaration := range []struct{ mimeType, uri, want string }{
+		{"image/jpeg", "data:image/png;base64,AA==", "image/jpeg"},
+		{"", "data:image/png;base64,AA==", "image/png"},
+		{"", "DATA:Image/JPEG;base64,AA==", "image/jpeg"},
+		{"", "data:application/octet-stream;base64,AA==", ""},
+		{"", "data:;base64,AA==", ""},
+		{"", "grass.png", ""},
+	} {
+		if got := declaredFormat(declaration.mimeType, declaration.uri); got != declaration.want {
+			test.Errorf("mimeType %q, URI %q: %q, want %q", declaration.mimeType, declaration.uri, got, declaration.want)
 		}
 	}
 }

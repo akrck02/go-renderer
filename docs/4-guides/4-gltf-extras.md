@@ -46,7 +46,9 @@ breaks its rules instead of drawing something half broken:
   exists. A material, mesh or detail mesh that names none is left out instead.
 * **A picture says what it is.** One in a buffer view declares its `mimeType`, and any picture's
   `mimeType` is its own format (`image/png` for a PNG, `image/jpeg` for a JPEG): a PNG declared
-  `image/jpeg` is refused, as a viewer that trusts the declaration would read it wrong.
+  `image/jpeg` is refused, as a viewer that trusts the declaration would read it wrong. A picture
+  in a data URI with no `mimeType` is declared by the URI's own media type
+  (`data:image/png;base64,…`), and is held to it the same way.
 * **Buffers and pictures** are in the .glb, in a base64 data URI (`data:`, in any case), or in a file beside the document
   named by a percent-encoded URI (`my%20plan.bin` for `my plan.bin`). `ReadScene` has no folder, so
   it reads only the first two. Which files a scene may name follows who chose it. A file the

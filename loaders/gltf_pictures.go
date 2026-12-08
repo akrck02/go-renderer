@@ -5,6 +5,7 @@ import (
 	"image"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/akrck02/go-renderer/draw2d"
 )
@@ -30,7 +31,7 @@ func (textures *gltfTextures) picture(content *gltfContent, number int) (*draw2d
 	if err != nil {
 		return nil, err
 	}
-	if err := content.admitPicture(encoded, "texture picture "+name, definition.MimeType); err != nil {
+	if err := content.admitPicture(encoded, "texture picture "+name, declaredFormat(definition.MimeType, definition.URI)); err != nil {
 		return nil, err
 	}
 	picture, err := draw2d.DecodeImage(bytes.NewReader(encoded))
@@ -119,7 +120,7 @@ func (content *gltfContent) readImage(uri string) (image.Image, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := content.admitPicture(encoded, "sky image "+name, ""); err != nil {
+	if err := content.admitPicture(encoded, "sky image "+name, declaredFormat("", uri)); err != nil {
 		return nil, err
 	}
 	decoded, err := draw2d.DecodePicture(bytes.NewReader(encoded))
@@ -127,4 +128,24 @@ func (content *gltfContent) readImage(uri string) (image.Image, error) {
 		return nil, wrap(ImageNotDecoded, "sky image "+name, err)
 	}
 	return decoded, nil
+}
+
+// pictureMediaTypeStart starts the media types that name a picture's format, image/png's.
+const pictureMediaTypeStart = "image/"
+
+// declaredFormat is the format a document declares for a picture: its mimeType, which glTF says
+// to prefer, or else the media type of the data URI it is in (data:image/png;base64,...), or ""
+// if neither names one. A data URI's media type that names no picture (none, or
+// application/octet-stream, which buffers carry) declares nothing.
+func declaredFormat(mimeType, uri string) string {
+	if mimeType != "" || !isDataURI(uri) {
+		return mimeType
+	}
+	mediaType, _, _ := strings.Cut(uri[len(dataScheme):], ",")
+	mediaType, _, _ = strings.Cut(mediaType, ";")
+	mediaType = strings.ToLower(strings.TrimSpace(mediaType))
+	if !strings.HasPrefix(mediaType, pictureMediaTypeStart) {
+		return ""
+	}
+	return mediaType
 }
