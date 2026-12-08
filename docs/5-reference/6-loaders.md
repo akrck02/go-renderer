@@ -17,10 +17,15 @@ carries, in its binary chunk or data URIs (NamedFileRefused otherwise).
 
 Where each part of a file is read:
   - gltf.go: the document's JSON, LoadScene and ReadScene
-  - gltf_buffers.go, gltf_accessors.go and gltf_memory.go: the binary data,
-    its typed views and the memory they may take
-  - gltf_nodes.go, gltf_meshes.go, gltf_materials.go and gltf_textures.go:
-    the scene's tree, meshes, materials and pictures
+  - gltf_buffers.go, gltf_accessors.go, gltf_accessors_sparse.go and
+    gltf_memory.go: the binary data, its typed views (sparse ones apart) and the
+    memory they may take
+  - gltf_nodes.go, gltf_meshes.go, gltf_materials.go and gltf_textures.go: the
+    scene's tree, meshes, materials and how textures lie on them (UVs, samplers,
+    transforms)
+  - gltf_pictures.go: every picture a scene names, a texture's or the sky's:
+    where its bytes are, that it is a PNG or JPEG of the format declared,
+    and what decoding it takes
   - gltf_environment.go, gltf_sky.go, gltf_level_variation.go and
     gltf_overlay.go: the renderer's extras (fog and water, the sky, the water's
     changing level, labels and header), with gltf_extras.go reading their

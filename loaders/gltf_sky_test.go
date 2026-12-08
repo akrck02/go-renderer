@@ -2,12 +2,10 @@ package loaders
 
 import (
 	"bytes"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"image"
 	"image/color"
-	"image/gif"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -101,10 +99,10 @@ func TestASceneOpenedFromAFileReadsASkyImageOutsideItsFolder(test *testing.T) {
 }
 
 // A scene read from a reader has no folder, so ReadScene refuses a texture's picture in a file
-// beside it (uriContent: "use LoadScene"). A sky image is a picture beside the file too, but
-// gltf_sky.go reads it through a reader of its own, readImage, which joins the name to no folder
-// and so opens it in whatever folder the program runs in: a scene that came over the network
-// reads the program's own files. Both pictures beside a file are refused alike.
+// beside it (uriContent: "use LoadScene"). A sky image is a picture beside the file too, and
+// once had a reader of its own that joined the name to no folder, and so opened it in whatever
+// folder the program runs in: a scene that came over the network read the program's own files.
+// Both pictures beside a file are refused alike.
 func TestASkyImageBesideAFileReadFromAReaderIsRefusedAsATexturesIs(test *testing.T) {
 	folder := test.TempDir()
 	writeTestPanorama(test, filepath.Join(folder, "night.png"))
@@ -115,65 +113,6 @@ func TestASkyImageBesideAFileReadFromAReaderIsRefusedAsATexturesIs(test *testing
 	if !errors.Is(err, NamedFileRefused) {
 		read := world != nil && world.Environment.Sky != nil && world.Environment.Sky.NightImage != nil
 		test.Errorf("ReadScene gave %v (sky image read from the working folder: %v); want %s, as for a texture", err, read, NamedFileRefused.Name())
-	}
-}
-
-// A picture whose name is missing or empty (a sky cube's face 5 or null, a nightImage of "", a
-// texture's image with neither uri nor bufferView) names no file, so the document is broken:
-// InvalidGLTF, from ReadScene and LoadScene alike. uriContent takes the empty name for a file
-// beside the scene instead: ReadScene says named-file-refused and tells the reader to open the
-// scene with LoadScene, which then reads the scene's own folder as the picture (not-a-file).
-func TestAPictureThatNamesNoFileIsAnInvalidDocument(test *testing.T) {
-	sky := func(night string) string {
-		return `{"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [],
-			"extras": {"environment": {"sky": {"nightImage": ` + night + `}}}}]}`
-	}
-	documents := map[string]string{
-		"a cube face 5":    sky(`{"faces": [5, "b.png", "c.png", "d.png", "e.png", "f.png"]}`),
-		"a cube face null": sky(`{"faces": [null, "b.png", "c.png", "d.png", "e.png", "f.png"]}`),
-		"a panorama \"\"":  sky(`""`),
-		"an image with neither uri nor bufferView": `{"asset": {"version": "2.0"}, "scene": 0,
-			"scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
-			"meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
-			"materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
-			"textures": [{"source": 0}], "images": [{}]}`,
-	}
-	for name, document := range documents {
-		if _, err := ReadScene(bytes.NewReader(glbContainer([]byte(document), nil))); !errors.Is(err, InvalidGLTF) {
-			test.Errorf("ReadScene, %s: %v; want %s", name, err, InvalidGLTF.Name())
-		}
-		directory := test.TempDir()
-		for _, face := range []string{"b.png", "c.png", "d.png", "e.png", "f.png"} {
-			writeTestPanorama(test, filepath.Join(directory, face))
-		}
-		path := filepath.Join(directory, "scene.gltf")
-		if err := os.WriteFile(path, []byte(document), 0o600); err != nil {
-			test.Fatal(err)
-		}
-		if _, err := LoadScene(path); !errors.Is(err, InvalidGLTF) {
-			test.Errorf("LoadScene, %s: %v; want %s", name, err, InvalidGLTF.Name())
-		}
-	}
-}
-
-// A picture in a data URI is named "in a data URI" in errors, not quoted whole: its text can be
-// megabytes of base64. A sky image and a texture's picture are named alike.
-func TestAPictureInADataURIIsNotQuotedWholeInItsError(test *testing.T) {
-	uri := "data:image/png;base64," + base64.StdEncoding.EncodeToString(bytes.Repeat([]byte("not a picture "), 1000))
-	documents := map[string]string{
-		"a sky image": `{"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [],
-			"extras": {"environment": {"sky": {"nightImage": "` + uri + `"}}}}]}`,
-		"a texture's picture": `{"asset": {"version": "2.0"}, "scene": 0,
-			"scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
-			"meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
-			"materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
-			"textures": [{"source": 0}], "images": [{"uri": "` + uri + `"}]}`,
-	}
-	for name, document := range documents {
-		_, err := ReadScene(bytes.NewReader(glbContainer([]byte(document), nil)))
-		if !errors.Is(err, ImageNotDecoded) || len(err.Error()) > len(uri)/10 {
-			test.Errorf("%s: %.120s…; want %s, naming the picture in a few words", name, err, ImageNotDecoded.Name())
-		}
 	}
 }
 
@@ -211,30 +150,5 @@ func TestALongNameInAFileIsNotQuotedWholeInItsError(test *testing.T) {
 	}
 	if _, err := LoadScene(path); err == nil || len(err.Error()) > len(long)/10 {
 		test.Errorf("LoadScene, a sky image's file of %d bytes: an error of %d bytes; want a few words", len(long), len(fmt.Sprint(err)))
-	}
-}
-
-// ImageNotDecoded is a picture "that is not a PNG or JPEG", and the extras guide says a sky image
-// is a PNG or a JPEG, as glTF says a texture's picture is. draw2d decodes GIF too, and the loader
-// reads one as a sky and as a texture: a file the guide calls broken loads.
-func TestAPictureThatIsNotAPNGOrAJPEGIsImageNotDecoded(test *testing.T) {
-	var encoded bytes.Buffer
-	if err := gif.Encode(&encoded, image.NewPaletted(image.Rect(0, 0, 2, 2), color.Palette{color.White}), nil); err != nil {
-		test.Fatal(err)
-	}
-	uri := "data:image/gif;base64," + base64.StdEncoding.EncodeToString(encoded.Bytes())
-	documents := map[string]string{
-		"a sky image": `{"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [],
-			"extras": {"environment": {"sky": {"nightImage": "` + uri + `"}}}}]}`,
-		"a texture's picture": `{"asset": {"version": "2.0"}, "scene": 0,
-			"scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
-			"meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
-			"materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
-			"textures": [{"source": 0}], "images": [{"uri": "` + uri + `"}]}`,
-	}
-	for name, document := range documents {
-		if _, err := ReadScene(bytes.NewReader(glbContainer([]byte(document), nil))); !errors.Is(err, ImageNotDecoded) {
-			test.Errorf("%s in a GIF: %v; want %s", name, err, ImageNotDecoded.Name())
-		}
 	}
 }

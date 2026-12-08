@@ -1,12 +1,9 @@
 package loaders
 
 import (
-	"bytes"
-	"image"
 	"math"
 	"strconv"
 
-	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -160,23 +157,4 @@ func (file *gltfFile) cubeFromExtras(definition map[string]any) (*scene.SkyImage
 		skyImage.Faces[faceNumber] = face
 	}
 	return skyImage, nil
-}
-
-// readImage reads a sky image the scene names, as a texture's picture is read (uriPicture): a
-// data URI, or a file in the glTF's folder, where even an absolute name is taken as relative to
-// it. A scene read from bytes has no folder, so a file it names is refused, never looked for in
-// the folder the program runs in.
-func (content *gltfContent) readImage(uri string) (image.Image, error) {
-	encoded, name, err := content.uriPicture(uri, "a sky image")
-	if err != nil {
-		return nil, err
-	}
-	if err := content.admitPicture(encoded, "sky image "+name, ""); err != nil {
-		return nil, err
-	}
-	decoded, err := draw2d.DecodePicture(bytes.NewReader(encoded))
-	if err != nil {
-		return nil, wrap(ImageNotDecoded, "sky image "+name, err)
-	}
-	return decoded, nil
 }

@@ -1,0 +1,175 @@
+package loaders
+
+import (
+	"bytes"
+	"encoding/base64"
+	"errors"
+	"image"
+	"image/color"
+	"image/gif"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+)
+
+// Two textures may name one image with different samplers (the same bark, sharp up close and
+// smooth far away). The image is decoded once and both textures share its picture: the scene holds
+// one copy of its pixels, under one ID. (A renderer may still upload it once for each sampling.)
+func TestTwoTexturesOfOneImageShareItsPicture(test *testing.T) {
+	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
+	uvs := littleEndianFloats(0, 0, 1, 0, 0, 1)
+	picture := twoPixelPNG(test)
+	document := texturedTriangle(uvs, positions, map[string]any{"bufferView": 2, "mimeType": "image/png"})
+	document["textures"] = []any{map[string]any{"source": 0, "sampler": 0}, map[string]any{"source": 0}}
+	smooth := map[string]any{"pbrMetallicRoughness": map[string]any{"baseColorTexture": map[string]any{"index": 1}}}
+	document["materials"].([]any)[1] = smooth
+	document["bufferViews"].([]any)[2].(map[string]any)["byteLength"] = len(picture)
+	binaryData := slices.Concat(positions, uvs, picture)
+	document["buffers"] = []any{map[string]any{"byteLength": len(binaryData)}}
+	content, err := os.ReadFile(writeGLB(test, document, binaryData))
+	if err != nil {
+		test.Fatal(err)
+	}
+	loaded, err := ReadScene(bytes.NewReader(content))
+	if err != nil {
+		test.Fatal(err)
+	}
+	sharp, soft := loaded.Nodes[0].Mesh.Material.Texture, loaded.Nodes[1].Mesh.Material.Texture
+	if sharp == soft || !sharp.Sharp || soft.Sharp {
+		test.Fatalf("textures %+v and %+v; want two, sharp and smooth", sharp, soft)
+	}
+	if sharp.Picture != soft.Picture {
+		test.Error("two textures of one image decoded it twice")
+	}
+}
+
+// glTF names the format of a picture in a buffer view (mimeType, image/png or image/jpeg) and
+// says it must be the picture's own: a PNG declared a JPEG breaks the file's rules, and is
+// refused as such, as a picture in a format glTF does not allow is (ImageNotDecoded).
+func TestAPictureDeclaredInAnotherFormatThanItsOwnIsInvalid(test *testing.T) {
+	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
+	uvs := littleEndianFloats(0, 0, 1, 0, 0, 1)
+	picture := twoPixelPNG(test)
+	document := texturedTriangle(uvs, positions, map[string]any{"bufferView": 2, "mimeType": "image/jpeg"})
+	document["bufferViews"].([]any)[2].(map[string]any)["byteLength"] = len(picture)
+	binaryData := slices.Concat(positions, uvs, picture)
+	document["buffers"] = []any{map[string]any{"byteLength": len(binaryData)}}
+	content, err := os.ReadFile(writeGLB(test, document, binaryData))
+	if err != nil {
+		test.Fatal(err)
+	}
+	if _, err := ReadScene(bytes.NewReader(content)); !errors.Is(err, InvalidGLTF) {
+		test.Errorf("a PNG declared image/jpeg gave %v, want %s", err, InvalidGLTF.Name())
+	}
+}
+
+// glTF requires a picture in a buffer view to say what it is, and any picture's mimeType to be
+// its own format: a PNG with no mimeType in a buffer view, or one declared a GIF, is invalid.
+func TestAPictureInABufferViewMustDeclareItsOwnFormat(test *testing.T) {
+	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
+	uvs := littleEndianFloats(0, 0, 1, 0, 0, 1)
+	picture := twoPixelPNG(test)
+	for name, image := range map[string]map[string]any{
+		"no mimeType":        {"bufferView": 2},
+		"declared image/gif": {"bufferView": 2, "mimeType": "image/gif"},
+		"declared image/png": {"bufferView": 2, "mimeType": "image/png"},
+	} {
+		document := texturedTriangle(uvs, positions, image)
+		document["bufferViews"].([]any)[2].(map[string]any)["byteLength"] = len(picture)
+		binaryData := slices.Concat(positions, uvs, picture)
+		document["buffers"] = []any{map[string]any{"byteLength": len(binaryData)}}
+		content, err := os.ReadFile(writeGLB(test, document, binaryData))
+		if err != nil {
+			test.Fatal(err)
+		}
+		_, err = ReadScene(bytes.NewReader(content))
+		if valid := image["mimeType"] == "image/png"; valid != (err == nil) || (!valid && !errors.Is(err, InvalidGLTF)) {
+			test.Errorf("a PNG %s gave %v; want it read only when declared image/png, else %s", name, err, InvalidGLTF.Name())
+		}
+	}
+}
+
+// A picture whose name is missing or empty (a sky cube's face 5 or null, a nightImage of "", a
+// texture's image with neither uri nor bufferView) names no file, so the document is broken:
+// InvalidGLTF, from ReadScene and LoadScene alike. uriContent takes the empty name for a file
+// beside the scene instead: ReadScene says named-file-refused and tells the reader to open the
+// scene with LoadScene, which then reads the scene's own folder as the picture (not-a-file).
+func TestAPictureThatNamesNoFileIsAnInvalidDocument(test *testing.T) {
+	sky := func(night string) string {
+		return `{"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [],
+			"extras": {"environment": {"sky": {"nightImage": ` + night + `}}}}]}`
+	}
+	documents := map[string]string{
+		"a cube face 5":    sky(`{"faces": [5, "b.png", "c.png", "d.png", "e.png", "f.png"]}`),
+		"a cube face null": sky(`{"faces": [null, "b.png", "c.png", "d.png", "e.png", "f.png"]}`),
+		"a panorama \"\"":  sky(`""`),
+		"an image with neither uri nor bufferView": `{"asset": {"version": "2.0"}, "scene": 0,
+			"scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
+			"meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
+			"materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
+			"textures": [{"source": 0}], "images": [{}]}`,
+	}
+	for name, document := range documents {
+		if _, err := ReadScene(bytes.NewReader(glbContainer([]byte(document), nil))); !errors.Is(err, InvalidGLTF) {
+			test.Errorf("ReadScene, %s: %v; want %s", name, err, InvalidGLTF.Name())
+		}
+		directory := test.TempDir()
+		for _, face := range []string{"b.png", "c.png", "d.png", "e.png", "f.png"} {
+			writeTestPanorama(test, filepath.Join(directory, face))
+		}
+		path := filepath.Join(directory, "scene.gltf")
+		if err := os.WriteFile(path, []byte(document), 0o600); err != nil {
+			test.Fatal(err)
+		}
+		if _, err := LoadScene(path); !errors.Is(err, InvalidGLTF) {
+			test.Errorf("LoadScene, %s: %v; want %s", name, err, InvalidGLTF.Name())
+		}
+	}
+}
+
+// A picture in a data URI is named "in a data URI" in errors, not quoted whole: its text can be
+// megabytes of base64. A sky image and a texture's picture are named alike.
+func TestAPictureInADataURIIsNotQuotedWholeInItsError(test *testing.T) {
+	uri := "data:image/png;base64," + base64.StdEncoding.EncodeToString(bytes.Repeat([]byte("not a picture "), 1000))
+	documents := map[string]string{
+		"a sky image": `{"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [],
+			"extras": {"environment": {"sky": {"nightImage": "` + uri + `"}}}}]}`,
+		"a texture's picture": `{"asset": {"version": "2.0"}, "scene": 0,
+			"scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
+			"meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
+			"materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
+			"textures": [{"source": 0}], "images": [{"uri": "` + uri + `"}]}`,
+	}
+	for name, document := range documents {
+		_, err := ReadScene(bytes.NewReader(glbContainer([]byte(document), nil)))
+		if !errors.Is(err, ImageNotDecoded) || len(err.Error()) > len(uri)/10 {
+			test.Errorf("%s: %.120s…; want %s, naming the picture in a few words", name, err, ImageNotDecoded.Name())
+		}
+	}
+}
+
+// ImageNotDecoded is a picture "that is not a PNG or JPEG", and the extras guide says a sky image
+// is a PNG or a JPEG, as glTF says a texture's picture is. draw2d decodes GIF too, and the loader
+// reads one as a sky and as a texture: a file the guide calls broken loads.
+func TestAPictureThatIsNotAPNGOrAJPEGIsImageNotDecoded(test *testing.T) {
+	var encoded bytes.Buffer
+	if err := gif.Encode(&encoded, image.NewPaletted(image.Rect(0, 0, 2, 2), color.Palette{color.White}), nil); err != nil {
+		test.Fatal(err)
+	}
+	uri := "data:image/gif;base64," + base64.StdEncoding.EncodeToString(encoded.Bytes())
+	documents := map[string]string{
+		"a sky image": `{"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [],
+			"extras": {"environment": {"sky": {"nightImage": "` + uri + `"}}}}]}`,
+		"a texture's picture": `{"asset": {"version": "2.0"}, "scene": 0,
+			"scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
+			"meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
+			"materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
+			"textures": [{"source": 0}], "images": [{"uri": "` + uri + `"}]}`,
+	}
+	for name, document := range documents {
+		if _, err := ReadScene(bytes.NewReader(glbContainer([]byte(document), nil))); !errors.Is(err, ImageNotDecoded) {
+			test.Errorf("%s in a GIF: %v; want %s", name, err, ImageNotDecoded.Name())
+		}
+	}
+}
