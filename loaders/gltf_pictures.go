@@ -142,19 +142,31 @@ var pictureMediaTypeAliases = map[string]string{
 // declaredFormat is the format a document declares for a picture: its mimeType, which glTF says
 // to prefer, or else the media type of the data URI it is in (data:image/png;base64,...), or ""
 // if neither names one. A data URI's media type that names no picture (none, or
-// application/octet-stream, which buffers carry) declares nothing. A common alias of a format's
-// name (image/jpg) declares that format, so only a picture of another format is refused.
+// application/octet-stream, which buffers carry) declares nothing. Both are read alike, by
+// mediaType.
 func declaredFormat(mimeType, uri string) string {
-	if mimeType == "" && isDataURI(uri) {
-		mimeType, _, _ = strings.Cut(uri[len(dataScheme):], ",")
-		mimeType, _, _ = strings.Cut(mimeType, ";")
-		if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(mimeType)), pictureMediaTypeStart) {
-			return ""
-		}
+	if mimeType != "" {
+		return mediaType(mimeType)
 	}
-	mimeType = strings.ToLower(strings.TrimSpace(mimeType))
-	if registered, isAlias := pictureMediaTypeAliases[mimeType]; isAlias {
+	if !isDataURI(uri) {
+		return ""
+	}
+	declaration, _, _ := strings.Cut(uri[len(dataScheme):], ",")
+	if format := mediaType(declaration); strings.HasPrefix(format, pictureMediaTypeStart) {
+		return format
+	}
+	return ""
+}
+
+// mediaType reads a declared media type leniently, as browsers do, where glTF's schema allows only
+// image/png and image/jpeg as written: its parameters (";charset=binary") set aside, in any case,
+// and a common alias (image/jpg) read as the format it stands for. A picture is refused only when
+// it is of another format than the one declared.
+func mediaType(declaration string) string {
+	name, _, _ := strings.Cut(declaration, ";")
+	name = strings.ToLower(strings.TrimSpace(name))
+	if registered, isAlias := pictureMediaTypeAliases[name]; isAlias {
 		return registered
 	}
-	return mimeType
+	return name
 }

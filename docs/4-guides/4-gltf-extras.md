@@ -48,9 +48,12 @@ breaks its rules instead of drawing something half broken:
   `mimeType` is its own format (`image/png` for a PNG, `image/jpeg` for a JPEG): a PNG declared
   `image/jpeg` is refused, as a viewer that trusts the declaration would read it wrong. A picture
   in a data URI with no `mimeType` is declared by the URI's own media type
-  (`data:image/png;base64,…`), and is held to it the same way. The names exporters write for a
-  format besides its registered one, `image/jpg` and `image/pjpeg` for a JPEG and `image/x-png`
-  for a PNG, are read as that format.
+  (`data:image/png;base64,…`), and is held to it the same way. Both are read leniently, as
+  browsers read them, where glTF's schema allows only `image/png` and `image/jpeg` as written: in
+  any case, with parameters set aside (`image/jpeg; charset=binary`), and with the names
+  exporters write besides the registered ones (`image/jpg` and `image/pjpeg` for a JPEG,
+  `image/x-png` for a PNG) read as that format. Only a picture of another format than the one
+  declared is refused.
 * **Buffers and pictures** are in the .glb, in a base64 data URI (`data:`, in any case), or in a file beside the document
   named by a percent-encoded URI (`my%20plan.bin` for `my plan.bin`). `ReadScene` has no folder, so
   it reads only the first two. Which files a scene may name follows who chose it. A file the

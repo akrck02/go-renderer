@@ -243,7 +243,6 @@ func TestAJPEGInADataURIOfMediaTypeImageJPGLoads(test *testing.T) {
 // read as browsers read it, in any case and with spaces around it, its parameters must be set
 // aside too, or a JPEG declared image/jpeg is refused as another format.
 func TestAMimeTypeWithParametersDeclaresTheFormatItNames(test *testing.T) {
-	test.Skip("hunter: declaredFormat sets aside a data URI's parameters but not a mimeType's, so a JPEG declared \"image/jpeg; charset=binary\" is refused (round 253)")
 	for _, mimeType := range []string{"image/jpeg; charset=binary", "image/jpeg;q=1", "image/jpg; charset=binary"} {
 		if got := declaredFormat(mimeType, "grass.jpg"); got != "image/jpeg" {
 			test.Errorf("mimeType %q declares %q, want image/jpeg", mimeType, got)
