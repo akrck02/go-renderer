@@ -360,3 +360,29 @@ func TestTheGuardOnJSONNumbersSeesEveryWayToCutOne(test *testing.T) {
 		}
 	}
 }
+
+// The loader reads most extras through extraNumber, which gives a JSON number as a float32, and a
+// generic helper can take a float64 under a type parameter: both cut 1.5 to 1 as surely as int()
+// of a float64 does, so the guard must find them too.
+var floatsCutPastFloat64 = map[string]string{
+	"read as a float32 first": `package probe; func extraNumber(extras map[string]any, key string) float32 { number, _ := extras[key].(float64); return float32(number) }
+func star(entry map[string]any) int { return int(extraNumber(entry, "star")) }`,
+	"under a type parameter": `package probe; func whole[Number ~float64](number Number) int { return int(number) }
+func star(entry map[string]any) int { number, _ := entry["star"].(float64); return whole(number) }`,
+	"in a function stored in a variable": `package probe; var whole = func(number float64) int { return int(number) }
+func star(entry map[string]any) int { number, _ := entry["star"].(float64); return whole(number) }`,
+}
+
+func TestTheGuardOnJSONNumbersSeesThemPastAFloat64(test *testing.T) {
+	test.Skip("hunter: cutsAFloat asks for an operand of kind float64, so a float32 from extraNumber, a type parameter and a package-level func literal slip past it (round 264)")
+	for name, source := range floatsCutPastFloat64 {
+		files := token.NewFileSet()
+		parsed, err := parser.ParseFile(files, "probe.go", source, 0)
+		if err != nil {
+			test.Fatal(err)
+		}
+		if len(floatsCutToIntegers(test, files, []*ast.File{parsed})) == 0 {
+			test.Errorf("a JSON number cut to an integer %s is not found", name)
+		}
+	}
+}
