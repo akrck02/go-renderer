@@ -3,6 +3,7 @@ package loaders
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"image"
 	"image/color"
 	"image/png"
@@ -251,5 +252,25 @@ func TestABaseColourOnTheSecondUVSetReadsTEXCOORD1(test *testing.T) {
 	}
 	if got := loaded.Nodes[0].Mesh.UVs; !slices.Equal(got, []float32{0, 0, 1, 0, 0, 1}) {
 		test.Errorf("UVs %v, want TEXCOORD_1's", got)
+	}
+}
+
+// A texture's sampler number must name a sampler, as its own number must name a texture and its
+// source a picture: one that names none is refused, not read as no sampler at all.
+func TestATextureWhoseSamplerDoesNotExistIsInvalid(test *testing.T) {
+	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
+	uvs := littleEndianFloats(0, 0, 1, 0, 0, 1)
+	picture := twoPixelPNG(test)
+	document := texturedTriangle(uvs, positions, map[string]any{"bufferView": 2, "mimeType": "image/png"})
+	document["textures"] = []any{map[string]any{"source": 0, "sampler": 5}}
+	document["bufferViews"].([]any)[2].(map[string]any)["byteLength"] = len(picture)
+	binaryData := slices.Concat(positions, uvs, picture)
+	document["buffers"] = []any{map[string]any{"byteLength": len(binaryData)}}
+	content, err := os.ReadFile(writeGLB(test, document, binaryData))
+	if err != nil {
+		test.Fatal(err)
+	}
+	if _, err := ReadScene(bytes.NewReader(content)); !errors.Is(err, InvalidGLTF) {
+		test.Errorf("a texture of sampler 5, of one, gave %v, want %s", err, InvalidGLTF.Name())
 	}
 }

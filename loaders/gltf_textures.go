@@ -137,7 +137,9 @@ func (textures *gltfTextures) texture(content *gltfContent, number int) (*scene.
 		return nil, err
 	}
 	texture := &scene.Texture{Picture: picture}
-	textures.applySampler(content, texture, definition.Sampler)
+	if err := applySampler(content, texture, definition.Sampler); err != nil {
+		return nil, err
+	}
 	if textures.made == nil {
 		textures.made = map[int]*scene.Texture{}
 	}
@@ -147,9 +149,13 @@ func (textures *gltfTextures) texture(content *gltfContent, number int) (*scene.
 
 // applySampler reads how a texture wraps (along u: scene.Texture has one wrap) and whether it is
 // sharp (magnified to the nearest pixel). Without a sampler a texture repeats, smooth.
-func (textures *gltfTextures) applySampler(content *gltfContent, texture *scene.Texture, number *int) {
-	if number == nil || *number < 0 || *number >= len(content.document.Samplers) {
-		return
+// A sampler number that names none is invalid, as a texture's or a picture's is.
+func applySampler(content *gltfContent, texture *scene.Texture, number *int) error {
+	if number == nil {
+		return nil
+	}
+	if *number < 0 || *number >= len(content.document.Samplers) {
+		return wrap(InvalidGLTF, "sampler "+strconv.Itoa(*number)+" does not exist", nil)
 	}
 	sampler := content.document.Samplers[*number]
 	texture.Sharp = sampler.MagFilter == nearestFilter
@@ -159,4 +165,5 @@ func (textures *gltfTextures) applySampler(content *gltfContent, texture *scene.
 	case mirroredRepeat:
 		texture.Wrap = scene.Mirror
 	}
+	return nil
 }

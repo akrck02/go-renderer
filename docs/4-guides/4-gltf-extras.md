@@ -42,8 +42,9 @@ breaks its rules instead of drawing something half broken:
 * **The scene.** `scene` chooses one of `scenes`, whose `nodes` are the roots. A file without one
   (or with a `scene` that names none) shows every node, from those no other node lists as a child;
   then every node must be reached from them, so a loop with no root is refused.
-* **Numbers that name something** (a node, a buffer, a buffer view, an accessor) must name one that
-  exists. A material, mesh or detail mesh that names none is left out instead.
+* **Numbers that name something** (a node, a buffer, a buffer view, an accessor, a texture, its
+  picture or its sampler) must name one that exists. A material, mesh or detail mesh that names
+  none is left out instead.
 * **A picture says what it is.** One in a buffer view declares its `mimeType`, and any picture's
   `mimeType` is its own format (`image/png` for a PNG, `image/jpeg` for a JPEG): a PNG declared
   `image/jpeg` is refused, as a viewer that trusts the declaration would read it wrong. A picture
