@@ -123,8 +123,9 @@ func (fallback *Fallbacks) search(character rune) *opentype.Font {
 	return nil
 }
 
-// fontIn reads a file, the first time, and returns its font that has the character. A file whose
-// fonts lack it is not kept, as most are never needed; one that has it is.
+// fontIn returns a file's font that has the character, reading the file unless it is kept. A file
+// one of whose fonts has the character is kept; one whose fonts lack it is let go, as most are
+// never needed, and read again when another character is looked for in it.
 func (fallback *Fallbacks) fontIn(file fontFile, character rune) *opentype.Font {
 	if fonts, kept := fallback.read[file.path]; kept {
 		return fontWith(fonts, character)
