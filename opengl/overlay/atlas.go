@@ -3,6 +3,8 @@ package overlay
 import (
 	"image"
 	"math"
+
+	"github.com/akrck02/go-renderer/internal/circlemask"
 )
 
 // Atlas is one grey image holding the shapes the overlay draws: the glyphs of the text, the
@@ -271,14 +273,7 @@ func (atlas *Atlas) disc(radius int) atlasEntry {
 	if entry, found := atlas.entries[key]; found {
 		return entry
 	}
-	return atlas.store(key, discMask(radius), atlasEntry{})
-}
-
-// discMask, ringMask and shadowMask draw the shapes. They are functions of their own, not written
-// inside disc, ring and shadow, so their closures' captured values (which TinyGo keeps on the
-// heap) are made only when a shape is drawn, never when one is found.
-func discMask(radius int) *image.Alpha {
-	return circleMask(radius, func(distance float64) float64 { return clamp01(float64(radius) - distance + 0.5) })
+	return atlas.store(key, circlemask.Disc(radius), atlasEntry{})
 }
 
 // ring returns the outline of a circle, width pixels thick inside the radius: the pill borders.
@@ -294,7 +289,7 @@ func (atlas *Atlas) ring(radius, width int) atlasEntry {
 	if entry, found := atlas.entries[key]; found {
 		return entry
 	}
-	return atlas.store(key, ringMask(radius, float64(width)), atlasEntry{})
+	return atlas.store(key, circlemask.Ring(radius, float64(width)), atlasEntry{})
 }
 
 // stretchedRing is a ring drawn at largestDiscRadius with its width shrunk by as much, which the
@@ -307,15 +302,7 @@ func (atlas *Atlas) stretchedRing(radius, width int) atlasEntry {
 	if entry, found := atlas.entries[key]; found {
 		return entry
 	}
-	return atlas.store(key, ringMask(largestDiscRadius, float64(key.extra)/sixteenths), atlasEntry{})
-}
-
-func ringMask(radius int, width float64) *image.Alpha {
-	return circleMask(radius, func(distance float64) float64 {
-		outer := clamp01(float64(radius) - distance + 0.5)
-		inner := clamp01(float64(radius) - width - distance + 0.5)
-		return outer - inner
-	})
+	return atlas.store(key, circlemask.Ring(largestDiscRadius, float64(key.extra)/sixteenths), atlasEntry{})
 }
 
 // shadow returns a soft disc: solid up to radius minus blur, fading out to radius plus blur. Its
@@ -329,7 +316,7 @@ func (atlas *Atlas) shadow(radius, blur int) atlasEntry {
 	if entry, found := atlas.entries[key]; found {
 		return entry
 	}
-	return atlas.store(key, shadowMask(float64(radius), float64(blur)), atlasEntry{})
+	return atlas.store(key, circlemask.Shadow(float64(radius), float64(blur)), atlasEntry{})
 }
 
 // stretchedShadow is a shadow drawn largestDiscRadius wide, its radius and blur shrunk by as
@@ -341,40 +328,7 @@ func (atlas *Atlas) stretchedShadow(radius, blur int) atlasEntry {
 		return entry
 	}
 	blurDrawn := float64(key.extra) / sixteenths
-	return atlas.store(key, shadowMask(largestDiscRadius-blurDrawn, blurDrawn), atlasEntry{})
-}
-
-// shadowMask draws a soft disc whose side is 2·(radius+blur), rounded to whole pixels.
-func shadowMask(radius, blur float64) *image.Alpha {
-	inner, outer := radius-blur, radius+blur
-	return circleMask(int(math.Round(outer)), func(distance float64) float64 { return 1 - smoothStep(inner, outer, distance) })
-}
-
-// circleMask paints a square of side 2·radius with coverage as a function of the distance of
-// each pixel centre to the centre of the square.
-func circleMask(radius int, coverage func(distance float64) float64) *image.Alpha {
-	side := 2 * radius
-	mask := image.NewAlpha(image.Rect(0, 0, side, side))
-	for row := 0; row < side; row++ {
-		for column := 0; column < side; column++ {
-			distance := math.Hypot(float64(column)+0.5-float64(radius), float64(row)+0.5-float64(radius))
-			mask.Pix[row*mask.Stride+column] = uint8(math.Round(255 * clamp01(coverage(distance))))
-		}
-	}
-	return mask
-}
-
-func clamp01(value float64) float64 { return math.Max(0, math.Min(1, value)) }
-
-func smoothStep(edgeLow, edgeHigh, value float64) float64 {
-	if edgeHigh <= edgeLow {
-		if value < edgeLow {
-			return 0
-		}
-		return 1
-	}
-	amount := clamp01((value - edgeLow) / (edgeHigh - edgeLow))
-	return amount * amount * (3 - 2*amount)
+	return atlas.store(key, circlemask.Shadow(largestDiscRadius-blurDrawn, blurDrawn), atlasEntry{})
 }
 
 // paintGlyph draws one character with its dot at (x, y) and returns its entry.

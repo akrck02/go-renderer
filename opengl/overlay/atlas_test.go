@@ -181,17 +181,6 @@ func TestTheAtlasChangesOnlyForCharactersItHasNotDrawn(test *testing.T) {
 	}
 }
 
-// BenchmarkMakingAShadowMask is a shadow corner picture drawn (circleMask with math.Hypot), the
-// cost of a new shadow radius/blur pair.
-func BenchmarkMakingAShadowMask(benchmark *testing.B) {
-	benchmark.ReportAllocs()
-	for range benchmark.N {
-		radius, blur := 16, 24
-		inner, outer := float64(radius-blur), float64(radius+blur)
-		circleMask(radius+blur, func(distance float64) float64 { return 1 - smoothStep(inner, outer, distance) })
-	}
-}
-
 // BenchmarkGrowingTheAtlas is the CPU copy when the atlas doubles 512 -> 1024 -> 2048 (the GPU then
 // receives the whole 4 MiB image again).
 func BenchmarkGrowingTheAtlas(benchmark *testing.B) {

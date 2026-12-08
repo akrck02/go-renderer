@@ -213,12 +213,15 @@ func TestABorderAndAShadowZoomedWithTheirCircleShareOnePicture(test *testing.T) 
 }
 
 // A thin border on a circle far rounder than largestDiscRadius is still drawn, faint, not dropped:
-// its stretched ring has some coverage.
+// its stretched ring, shrunk to a sixteenth of a pixel, has some coverage in the atlas.
 func TestAThinBorderOnAHugeCircleIsNotDropped(test *testing.T) {
-	mask := ringMask(largestDiscRadius, 1.0/sixteenths)
+	atlas := newAtlas()
+	entry := atlas.stretchedRing(64*largestDiscRadius, 1)
 	covered := false
-	for _, alpha := range mask.Pix {
-		covered = covered || alpha > 0
+	for y := entry.Bounds.Min.Y; y < entry.Bounds.Max.Y; y++ {
+		for x := entry.Bounds.Min.X; x < entry.Bounds.Max.X; x++ {
+			covered = covered || atlas.Image.AlphaAt(x, y).A > 0
+		}
 	}
 	if !covered {
 		test.Fatal("the thinnest stretched ring covers nothing")

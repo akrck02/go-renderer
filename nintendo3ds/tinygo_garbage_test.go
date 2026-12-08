@@ -78,13 +78,13 @@ var textMadeOnceOrOnGrowth = []allowedHeapSite{
 	{heapSite{"internal/fontfiles/mapped.go", "ReadAt", "into"}, "TinyGo keeps on the heap the closure it hands ReadMapped, which Go keeps on the stack; only a fallback font is read so, and the 3DS finds none"},
 	{heapSite{"internal/fontfiles/mapped.go", "ReadAt", "offset"}, "TinyGo keeps on the heap the closure it hands ReadMapped, which Go keeps on the stack; only a fallback font is read so, and the 3DS finds none"},
 	{heapSite{"opengl/overlay/atlas.go", "newAtlas", "Atlas{…}"}, "made once"},
-	{heapSite{"opengl/overlay/atlas.go", "discMask", "radius"}, "a disc of a new size is drawn into the atlas"},
-	{heapSite{"opengl/overlay/atlas.go", "ringMask", "(func(distance float64) float64 literal)"}, "a ring of a new size is drawn into the atlas"},
-	{heapSite{"opengl/overlay/atlas.go", "ringMask", "radius"}, "a ring of a new size is drawn into the atlas"},
-	{heapSite{"opengl/overlay/atlas.go", "ringMask", "width"}, "a ring of a new size is drawn into the atlas"},
-	{heapSite{"opengl/overlay/atlas.go", "shadowMask", "(func(distance float64) float64 literal)"}, "a shadow of a new size is drawn into the atlas"},
-	{heapSite{"opengl/overlay/atlas.go", "shadowMask", "inner"}, "a shadow of a new size is drawn into the atlas"},
-	{heapSite{"opengl/overlay/atlas.go", "shadowMask", "outer"}, "a shadow of a new size is drawn into the atlas"},
+	{heapSite{"internal/circlemask/circlemask.go", "Disc", "radius"}, "a disc of a new size is drawn into the atlas"},
+	{heapSite{"internal/circlemask/circlemask.go", "Ring", "(func(distance float64) float64 literal)"}, "a ring of a new size is drawn into the atlas"},
+	{heapSite{"internal/circlemask/circlemask.go", "Ring", "radius"}, "a ring of a new size is drawn into the atlas"},
+	{heapSite{"internal/circlemask/circlemask.go", "Ring", "width"}, "a ring of a new size is drawn into the atlas"},
+	{heapSite{"internal/circlemask/circlemask.go", "Shadow", "(func(distance float64) float64 literal)"}, "a shadow of a new size is drawn into the atlas"},
+	{heapSite{"internal/circlemask/circlemask.go", "Shadow", "inner"}, "a shadow of a new size is drawn into the atlas"},
+	{heapSite{"internal/circlemask/circlemask.go", "Shadow", "outer"}, "a shadow of a new size is drawn into the atlas"},
 	{heapSite{"opengl/overlay/emboldened.go", "newEmboldened", "emboldened{…}"}, "a made-up bold face is made once per size"},
 	{heapSite{"opengl/overlay/emoji.go", "emoji", "emojiGlyph{…}"}, "an emoji is made once per size"},
 	{heapSite{"opengl/overlay/emoji.go", "newEmojiFont", "emojiFont{…}"}, "made once"},
@@ -112,7 +112,7 @@ var textMadeOnceOrOnGrowth = []allowedHeapSite{
 }
 
 // textFolders are the module's packages a 3DS program draws its text through.
-var textFolders = []string{"opengl/overlay", "internal/grapheme", "internal/deadkeys", "internal/colourfont", "internal/fontfiles"}
+var textFolders = []string{"opengl/overlay", "internal/grapheme", "internal/deadkeys", "internal/colourfont", "internal/fontfiles", "internal/circlemask"}
 
 // The overlay's per-frame paths are tested with AllocsPerRun on Go's compiler, which keeps on the
 // stack closures TinyGo puts on the heap (sorting a layered list once made one at every frame).
