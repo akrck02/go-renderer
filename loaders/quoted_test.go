@@ -42,7 +42,6 @@ func TestANameWithAByteThatIsNoCharacterKeepsWhatFollowsItUpToTheCut(test *testi
 // four: a name of bytes that start no character (continuation bytes, which Linux allows in a
 // file's name) is still quoted up to the cut, not cut back to the folder before it.
 func TestANameOfBytesThatStartNoCharacterIsStillQuotedUpToTheCut(test *testing.T) {
-	test.Skip("hunter: shortened steps back over every continuation byte, not at most three, so a name made of them is cut away whole (round 250)")
 	continuation := "\x80"
 	name := strings.Repeat(continuation, 240) + ".gltf" // within the 255 bytes a name may take
 	_, err := LoadScene(filepath.Join(test.TempDir(), name))

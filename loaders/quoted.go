@@ -29,14 +29,17 @@ type shortenedCause struct{ error }
 func (cause shortenedCause) Error() string { return shortened(cause.error.Error()) }
 func (cause shortenedCause) Unwrap() error { return cause.error }
 
-// shortened is a text cut to largestQuotedBytes, at a whole character, with "…" where it was cut.
+// shortened is a text cut to largestQuotedBytes, with "…" where it was cut. The cut steps back
+// to the start of the character it falls in, at most utf8.UTFMax-1 bytes; where none starts that
+// close, the bytes are no characters and are cut where they are, so nothing before is lost.
 func shortened(text string) string {
 	if len(text) <= largestQuotedBytes {
 		return text
 	}
-	cut := largestQuotedBytes
-	for cut > 0 && !utf8.RuneStart(text[cut]) { // back to a character's start: at most three bytes
-		cut--
+	for back := range utf8.UTFMax {
+		if utf8.RuneStart(text[largestQuotedBytes-back]) {
+			return text[:largestQuotedBytes-back] + "…"
+		}
 	}
-	return text[:cut] + "…"
+	return text[:largestQuotedBytes] + "…"
 }
