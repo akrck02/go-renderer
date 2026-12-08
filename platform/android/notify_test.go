@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akrck02/go-renderer/android/java"
+	"github.com/akrck02/go-renderer/platform/android/java"
 )
 
 // The activity a package names keeps the intent that brings it back, and notify.c reads the same

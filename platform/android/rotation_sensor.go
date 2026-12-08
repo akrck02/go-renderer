@@ -21,8 +21,8 @@ import "C"
 import (
 	"sync/atomic"
 
-	"github.com/akrck02/go-renderer/android/internal/orientation"
 	space "github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/platform/android/internal/orientation"
 )
 
 // displayQuarterTurns is how far the screen is turned from the phone's natural way up, as the

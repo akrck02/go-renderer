@@ -6,7 +6,7 @@ import (
 	"testing"
 	"unicode/utf16"
 
-	"github.com/akrck02/go-renderer/android/java"
+	"github.com/akrck02/go-renderer/platform/android/java"
 )
 
 func TestNodesArePackedForJavaInScreenPixels(test *testing.T) {

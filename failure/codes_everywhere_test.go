@@ -113,7 +113,7 @@ func TestEveryCodeIsNamedByATestOfItsPackage(test *testing.T) {
 }
 
 // The troubleshooting page says searching it for a code finds the code. It may name codes by a
-// package (`openxr.…`) or an ending (`…shader-not-compiled`) shared by several. A code kept in an
+// package (`opengl.…`) or an ending (`…shader-not-compiled`) shared by several. A code kept in an
 // unexported name never leaves its package, so no person meets it.
 func TestEveryCodeIsFoundOnTheTroubleshootingPage(test *testing.T) {
 	page, err := os.ReadFile(troubleshootingPage)

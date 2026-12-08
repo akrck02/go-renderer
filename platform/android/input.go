@@ -21,9 +21,9 @@ static AInputEvent *next_event(AInputQueue *queue) {
 import "C"
 
 import (
-	"github.com/akrck02/go-renderer/android/internal/keyreading"
-	"github.com/akrck02/go-renderer/android/internal/pointerreading"
 	"github.com/akrck02/go-renderer/input"
+	"github.com/akrck02/go-renderer/platform/android/internal/keyreading"
+	"github.com/akrck02/go-renderer/platform/android/internal/pointerreading"
 )
 
 // queueReader turns the input queue's events into an input.State: fingers and a pen as the

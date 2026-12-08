@@ -4,7 +4,7 @@
 Go UI's interfaces, and the 3D scene under them, draw on an Android 16 emulator and on a Pixel 6
 Pro. There is no golang.org/x/mobile: the program is a shared library that Android's own
 `NativeActivity` loads, and the only Java is five small classes for what Android offers only to
-Java (package `android/java`). Go UI's `docs/7-platforms/2-android.md` has the screenshots, the build and what
+Java (package `platform/android/java`). Go UI's `docs/7-platforms/2-android.md` has the screenshots, the build and what
 was tested.
 
 ## How it fits together
@@ -23,24 +23,24 @@ was tested.
 
 | Piece | Where |
 |---|---|
-| The library's entry point and the activity's callbacks, EGL, the screen's density | `android/activity.c` |
-| The activity's news, handed to the drawing thread; starting main | `android/activity.go`, `android/callmain` |
-| The window's drawing thread: waiting, the frame cap, steps and frames | `android/loop.go` and `android/painting.go`, with the cap and the schedule in `android/internal/framepacing` |
-| Touches, a mouse, a pen and a hardware keyboard | `android/input.go` and `android/key_events.go`; fingers as the pointer in `input.TouchPointer`, a mouse and a pen in `android/internal/pointerreading`, keys and their accents in `android/internal/keyreading` |
-| The last run's crash report (`LastCrash`) | `android/loop.go`, read by `android/internal/crashreport` |
-| OpenGL ES, called directly | `android/gl.go`, `gl_programs.go` and `gl_textures.go` |
-| Running without a window, for a headset (OpenXR) | `android/headset.go`, `android/headset.c` |
-| The system's bars and theme, and the wallpaper's palettes, through JNI | `android/system.c`, `android/system_reading.go` |
-| The clipboard, links, sharing and the text size | `android/services.go`, `services.c` |
-| Notifications | `android/notify.go`, `notify.c`, `android/java/Activity.java` |
-| Buzzes | `android/feeling.go`, `android/feedback.go` |
-| What a screen reader (TalkBack) reads, and what it asks | `android/screenreader.go`, `screenreader.c`, `android/java/ScreenReader.java` |
-| The text the on-screen keyboard edits: words, suggestions, the word being composed | `android/keyboard.go`, `android/textinput.go`, `textinput.c`, `android/java/TextInput.java` |
-| The emoji no font file has, drawn by Android | `android/emoji.go`, `emoji.c`, `android/internal/emojipicture`, `android/java/EmojiPicture.java` |
-| Choosing files | `android/files.go`, `files_chosen.go`, `files.c`, `android/java/FileChooser.java` |
-| The rotation sensor | `android/rotation_sensor.go`, `rotation.c`, `android/internal/orientation` |
-| Films | `android/video.go`, `video.c`, `android/internal/videoframe` |
-| Android's log | `android/log.go` |
+| The library's entry point and the activity's callbacks, EGL, the screen's density | `platform/android/activity.c` |
+| The activity's news, handed to the drawing thread; starting main | `platform/android/activity.go`, `platform/android/callmain` |
+| The window's drawing thread: waiting, the frame cap, steps and frames | `platform/android/loop.go` and `platform/android/painting.go`, with the cap and the schedule in `platform/android/internal/framepacing` |
+| Touches, a mouse, a pen and a hardware keyboard | `platform/android/input.go` and `platform/android/key_events.go`; fingers as the pointer in `input.TouchPointer`, a mouse and a pen in `platform/android/internal/pointerreading`, keys and their accents in `platform/android/internal/keyreading` |
+| The last run's crash report (`LastCrash`) | `platform/android/loop.go`, read by `platform/android/internal/crashreport` |
+| OpenGL ES, called directly | `platform/android/gl.go`, `gl_programs.go` and `gl_textures.go` |
+| Running without a window, for a headset (OpenXR) | `platform/android/headset.go`, `platform/android/headset.c` |
+| The system's bars and theme, and the wallpaper's palettes, through JNI | `platform/android/system.c`, `platform/android/system_reading.go` |
+| The clipboard, links, sharing and the text size | `platform/android/services.go`, `services.c` |
+| Notifications | `platform/android/notify.go`, `notify.c`, `platform/android/java/Activity.java` |
+| Buzzes | `platform/android/feeling.go`, `platform/android/feedback.go` |
+| What a screen reader (TalkBack) reads, and what it asks | `platform/android/screenreader.go`, `screenreader.c`, `platform/android/java/ScreenReader.java` |
+| The text the on-screen keyboard edits: words, suggestions, the word being composed | `platform/android/keyboard.go`, `platform/android/textinput.go`, `textinput.c`, `platform/android/java/TextInput.java` |
+| The emoji no font file has, drawn by Android | `platform/android/emoji.go`, `emoji.c`, `platform/android/internal/emojipicture`, `platform/android/java/EmojiPicture.java` |
+| Choosing files | `platform/android/files.go`, `files_chosen.go`, `files.c`, `platform/android/java/FileChooser.java` |
+| The rotation sensor | `platform/android/rotation_sensor.go`, `rotation.c`, `platform/android/internal/orientation` |
+| Films | `platform/android/video.go`, `video.c`, `platform/android/internal/videoframe` |
+| Android's log | `platform/android/log.go` |
 
 **Starting.** Android loads the library and calls `ANativeActivity_onCreate`. Go does not run
 `main.main` in a shared library by itself, so the first time the library finds it by name and calls
@@ -137,7 +137,7 @@ On a Mac the NDK's folder is `prebuilt/darwin-x86_64`. A package then holds
 `android.app.lib_name` set to `program`; go-renderer's `Activity` takes its place to know which
 notification opened the program ([typing and
 notifications](16-android-text-and-access.md#typing-and-notifications)). For a screen reader, the keyboard's text, the phone's own emoji, choosing files and
-notifications it also holds `classes.dex`, compiled from every file of `android/java`
+notifications it also holds `classes.dex`, compiled from every file of `platform/android/java`
 (`java.Sources`; `javac`, then the build tools' `d8`), and says `android:hasCode="true"`; without
 it, the program runs without them. Go UI for Android's `go-ui-apk` does it all with the Android
 SDK's tools. The 16 KB alignment is what phones with 16 KB memory pages (Android 15 and later) need.
@@ -183,15 +183,15 @@ that case; [Drawing for a headset](14-headsets.md#opening-a-session) shows it wi
   OpenGL ES: the Java VM, the activity (a global reference), and the EGL display, configuration and
   context the drawing thread holds. They are numbers (`uintptr`), not Go pointers: a global
   reference is an encoded index and an EGL display is often just 1, which Go's garbage collector
-  must never mistake for an address. The package that speaks to the runtime (`openxr`) turns them
-  back into C handles, and keeps them only while `frame` runs on this thread.
+  must never mistake for an address. The package that speaks to the runtime (Go for Meta Quest's
+  `openxr`) turns them back into C handles, and keeps them only while `frame` runs on this thread.
 - **The activity's news is still read**, without sleeping, at the top of each turn: Android still
   hands the activity a window and an input queue and waits until they are let go before taking them
   away. The queue's events are finished at once: touches dropped, keys left to Android (the volume)
   but back, which would otherwise close the activity behind the program.
 - **Paused and resumed.** `Hidden` is called when the activity is paused (the headset taken off, the
   system's menu over the program), `Shown` when it is resumed, the first time too. `frame` keeps being
-  called while paused: the runtime then says the session is not running, and `openxr`'s `BeginFrame`
+  called while paused: the runtime then says the session is not running, and the session's `BeginFrame`
   waits a short moment instead of a frame.
 - **The end.** When `frame` returns false, the context is let go, and the thread ends as the
   window's does: the activity is finished, `RunHeadset` returns, and the activity's later news is

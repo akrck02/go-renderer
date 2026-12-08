@@ -197,7 +197,7 @@ func TestAStreamIsAGestureOrNotFromItsFirstEvent(t *testing.T) {
 	}
 }
 
-// touchpadEvent is one event of a touchpad's mouse-source stream, as android/input.go's
+// touchpadEvent is one event of a touchpad's mouse-source stream, as platform/android/input.go's
 // mouseMotion reads it: the action, Android's button bits, and the fingers of a pinch.
 type touchpadEvent struct {
 	action  Action

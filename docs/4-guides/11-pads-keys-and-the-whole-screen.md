@@ -136,7 +136,7 @@ Leaving needs no such moment, anywhere.
 | Web page | yes, no F keys yet | not yet | not yet | from the pad's name | on the next press |
 | Nintendo 3DS (`nintendo3ds`) | its buttons, as keys | — | circle pad, C-stick | — | always |
 | Android (`android`) | a keyboard's, F1–F12 too | not yet | not yet | — | — |
-| Headset (`openxr`) | — | A, B, X, Y and the sticks' clicks | both thumbsticks | — | — |
+| Headset (Go for Meta Quest's `openxr`) | — | A, B, X, Y and the sticks' clicks | both thumbsticks | — | — |
 
 On the desktop, GLFW gives every known pad Xbox's order, so one program reads them all the same
 way. GLFW raises no event for a pad, so a window that draws on demand looks at a connected pad

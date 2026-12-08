@@ -25,7 +25,8 @@ var camelCaseWord = regexp.MustCompile(`\b[a-z][a-z0-9]*[A-Z][A-Za-z0-9]*\b`)
 // outsideNames are camelCase words comments quote from outside the module: other systems' calls
 // and tables, and spellings that are names of their own.
 var outsideNames = []string{"iOS", "pollOnce", "ppemY", "getDeadChar", "sAccentToCombining",
-	"sCombiningToAccent", "devkitPro", "devkitARM", "fontTools", "osSetSpeedupEnable", "getButtonState"}
+	"sCombiningToAccent", "devkitPro", "devkitARM", "fontTools", "osSetSpeedupEnable", "getButtonState",
+	"xrWaitFrame"}
 
 // Every name of code a comment gives is declared somewhere in the module: in Go, in a string
 // the Go holds (a shader, a JSON key), or in the C, Java and JavaScript beside it. A comment naming

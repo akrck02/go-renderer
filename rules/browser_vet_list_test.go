@@ -54,8 +54,8 @@ func importedPackagesOf(test *testing.T, arguments ...string) []string {
 // The browser job vets, as WebAssembly, every package of the module a web page uses, as the
 // contributing chapter says it does.
 func TestTheBrowserJobVetsEveryPackageAWebPageUses(test *testing.T) {
-	listed := vetPackages(test, "./browser")
-	for _, folder := range importedPackagesOf(test, "./browser", "./cmd/web-island", "./cmd/web-emoji") {
+	listed := vetPackages(test, "./platform/browser")
+	for _, folder := range importedPackagesOf(test, "./platform/browser", "./cmd/web-island", "./cmd/web-emoji") {
 		if !coveredBy(folder, listed) {
 			test.Errorf("a web page uses %s, which the browser job does not vet", folder)
 		}

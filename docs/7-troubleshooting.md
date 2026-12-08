@@ -342,28 +342,12 @@ recent phones need, are in [on Android](4-guides/6-android.md#building).
 The phone's decoders cannot open the film: a format it does not play, or a damaged file. The
 message carries what Android said. MP4 with H.264 plays on every phone.
 
-### Headsets: `openxr.…` and `android.headset-context-not-made`
+### Headsets: `android.headset-context-not-made`
 
-- **`openxr.loader-not-found`:** the app was packed without `libopenxr_loader.so`.
-- **`openxr.headset-not-found`, `openxr.instance-not-created`, `openxr.session-not-created`:** the
-  runtime has no headset, or would not start for the app. Run it on the headset, not on a phone.
-- **`openxr.extension-missing`, `openxr.graphics-unsupported`:** the runtime lacks something the
-  session needs, or wants a newer OpenGL ES. Update the headset's system.
-- **`openxr.passthrough-not-started`:** the app's manifest lacks the passthrough feature or its
-  permission.
-- **`openxr.session-lost`:** the runtime took the session away (the headset was taken off for good,
-  or the system ended the app), or refused to poll for its news, begin, end or stop it: the message
-  names the call (`xrPollEvent`, `xrBeginSession`, `xrEndSession`, `xrRequestExitSession`) and
-  what the runtime said. The program should end; if it happens each time, open an issue with the
-  message.
-- **The rest** (`android.headset-context-not-made`, `openxr.controls-not-created`,
-  `openxr.panel-not-created`, `openxr.framebuffer-incomplete`, `openxr.frame-failed`): the
-  runtime or the driver refused a step. Open an issue with the message.
-  `openxr.panel-not-drawable` is a program asking for a panel's picture (`Panel.Target`) outside
-  a drawn frame, or of a panel no session made (`DetachedPanel`): ask for it between
-  `BeginFrame` and `EndFrame`, only when `Frame.ShouldRender`, of a panel the session made.
-
-The details are in [headsets](4-guides/14-headsets.md).
+The drawing thread `android.RunHeadset` starts could not get its OpenGL ES 3 context: the device's
+driver refused it. Open an issue with the message. The session's own codes (`openxr.…`) are
+[Go for Meta Quest](https://github.com/akrck02/go-meta-quest/blob/main/docs/4-openxr.md#when-something-fails)'s,
+where the OpenXR session lives now; the drawing side is in [headsets](4-guides/14-headsets.md).
 
 ### The Nintendo 3DS: `unknown target nintendo3ds`
 

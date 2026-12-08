@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/akrck02/go-renderer/android/java"
+	"github.com/akrck02/go-renderer/platform/android/java"
 )
 
 // Java sends the measures as float bits and the pixels as ARGB, not premultiplied: Go must read

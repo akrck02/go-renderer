@@ -21,10 +21,10 @@ var documentedPackages = map[string]string{
 	"scene": "scene", "viewer": "viewer", "input": "input", "camera": "viewpoint/camera", "draw2d": "draw2d",
 	"svg": "svg", "gltf": "gltf", "graphics": "graphics", "window": "window",
 	"immediate": "immediate", "sample": "scene/sample", "opengl": "backend/opengl", "overlay": "overlay",
-	"gles": "backend/gles", "browser": "browser", "android": "android", "desktop": "window/desktop",
+	"gles": "backend/gles", "browser": "platform/browser", "android": "platform/android", "desktop": "window/desktop",
 	"lucide": "overlay/lucide", "failure": "failure",
 	"metal": "backend/metal", "vulkan": "backend/vulkan", "software": "backend/software", "webgpu": "backend/webgpu",
-	"openxr": "openxr", "nintendo3ds": "platform/nintendo3ds", "viewpoint": "viewpoint",
+	"nintendo3ds": "platform/nintendo3ds", "viewpoint": "viewpoint",
 	"sceneplan": "internal/sceneplan", "handles": "internal/handles", "fitting": "internal/fitting",
 	"shading": "internal/shading",
 }

@@ -15,9 +15,9 @@ import (
 	"log"
 
 	"github.com/akrck02/go-renderer/backend/gles"
-	"github.com/akrck02/go-renderer/browser"
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/overlay"
+	"github.com/akrck02/go-renderer/platform/browser"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
 	"github.com/akrck02/go-renderer/viewpoint"

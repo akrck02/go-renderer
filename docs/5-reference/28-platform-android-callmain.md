@@ -1,7 +1,7 @@
-# android/callmain
+# platform/android/callmain
 
 ```go
-import "github.com/akrck02/go-renderer/android/callmain"
+import "github.com/akrck02/go-renderer/platform/android/callmain"
 ```
 
 > Built only with `GOOS=android`.

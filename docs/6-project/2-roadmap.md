@@ -14,7 +14,7 @@ world and in viewport space; a moving camera; input bindings. Beyond them:
 | Linux, Windows, macOS | OpenGL 4.1 (`opengl`) | the full scene renderer, the overlay and 2D |
 | macOS | Metal (`metal`) | the scene renderer and the overlay, the default on a Mac; see [Metal](../4-guides/7-metal.md) |
 | A web page | WebGL2 (`browser`, `gles`) | the overlay, 2D and a simpler scene; see [in a web browser](../4-guides/5-web.md) |
-| Android, and headsets | OpenGL ES (`android`, `openxr`, `gles`) | as the browser; see [on Android](../4-guides/6-android.md) and [headsets](../4-guides/14-headsets.md) |
+| Android, and headsets | OpenGL ES (`android`, `gles`; the session is Go for Meta Quest's `openxr`) | as the browser; see [on Android](../4-guides/6-android.md) and [headsets](../4-guides/14-headsets.md) |
 | The Nintendo 3DS | citro3d (`nintendo3ds`) | scenes, textures, the overlay and the controls; see [on the Nintendo 3DS](../4-guides/8-3ds.md) |
 
 The renderers for browsers, phones and the 3DS fit what they upload to what the device takes, and

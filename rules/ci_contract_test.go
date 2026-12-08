@@ -71,7 +71,7 @@ func testedPackagesOf(test *testing.T, environment []string, arguments ...string
 // programs import is in the job's list.
 func TestTheBrowserJobTestsEveryPackageAWebPageImports(test *testing.T) {
 	listed := listedPackages(test, "go_js_wasm_exec")
-	for _, folder := range testedPackagesOf(test, []string{"GOOS=js", "GOARCH=wasm"}, "./browser", "./cmd/web-island", "./cmd/web-emoji") {
+	for _, folder := range testedPackagesOf(test, []string{"GOOS=js", "GOARCH=wasm"}, "./platform/browser", "./cmd/web-island", "./cmd/web-emoji") {
 		if !coveredBy(folder, listed) {
 			test.Errorf("a web page imports %s, whose tests the browser job does not run", folder)
 		}
@@ -85,8 +85,8 @@ func TestTheBrowserJobTestsEveryPackageAWebPageImports(test *testing.T) {
 // stop. The 32-bit job tests the plain-Go parts of the platforms it is there for.
 func TestTheThirtyTwoBitJobTestsThePlatformsItIsFor(test *testing.T) {
 	listed := listedPackages(test, "./backend/gles ./internal/...")
-	for _, folder := range testedPackagesOf(test, []string{"GOARCH=386", "CGO_ENABLED=0"}, "./platform/nintendo3ds/...", "./android/internal/...") {
-		if strings.HasPrefix(folder, "./platform/") || strings.HasPrefix(folder, "./android/") {
+	for _, folder := range testedPackagesOf(test, []string{"GOARCH=386", "CGO_ENABLED=0"}, "./platform/nintendo3ds/...", "./platform/android/internal/...") {
+		if strings.HasPrefix(folder, "./platform/") {
 			if !coveredBy(folder, listed) {
 				test.Errorf("%s, for a 32-bit platform, is not in the 32-bit job", folder)
 			}

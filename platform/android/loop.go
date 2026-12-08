@@ -15,10 +15,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/akrck02/go-renderer/android/internal/crashreport"
-	"github.com/akrck02/go-renderer/android/internal/framepacing"
 	"github.com/akrck02/go-renderer/backend/gles"
 	"github.com/akrck02/go-renderer/input"
+	"github.com/akrck02/go-renderer/platform/android/internal/crashreport"
+	"github.com/akrck02/go-renderer/platform/android/internal/framepacing"
 	"github.com/akrck02/go-renderer/window"
 )
 

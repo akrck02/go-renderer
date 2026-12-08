@@ -18,8 +18,8 @@ Each folder is one idea, and dependencies point one way: the scene knows nothing
 | `internal/collectortest` | Waiting in tests for the collector to free what they let go of, up to a generous deadline | plain Go |
 | `internal/deadkeys` | What a keyboard's dead keys type: the accent kept for the next letter, and Unicode's compositions (´ then e is é), for Android's keys | plain Go |
 | `platform/nintendo3ds/internal/etc1` | Pixels encoded in ETC1, Khronos' compressed texture format, a 4 × 4 block at a time, for the 3DS's textures | plain Go |
-| `android/internal/keyreading`, `android/internal/pointerreading`, `android/internal/framepacing` | Android's key and pointer events read as input (a key by what the layout writes on it, Back, shortcuts, dead keys' accents, touches, pinches and the mouse), and when its loop paints and how long it waits; the `android` package reads the events in cgo and hands each over | plain Go |
-| `android/internal/crashreport`, `android/internal/emojipicture`, `android/internal/orientation`, `android/internal/videoframe` | What the `android` package gets from the system, read in plain Go: the last crash's report, an emoji picture from Java, the rotation sensor's reading as the screen's orientation, a film's decoded frame as RGBA | plain Go |
+| `platform/android/internal/keyreading`, `platform/android/internal/pointerreading`, `platform/android/internal/framepacing` | Android's key and pointer events read as input (a key by what the layout writes on it, Back, shortcuts, dead keys' accents, touches, pinches and the mouse), and when its loop paints and how long it waits; the `android` package reads the events in cgo and hands each over | plain Go |
+| `platform/android/internal/crashreport`, `platform/android/internal/emojipicture`, `platform/android/internal/orientation`, `platform/android/internal/videoframe` | What the `android` package gets from the system, read in plain Go: the last crash's report, an emoji picture from Java, the rotation sensor's reading as the screen's orientation, a film's decoded frame as RGBA | plain Go |
 | `internal/handles`, `internal/fitting` | What each renderer made on the GPU for a scene's thing (a mesh's buffers, a sky image's texture), kept once for each renderer that draws it; and fitting an upload to a device, a picture shrunk to its largest texture and a mesh split where its indices run out | plain Go |
 | `overlay/internal/fontfiles`, `overlay/internal/colourfont`, `overlay/internal/colourfont/colourfonttest` | Reading font files, colour (emoji) fonts, and the small colour font their tests draw with | plain Go |
 | `input`, `viewpoint`, `viewpoint/camera`, `draw2d`, `svg` | Input (what programs read, and the `Feed` backends write), where a scene is seen from (the `Lens`), the camera controllers that move it, 2D draw lists, SVG pictures | plain Go |
@@ -27,8 +27,8 @@ Each folder is one idea, and dependencies point one way: the scene knows nothing
 | `overlay` (with its icon font in `overlay/lucide`) | The overlay every backend draws its 2D lists with: text, icons, pictures | plain Go |
 | `backend/metal` | The Metal backend on macOS (Objective-C) | cgo, macOS |
 | `backend/gles` | The OpenGL ES renderers, shared by the web page, Android and headsets | plain Go |
-| `android/java` | The Java an Android program carries as source, for what Android only offers to Java | the Android SDK |
-| `browser`, `android` (with `android/callmain`), `openxr` | The web page, the Android activity, headsets through OpenXR | WebAssembly or the NDK |
+| `platform/android/java` | The Java an Android program carries as source, for what Android only offers to Java | the Android SDK |
+| `platform/browser`, `platform/android` (with `platform/android/callmain`) | The web page, the Android activity (a headset's too) | WebAssembly or the NDK |
 | `platform/nintendo3ds` | The Nintendo 3DS, through citro3d | TinyGo |
 | `backend/software`, `backend/vulkan`, `backend/webgpu` | Backends of the immediate-mode contract, to be built later: every function returns `<backend>.not-implemented` | — |
 | `failure` | Error codes shared by every package | — |
@@ -129,7 +129,7 @@ python3 docs/4-guides/floors.py
 | `test` | `gofmt`, `go vet ./...` and `go test ./...` on Ubuntu, with the OpenGL, X11 and Wayland headers, under Xvfb with Mesa's software driver and `GO_RENDERER_SCREEN_TESTS=1`, so the tests that draw and those that take the screen run |
 | `tutorial` | the tutorial's build test (`GO_RENDERER_TUTORIAL_TESTS=1`): every lesson, bonus, Get started's first scene and the guides' whole programs, built from the pages; under Xvfb with `GO_RENDERER_SCREEN_TESTS=1`, each lesson's picture drawn from its program and compared with the page's |
 | `browser` | `go vet` with `GOOS=js GOARCH=wasm` of every package a web page uses, then their tests under Node, twice (`-count=2`), so a test that leaves the page changed fails; `gltf` is left out, as one of its tests starts a child process |
-| `android` | `go vet` of `android` and `openxr` for arm64, with the runner's NDK (`$ANDROID_NDK_LATEST_HOME`) |
+| `android` | `go vet` of `platform/android` and its packages for arm64, with the runner's NDK (`$ANDROID_NDK_LATEST_HOME`) |
 | `nintendo3ds` | the shader binaries (`.shbin`) made again from their `.v.pica` sources with `go generate` and checked with `git diff --exit-code` and `git status --porcelain` (a binary changed, or made and not kept); then the 3DS programs (each `cmd/*/main.go` with a `//go:build nintendo3ds` line) built with the author's TinyGo (`0.42.0-3ds.2`, downloaded and checked against its checksum) in devkitPro's image, by the same step that checks the garbage of the planner, of the overlay and its font packages, and of `nintendo3ds` under TinyGo (`go test -timeout 20m -run UnderTinyGo ./platform/nintendo3ds`, which builds those programs and `platform/nintendo3ds/testdata/everypath`, a program that calls every export of `nintendo3ds`, with `-print-allocs`; holds each allocation, by its function and what it allocates, to code that runs when something is made or grows; and skips where TinyGo is missing, but fails here, where `GO_RENDERER_TINYGO_REQUIRED=1` says TinyGo must be there) |
 | `thirty-two-bit` | `go test` with `GOARCH=386` of the plain-Go packages, where `int` has 32 bits as on the 3DS and older phones |
 
@@ -144,15 +144,15 @@ in the platform's guide.
 
 ```sh
 # a web page: vet what a page can import, then run its tests under Node (the CI does both)
-GOOS=js GOARCH=wasm go vet ./browser ./cmd/web-island ./backend/gles ./input ./draw2d ./graphics \
+GOOS=js GOARCH=wasm go vet ./platform/browser ./cmd/web-island ./backend/gles ./input ./draw2d ./graphics \
   ./viewpoint/... ./gltf ./immediate ./window ./scene/... ./internal/... ./overlay/...
-GOOS=js GOARCH=wasm go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" -count=2 ./browser ./backend/gles \
+GOOS=js GOARCH=wasm go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" -count=2 ./platform/browser ./backend/gles \
   ./input ./draw2d ./window ./graphics ./viewpoint/... ./scene/... ./internal/... ./overlay/... ./svg ./failure
 # 32-bit: the 3DS and old phones have a 32-bit int (the CI runs this too)
 GOARCH=386 go test ./backend/gles ./internal/... ./overlay/... ./gltf ./input ./scene/... ./failure
-# Android and headsets: vet with the NDK's compiler for 64-bit ARM (API level 29 here; the CI does too)
+# Android: vet with the NDK's compiler for 64-bit ARM (API level 29 here; the CI does too)
 CC=<ndk>/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang \
-  GOOS=android GOARCH=arm64 CGO_ENABLED=1 go vet ./android/... ./openxr/...
+  GOOS=android GOARCH=arm64 CGO_ENABLED=1 go vet ./platform/android/...
 # the Nintendo 3DS: build a program with TinyGo's nintendo3ds target (the CI builds all five)
 tinygo build -target=nintendo3ds -o triangle.3dsx ./cmd/triangle3ds
 ```
@@ -186,15 +186,17 @@ direction. In the author's words:
     `SceneRenderer`, the Objective-C files and the translated shaders), next to the hand-written
     `metal` stubs, which it left as they were;
   - the first step towards browsers and phones: the OpenGL ES renderers (`gles`), the browser
-    canvas and loop (`browser`), the Android activity and loop (`android`, with its C), the shared
+    canvas and loop (`platform/browser`), the Android activity and loop (`platform/android`, with
+    its C), the shared
     clock (now in `window`) and `cmd/web-island`; later emoji in a page (`cmd/web-emoji`), the screen
-    reader's side on Android (`android/screenreader*`, with the Java class in `android/java`),
-    the phone's own emoji on Android (`android/emoji*`, with `EmojiPicture.java`), the file
-    chooser on Android (`android/files*`, with `FileChooser.java`), and the first drawing on the
+    reader's side on Android (`platform/android/screenreader*`, with the Java class in `platform/android/java`),
+    the phone's own emoji on Android (`platform/android/emoji*`, with `EmojiPicture.java`), the file
+    chooser on Android (`platform/android/files*`, with `FileChooser.java`), and the first drawing on the
     Nintendo 3DS (`platform/nintendo3ds`, with its C, and `cmd/triangle3ds`);
   - on 2026-10-22, with the audit, the error codes (`failure`) and what the shaders agree on
     (`internal/shading`); from October 2026, the other 3DS programs (`cmd/*3ds`);
-  - in November 2026, the SVG reader and drawer (`svg`) and headsets through OpenXR (`openxr`);
+  - in November 2026, the SVG reader and drawer (`svg`) and headsets through OpenXR (`openxr`,
+    in Go for Meta Quest since v0.5.0);
   - in December 2026, fitting uploads to small devices (`internal/fitting`), each renderer's
     own GPU handles (`internal/handles`), Unicode's grapheme cluster rules (`internal/grapheme`)
     and the dead keys' composer, moved out of `android` (`internal/deadkeys`); the viewpoint's

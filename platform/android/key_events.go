@@ -10,8 +10,8 @@ package android
 import "C"
 
 import (
-	"github.com/akrck02/go-renderer/android/internal/keyreading"
 	"github.com/akrck02/go-renderer/input"
+	"github.com/akrck02/go-renderer/platform/android/internal/keyreading"
 )
 
 // key reads a key event, from a hardware keyboard or the on-screen one, and passes it on

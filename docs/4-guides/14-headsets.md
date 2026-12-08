@@ -1,9 +1,8 @@
 # 🥽 Drawing for a headset
 
-**Status:** in development. It runs on a Meta Quest 3 through Go for Meta Quest: the session
-starts, both eyes and a panel are drawn at 72 frames a second. The room behind the scene, pointing,
-the buzzes in a hand and leaving from the system's menu are not tried on a headset yet (see *What
-was checked*, at the end).
+**Status:** in development. It runs on a Meta Quest 3 through Go for Meta Quest: both eyes and a
+panel are drawn at 72 frames a second. The room behind the scene is not tried on a headset yet (see
+*What was checked*, at the end).
 
 A headset is not one screen but two: each eye gets its own picture, drawn from where that eye is,
 with its own, lopsided field of view. The runtime (OpenXR, for example) tells the program every
@@ -169,216 +168,26 @@ colour, the horizon, is linear too. Leave it false for a screen, a phone's windo
 framebuffer.
 
 `gles.FlatRenderer` has the same switch for an interface drawn into such a target (a headset's
-panel, below): its colours are a screen's, so with `LinearOutput` the quads' shader raises them to
-the power 2.2, and the background with them, before the target encodes them back.
+panel, in Go for Meta Quest): its colours are a screen's, so with `LinearOutput` the quads' shader
+raises them to the power 2.2, and the background with them, before the target encodes them back.
 
-## OpenXR
+## OpenXR: in Go for Meta Quest
 
-Package `openxr` is the other half: it asks the headset's runtime where the eyes are, and gives it
-the pictures back. It speaks OpenXR, the Khronos standard that a Meta Quest's runtime (and most
-others) understands.
-
-### Opening a session
-
-`android.RunHeadset` gives the program a drawing thread with no window ([On Android](6-android.md#without-a-window)
-says how), and calls a frame function on it until that returns false:
-
-```go
-err := android.RunHeadset(android.HeadsetOptions{}, func(headset android.Headset, functions android.GL) bool {
-	if session == nil {
-		opened, err := openxr.Open(headset, openxr.Options{ApplicationName: "Example"})
-		if err != nil {
-			log.Print(err) // openxr.LoaderNotFound, openxr.HeadsetNotFound, …
-			return false
-		}
-		session = opened
-		renderer.LinearOutput = session.SRGB()
-	}
-	session.PollEvents()
-	if session.Finished() {
-		session.Close()
-		return false
-	}
-	frame, err := session.BeginFrame()
-	if err != nil {
-		session.Close() // see "Leaving" below for a gentler way out
-		return false
-	}
-	session.ReadControls(frame).Apply(state)
-	if frame.ShouldRender {
-		drawEyes(frame) // a gles.View per eye, from frame.Eyes: see DrawViews above
-	}
-	if wantsToLeave {
-		session.RequestExit() // then keep polling and ending frames until Finished
-	}
-	return session.EndFrame(frame) == nil
-})
-if err != nil {
-	log.Fatal(err) // android.headset-context-not-made
-}
-```
-
-`Open` belongs inside the frame function: the session is made for the OpenGL ES context that the
-drawing thread holds, and the eyes' framebuffers are objects of that context. It does, in order:
-
-1. Opens the loader, `libopenxr_loader.so`, **when the program runs**. Nothing links against it, so
-   an application without it still starts and gets `openxr.LoaderNotFound` instead of crashing. The
-   loader comes from the headset's maker and ships inside the application, not in this repository.
-2. Hands the loader the Java VM and the activity (Android needs them before anything else), and
-   starts the runtime with the extensions for Android and OpenGL ES, plus a floor-level space when
-   the runtime offers one.
-3. Finds the headset and checks that the context's OpenGL ES is new enough for the runtime.
-4. Makes the session, a space for the scene and one for the head, a swapchain per eye, and the
-   controllers' actions.
-
-### The session's states
-
-A runtime does not start showing a program straight away. It sends states, and the program
-answers some of them:
-
-```text
- IDLE ─▶ READY ─▶ SYNCHRONIZED ─▶ VISIBLE ─▶ FOCUSED
-          │ begin                                │
-          ▼                                      ▼
-       running                        STOPPING (end) ─▶ IDLE ─▶ EXITING
-```
-
-`PollEvents` reads them once a frame: on READY it begins the session (now `Running`), on STOPPING
-it ends it, and EXITING, or the runtime about to go away, makes `Exiting` true: time to close and
-leave. `Focused` is true only in FOCUSED: when the system's menu is over the program, the frames
-are still shown but the controllers are not the program's.
-
-### Leaving
-
-A program that wants to stop does not close a running session: it asks the runtime with
-`RequestExit`, and the runtime answers as if it were leaving on its own, STOPPING (the session is
-ended) and usually EXITING. Until then the loop keeps calling `PollEvents` and handing frames back,
-empty ones will do. `Finished` turns true once the runtime asked the program to leave (`Exiting`) or
-the session it asked to stop has ended; then `Close`. A session that was lost has nothing to wait
-for: close it straight away. A program should also stop waiting after a moment (a couple of
-seconds) in case a runtime never answers.
-
-While the session is not running, `BeginFrame` waits a short moment and returns an empty frame, so
-a loop that always calls `PollEvents`, `BeginFrame` and `EndFrame` neither spins nor breaks.
-
-### A frame
-
-`BeginFrame` waits for the runtime's moment (this is what paces the program to the headset's
-refresh rate), finds both eyes and the head at the time the frame will be shown, and takes a
-picture from each eye's swapchain. Each `Eye` has a `Pose` and a `Field` for the maths above, and a
-`Target`: a `gles.Framebuffer` with colour and a depth buffer, `Width` × `Height` pixels, the size
-the runtime recommends.
-
-The head is found every frame, drawn or not. `Head` is the identity pose (at the origin, looking
-down -Z) until the runtime knows where it is, never a zero rotation. `HeadTracked` is true only when
-the runtime knows both where the head is and which way it looks: wait for it before placing
-anything in the room by the head, or it lands where a stale or made-up position put it.
-
-`EndFrame` gives the pictures back and shows them as one projection layer. When `ShouldRender` is
-false (the headset is off the face, or the runtime does not know which way the eyes look) draw
-nothing, but still call `EndFrame`: every frame begun must end.
-
-**Space.** The scene's space is the floor where you stand when the runtime has it (`LOCAL_FLOOR`),
-else the play area's floor (`STAGE`), else where the head was when the session began (`LOCAL`,
-with no floor: y 0 is then eye height). Poses are in metres.
-
-**Colour.** The swapchains are sRGB when the runtime offers it, which a Quest does. `SRGB()` says
-so; then set the scene renderer's `LinearOutput` (see *Colour* above).
-
-### The controllers
-
-`ReadControls(frame)` reads both controllers at the frame's display time, so a hand drawn in the
-frame is where it will be when the frame is shown. Each `Hand` has a `Grip` pose (where it is held)
-and an `Aim` pose (where it points), `Tracked`, the `Trigger` and `Squeeze` from 0 to 1, the stick
-and its click, and the two face buttons. The actions are bound to Meta's Touch controllers and, for
-anything else, to the simple controller every runtime knows (poses, select as the trigger, menu).
-
-`Controls.Apply(state)` turns them into the same `input.State` a game pad fills, so a camera written
-for a pad works in a headset:
-
-| Controller | `input.State` |
-|---|---|
-| Left stick | `Stick()` |
-| Right stick | `RightStick()` |
-| A, B (right) | `PadA`, `PadB` |
-| X, Y (left) | `PadX`, `PadY` |
-| Stick clicks | `PadLeftThumb`, `PadRightThumb` |
-| Menu (left) | the system's back (`TakeBack`) |
-
-A stick near its centre reads as 0, so a camera does not drift. Triggers, grips and poses have no
-place in `input.State`; read them from the hands.
-
-### Panels
-
-A panel is a flat picture the runtime places in the world itself, over the eyes' pictures: a
-*quad layer*. It is how an interface is shown in a headset. The runtime samples it straight into
-each eye, so text stays sharper than the same picture drawn as a textured square in the scene.
-
-```go
-panel, err := session.NewPanel(1024, 640) // pixels; once, after Open, on the drawing thread
-if err != nil {
-	return err // openxr.panel-not-created, openxr.framebuffer-incomplete
-}
-panel.Pose = graphics.Pose{Orientation: graphics.IdentityQuaternion(), Position: graphics.Vector{0, 1.3, -1.5, 1}}
-panel.FitWidth(1.1) // metres wide, as tall as its pixels' proportions say
-panel.Shown = true
-
-// in a frame that is drawn (ShouldRender), only when the picture changed:
-target, err := panel.Target()
-if err != nil {
-	return err
-}
-flat.Target, flat.LinearOutput = target, session.SRGB()
-flat.Draw(list, background, panel.Width(), panel.Height(), 1)
-```
-
-- **Where.** `Pose` is the panel's middle, in the session's space (the same as the head's and the
-  hands'); its picture faces +Z, toward whoever looks at it from that side. A panel left in that
-  space stays put in the room while a rig walks the world around it.
-- **When to draw.** `Target` takes the frame's image of the panel's swapchain, and `EndFrame` gives
-  it back. The runtime keeps showing the last picture given back, so draw only when it changes. A
-  panel never drawn into shows nothing.
-- **Order.** Shown panels go after the eyes' projection layer, in the order they were made, the
-  last made on top. They are blended by their alpha, premultiplied. `FlatRenderer` clears to its
-  background colour with that colour's alpha, premultiplied: an opaque background fills the
-  picture, and a see-through one (alpha 0) leaves the room or the scene showing wherever nothing is
-  painted, so a label can be a rounded pill rather than a rectangle.
-- **How many.** `MostPanels` (8) a session.
-- **Format.** The eyes' (sRGB on a Quest): draw linear colour into it (`FlatRenderer.LinearOutput`).
-- **Off the headset.** `DetachedPanel(width, height)` is a panel that can be placed but not drawn,
-  for working out what points at it (tests, layouts). `PanelWithTarget(width, height, target)` is
-  one drawn where the program says: a stand-in for a headset on a computer composes its panels
-  itself, from framebuffers of its own.
-
-### Vibration
-
-`session.Vibrate(openxr.RightHand, amplitude, duration)` shakes a controller, amplitude from 0 to
-1, at the frequency the runtime finds best; a new vibration replaces the one still going. It is
-bound to the Touch controllers' and the simple controller's haptic outputs, and does nothing while
-the program does not have the controls.
-
-### The room behind the scene
-
-On a Meta Quest the scene can stand in the player's own room. Open the session with
-`openxr.Options{Passthrough: true}`: when the runtime has `XR_FB_passthrough`, the session makes a
-passthrough layer, and every frame puts it under the eyes' picture. Draw the eyes with
-`gles.SceneRenderer.SeeThrough` while `Session.ShowsRoom()` is true: the renderer clears to
-transparent instead of the horizon, so the room shows wherever nothing is drawn.
-
-Meta's runtime has no `ALPHA_BLEND` environment blend mode, only `OPAQUE`: the passthrough layer is
-how a Quest mixes the room in. The application's manifest must also declare
-`com.oculus.feature.PASSTHROUGH` (go-meta-quest's does). Without the extension the session opens as usual, with nothing
-behind the scene, and `ShowsRoom` is false. A runtime that has it but will not start it fails `Open`
-with `openxr.passthrough-not-started`.
+The other half, the session that asks the headset's runtime where the eyes are and gives it the
+pictures back, is package `openxr` of [Go for Meta Quest](https://github.com/akrck02/go-meta-quest),
+explained in [its OpenXR guide](https://github.com/akrck02/go-meta-quest/blob/main/docs/4-openxr.md):
+opening a session on the thread `android.RunHeadset` gives ([On Android](6-android.md#without-a-window)),
+its states, a frame, the controllers, panels, vibration and the room behind the scene. It lived
+here until v0.5.0. It needs only this module's public packages, so by the rule of the
+[architecture](1-architecture.md) it lives with the headset it is for, and this page keeps what
+draws.
 
 ## What was checked
 
-On a Meta Quest 3, through Go for Meta Quest's programs: the session goes from IDLE to FOCUSED, each
-eye shows its own picture, and frames keep the headset's 72 a second. A 1024 × 640 panel drawn by
-`FlatRenderer` in linear colour shows its own colours (not washed out) over the scene. The headset
-lay on a desk for most of it: pointing, the buzzes in a hand and leaving from the system's menu
-(Quit) are not tried yet, and the room behind the scene has only been compiled.
+On a Meta Quest 3, through Go for Meta Quest's programs: each eye shows its own picture, and frames
+keep the headset's 72 a second. A 1024 × 640 panel drawn by `FlatRenderer` in linear colour shows
+its own colours (not washed out) over the scene. The room behind the scene (`SeeThrough`) has only
+been compiled.
 
 On a computer, unit tests check the maths (poses, fields of view, the covering lens, the rig and
-its walk), the session's states played with made-up events, the controllers' mapping, and, with
-the recording fake of `gles`, which calls `DrawViews` makes.
+its walk) and, with the recording fake of `gles`, which calls `DrawViews` makes.

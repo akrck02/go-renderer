@@ -1,7 +1,7 @@
-# browser
+# platform/browser
 
 ```go
-import "github.com/akrck02/go-renderer/browser"
+import "github.com/akrck02/go-renderer/platform/browser"
 ```
 
 > Built only with `GOOS=js`.

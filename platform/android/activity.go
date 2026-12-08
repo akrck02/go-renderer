@@ -21,7 +21,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/akrck02/go-renderer/android/callmain"
+	"github.com/akrck02/go-renderer/platform/android/callmain"
 )
 
 // eventKind is what the activity told the program.

@@ -1,7 +1,7 @@
-# android
+# platform/android
 
 ```go
-import "github.com/akrck02/go-renderer/android"
+import "github.com/akrck02/go-renderer/platform/android"
 ```
 
 > Built only with `GOOS=android`.

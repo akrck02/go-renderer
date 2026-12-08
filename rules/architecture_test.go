@@ -39,16 +39,27 @@ var backends = []string{"backend/opengl", "backend/metal", "backend/software", "
 
 const sharedBackend = "backend/gles"
 
+// platformFolder holds the platforms: what runs a program on one kind of device, through its
+// system's own window, events and services.
+const platformFolder = "platform"
+
+// platforms are the devices the renderer runs a program on, besides the desktop's window.
+var platforms = []string{"platform/android", "platform/browser", "platform/nintendo3ds"}
+
+// movedOut are the packages that left the module for a library of their own, with where they
+// live now: they need only the module's public packages (docs/4-guides/1-architecture.md).
+var movedOut = map[string]string{"openxr": "github.com/akrck02/go-meta-quest/openxr"}
+
 // The backends and platforms: what draws, on which device. None of them imports another, nor a
 // package inside another.
-var backendsAndPlatforms = append(slices.Clone(backends), "android", "browser", "platform/nintendo3ds")
+var backendsAndPlatforms = append(slices.Clone(backends), platforms...)
 
 // The scene and what a program fills it with: they work in a test, on any device, so they import
 // nothing that opens a window or draws.
 var deviceFree = []string{"graphics", "scene", "gltf", "svg", "draw2d", "input", "viewpoint/camera", "viewpoint", "failure"}
 
 // What opens a window or draws, which deviceFree packages never import.
-var drawing = append(slices.Clone(backendsAndPlatforms), sharedBackend, "openxr", "window", "window/desktop", "viewer")
+var drawing = append(slices.Clone(backendsAndPlatforms), sharedBackend, "window", "window/desktop", "viewer")
 
 // modulePackage is one package of the module, as every build sees it: the module's packages it
 // imports, and those it depends on directly or not. A build a package is not made for (the desktop's
@@ -148,6 +159,35 @@ func TestEveryBackendSitsInTheBackendFolder(test *testing.T) {
 	for _, backend := range all {
 		if modulePackages(test)[backend] == nil {
 			test.Errorf("%s is in backends but holds no package", backend)
+		}
+	}
+}
+
+// A newcomer looking for what runs on a device opens one folder: every platform sits in
+// platform/, and none at the root among the scene's packages.
+func TestEveryPlatformSitsInThePlatformFolder(test *testing.T) {
+	for _, platform := range platforms {
+		atTheRoot := strings.TrimPrefix(platform, platformFolder+"/")
+		if _, err := os.Stat(atTheRoot); err == nil {
+			test.Errorf("%s sits at the root: move it into %s/", atTheRoot, platformFolder)
+		}
+		if modulePackages(test)[platform] == nil {
+			test.Errorf("%s is in platforms but holds no package", platform)
+		}
+	}
+	for name := range modulePackages(test) {
+		if isInside(name, platformFolder) && !slices.ContainsFunc(platforms, func(platform string) bool { return isInside(name, platform) }) {
+			test.Errorf("%s is in %s/ but not in platforms, so the floors' rules skip it", name, platformFolder)
+		}
+	}
+}
+
+// A package that moved to its own library is gone from here: a copy left behind would drift from
+// the one its users import.
+func TestNoPackageThatMovedOutIsStillHere(test *testing.T) {
+	for folder, home := range movedOut {
+		if _, err := os.Stat(folder); err == nil {
+			test.Errorf("%s/ is still here: it lives in %s now", folder, home)
 		}
 	}
 }

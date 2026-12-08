@@ -337,7 +337,7 @@ type SceneRenderer struct {
 	// would otherwise apply the gamma twice and wash the picture out.
 	LinearOutput bool
 	// SeeThrough clears to a transparent background instead of the horizon, so what lies behind
-	// the picture shows where nothing is drawn: a headset's view of the room (openxr's
+	// the picture shows where nothing is drawn: a headset's view of the room (go-meta-quest's openxr,
 	// Options.Passthrough). The surfaces drawn stay opaque.
 	SeeThrough bool
 

@@ -14,8 +14,8 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/akrck02/go-renderer/android/internal/videoframe"
 	"github.com/akrck02/go-renderer/failure"
+	"github.com/akrck02/go-renderer/platform/android/internal/videoframe"
 )
 
 // Video decodes a film's pictures with the phone's own decoders (the NDK's MediaCodec), a step at

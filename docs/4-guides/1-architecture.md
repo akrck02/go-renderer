@@ -39,14 +39,13 @@ scene, and it shows the result.
 | `overlay/internal/fontfiles` | Finds and reads the system's font files: the interface fonts `overlay.SystemFonts` hands out (named by the desktop through fontconfig, or found by name), the fallback fonts for the characters a program's fonts lack, mapped rather than copied, and read through a guard so a file another program writes over costs a glyph, not the program |
 | `scene/sample` | A made-up island that uses every feature the renderers draw, for tests and comparisons |
 | `backend/gles` | Renderers written once for OpenGL ES (WebGL2 in browsers, Android): a flat `FlatRenderer` and a simple `SceneRenderer`, over a small interface each platform implements ([in a browser](5-web.md)). The desktop's OpenGL implements it too, and draws its overlay and `opengl.FlatRenderer` through it |
-| `browser` | Built only for WebAssembly: a canvas as the window, its events as input, WebGL2, and the loop over `requestAnimationFrame` |
+| `platform/browser` | Built only for WebAssembly: a canvas as the window, its events as input, WebGL2, and the loop over `requestAnimationFrame` |
 | `platform/nintendo3ds` | Draws through the Nintendo 3DS's graphics chip with citro3d, built only for the `nintendo3ds` target (TinyGo); its matrix conversions are plain Go, tested on any computer ([on the 3DS](8-3ds.md)) |
-| `android` | Built only for Android: the program as a NativeActivity's shared library, its window, touches and drawing thread, direct OpenGL ES calls ([on Android](6-android.md)) |
-| `android/internal/keyreading`, `android/internal/pointerreading`, `android/internal/framepacing` | Android's keys, pointers and frame pacing in plain Go, so their rules are tested on any computer: a key by what the keyboard's layout writes on it, shortcuts and dead keys; a touch screen's fingers and pen, a mouse, and a touchpad's swipe and pinch; at most one frame per interval, and when the next is due. The android package reads the events in cgo and hands each over |
-| `android/internal/crashreport`, `android/internal/emojipicture`, `android/internal/orientation`, `android/internal/videoframe` | What the android package gets from the system, read in plain Go so it is tested on any computer: the last run's crash report (`LastCrash`), an emoji picture as Java hands it over, the rotation sensor's reading turned into the screen's orientation, and a film's decoded frame turned into RGBA |
-| `android/callmain` | Starts a program's `main` inside the shared library Android loads, which Go does not do there by itself; a package of its own because it holds Go assembly, which a package using cgo cannot |
-| `android/java` | The little Java an Android program carries, as source for the tool that packages it: what Android only offers to Java (a screen reader's view of the window, the view the on-screen keyboard types in, the phone's own emoji) |
-| `openxr` | Shows a scene in a headset through OpenXR, the standard headsets' runtimes speak (a Meta Quest's): a session over the OpenGL ES context `android.RunHeadset` holds, each eye's view every frame, and flat panels in the room ([headsets](14-headsets.md)) |
+| `platform/android` | Built only for Android: the program as a NativeActivity's shared library, its window, touches and drawing thread, direct OpenGL ES calls ([on Android](6-android.md)) |
+| `platform/android/internal/keyreading`, `platform/android/internal/pointerreading`, `platform/android/internal/framepacing` | Android's keys, pointers and frame pacing in plain Go, so their rules are tested on any computer: a key by what the keyboard's layout writes on it, shortcuts and dead keys; a touch screen's fingers and pen, a mouse, and a touchpad's swipe and pinch; at most one frame per interval, and when the next is due. The android package reads the events in cgo and hands each over |
+| `platform/android/internal/crashreport`, `platform/android/internal/emojipicture`, `platform/android/internal/orientation`, `platform/android/internal/videoframe` | What the android package gets from the system, read in plain Go so it is tested on any computer: the last run's crash report (`LastCrash`), an emoji picture as Java hands it over, the rotation sensor's reading turned into the screen's orientation, and a film's decoded frame turned into RGBA |
+| `platform/android/callmain` | Starts a program's `main` inside the shared library Android loads, which Go does not do there by itself; a package of its own because it holds Go assembly, which a package using cgo cannot |
+| `platform/android/java` | The little Java an Android program carries, as source for the tool that packages it: what Android only offers to Java (a screen reader's view of the window, the view the on-screen keyboard types in, the phone's own emoji) |
 | `window/desktop` | The desktop's window, through GLFW, and its loop, which both OpenGL and Metal use: GLFW events and input, drawing on demand, the fixed-step clock, redrawing while resizing, the pointer's shape and lock |
 | `scene` | The retained, backend-independent scene, with its overlay (labels, header, notices). A program tells the renderers what it changed through change marks (`Mesh.Version`, `Instances.Dirty` and `Changed`, taken with `TakeChanges`), which every renderer reads (`scene/changes.go` says who sets and who takes each) |
 | `gltf` | glTF 2.0 loading, including the renderer's extras |
@@ -63,6 +62,12 @@ scene, and it shows the result.
 | `cmd/web-island`, `cmd/web-emoji` | Programs for a web browser, through WebGL2: the sample island to turn around, and labels with emoji drawn in colour |
 | `cmd/triangle3ds`, `cmd/lights3ds`, `cmd/lamps3ds` | Programs for the Nintendo 3DS: a first triangle with frame times, 2D lights on panels, and point lights over a floor at night |
 
+A piece belongs in the renderer when it draws with the GPU or lives on the drawing contract; one
+that needs only the public API lives in its own library. Go for Meta Quest's `openxr`, the headset's
+OpenXR session, is one: it needs only `platform/android`, `backend/gles`, `graphics`, `input` and
+`failure`, so it lives with the headset it is for, in
+[Go for Meta Quest](https://github.com/akrck02/go-meta-quest).
+
 ## 🧱 The packages, in floors
 
 Think of the packages as a building: each floor rests on the ones below and never on those above.
@@ -78,19 +83,20 @@ and the tags that change the overlay's fonts and icons), and writes the diagram 
 
 ```
 7  cmd/visor
-6  cmd/triangle · cmd/web-emoji · cmd/web-island · openxr · viewer
-5  android · backend/opengl · browser · cmd/lamps3ds · cmd/lights3ds · cmd/triangle3ds
+6  cmd/triangle · cmd/web-emoji · cmd/web-island · viewer
+5  backend/opengl · cmd/lamps3ds · cmd/lights3ds · cmd/triangle3ds · platform/android ·
+   platform/browser
 4  backend/gles · backend/metal · platform/nintendo3ds
 3  backend/software · backend/vulkan · backend/webgpu · gltf · internal/handles · internal/sceneplan ·
    overlay · scene/sample · window/desktop
-2  android/internal/keyreading · scene · svg · viewpoint/camera · window
-1  android/internal/orientation · android/internal/pointerreading · draw2d · immediate ·
-   internal/deadkeys · overlay/internal/colourfont · overlay/internal/fontfiles · viewpoint
-0  android/callmain · android/internal/crashreport · android/internal/emojipicture ·
-   android/internal/framepacing · android/internal/videoframe · android/java · failure · graphics ·
-   input · internal/collectortest · internal/fitting · internal/grapheme · internal/shading ·
-   overlay/internal/circlemask · overlay/internal/colourfont/colourfonttest · overlay/lucide ·
-   platform/nintendo3ds/internal/etc1
+2  platform/android/internal/keyreading · scene · svg · viewpoint/camera · window
+1  draw2d · immediate · internal/deadkeys · overlay/internal/colourfont · overlay/internal/fontfiles ·
+   platform/android/internal/orientation · platform/android/internal/pointerreading · viewpoint
+0  failure · graphics · input · internal/collectortest · internal/fitting · internal/grapheme ·
+   internal/shading · overlay/internal/circlemask · overlay/internal/colourfont/colourfonttest ·
+   overlay/lucide · platform/android/callmain · platform/android/internal/crashreport ·
+   platform/android/internal/emojipicture · platform/android/internal/framepacing ·
+   platform/android/internal/videoframe · platform/android/java · platform/nintendo3ds/internal/etc1
 ```
 
 <!-- end of floors -->
@@ -99,17 +105,18 @@ When a change makes a package climb, it has started to lean on something above i
 worth a second look. `rules/architecture_test.go` checks that this diagram still holds.
 It also checks the rules that matter most:
 
-- Every backend sits in `backend/`, none at the root.
+- Every backend sits in `backend/`, and every platform in `platform/`: none at the root.
 - No backend or platform imports another, nor a package inside another. The backends in
-  `backend/` other than `gles`, and `android`, `browser` and `platform/nintendo3ds`, share what they have
-  in common through the packages below them (`backend/gles`, `internal/sceneplan`, `overlay`),
-  never through each other.
+  `backend/` other than `gles`, and the platforms in `platform/`, share what they have in common
+  through the packages below them (`backend/gles`, `internal/sceneplan`, `overlay`), never through
+  each other.
+- A package that moved to a library of its own (`openxr`) is not left here.
 - The scene and what a program fills it with (`graphics`, `scene`, `gltf`, `svg`, `draw2d`,
   `input`, `viewpoint` and its `camera`, `failure`) import no backend, platform or window: they
   work in a test, on any device.
 - What sits in an `internal/` folder (the module's, or a package's own, as
-  `android/internal/keyreading`) serves the packages above it and imports none of them: only the
-  packages of the rule before and other `internal/` ones.
+  `platform/android/internal/keyreading`) serves the packages above it and imports none of them:
+  only the packages of the rule before and other `internal/` ones.
 
 ## The immediate-mode contract
 

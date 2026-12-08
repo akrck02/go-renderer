@@ -2,7 +2,7 @@
 
 Some of what a phone offers is open to Java only: the text the on-screen keyboard edits,
 notifications, what a screen reader reads, the emoji no font file has, and the document chooser.
-Package `android` reaches each through JNI and a small Java class of `android/java`, built into
+Package `android` reaches each through JNI and a small Java class of `platform/android/java`, built into
 the application's `classes.dex` ([building](6-android.md#building)); without it, the program runs
 without them. How the package fits together is in [on Android](6-android.md).
 
@@ -76,7 +76,7 @@ control touched lit.
 
 **A mouse is a mouse.** A Chromebook, Samsung DeX, or a Bluetooth mouse on a tablet sends events
 whose source is the mouse (`AINPUT_SOURCE_MOUSE`), and they go their own way
-(`android/internal/pointerreading`): hovering moves the cursor, so the control under it is lit as on a desktop; each button is its own
+(`platform/android/internal/pointerreading`): hovering moves the cursor, so the control under it is lit as on a desktop; each button is its own
 (the right one is `MouseRight`, not a finger), followed from the buttons Android says are held in
 every event, since a second button pressed while one is held arrives only as a move; and the wheel
 scrolls, `ScrollDelta` up and `ScrollDeltaX` to the left, as GLFW and the browser give them. A mouse
@@ -127,7 +127,7 @@ tells, and `AskForNotifications` shows Android's question (the package names
 target in the program's own words (a screen, a thing's id); when it is touched, `OpenedNotification()`
 returns it, once, so the program can show that thing. Ask it in every frame: it reads the activity's
 intent only when the program has just come to the front. For the touch to reach a program already
-open, the package's activity is go-renderer's `Activity` (`android/java/Activity.java`, a
+open, the package's activity is go-renderer's `Activity` (`platform/android/java/Activity.java`, a
 `NativeActivity` that keeps the intent bringing it back), as go-ui-apk names it; with Android's own
 `NativeActivity` only the touch that starts the program carries its target. Each number has its own
 pending intent, so two notifications never swap targets.
@@ -177,7 +177,7 @@ the back puts it away first, as everywhere on Android.
 A screen reader (TalkBack, or any accessibility service) reads what a view holds through the
 view's `AccessibilityNodeProvider`, an abstract Java class: JNI can call Java, but cannot make a
 subclass, and a proxy only stands in for interfaces. So the package carries one class,
-`ScreenReader.java`, embedded in package `android/java` for the tool that compiles it.
+`ScreenReader.java`, embedded in package `platform/android/java` for the tool that compiles it.
 
 ```text
 the program's interface   the nodes of a frame: what each is, where, its state (go-ui makes them)

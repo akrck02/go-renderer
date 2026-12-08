@@ -33,18 +33,17 @@ PACKAGES = [
     ("overlay", "15-overlay.md", "", ""),
     ("backend/metal", "14-backend-metal.md", "darwin", "arm64"),  # macOS: elsewhere it is a stub that says so
     ("backend/gles", "13-backend-gles.md", "", ""),
-    ("browser", "11-browser.md", "js", "wasm"),
-    ("android", "10-android.md", "android", "arm64"),
+    ("platform/browser", "11-platform-browser.md", "js", "wasm"),
+    ("platform/android", "10-platform-android.md", "android", "arm64"),
     ("window/desktop", "17-window-desktop.md", "", ""),
     ("failure", "18-failure.md", "", ""),
     ("backend/software", "19-backend-software.md", "", ""),
     ("backend/vulkan", "20-backend-vulkan.md", "", ""),
     ("backend/webgpu", "21-backend-webgpu.md", "", ""),
     ("platform/nintendo3ds", "24-platform-nintendo3ds.md", "linux", "arm"),
-    ("openxr", "25-openxr.md", "android", "arm64"),
     ("overlay/lucide", "26-overlay-lucide.md", "", ""),
-    ("android/java", "27-android-java.md", "android", "arm64"),
-    ("android/callmain", "28-android-callmain.md", "android", "arm64"),
+    ("platform/android/java", "27-platform-android-java.md", "android", "arm64"),
+    ("platform/android/callmain", "28-platform-android-callmain.md", "android", "arm64"),
 ]
 
 # The build tags a package is made only with, for go doc to read its files.
