@@ -16,7 +16,7 @@ import (
 )
 
 // moduleRoot is the folder of go.mod, seen from this package's folder.
-const moduleRoot = ".."
+const moduleRoot = "../.."
 
 // usesOfController counts the places in the module's code, tests left out, that name the
 // Controller contract: as camera.Controller from another package, or as Controller inside this
@@ -38,7 +38,7 @@ func usesOfController(test *testing.T) (uses int, declared bool) {
 		if err != nil {
 			return nil // a file for another platform's tags may not parse here; it names nothing we count
 		}
-		inCamera := parsed.Name.Name == "camera" && filepath.Dir(path) == filepath.Join(moduleRoot, "camera")
+		inCamera := parsed.Name.Name == "camera" && filepath.Dir(path) == filepath.Join(moduleRoot, "viewpoint", "camera")
 		fileUses, fileDeclares := controllerNames(parsed, inCamera)
 		uses += fileUses
 		declared = declared || fileDeclares
