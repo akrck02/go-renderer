@@ -21,7 +21,7 @@ scene, and it shows the result.
 | Package | Role |
 |---|---|
 | `graphics` | Vectors, matrices, coordinate spaces and transformations |
-| `window` | A program in a window: what the window is (`Options`), what runs every frame (`Callbacks`: a fixed-step `Update`, `Draw`) and what both share (`Application`) |
+| `window` | A program in a window: what the window is (`Options`), what runs every frame (`Callbacks`: a fixed-step `Update`, `Draw`) and what both share (`Application`); and what the desktop, browser and Android loops share: the fixed-step clock and update step, `Settle` for a capture at rest, `PaintWanted`, which tells whether a frame is painted, and `FollowedAtOnce`, whether the next one comes at once |
 | `immediate` | The hand-written immediate-mode contract: `Renderer`, `Mesh`, `Model` |
 | `opengl`, `metal` | Backends behind the contract (`opengl.Window` and `opengl.Renderer`); OpenGL is the complete one. `metal` also has `FlatWindow` and `FlatRenderer` for a flat interface, and `SceneWindow` and `SceneRenderer` for a scene, through Metal on macOS ([how](7-metal.md)) |
 | `software`, `vulkan`, `webgpu` | Backends behind the contract that will be built later. Until then every function returns its package's `NotImplemented` code (`software.not-implemented`, `vulkan.not-implemented`, `webgpu.not-implemented`), checked with `errors.Is` |
@@ -47,8 +47,7 @@ scene, and it shows the result.
 | `android/callmain` | Starts a program's `main` inside the shared library Android loads, which Go does not do there by itself; a package of its own because it holds Go assembly, which a package using cgo cannot |
 | `android/java` | The little Java an Android program carries, as source for the tool that packages it: what Android only offers to Java (a screen reader's view of the window, the view the on-screen keyboard types in, the phone's own emoji) |
 | `openxr` | Shows a scene in a headset through OpenXR, the standard headsets' runtimes speak (a Meta Quest's): a session over the OpenGL ES context `android.RunHeadset` holds, each eye's view every frame, and flat panels in the room ([headsets](14-headsets.md)) |
-| `frameloop` | What the desktop, browser and Android loops share: the fixed-step clock and update step, `Settle` for a capture at rest, `PaintWanted`, which tells whether a frame is painted, and `FollowedAtOnce`, whether the next one comes at once |
-| `windowloop` | The window loop both OpenGL and Metal use: GLFW events and input, drawing on demand, the fixed-step clock, redrawing while resizing, the pointer's shape and lock |
+| `window/desktop` | The desktop's window, through GLFW, and its loop, which both OpenGL and Metal use: GLFW events and input, drawing on demand, the fixed-step clock, redrawing while resizing, the pointer's shape and lock |
 | `scene` | The retained, backend-independent scene, with its overlay (labels, header, notices). A program tells the renderers what it changed through change marks (`Mesh.Version`, `Instances.Dirty` and `Changed`, taken with `TakeChanges`), which every renderer reads (`scene/changes.go` says who sets and who takes each) |
 | `gltf` | glTF 2.0 loading, including the renderer's extras |
 | `overlay` | Lays out the overlay as rectangles of one atlas of glyphs, icons and rounded corners (no graphics context needed) |
@@ -79,10 +78,10 @@ and the tags that change the overlay's fonts and icons), and writes the diagram 
 ```
 7  cmd/visor
 6  . · cmd/web-emoji · cmd/web-island · openxr · viewer
-5  android · browser · cmd/lamps3ds · cmd/lights3ds · cmd/triangle3ds · metal · opengl
-4  gles · nintendo3ds · windowloop
-3  frameloop · gltf · internal/handles · internal/sceneplan · overlay · scene/sample · software ·
-   vulkan · webgpu
+5  android · browser · cmd/lamps3ds · cmd/lights3ds · cmd/triangle3ds · opengl
+4  gles · metal · nintendo3ds
+3  gltf · internal/handles · internal/sceneplan · overlay · scene/sample · software · vulkan ·
+   webgpu · window/desktop
 2  android/internal/keyreading · camera · scene · svg · window
 1  android/internal/orientation · android/internal/pointerreading · draw2d · immediate ·
    internal/deadkeys · overlay/internal/colourfont · overlay/internal/fontfiles · viewpoint
@@ -133,7 +132,7 @@ depend on the frame rate.
 An application that is mostly still (a window of controls) sets `DrawOnDemand`: the loop then
 sleeps in `glfw.WaitEvents` and draws only when input arrives, when the program asked for a frame
 with `input.State.RequestFrame` (a caret's next blink), or when another goroutine calls
-`opengl.Wake` (or `windowloop.Wake`). A frame asked for soon, from `Update` or
+`opengl.Wake` (or `desktop.Wake`). A frame asked for soon, from `Update` or
 `Draw`, is the next of an animation and is owed the time that passed, so the animation keeps its
 clock's pace; a frame that answers input after a wait, or one asked for a wait ahead (a caret's
 blink, 100 ms or more), runs one step: nothing moved meanwhile. The loop cannot tell a slow
@@ -148,7 +147,7 @@ the last one shown (Go UI compares `draw2d.List.Fingerprint`), and the loop then
 presents it.
 
 Every loop (the desktop's, the browser's and Android's) steps the program with
-`frameloop.StepFrame`, so its pace follows the clock and not the frame rate: a frame runs as many
+`window.StepFrame`, so its pace follows the clock and not the frame rate: a frame runs as many
 fixed steps as the time since the last one requires, at most a quarter of a second's worth after a
 stall. In the default, continuous mode a frame is drawn only after an update step, so a display
 faster than the updates does not draw the same picture twice. Two kinds of frame borrow a step from
@@ -163,7 +162,7 @@ one step, not a quarter of a second's. While a
 window is being resized, it is redrawn from GLFW's refresh callback, since macOS holds the loop
 until the mouse is let go.
 
-This loop lives in `windowloop` and knows nothing about the graphics interface: `windowloop.Run`
+This loop lives in `window/desktop` and knows nothing about the graphics interface: `desktop.Run`
 takes the window, the application and a function that draws and shows one frame. The OpenGL
 backend and the Metal flat window both use it, so they behave the same way.
 

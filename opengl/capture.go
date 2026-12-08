@@ -1,13 +1,13 @@
 package opengl
 
 import (
-	"github.com/akrck02/go-renderer/failure"
 	"image"
 	"image/png"
 	"os"
 	"time"
 
-	"github.com/akrck02/go-renderer/frameloop"
+	"github.com/akrck02/go-renderer/failure"
+
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/window"
 	"github.com/go-gl/gl/v4.1-core/gl"
@@ -18,10 +18,10 @@ import (
 const bytesPerPixel = 4
 
 // capture draws a Headless application's frame once it has settled and saves it.
-func (opengl *Window) capture(app *window.Application, clock *frameloop.Clock) error {
+func (opengl *Window) capture(app *window.Application, clock *window.Clock) error {
 	drawFrame := func() error {
 		glfw.PollEvents()
-		if err := frameloop.RunUpdateStep(app, clock.Step()); err != nil {
+		if err := window.RunUpdateStep(app, clock.Step()); err != nil {
 			return err
 		}
 		return opengl.Draw(app)
@@ -32,7 +32,7 @@ func (opengl *Window) capture(app *window.Application, clock *frameloop.Clock) e
 		}
 	}
 	if app.Input != nil {
-		if err := frameloop.Settle(takeAskedFrameDelay(app.Input.Feed()), drawFrame, time.Sleep); err != nil {
+		if err := window.Settle(takeAskedFrameDelay(app.Input.Feed()), drawFrame, time.Sleep); err != nil {
 			return err
 		}
 	}
@@ -90,7 +90,7 @@ func flipRows(pixels []byte, width, height int) *image.NRGBA {
 	return picture
 }
 
-// takeAskedFrameDelay gives frameloop.Settle the delay the program asked for its next frame, then
+// takeAskedFrameDelay gives window.Settle the delay the program asked for its next frame, then
 // takes the request: the time left, shortened by the frame that asked, would take a wait asked
 // just over a motion's delay for motion.
 func takeAskedFrameDelay(feed input.Feed) func() (time.Duration, bool) {

@@ -47,7 +47,7 @@ func init() {
 var keysByCharacter = map[string]input.Key{"+": input.KeyPlus, "=": input.KeyPlus, "-": input.KeyMinus}
 
 // placesKnownByCharacter are the places where the US layout writes = and -, which the desktop
-// knows only by the character they write (windowloop): the Spanish ¡ and ', the Swiss ' or the
+// knows only by the character they write (window/desktop): the Spanish ¡ and ', the Swiss ' or the
 // German ß there are neither KeyPlus nor KeyMinus. The page reads them so too once it knows
 // what they write without Shift, from the layout (readLayout) or a press without Shift; a first
 // press with Shift, where the browser cannot tell the layout, still reads them by place

@@ -5,7 +5,7 @@ import "github.com/akrck02/go-renderer/opengl"
 ```
 
 Package opengl draws with OpenGL 4.1 on the desktop. Window runs a
-window.Application in a GLFW window (its loop is windowloop's) and draws
+window.Application in a GLFW window (its loop is window/desktop's) and draws
 its immediate-mode shapes with Renderer, the immediate.Renderer contract.
 SceneRenderer draws a whole scene.Scene as internal/sceneplan plans it: shadows,
 sky, water, instances and the overlay. FlatRenderer paints only a draw2d.List,
@@ -16,7 +16,7 @@ in the overlay package.
 
 | Function | |
 |---|---|
-| `func SetZoom(factor float64)` | SetZoom makes the window draw that many times larger than the screen's scale, as a browser's zoom does (see windowloop.SetZoom). |
+| `func SetZoom(factor float64)` | SetZoom makes the window draw that many times larger than the screen's scale, as a browser's zoom does (see desktop.SetZoom). |
 | `func Wake()` | Wake makes a window that draws on demand draw a frame now: for a program whose data changes on another goroutine (a download finishing, a message arriving). |
 | `func Zoom() float64` | Zoom is the zoom SetZoom gave, 1 by default. |
 

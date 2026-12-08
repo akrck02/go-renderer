@@ -17,7 +17,6 @@ import (
 
 	"github.com/akrck02/go-renderer/android/internal/crashreport"
 	"github.com/akrck02/go-renderer/android/internal/framepacing"
-	"github.com/akrck02/go-renderer/frameloop"
 	"github.com/akrck02/go-renderer/gles"
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/window"
@@ -72,7 +71,7 @@ type activityWindow struct {
 	activityThread
 	app      *window.Application
 	draw     func(functions GL, fresh bool) error
-	clock    *frameloop.Clock
+	clock    *window.Clock
 	reader   queueReader
 	surface  C.surface
 	open     bool                      // the surface is there to draw on
@@ -102,7 +101,7 @@ func Run(app *window.Application, options Options, draw func(functions GL, fresh
 	current := &activityWindow{
 		app:            app,
 		draw:           draw,
-		clock:          frameloop.NewClock(app.FixedStepSeconds),
+		clock:          window.NewClock(app.FixedStepSeconds),
 		limit:          framepacing.FrameCap{Interval: time.Second / time.Duration(rate)},
 		next:           framepacing.FrameSchedule{Asked: true},
 		activityThread: activityThread{hidden: options.Hidden, shown: options.Shown},

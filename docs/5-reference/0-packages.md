@@ -35,7 +35,7 @@ root), so they say exactly what `go doc` says; for the whole comment of anything
 | [`svg`](23-svg.md) | SVG documents read and drawn into pictures, as icon sets need |
 | [`gltf`](6-gltf.md) | glTF 2.0 with the renderer's extras |
 | [`graphics`](7-graphics.md) | `Vector`, `Matrix`, transformations and projections |
-| [`window`](8-window.md) | A program in a window: its `Options`, its `Callbacks` (update, draw) and the `Application` they make |
+| [`window`](8-window.md) | A program in a window: its `Options`, its `Callbacks` (update, draw) and the `Application` they make, and the fixed-step clock every loop shares |
 | [`immediate`](22-immediate.md) | The immediate-mode `Renderer` contract: shapes drawn at once, every frame |
 | [`scene/sample`](9-scene-sample.md) | A made-up island that uses every feature, needing no files |
 | [`failure`](18-failure.md) | Error codes: `Define`, `Wrap`, checked with `errors.Is` |
@@ -57,8 +57,7 @@ Programs rarely use these directly: `viewer` and go-ui's `window` choose and dri
 | [`android/callmain`](28-android-callmain.md) | Starts a program's `main` inside the shared library Android loads |
 | [`openxr`](25-openxr.md) | A scene in a headset through OpenXR: the session, its frames, panels and controllers, built with `GOOS=android` |
 | [`nintendo3ds`](24-nintendo3ds.md) | The Nintendo 3DS's graphics chip: its screens, a flat and a scene renderer, built with the `nintendo3ds` tag |
-| [`windowloop`](17-windowloop.md) | The GLFW window loop OpenGL and Metal share |
-| [`frameloop`](12-frameloop.md) | The fixed-step clock every loop shares |
+| [`window/desktop`](17-window-desktop.md) | The desktop's GLFW window and loop, which OpenGL and Metal share |
 | [`software`](19-software.md), [`vulkan`](20-vulkan.md), [`webgpu`](21-webgpu.md) | Backends of the immediate-mode contract, to be built later: every function returns `<backend>.not-implemented` |
 
 The backends also share two packages of the module's own, which programs cannot import:

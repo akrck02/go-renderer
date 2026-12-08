@@ -24,7 +24,7 @@ cgo is off, or there is no C compiler. Install one (`gcc`, or Xcode's command li
 with `xcode-select --install`) and check that `go env CGO_ENABLED` prints `1`.
 
 Packages that need no window (`scene`, `draw2d`, `input`, `gltf`, `gles`, `overlay`)
-build without cgo. Only `opengl`, `windowloop`, `viewer`, `metal` (on macOS), `cmd/visor` and the
+build without cgo. Only `opengl`, `window/desktop`, `viewer`, `metal` (on macOS), `cmd/visor` and the
 root's `main.go` need it.
 
 ### Warnings on macOS: `'glClear' is deprecated`, `MTLStorageModeManaged is deprecated`
@@ -314,7 +314,7 @@ pictures are not drawn yet. The other backends are stubs, to be built later (see
 
 ### In a browser: `build constraints exclude all Go files in …/opengl`
 
-`opengl`, `windowloop` and `viewer` need GLFW, which does not exist in a browser. A web page uses
+`opengl`, `window/desktop` and `viewer` need GLFW, which does not exist in a browser. A web page uses
 `browser` and `gles` instead; see [in a web browser](4-guides/5-web.md). The CI vets every package a
 page can use with `GOOS=js GOARCH=wasm`.
 

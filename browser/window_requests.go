@@ -72,7 +72,7 @@ func (window *windowRequests) fullscreenChanged(asked *input.Requests) {
 
 // applyCursorLock locks the pointer to the canvas while the program asks (input.State's
 // LockCursor), for a camera turned by the mouse, and lets it go when it asks no more, as the
-// desktop's windowloop.CursorLock does. A browser locks the pointer only while the page answers a
+// desktop.CursorLock does. A browser locks the pointer only while the page answers a
 // press or a key, so a request waits for the next one (answering is true then); letting go needs
 // no such moment. The lock is the page's once the browser says so (pointerlockchange).
 func (window *windowRequests) applyCursorLock(element js.Value, asked *input.Requests, answering bool) {

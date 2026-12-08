@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-// screenTests names the variable that lets tests open windows, as in windowloop.
+// screenTests names the variable that lets tests open windows, as in window/desktop.
 const screenTests = "GO_RENDERER_SCREEN_TESTS"
 
 // longestRun is how long a run that should end by itself may take.
@@ -192,7 +192,7 @@ func TestALookAtThatIsNotANumberIsRefused(test *testing.T) {
 
 // A capture ends soon whatever numbers the sun and the walker start at. With an infinite sun
 // elevation, or a pitch that is not a number, the view never comes to rest, and
-// frameloop.Settle counted each frame asked for at once as one millisecond of its two
+// window.Settle counted each frame asked for at once as one millisecond of its two
 // seconds: 2,000 frames, 85 seconds under xvfb, before the picture was taken.
 func TestACaptureWithNumbersThatNeverSettleEndsSoon(test *testing.T) {
 	binary := builtVisor(test)

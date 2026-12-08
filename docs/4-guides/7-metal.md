@@ -31,7 +31,7 @@ Direct3D, but brings a large native library and young Go bindings.
 ## How it fits together
 
 <p align="center">
-  <img alt="An interface (a draw2d.List, what Go UI draws) goes through the painter (overlay: quads of one atlas, plain Go), then to metal.FlatRenderer on macOS or opengl.FlatRenderer elsewhere; one window loop (windowloop) serves both: GLFW events, drawing on demand, resizing" src="../images/metal-stack.svg" width="880">
+  <img alt="An interface (a draw2d.List, what Go UI draws) goes through the painter (overlay: quads of one atlas, plain Go), then to metal.FlatRenderer on macOS or opengl.FlatRenderer elsewhere; one window loop (window/desktop) serves both: GLFW events, drawing on demand, resizing" src="../images/metal-stack.svg" width="880">
 </p>
 
 | Layer | What it does |
@@ -40,7 +40,7 @@ Direct3D, but brings a large native library and young Go bindings.
 | `draw2d.List` | What an interface draws, the same for every backend |
 | overlay painter | Turns the list into quads of two atlases, glyphs and pictures (plain Go, no OpenGL) |
 | `metal.FlatRenderer` | Uploads the atlases and the quads, draws them, presents the drawable |
-| `windowloop` | Shared by both backends: GLFW events, drawing on demand, the resize follower |
+| `window/desktop` | Shared by both backends: GLFW events, drawing on demand, the resize follower |
 | GLFW | Creates the window; with Metal it creates no OpenGL context (`NoAPI`) |
 
 The painter lives in `overlay`, apart from every backend, and imports nothing from OpenGL, so
@@ -174,7 +174,7 @@ minute through all of them, on an Apple M4 with a 2560 × 1664 screen, measured 
 | The GPU's buffers (IOAccelerator) | 5 MB | 5 MB |
 
 The two drawables are the floor of a Retina window: each is the whole window at four bytes a
-pixel. What the program can still shape is Go's part (see `windowloop`, which gives freed memory
+pixel. What the program can still shape is Go's part (see `window/desktop`, which gives freed memory
 back after three idle seconds, and the overlay guide, on mapped fonts).
 
 ---

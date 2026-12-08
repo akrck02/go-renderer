@@ -116,7 +116,7 @@ Nintendo layout's "B" is still `PadA`, the bottom button.
 `SetFullscreen(true)` **asks** for the whole screen, and `Fullscreen()` tells what was asked. The
 backend applies it after the frame, in its own way:
 
-- **A desktop window** (`windowloop`) moves to the screen that holds most of it, at that screen's
+- **A desktop window** (`window/desktop`) moves to the screen that holds most of it, at that screen's
   size. Asked no more, it goes back to its place and size. Without a screen (a headless display),
   the request is dropped and `Fullscreen()` turns false. The system gives the new size when it
   likes, on Wayland not always with a size event, so for half a second after the change the

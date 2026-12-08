@@ -57,7 +57,7 @@ Most of Go Renderer is plain Go and builds for WebAssembly as it is: the scene (
 frame planning (`internal/sceneplan`), cameras (`camera`), glTF loading (`gltf`), input (`input`), the
 2D draw lists (`draw2d`) and the overlay painter with its atlas and fonts (`overlay`, which
 rasterises on the processor and embeds its fonts with `go:embed`). Only three packages are tied to
-the desktop, through GLFW and cgo: `opengl`, `windowloop` and `viewer`.
+the desktop, through GLFW and cgo: `opengl`, `window/desktop` and `viewer`.
 
 So the browser needed three things: **a window** (a canvas and its events), **a loop** that does
 not use GLFW, and **a renderer** that speaks WebGL2.
@@ -65,7 +65,7 @@ not use GLFW, and **a renderer** that speaks WebGL2.
 ## How it fits together
 
 <p align="center">
-  <img alt="Your program, the same scene, camera and update function as on the desktop, runs in a canvas (browser: its events, requestAnimationFrame) or in a NativeActivity (android: its window, touches, a thread); both draw through gles, renderers written once in GLSL ES 1.00 over gles.Functions. The clock and update step are shared with the desktop (frameloop)" src="../images/platforms.svg" width="880">
+  <img alt="Your program, the same scene, camera and update function as on the desktop, runs in a canvas (browser: its events, requestAnimationFrame) or in a NativeActivity (android: its window, touches, a thread); both draw through gles, renderers written once in GLSL ES 1.00 over gles.Functions. The clock and update step are shared with the desktop (window)" src="../images/platforms.svg" width="880">
 </p>
 
 | Layer | What it does |
@@ -73,7 +73,7 @@ not use GLFW, and **a renderer** that speaks WebGL2.
 | Your program | The same scene, camera and update function as on the desktop |
 | `browser` (js only) | The canvas, its events → `input.State`, `requestAnimationFrame`, WebGL2 |
 | `gles` | `FlatRenderer` and `SceneRenderer`, in GLSL ES 1.00, over `gles.Functions` |
-| `frameloop` | The fixed-step clock, shared with `windowloop` |
+| `window` | The fixed-step clock, shared with `window/desktop` |
 | `overlay`, `scene`, `camera`… | Unchanged |
 
 ### `gles`: renderers written once for OpenGL ES
@@ -169,10 +169,10 @@ once.
 - **Clipboard.** Copied text is kept by the page and offered to the system clipboard; pasting takes
   what the browser's paste event brings. Reading the system clipboard at any other time needs a
   permission, so it is not done.
-- **The loop.** `browser.Run` is `windowloop.Run`'s twin: the same fixed-step clock
-  (`frameloop`, shared by both), the same drawing on demand. It asks for an animation frame only
+- **The loop.** `browser.Run` is `desktop.Run`'s twin: the same fixed-step clock
+  (in `window`, shared by both), the same drawing on demand. It asks for an animation frame only
   when something happens (an event, a size change, `RequestFrame`, `browser.Wake`), so a page left
-  alone draws no frames at all. Each frame steps with `frameloop.StepFrame`, so a program's pace
+  alone draws no frames at all. Each frame steps with `window.StepFrame`, so a program's pace
   follows the clock whatever the screen's rate. When the mouse leaves the canvas with no button
   held, the pointer goes off it, so nothing stays hovered; a drag, which the canvas captured, goes
   on.
@@ -205,7 +205,7 @@ servers usually do on the fly. The fonts and icons are inside it, so the page lo
 
 ## Testing
 
-- `go test ./gles ./frameloop` on any computer: the renderers against the fake (shaders are
+- `go test ./gles ./window` on any computer: the renderers against the fake (shaders are
   GLSL ES 1.00 with nothing newer, one draw call for an interface, the atlas and meshes uploaded only when they
   change).
 - `GOOS=js GOARCH=wasm go test ./browser ./gles ./overlay` runs the tests under Node.js

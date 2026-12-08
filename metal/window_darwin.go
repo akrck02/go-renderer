@@ -9,10 +9,9 @@ import (
 
 	"github.com/go-gl/glfw/v3.4/glfw"
 
-	"github.com/akrck02/go-renderer/frameloop"
 	"github.com/akrck02/go-renderer/overlay"
 	"github.com/akrck02/go-renderer/window"
-	"github.com/akrck02/go-renderer/windowloop"
+	"github.com/akrck02/go-renderer/window/desktop"
 )
 
 // FlatWindow runs an application that only draws flat shapes (an interface) through Metal, with
@@ -82,13 +81,13 @@ type metalWindow struct {
 
 // run opens the window, makes its renderer and runs the loop, or captures one frame.
 func (metal *metalWindow) run(app *window.Application, makeRenderer func(*glfw.Window, bool) (capturer, error)) error {
-	if !windowloop.OnMainThread() {
-		return windowloop.NotOnMainThread
+	if !desktop.OnMainThread() {
+		return desktop.NotOnMainThread
 	}
-	if err := windowloop.StartGLFW(); err != nil {
+	if err := desktop.StartGLFW(); err != nil {
 		return err
 	}
-	defer windowloop.StopGLFW()
+	defer desktop.StopGLFW()
 	glfwWindow, err := openWindow(app)
 	if err != nil {
 		return err
@@ -102,13 +101,13 @@ func (metal *metalWindow) run(app *window.Application, makeRenderer func(*glfw.W
 	defer renderer.Close()
 
 	if app.Input != nil {
-		windowloop.ForwardInput(glfwWindow, app.Input)
+		desktop.ForwardInput(glfwWindow, app.Input)
 	}
-	clock := frameloop.NewClock(app.FixedStepSeconds)
+	clock := window.NewClock(app.FixedStepSeconds)
 	if app.Kind == window.Headless {
 		return metal.capture(app, clock, renderer)
 	}
-	return windowloop.Run(glfwWindow, app, clock, func() error { return metal.drawFrame(app) })
+	return desktop.Run(glfwWindow, app, clock, func() error { return metal.drawFrame(app) })
 }
 
 // openWindow makes a window with no OpenGL context, for a Metal layer.
@@ -149,14 +148,14 @@ func drawApplication(app *window.Application) error {
 
 // capture runs a few update steps so the application settles, drawing each frame off screen, and
 // saves the last as a PNG.
-func (metal *metalWindow) capture(app *window.Application, clock *frameloop.Clock, renderer capturer) error {
+func (metal *metalWindow) capture(app *window.Application, clock *window.Clock, renderer capturer) error {
 	renderer.startCapturing()
 	for frame := 0; frame < 3; frame++ {
 		glfw.PollEvents()
 		if app.Input != nil {
-			windowloop.UpdateSizes(metal.window, app.Input)
+			desktop.UpdateSizes(metal.window, app.Input)
 		}
-		if err := frameloop.RunUpdateStep(app, clock.Step()); err != nil {
+		if err := window.RunUpdateStep(app, clock.Step()); err != nil {
 			return err
 		}
 		if err := drawApplication(app); err != nil {
@@ -166,12 +165,12 @@ func (metal *metalWindow) capture(app *window.Application, clock *frameloop.Cloc
 	if app.Input != nil {
 		drawFrame := func() error {
 			glfw.PollEvents()
-			if err := frameloop.RunUpdateStep(app, clock.Step()); err != nil {
+			if err := window.RunUpdateStep(app, clock.Step()); err != nil {
 				return err
 			}
 			return drawApplication(app)
 		}
-		if err := frameloop.Settle(app.Input.Feed().TakeFrameRequest, drawFrame, time.Sleep); err != nil {
+		if err := window.Settle(app.Input.Feed().TakeFrameRequest, drawFrame, time.Sleep); err != nil {
 			return err
 		}
 	}

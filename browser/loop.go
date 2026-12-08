@@ -7,7 +7,6 @@ import (
 	"syscall/js"
 	"time"
 
-	"github.com/akrck02/go-renderer/frameloop"
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/window"
 )
@@ -24,7 +23,7 @@ func Run(canvas *Canvas, app *window.Application, drawFrame func() error) error 
 	if app.Input == nil {
 		app.Input = input.NewState()
 	}
-	loop := &frameLoop{canvas: canvas, app: app, drawFrame: drawFrame, clock: frameloop.NewClock(app.FixedStepSeconds),
+	loop := &frameLoop{canvas: canvas, app: app, drawFrame: drawFrame, clock: window.NewClock(app.FixedStepSeconds),
 		onDemand: app.DrawOnDemand, done: make(chan error, 1)}
 	canvas.attach(app.Input)
 	canvas.changed = loop.request
@@ -99,7 +98,7 @@ type frameLoop struct {
 	canvas        *Canvas
 	app           *window.Application
 	drawFrame     func() error
-	clock         *frameloop.Clock
+	clock         *window.Clock
 	onDemand      bool
 	frameCallback js.Func
 	timerCallback js.Func
@@ -146,13 +145,13 @@ func (loop *frameLoop) frame() {
 		return
 	}
 	// a canvas is never fresh nor behind its size: the browser keeps its picture and resizes it
-	if frameloop.PaintWanted(loop.app, false, false, stepped) {
+	if window.PaintWanted(loop.app, false, false, stepped) {
 		if err := loop.drawFrame(); err != nil {
 			loop.finish(err)
 			return
 		}
 		loop.drew = true
-		frameloop.NoteFrameRequest(loop.clock, loop.app) // a frame asked for from Draw
+		window.NoteFrameRequest(loop.clock, loop.app) // a frame asked for from Draw
 	}
 	loop.canvas.window.showCursor(loop.canvas.element, loop.canvas.asked())
 	loop.canvas.answerRequests(false)
@@ -172,14 +171,14 @@ func (loop *frameLoop) endFrame() {
 
 // step runs the update steps the elapsed time requires, and tells whether any ran.
 func (loop *frameLoop) step() (bool, error) {
-	return frameloop.StepFrame(loop.clock, loop.app, false)
+	return window.StepFrame(loop.clock, loop.app, false)
 }
 
 // scheduleNext decides when the next frame comes: at the next animation frame when
-// frameloop.FollowedAtOnce says so, otherwise at the time a frame was asked for, or when the next
+// window.FollowedAtOnce says so, otherwise at the time a frame was asked for, or when the next
 // event arrives.
 func (loop *frameLoop) scheduleNext(hadInput bool) {
-	if frameloop.FollowedAtOnce(loop.onDemand, hadInput) {
+	if window.FollowedAtOnce(loop.onDemand, hadInput) {
 		loop.request()
 		return
 	}

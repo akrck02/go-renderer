@@ -16,7 +16,7 @@ import (
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/opengl"
 	"github.com/akrck02/go-renderer/window"
-	"github.com/akrck02/go-renderer/windowloop"
+	"github.com/akrck02/go-renderer/window/desktop"
 )
 
 // runOneFrame runs a window that draws one frame and stops, with an input state of its own. Run
@@ -127,7 +127,7 @@ func wakeWithoutPause() (stop func()) {
 			case <-stopping:
 				return
 			default:
-				windowloop.Wake()
+				desktop.Wake()
 			}
 		}
 	})

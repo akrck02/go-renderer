@@ -24,7 +24,7 @@ func TestTheLayoutTellsWhatAShiftedKeyWritesWithoutShift(test *testing.T) {
 }
 
 // The desktop knows the keys where the US layout writes = and - only by the character they write
-// (windowloop, b069bdc): on a Spanish keyboard they write ¡ and ', which must not zoom a camera.
+// (window/desktop, b069bdc): on a Spanish keyboard they write ¡ and ', which must not zoom a camera.
 // Where the browser tells the layout, the page reads them so from the first press, with Shift or
 // not, and a key there that writes + still zooms.
 func TestTheUSEqualAndMinusPlacesFollowTheLayout(test *testing.T) {

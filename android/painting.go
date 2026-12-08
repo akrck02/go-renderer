@@ -21,7 +21,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/akrck02/go-renderer/frameloop"
+	"github.com/akrck02/go-renderer/window"
 )
 
 // paintWhenDue runs the frame's update steps and draws, when a frame is wanted and the cap allows
@@ -37,7 +37,7 @@ func (current *activityWindow) paintWhenDue() error {
 	current.updateSizes()
 	resized := state.FramebufferWidth != width || state.FramebufferHeight != height
 	hadInput := state.Feed().HasInput()
-	stepped, err := frameloop.StepFrame(current.clock, current.app, resized)
+	stepped, err := window.StepFrame(current.clock, current.app, resized)
 	if err != nil {
 		return err
 	}
@@ -45,12 +45,12 @@ func (current *activityWindow) paintWhenDue() error {
 		C.leave_program() // nothing in the program went back: it leaves, as phones' own do
 	}
 	behind := C.surface_behind(&current.surface) != 0
-	if frameloop.PaintWanted(current.app, current.fresh, behind, stepped) {
+	if window.PaintWanted(current.app, current.fresh, behind, stepped) {
 		current.paint()
-		frameloop.NoteFrameRequest(current.clock, current.app) // a frame asked for from Draw
+		window.NoteFrameRequest(current.clock, current.app) // a frame asked for from Draw
 	}
 	// one drawn at the size before a rotation is drawn again, now the surface has the new one
-	current.next.Asked = frameloop.FollowedAtOnce(current.app.DrawOnDemand, hadInput) || behind
+	current.next.Asked = window.FollowedAtOnce(current.app.DrawOnDemand, hadInput) || behind
 	if delay, requested := state.Feed().TakeFrameRequest(); requested {
 		current.next.RequestAt(time.Now().Add(delay))
 	}

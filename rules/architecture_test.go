@@ -38,7 +38,7 @@ var backendsAndPlatforms = []string{"opengl", "metal", "software", "vulkan", "we
 var deviceFree = []string{"graphics", "scene", "gltf", "svg", "draw2d", "input", "camera", "viewpoint", "failure"}
 
 // What opens a window or draws, which deviceFree packages never import.
-var drawing = append(slices.Clone(backendsAndPlatforms), "gles", "openxr", "window", "windowloop", "frameloop", "viewer")
+var drawing = append(slices.Clone(backendsAndPlatforms), "gles", "openxr", "window", "window/desktop", "viewer")
 
 // modulePackage is one package of the module, as every build sees it: the module's packages it
 // imports, and those it depends on directly or not. A build a package is not made for (the desktop's

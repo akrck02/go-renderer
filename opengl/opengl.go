@@ -1,5 +1,5 @@
 // Package opengl draws with OpenGL 4.1 on the desktop. Window runs a window.Application in a GLFW
-// window (its loop is windowloop's) and draws its immediate-mode shapes with Renderer, the
+// window (its loop is window/desktop's) and draws its immediate-mode shapes with Renderer, the
 // immediate.Renderer contract. SceneRenderer draws a whole scene.Scene as internal/sceneplan plans
 // it: shadows, sky, water, instances and the overlay. FlatRenderer paints only a draw2d.List, for
 // a window that is just an interface. The overlay's layout is plain Go, in the overlay package.
@@ -7,11 +7,10 @@ package opengl
 
 import (
 	"github.com/akrck02/go-renderer/failure"
-	"github.com/akrck02/go-renderer/frameloop"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/viewpoint"
 	"github.com/akrck02/go-renderer/window"
-	"github.com/akrck02/go-renderer/windowloop"
+	"github.com/akrck02/go-renderer/window/desktop"
 	"github.com/go-gl/gl/v4.1-core/gl"
 	"github.com/go-gl/glfw/v3.4/glfw"
 )
@@ -37,27 +36,27 @@ type Window struct {
 // program's main thread (macOS only delivers window events there): lock it with
 // runtime.LockOSThread in an init function of package main.
 func (opengl *Window) Run(app *window.Application) error {
-	if !windowloop.OnMainThread() {
-		return windowloop.NotOnMainThread
+	if !desktop.OnMainThread() {
+		return desktop.NotOnMainThread
 	}
 	glfwWindow, err := openWindow(app)
 	if err != nil {
 		return err
 	}
 	opengl.window = glfwWindow
-	defer windowloop.StopGLFW()
+	defer desktop.StopGLFW()
 	if err := opengl.start(app); err != nil {
 		return err
 	}
 	fillDefaults(app)
 	if app.Input != nil {
-		windowloop.ForwardInput(opengl.window, app.Input)
+		desktop.ForwardInput(opengl.window, app.Input)
 	}
-	clock := frameloop.NewClock(app.FixedStepSeconds)
+	clock := window.NewClock(app.FixedStepSeconds)
 	if app.Kind == window.Headless {
 		return opengl.capture(app, clock)
 	}
-	return windowloop.Run(opengl.window, app, clock, func() error { return opengl.Draw(app) })
+	return desktop.Run(opengl.window, app, clock, func() error { return opengl.Draw(app) })
 }
 
 // fillDefaults gives the application what it needs to draw and left unset.
@@ -145,17 +144,17 @@ func (opengl *Window) framebufferSize(app *window.Application) (width, height in
 	if opengl.window == nil {
 		return app.Width, app.Height
 	}
-	return windowloop.FramebufferSize(opengl.window)
+	return desktop.FramebufferSize(opengl.window)
 }
 
 // Wake makes a window that draws on demand draw a frame now: for a program whose data changes
 // on another goroutine (a download finishing, a message arriving). Safe from any goroutine, at
 // any time.
-func Wake() { windowloop.Wake() }
+func Wake() { desktop.Wake() }
 
 // SetZoom makes the window draw that many times larger than the screen's scale, as a browser's
-// zoom does (see windowloop.SetZoom). Call it from an update step.
-func SetZoom(factor float64) { windowloop.SetZoom(factor) }
+// zoom does (see desktop.SetZoom). Call it from an update step.
+func SetZoom(factor float64) { desktop.SetZoom(factor) }
 
 // Zoom is the zoom SetZoom gave, 1 by default.
-func Zoom() float64 { return windowloop.Zoom() }
+func Zoom() float64 { return desktop.Zoom() }

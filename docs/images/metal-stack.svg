@@ -53,6 +53,6 @@
   <text class="code" x="570" y="126" text-anchor="start">opengl.FlatRenderer</text>
   <text class="title" x="570" y="148" text-anchor="start">OpenGL, elsewhere</text>
   <rect class="box" x="24" y="196" width="832" height="64" rx="10" stroke-width="1.2"/>
-  <text class="code" x="440.0" y="222" text-anchor="middle">windowloop</text>
+  <text class="code" x="440.0" y="222" text-anchor="middle">window/desktop</text>
   <text class="title" x="440.0" y="244" text-anchor="middle">One window loop for both: GLFW events, drawing on demand, resizing</text>
 </svg>

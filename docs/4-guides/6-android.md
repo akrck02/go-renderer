@@ -69,7 +69,7 @@ phone refreshes at 90 or 120 Hz, and a finger dragging a 3D view sends touch eve
 The update steps follow the clock, as on the desktop and in the browser: a program that draws
 continuously runs as many fixed steps as the time since the last frame requires, so a game keeps
 its pace at 30, 60 or 120 frames a second, and a frame that comes before a step is due shows
-nothing new. The loop steps with `frameloop.StepFrame`, as the desktop and the browser do. A frame
+nothing new. The loop steps with `window.StepFrame`, as the desktop and the browser do. A frame
 whose size changed borrows a step from the next ones' time when none is due, so what Update lays
 out is made for the size it is painted at: a frame behind its window is painted whether a step ran
 or not, and a window dragged in split screen, which changes size frame after frame, borrows until a

@@ -3,7 +3,7 @@ package opengl
 import (
 	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/window"
-	"github.com/akrck02/go-renderer/windowloop"
+	"github.com/akrck02/go-renderer/window/desktop"
 	"github.com/go-gl/gl/v4.1-core/gl"
 	"github.com/go-gl/glfw/v3.4/glfw"
 )
@@ -17,13 +17,13 @@ const (
 // openWindow starts GLFW and opens the application's window with an OpenGL 4.1 context, current
 // on this thread.
 func openWindow(app *window.Application) (*glfw.Window, error) {
-	if err := windowloop.StartGLFW(); err != nil {
+	if err := desktop.StartGLFW(); err != nil {
 		return nil, failure.Wrap(WindowNotOpened, "starting GLFW", err)
 	}
 	setWindowHints(app)
 	glfwWindow, err := glfw.CreateWindow(app.Width, app.Height, windowTitle(app), nil, nil)
 	if err != nil {
-		windowloop.StopGLFW()
+		desktop.StopGLFW()
 		return nil, failure.Wrap(WindowNotOpened, "creating the window", err)
 	}
 	if app.Input == nil {
