@@ -131,21 +131,17 @@ jobs:
           git diff --exit-code
           changed=$(git status --porcelain)
           if [ -n "$changed" ]; then echo "made but not kept in git:"; echo "$changed"; exit 1; fi
-      - name: Build every 3DS program
-        env:
-          GOFLAGS: -buildvcs=false
-        run: |
-          for program in $(grep -l '^//go:build nintendo3ds' cmd/*/main.go | xargs -n1 dirname); do
-            tinygo build -target=nintendo3ds -o /tmp/program.3dsx "./$program"
-          done
-      - name: The planner, the overlay and nintendo3ds make no per-frame garbage under TinyGo
+      - name: Every 3DS program builds, and makes no per-frame garbage under TinyGo
         # Go's compiler keeps on the stack what TinyGo puts on the heap, so the allocation tests
-        # of the other jobs cannot see the 3DS's garbage: these tests read TinyGo's own report of
-        # where it allocates, in every program above and in nintendo3ds/testdata/everypath, and
-        # skip where no TinyGo is installed, as in every other job.
+        # of the other jobs cannot see the 3DS's garbage: these tests build every 3DS program
+        # (each cmd/*/main.go with a //go:build nintendo3ds line) and nintendo3ds/testdata/everypath
+        # with TinyGo, fail if one does not build, and read TinyGo's own report of where it
+        # allocates. They skip where no TinyGo is installed, as in every other job. They took
+        # 151 s here (December 2026), and the hunter tests build everything again in a copy of
+        # the module: the timeout leaves room past go test's default ten minutes.
         env:
           GOFLAGS: -buildvcs=false
-        run: go test -count=1 -run UnderTinyGo ./nintendo3ds
+        run: go test -count=1 -timeout 20m -run UnderTinyGo ./nintendo3ds
   thirty-two-bit:
     # The plain-Go packages with a 32-bit int, as on the 3DS and older phones: sizes and lengths
     # that wrap there do not wrap on a 64-bit computer.
