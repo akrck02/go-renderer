@@ -138,3 +138,17 @@ func (file *gltfFile) reportNotFinite(positions []float32) {
 		}
 	}
 }
+
+type gltfMeshDefinition struct {
+	Name       string                    `json:"name"`
+	Primitives []gltfPrimitiveDefinition `json:"primitives"`
+	Extras     map[string]any            `json:"extras"`
+}
+
+type gltfPrimitiveDefinition struct {
+	Attributes map[string]int `json:"attributes"`
+	Indices    *int           `json:"indices"`
+	Material   *int           `json:"material"`
+	Mode       *int           `json:"mode"`
+	Extras     map[string]any `json:"extras"`
+}

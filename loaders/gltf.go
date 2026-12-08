@@ -35,7 +35,8 @@ import (
 	"github.com/akrck02/go-renderer/scene"
 )
 
-// Subset of the glTF 2.0 document used by LoadScene. Field names follow the specification.
+// Subset of the glTF 2.0 document used by LoadScene. Field names follow the specification. Each
+// part's definition (gltfNodeDefinition, gltfAccessorDefinition…) is in the file that reads it.
 type gltfDocument struct {
 	Scene       int                                    `json:"scene"`
 	Scenes      presizedList[gltfSceneDefinition]      `json:"scenes"`
@@ -69,71 +70,6 @@ func (document *gltfDocument) uses(extension string) bool {
 type gltfSceneDefinition struct {
 	Nodes  []int          `json:"nodes"`
 	Extras map[string]any `json:"extras"`
-}
-
-type gltfNodeDefinition struct {
-	Name        string    `json:"name"`
-	Mesh        *int      `json:"mesh"`
-	Children    []int     `json:"children"`
-	Matrix      []float32 `json:"matrix"`
-	Translation []float32 `json:"translation"`
-	Rotation    []float32 `json:"rotation"`
-	Scale       []float32 `json:"scale"`
-	Extensions  struct {
-		Instancing *gltfInstancingExtension `json:"EXT_mesh_gpu_instancing"`
-	} `json:"extensions"`
-	Extras map[string]any `json:"extras"`
-}
-
-type gltfInstancingExtension struct {
-	Attributes map[string]int `json:"attributes"`
-}
-
-type gltfMeshDefinition struct {
-	Name       string                    `json:"name"`
-	Primitives []gltfPrimitiveDefinition `json:"primitives"`
-	Extras     map[string]any            `json:"extras"`
-}
-
-type gltfPrimitiveDefinition struct {
-	Attributes map[string]int `json:"attributes"`
-	Indices    *int           `json:"indices"`
-	Material   *int           `json:"material"`
-	Mode       *int           `json:"mode"`
-	Extras     map[string]any `json:"extras"`
-}
-
-type gltfMaterialDefinition struct {
-	Name                 string `json:"name"`
-	PbrMetallicRoughness struct {
-		BaseColorFactor  []float32         `json:"baseColorFactor"`
-		BaseColorTexture *gltfTextureUsage `json:"baseColorTexture"`
-	} `json:"pbrMetallicRoughness"`
-	DoubleSided bool           `json:"doubleSided"`
-	AlphaMode   string         `json:"alphaMode"`
-	AlphaCutoff *float32       `json:"alphaCutoff"`
-	Extras      map[string]any `json:"extras"`
-}
-
-type gltfAccessorDefinition struct {
-	BufferView    *int                  `json:"bufferView"`
-	ByteOffset    int                   `json:"byteOffset"`
-	ComponentType int                   `json:"componentType"`
-	Normalized    bool                  `json:"normalized"`
-	Count         int                   `json:"count"`
-	Type          string                `json:"type"`
-	Sparse        *gltfSparseDefinition `json:"sparse"`
-}
-
-type gltfBufferViewDefinition struct {
-	Buffer     int `json:"buffer"`
-	ByteOffset int `json:"byteOffset"`
-	ByteLength int `json:"byteLength"`
-	ByteStride int `json:"byteStride"`
-}
-
-type gltfBufferDefinition struct {
-	URI string `json:"uri"` // a buffer's byteLength is not needed: its views are checked against its bytes
 }
 
 const (
@@ -298,28 +234,3 @@ func (file *gltfFile) buildScene() (*scene.Scene, error) {
 	}
 	return result, nil
 }
-
-// buildTrees builds the tree under each root node. holdsEveryNode tells that the roots were
-// found as the nodes no other names, so a node left unbuilt is one of a loop of ancestors.
-func (file *gltfFile) buildTrees(rootNodes []int, holdsEveryNode bool, meshes [][]*scene.Mesh) ([]*scene.Node, error) {
-	if err := file.content.memory.reserve(int64(len(file.content.document.Nodes)), bytesPerNode, "the nodes"); err != nil {
-		return nil, err
-	}
-	built := make([]bool, len(file.content.document.Nodes))
-	var trees []*scene.Node
-	for _, nodeNumber := range rootNodes {
-		node, err := file.buildTree(nodeNumber, built, meshes)
-		if err != nil {
-			return nil, err
-		}
-		trees = append(trees, node)
-	}
-	if holdsEveryNode && slices.Contains(built, false) {
-		return nil, wrap(InvalidGLTF, "nodes that are their own ancestors have no root", nil)
-	}
-	return trees, nil
-}
-
-// defaultAlphaCutoff is the opacity a material of alphaMode MASK is cut under when it gives none,
-// as glTF says.
-const defaultAlphaCutoff = 0.5

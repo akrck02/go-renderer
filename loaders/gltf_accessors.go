@@ -289,3 +289,13 @@ func (content *gltfContent) ownedAccessor(accessorNumber int) ([]float32, int, e
 	}
 	return slices.Clone(values), components, nil
 }
+
+type gltfAccessorDefinition struct {
+	BufferView    *int                  `json:"bufferView"`
+	ByteOffset    int                   `json:"byteOffset"`
+	ComponentType int                   `json:"componentType"`
+	Normalized    bool                  `json:"normalized"`
+	Count         int                   `json:"count"`
+	Type          string                `json:"type"`
+	Sparse        *gltfSparseDefinition `json:"sparse"`
+}

@@ -66,3 +66,14 @@ func (content *gltfContent) loadBuffers() error {
 	}
 	return nil
 }
+
+type gltfBufferViewDefinition struct {
+	Buffer     int `json:"buffer"`
+	ByteOffset int `json:"byteOffset"`
+	ByteLength int `json:"byteLength"`
+	ByteStride int `json:"byteStride"`
+}
+
+type gltfBufferDefinition struct {
+	URI string `json:"uri"` // a buffer's byteLength is not needed: its views are checked against its bytes
+}

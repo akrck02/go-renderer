@@ -89,3 +89,19 @@ func materialKindFromExtras(extras map[string]any) scene.MaterialKind {
 	}
 	return scene.LitKind
 }
+
+type gltfMaterialDefinition struct {
+	Name                 string `json:"name"`
+	PbrMetallicRoughness struct {
+		BaseColorFactor  []float32         `json:"baseColorFactor"`
+		BaseColorTexture *gltfTextureUsage `json:"baseColorTexture"`
+	} `json:"pbrMetallicRoughness"`
+	DoubleSided bool           `json:"doubleSided"`
+	AlphaMode   string         `json:"alphaMode"`
+	AlphaCutoff *float32       `json:"alphaCutoff"`
+	Extras      map[string]any `json:"extras"`
+}
+
+// defaultAlphaCutoff is the opacity a material of alphaMode MASK is cut under when it gives none,
+// as glTF says.
+const defaultAlphaCutoff = 0.5
