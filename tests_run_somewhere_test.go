@@ -288,9 +288,30 @@ func TestEveryTestFileThatLooksForTinyGoIsTiedToTheJobThatHasIt(test *testing.T)
 }
 
 // tinyGoCommand is a workflow line that runs TinyGo itself, which fails the step where TinyGo is
-// missing (tinygo version, tinygo build), or that sets the variable which makes the TinyGo tests
-// fail rather than skip without it (nintendo3ds's tinyGoRequired).
-var tinyGoCommand = regexp.MustCompile(`(?m)^\s*((- )?(run: )?tinygo |GO_RENDERER_TINYGO_REQUIRED: "1"$)`)
+// missing: tinygo version, tinygo build.
+var tinyGoCommand = regexp.MustCompile(`(?m)^\s*(- )?(run: )?tinygo `)
+
+// tinyGoRequired is the line of a step's env that makes the TinyGo tests fail rather than skip
+// without TinyGo (nintendo3ds's tinyGoRequired), and underTinyGo a step's go test that runs them.
+var (
+	tinyGoRequired = regexp.MustCompile(`(?m)^\s+GO_RENDERER_TINYGO_REQUIRED: "1"$`)
+	underTinyGo    = regexp.MustCompile(`go test .*-run [^ ]*UnderTinyGo`)
+)
+
+// failsWithoutTinyGo tells whether a job fails where TinyGo is missing: one of its steps runs
+// tinygo, or the step that runs the TinyGo tests sets, on itself, the variable that makes them
+// fail. Set on another step, the variable reaches none of them.
+func failsWithoutTinyGo(job string) bool {
+	if tinyGoCommand.MatchString(job) {
+		return true
+	}
+	for step := range strings.SplitSeq(job, "\n      - ") {
+		if underTinyGo.MatchString(step) && tinyGoRequired.MatchString(step) {
+			return true
+		}
+	}
+	return false
+}
 
 // The 3DS job builds every 3DS program, so a program that does not build fails it: TinyGo must be
 // there for that, and its tests skip where it is not, as in every other job. The job's own build
@@ -306,8 +327,8 @@ func TestTheThreeDSJobFailsWithoutTinyGo(test *testing.T) {
 	if job == "" {
 		test.Fatal("the workflow has no nintendo3ds job")
 	}
-	if !tinyGoCommand.MatchString(job) {
-		test.Error("no step of the nintendo3ds job runs tinygo: without it the job passes with its TinyGo tests skipped")
+	if !failsWithoutTinyGo(job) {
+		test.Error("no step of the nintendo3ds job runs tinygo, and its TinyGo tests' step does not set GO_RENDERER_TINYGO_REQUIRED: without TinyGo the job passes with them skipped")
 	}
 }
 
@@ -326,10 +347,8 @@ func threeDSJob(workflow string) string {
 
 // A GO_RENDERER_TINYGO_REQUIRED set on another step of the 3DS job than the one that runs the
 // TinyGo tests reaches none of them: they skip without TinyGo, and the job passes having built
-// nothing, as before round 250. The guard above finds the variable anywhere in the job, so it
-// takes that workflow as honest.
+// nothing, as before round 250. The guard above must refuse that workflow.
 func TestTheGuardRefusesTheRequiredVariableOnAnotherStep(test *testing.T) {
-	test.Skip("hunter: TestTheThreeDSJobFailsWithoutTinyGo finds GO_RENDERER_TINYGO_REQUIRED anywhere in the job, so the variable moved to the shader step, where no TinyGo test runs, still passes it (round 251)")
 	workflow, err := os.ReadFile(testWorkflow)
 	if err != nil {
 		test.Fatal(err)
@@ -342,7 +361,7 @@ func TestTheGuardRefusesTheRequiredVariableOnAnotherStep(test *testing.T) {
 	}
 	moved := strings.Replace(text, required, "", 1)
 	moved = strings.Replace(moved, shaderStep, shaderStep+"        env:\n"+required, 1)
-	if tinyGoCommand.MatchString(threeDSJob(moved)) {
+	if failsWithoutTinyGo(threeDSJob(moved)) {
 		test.Error("the guard passes a 3DS job whose TinyGo tests run without GO_RENDERER_TINYGO_REQUIRED, set on its shader step")
 	}
 }
