@@ -34,6 +34,7 @@ Each folder is one idea, and dependencies point one way: the scene knows nothing
 | `failure` | Error codes shared by every package | — |
 | `viewer`, `cmd/…` | The viewer and the programs | cgo |
 | `docs/` | These pages; `docs/5-reference` is generated | — |
+| `rules/` | The guards that check the whole module (its floors, layout, error codes, comments, docs and CI): tests only, run from the module's root | plain Go |
 
 The bigger picture is in [the architecture](4-guides/1-architecture.md).
 
@@ -41,23 +42,24 @@ The bigger picture is in [the architecture](4-guides/1-architecture.md).
 
 New code goes in the package of the idea it belongs to, beside the code it works with. A new idea
 gets a package named for it (`viewpoint`, `fitting`), never a `util` or a `common`; one only the
-module's own packages use goes under `internal/`. Tests at the root check these rules, so a change
-that breaks one fails before anyone reads it:
+module's own packages use goes under `internal/`. The guards in `rules/` check these rules, so a
+change that breaks one fails before anyone reads it. `rules/` holds tests only, in package `rules`,
+and reads the whole module from its root:
 
 | Rule | Checked by |
 |---|---|
-| Imports point down the floors; no backend or platform imports another; the scene and what fills it import nothing that draws; `internal/` packages import nothing above them | `architecture_test.go` |
-| A test lives in the package whose behaviour it tests, beside its code | `tests_beside_code_test.go` |
-| A function, a test's included, fits in about 40 lines | `function_length_test.go`, `test_function_length_test.go` |
-| A package comment's map of its files names each file, by its whole name, and no other | `file_maps_test.go` |
-| Every public name has a comment, and it starts with the name | `doc_comments_name_test.go` |
-| A `package.Name` a guide writes, in backticks or in a block of Go, is declared by that package | `docs_package_names_test.go` |
-| A name a comment gives is declared | `comment_names_declared_test.go` |
-| A view aimed along a direction uses `viewpoint.Lens.Facing`, never a target set to a point plus a direction, which float32 turns far from the origin; a view of a point sets Target to the point | `aimed_views_test.go` |
-| An error carries a code | `error_codes_test.go` |
-| A test checks an error's code with `errors.Is`, as a program would, not with `==` | `error_codes_compared_test.go` |
-| No file passes 400 lines, no package 25 files; an exported name of an `internal/` package is used by another package | `structure_rules_test.go` |
-| Names are whole words | `structure_rules_test.go` (skipped until the whole module passes: `android`'s `GL`, `Config` and `ID` wait on the author) |
+| Imports point down the floors; no backend or platform imports another; the scene and what fills it import nothing that draws; `internal/` packages import nothing above them | `rules/architecture_test.go` |
+| A test lives in the package whose behaviour it tests, beside its code | `rules/tests_beside_code_test.go` |
+| A function, a test's included, fits in about 40 lines | `rules/function_length_test.go`, `rules/test_function_length_test.go` |
+| A package comment's map of its files names each file, by its whole name, and no other | `rules/file_maps_test.go` |
+| Every public name has a comment, and it starts with the name | `rules/doc_comments_name_test.go` |
+| A `package.Name` a guide writes, in backticks or in a block of Go, is declared by that package | `rules/docs_package_names_test.go` |
+| A name a comment gives is declared | `rules/comment_names_declared_test.go` |
+| A view aimed along a direction uses `viewpoint.Lens.Facing`, never a target set to a point plus a direction, which float32 turns far from the origin; a view of a point sets Target to the point | `rules/aimed_views_test.go` |
+| An error carries a code | `rules/error_codes_test.go` |
+| A test checks an error's code with `errors.Is`, as a program would, not with `==` | `rules/error_codes_compared_test.go` |
+| No file passes 400 lines, no package 25 files; an exported name of an `internal/` package is used by another package | `rules/structure_rules_test.go` |
+| Names are whole words | `rules/structure_rules_test.go` (skipped until the whole module passes: `android`'s `GL`, `Config` and `ID` wait on the author) |
 | What runs every frame or every key allocates nothing (frame loops, input, the 3DS, Android, browser and headset frames) | `AllocsPerRun` tests beside each path |
 
 ## Building and testing
@@ -111,7 +113,7 @@ python3 docs/5-reference/generate.py
 ```
 
 After adding a package, or an import between two of them, write the floors of the architecture
-guide again. `architecture_test.go`, at the root, fails until they hold:
+guide again. `rules/architecture_test.go` fails until they hold:
 
 ```sh
 python3 docs/4-guides/floors.py

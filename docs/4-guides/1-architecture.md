@@ -95,7 +95,7 @@ and the tags that change the overlay's fonts and icons), and writes the diagram 
 <!-- end of floors -->
 
 When a change makes a package climb, it has started to lean on something above it, and that is
-worth a second look. `architecture_test.go`, at the root, checks that this diagram still holds.
+worth a second look. `rules/architecture_test.go` checks that this diagram still holds.
 It also checks the rules that matter most:
 
 - No backend or platform imports another, nor a package inside another. `opengl`, `metal`,

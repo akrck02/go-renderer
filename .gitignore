@@ -7,6 +7,8 @@ wasm_exec.js
 *.3dsx
 # the test programs go test -c leaves beside a package
 *.test
+# what Python leaves beside the docs' generators (floors.py, generate.py)
+__pycache__/
 
 # secrets and system files
 .env

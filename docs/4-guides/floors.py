@@ -8,7 +8,7 @@ Run from the repository's root after a package is added, removed, or imports ano
 A package sits one floor above the highest package of this module it imports, so the ground floor
 (0) imports nothing of the module. The imports are read with `go list` for every build a package
 has (the desktop, the browser, Android, macOS, the 3DS, and the font tags), so a package built only for one of them
-is placed by its own imports. The architecture test (architecture_test.go) checks that the diagram
+is placed by its own imports. The architecture test (rules/architecture_test.go) checks that the diagram
 still holds.
 """
 import os
@@ -21,7 +21,7 @@ START = "<!-- floors: written by docs/4-guides/floors.py -->"
 END = "<!-- end of floors -->"
 LINE_WIDTH = 100
 
-# The builds whose imports count: (environment, build tags). Keep them as architecture_test.go's.
+# The builds whose imports count: (environment, build tags). Keep them as rules/architecture_test.go's.
 BUILDS = [
     ({"GOOS": "linux"}, ""),
     ({"GOOS": "js", "GOARCH": "wasm"}, ""),
@@ -48,12 +48,14 @@ def imports_of_every_build():
     """Each package of the module, with the packages of the module it imports in any build."""
     imports = {}
     for environment, tags in BUILDS:
-        command = ["go", "list", "-e", "-f", '{{.ImportPath}}|{{join .Imports " "}}']
+        # a folder of tests only (rules) is no package of code, and has no floor
+        template = '{{if or .GoFiles .CgoFiles .IgnoredGoFiles}}{{.ImportPath}}|{{join .Imports " "}}{{end}}'
+        command = ["go", "list", "-e", "-f", template]
         if tags:
             command.append("-tags=" + tags)
         output = subprocess.run(command + ["./..."], capture_output=True, text=True, check=True,
                                 env={**os.environ, **environment}).stdout
-        for line in output.splitlines():
+        for line in filter(None, output.splitlines()):
             package, _, imported = line.partition("|")
             ours = {short_name(path) for path in imported.split() if is_ours(path)}
             imports.setdefault(short_name(package), set()).update(ours)
