@@ -34,9 +34,9 @@ func shortened(text string) string {
 	if len(text) <= largestQuotedBytes {
 		return text
 	}
-	cut := text[:largestQuotedBytes]
-	for !utf8.ValidString(cut) {
-		cut = cut[:len(cut)-1]
+	cut := largestQuotedBytes
+	for cut > 0 && !utf8.RuneStart(text[cut]) { // back to a character's start: at most three bytes
+		cut--
 	}
-	return cut + "…"
+	return text[:cut] + "…"
 }
