@@ -167,22 +167,28 @@ func functionsOf(test *testing.T, folder string) []*ast.FuncDecl {
 // filesOf are the package's sources in folder, parsed, tests left out.
 func filesOf(test *testing.T, folder string) []*ast.File {
 	test.Helper()
+	return parsedInto(test, token.NewFileSet(), folder)
+}
+
+// parsedInto parses the package's sources in folder into files, tests left out.
+func parsedInto(test *testing.T, files *token.FileSet, folder string) []*ast.File {
+	test.Helper()
 	paths, err := filepath.Glob(filepath.Join(folder, "*.go"))
 	if err != nil {
 		test.Fatal(err)
 	}
-	var files []*ast.File
+	var parsed []*ast.File
 	for _, path := range paths {
 		if strings.HasSuffix(path, "_test.go") {
 			continue
 		}
-		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+		file, err := parser.ParseFile(files, path, nil, parser.SkipObjectResolution)
 		if err != nil {
 			test.Fatal(err)
 		}
-		files = append(files, file)
+		parsed = append(parsed, file)
 	}
-	return files
+	return parsed
 }
 
 // functionsIn are the functions and methods, with bodies, of parsed files.

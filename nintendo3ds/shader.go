@@ -102,7 +102,8 @@ func (shader *Shader) Uniform(name string) int {
 
 // Free releases the shader. Call it between frames, once a BeginFrame after the last frame that
 // drew with it has waited for the GPU, or when the program ends: the GPU runs a frame's draws only
-// after EndFrame. A second Free does nothing, as the memory may belong to something else since.
+// after EndFrame. A second Free does nothing, as the memory may belong to something else since; a
+// shader used after Free is not refused, and its draws read memory that is gone.
 func (shader *Shader) Free() {
 	if shader.freed.first() {
 		C.freeShader(shader.program, shader.parsed, shader.copy)
@@ -150,7 +151,8 @@ func (buffer *VertexBuffer) DrawTriangles() {
 
 // Free releases the buffer's linear memory. Call it between frames, once a BeginFrame after the
 // last frame that drew it has waited for the GPU, or when the program ends, as Shader.Free. A
-// second Free does nothing.
+// second Free does nothing; a buffer drawn after Free is not refused, and the GPU reads memory that
+// is gone.
 func (buffer *VertexBuffer) Free() {
 	if buffer.freed.first() {
 		C.linearFree(buffer.data)
