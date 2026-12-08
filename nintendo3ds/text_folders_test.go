@@ -18,7 +18,6 @@ import (
 // textFolders names only folders a 3DS program builds, and every one of the overlay's tree it
 // builds.
 func TestTextFoldersAreTheOverlaysPackagesThe3DSProgramsBuild(test *testing.T) {
-	test.Skip("hunter: textFolders leaves out overlay/lucide, which every 3DS program builds, and names internal/deadkeys, which none does (round 267)")
 	built := modulePackagesThe3DSProgramsBuild(test)
 	for _, folder := range textFolders {
 		if !slices.Contains(built, folder) {

@@ -112,7 +112,7 @@ var textMadeOnceOrOnGrowth = []allowedHeapSite{
 }
 
 // textFolders are the module's packages a 3DS program draws its text through.
-var textFolders = []string{"overlay", "internal/grapheme", "internal/deadkeys", "overlay/internal/colourfont", "overlay/internal/fontfiles", "overlay/internal/circlemask"}
+var textFolders = []string{"overlay", "overlay/lucide", "internal/grapheme", "overlay/internal/colourfont", "overlay/internal/fontfiles", "overlay/internal/circlemask"}
 
 // The overlay's per-frame paths are tested with AllocsPerRun on Go's compiler, which keeps on the
 // stack closures TinyGo puts on the heap (sorting a layered list once made one at every frame).

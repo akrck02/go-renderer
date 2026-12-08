@@ -31,6 +31,20 @@ var backticked = regexp.MustCompile("`[^`\n]+`")
 // fencedGo is a fenced block of Go in Markdown, its code in the group.
 var fencedGo = regexp.MustCompile("(?s)```go\n(.*?)```")
 
+// formerPackages are the paths packages of the module had before the reorganisation of v0.5.0.
+// A page that writes one teaches what is gone: a former path with a slash is told wherever it is
+// written in backticks, and a former name no package has any more is told in every package.Name
+// (`loaders.LoadModel`). Error codes keep their old names, and are no package.Name. A step that
+// moves or renames a package adds its old path here, one line each.
+var formerPackages = []string{
+	"loaders",
+	"opengl/overlay",
+	"opengl/overlay/lucide",
+}
+
+// formerPath is a former package's path in backticks: alone, as an import path, or with a file.
+var formerPath = regexp.MustCompile("`(?:github.com/akrck02/go-renderer/)?([a-z0-9/]+?)(?:/[a-z0-9_]+\\.go)?`")
+
 func TestEveryPackageNameTheGuidesWriteIsDeclared(test *testing.T) {
 	declared := declaredNamesByPackage(test)
 	for _, page := range guidePages(test) {
@@ -41,7 +55,21 @@ func TestEveryPackageNameTheGuidesWriteIsDeclared(test *testing.T) {
 		for _, missing := range undeclaredNamesOn(string(text), declared) {
 			test.Errorf("%s names %s, which the package does not declare", page, missing)
 		}
+		for _, former := range formerPathsOn(string(text)) {
+			test.Errorf("%s names %s, a package's path before v0.5.0", page, former)
+		}
 	}
+}
+
+// formerPathsOn are the former paths with a slash (formerPackages) a page writes in backticks.
+func formerPathsOn(page string) []string {
+	var found []string
+	for _, written := range formerPath.FindAllStringSubmatch(page, -1) {
+		if strings.Contains(written[1], "/") && slices.Contains(formerPackages, written[1]) {
+			found = append(found, written[1])
+		}
+	}
+	return found
 }
 
 // undeclaredNamesOn are the names of the module's packages a page writes, in backticks or in a
@@ -110,6 +138,11 @@ func declaredNamesByPackage(test *testing.T) map[string]map[string]bool {
 	}
 	for _, names := range declared {
 		promoteEmbeddedMembers(names)
+	}
+	for _, former := range formerPackages {
+		if name := filepath.Base(former); declared[name] == nil {
+			declared[name] = map[string]bool{} // a former name declares nothing
+		}
 	}
 	return declared
 }
@@ -197,7 +230,6 @@ func TestEveryPackageNameInAGuidesCodeIsRead(test *testing.T) {
 // `loaders.LoadModle` failed. S3's guides were rewritten by hand, and S4 does the same to
 // frameloop and windowloop. A name a guide writes with a package's former name is told.
 func TestAGuideThatWritesAPackagesFormerNameIsTold(test *testing.T) {
-	test.Skip("hunter: the guides' name guard skips loaders, as no package is named so any more, so `loaders.LoadModel` left in a guide passes (round 267)")
 	declared := declaredNamesByPackage(test)
 	for _, written := range []string{"`loaders.LoadModel(path)`", "`loaders.ReadScene`", "`loaders.FileNotRead`"} {
 		if len(undeclaredNamesOn(written, declared)) == 0 {

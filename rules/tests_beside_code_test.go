@@ -184,7 +184,6 @@ func namesUsed(body ast.Node, declared map[string]bool, others map[string]string
 // to rules/; S2 left this one where it was written. A test outside wholeModuleTests does not list
 // the packages of the whole module.
 func TestOnlyTheGuardsListEveryPackageOfTheModule(test *testing.T) {
-	test.Skip("hunter: overlay's TestNoOtherBackendImportsAPackageUnderOpenGL is a rule about the whole module that S2 left outside rules/ (round 267)")
 	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() || !strings.HasSuffix(path, "_test.go") || filepath.Dir(path) == wholeModuleTests {
 			return err

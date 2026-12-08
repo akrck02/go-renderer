@@ -49,6 +49,7 @@ and reads the whole module from its root:
 | Rule | Checked by |
 |---|---|
 | Imports point down the floors; no backend or platform imports another; the scene and what fills it import nothing that draws; `internal/` packages import nothing above them | `rules/architecture_test.go` |
+| Only the OpenGL backend and the programs that pick a backend (the viewer, the commands) import a package under `opengl/` | `rules/opengl_imports_test.go` |
 | A test lives in the package whose behaviour it tests, beside its code | `rules/tests_beside_code_test.go` |
 | A function, a test's included, fits in about 40 lines | `rules/function_length_test.go`, `rules/test_function_length_test.go` |
 | A package comment's map of its files names each file, by its whole name, and no other | `rules/file_maps_test.go` |
