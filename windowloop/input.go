@@ -1,8 +1,6 @@
 package windowloop
 
 import (
-	"math"
-
 	"github.com/go-gl/glfw/v3.4/glfw"
 
 	"github.com/akrck02/go-renderer/input"
@@ -179,8 +177,8 @@ func followContentScale(window *glfw.Window, state *input.State) {
 // moveCursor gives the state the cursor's place, in layout pixels.
 func moveCursor(window *glfw.Window, state *input.State, x, y float64) {
 	shrink := missingScaleOf(window) * zoom
-	if scale := windowScales[keyFor(window)]; scale != nil {
-		scale.cursorShrink = shrink
+	if kept := keptWindows[keyFor(window)]; kept != nil {
+		kept.scale.cursorShrink = shrink
 	}
 	state.Feed().MoveCursor(x/shrink, y/shrink)
 }
@@ -223,111 +221,6 @@ func anyButtonHeld(state *input.State) bool {
 		}
 	}
 	return false
-}
-
-// On macOS and Wayland a window on a dense screen is measured in points, and its framebuffer has
-// more pixels than the window has points: the framebuffer carries the screen's scale. On X11 (and
-// Windows) a window is measured in pixels, framebuffer and window match, and the scale is only in
-// the window's content scale (Xft.dpi on X11). An interface laid out by the window's size would then
-// be drawn at half size on a screen of twice the density. So the window's size and the cursor are
-// given in layout pixels: divided by the scale the framebuffer does not carry.
-
-// smallestZoom is the smallest zoom SetZoom gives: a hundred times smaller than the screen's
-// scale. A window's side in layout pixels is its side divided by the zoom, so a much smaller one
-// (1e-20) no longer fits an int and the interface would be laid out in a window of negative width;
-// at a hundredth a 20,000-pixel window is 2,000,000 layout pixels, which fits even a 32-bit int.
-const smallestZoom = 0.01
-
-// zoom is how much larger than the screen's scale the program draws, 1 unless SetZoom changed it.
-// Only the main thread uses it.
-var zoom = 1.0
-
-// SetZoom makes the program draw that many times larger than the screen's scale (1 for its own
-// size), as a browser's zoom does: the window's size and the cursor reach the input state divided
-// by it, so an interface laid out by them grows. The next frame comes at once with the new size.
-// Call it on the main thread, from an update step. A zoom of 0 or less, NaN or infinity is
-// refused; one below smallestZoom is taken as smallestZoom.
-func SetZoom(factor float64) {
-	if factor <= 0 || math.IsNaN(factor) || math.IsInf(factor, 1) {
-		return
-	}
-	factor = max(factor, smallestZoom)
-	if factor == zoom {
-		return
-	}
-	zoom = factor
-	Wake()
-}
-
-// Zoom is the zoom SetZoom gave, 1 by default.
-func Zoom() float64 { return zoom }
-
-// windowScale is how a window's sizes and cursor reach the input state, as UpdateSizes last
-// gave them: what they were divided by.
-type windowScale struct {
-	missing      float64 // the scale the window's framebuffer does not carry (see missingScale)
-	zoom         float64 // the zoom its sizes were given with
-	cursorShrink float64 // what its cursor's position was last divided by: the pointer can move
-	// between a zoom change and UpdateSizes, and then its position is in the new layout pixels
-}
-
-// windowScales are the scales of the windows with forwarded input. Only the main thread uses
-// them, where GLFW's callbacks run.
-var windowScales = map[windowKey]*windowScale{}
-
-// missingScaleOf is the scale a window's framebuffer does not carry, as UpdateSizes last found it.
-func missingScaleOf(window *glfw.Window) float64 {
-	if scale, found := windowScales[keyFor(window)]; found {
-		return scale.missing
-	}
-	return 1
-}
-
-// zoomChanged tells whether SetZoom changed the zoom since a window's sizes were last given.
-func zoomChanged(window *glfw.Window) bool {
-	scale, found := windowScales[keyFor(window)]
-	return found && scale.zoom != zoom
-}
-
-// forgetWindow lets go of a window's scale and sizes, once its loop has ended.
-func forgetWindow(window *glfw.Window) {
-	delete(windowScales, keyFor(window))
-	delete(watchedSizes, keyFor(window))
-}
-
-// missingScale is how much of the screen's content scale a window's framebuffer does not carry:
-// 2 for a window on X11 on a screen of twice the density; 1 where the framebuffer has the scale's
-// pixels already (macOS, Wayland), or where the screen is not scaled.
-func missingScale(framebufferWidth, windowWidth int, contentScale float32) float64 {
-	if framebufferWidth <= 0 || windowWidth <= 0 {
-		return 1
-	}
-	carried := float64(framebufferWidth) / float64(windowWidth)
-	return max(float64(contentScale)/carried, 1)
-}
-
-// UpdateSizes copies the framebuffer and window sizes into the input state, the window's in layout
-// pixels: divided by the scale the framebuffer does not carry, and by the zoom.
-func UpdateSizes(window *glfw.Window, state *input.State) {
-	sizes := sizesOf(window)
-	state.FramebufferWidth, state.FramebufferHeight = sizes.framebufferWidth, sizes.framebufferHeight
-	width, height := sizes.width, sizes.height
-	missing := missingScale(state.FramebufferWidth, width, sizes.contentScale)
-	shrink := missing * zoom
-	state.WindowWidth = int(math.Round(float64(width) / shrink))
-	state.WindowHeight = int(math.Round(float64(height) / shrink))
-	scale, measured := windowScales[keyFor(window)]
-	if !measured {
-		windowScales[keyFor(window)] = &windowScale{missing: missing, zoom: zoom, cursorShrink: shrink}
-		return
-	}
-	cursorShrink := scale.cursorShrink
-	scale.missing, scale.zoom, scale.cursorShrink = missing, zoom, shrink
-	if shrink != cursorShrink {
-		// the pointer has not moved, but the layout pixels have: until it moves, GLFW says nothing
-		state.CursorX *= cursorShrink / shrink
-		state.CursorY *= cursorShrink / shrink
-	}
 }
 
 // CursorLock captures the pointer while the application asks (input.State's LockCursor), for a

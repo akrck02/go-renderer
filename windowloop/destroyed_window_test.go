@@ -25,7 +25,7 @@ func TestADestroyedWindowsSizesAreForgotten(test *testing.T) {
 	runtime.GC()
 	runtime.GC()
 	ForwardInput(window, input.NewState())
-	if len(watchedSizes) != 1 || len(windowScales) != 1 {
-		test.Errorf("%d windows' sizes and %d scales are kept, want only the open window's", len(watchedSizes), len(windowScales))
+	if len(keptWindows) != 1 {
+		test.Errorf("%d windows are kept, want only the open window", len(keptWindows))
 	}
 }
