@@ -66,7 +66,7 @@ func (renderer *FlatRenderer) uploadPictures() {
 	}
 	if renderer.pictures == nil || renderer.picturesSize != size {
 		if renderer.pictures != nil {
-			C.freeTexture(renderer.pictures)
+			renderer.retiredPictures.retire(renderer.pictures, frameNumber)
 		}
 		renderer.pictures = C.newPicturesTexture(C.int(size))
 		renderer.picturesSize = size
@@ -118,6 +118,9 @@ func (renderer *FlatRenderer) Release() {
 	}
 }
 
+// freeFlatTexture lets go of one of a flat renderer's textures.
+func freeFlatTexture(texture *C.C3D_Tex) { C.freeTexture(texture) }
+
 // releaseOutsideFrame deletes the 2D lights' render target, which citro3d deletes only outside a
 // frame, after waiting for the GPU.
 func (renderer *FlatRenderer) releaseOutsideFrame() {
@@ -134,6 +137,7 @@ func (renderer *FlatRenderer) releaseAfterTheGPU() {
 		C.freeTexture(renderer.pictures)
 	}
 	renderer.texture, renderer.pictures = nil, nil
+	renderer.retiredPictures.freeAll()
 	renderer.lights.releaseTextures()
 	for index := range renderer.lists {
 		freeLinearMemory(renderer.lists[index].memory.data)

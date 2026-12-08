@@ -84,6 +84,43 @@ func TestAReleasedRenderersMemoryGoesAroundTheNextFramesBegin(test *testing.T) {
 	}
 }
 
+// Memory a renderer stops using in the middle of a frame (a pictures' texture outgrown, a texture
+// whose picture changed, a mesh baked again) may still be read by a draw earlier in the same
+// frame, which the GPU has not run yet. It is freed at the renderer's first use of a later frame,
+// after BeginFrame has waited for the GPU, and everything at Release.
+func TestRetiredMemoryIsFreedOnlyInALaterFrame(test *testing.T) {
+	var steps []string
+	retired := retiredMemory[string]{free: func(thing string) { steps = append(steps, "free "+thing) }}
+	retired.retire("old atlas", 1)
+	retired.freeBefore(1)
+	retired.retire("old bake", 1)
+	steps = append(steps, "frame 2")
+	retired.freeBefore(2)
+	retired.freeBefore(2)
+	retired.retire("old picture", 2)
+	steps = append(steps, "frame 3")
+	retired.retire("older bake", 3)
+	steps = append(steps, "release")
+	retired.freeAll()
+	want := []string{"frame 2", "free old atlas", "free old bake", "frame 3", "free old picture", "release", "free older bake"}
+	if !slices.Equal(steps, want) {
+		test.Errorf("the frees around three frames were %v, want %v", steps, want)
+	}
+}
+
+// The paths that run inside a frame never free GPU memory themselves: they retire it, and
+// retiredMemory frees it in a later frame.
+func TestNothingDrawnInAFrameIsFreedInThatFrame(test *testing.T) {
+	inAFrame := []string{"uploadPictures", "upload", "bakedFor", "forgetChanged"}
+	for _, freeing := range []string{"free", "freeTexture", "freeSurfaceTexture", "freeLinearMemory"} {
+		for _, caller := range functionsCalling(test, ".", freeing) {
+			if slices.Contains(inAFrame, caller) {
+				test.Errorf("%s, which runs inside a frame, calls %s: retire it instead", caller, freeing)
+			}
+		}
+	}
+}
+
 // citro3d stops the console on a render target deleted inside a frame, so the 2D lights' target
 // is deleted only by releaseTarget, and that only by releaseOutsideFrame, which the release queue
 // runs before the frame begins. A target deleted on any other path, such as the lights failing to

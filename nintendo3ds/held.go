@@ -121,3 +121,36 @@ func (queue *releaseQueue) beginFrame(begin func()) {
 	clear(queue.waiting)
 	queue.waiting = queue.waiting[:0]
 }
+
+// retiredMemory holds GPU memory a renderer stopped using in the middle of a frame: a draw earlier
+// in the same frame may still read it, as the GPU runs the frame's draws only after EndFrame. It
+// is freed at the renderer's first use of a later frame, once BeginFrame has waited for the GPU to
+// finish the frames before. Its list grows to the most retired in one frame, then is reused.
+type retiredMemory[Held any] struct {
+	free  func(Held)
+	held  []Held
+	frame uint32 // the frame what is held was retired in
+}
+
+// retire keeps a thing to free in a later frame, after freeing what earlier frames retired.
+func (retired *retiredMemory[Held]) retire(thing Held, frame uint32) {
+	retired.freeBefore(frame)
+	retired.held = append(retired.held, thing)
+	retired.frame = frame
+}
+
+// freeBefore frees what was retired before this frame.
+func (retired *retiredMemory[Held]) freeBefore(frame uint32) {
+	if retired.frame != frame {
+		retired.freeAll()
+	}
+}
+
+// freeAll frees everything retired, as Release does once the GPU has finished.
+func (retired *retiredMemory[Held]) freeAll() {
+	for _, thing := range retired.held {
+		retired.free(thing)
+	}
+	clear(retired.held)
+	retired.held = retired.held[:0]
+}

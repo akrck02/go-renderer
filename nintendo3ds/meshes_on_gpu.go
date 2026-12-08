@@ -16,8 +16,9 @@ type meshesOnGPU struct {
 	baked   map[*scene.Mesh]*bakedMesh
 	shaded  map[*scene.Mesh]*shadedMesh
 	forests map[forestKey]*mergedForest
-	frames  int // frames drawn, to let go of meshes no longer drawn (forgetAfter)
-	bakes   int // meshes baked since the renderer was made (SceneRenderer.Bakes)
+	retired retiredMemory[*meshOnGPU] // copies baked again or dropped in the middle of a frame
+	frames  int                       // frames drawn, to let go of meshes no longer drawn (forgetAfter)
+	bakes   int                       // meshes baked since the renderer was made (SceneRenderer.Bakes)
 	// vertexScratch and indexScratch are reused by every bake and upload: their contents only
 	// matter until they are copied to linear memory.
 	vertexScratch   []float32
@@ -27,7 +28,7 @@ type meshesOnGPU struct {
 
 func newMeshesOnGPU() meshesOnGPU {
 	return meshesOnGPU{baked: map[*scene.Mesh]*bakedMesh{}, shaded: map[*scene.Mesh]*shadedMesh{},
-		forests: map[forestKey]*mergedForest{}}
+		forests: map[forestKey]*mergedForest{}, retired: retiredMemory[*meshOnGPU]{free: (*meshOnGPU).free}}
 }
 
 // wholeForest is all of a node's instances merged into one mesh, made again only when the
@@ -64,8 +65,10 @@ func (meshes *meshesOnGPU) wholeForest(node *scene.Node) *scene.Mesh {
 // never come back.
 const forgetAfter = 60
 
-// nextFrame counts a frame, and every forgetAfter frames lets go of the meshes not drawn since.
+// nextFrame counts a frame, frees the copies earlier frames retired, and every forgetAfter frames
+// lets go of the meshes not drawn since.
 func (meshes *meshesOnGPU) nextFrame() {
+	meshes.retired.freeBefore(frameNumber)
 	meshes.frames++
 	if meshes.frames%forgetAfter != 0 {
 		return
@@ -92,7 +95,7 @@ func (meshes *meshesOnGPU) nextFrame() {
 	}
 }
 
-// releaseAll lets go of every mesh on the GPU, baked or shaded, and of the merged forests.
+// releaseAll lets go of every mesh on the GPU, baked, shaded or retired, and of the merged forests.
 func (meshes *meshesOnGPU) releaseAll() {
 	letGoOfAll(meshes.baked, func(baked *bakedMesh) {
 		for _, variant := range baked.variants {
@@ -101,6 +104,7 @@ func (meshes *meshesOnGPU) releaseAll() {
 	})
 	letGoOfAll(meshes.shaded, func(shaded *shadedMesh) { shaded.onGPU.free() })
 	clear(meshes.forests)
+	meshes.retired.freeAll()
 }
 
 // bakedMesh is a mesh's baked versions on the GPU: usually one, more when the mesh is drawn by
@@ -130,7 +134,7 @@ func (meshes *meshesOnGPU) bakedFor(mesh *scene.Mesh, key bakeKey, material *sce
 			continue // a mesh drawn in two places under lamps is lit differently in each
 		}
 		if !variant.key.light.closeTo(key.light) || !variant.key.lamps.closeTo(key.lamps) {
-			variant.onGPU.free()
+			meshes.retired.retire(variant.onGPU, frameNumber)
 			variant.onGPU = meshes.uploadBaked(mesh, key, baked.uvs)
 			variant.key = key
 		}
@@ -144,7 +148,7 @@ func (meshes *meshesOnGPU) bakedFor(mesh *scene.Mesh, key bakeKey, material *sce
 		baked.variants = append(baked.variants, fresh)
 		return onGPU
 	}
-	baked.variants[place].onGPU.free()
+	meshes.retired.retire(baked.variants[place].onGPU, frameNumber)
 	baked.variants[place] = fresh
 	return onGPU
 }
@@ -190,12 +194,12 @@ func (meshes *meshesOnGPU) forgetChanged(mesh *scene.Mesh) {
 	version := mesh.Version()
 	if baked := meshes.baked[mesh]; baked != nil && baked.version != version {
 		for _, variant := range baked.variants {
-			variant.onGPU.free()
+			meshes.retired.retire(variant.onGPU, frameNumber)
 		}
 		baked.variants, baked.uvs, baked.version = baked.variants[:0], nil, version
 	}
 	if shaded := meshes.shaded[mesh]; shaded != nil && shaded.version != version {
-		shaded.onGPU.free()
+		meshes.retired.retire(shaded.onGPU, frameNumber)
 		delete(meshes.shaded, mesh)
 	}
 }

@@ -70,10 +70,11 @@ var citro3dFormats = [...]C.int{scene.RGBA8: C.GPU_RGBA8, scene.RGB565: C.GPU_RG
 // every one it ever showed.
 type textureStore struct {
 	byTexture map[textureKey]*surfaceTexture
-	frame     int        // the frame being drawn, the meshes' count (meshesOnGPU.frames)
-	bound     *C.C3D_Tex // what the first colour stage multiplies by; nil passes the colour on
-	stageSet  bool       // the stage was set since the eye began (the overlay changes it)
-	encoded   []byte     // reused by every upload: it only matters until it is copied
+	frame     int                       // the frame being drawn, the meshes' count (meshesOnGPU.frames)
+	bound     *C.C3D_Tex                // what the first colour stage multiplies by; nil passes the colour on
+	stageSet  bool                      // the stage was set since the eye began (the overlay changes it)
+	encoded   []byte                    // reused by every upload: it only matters until it is copied
+	retired   retiredMemory[*C.C3D_Tex] // textures replaced in the middle of a frame
 }
 
 // textureKey names a texture in linear memory: a picture, the format the texture asked for (kept
@@ -98,12 +99,14 @@ type surfaceTexture struct {
 }
 
 func newTextureStore() *textureStore {
-	return &textureStore{byTexture: map[textureKey]*surfaceTexture{}}
+	return &textureStore{byTexture: map[textureKey]*surfaceTexture{}, retired: retiredMemory[*C.C3D_Tex]{free: freeSurfaceTexture}}
 }
 
-// nextFrame starts a frame, and every forgetAfter frames lets go of the textures not used since.
+// nextFrame starts a frame, frees the textures earlier frames retired, and every forgetAfter
+// frames lets go of the textures not used since.
 func (store *textureStore) nextFrame(frame int) {
 	store.frame = frame
+	store.retired.freeBefore(frameNumber)
 	if frame%forgetAfter != 0 {
 		return
 	}
@@ -121,15 +124,28 @@ func (store *textureStore) free(kept *surfaceTexture) {
 	if store.bound == kept.texture {
 		store.stageSet = false // the stage must not keep reading memory let go of
 	}
-	C.freeSurfaceTexture(kept.texture)
+	freeSurfaceTexture(kept.texture)
 }
 
-// releaseAll lets go of every texture the store holds.
+// retire stops using a texture in the middle of a frame: a draw earlier in the frame may still read
+// it, so it is freed in a later one.
+func (store *textureStore) retire(kept *surfaceTexture) {
+	if store.bound == kept.texture {
+		store.stageSet = false
+	}
+	store.retired.retire(kept.texture, frameNumber)
+}
+
+// freeSurfaceTexture lets go of a texture's linear memory.
+func freeSurfaceTexture(texture *C.C3D_Tex) { C.freeSurfaceTexture(texture) }
+
+// releaseAll lets go of every texture the store holds or retired.
 func (store *textureStore) releaseAll() {
 	for key, kept := range store.byTexture {
 		store.free(kept)
 		delete(store.byTexture, key)
 	}
+	store.retired.freeAll()
 }
 
 // beginEye forgets the colour stage: prepareScene and the overlay set it between eyes.
@@ -165,7 +181,7 @@ func (store *textureStore) setStage(texture *C.C3D_Tex) {
 // upload scales, encodes and copies a texture to linear memory, in place of the one it had.
 func (store *textureStore) upload(texture *scene.Texture, key textureKey, old *surfaceTexture) *surfaceTexture {
 	if old != nil {
-		store.free(old)
+		store.retire(old)
 		delete(store.byTexture, key)
 	}
 	format := formatToUse(texture)

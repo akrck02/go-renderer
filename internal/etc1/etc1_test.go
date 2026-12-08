@@ -94,3 +94,25 @@ func TestEncodedBlocksDecodeCloseToTheirPixels(test *testing.T) {
 		}
 	}
 }
+
+// The specification names a block's pixels a to p down each column (a is x 0, y 0; b is x 0, y 1;
+// e is x 1, y 0), and pixel letter n keeps its step in bits n and n+16. Pixels in rows, b at bit 4,
+// would pass a test of pixels on the diagonal, so this one reads the bits of b and e by the table
+// of OES_compressed_ETC1_RGB8_texture, not by the encoder's code.
+func TestEachPixelsStepIsStoredInTheBitsTheSpecificationGivesIt(test *testing.T) {
+	const pixelB, pixelE = 1, 4 // bit positions of b (x 0, y 1) and e (x 1, y 0)
+	var block [16][3]uint8
+	for index := range block {
+		block[index] = [3]uint8{128, 128, 128}
+	}
+	block[1*4+0] = [3]uint8{40, 40, 40} // x 0, y 1: pixel b, alone in the left half's darker shade
+	word := EncodeBlock(&block)
+	step := func(position uint) uint64 { return word>>(16+position)&1<<1 | word>>position&1 }
+	common := step(0) // a, x 0, y 0, grey like every pixel but b
+	if step(pixelB) == common {
+		test.Errorf("pixel b's step %d is the grey pixels' %d: it is not stored at bit %d", step(pixelB), common, pixelB)
+	}
+	if step(pixelE) != common {
+		test.Errorf("pixel e's step %d is not the grey pixels' %d: b's step went to bit %d", step(pixelE), common, pixelE)
+	}
+}
