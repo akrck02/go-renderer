@@ -128,6 +128,7 @@ The menu on the left (or the files in `docs/`) follows this order.
 - [Contributing](8-contributing.md): the code's layout, building, testing, proposing a change
 - [Performance](6-project/1-performance.md): what makes a large scene fast, measured
 - [Roadmap](6-project/2-roadmap.md)
+- [Moving to v0.5.0](6-project/3-moving-to-v0.5.md): the new import paths and names, and a recipe that rewrites a program
 - [Towards version 1.0](proposals/1-towards-version-1.md): the proposal for a stable release
 
 ## Words you will meet
