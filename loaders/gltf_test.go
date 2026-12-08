@@ -348,3 +348,26 @@ func intConverted(node ast.Node) (string, bool) {
 	}
 	return argument.Name, true
 }
+
+// The guard above must see every way a JSON number becomes an integer, or a number naming a part
+// slips past partNumber again: each of these cuts 1.5 to 1 and must be found.
+var floatsCutToIntsUnseen = map[string]string{
+	"in one expression":   `package probe; func star(entry map[string]any) int { return int(entry["star"].(float64)) }`,
+	"to another int type": `package probe; func star(entry map[string]any) int32 { number, _ := entry["star"].(float64); return int32(number) }`,
+	"rounded down first":  `package probe; import "math"; func star(entry map[string]any) int { number, _ := entry["star"].(float64); return int(math.Floor(number)) }`,
+	"declared with var":   `package probe; func star(entry map[string]any) int { var number, _ = entry["star"].(float64); return int(number) }`,
+}
+
+func TestTheGuardOnJSONNumbersSeesEveryWayToCutOne(test *testing.T) {
+	test.Skip("hunter: floatsCutToInts only sees name, ok := value.(float64) followed by int(name), so int(v.(float64)), int32(), int(math.Floor()) and var slip past (round 262)")
+	for name, source := range floatsCutToIntsUnseen {
+		parsed, err := parser.ParseFile(token.NewFileSet(), "probe.go", source, parser.SkipObjectResolution)
+		if err != nil {
+			test.Fatal(err)
+		}
+		function := parsed.Decls[len(parsed.Decls)-1].(*ast.FuncDecl)
+		if len(floatsCutToInts(function.Body)) == 0 {
+			test.Errorf("a JSON number cut to an integer %s is not found", name)
+		}
+	}
+}

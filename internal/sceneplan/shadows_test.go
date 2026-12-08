@@ -103,3 +103,19 @@ func TestALiteralScenesShadowsFallFromTheDefaultSun(test *testing.T) {
 			planned.Shadow.Region.LightView, sunlit.Shadow.Region.LightView)
 	}
 }
+
+// A walker's lens, and a headset's covering lens, look along a direction: viewpoint.Lens.Facing
+// places their Target as far ahead as they stand from the origin, so rounding cannot turn them.
+// Their target is no place on screen, so their shadows must not grow with where they stand: a
+// walker 400 units from the origin of a 1,000-unit valley keeps the sharp shadows it had beside it.
+func TestShadowsOfALensFacingADirectionDoNotGrowWithWhereItStands(test *testing.T) {
+	test.Skip("hunter: shadowExtent sizes the shadows by Position to Target, which Facing makes |Position| + 1, so 400 units out a walker's shadows grow from a half-size of 10 to 485 (round 262)")
+	const valleySide = 1000
+	ahead := graphics.Vector{0.6, 0, -0.8, 0}
+	nearTheOrigin := viewpoint.Lens{Position: graphics.Vector{2, 1.7, 2, 1}}.Facing(ahead)
+	farOut := viewpoint.Lens{Position: graphics.Vector{300, 1.7, 270, 1}}.Facing(ahead)
+	near, far := shadowExtent(nearTheOrigin, valleySide), shadowExtent(farOut, valleySide)
+	if math.Abs(float64(far-near)) > 0.001 {
+		test.Errorf("the shadows' half-size is %v beside the origin and %v 400 units out, want the same", near, far)
+	}
+}
