@@ -302,16 +302,47 @@ func TestTheThreeDSJobFailsWithoutTinyGo(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	text := string(workflow)
-	start := strings.Index(text, "\n  nintendo3ds:\n")
-	if start < 0 {
+	job := threeDSJob(string(workflow))
+	if job == "" {
 		test.Fatal("the workflow has no nintendo3ds job")
-	}
-	job := text[start+1:]
-	if next := regexp.MustCompile(`\n  [\w-]+:\n`).FindStringIndex(job[1:]); next != nil {
-		job = job[:next[0]+1]
 	}
 	if !tinyGoCommand.MatchString(job) {
 		test.Error("no step of the nintendo3ds job runs tinygo: without it the job passes with its TinyGo tests skipped")
+	}
+}
+
+// threeDSJob is the nintendo3ds job of a workflow's text, "" when it has none.
+func threeDSJob(workflow string) string {
+	start := strings.Index(workflow, "\n  nintendo3ds:\n")
+	if start < 0 {
+		return ""
+	}
+	job := workflow[start+1:]
+	if next := regexp.MustCompile(`\n  [\w-]+:\n`).FindStringIndex(job[1:]); next != nil {
+		job = job[:next[0]+1]
+	}
+	return job
+}
+
+// A GO_RENDERER_TINYGO_REQUIRED set on another step of the 3DS job than the one that runs the
+// TinyGo tests reaches none of them: they skip without TinyGo, and the job passes having built
+// nothing, as before round 250. The guard above finds the variable anywhere in the job, so it
+// takes that workflow as honest.
+func TestTheGuardRefusesTheRequiredVariableOnAnotherStep(test *testing.T) {
+	test.Skip("hunter: TestTheThreeDSJobFailsWithoutTinyGo finds GO_RENDERER_TINYGO_REQUIRED anywhere in the job, so the variable moved to the shader step, where no TinyGo test runs, still passes it (round 251)")
+	workflow, err := os.ReadFile(testWorkflow)
+	if err != nil {
+		test.Fatal(err)
+	}
+	const required = "          GO_RENDERER_TINYGO_REQUIRED: \"1\"\n"
+	const shaderStep = "      - name: The shader binaries are the ones their sources make\n"
+	text := string(workflow)
+	if strings.Count(text, required) != 1 || strings.Count(text, shaderStep) != 1 {
+		test.Fatal("the 3DS job's variable or its shader step is not once in the workflow")
+	}
+	moved := strings.Replace(text, required, "", 1)
+	moved = strings.Replace(moved, shaderStep, shaderStep+"        env:\n"+required, 1)
+	if tinyGoCommand.MatchString(threeDSJob(moved)) {
+		test.Error("the guard passes a 3DS job whose TinyGo tests run without GO_RENDERER_TINYGO_REQUIRED, set on its shader step")
 	}
 }

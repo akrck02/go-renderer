@@ -316,6 +316,32 @@ func TestAFrameAskedForJustOverAWaitIsAWaitHoweverLongItsStepTook(test *testing.
 	}
 }
 
+// An animation that asks for its next frame from Draw is owed its time even when Update asked for
+// a wait first that comes due a moment sooner: here Update asks for a blink 101 ms ahead, and Draw,
+// 3 ms later, for the animation's next frame 99 ms ahead. The blink's instant is the earlier, so
+// input keeps it, with its delay of 101 ms, and drops the 99 ms the animation asked: the frame,
+// which the animation asked for sooner than shortestWait, is judged a wait and runs one step.
+func TestAnAnimationAskedFromDrawJustAfterAWaitFromUpdateIsOwedItsTime(test *testing.T) {
+	test.Skip("hunter: input keeps only the delay of the earliest instant, so an animation's 99 ms asked 3 ms after a 101 ms wait is lost and its frame runs one step (round 251)")
+	updates := 0
+	fromUpdate, fromDraw := shortestWait+time.Millisecond, shortestWait-time.Millisecond
+	app := askingApplication(&updates, &fromUpdate, &fromDraw)
+	inputTime := time.Unix(1000, 0)
+	app.Input.Now = func() time.Time { return inputTime }
+	draw := app.Draw
+	app.Draw = func(app *window.Application) error {
+		inputTime = inputTime.Add(3 * time.Millisecond) // Update's step ran on before the frame was drawn
+		return draw(app)
+	}
+	clock := stoppedClock(1.0 / 60)
+	onDemandFrame(test, clock, app, 0)
+	updates = 0
+	onDemandFrame(test, clock, app, fromUpdate)
+	if updates < 4 {
+		test.Errorf("a frame an animation asked for %v ahead ran %d steps, want the 4 to 6 of its time", fromDraw, updates)
+	}
+}
+
 // A program that asks for a frame from Update and from Draw (a caret's blink from one, an
 // animation from the other) is owed the time of the nearer request, whichever callback made it.
 func TestRequestsFromUpdateAndDrawCountByTheNearer(test *testing.T) {

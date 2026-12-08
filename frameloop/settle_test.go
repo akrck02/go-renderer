@@ -3,6 +3,8 @@ package frameloop
 import (
 	"testing"
 	"time"
+
+	"github.com/akrck02/go-renderer/input"
 )
 
 func TestACaptureWaitsWhileTheProgramMovesButNotForALaterFrame(test *testing.T) {
@@ -54,5 +56,35 @@ func TestFramesAskedForAtOnceStopAtTheLimitInRealTime(test *testing.T) {
 	}
 	if took := time.Since(started); took > settleLimit+time.Second {
 		test.Errorf("settling took %v, past the limit of %v", took, settleLimit)
+	}
+}
+
+// A capture waits for motion, not for a wait: a frame asked for just over motionFrame ahead (a
+// caret's blink at 101 ms) is not waited for, however long the frame that asked took to draw. The
+// captures (opengl's and metal's) give Settle input's TakeFrameRequest, the time left of the
+// request, which a draw of 2 ms brings under motionFrame; Settle then sleeps and draws again
+// until its limit, as frameloop's own frames did before they judged the delay asked
+// (Feed.AskedFrameDelay).
+func TestACaptureDoesNotWaitForAFrameAskedJustOverAMotionsAhead(test *testing.T) {
+	test.Skip("hunter: Settle is given the time left of a request, so a 101 ms wait read 2 ms later is taken for motion and drawn again and again (round 251)")
+	const asked = motionFrame + time.Millisecond
+	state := input.NewState()
+	now := time.Unix(1000, 0)
+	state.Now = func() time.Time {
+		now = now.Add(time.Millisecond) // read twice a frame: a frame takes 2 ms
+		return now
+	}
+	drawn := 0
+	drawFrame := func() error {
+		drawn++
+		state.RequestFrame(asked) // the caret asks for its next blink
+		return nil
+	}
+	state.RequestFrame(asked)
+	if err := Settle(state.Feed().TakeFrameRequest, drawFrame, func(time.Duration) {}); err != nil {
+		test.Fatal(err)
+	}
+	if drawn != 0 {
+		test.Errorf("a capture drew %d frames for a frame asked %v ahead; want none", drawn, asked)
 	}
 }
