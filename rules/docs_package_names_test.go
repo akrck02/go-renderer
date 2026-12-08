@@ -189,3 +189,19 @@ func TestEveryPackageNameInAGuidesCodeIsRead(test *testing.T) {
 		}
 	}
 }
+
+// Hunter q, round 267: TestEveryPackageNameTheGuidesWriteIsDeclared reads a name only when a
+// package of the module has its folder's name, and lets any other through as another module's or
+// the standard library's. A rename takes the old name out of that set: since loaders became gltf,
+// a guide that still teaches `loaders.LoadModel` passes, where before the rename a misspelt
+// `loaders.LoadModle` failed. S3's guides were rewritten by hand, and S4 does the same to
+// frameloop and windowloop. A name a guide writes with a package's former name is told.
+func TestAGuideThatWritesAPackagesFormerNameIsTold(test *testing.T) {
+	test.Skip("hunter: the guides' name guard skips loaders, as no package is named so any more, so `loaders.LoadModel` left in a guide passes (round 267)")
+	declared := declaredNamesByPackage(test)
+	for _, written := range []string{"`loaders.LoadModel(path)`", "`loaders.ReadScene`", "`loaders.FileNotRead`"} {
+		if len(undeclaredNamesOn(written, declared)) == 0 {
+			test.Errorf("a guide that writes %s passes, though no package of the module is named loaders", written)
+		}
+	}
+}

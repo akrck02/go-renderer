@@ -174,3 +174,53 @@ func namesUsed(body ast.Node, declared map[string]bool, others map[string]string
 	})
 	return usesOwn, other
 }
+
+// Hunter q, round 267: TestEveryTestOfAPackagesBehaviourLivesInThatPackage tells a misplaced test
+// by the names it uses, and a test that reads other packages only through go list uses none. The
+// overlay's TestNoOtherBackendImportsAPackageUnderOpenGL lists the imports of every package of
+// the module and holds gles, metal, the 3DS and Android to a rule about the opengl/ folder: it
+// reads nothing of the overlay, is no row of the contributing chapter's table, and is skipped
+// wherever the overlay's tests run as WebAssembly. S1 brought every rule about the whole module
+// to rules/; S2 left this one where it was written. A test outside wholeModuleTests does not list
+// the packages of the whole module.
+func TestOnlyTheGuardsListEveryPackageOfTheModule(test *testing.T) {
+	test.Skip("hunter: overlay's TestNoOtherBackendImportsAPackageUnderOpenGL is a rule about the whole module that S2 left outside rules/ (round 267)")
+	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || !strings.HasSuffix(path, "_test.go") || filepath.Dir(path) == wholeModuleTests {
+			return err
+		}
+		parsed, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+		if err != nil {
+			return err
+		}
+		ast.Inspect(parsed, func(node ast.Node) bool {
+			if call, isCall := node.(*ast.CallExpr); isCall && listsTheWholeModule(call) {
+				test.Errorf("%s runs go list over the whole module, a guard that belongs in %s/", path, wholeModuleTests)
+			}
+			return true
+		})
+		return nil
+	})
+	if err != nil {
+		test.Fatal(err)
+	}
+}
+
+// listsTheWholeModule tells whether a call is exec.Command running go list with a pattern that
+// ends in "/..." written in the call itself: the module's packages, every one of them.
+func listsTheWholeModule(call *ast.CallExpr) bool {
+	selector, isSelector := call.Fun.(*ast.SelectorExpr)
+	if !isSelector || selector.Sel.Name != "Command" {
+		return false
+	}
+	var isList, isEveryPackage bool
+	ast.Inspect(call, func(node ast.Node) bool {
+		if literal, isLiteral := node.(*ast.BasicLit); isLiteral && literal.Kind == token.STRING {
+			text, _ := strconv.Unquote(literal.Value) // a string literal the parser read always unquotes
+			isList = isList || text == "list"
+			isEveryPackage = isEveryPackage || text == "./..." || text == "/..."
+		}
+		return true
+	})
+	return isList && isEveryPackage
+}
