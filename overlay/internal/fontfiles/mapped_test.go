@@ -90,8 +90,8 @@ func TestAMappedFileCutShorterReadsAsAnErrorRatherThanACrash(test *testing.T) {
 // A fallback font is read through mappedReader each time a glyph of it is looked up, measured or
 // drawn, so the first draw of characters new to a frame reads it. On desktop and Android, where
 // fonts are mapped, that read must cost the frame nothing: ReadAt hands ReadMapped a closure,
-// which Go keeps on the stack (TinyGo would not, which tinygo_garbage_test.go allows only because
-// the 3DS maps no fonts).
+// which Go keeps on the stack (TinyGo would not, which platform/nintendo3ds/memory_test.go
+// allows only because the 3DS maps no fonts).
 func TestReadingNewGlyphsFromAMappedFontAllocatesNothing(test *testing.T) {
 	path := filepath.Join(test.TempDir(), "Go-Regular.ttf")
 	if err := os.WriteFile(path, goregular.TTF, 0o644); err != nil {
