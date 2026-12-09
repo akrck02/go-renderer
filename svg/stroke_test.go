@@ -226,6 +226,23 @@ func TestADetailedDrawingOfTwentyThousandStrokedLinesIsDrawnWhole(test *testing.
 	}
 }
 
+func TestADetailedDrawingOfFortyThousandStrokedLinesIsDrawnWhole(test *testing.T) {
+	test.Skip("hunter q, round 280: past 37,449 stroked pieces in the whole picture (mostEdgeBytes / pieceBytes) every later stroke is left out, though each shape's edges reuse one list; the border is lost, drawn on e288860")
+	// The same map as above, twice as detailed: four hundred lines of a hundred pieces each, about
+	// 380 KB, still a few hundred KB. Each line's edges take the place of the one before, so no
+	// shape holds more than a hundred pieces at once, and the last line, the border, is painted.
+	var lines strings.Builder
+	for line := range 400 {
+		lines.WriteString(`<path d="M0 ` + strconv.Itoa(line%40) + strings.Repeat(" l0.5 0.2 l0.5 -0.2", 50) + `"/>`)
+	}
+	source := `<svg viewBox="0 0 50 50"><g fill="none" stroke="#000" stroke-width="0.5">` + lines.String() +
+		`<path d="M0 48 H50" stroke-width="2"/></g></svg>`
+	picture := pictureOf(test, source, 50).Pixels
+	if border := picture.NRGBAAt(25, 48); border.A != 255 {
+		test.Errorf("the last line of %d KB of stroked lines has an opacity of %d, want 255", len(source)>>10, border.A)
+	}
+}
+
 func TestALongWavyOutlineIsStrokedToItsEnd(test *testing.T) {
 	// One outline of 390 waves, a signature or a coastline, then a line across the picture. At 512 pixels each wave is cut into about 48 pieces, 18,000 in all: within the
 	// picture's allowance, so the whole outline is drawn, its curves at worst as straight lines.
