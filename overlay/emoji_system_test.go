@@ -61,7 +61,7 @@ func TestAnEmojiTheFontsLackIsAskedOfTheSystemOnce(test *testing.T) {
 // Text is laid out from its measure, so an emoji the platform draws is measured as it is drawn.
 func TestATextWithASystemEmojiIsAsWideAsItsParts(test *testing.T) {
 	withSystemEmoji(test)
-	measurer, err := NewMeasurer(Fonts{Folders: []string{test.TempDir()}})
+	measurer, err := NewMeasurer(withBuiltInFonts(test, Fonts{Folders: []string{test.TempDir()}}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestATextWithASystemEmojiIsAsWideAsItsParts(test *testing.T) {
 func TestWithoutEitherTheCharacterIsDrawnAsAQuestionMark(test *testing.T) {
 	UseSystemEmoji(func(rune, int) (image.Image, float32, float32, float32, bool) { return nil, 0, 0, 0, false })
 	test.Cleanup(func() { UseSystemEmoji(nil) })
-	measurer, err := NewMeasurer(Fonts{Folders: []string{test.TempDir()}})
+	measurer, err := NewMeasurer(withBuiltInFonts(test, Fonts{Folders: []string{test.TempDir()}}))
 	if err != nil {
 		test.Fatal(err)
 	}

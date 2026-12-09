@@ -79,7 +79,7 @@ func TestAFullAtlasIsReportedOnceWithItsCode(test *testing.T) {
 // A glyph too large to draw is a broken font's, the same every frame: told once, with its code.
 func TestAGlyphTooLargeIsReportedOnceWithItsCode(test *testing.T) {
 	huge := hugeGlyphFont(test)
-	painter, err := NewPainter(Fonts{Regular: huge, Medium: huge, Bold: huge, Folders: []string{}})
+	painter, err := NewPainter(withBuiltInFonts(test, Fonts{Regular: huge, Medium: huge, Bold: huge, Folders: []string{}}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -335,7 +335,7 @@ func TestOnlyTheNodesOfShownLabelsAreFollowed(test *testing.T) {
 // overlay's files, and returns how many quads it drew and the warnings it gave.
 func paintedIcon(test *testing.T, iconFont, icon string) (quads int, warnings []string) {
 	test.Helper()
-	painter, err := NewPainter(Fonts{Regular: readFontFile(test, "smallfonts/Go-Regular.ttf"), Icons: readFontFile(test, iconFont)})
+	painter, err := NewPainter(withBuiltInFonts(test, Fonts{Regular: readFontFile(test, "smallfonts/Go-Regular.ttf"), Icons: readFontFile(test, iconFont)}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -639,10 +639,11 @@ func TestADrawListFilledAnewEveryFrameAllocatesNothing(test *testing.T) {
 	}
 }
 
-// newTestPainter is a painter with the default fonts, failing the test if it cannot be made.
+// newTestPainter is a painter with the built-in fonts (withBuiltInFonts), failing the test if it
+// cannot be made.
 func newTestPainter(test testing.TB) *Painter {
 	test.Helper()
-	painter, err := NewPainter(Fonts{})
+	painter, err := NewPainter(withBuiltInFonts(test, Fonts{}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -659,16 +660,17 @@ func testFrame() Frame {
 // white is the colour most tests draw in.
 var white = draw2d.MustHex("#ffffff")
 
-// paintList paints a list in the default fonts on an 800 × 600 frame.
+// paintList paints a list in the built-in fonts on an 800 × 600 frame.
 func paintList(test *testing.T, list *draw2d.List, scale float32) []Quad {
 	test.Helper()
 	return paintListIn(test, Fonts{}, list, scale)
 }
 
-// paintListIn paints a list in these fonts on an 800 × 600 frame.
+// paintListIn paints a list in these fonts (and the built-in ones for what they leave empty) on
+// an 800 × 600 frame.
 func paintListIn(test *testing.T, fonts Fonts, list *draw2d.List, scale float32) []Quad {
 	test.Helper()
-	painter, err := NewPainter(fonts)
+	painter, err := NewPainter(withBuiltInFonts(test, fonts))
 	if err != nil {
 		test.Fatal(err)
 	}

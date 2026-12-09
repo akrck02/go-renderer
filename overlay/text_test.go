@@ -11,7 +11,7 @@ import (
 )
 
 func TestMeasuredTextIsPaintedText(test *testing.T) {
-	measurer, err := NewMeasurer(Fonts{})
+	measurer, err := NewMeasurer(withBuiltInFonts(test, Fonts{}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func paintedLineOfSize(test *testing.T, size float32) []Quad {
 // fixed-point numbers (26.6, 32 bits) overflow, and the width and ascent come out negative.
 // Painting it allocates about 22 GB over a minute before the atlas refuses it.
 func TestAHugeSizeMeasuresALargeLineNotANegativeOne(test *testing.T) {
-	measurer, err := NewMeasurer(Fonts{})
+	measurer, err := NewMeasurer(withBuiltInFonts(test, Fonts{}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func TestAHugeSizeMeasuresALargeLineNotANegativeOne(test *testing.T) {
 // nothing: a layout that places it after other text must not leave a gap for it, and rounded as an
 // integer such a size was a pixel tall.
 func TestTextOfNoRealSizeDrawsAndMeasuresNothing(test *testing.T) {
-	measurer, err := NewMeasurer(Fonts{})
+	measurer, err := NewMeasurer(withBuiltInFonts(test, Fonts{}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -123,7 +123,7 @@ func TestHugeTextIsDrawnFullSizeFromAGlyphOfBoundedSize(test *testing.T) {
 	if side := painter.atlas.Image.Rect.Dx(); side != firstSide {
 		test.Errorf("the atlas grew from %d to %d pixels a side", firstSide, side)
 	}
-	measurer, err := NewMeasurer(Fonts{})
+	measurer, err := NewMeasurer(withBuiltInFonts(test, Fonts{}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestHugeTextIsDrawnFullSizeFromAGlyphOfBoundedSize(test *testing.T) {
 // for an icon that never shows. Its comment in package lucide's test says as much: an icon
 // HasIcon offers must draw something.
 func TestAMeasurerHasOnlyTheIconsItsIconFontDraws(test *testing.T) {
-	measurer, err := NewMeasurer(Fonts{Regular: readFontFile(test, "smallfonts/Go-Regular.ttf"), Icons: readFontFile(test, "lucide/lucide-small.ttf")})
+	measurer, err := NewMeasurer(withBuiltInFonts(test, Fonts{Regular: readFontFile(test, "smallfonts/Go-Regular.ttf"), Icons: readFontFile(test, "lucide/lucide-small.ttf")}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func paintAt(painter *Painter, text string, size float32) []Quad {
 // picture fills its advance; without one the emoji is a question mark
 // (TestAHugeEmojiIsPaintedAsMeasuredWithoutSystemFonts).
 func TestAnEmojiAboveTheLargestGlyphSizeIsDrawn(test *testing.T) {
-	measurer, err := NewMeasurer(Fonts{})
+	measurer, err := NewMeasurer(withBuiltInFonts(test, Fonts{}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -196,7 +196,7 @@ const grinningFace = 0x1F600
 // Letters and marks above 256 pixels are painted as wide as they are measured, give or take their
 // side bearings as at 256: the ratio of painted to measured width stays the same.
 func TestStretchedLettersAndMarksKeepTheirMeasure(test *testing.T) {
-	measurer, err := NewMeasurer(Fonts{})
+	measurer, err := NewMeasurer(withBuiltInFonts(test, Fonts{}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -223,7 +223,7 @@ func fontlessFonts(test *testing.T) Fonts {
 // «é» whole. Without a system font to draw the combining acute with, "é" draws a bare «e»
 // and the accent is lost, and TestADecomposedAccentIsDrawnOverItsLetter fails.
 func TestADecomposedAccentIsDrawnWithoutSystemFonts(test *testing.T) {
-	painter, err := NewPainter(fontlessFonts(test))
+	painter, err := NewPainter(withBuiltInFonts(test, fontlessFonts(test)))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -254,11 +254,11 @@ func inkTop(quads []Quad) float32 {
 // fills its advance, as TestAnEmojiAboveTheLargestGlyphSizeIsDrawn checks where one is installed.)
 func TestAHugeEmojiIsPaintedAsMeasuredWithoutSystemFonts(test *testing.T) {
 	fonts := fontlessFonts(test)
-	painter, err := NewPainter(fonts)
+	painter, err := NewPainter(withBuiltInFonts(test, fonts))
 	if err != nil {
 		test.Fatal(err)
 	}
-	measurer, err := NewMeasurer(fonts)
+	measurer, err := NewMeasurer(withBuiltInFonts(test, fonts))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -381,7 +381,7 @@ func TestAnEmptyTextDrawsNothing(test *testing.T) {
 // An interface lays itself out every frame, so measuring a text it measured before allocates
 // nothing, in any script, weight or scale it uses.
 func TestMeasuringTextAgainAllocatesNothing(test *testing.T) {
-	measurer, err := NewMeasurer(Fonts{})
+	measurer, err := NewMeasurer(withBuiltInFonts(test, Fonts{}))
 	if err != nil {
 		test.Fatal(err)
 	}

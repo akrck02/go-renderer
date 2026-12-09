@@ -32,12 +32,12 @@ jobs:
         env:
           GO_RENDERER_SCREEN_TESTS: "1"
         run: xvfb-run -a go test ./...
-      - name: Test the overlay built with its small fonts
-        run: go vet -tags smallfonts ./overlay/... && go test -tags smallfonts -count=1 -run Small ./overlay/...
-      - name: Test the overlay built with no text fonts or no icons of its own
+      - name: Test the overlay and the viewer built with small fonts, or with no fonts or icons of their own
+        # Every test runs under each tag set: one that needs the fonts a tag leaves out is given
+        # them in Fonts (withBuiltInFonts, in the overlay's tests)
         run: |
-          for tags in ownfonts ownicons "ownfonts ownicons" "ownfonts smallfonts"; do
-            go vet -tags "$tags" ./overlay/... && go test -tags "$tags" -count=1 -run 'OwnFontsBuild|OwnIconsBuild' ./overlay/... || exit 1
+          for tags in smallfonts ownfonts ownicons "ownfonts ownicons" "ownfonts smallfonts"; do
+            go vet -tags "$tags" ./overlay/... ./viewer/... && go test -tags "$tags" -count=1 ./overlay/... ./viewer/... || exit 1
           done
   tutorial:
     # The tutorial's lessons, Get started's first scene, every bonus and the guides' whole

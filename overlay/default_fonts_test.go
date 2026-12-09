@@ -83,7 +83,7 @@ func compareCutFont(test *testing.T, name string, size int, whole, cut font.Face
 // Lucide's cut, which the smallfonts tag embeds, draws each of SmallIcons as the whole font does,
 // and is smaller than it.
 func TestTheSmallLucideFontDrawsItsIconsAsTheWholeOne(test *testing.T) {
-	wholeIcons, err := os.ReadFile(filepath.Join("lucide", "lucide.ttf"))
+	wholeIcons, err := os.ReadFile("lucide/lucide.ttf")
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -101,4 +101,31 @@ func TestTheSmallLucideFontDrawsItsIconsAsTheWholeOne(test *testing.T) {
 	if bytes.Equal(wholeIcons, cutIcons) {
 		test.Error("the small Lucide font is the whole one")
 	}
+}
+
+// withBuiltInFonts gives fonts what the build left out of the overlay, so that a test of drawing
+// and measuring proves the same thing in every build: the Go fonts for each text face left empty,
+// built with the ownfonts tag, and the whole of Lucide for the icons, built with ownicons. A face
+// given in the default build takes the place of the built-in one just as one given here does.
+// Built without those tags, fonts is returned as it is.
+func withBuiltInFonts(test testing.TB, fonts Fonts) Fonts {
+	test.Helper()
+	if defaultFonts.regular == nil {
+		fonts.Regular = givenOr(fonts.Regular, goregular.TTF)
+		fonts.Medium = givenOr(fonts.Medium, gomedium.TTF)
+		fonts.Bold = givenOr(fonts.Bold, gobold.TTF)
+		fonts.Mono = givenOr(fonts.Mono, gomonobold.TTF)
+	}
+	if lucide.Font() == nil && fonts.Icons == nil {
+		fonts.Icons = readFontFile(test, "lucide/lucide.ttf")
+	}
+	return fonts
+}
+
+// givenOr is a font given, or builtIn when none was.
+func givenOr(given, builtIn []byte) []byte {
+	if given == nil {
+		return builtIn
+	}
+	return given
 }

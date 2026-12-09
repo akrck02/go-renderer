@@ -87,14 +87,14 @@ func BenchmarkFindingAGlyph(benchmark *testing.B) {
 // The display font is the one chosen, and without one the labels' own font. A monospaced font
 // tells them apart: its i is as wide as its M.
 func TestTheDisplayFontFallsBackToTheLabelsFont(test *testing.T) {
-	plain, err := loadFonts(Fonts{})
+	plain, err := loadFonts(withBuiltInFonts(test, Fonts{}))
 	if err != nil {
 		test.Fatal(err)
 	}
 	if isMonospaced(plain, displayFace) {
 		test.Fatal("without a display font, the display face should be the labels' own, proportional font")
 	}
-	chosen, err := loadFonts(Fonts{Display: gomonobold.TTF})
+	chosen, err := loadFonts(withBuiltInFonts(test, Fonts{Display: gomonobold.TTF}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func fullName(test *testing.T, loaded *fonts, name faceName) string {
 // unless fontconfig named another by its place.
 func TestAFontOfACollectionIsDrawnWith(test *testing.T) {
 	collection := collectionOf(goregular.TTF, gomono.TTF)
-	loaded, err := loadFonts(Fonts{Regular: collection, Mono: collection, monoIndex: 1, Folders: []string{}})
+	loaded, err := loadFonts(withBuiltInFonts(test, Fonts{Regular: collection, Mono: collection, monoIndex: 1, Folders: []string{}}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestAFontOfACollectionIsDrawnWith(test *testing.T) {
 // A bold that is another font of the regular's own collection is that font, not a made-up bold.
 func TestABoldInTheRegularsCollectionIsNotMadeUp(test *testing.T) {
 	collection := collectionOf(goregular.TTF, gomono.TTF)
-	loaded, err := loadFonts(Fonts{Regular: collection, Bold: collection, boldIndex: 1, Folders: []string{}})
+	loaded, err := loadFonts(withBuiltInFonts(test, Fonts{Regular: collection, Bold: collection, boldIndex: 1, Folders: []string{}}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -181,7 +181,7 @@ func TestTheGoFontsAreKnownNotToKern(test *testing.T) {
 	if hasKerning(fontSource{data: goregular.TTF}) {
 		test.Fatal("Go Regular was taken to have kerning pairs")
 	}
-	loaded, err := loadFonts(Fonts{Regular: goregular.TTF, Folders: []string{}})
+	loaded, err := loadFonts(withBuiltInFonts(test, Fonts{Regular: goregular.TTF, Folders: []string{}}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -196,7 +196,7 @@ func TestASystemFontWithKerningIsKnownToKern(test *testing.T) {
 	if err != nil {
 		test.Skip("no system font to try kerning with")
 	}
-	loaded, err := loadFonts(fonts)
+	loaded, err := loadFonts(withBuiltInFonts(test, fonts))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -240,7 +240,7 @@ func TestAFontOfACollectionIsReadFromItsOwnDirectory(test *testing.T) {
 }
 
 func TestALineOfTextIsAsTallAsABrowserMakesIt(test *testing.T) {
-	loaded, err := loadFonts(Fonts{})
+	loaded, err := loadFonts(withBuiltInFonts(test, Fonts{}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -261,7 +261,7 @@ func TestALineOfTextIsAsTallAsABrowserMakesIt(test *testing.T) {
 // A program's Fonts.Icons replaces the built-in Lucide: the cut icon font, given there, holds the
 // icons of SmallIcons and lacks the others, whatever the build carries.
 func TestTheIconsAProgramGivesReplaceTheBuiltInOnes(test *testing.T) {
-	loaded, err := loadFonts(Fonts{Regular: readFontFile(test, "smallfonts/Go-Regular.ttf"), Icons: readFontFile(test, "lucide/lucide-small.ttf")})
+	loaded, err := loadFonts(withBuiltInFonts(test, Fonts{Regular: readFontFile(test, "smallfonts/Go-Regular.ttf"), Icons: readFontFile(test, "lucide/lucide-small.ttf")}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -278,7 +278,7 @@ func TestTheIconsAProgramGivesReplaceTheBuiltInOnes(test *testing.T) {
 
 // A program can draw text in its own fonts, and codes in a monospaced one.
 func TestTextCanUseAProgramsFontsAndAMonospacedOneForCodes(test *testing.T) {
-	measurer, err := NewMeasurer(Fonts{})
+	measurer, err := NewMeasurer(withBuiltInFonts(test, Fonts{}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -287,7 +287,7 @@ func TestTextCanUseAProgramsFontsAndAMonospacedOneForCodes(test *testing.T) {
 	if narrow.Width != wide.Width {
 		test.Errorf("monospaced codes: iiii %v wide, MMMM %v", narrow.Width, wide.Width)
 	}
-	chosen, err := NewMeasurer(Fonts{Regular: gomonobold.TTF})
+	chosen, err := NewMeasurer(withBuiltInFonts(test, Fonts{Regular: gomonobold.TTF}))
 	if err != nil {
 		test.Fatal(err)
 	}

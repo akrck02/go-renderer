@@ -34,7 +34,7 @@ func TestAVariableFontsBoldInstanceIsAMadeUpBold(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	loaded, err := loadFonts(fonts)
+	loaded, err := loadFonts(withBuiltInFonts(test, fonts))
 	if err != nil {
 		test.Fatal(err)
 	}

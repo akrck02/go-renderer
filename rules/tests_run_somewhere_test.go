@@ -211,27 +211,30 @@ func TestEveryTestFileRunsInOneOfTheCIsTestRuns(test *testing.T) {
 	}
 }
 
-// A build constraint is not enough: the CI's tagged runs test only the overlay, and only the
-// tests their -run filter names ("Small", "OwnFontsBuild" or "OwnIconsBuild"), and its
-// WebAssembly run tests only the packages it lists. A smallfonts test in the overlay whose name
-// lacks "Small", or a browser-only test in gltf, which the WebAssembly run leaves out, runs
-// nowhere, and the guard says so.
+// A build constraint is not enough: a run counts only for the tests its -run filter lets through
+// and the packages it lists. A smallfonts test in the overlay whose name lacks "Small" runs nowhere
+// if the smallfonts run is filtered to "Small", as the CI's was until round 122; a browser-only test
+// in gltf, which the WebAssembly run leaves out, runs nowhere in the CI. The guard says so.
 func TestATestTheCIsFiltersLeaveOutIsNotCountedAsRun(test *testing.T) {
-	files := map[string]string{
-		"overlay/cut_fonts_test.go": "//go:build smallfonts\n\npackage overlay\n\nimport \"testing\"\n\nfunc TestTheCutFontsLackNothing(test *testing.T) {}\n",
-		"gltf/fetched_test.go":      "//go:build js && wasm\n\npackage gltf\n\nimport \"testing\"\n\nfunc TestAFetchedFileIsRead(test *testing.T) {}\n",
+	filtered := testRunsOf("go test -tags smallfonts -count=1 -run Small ./overlay/...", "test", "linux", "amd64", nil)
+	cases := []struct {
+		name, source string
+		runs         []testRun
+	}{
+		{"overlay/cut_fonts_test.go", "//go:build smallfonts\n\npackage overlay\n\nimport \"testing\"\n\nfunc TestTheCutFontsLackNothing(test *testing.T) {}\n", filtered},
+		{"gltf/fetched_test.go", "//go:build js && wasm\n\npackage gltf\n\nimport \"testing\"\n\nfunc TestAFetchedFileIsRead(test *testing.T) {}\n", workflowTestRuns(test)},
 	}
-	runs, root := workflowTestRuns(test), test.TempDir()
-	for name, source := range files {
-		path := filepath.Join(root, filepath.FromSlash(name))
+	root := test.TempDir()
+	for _, file := range cases {
+		path := filepath.Join(root, filepath.FromSlash(file.name))
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			test.Fatal(err)
 		}
-		if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
+		if err := os.WriteFile(path, []byte(file.source), 0o644); err != nil {
 			test.Fatal(err)
 		}
-		if runsSomewhere(test, runs, root, name) {
-			test.Errorf("%s counts as run, though no run of the CI tests it", name)
+		if runsSomewhere(test, file.runs, root, file.name) {
+			test.Errorf("%s counts as run, though no run tests it", file.name)
 		}
 	}
 }

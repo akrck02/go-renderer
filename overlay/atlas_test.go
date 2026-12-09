@@ -406,7 +406,7 @@ func hugeGlyphFont(test testing.TB) []byte {
 // rasterising: not drawn, it keeps its advance, and the atlas keeps why for the painter to report.
 func TestAGlyphFarLargerThanItsSizeIsNotRasterised(test *testing.T) {
 	const size = 16
-	loaded, err := loadFonts(Fonts{Regular: hugeGlyphFont(test), Folders: []string{}})
+	loaded, err := loadFonts(withBuiltInFonts(test, Fonts{Regular: hugeGlyphFont(test), Folders: []string{}}))
 	if err != nil {
 		test.Fatal(err)
 	}

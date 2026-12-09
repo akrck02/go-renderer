@@ -13,7 +13,7 @@ func TestTheSystemsFontsCanBePaintedWith(test *testing.T) {
 	if err != nil {
 		test.Skip("no system fonts here")
 	}
-	if _, err := NewPainter(fonts); err != nil {
+	if _, err := NewPainter(withBuiltInFonts(test, fonts)); err != nil {
 		test.Fatalf("the desktop's fonts are refused: %v", err)
 	}
 }

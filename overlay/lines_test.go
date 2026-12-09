@@ -12,7 +12,7 @@ import (
 )
 
 func TestACharacterNoFontHasIsMeasuredAsAQuestionMark(test *testing.T) {
-	loaded, err := loadFonts(Fonts{Folders: []string{}}) // no system font to find the character in
+	loaded, err := loadFonts(withBuiltInFonts(test, Fonts{Folders: []string{}})) // no system font to find the character in
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -28,7 +28,7 @@ func TestLettersThatFitTogetherAreMeasuredCloser(test *testing.T) {
 	if err != nil {
 		test.Skip("no system font to try kerning with")
 	}
-	measurer, err := NewMeasurer(fonts)
+	measurer, err := NewMeasurer(withBuiltInFonts(test, fonts))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestALineIsAsWideAsItsAdvancesAndKerningsAddUp(test *testing.T) {
 	if err != nil {
 		test.Skip("no system font with kerning to measure")
 	}
-	loaded, err := loadFonts(fonts)
+	loaded, err := loadFonts(withBuiltInFonts(test, fonts))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestALineIsAsWideAsItsAdvancesAndKerningsAddUp(test *testing.T) {
 // A line's face keeps its ASCII advances per size: each is the face's own, asked once, and a
 // size's are never another's.
 func TestALinesFaceKeepsEachSizesOwnAdvances(test *testing.T) {
-	loaded, err := loadFonts(Fonts{Folders: []string{}})
+	loaded, err := loadFonts(withBuiltInFonts(test, Fonts{Folders: []string{}}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -292,7 +292,7 @@ func lastQuadLeft(test *testing.T, painter *Painter, text string, x, size float3
 func TestPaintingALineLeavesThePenWhereMeasuringSaysItEnds(test *testing.T) {
 	painters := []*Painter{newTestPainter(test)}
 	if system, err := SystemFonts(); err == nil {
-		painter, err := NewPainter(system)
+		painter, err := NewPainter(withBuiltInFonts(test, system))
 		if err != nil {
 			test.Fatal(err)
 		}
@@ -350,7 +350,7 @@ func TestALineIsDrawnFromWhereTheAtlasNowKeepsItsLetters(test *testing.T) {
 // A Measurer never draws, so the faces it measures in keep no atlas entries: a long zoom measures
 // in hundreds of sizes, and each would otherwise carry its glyphs' entries for nothing.
 func TestAMeasurerKeepsNoAtlasEntries(test *testing.T) {
-	measurer, err := NewMeasurer(Fonts{Folders: []string{}})
+	measurer, err := NewMeasurer(withBuiltInFonts(test, Fonts{Folders: []string{}}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -371,7 +371,7 @@ func TestAMeasurerKeepsNoAtlasEntries(test *testing.T) {
 // painted text does, so the Go fonts draw «é» whole with no system font to lend an accent: a
 // notice written "Cafe" and U+0301 is drawn as the same notice written whole.
 func TestATextCutToFitJoinsAnAccentToItsLetterAsPaintedTextDoes(test *testing.T) {
-	painter, err := NewPainter(Fonts{Folders: []string{}}) // no system font to lend an accent
+	painter, err := NewPainter(withBuiltInFonts(test, Fonts{Folders: []string{}})) // no system font to lend an accent
 	if err != nil {
 		test.Fatal(err)
 	}

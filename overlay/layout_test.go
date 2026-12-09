@@ -277,7 +277,7 @@ func labelQuads(test *testing.T, painter *Painter, world *scene.Scene) int {
 // A label changed through its pointer shows the change at the next frame: hidden, it draws
 // nothing; shown with a longer text, it draws more; on a hidden node, or removed, nothing.
 func TestALabelChangedThroughItsPointerShowsTheChange(test *testing.T) {
-	painter, err := NewPainter(Fonts{Regular: readFontFile(test, "smallfonts/Go-Regular.ttf")})
+	painter, err := NewPainter(withBuiltInFonts(test, Fonts{Regular: readFontFile(test, "smallfonts/Go-Regular.ttf")}))
 	if err != nil {
 		test.Fatal(err)
 	}

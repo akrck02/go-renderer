@@ -10,7 +10,7 @@ import (
 // must still look bold, or headings and strong words read as plain text.
 func TestABoldThatIsTheRegularsFileIsDrawnBolder(test *testing.T) {
 	const size = 24
-	plain, err := loadFonts(Fonts{Regular: goregular.TTF, Bold: append([]byte(nil), goregular.TTF...), Folders: []string{}})
+	plain, err := loadFonts(withBuiltInFonts(test, Fonts{Regular: goregular.TTF, Bold: append([]byte(nil), goregular.TTF...), Folders: []string{}}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func TestABoldThatIsTheRegularsFileIsDrawnBolder(test *testing.T) {
 
 // A font's own bold file is drawn as it is: only a missing weight is made up.
 func TestABoldOfItsOwnIsNotEmboldened(test *testing.T) {
-	loaded, err := loadFonts(Fonts{Folders: []string{}})
+	loaded, err := loadFonts(withBuiltInFonts(test, Fonts{Folders: []string{}}))
 	if err != nil {
 		test.Fatal(err)
 	}

@@ -30,7 +30,7 @@ func withFontFolder(test *testing.T, files map[string][]byte) Fonts {
 }
 
 func TestAFontNamedForTheScriptIsFound(test *testing.T) {
-	icons := lucide.Font()
+	icons := readFontFile(test, "lucide/lucide.ttf") // in every build, ownicons too
 	fonts := withFontFolder(test, map[string][]byte{"NotoSansSymbols-Regular.ttf": goregular.TTF, "NotoSansLucide-Regular.ttf": icons})
 	systemFonts, _ := systemFontsIn(fonts.Folders)
 	star, _ := lucide.Codepoint("star")
@@ -46,8 +46,8 @@ func TestAFontNamedForTheScriptIsFound(test *testing.T) {
 }
 
 func TestTextTheFontsLackIsMeasuredInTheSystemsFont(test *testing.T) {
-	fonts := withFontFolder(test, map[string][]byte{"Icons.ttf": lucide.Font()})
-	measurer, err := NewMeasurer(fonts)
+	fonts := withFontFolder(test, map[string][]byte{"Icons.ttf": readFontFile(test, "lucide/lucide.ttf")})
+	measurer, err := NewMeasurer(withBuiltInFonts(test, fonts))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestTextTheFontsLackIsMeasuredInTheSystemsFont(test *testing.T) {
 	if drawn.Width == question.Width || drawn.Width <= 0 {
 		test.Fatalf("the system's glyph, not a question mark: %v and %v", drawn.Width, question.Width)
 	}
-	nowhere, err := NewMeasurer(Fonts{Folders: []string{}})
+	nowhere, err := NewMeasurer(withBuiltInFonts(test, Fonts{Folders: []string{}}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -151,7 +151,7 @@ func drawWithAFontWrittenOver(test *testing.T) {
 	if err := os.WriteFile(path, goRegularDrawing(test, bolt), 0o644); err != nil {
 		test.Fatal(err)
 	}
-	measurer, err := NewMeasurer(Fonts{Folders: []string{folder}})
+	measurer, err := NewMeasurer(withBuiltInFonts(test, Fonts{Folders: []string{folder}}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestMeasurersOnSeveralGoroutinesShareTheSystemFontsSafely(test *testing.T) 
 	widths := make([]float32, goroutines)
 	var measuring sync.WaitGroup
 	for index := range goroutines {
-		measurer, err := NewMeasurer(Fonts{})
+		measurer, err := NewMeasurer(withBuiltInFonts(test, Fonts{}))
 		if err != nil {
 			test.Fatal(err)
 		}
@@ -200,11 +200,11 @@ func TestMeasurersOnSeveralGoroutinesShareTheSystemFontsSafely(test *testing.T) 
 func TestTextFromAMappedFallbackFontDrawnAgainAllocatesNothing(test *testing.T) {
 	const bolt = '⚡'
 	fonts := withFontFolder(test, map[string][]byte{"Bolt-Regular.ttf": goRegularDrawing(test, bolt)})
-	painter, err := NewPainter(fonts)
+	painter, err := NewPainter(withBuiltInFonts(test, fonts))
 	if err != nil {
 		test.Fatal(err)
 	}
-	measurer, err := NewMeasurer(fonts)
+	measurer, err := NewMeasurer(withBuiltInFonts(test, fonts))
 	if err != nil {
 		test.Fatal(err)
 	}

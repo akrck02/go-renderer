@@ -1,6 +1,7 @@
 package lucide
 
 import (
+	"os"
 	"testing"
 
 	"golang.org/x/image/font/sfnt"
@@ -8,9 +9,15 @@ import (
 )
 
 // Lucide keeps the names of icons it has withdrawn (the brands' logos) with an empty drawing; an
-// icon the table offers must draw something, or a program asking HasIcon is told a lie.
+// icon the table offers must draw something, or a program asking HasIcon is told a lie. The
+// table is checked against lucide.ttf, the font it is generated from, in every build: Font() is
+// only a part of it with the smallfonts tag, and nothing with ownicons.
 func TestEveryIconTheTableNamesHasADrawing(test *testing.T) {
-	parsed, err := sfnt.Parse(Font())
+	data, err := os.ReadFile("lucide.ttf")
+	if err != nil {
+		test.Fatal(err)
+	}
+	parsed, err := sfnt.Parse(data)
 	if err != nil {
 		test.Fatal(err)
 	}

@@ -14,7 +14,7 @@ func TestWithoutACanvasAnEmojiIsDrawnAsAQuestionMark(test *testing.T) {
 	if _, found := newBrowserEmoji(); found {
 		test.Skip("this runtime has a canvas: the browser draws the emoji")
 	}
-	measurer, err := NewMeasurer(Fonts{Folders: []string{}})
+	measurer, err := NewMeasurer(withBuiltInFonts(test, Fonts{Folders: []string{}}))
 	if err != nil {
 		test.Fatal(err)
 	}

@@ -56,7 +56,7 @@ func TestWithoutASourceNoCharacterIsAnEmoji(test *testing.T) {
 // A text is laid out from its measure, so an emoji must be measured as wide as it is drawn: a line
 // with one would otherwise wrap, centre or end with an ellipsis in the wrong place.
 func TestATextWithAnEmojiIsAsWideAsItsParts(test *testing.T) {
-	loaded, err := loadFonts(Fonts{Folders: []string{}})
+	loaded, err := loadFonts(withBuiltInFonts(test, Fonts{Folders: []string{}}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -81,11 +81,11 @@ func TestTextOnTheDrawingShowsItsEmojiInColour(test *testing.T) {
 // measuredAndPainted measures a line and paints it, and gives its width and how many quads it drew.
 func measuredAndPainted(test *testing.T, text string) (width float32, quads int) {
 	test.Helper()
-	measurer, err := NewMeasurer(Fonts{Folders: []string{}})
+	measurer, err := NewMeasurer(withBuiltInFonts(test, Fonts{Folders: []string{}}))
 	if err != nil {
 		test.Fatal(err)
 	}
-	painter, err := NewPainter(Fonts{Folders: []string{}})
+	painter, err := NewPainter(withBuiltInFonts(test, Fonts{Folders: []string{}}))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestNoInvisibleCharacterLiesBeforeTheFastPath(test *testing.T) {
 func TestACharacterAskedForAsTextKeepsItsOutline(test *testing.T) {
 	const bolt = '⚡'
 	width := func(source emojiSource, text string) float32 {
-		loaded, err := loadFonts(Fonts{Regular: goRegularDrawing(test, bolt), Folders: []string{}})
+		loaded, err := loadFonts(withBuiltInFonts(test, Fonts{Regular: goRegularDrawing(test, bolt), Folders: []string{}}))
 		if err != nil {
 			test.Fatal(err)
 		}
@@ -195,7 +195,7 @@ func (wideEmoji) emoji(character rune, size int) (*emojiGlyph, emojiAnswer) {
 // faces and pictographs; a font with a plain check mark must not turn a green ✅ into a black one.
 func TestACharacterThatIsAnEmojiByDefaultIsDrawnInColour(test *testing.T) {
 	for _, character := range []rune{'✅', '⭐', '⚡', '⚽', '❌'} {
-		loaded, err := loadFonts(Fonts{Regular: goRegularDrawing(test, character), Folders: []string{}})
+		loaded, err := loadFonts(withBuiltInFonts(test, Fonts{Regular: goRegularDrawing(test, character), Folders: []string{}}))
 		if err != nil {
 			test.Fatal(err)
 		}
@@ -222,7 +222,7 @@ const wave = '🌊'
 
 func TestAnEmojiIsMeasuredAndDrawnInItsColours(test *testing.T) {
 	fonts := withFontFolder(test, map[string][]byte{"NotoColorEmoji.ttf": colourfonttest.Font(wave)})
-	measurer, err := NewMeasurer(fonts)
+	measurer, err := NewMeasurer(withBuiltInFonts(test, fonts))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -248,7 +248,7 @@ func TestAnEmojiIsMeasuredAndDrawnInItsColours(test *testing.T) {
 func TestASelectorAsksForThePictureOverAnOutline(test *testing.T) {
 	// a character the Go fonts draw, with a picture in the colour font too
 	fonts := withFontFolder(test, map[string][]byte{"NotoColorEmoji.ttf": colourfonttest.Font('©')})
-	measurer, err := NewMeasurer(fonts)
+	measurer, err := NewMeasurer(withBuiltInFonts(test, fonts))
 	if err != nil {
 		test.Fatal(err)
 	}
