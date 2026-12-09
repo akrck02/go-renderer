@@ -547,3 +547,16 @@ func gifWithFrameAfterEmptyApplicationHeader(side uint16) []byte {
 	content = append(content, 2, 7, 0x84, 0x8f, 0xa9, 0xcb, 0xed, 0x79, 0x42, 0)
 	return append(content, 0x3b)
 }
+
+// A GIF holding an extension of a kind image/gif cannot read (here 0x02) has no size PictureSize
+// can give: image/gif stops at it, so a program counting what decoding takes must hear the GIF is
+// damaged, as DecodeImage will say, not be handed the size of a frame that is never decoded.
+func TestAGIFExtensionImageGIFCannotReadIsRefusedBeforeItsFrame(test *testing.T) {
+	content := gifWithExtensionBeforeItsFrame([]byte{0x02, 0})
+	if _, err := gif.Decode(bytes.NewReader(content)); err == nil {
+		test.Fatal("image/gif decodes a GIF with an extension of kind 0x02; the test needs one it refuses")
+	}
+	if width, height, err := PictureSize(content); !errors.Is(err, ImageNotDecoded) {
+		test.Fatalf("PictureSize gives %d × %d (%v), not ImageNotDecoded", width, height, err)
+	}
+}
