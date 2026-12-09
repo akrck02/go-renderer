@@ -3,6 +3,7 @@ package svg
 import (
 	"math"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -187,5 +188,22 @@ func TestTheLongestStrokedOutlineIsDrawnWithinTheFuzzersShareOfMemory(test *test
 	runtime.ReadMemStats(&after)
 	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > mostBytesPerFuzzedDrawing+64*uint64(len(source)) {
 		test.Errorf("a document of %d KB made %d MiB", len(source)>>10, allocated>>20)
+	}
+}
+
+func TestADetailedDrawingOfTwentyThousandStrokedLinesIsDrawnWhole(test *testing.T) {
+	test.Skip("hunter q, round 278: runsOf (4c2e9da) charges every stroked line 7 points, so past 18,724 pieces the rest of every stroke is left out; drawn whole on 15874e9")
+	// A map's coastlines, streets and borders: two hundred lines of a hundred pieces each, about
+	// 190 KB. Drawings like it, a few hundred KB, are drawn whole in a few tens of MiB, so its last
+	// line, a border along the bottom, must still be painted.
+	var lines strings.Builder
+	for line := range 200 {
+		lines.WriteString(`<path d="M0 ` + strconv.Itoa(line%40) + strings.Repeat(" l0.5 0.2 l0.5 -0.2", 50) + `"/>`)
+	}
+	source := `<svg viewBox="0 0 50 50"><g fill="none" stroke="#000" stroke-width="0.5">` + lines.String() +
+		`<path d="M0 48 H50" stroke-width="2"/></g></svg>`
+	picture := pictureOf(test, source, 50).Pixels
+	if border := picture.NRGBAAt(25, 48); border.A != 255 {
+		test.Errorf("the last line of %d KB of stroked lines has an opacity of %d, want 255", len(source)>>10, border.A)
 	}
 }

@@ -178,3 +178,30 @@ func TestAShapeKeepsItsEdgesWhenOneOfItsPointsIsNotANumber(test *testing.T) {
 		test.Errorf("the rectangle covers %.2f pixels alone and %.2f beside a point that is not a number", alone, beside)
 	}
 }
+
+func TestACurveWhoseControlPointIsNotANumberKeepsItsEnd(test *testing.T) {
+	test.Skip("hunter q, round 278: flatten (4c2e9da) leaves out a whole curve when one control point is no number, its end too, so the triangle covers nothing; guide 13 says the outline runs on to the point after")
+	// Under this transform (1e308, -1e308) becomes infinity less infinity; the other points land
+	// on the corners (1, 1), (9, 9) and (1, 9) of a triangle of 32 pixels.
+	shape := func(data string) string {
+		return tenUnits(`<path transform="matrix(1 2 0 2 0 -8)" d="` + data + `"/>`)
+	}
+	straight, _ := coveredArea(test, shape("M1 3.5 L9 -0.5 L1 7.5Z"), 10)
+	curved, _ := coveredArea(test, shape("M1 3.5 C1e308 -1e308 9 -0.5 9 -0.5 L1 7.5Z"), 10)
+	if straight == 0 || math.Abs(curved-straight) > 0.5 {
+		test.Errorf("the triangle covers %.2f pixels with a line to (9, 9) and %.2f with a curve there "+
+			"whose first control point is no number", straight, curved)
+	}
+}
+
+func TestALineToAFarPointAndBackCoversNothing(test *testing.T) {
+	test.Skip("hunter q, round 278: crossingsAt (edf8b6b) works out x from each edge's own start, so a far edge and its reverse cross a row at different x and paint 32 pixels")
+	// The two edges are the same line, gone along both ways, so their windings cancel: a browser
+	// paints the square alone. Far enough away, where they cross a row must still be the same.
+	const square = "M2 2H8V8H2Z"
+	alone, _ := coveredArea(test, tenUnits(`<path d="`+square+`"/>`), 10)
+	beside, _ := coveredArea(test, tenUnits(`<path d="`+square+` M0 0 L1e20 1e20Z"/>`), 10)
+	if beside != alone {
+		test.Errorf("the square covers %.2f pixels alone and %.2f beside a line there and back", alone, beside)
+	}
+}
