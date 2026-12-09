@@ -64,3 +64,59 @@ func TestAnArcsFlagsChooseWhichWayRoundItGoes(test *testing.T) {
 		}
 	}
 }
+
+// largestFuzzedArcPieces is the most cubic curves an arc is drawn with: a whole turn in quarters.
+const largestFuzzedArcPieces = 4
+
+// largestFuzzedArcNumber is the largest coordinate or radius a fuzzed arc has: far past any
+// drawing's, yet where the sum of two ends is still a number, so a point past float64's range is
+// the arc's doing and not its ends'.
+const largestFuzzedArcNumber = 1e100
+
+// withinFuzzedRange tells whether every value is a number no larger than largestFuzzedArcNumber.
+func withinFuzzedRange(values ...float64) bool {
+	for _, value := range values {
+		if !(math.Abs(value) <= largestFuzzedArcNumber) { // NaN fails every comparison
+			return false
+		}
+	}
+	return true
+}
+
+// FuzzAnArcEndsWhereThePathSays draws any arc, as a stranger's path may name any radii, turn and
+// flags: it is a line or up to four cubic curves whose points are all numbers, and it ends
+// exactly where the path says, so the path's next command starts there.
+func FuzzAnArcEndsWhereThePathSays(f *testing.F) {
+	f.Add(0.0, 0.0, 10.0, 0.0, 5.0, 5.0, 0.0, false, true)
+	f.Add(2.0, 2.0, 14.0, 14.0, 6.0, 3.0, 30.0, true, false)
+	f.Add(0.0, 0.0, 1e-300, 1e99, 1e-300, 1e99, 45.0, true, true)
+	f.Fuzz(func(test *testing.T, fromX, fromY, toX, toY, radiusX, radiusY, turnDegrees float64, large, sweep bool) {
+		if !withinFuzzedRange(fromX, fromY, toX, toY, radiusX, radiusY) || !isFinite(turnDegrees) {
+			return
+		}
+		from, to := point{fromX, fromY}, point{toX, toY}
+		steps := arcSteps(from, to, ellipse{radiusX, radiusY, turnDegrees}, large, sweep)
+		if from == to {
+			if len(steps) != 0 {
+				test.Fatalf("an arc to where it starts draws %d steps", len(steps))
+			}
+			return
+		}
+		if len(steps) == 0 || len(steps) > largestFuzzedArcPieces {
+			test.Fatalf("an arc from %v to %v is %d steps", from, to, len(steps))
+		}
+		if end := steps[len(steps)-1].end(); end != to {
+			test.Fatalf("an arc from %v to %v ends at %v", from, to, end)
+		}
+		for _, piece := range steps {
+			if piece.kind != curveStep && (piece.kind != lineStep || len(steps) != 1) {
+				test.Fatalf("an arc holds a step of kind %d", piece.kind)
+			}
+			for _, at := range piece.points {
+				if !isFinite(at.x, at.y) {
+					test.Fatalf("an arc from %v to %v (%v, %v, %v) has a point that is no number: %v", from, to, radiusX, radiusY, turnDegrees, steps)
+				}
+			}
+		}
+	})
+}

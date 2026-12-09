@@ -97,3 +97,35 @@ func TestStrayBytesBeforeAProgressiveFrameAreLookedPast(test *testing.T) {
 		}
 	}
 }
+
+// FuzzAJPEGsFrameIsFoundInsideIt walks any bytes as a JPEG's segments: the frame header found lies
+// inside the content, and the coefficients counted for it are never negative, so a loader adding
+// them to its count is never handed back memory it never had.
+func FuzzAJPEGsFrameIsFoundInsideIt(f *testing.F) {
+	f.Add(progressiveGreyJPEG(16))
+	f.Add(jpegHeader(jpegProgressiveFrame, 100, 60, 0x22, 0x11, 0x11))
+	f.Add(jpegHeader(jpegFirstFrame, 100, 60, 0x11))
+	f.Fuzz(func(test *testing.T, content []byte) {
+		frame, progressive := jpegFrame(content)
+		if frame != nil && !insideOf(frame, content) {
+			test.Fatalf("the frame header found (%d bytes) is not inside the content", len(frame))
+		}
+		counted := progressiveCoefficientBytes(content)
+		if counted < 0 || (!progressive && counted != 0) {
+			test.Fatalf("counted %d bytes of coefficients (progressive: %v)", counted, progressive)
+		}
+	})
+}
+
+// insideOf tells whether part is a piece of whole, sharing its memory.
+func insideOf(part, whole []byte) bool {
+	if len(part) == 0 {
+		return true
+	}
+	for index := range whole {
+		if &whole[index] == &part[0] {
+			return index+len(part) <= len(whole)
+		}
+	}
+	return false
+}

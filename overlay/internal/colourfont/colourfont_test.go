@@ -5,7 +5,9 @@ import (
 	"errors"
 	"go/parser"
 	"go/token"
+	"math"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -115,6 +117,109 @@ func TestEveryIndexFormatFindsEachPicture(test *testing.T) {
 			if red, green, _, _ := decoded.At(1, 1).RGBA(); red != wantRed[index] || (index == 1) != (green == 0xffff) {
 				test.Errorf("format %d, picture %d is another picture's colour", indexFormat, index)
 			}
+		}
+	}
+}
+
+// fuzzedCharacters are the characters the fuzzed fonts are built with, and asked for.
+var fuzzedCharacters = []rune{'🌊', '🌋', '🌌'}
+
+// FuzzReadingAColourFont reads any file as a colour emoji font, as a font file found on disk may
+// hold anything: a file it refuses is invalid, and a font it reads finds each picture inside the
+// font's bitmap data, with finite metrics, the same each time it is asked for.
+func FuzzReadingAColourFont(f *testing.F) {
+	for indexFormat := uint16(1); indexFormat <= 5; indexFormat++ {
+		f.Add(colourfonttest.FontIndexedBy(indexFormat, fuzzedCharacters...), fuzzedCharacters[0])
+	}
+	f.Add(colourfonttest.Font(wave), wave)
+	f.Fuzz(func(test *testing.T, data []byte, character rune) {
+		font, err := Parse(data)
+		if err != nil {
+			if !errors.Is(err, invalid) {
+				test.Fatalf("a font refused with %v, not %s", err, invalid.Name())
+			}
+			return
+		}
+		for _, asked := range append([]rune{character}, fuzzedCharacters...) {
+			picture, found := font.Picture(asked)
+			again, foundAgain := font.Picture(asked)
+			if found != foundAgain || !slices.Equal(picture.png, again.png) {
+				test.Fatalf("%U is found differently when asked for again", asked)
+			}
+			if found {
+				checkFuzzedPicture(test, font, picture, asked)
+			}
+		}
+	})
+}
+
+// checkFuzzedPicture checks a picture a fuzzed font gave: a PNG of some bytes, lying in the
+// font's bitmap data, with metrics that are numbers; its PNG decodes or is refused, never panics.
+func checkFuzzedPicture(test *testing.T, font *Font, picture Picture, character rune) {
+	test.Helper()
+	if len(picture.png) == 0 || len(picture.png) > len(font.bitmapData) {
+		test.Fatalf("%U's picture has %d bytes, in bitmap data of %d", character, len(picture.png), len(font.bitmapData))
+	}
+	for _, metric := range []float32{picture.Left, picture.Top, picture.Width, picture.Height, picture.Advance} {
+		if math.IsNaN(float64(metric)) || math.IsInf(float64(metric), 0) {
+			test.Fatalf("%U's picture has a metric that is no number: %+v", character, picture)
+		}
+	}
+	_, _ = picture.Decode() // an error is a refusal, which is what a broken picture should get
+}
+
+// tableOffset is where a font's table of a tag starts, as its directory says.
+func tableOffset(test *testing.T, data []byte, tag string) int {
+	test.Helper()
+	for index := range int(binary.BigEndian.Uint16(data[4:])) {
+		record := 12 + 16*index
+		if string(data[record:record+4]) == tag {
+			return int(binary.BigEndian.Uint32(data[record+8:]))
+		}
+	}
+	test.Fatalf("the font has no %s table", tag)
+	return 0
+}
+
+// withNumber is a copy of a font with a 32-bit number written at an offset into one of its tables.
+func withNumber(test *testing.T, font []byte, tag string, offset int, number uint32) []byte {
+	test.Helper()
+	changed := slices.Clone(font)
+	binary.BigEndian.PutUint32(changed[tableOffset(test, changed, tag)+offset:], number)
+	return changed
+}
+
+// parsedWithoutPanic is Parse's error, or a panic turned into a test failure.
+func parsedWithoutPanic(test *testing.T, name string, data []byte) error {
+	test.Helper()
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			test.Errorf("%s: reading the font panicked: %v", name, recovered)
+		}
+	}()
+	_, err := Parse(data)
+	return err
+}
+
+// A colour font's offsets, lengths and counts are 32-bit numbers; where int has 32 bits (the 3DS,
+// older phones, GOARCH=386), one past 2³¹ turns negative and a sum of two wraps, so each must be
+// refused before it is sliced with. On 64 bits these fonts are invalid; with 32-bit ints each
+// panicked: a table whose offset and length overflow together (the input
+// FuzzReadingAColourFont found under GOARCH=386, testdata/fuzz/FuzzReadingAColourFont/44fdb586116ff5d3),
+// a strike listing 2³²−1 index subtables, a cmap record pointing 16 bytes before its table, and a
+// cmap of 2³²−1 groups. It fails under GOARCH=386 until each is checked.
+func TestAColourFontsNumbersPastIntsRangeAreRefusedWhereIntHas32Bits(test *testing.T) {
+	wholeFont := colourfonttest.Font(wave)
+	const strikeIndexCount, cmapFirstRecordOffset, groupCount = 8 + 8, 4 + 4, 12 + 12
+	fonts := map[string][]byte{
+		"a table past the end": []byte("000000000000000000000000X000"),
+		"a strike's count":     withNumber(test, wholeFont, "CBLC", strikeIndexCount, 0xFFFFFFFF),
+		"a cmap record":        withNumber(test, wholeFont, "cmap", cmapFirstRecordOffset, 0xFFFFFFF0),
+		"a cmap's groups":      withNumber(test, wholeFont, "cmap", groupCount, 0xFFFFFFFF),
+	}
+	for name, data := range fonts {
+		if err := parsedWithoutPanic(test, name, data); !errors.Is(err, invalid) {
+			test.Errorf("%s: %v, not %s", name, err, invalid.Name())
 		}
 	}
 }

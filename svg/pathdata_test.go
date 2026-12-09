@@ -3,6 +3,9 @@ package svg
 import (
 	"errors"
 	"math"
+	"slices"
+	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -83,4 +86,59 @@ func TestAnEmptyPathIsNothing(test *testing.T) {
 	if steps, err := readPathData("  "); err != nil || len(steps) != 0 {
 		test.Errorf("an empty path reads into %v, %v", steps, err)
 	}
+}
+
+// writtenSteps writes steps back as path data, every command absolute: moves, lines and cubic
+// curves, each number as Go writes a float64 that reads back as itself.
+func writtenSteps(steps []step) string {
+	var written strings.Builder
+	letters := map[stepKind]string{moveStep: "M", lineStep: "L", curveStep: "C", closeStep: "Z"}
+	for _, piece := range steps {
+		written.WriteString(letters[piece.kind])
+		if piece.kind == closeStep {
+			continue
+		}
+		count := 1
+		if piece.kind == curveStep {
+			count = 3
+		}
+		for _, at := range piece.points[:count] {
+			written.WriteString(" " + strconv.FormatFloat(at.x, 'g', -1, 64) + " " + strconv.FormatFloat(at.y, 'g', -1, 64))
+		}
+		written.WriteString(" ")
+	}
+	return written.String()
+}
+
+// FuzzAPathReadWritesBackAsTheSameSteps reads any path data, as a stranger's icon may hold
+// anything: it reads into steps whose points are numbers (never NaN, which would leave a shape
+// undrawn or drawn everywhere), and the steps read, written back as absolute moves, lines and
+// curves, read into the same steps: what is read is what the path says, whatever its commands
+// were relative to.
+func FuzzAPathReadWritesBackAsTheSameSteps(f *testing.F) {
+	for _, seed := range []string{"M1 2 L3 4", "m1 2 l3 4 h5 v-6 z", "M0 0 C1 1 2 2 3 3 S5 5 6 6", "M0 0 Q1 1 2 2 T4 4",
+		"M0 0 A5 5 0 0110 0", "M2 2 A6 3 30 1 0 14 14 Q2 14 8 8 T 1 1 z", "M1.5.5-2e3 1e-2", "M0 0 L1 1 x"} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(test *testing.T, data string) {
+		steps, err := readPathData(data)
+		if err != nil && !errors.Is(err, BadPath) {
+			test.Fatalf("%q refused with %v, not %s", data, err, BadPath.Name())
+		}
+		for _, piece := range steps {
+			for _, at := range piece.points {
+				if math.IsNaN(at.x) || math.IsNaN(at.y) {
+					test.Fatalf("%q reads a point that is no number: %v", data, piece)
+				}
+				if math.IsInf(at.x, 0) || math.IsInf(at.y, 0) {
+					return // a point past float64's range is written back as no number SVG has
+				}
+			}
+		}
+		written := writtenSteps(steps)
+		again, err := readPathData(written)
+		if err != nil || !slices.Equal(again, steps) {
+			test.Fatalf("%q reads %v; written back as %q it reads %v (%v)", data, steps, written, again, err)
+		}
+	})
 }

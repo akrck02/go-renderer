@@ -95,10 +95,10 @@ const decoderWorkingBytes = 512 << 10
 // outweigh the decoders' own working memory.
 const pictureSide = 512
 
-// encodedPictures are pictures of each kind a scene's file holds, encoded.
-func encodedPictures(test *testing.T) map[string][]byte {
+// encodedPictures are pictures of each kind a scene's file holds, encoded, side pixels square.
+func encodedPictures(test testing.TB, side int) map[string][]byte {
 	test.Helper()
-	bounds := image.Rect(0, 0, pictureSide, pictureSide)
+	bounds := image.Rect(0, 0, side, side)
 	encoded := map[string][]byte{}
 	encode := func(name string, write func(*bytes.Buffer) error) {
 		var buffer bytes.Buffer
@@ -123,7 +123,7 @@ func encodedPictures(test *testing.T) map[string][]byte {
 // stored as, so a loader that counts it before decoding is not overrun: a 16-bit PNG, counted at
 // 4 bytes a pixel, took three times that.
 func TestDecodingBytesCoverWhatDecodingAllocates(test *testing.T) {
-	for name, content := range encodedPictures(test) {
+	for name, content := range encodedPictures(test, pictureSide) {
 		counted, err := DecodingBytes(content)
 		if err != nil {
 			test.Fatalf("%s: %v", name, err)
@@ -301,5 +301,89 @@ func TestDecodingBytesCoverAnInterlacedPNG(test *testing.T) {
 	allocated := int64(after.TotalAlloc-before.TotalAlloc) - int64(len(content)) // its copy, read whole
 	if allocated > counted+decoderWorkingBytes {
 		test.Errorf("an interlaced PNG: decoding allocated %d bytes, %d were counted", allocated, counted)
+	}
+}
+
+// fuzzedPictureSide is the side, in pixels, of the pictures FuzzDecodingBytesCoverWhatDecodingAllocates
+// starts from: small, so the fuzzer changes their headers and data more than their pixels.
+const fuzzedPictureSide = 8
+
+// FuzzDecodingBytesCoverWhatDecodingAllocates decodes any bytes as a picture, as a scene's file
+// or a download may hold anything: what DecodingBytes counts before decoding covers what decoding
+// then allocates, whether it ends in a picture or an error, so a loader that counts first is never
+// overrun; a picture DecodingBytes refuses, DecodeImage refuses too, and one it decodes is no
+// larger than its header declared.
+func FuzzDecodingBytesCoverWhatDecodingAllocates(f *testing.F) {
+	for _, content := range encodedPictures(f, fuzzedPictureSide) {
+		f.Add(content)
+	}
+	f.Add(interlacedTranslucentPNG(fuzzedPictureSide))
+	f.Add(progressiveGreyJPEG(8 * fuzzedPictureSide))
+	f.Fuzz(func(test *testing.T, content []byte) {
+		counted, countErr := DecodingBytes(content)
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		decoded, decodeErr := DecodeImage(bytes.NewReader(content))
+		runtime.ReadMemStats(&after)
+		if countErr != nil {
+			if decodeErr == nil {
+				test.Fatalf("a picture DecodingBytes refuses (%v) is decoded", countErr)
+			}
+			return
+		}
+		allocated := int64(after.TotalAlloc-before.TotalAlloc) - int64(len(content)) // its copy, read whole
+		if allocated > counted+decoderWorkingBytes {
+			test.Fatalf("decoding allocated %d bytes, %d were counted (%v)", allocated, counted, decodeErr)
+		}
+		width, height, _ := PictureSize(content) // read without an error, as DecodingBytes did
+		if decodeErr != nil {
+			return
+		}
+		// no larger than declared; smaller is TestAPictureDeclaringNoWidthDecodesAtTheSizeItDeclared
+		// and TestAGIFDecodesAtTheSizeItsHeaderDeclares, left out so the fuzzer goes on past them
+		if decodedWidth, decodedHeight := decoded.Size(); decodedWidth > width || decodedHeight > height {
+			test.Fatalf("a picture declaring %d × %d decoded as %d × %d", width, height, decodedWidth, decodedHeight)
+		}
+	})
+}
+
+// A JPEG whose frame declares no width and 12,336 rows decodes as an Image of 0 × 0, though
+// PictureSize reads 0 × 12,336 from the same header: a program sizing a texture from the header
+// gets another picture than the one decoded. Found by FuzzDecodingBytesCoverWhatDecodingAllocates
+// (testdata/fuzz/FuzzDecodingBytesCoverWhatDecodingAllocates/ca3a45d2de25042c); it fails until
+// DecodeImage either refuses a picture of no pixels or keeps the size it declared.
+func TestAPictureDeclaringNoWidthDecodesAtTheSizeItDeclared(test *testing.T) {
+	content := []byte("\xff\xd8\xff\xc2\x00\v\b00\x00\x00\x01\x01A\x00\xff\xda\x00\b\x01\x010\x00\x002\xff\xd9")
+	width, height, err := PictureSize(content)
+	if err != nil {
+		test.Fatal(err)
+	}
+	decoded, err := DecodeImage(bytes.NewReader(content))
+	if err != nil {
+		return // refused: a picture of no pixels is no texture
+	}
+	if decodedWidth, decodedHeight := decoded.Size(); decodedWidth != width || decodedHeight != height {
+		test.Errorf("a picture declaring %d × %d decoded as %d × %d", width, height, decodedWidth, decodedHeight)
+	}
+}
+
+// A GIF whose screen is 12,336 pixels square and whose one frame is 8 × 8 decodes as its 8 × 8
+// frame, though PictureSize reads 12,336 × 12,336 from its header: DecodingBytes counts 760 MB for
+// a file of 39 bytes, so a loader's memory allowance refuses it, and a program sizing a texture
+// from the header gets another picture than the one decoded. Found by
+// FuzzDecodingBytesCoverWhatDecodingAllocates (testdata/fuzz/FuzzDecodingBytesCoverWhatDecodingAllocates/86dcbecfd28fd676);
+// it fails until the two agree.
+func TestAGIFDecodesAtTheSizeItsHeaderDeclares(test *testing.T) {
+	content := []byte("GIF87a0000\x8000000000,0 0 \b\x00\b\x000\x02\a\x84\x8f\xa9\xcb\xedyB\x00")
+	width, height, err := PictureSize(content)
+	if err != nil {
+		test.Fatal(err)
+	}
+	decoded, err := DecodeImage(bytes.NewReader(content))
+	if err != nil {
+		test.Fatal(err)
+	}
+	if decodedWidth, decodedHeight := decoded.Size(); decodedWidth != width || decodedHeight != height {
+		test.Errorf("a GIF declaring %d × %d decoded as %d × %d", width, height, decodedWidth, decodedHeight)
 	}
 }

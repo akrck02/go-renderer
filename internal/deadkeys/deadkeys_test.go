@@ -1,6 +1,13 @@
 package deadkeys
 
-import "testing"
+import (
+	"encoding/binary"
+	"slices"
+	"testing"
+	"unicode/utf8"
+
+	"github.com/akrck02/go-renderer/internal/grapheme"
+)
 
 // press is a key press: a dead key's, with an accent (and the accent the platform named it by),
 // or a typing key's, with a character.
@@ -60,5 +67,113 @@ func TestTypingIntoAReusedBufferAllocatesNothing(test *testing.T) {
 	})
 	if allocations != 0 {
 		test.Errorf("typing allocated %v times", allocations)
+	}
+}
+
+// fuzzedPressBytes is one fuzzed key press: what it is (a dead key, a typing key, a take back),
+// its character or accent, and the accent the platform named a dead key by.
+const fuzzedPressBytes = 1 + 4 + 4
+
+// mostRunesAPressWrites is the most a press appends: an accent and a character.
+const mostRunesAPressWrites = 2
+
+// pressKind is what a fuzzed press is, from its first byte.
+const (
+	deadKeyPress = iota
+	typingPress
+	takeBackPress
+	pressKinds
+)
+
+// FuzzTypingAnyKeys presses any keys, dead or not, with any accents: what a platform reads from a
+// keyboard's map, which a stranger's keyboard may fill with anything. Each press only appends to
+// the text, at most an accent and a character; a character typed is never lost; and every
+// character written is one Unicode can hold, whatever accent a dead key carries.
+func FuzzTypingAnyKeys(f *testing.F) {
+	f.Add(fuzzedPresses(press{accent: 0x301}, press{character: 'e'}, press{accent: 0x308}, press{accent: 0x308}))
+	f.Add(fuzzedPresses(press{accent: 0x110000}, press{character: ' '}, press{accent: -1, named: '\''}, press{character: 'x'}))
+	f.Add(fuzzedPresses(press{accent: 0x323}, press{character: '\n'}, press{accent: 0x301}, press{character: 0x08}))
+	f.Fuzz(func(test *testing.T, presses []byte) {
+		var composer Composer
+		var text []rune
+		for start := 0; start+fuzzedPressBytes <= len(presses); start += fuzzedPressBytes {
+			kind, key := readPress(presses[start:])
+			before, waiting := slices.Clone(text), composer.pending
+			text = pressOnce(&composer, text, kind, key)
+			checkAPress(test, before, text, kind, key, waiting)
+		}
+		if composer.TakeBack(); string(composer.Type(nil, 'a')) != "a" {
+			test.Fatal("after its accent is taken back, a letter types itself alone")
+		}
+	})
+}
+
+// fuzzedPresses writes presses as FuzzTypingAnyKeys reads them.
+func fuzzedPresses(presses ...press) []byte {
+	var written []byte
+	for _, each := range presses {
+		kind, value := byte(typingPress), each.character
+		if each.accent != 0 {
+			kind, value = deadKeyPress, each.accent
+		}
+		written = append(written, kind)
+		written = binary.LittleEndian.AppendUint32(written, uint32(value))
+		written = binary.LittleEndian.AppendUint32(written, uint32(each.named))
+	}
+	return written
+}
+
+// readPress reads a fuzzed press. A typing key and a named accent are characters Unicode can
+// hold, as a platform gives them; a dead key's accent may be anything.
+func readPress(written []byte) (kind byte, key press) {
+	value := rune(binary.LittleEndian.Uint32(written[1:]))
+	named := validOrNothing(rune(binary.LittleEndian.Uint32(written[5:])))
+	kind = written[0] % pressKinds
+	if kind == deadKeyPress && value != 0 {
+		return kind, press{accent: value, named: named}
+	}
+	return typingPress, press{character: validOrNothing(value)}
+}
+
+// validOrNothing is a character, or 0 for a value that is none.
+func validOrNothing(character rune) rune {
+	if !utf8.ValidRune(character) {
+		return 0
+	}
+	return character
+}
+
+// pressOnce presses one key on a composer.
+func pressOnce(composer *Composer, text []rune, kind byte, key press) []rune {
+	switch kind {
+	case deadKeyPress:
+		return composer.DeadKey(text, key.accent, key.named)
+	case takeBackPress:
+		composer.TakeBack()
+		return text
+	}
+	return composer.Type(text, key.character)
+}
+
+// checkAPress checks what a press did to the text: it kept what was there, appended at most an
+// accent and a character, each a valid one, and a typed character that is not a control or a
+// space is written, alone or with the accent waiting before it composed into it.
+func checkAPress(test *testing.T, before, after []rune, kind byte, key press, waiting rune) {
+	test.Helper()
+	if len(after) < len(before) || !slices.Equal(after[:len(before)], before) || len(after)-len(before) > mostRunesAPressWrites {
+		test.Fatalf("a press turned %q into %q", string(before), string(after))
+	}
+	added := after[len(before):]
+	for _, character := range added {
+		if !utf8.ValidRune(character) {
+			test.Fatalf("a press wrote %X, which is no character", character)
+		}
+	}
+	if kind != typingPress || key.character <= ' ' || key.character == deleteCharacter {
+		return
+	}
+	composed, isComposed := grapheme.Composed(key.character, waiting)
+	if !slices.Contains(added, key.character) && (!isComposed || !slices.Equal(added, []rune{composed})) {
+		test.Fatalf("typing %q after %U wrote %q", key.character, waiting, string(added))
 	}
 }

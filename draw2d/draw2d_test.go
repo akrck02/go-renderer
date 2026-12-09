@@ -1,6 +1,11 @@
 package draw2d
 
-import "testing"
+import (
+	"errors"
+	"fmt"
+	"math"
+	"testing"
+)
 
 func TestAColourIsReadFromItsHexDigits(test *testing.T) {
 	if color := MustHex("#ff8000"); color != (Color{1, 128.0 / 255, 0, 1}) {
@@ -90,4 +95,32 @@ func TestAPointIsInsideARectangleOnlyWhenInsideBothWays(test *testing.T) {
 			test.Errorf("%s (%v, %v): inside %v, want %v", each.name, each.x, each.y, !each.inside, each.inside)
 		}
 	}
+}
+
+// FuzzAColourReadWritesBackAsItself reads any text as a colour, as a theme file may hold
+// anything: what it refuses is InvalidColour, and a colour it reads has every channel between 0
+// and 1, and written back in the long form reads as the same colour.
+func FuzzAColourReadWritesBackAsItself(f *testing.F) {
+	for _, seed := range []string{"#ff8000", "#00000080", "#fff", "#f008", " e8eaf0 ", "#12_345", "#"} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(test *testing.T, text string) {
+		color, err := ParseHex(text)
+		if err != nil {
+			if !errors.Is(err, InvalidColour) {
+				test.Fatalf("%q refused with %v, not %s", text, err, InvalidColour.Name())
+			}
+			return
+		}
+		written := "#"
+		for _, channel := range color {
+			if channel < 0 || channel > 1 {
+				test.Fatalf("%q reads %v, a channel out of 0 to 1", text, color)
+			}
+			written += fmt.Sprintf("%02x", int(math.Round(float64(channel)*255)))
+		}
+		if again := MustHex(written); again != color {
+			test.Fatalf("%q reads %v, written back as %q it reads %v", text, color, written, again)
+		}
+	})
 }

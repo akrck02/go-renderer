@@ -1,6 +1,7 @@
 package fontfiles
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/gofont/goregular"
+	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
 )
@@ -121,4 +123,105 @@ func TestReadingNewGlyphsFromAMappedFontAllocatesNothing(test *testing.T) {
 	if allocations := testing.AllocsPerRun(len(characters)-2, readGlyph); allocations != 0 {
 		test.Errorf("reading a glyph not read before allocated %v times", allocations)
 	}
+}
+
+// FuzzReadingAFontThroughTheMappedReaderAgreesWithItsBytes reads any file as a font collection
+// twice: from its bytes in memory, as Parse does, and through mappedReader, as a fallback font
+// is read. Both must take or refuse the same collections, hold as many fonts, read through the
+// mapped reader each font its bytes read, and find the same glyph for a character in a font
+// both read, or a character found in one would be missing from the other. (A font whose tables
+// run past the end of its file is read through the mapped reader only: that is
+// TestAFontFileCutShorterIsRefusedThroughTheMappedReaderAsFromItsBytes, left out here so the
+// fuzzer goes on past it.) Each piece the reader copies is the file's bytes there, as
+// io.ReaderAt promises. It starts from the whole Go Regular and from the subset of it
+// FuzzParsingAFontFile starts from, in testdata/fuzz.
+func FuzzReadingAFontThroughTheMappedReaderAgreesWithItsBytes(f *testing.F) {
+	f.Add(goregular.TTF, 'a', int64(0), 16)
+	f.Add(collectionOf(goregular.TTF, 2), 'z', int64(12), 4)
+	f.Fuzz(func(test *testing.T, data []byte, character rune, offset int64, length int) {
+		checkReadingAPiece(test, data, offset, length)
+		fromBytes, bytesErr := opentype.ParseCollection(data)
+		mapped, mappedErr := opentype.ParseCollectionReaderAt(mappedReader(data))
+		if (bytesErr == nil) != (mappedErr == nil) {
+			test.Fatalf("read from its bytes: %v; through the mapped reader: %v", bytesErr, mappedErr)
+		}
+		if bytesErr != nil {
+			return
+		}
+		if fromBytes.NumFonts() != mapped.NumFonts() {
+			test.Fatalf("%d fonts from its bytes, %d through the mapped reader", fromBytes.NumFonts(), mapped.NumFonts())
+		}
+		for index := range fromBytes.NumFonts() {
+			checkTheSameFont(test, fromBytes, mapped, index, character)
+		}
+	})
+}
+
+// checkTheSameFont checks that the font at index of a collection read from its bytes is read
+// through the mapped reader too, and finds the same glyph for a character there.
+func checkTheSameFont(test *testing.T, fromBytes, mapped *opentype.Collection, index int, character rune) {
+	test.Helper()
+	if _, err := fromBytes.Font(index); err != nil {
+		return // read through the mapped reader alone: see the regression test named above
+	}
+	if _, err := mapped.Font(index); err != nil {
+		test.Fatalf("font %d is read from its bytes, but not through the mapped reader: %v", index, err)
+	}
+	if glyphOf(fromBytes, index, character) != glyphOf(mapped, index, character) {
+		test.Fatalf("font %d finds another glyph for %U through the mapped reader", index, character)
+	}
+}
+
+// A font file cut shorter (four bytes off Go Regular's end, so its last table runs past the
+// file) is refused by Parse, which reads its bytes, as x/image checks every table against the
+// file's length; through mappedReader, as Fallbacks reads it, x/image cannot know the length and
+// takes it, and finds its glyphs. A file being written over on disk is such a file. Found by
+// FuzzReadingAFontThroughTheMappedReaderAgreesWithItsBytes (testdata/fuzz/…/go-regular-subset-cut-short,
+// the minimised form of what it found); it fails until a fallback is refused as Parse refuses it.
+func TestAFontFileCutShorterIsRefusedThroughTheMappedReaderAsFromItsBytes(test *testing.T) {
+	const cutOff = 4
+	data := goregular.TTF[:len(goregular.TTF)-cutOff]
+	if _, err := Parse(data, 0); err == nil {
+		test.Fatal("Parse reads a font whose last table runs past its file")
+	}
+	path := filepath.Join(test.TempDir(), "CutShort.ttf")
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		test.Fatal(err)
+	}
+	fonts, release := readFonts(path)
+	defer release()
+	if len(fonts) != 0 {
+		test.Errorf("Fallbacks reads %d fonts from a file Parse refuses", len(fonts))
+	}
+}
+
+// largestFuzzedPiece is the most bytes a fuzzed read asks for at once.
+const largestFuzzedPiece = 1 << 16
+
+// checkReadingAPiece reads a piece of data through mappedReader, as io.ReaderAt promises: the
+// bytes at offset, and an error whenever fewer come back than were asked for.
+func checkReadingAPiece(test *testing.T, data []byte, offset int64, length int) {
+	test.Helper()
+	into := make([]byte, min(max(length, 0), largestFuzzedPiece))
+	count, err := mappedReader(data).ReadAt(into, offset)
+	if count < 0 || count > len(into) || (count < len(into) && err == nil) {
+		test.Fatalf("reading %d bytes at %d gave %d, %v", len(into), offset, count, err)
+	}
+	if count > 0 && !bytes.Equal(into[:count], data[offset:offset+int64(count)]) {
+		test.Fatalf("the %d bytes read at %d are not the file's", count, offset)
+	}
+}
+
+// glyphOf is a font's glyph for a character, 0 when the font or the glyph cannot be read.
+func glyphOf(collection *opentype.Collection, index int, character rune) sfnt.GlyphIndex {
+	found, err := collection.Font(index)
+	if err != nil {
+		return 0
+	}
+	var buffer sfnt.Buffer
+	glyph, err := found.GlyphIndex(&buffer, character)
+	if err != nil {
+		return 0
+	}
+	return glyph
 }

@@ -1,6 +1,10 @@
 package grapheme
 
-import "testing"
+import (
+	"testing"
+	"unicode"
+	"unicode/utf8"
+)
 
 // A letter and an accent written apart are the letter with its accent, as Unicode's NFC writes
 // them, and so are the two halves of a two-part vowel sign, whose second half is a spacing mark
@@ -42,6 +46,23 @@ func TestTheTableLeavesOutWhatNFCNeverComposes(test *testing.T) {
 	for _, pair := range [][2]rune{{ka, nukta}, {diaeresis, acute}} {
 		if composed, found := Composed(pair[0], pair[1]); found {
 			test.Errorf("%U with %U composes to %U, which NFC never makes", pair[0], pair[1], composed)
+		}
+	}
+}
+
+// Every composition in the table joins a mark to its letter, and Composed finds each: a mark below
+// firstCombiningMark, which Composed answers without the table, would never be found.
+func TestComposedFindsEveryCompositionOfTheTable(test *testing.T) {
+	for pair, composed := range compositions {
+		letter, mark := pair[0], pair[1]
+		if !unicode.In(mark, unicode.Mn, unicode.Mc, unicode.Me) {
+			test.Errorf("%U composes %U with %U, which is no mark", composed, letter, mark)
+		}
+		if found, isFound := Composed(letter, mark); !isFound || found != composed {
+			test.Errorf("Composed(%U, %U) = %U, %v; the table says %U", letter, mark, found, isFound, composed)
+		}
+		if !utf8.ValidRune(composed) || composed == letter {
+			test.Errorf("%U with %U composes to %U", letter, mark, composed)
 		}
 	}
 }
