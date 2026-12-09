@@ -147,6 +147,10 @@ would end the program. So every read of a mapped font goes through `fontfiles.Re
 turns that fault into an error: the glyph is not drawn, and the program goes on.
 
 - An emoji not drawn so is asked for again, so it is drawn once the file is whole.
+- A fallback font is taken only if its bytes would be taken as a program's font is
+  (`fontfiles.Parse`). x/image checks that every table lies inside the file only when it reads
+  bytes, not through the guarded reader, which cannot know the file's length; so a file found
+  half written is refused, as `Parse` refuses it, instead of drawn with.
 - A colour font that cannot be read when the first emoji is asked for (`cp` still writing it) is
   tried again once its size or time changes.
 - The fonts `overlay.SystemFonts` hands out are read whole instead, as whoever takes them reads

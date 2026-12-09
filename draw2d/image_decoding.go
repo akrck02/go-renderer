@@ -2,6 +2,7 @@ package draw2d
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"image"
 	"image/color"
@@ -60,19 +61,78 @@ func DecodePicture(reader io.Reader) (image.Image, error) {
 }
 
 // PictureSize reads the width and height, in pixels, a PNG, JPEG or GIF picture's header declares,
-// without decoding its pixels, so a program can count what decoding will take first. A picture
-// declaring more than 16,384 × 16,384 pixels is refused (PictureTooLarge), as DecodePicture
-// refuses it.
+// without decoding its pixels, so a program can count what decoding will take first. A GIF's is
+// its first frame's, the picture DecodeImage reads, not its screen's (the canvas an animation
+// plays on, which may be far larger). A picture declaring more than 16,384 × 16,384 pixels is
+// refused (PictureTooLarge), as DecodePicture refuses it, and one declaring no pixels, a side of
+// 0, is refused as damaged (ImageNotDecoded): no format allows it, and image/jpeg decodes it as
+// a picture of another size.
 func PictureSize(content []byte) (width, height int, err error) {
-	header, _, err := image.DecodeConfig(bytes.NewReader(content))
+	header, format, err := image.DecodeConfig(bytes.NewReader(content))
 	if err != nil {
 		return 0, 0, failure.Wrap(ImageNotDecoded, "its header", err)
 	}
-	// counted in 64 bits: two sides of 65,535 overflow a 32-bit int
-	if int64(header.Width)*int64(header.Height) > largestDecodedPixels {
-		return 0, 0, failure.Wrap(PictureTooLarge, fmt.Sprintf("%d × %d pixels", header.Width, header.Height), nil)
+	width, height = header.Width, header.Height
+	if format == "gif" {
+		width, height, err = gifFrameSize(content)
+		if err != nil {
+			return 0, 0, err
+		}
 	}
-	return header.Width, header.Height, nil
+	if width == 0 || height == 0 {
+		return 0, 0, failure.Wrap(ImageNotDecoded, fmt.Sprintf("%d × %d pixels: no pixels", width, height), nil)
+	}
+	// counted in 64 bits: two sides of 65,535 overflow a 32-bit int
+	if int64(width)*int64(height) > largestDecodedPixels {
+		return 0, 0, failure.Wrap(PictureTooLarge, fmt.Sprintf("%d × %d pixels", width, height), nil)
+	}
+	return width, height, nil
+}
+
+// GIF's layout, as its specification (GIF89a) gives it: a signature and a logical screen
+// descriptor, an optional colour table, then blocks, each starting with a byte saying its kind.
+const (
+	gifScreenEnd            = 13   // the 6-byte signature and the 7-byte screen descriptor
+	gifScreenFlags          = 10   // where the screen descriptor's flags lie
+	gifHasColourTable       = 0x80 // the flag of a global colour table
+	gifColourTableSizeBits  = 0x07 // the flags' bits giving the table's size: 2^(bits+1) colours
+	gifBytesPerColour       = 3
+	gifExtensionIntroducer  = 0x21 // an extension: its label, then sub-blocks up to an empty one
+	gifExtensionHeaderBytes = 2    // the introducer and the label
+	gifImageSeparator       = 0x2c // a frame's descriptor
+	gifFrameDescriptorBytes = 10   // the separator, the frame's left, top, width, height and flags
+	gifFrameWidthOffset     = 5    // where the frame's width lies in its descriptor, its height after
+)
+
+// gifFrameSize reads the width and height of a GIF's first frame from its descriptor, skipping
+// the colour table and the extensions before it, without decoding a pixel.
+func gifFrameSize(content []byte) (width, height int, err error) {
+	position := gifScreenEnd
+	if flags := content[gifScreenFlags]; flags&gifHasColourTable != 0 {
+		position += gifBytesPerColour << (flags&gifColourTableSizeBits + 1)
+	}
+	for position < len(content) && content[position] == gifExtensionIntroducer {
+		position = afterSubBlocks(content, position+gifExtensionHeaderBytes)
+	}
+	if position+gifFrameDescriptorBytes > len(content) || content[position] != gifImageSeparator {
+		return 0, 0, failure.Wrap(ImageNotDecoded, "a GIF with no frame", nil)
+	}
+	frameSize := content[position+gifFrameWidthOffset:]
+	return int(binary.LittleEndian.Uint16(frameSize)), int(binary.LittleEndian.Uint16(frameSize[2:])), nil
+}
+
+// afterSubBlocks is where a GIF's run of sub-blocks starting at position ends: each is a byte
+// giving its length and that many bytes, and an empty one ends the run.
+func afterSubBlocks(content []byte, position int) int {
+	for position < len(content) {
+		length := int(content[position])
+		position++
+		if length == 0 {
+			return position
+		}
+		position += length
+	}
+	return position
 }
 
 // straightBytesPerPixel is a pixel of the straight RGBA copy NewImage keeps: a byte a channel.

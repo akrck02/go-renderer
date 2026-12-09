@@ -127,12 +127,9 @@ func TestReadingNewGlyphsFromAMappedFontAllocatesNothing(test *testing.T) {
 
 // FuzzReadingAFontThroughTheMappedReaderAgreesWithItsBytes reads any file as a font collection
 // twice: from its bytes in memory, as Parse does, and through mappedReader, as a fallback font
-// is read. Both must take or refuse the same collections, hold as many fonts, read through the
-// mapped reader each font its bytes read, and find the same glyph for a character in a font
-// both read, or a character found in one would be missing from the other. (A font whose tables
-// run past the end of its file is read through the mapped reader only: that is
-// TestAFontFileCutShorterIsRefusedThroughTheMappedReaderAsFromItsBytes, left out here so the
-// fuzzer goes on past it.) Each piece the reader copies is the file's bytes there, as
+// is read (mappedFont). Both must take or refuse the same collections, hold as many fonts, take
+// the same fonts, and find the same glyph for a character in each, or a character found in one
+// would be missing from the other. Each piece the reader copies is the file's bytes there, as
 // io.ReaderAt promises. It starts from the whole Go Regular and from the subset of it
 // FuzzParsingAFontFile starts from, in testdata/fuzz.
 func FuzzReadingAFontThroughTheMappedReaderAgreesWithItsBytes(f *testing.F) {
@@ -152,20 +149,23 @@ func FuzzReadingAFontThroughTheMappedReaderAgreesWithItsBytes(f *testing.F) {
 			test.Fatalf("%d fonts from its bytes, %d through the mapped reader", fromBytes.NumFonts(), mapped.NumFonts())
 		}
 		for index := range fromBytes.NumFonts() {
-			checkTheSameFont(test, fromBytes, mapped, index, character)
+			checkTheSameFont(test, fromBytes, mapped, data, index, character)
 		}
 	})
 }
 
-// checkTheSameFont checks that the font at index of a collection read from its bytes is read
-// through the mapped reader too, and finds the same glyph for a character there.
-func checkTheSameFont(test *testing.T, fromBytes, mapped *opentype.Collection, index int, character rune) {
+// checkTheSameFont checks that the font at index of a collection is taken from its bytes exactly
+// when mappedFont takes it through the mapped reader, and that both find the same glyph for a
+// character there.
+func checkTheSameFont(test *testing.T, fromBytes, mapped *opentype.Collection, data []byte, index int, character rune) {
 	test.Helper()
-	if _, err := fromBytes.Font(index); err != nil {
-		return // read through the mapped reader alone: see the regression test named above
+	_, bytesErr := fromBytes.Font(index)
+	taken := mappedFont(mapped, data, index) != nil
+	if taken != (bytesErr == nil) {
+		test.Fatalf("font %d: read from its bytes: %v; taken through the mapped reader: %t", index, bytesErr, taken)
 	}
-	if _, err := mapped.Font(index); err != nil {
-		test.Fatalf("font %d is read from its bytes, but not through the mapped reader: %v", index, err)
+	if !taken {
+		return
 	}
 	if glyphOf(fromBytes, index, character) != glyphOf(mapped, index, character) {
 		test.Fatalf("font %d finds another glyph for %U through the mapped reader", index, character)
@@ -175,9 +175,9 @@ func checkTheSameFont(test *testing.T, fromBytes, mapped *opentype.Collection, i
 // A font file cut shorter (four bytes off Go Regular's end, so its last table runs past the
 // file) is refused by Parse, which reads its bytes, as x/image checks every table against the
 // file's length; through mappedReader, as Fallbacks reads it, x/image cannot know the length and
-// takes it, and finds its glyphs. A file being written over on disk is such a file. Found by
-// FuzzReadingAFontThroughTheMappedReaderAgreesWithItsBytes (testdata/fuzz/…/go-regular-subset-cut-short,
-// the minimised form of what it found); it fails until a fallback is refused as Parse refuses it.
+// took it, and found its glyphs, so mappedFont parses its bytes too. A file being written over on
+// disk is such a file. Found by FuzzReadingAFontThroughTheMappedReaderAgreesWithItsBytes
+// (testdata/fuzz/…/go-regular-subset-cut-short, the minimised form of what it found).
 func TestAFontFileCutShorterIsRefusedThroughTheMappedReaderAsFromItsBytes(test *testing.T) {
 	const cutOff = 4
 	data := goregular.TTF[:len(goregular.TTF)-cutOff]

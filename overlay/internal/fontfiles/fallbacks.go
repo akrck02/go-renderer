@@ -153,7 +153,7 @@ func fontWith(fonts []*opentype.Font, character rune) *opentype.Font {
 // readFonts parses a font file, or each font of a collection, mapped rather than copied (see
 // MapFile), and read through mappedReader, so a file written over while it is drawn with does not
 // end the program; release lets the file go, after which its fonts must not be used. A file that
-// cannot be read or is not a font has none.
+// cannot be read or is not a font, or a font Parse refuses (see mappedFont), has none.
 func readFonts(path string) (fonts []*opentype.Font, release func()) {
 	data, release, err := MapFile(path)
 	if err != nil {
@@ -165,7 +165,7 @@ func readFonts(path string) (fonts []*opentype.Font, release func()) {
 		return nil, func() {}
 	}
 	for index := range collection.NumFonts() {
-		if font, err := collection.Font(index); err == nil {
+		if font := mappedFont(collection, data, index); font != nil {
 			fonts = append(fonts, font)
 		}
 	}

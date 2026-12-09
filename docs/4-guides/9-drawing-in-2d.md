@@ -166,7 +166,10 @@ A picture from anywhere (a download, a file a person chose) can declare far more
 program means to hold. `PictureSize` reads the size its header declares, and `DecodingBytes` how
 many bytes decoding will take, both without decoding a pixel: a program can say no before it
 spends the memory. `DecodingBytes` is more than 4 bytes a pixel when the colours must be turned
-into straight RGBA on the way, as `ExampleDecodingBytes` shows.
+into straight RGBA on the way, as `ExampleDecodingBytes` shows. The size read is the size decoded:
+a GIF's is its first frame's, not its screen's (the canvas an animation plays on, which a file of
+39 bytes can declare 12,336 pixels square), and a picture with a side of 0 is refused as damaged
+(`draw2d.image-not-decoded`).
 
 Lights over images and frosted glass are in [the overlay](3-overlay.md#pictures).
 
