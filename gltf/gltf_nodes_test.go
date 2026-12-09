@@ -445,3 +445,37 @@ func TestManyNodesOfAMeshOfManyPrimitivesAreRefused(test *testing.T) {
 		test.Errorf("the child ended with %v and printed:\n%.600s", err, printed)
 	}
 }
+
+// A node's children are the child nodes made for its mesh's other primitives and the children
+// the file gives it. Its list of them is made once at its full length: grown for the primitives
+// alone, it doubled when the file's children were added, past what the allowance had counted.
+func TestANodesChildrenAreHeldInAListOfExactlyTheirNumber(test *testing.T) {
+	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
+	document := triangleDocument(positions)
+	primitive := map[string]any{"attributes": map[string]int{"POSITION": 0}}
+	document["meshes"] = []any{map[string]any{"primitives": []any{primitive, primitive, primitive}}}
+	document["nodes"] = []any{map[string]any{"name": "parent", "mesh": 0, "children": []int{1}}, map[string]any{"name": "child"}}
+	loaded, err := LoadScene(writeGLB(test, document, positions))
+	if err != nil {
+		test.Fatal(err)
+	}
+	parent := loaded.Nodes[0]
+	if len(parent.Children) != 3 || cap(parent.Children) != 3 {
+		test.Errorf("the parent holds %d children in room for %d; want 3 in room for 3", len(parent.Children), cap(parent.Children))
+	}
+}
+
+// Counting the child nodes of a mesh's other primitives runs on every node that shows the mesh,
+// so while they fit it allocates nothing: the error's message is written only for a refusal.
+func TestCountingThePrimitivesChildNodesAllocatesNothingWhileTheyFit(test *testing.T) {
+	file := &gltfFile{}
+	const largeNodeNumber = 1_000_000
+	allocations := testing.AllocsPerRun(100, func() {
+		if err := file.reservePrimitiveNodes(largeNodeNumber, 3); err != nil {
+			test.Fatal(err)
+		}
+	})
+	if allocations != 0 {
+		test.Errorf("counting the child nodes allocated %v times; want none", allocations)
+	}
+}

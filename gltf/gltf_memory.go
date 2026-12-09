@@ -44,12 +44,22 @@ type memoryAllowance struct {
 // reserve counts count elements of a size the loader is about to allocate, and refuses them,
 // with DeclaresTooMuch, past the file's allowance. Counted in 64 bits, so no count overflows.
 func (memory *memoryAllowance) reserve(count, bytesEach int64, what string) error {
-	allowance := max(smallestAllowance, memory.fileBytes*allowancePerFileByte)
-	if count > (allowance-memory.allocated)/bytesEach {
+	if !memory.claim(count, bytesEach) {
 		return wrap(DeclaresTooMuch, what, nil)
 	}
-	memory.allocated += count * bytesEach
 	return nil
+}
+
+// claim counts count elements of a size the loader is about to allocate, if they fit in the
+// file's allowance, and says whether they did. It allocates nothing, for callers on repeated
+// paths that write their error only when refused.
+func (memory *memoryAllowance) claim(count, bytesEach int64) bool {
+	allowance := max(smallestAllowance, memory.fileBytes*allowancePerFileByte)
+	if count > (allowance-memory.allocated)/bytesEach {
+		return false
+	}
+	memory.allocated += count * bytesEach
+	return true
 }
 
 // decodedAccessor is an accessor's values, read once, and whether a mesh keeps them.

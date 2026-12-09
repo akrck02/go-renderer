@@ -63,6 +63,7 @@ func (file *gltfFile) buildNode(nodeNumber, depth int, built []bool, meshes [][]
 		if err := file.reservePrimitiveNodes(nodeNumber, len(primitives)); err != nil {
 			return nil, err
 		}
+		node.Children = make([]*scene.Node, 0, max(len(primitives)-1, 0)+len(definition.Children))
 		attachPrimitives(node, primitives, instances, isGround(definition.Extras))
 	}
 	return node, nil
@@ -84,19 +85,20 @@ func nodeTransform(definition gltfNodeDefinition) graphics.Matrix {
 // reservePrimitiveNodes counts the child nodes attachPrimitives makes for a node showing a mesh of
 // primitiveCount primitives: one for each primitive but the first. Every node showing the mesh
 // gets its own, so nodes times primitives is the file's to inflate, and is counted as nodes are.
+// It runs on every such node, so the error's message is written only when they are refused.
 func (file *gltfFile) reservePrimitiveNodes(nodeNumber, primitiveCount int) error {
-	if primitiveCount <= 1 {
+	if primitiveCount <= 1 || file.content.memory.claim(int64(primitiveCount-1), bytesPerPrimitiveNode) {
 		return nil
 	}
-	return file.content.memory.reserve(int64(primitiveCount-1), bytesPerPrimitiveNode, "the nodes for the other primitives of node "+strconv.Itoa(nodeNumber))
+	return wrap(DeclaresTooMuch, "the nodes for the other primitives of node "+strconv.Itoa(nodeNumber), nil)
 }
 
-// attachPrimitives puts the first primitive on the node and the others on child nodes. A node
+// attachPrimitives puts the first primitive on the node and the others on child nodes, appended to
+// node.Children, which its caller sizes for them and the node's own children together. A node
 // marked as ground is walkable itself (scene.Node.Ground), with the children it makes for its
 // other primitives: the mark is not written on the meshes, which other nodes may show too.
 func attachPrimitives(node *scene.Node, primitives []*scene.Mesh, instances *scene.Instances, ground bool) {
 	node.Ground = ground
-	node.Children = slices.Grow(node.Children, max(len(primitives)-1, 0))
 	for primitiveNumber, mesh := range primitives {
 		if primitiveNumber == 0 {
 			node.Mesh, node.Instances = mesh, instances
