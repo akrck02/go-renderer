@@ -5,6 +5,7 @@ import (
 	"math"
 	"math/bits"
 	"slices"
+	"unsafe"
 )
 
 // subRows is how many rows of samples each row of pixels is cut into: where an edge crosses each
@@ -22,6 +23,9 @@ const mostCurvePieces = 256
 
 // edge is a straight piece of an outline, in pixels.
 type edge struct{ from, to point }
+
+// edgeBytes is how much memory an edge holds.
+const edgeBytes = int(unsafe.Sizeof(edge{}))
 
 // top and bottom are the highest and the lowest of an edge's ends, y growing down.
 func (piece edge) top() float64    { return min(piece.from.y, piece.to.y) }
@@ -115,7 +119,7 @@ func coverage(edges []edge, box area, samples int, evenOdd bool, covered []float
 	// edges as it reaches their top, and leave it past their bottom
 	slices.SortFunc(edges, func(one, other edge) int { return cmp.Compare(one.top(), other.top()) })
 	var crossings []crossing
-	var across []edge
+	across := make([]edge, 0, len(edges)) // made once as long as it may grow: growing allocates more
 	next := 0
 	for row := box.top; row < box.bottom; row++ {
 		line := covered[(row-box.top)*width : (row-box.top+1)*width]
@@ -204,7 +208,11 @@ func (line span) add(start, end float64) {
 // next point that is one: a curve with such a control point is a line to its end. A run starts at
 // its first such point. No edge then holds one, so the rows that sort edges by their top see them
 // all.
-func appendEdges(edges []edge, steps []step, points *allowance) []edge {
+func appendEdges(edges []edge, steps []step, memory *allowance) []edge {
+	// grown to twice its length, so growing it allocates about as much again, not five times
+	if len(edges)+len(steps) > cap(edges) {
+		edges = slices.Grow(edges, len(edges)+len(steps))
+	}
 	var reached, runStart point
 	started := false // whether the run has reached a point that is a number
 	for _, piece := range steps {
@@ -216,7 +224,7 @@ func appendEdges(edges []edge, steps []step, points *allowance) []edge {
 		case !started:
 			reached, runStart, started = piece.end(), piece.end(), true
 		case piece.kind == curveStep && isNumber(piece.points[0]) && isNumber(piece.points[1]):
-			edges = append(edges, curveEdges(reached, piece.points, curveTolerance, points, 1)...)
+			edges = append(edges, curveEdges(reached, piece.points, curveTolerance, memory, edgeBytes)...)
 			reached = piece.points[2]
 		case piece.kind != moveStep: // a line, a close back to the run's start, or a curve to its end
 			edges = append(edges, edge{reached, piece.end()})
@@ -241,12 +249,13 @@ func closeRun(edges []edge, reached, runStart point) []edge {
 // from it by a tolerance at the most. How many it takes follows from how much the curve bends,
 // its control points' second differences, as Wang's formula gives it for a cubic:
 // √(3·2/8 · bend / tolerance). Pieces past the first are taken from the picture's allowance, each
-// worth what it adds to the outline: once it is spent, a curve is one straight edge.
-func curveEdges(from point, controls [3]point, tolerance float64, points *allowance, each int) []edge {
+// worth the bytes it adds: once it is spent, a curve is one straight edge.
+func curveEdges(from point, controls [3]point, tolerance float64, memory *allowance, eachBytes int) []edge {
 	bend := max(distance(subtract(add(from, controls[1]), controls[0]), controls[0]),
 		distance(subtract(add(controls[0], controls[2]), controls[1]), controls[1]))
-	wanted := min(max(int(math.Ceil(math.Sqrt(0.75*bend/tolerance))), 1), mostCurvePieces)
-	pieces := 1 + points.take(wanted-1, each)
+	// in floats: a bend past the largest number is infinite, which machines turn to ints differently
+	wanted := int(min(max(math.Ceil(math.Sqrt(0.75*bend/tolerance)), 1), mostCurvePieces))
+	pieces := 1 + memory.take(wanted-1, eachBytes)
 	edges := make([]edge, 0, pieces)
 	previous := from
 	for piece := 1; piece <= pieces; piece++ {

@@ -3,11 +3,11 @@ package svg
 import "math"
 
 // runsOf cuts an outline into its runs of straight pieces: curves cut within a tolerance, in the
-// outline's units, and a point repeated in a row kept once. Each piece a curve adds is stroked by
-// a polygon of its own, so it is worth pieceCorners points of the allowance. Past
-// mostStrokedPieces pieces, the rest of the outline is left out, as stroking it all could hold
-// hundreds of MiB.
-func runsOf(steps []step, tolerance float64, points *allowance) []run {
+// outline's units, and a point repeated in a row kept once. Each piece, read or cut from a curve,
+// is stroked by a polygon of its own, so it takes pieceBytes from the picture's allowance: as it
+// runs short, curves are cut into fewer pieces, and once it is spent the rest of the outline is
+// left out.
+func runsOf(steps []step, tolerance float64, memory *allowance) []run {
 	var runs []run
 	var current run
 	drew := false // a move alone draws nothing; a line or a close, even of no length, draws a dot
@@ -17,9 +17,9 @@ func runsOf(steps []step, tolerance float64, points *allowance) []run {
 		}
 		current, drew = run{}, false
 	}
-	reached, pieces := point{}, 0 // where the outline is, and how many pieces it has
+	reached := point{} // where the outline is
 	for _, piece := range steps {
-		if pieces >= mostStrokedPieces {
+		if piece.kind != moveStep && memory.take(1, pieceBytes) == 0 {
 			break
 		}
 		switch piece.kind {
@@ -28,16 +28,14 @@ func runsOf(steps []step, tolerance float64, points *allowance) []run {
 			current.points = []point{piece.points[0]}
 		case curveStep:
 			drew = true
-			cut := curveEdges(reached, piece.points, tolerance, points, pieceCorners)
-			for _, each := range cut {
+			for _, each := range curveEdges(reached, piece.points, tolerance, memory, pieceBytes) {
 				current.points = appendPoint(current.points, each.to)
 			}
-			pieces += len(cut)
 		case lineStep:
-			drew, pieces = true, pieces+1
+			drew = true
 			current.points = appendPoint(current.points, piece.points[0])
 		case closeStep:
-			drew, pieces = true, pieces+1
+			drew = true
 			start := current.close()
 			keep()
 			current.points = []point{start} // what follows a close starts where the run did

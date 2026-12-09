@@ -28,14 +28,14 @@ const longDashedLines = 2_000
 // counted them run by run, so a path of many short moves, each to a line far past the picture,
 // was cut into 4,096 dashes a line, and stroked with a polygon for each. A document of 20 KB,
 // 2,000 such lines in one path, asked for 8 million dashes in one outline: gigabytes, and minutes
-// to fill. Every cut is now taken from the picture's one allowance, mostAddedPoints.
+// to fill. Every cut is now taken from the picture's one allowance, mostEdgeBytes.
 func TestManyLongDashedLinesAreDrawnWithinBoundedMemory(test *testing.T) {
 	readsAndDrawsInAChild(test, stroked(strings.Repeat("M0 5H1e9", longDashedLines), `stroke-dasharray="1"`))
 }
 
 // Hunter q, round 276: one dashed line far longer than the picture, a document of 84 bytes, is
 // drawn as an icon within the memory FuzzReadingAndDrawingAnSVG allows a document. maximumDashes
-// cut a run into 4,096 dashes and the line took 10 MiB; the picture's allowance, mostAddedPoints,
+// cut a run into 4,096 dashes and the line took 10 MiB; the picture's allowance, then mostAddedPoints,
 // gives one line 262,144 cuts, each kept as a run and stroked with a polygon of its own, about
 // 1.5 KB a cut, so it takes 402 MiB and seconds. The fuzzer found it in under a minute. A cut now
 // takes the corners of its polygon from the allowance, pieceCorners, and the allowance is half.

@@ -10,7 +10,7 @@ import (
 // Picture draws the drawing into a picture of a size in pixels, in its own colours. Its view box
 // is scaled to fit and centred, as SVG draws a picture by default. It is drawn anew on each call:
 // keep the picture for as long as the size stays. A side of zero or less gives an empty picture.
-// A document that asks for more points than mostAddedPoints, or more work than mostWorkPerPixel
+// A document that asks for more edges than mostEdgeBytes, or more work than mostWorkPerPixel
 // says, is drawn more plainly, as they say.
 func (drawing *Drawing) Picture(width, height int) *draw2d.Image {
 	if width <= 0 || height <= 0 {
@@ -23,7 +23,7 @@ func (drawing *Drawing) Picture(width, height int) *draw2d.Image {
 		return draw2d.NewImage(canvas.straight()) // a view box of no size turns the drawing off
 	}
 	toPixels := drawing.fitting(width, height)
-	points := &allowance{left: mostAddedPoints}
+	memory := &allowance{left: mostEdgeBytes}
 	work := &allowance{left: workAllowed(width, height)}
 	var outline []step // a shape's outline placed, and its edges: used again by each shape
 	var edges []edge
@@ -31,13 +31,13 @@ func (drawing *Drawing) Picture(width, height int) *draw2d.Image {
 		placement := toPixels.then(each.placement)
 		if each.fill.visible() {
 			outline = placement.placed(append(outline[:0], each.steps...))
-			edges = appendEdges(edges[:0], outline, points)
+			edges = appendEdges(edges[:0], outline, memory)
 			canvas.paint(edges, each.evenOdd, each.fill.colour, work)
 		}
 		if each.stroke.visible() && each.strokeWidth > 0 {
 			drawn := pen{half: each.strokeWidth / 2, cap: each.cap, join: each.join, miterLimit: each.miterLimit,
 				dashes: each.dashes, dashOffset: each.dashOffset, pixelsPerUnit: placement.largestStretch(),
-				points: points, placement: placement}
+				memory: memory, placement: placement}
 			edges = strokeEdges(each.steps, drawn, edges[:0])
 			canvas.paint(edges, false, each.stroke.colour, work)
 		}
@@ -45,18 +45,17 @@ func (drawing *Drawing) Picture(width, height int) *draw2d.Image {
 	return draw2d.NewImage(canvas.straight())
 }
 
-// mostAddedPoints is how many points drawing one picture may add to the steps its shapes were read
-// with: the pieces its curves are cut into, the ends of its dashes, the corners of its round joins
-// and of its caps. A point a stroke adds is worth the corners of the polygon it is stroked with
-// (pieceCorners), as that is near what it costs: a long dashed line that spends all of it takes
-// about 20 MiB to draw. An icon adds thousands. Every shape draws from the same allowance, so a
-// document made of many shapes cannot multiply it: once it is spent, curves are drawn as straight
-// lines, the rest of a dashed line as it falls (all dash or all gap), round joins as bevels and
-// caps as butts. The straight pieces a shape's stroke holds are bounded on their own
-// (mostStrokedPieces), as each shape's edges are drawn before the next shape's take their place.
-const mostAddedPoints = 1 << 17
+// mostEdgeBytes is how many bytes of edges drawing one picture may make beyond a fill's own lines,
+// which are one edge for each step read: the pieces its curves are cut into, and every polygon
+// its strokes are painted with, each the bytes of its edges (pieceBytes for a straight piece or a
+// dash). Every shape draws from the same allowance, so a document made of many shapes cannot
+// multiply it, and the edges a shape holds at once, in the one list every shape uses again, never
+// pass it. An icon spends a small part of it. Once it runs short, curves are cut into fewer
+// pieces, down to straight lines, the rest of a dashed line falls as it is (all dash or all gap),
+// round joins are bevels and caps are butts; once it is spent, the rest of a stroke is left out.
+const mostEdgeBytes = 8 << 20
 
-// allowance is what is left of what drawing a picture may add or do: points, or work.
+// allowance is what is left of what drawing a picture may make or do: bytes of edges, or work.
 type allowance struct{ left int }
 
 // take takes up to a number of things from the allowance, each worth some of it, and says how

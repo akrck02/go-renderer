@@ -163,8 +163,9 @@ func TestACapPastThePicturesAllowanceIsDrawnAsAButt(test *testing.T) {
 		cap              lineCap
 		worth, wantEdges int // a polygon's edges: one for each side
 	}{{roundCap, roundSides, roundSides}, {squareCap, pieceCorners, 4}} {
-		for left, want := range map[int]int{each.worth - 1: 0, each.worth: each.wantEdges} {
-			drawn := pen{half: 1, cap: each.cap, pixelsPerUnit: 1, points: &allowance{left: left}, placement: identity}
+		needed := pieceBytes + each.worth*edgeBytes // the line of no length, then its cap
+		for left, want := range map[int]int{needed - 1: 0, needed: each.wantEdges} {
+			drawn := pen{half: 1, cap: each.cap, pixelsPerUnit: 1, memory: &allowance{left: left}, placement: identity}
 			if got := len(strokeEdges(steps, drawn, nil)); got != want {
 				test.Errorf("cap %v with %d points left: the dot's outline holds %d edges, want %d", each.cap, left, got, want)
 			}
@@ -190,10 +191,10 @@ func TestTheLongestStrokedOutlineIsDrawnWithinTheFuzzersShareOfMemory(test *test
 	}
 }
 
-// Each shape's stroke is bounded (mostStrokedPieces), but a document of many shapes strokes each
-// in turn: 63 zigzags of 16,000 lines, 4 MB, stroke a million pieces. Kept as steps and cut into
-// edges anew for each shape, they allocated 2.2 GB, garbage the collector chases on a small device;
-// streamed into one list of edges, used again from shape to shape, they stay in the fuzzer's share.
+// A document of many long strokes, 63 zigzags of 16,000 lines, 4 MB, asks for a million stroked
+// pieces. Each shape bounded on its own and its pieces kept as steps, they allocated 2.2 GB,
+// garbage the collector chases on a small device; the picture's one allowance (mostEdgeBytes)
+// bounds them all, in one list of edges used again from shape to shape.
 func TestManyLongStrokedShapesAreDrawnWithinTheFuzzersShareOfMemory(test *testing.T) {
 	const shapes, linesPerShape = 63, 16000
 	zigzag := `<path d="M0 0` + strings.Repeat("L9 5L1 9", linesPerShape/2) + `"/>`
@@ -226,8 +227,6 @@ func TestADetailedDrawingOfTwentyThousandStrokedLinesIsDrawnWhole(test *testing.
 }
 
 func TestALongWavyOutlineIsStrokedToItsEnd(test *testing.T) {
-	test.Skip("hunter q, round 279: 5de04d2 leaves out a stroke past 16,384 pieces cut from curves, " +
-		"though the picture's allowance would draw its curves as lines; 15874e9 drew it whole")
 	// One outline of 390 waves, a signature or a coastline, then a line across the picture. At 512 pixels each wave is cut into about 48 pieces, 18,000 in all: within the
 	// picture's allowance, so the whole outline is drawn, its curves at worst as straight lines.
 	wave := strings.Repeat("c1 -2 2 2 3 0", 30) + "l-90 3"

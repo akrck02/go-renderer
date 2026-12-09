@@ -25,10 +25,18 @@ func (outer transform) then(inner transform) transform {
 	}
 }
 
-// place is where the transform puts a point.
+// place is where the transform puts a point. One it would put past the largest number is put at
+// the largest number, so the edges made from it never work out infinity less infinity, which is
+// no number: a side placed at infinity fills to the picture's edge, as one at 1e308 does.
 func (matrix transform) place(at point) point {
-	return point{matrix[0]*at.x + matrix[2]*at.y + matrix[4], matrix[1]*at.x + matrix[3]*at.y + matrix[5]}
+	return point{
+		finite(matrix[0]*at.x + matrix[2]*at.y + matrix[4]),
+		finite(matrix[1]*at.x + matrix[3]*at.y + matrix[5]),
+	}
 }
+
+// finite is a number, or the largest number of its sign when it is infinite.
+func finite(value float64) float64 { return max(-math.MaxFloat64, min(value, math.MaxFloat64)) }
 
 // largestStretch is the most the transform grows a length, along the direction it grows most:
 // how many pixels a unit may become, which tolerances in pixels are turned into units by.

@@ -19,16 +19,12 @@ const roundJoinTolerance = 0.01
 const minimumDashPattern = 0.5
 
 // pieceCorners is how many corners the polygon a straight piece of a stroke paints has at the
-// most: its four, and three for the join at its end. A point added to a stroke's run, the end of a
-// curve's piece or of a dash, is worth as many points of the picture's allowance.
-const pieceCorners = 7
-
-// mostStrokedPieces is how many straight pieces, read or cut from a curve, one shape's stroke may
-// hold: each is kept as the edges of a polygon of up to pieceCorners corners, about 220 bytes, so
-// this many hold about 4 MiB and allocate about 30 MiB as the list of edges grows. The next shape
-// uses the same list again, so each shape has as many, and a document of many long strokes adds
-// little more; an icon's strokes hold hundreds. Past them, the rest of the stroke is left out.
-const mostStrokedPieces = 1 << 14
+// most: its four, and three for the join at its end. pieceBytes is what its edges, one for each
+// corner, take from the picture's allowance.
+const (
+	pieceCorners = 7
+	pieceBytes   = pieceCorners * edgeBytes
+)
 
 // pen is how a stroke is drawn, in the units of the shape it strokes: half its width, its caps
 // and joins, how many pixels a unit becomes at the most, for the tolerances in pixels, and where
@@ -41,7 +37,7 @@ type pen struct {
 	dashes        []float64 // a dashed stroke's dashes and gaps; none for a whole one
 	dashOffset    float64
 	pixelsPerUnit float64
-	points        *allowance // what the picture may still add, which round joins and caps take from
+	memory        *allowance // the bytes of edges the picture may still make
 	placement     transform
 }
 
@@ -55,11 +51,11 @@ type run struct {
 // strokeEdges adds to edges the area a stroke paints, placed in pixels, to fill by the non-zero
 // rule: a polygon along each straight piece, holding the join at its end, a polygon for each cap
 // and each round join. Each is turned the same way round, so where they overlap they add up
-// instead of cancelling out. The points it adds are taken from the pen's allowance.
+// instead of cancelling out. The edges it makes are taken from the pen's allowance.
 func strokeEdges(steps []step, drawn pen, edges []edge) []edge {
-	runs := runsOf(steps, curveTolerance/drawn.pixelsPerUnit, drawn.points)
+	runs := runsOf(steps, curveTolerance/drawn.pixelsPerUnit, drawn.memory)
 	if drawn.dashes != nil && patternLength(drawn.dashes)*drawn.pixelsPerUnit >= minimumDashPattern {
-		runs = dashed(runs, drawn.dashes, drawn.dashOffset, drawn.points)
+		runs = dashed(runs, drawn.dashes, drawn.dashOffset, drawn.memory)
 	}
 	for _, each := range runs {
 		edges = drawn.stretch(edges, each)
@@ -135,9 +131,9 @@ func (drawn pen) corner(polygon []point, before, at, after point) ([]point, bool
 	return append(polygon, second, at), false
 }
 
-// allowed says whether the picture's allowance still gives the corners of a round join or of a
-// cap, and takes them; once it is spent, joins are bevels and caps are butts.
-func (drawn pen) allowed(corners int) bool { return drawn.points.take(1, corners) == 1 }
+// allowed says whether the picture's allowance still gives the edges of a polygon of some corners,
+// a round join or a cap, and takes them; once it is spent, joins are bevels and caps are butts.
+func (drawn pen) allowed(corners int) bool { return drawn.memory.take(1, corners*edgeBytes) == 1 }
 
 // roundJoin adds the circle a round join paints.
 func (drawn pen) roundJoin(edges []edge, at point) []edge {
@@ -195,5 +191,5 @@ func (drawn pen) appendPolygon(edges []edge, polygon []point) []edge {
 		outline = append(outline, step{kind: lineStep, points: [3]point{at}})
 	}
 	outline = append(outline, step{kind: closeStep, points: [3]point{polygon[0]}})
-	return appendEdges(edges, drawn.placement.placed(outline), drawn.points)
+	return appendEdges(edges, drawn.placement.placed(outline), drawn.memory)
 }

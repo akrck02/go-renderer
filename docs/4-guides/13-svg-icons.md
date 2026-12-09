@@ -57,31 +57,29 @@ Icon themes come from anyone, so nothing in a document may stop or slow the prog
 icon needs (a radius of `1e200`, a width of `Inf`, dashes of a millionth of a pixel) are drawn as
 near as they can be. A point a transform makes no number, as `1e308` stretched both ways becomes
 infinity less infinity, is left out: its outline runs straight from the point before it to the
-next one it passes through, the end of the curve when the point was a curve's control point. Sizes no icon reaches are refused instead, or drawn more plainly within the limits
-below, as drawing them would take gigabytes and seconds.
+next one it passes through, the end of the curve when the point was a curve's control point. A
+point a transform sends to infinity is placed at the largest number instead, so a side there
+fills to the picture's edge. Sizes no icon reaches are refused instead, or drawn more plainly
+within the limits below, as drawing them would take gigabytes and seconds.
 
 Drawing has two limits of its own, which no error reports. All of a picture's shapes share them,
 so a document cannot multiply them by repeating itself, and past them the picture is still drawn,
 more plainly:
 
-- **Points.** A picture may add about 130,000 points to the steps it was read with: the pieces its
-  curves are cut into, the ends of its dashes, the corners of its round joins and of its caps. A
-  point added to a stroke counts seven, the corners of the polygon it is stroked with, since that
-  is what it costs: spending them all takes about 20 MiB. An icon adds a few thousand. Past them,
-  curves are straight lines, the rest of a dashed line falls as it is, all dash or all gap, round
-  joins are bevels, and caps are butts.
+- **Memory.** A picture may make 8 MiB of edges, the straight pieces it is filled from, beyond one
+  for each step of a fill, which reading already bounds: the pieces its curves are cut into, and
+  the polygons its strokes are painted with, one for each straight piece or dash (seven edges at
+  the most, 224 bytes), each round join and each cap. That is about 37,000 stroked pieces; an icon
+  spends a small part of it. Drawing allocates up to about three times what it spends. As it runs short,
+  curves are cut into fewer pieces, down to straight lines, the rest of a dashed line falls as it
+  is, all dash or all gap, round joins are bevels and caps are butts; once it is spent, the rest of
+  a stroke is left out.
 - **Work.** Each shape is filled only over the pixels its edges reach, and the work of filling it,
   the rows its edges cross and the pixels it spans, comes from an allowance that grows with the
   picture's pixels: a second or two at 1,024 pixels a side, where an icon uses a fraction of it.
   A shape that would take more than is left is filled with one row of samples to each row of
   pixels instead of sixteen, so its edges are not smoothed from top to bottom; one that would take
   more than that is left out.
-
-One limit is each shape's own, as a shape is drawn before the next one's edges take their place: a
-stroke may hold about 16,000 straight pieces, read or cut from curves, which take about 30 MiB to
-draw. Past them, the rest of that stroke is left out; an icon's strokes hold a few hundred. Each
-piece's polygon becomes edges as soon as it is made, into one list every shape uses again, so a
-document of many long strokes, 4 MB of them, allocates about a hundred MiB, not gigabytes.
 
 Each error has a code, so a program can tell them apart without reading their text:
 
