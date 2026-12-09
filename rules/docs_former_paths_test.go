@@ -19,6 +19,7 @@ var formerPackages = []string{
 	"opengl/overlay/lucide",
 	"frameloop",
 	"windowloop",
+	"camera",
 	"internal/etc1",
 	"gles",
 	"opengl",
@@ -118,7 +119,8 @@ func TestAGuideThatImportsAPackageWhereItIsNowPasses(test *testing.T) {
 func TestAGuideMayStillNameAMovedPackageByItsName(test *testing.T) {
 	page := "Call `opengl.FlatRenderer` on the nintendo3ds target, built with the `nintendo3ds` tag.\n" +
 		"Import `github.com/akrck02/go-renderer/backend/gles`; its files are in `platform/nintendo3ds/`,\n" +
-		"and Go for 3DS keeps go-3ds/nintendo3ds/ and a go-metal/ folder of its own.\n"
+		"and Go for 3DS keeps go-3ds/nintendo3ds/ and a go-metal/ folder of its own.\n" +
+		"Move it with `camera.NewOrbit`; `go test ./viewpoint/camera` checks `viewpoint/camera/orbit.go`.\n"
 	if found := formerPathsOn(page); len(found) != 0 {
 		test.Errorf("a guide that names moved packages by their names or new paths is told: %v", found)
 	}

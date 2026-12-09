@@ -1,7 +1,9 @@
 # 🧳 Moving to v0.5.0
 
-This page is for someone whose program uses Go Renderer and who wants it to build against v0.5.0.
-At the end, its imports name the new paths, its code the new names, and `go vet` is clean.
+This page is for someone whose program uses Go Renderer v0.4.0, the last release before this
+one, and who wants it to build against v0.5.0. It covers the reorganisation of the folders, which
+changed every import line; the few names removed for other reasons since v0.4.0 are listed at the
+end. At the end, its imports name the new paths, its code the new names, and `go vet` is clean.
 
 ## Why the folders changed
 
@@ -20,8 +22,8 @@ v0.5.0 groups them by what they are, like drawers in a cupboard:
   the one format it reads.
 - `openxr` left the module for Go for Meta Quest, its only user.
 
-No behaviour changed. Most packages kept their name, so only the import line changes; three got a
-new name, and the code that calls them changes its qualifier.
+The move changed no behaviour. Most packages kept their name, so only the import line changes; three
+got a new name, and the code that calls them changes its qualifier.
 
 ## The new paths
 
@@ -31,7 +33,7 @@ All paths are under `github.com/akrck02/go-renderer/`, except the last row's.
 |---|---|
 | `opengl/overlay` | `overlay` |
 | `opengl/overlay/lucide` | `overlay/lucide` |
-| `opengl/overlay/smallfonts` (fonts and their `cut.go`, not a package) | `overlay/smallfonts` |
+| `opengl/overlay/smallfonts` (fonts and their `cut.go`, not a package; after v0.4.0) | `overlay/smallfonts` |
 | `loaders` | `gltf` |
 | `frameloop` | `window` |
 | `windowloop` | `window/desktop` |
@@ -62,12 +64,13 @@ Three packages took a new name, so their qualifier changes. Nothing inside them 
 | Old name | New name |
 |---|---|
 | `loaders.LoadScene`, `loaders.ReadScene`, `loaders.InvalidGLTF`, and the rest | `gltf.LoadScene`, `gltf.ReadScene`, `gltf.InvalidGLTF`, and so on |
-| `frameloop.Clock`, `frameloop.NewClock`, `frameloop.StepFrame`, `frameloop.Settle`, and the rest | `window.Clock`, `window.NewClock`, `window.StepFrame`, `window.Settle`, and so on |
-| `windowloop.Run`, `windowloop.StartGLFW`, `windowloop.CursorLock`, and the rest | `desktop.Run`, `desktop.StartGLFW`, `desktop.CursorLock`, and so on |
+| `frameloop.Clock`, `frameloop.NewClock`, `frameloop.RunUpdateStep`, `frameloop.Settle`, and the rest | `window.Clock`, `window.NewClock`, `window.RunUpdateStep`, `window.Settle`, and so on |
+| `windowloop.Run`, `windowloop.ForwardInput`, `windowloop.OnMainThread`, and the rest | `desktop.Run`, `desktop.ForwardInput`, `desktop.OnMainThread`, and so on |
 
 `camera` kept its name, and its controllers are written as before (`camera.Orbit`,
 `camera.NewOrbit`, `camera.Walk`). What went are its nine aliases of `viewpoint`'s names. Each was
-the same type or value, so the new name is a drop-in replacement:
+the same type or value, so the new name is a drop-in replacement (`camera.Aspect` came after
+v0.4.0):
 
 | Old name | New name |
 |---|---|
@@ -78,7 +81,7 @@ the same type or value, so the new name is a drop-in replacement:
 ## Error codes keep their strings
 
 An error's code is a name programs check and people search for, so it does not move with the
-folder. `gltf`'s twelve codes still read `loaders.…` (`loaders.invalid-gltf`), the desktop
+folder. `gltf`'s eleven codes still read `loaders.…` (`loaders.invalid-gltf`), the desktop
 window's still reads `windowloop.not-on-main-thread`, and the backends and platforms keep
 `opengl.…`, `android.…` and the rest. A check with `errors.Is`, a log filter or a search for a
 code works as before.
@@ -120,28 +123,71 @@ grep -rl --include='*.go' 'akrck02/go-renderer/' . | xargs -r sed -i -E '
 	s#go-renderer/(android|browser|nintendo3ds)"#go-renderer/platform/\1"#
 	s#go-renderer/openxr"#go-meta-quest/openxr"#'
 
-# 4. A file that used only camera's aliases no longer uses camera. The compiler says so a package
-#    at a time, so ask again until it stops, dropping each import it calls unused; then sort the
-#    import blocks again and check.
+# 4. Sort the import blocks again. gofmt also drops an import a file now writes twice, as one
+#    that imported both frameloop and window, or camera and viewpoint, does.
+goFilesOfTheModules() { grep -rlE --include='*.go' 'akrck02/go-(renderer|meta-quest)/' .; }
+goFilesOfTheModules | xargs -r gofmt -w
+
+# 5. A file that used only camera's aliases no longer uses camera. The compiler says so a package
+#    at a time, and only for the files built for the system it checks: ask it for each system the
+#    program is built for (drop the ones yours is not) until it stops, dropping each import it
+#    calls unused. Each system checks only the packages that build for it, as one that cannot
+#    (a desktop program, for a web page) would stop the whole check. Android's packages need cgo,
+#    so set NDK_CLANG to the Android NDK's clang for arm64. Then sort the import blocks again and
+#    check.
+vetFor() {
+	env "$@" go vet $(env "$@" go list -e -f '{{if not (or .Error .DepsErrors)}}{{.ImportPath}}{{end}}' ./...)
+}
+vetEverySystem() {
+	vetFor
+	vetFor GOOS=js GOARCH=wasm
+	vetFor GOOS=android GOARCH=arm64 CGO_ENABLED=1 CC="$NDK_CLANG"
+	vetFor GOOS=linux GOARCH=arm GOFLAGS=-tags=nintendo3ds
+}
 unused='s#^(vet: )?([^:]+):([0-9]+):[0-9]+: "github.com/akrck02/go-renderer/viewpoint/camera" imported and not used#\2 \3#p'
-while lines=$(go vet ./... 2>&1 | sed -nE "$unused" | sort -u) && [ -n "$lines" ]; do
+while lines=$(vetEverySystem 2>&1 | sed -nE "$unused" | sort -u) && [ -n "$lines" ]; do
 	echo "$lines" | while read -r file line; do sed -i "${line}d" "$file"; done
 done
-grep -rlE --include='*.go' 'akrck02/go-(renderer|meta-quest)/' . | xargs -r gofmt -w
+goFilesOfTheModules | xargs -r gofmt -w
 go vet ./...
 ```
 
-It needs GNU sed, as on Linux; on macOS, install `gnu-sed` and write `gsed`. It was tried on
-copies of Go UI, Go UI for Android, Go Engine and Go for Meta Quest: each vets clean, and the
-files built for a web page, Android and the 3DS find every package they import.
+It needs GNU sed, as on Linux; on macOS, install `gnu-sed` and write `gsed`. The checks of the
+other systems also print what the recipe does not read, such as C files that do not build for
+them; only the unused imports matter. The 3DS's own package needs TinyGo to be checked, so a
+package built for the 3DS that imports it keeps an unused camera import until
+`tinygo build -target=nintendo3ds` names it. The recipe was tried on copies of Go UI, Go Engine
+and a program written to hold the cases below: each vets clean for the desktop, the web page and
+Android.
 
-Two things the recipe cannot know, which the compiler then names:
+What the recipe cannot know, which the compiler then names:
 
-- A file that imported both `frameloop` and `window` now imports `window` twice ("window
-  redeclared in this block"): delete one of the two lines.
-- A variable named `window` hides the package where it lives, so `window.NewClock` stops
-  compiling there: rename the variable (`glfwWindow`, say).
+- A variable or parameter named like a renamed package (`window`, `desktop`, `gltf`, or
+  `viewpoint` in a file that used camera's aliases) hides the package where it lives, so
+  `window.NewClock` or `gltf.ReadScene` stops compiling there: rename the variable (`glfwWindow`,
+  `modelFile`, say).
+- An import of `camera` under another name (`cam "github.com/akrck02/go-renderer/camera"`) keeps
+  its aliases (`cam.Lens`), which no longer exist: write them as `viewpoint.Lens` and import
+  `viewpoint`.
 
 Paths outside Go files are yours to change by hand: scripts and CI that run `go test ./browser`
 or `go run github.com/akrck02/go-renderer`, and a build of the cut fonts, which now runs from
 `overlay/smallfonts`.
+
+## Names gone since v0.4.0 for other reasons
+
+Between v0.4.0 and the reorganisation, a few exported names went away while their packages were
+reworked. The recipe does not touch them, and the compiler names each one a program still uses. `git
+log -S'NewAtlas' v0.4.0..v0.5.0` lists the commits that changed a name's count, newest first: the
+first one removed it, and its message and diff say what took its place. Each is given by the
+package's new path:
+
+| Package | Names gone |
+|---|---|
+| `window` (was `frameloop`) | `Clock.Advance`, `Clock.BorrowStep`, `Clock.StepOnce`, `Clock.Steps`, `Clock.UntilNextStep` |
+| `window/desktop` (was `windowloop`) | `ApplyCursorLock` |
+| `viewpoint/camera` | `Controller` |
+| `overlay` | `Entry`, `NewAtlas`, `NewPictures` |
+| `platform/android` | `YUVPlanes` |
+| `platform/browser` | `Canvas.Attach` |
+| `platform/nintendo3ds` | `EyeCamera`, `Orthographic` |

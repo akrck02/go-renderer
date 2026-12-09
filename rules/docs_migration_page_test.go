@@ -45,12 +45,10 @@ func TestEveryPathTheMigrationPageMovesIsGoneAndItsNewOneIsThere(test *testing.T
 	}
 }
 
-// Hunter q, round 270: the migration page moves `camera` to viewpoint/camera (5f0cb8a), but
-// formerPackages does not hold camera, so a guide that still says to import
-// `github.com/akrck02/go-renderer/camera`, or to run `go test ./camera`, passes every guard. Every
-// old path the page lists is told when a guide imports it.
+// Every old path the migration page lists is told when a guide imports it: a guide that still
+// imports `github.com/akrck02/go-renderer/camera` (hunter q, round 270) sends the reader to a
+// folder v0.5.0 no longer has.
 func TestEveryOldPathTheMigrationPageListsIsToldInAGuide(test *testing.T) {
-	test.Skip("hunter q, round 270: camera, an old path of the migration page, is not in formerPackages, so a guide importing it passes")
 	for _, paths := range movedPathsOnMigrationPage(test) {
 		page := "Import `github.com/akrck02/go-renderer/" + paths[0] + "` first.\n"
 		if len(formerPathsOn(page)) == 0 {
