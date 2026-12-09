@@ -13,7 +13,7 @@ The renderer only draws. It does not know what a town or a season is: other prog
 scene, and it shows the result.
 
 <p align="center">
-  <img alt="Immediate mode: your program's Update and Draw call the hand-written immediate.Renderer contract, drawn by the software, opengl, vulkan, metal or webgpu backend. A retained scene: glTF 2.0 through gltf into scene and sceneplan, drawn by the scene renderers: opengl and metal on the desktop, gles in browsers and on Android" src="../images/two-ways.svg" width="880">
+  <img alt="Immediate mode: your program's Update and Draw call the hand-written immediate.Renderer contract, drawn by the opengl or metal backend (software, vulkan and webgpu are placeholders that draw nothing yet). A retained scene: glTF 2.0 through gltf into scene and sceneplan, drawn by the scene renderers: opengl and metal on the desktop, gles in browsers and on Android" src="../images/two-ways.svg" width="880">
 </p>
 
 ## Packages
@@ -24,7 +24,7 @@ scene, and it shows the result.
 | `window` | A program in a window: what the window is (`Options`), what runs every frame (`Callbacks`: a fixed-step `Update`, `Draw`) and what both share (`Application`); and what the desktop, browser and Android loops share: the fixed-step clock and update step, `Settle` for a capture at rest, `PaintWanted`, which tells whether a frame is painted, and `FollowedAtOnce`, whether the next one comes at once |
 | `immediate` | The hand-written immediate-mode contract: `Renderer`, `Mesh`, `Model` |
 | `backend/opengl`, `backend/metal` | Backends behind the contract (`opengl.Window` and `opengl.Renderer`); OpenGL is the complete one. `metal` also has `FlatWindow` and `FlatRenderer` for a flat interface, and `SceneWindow` and `SceneRenderer` for a scene, through Metal on macOS ([how](7-metal.md)) |
-| `backend/software`, `backend/vulkan`, `backend/webgpu` | Backends behind the contract that will be built later. Until then every function returns its package's `NotImplemented` code (`software.not-implemented`, `vulkan.not-implemented`, `webgpu.not-implemented`), checked with `errors.Is` |
+| `backend/software`, `backend/vulkan`, `backend/webgpu` | Placeholders that draw nothing yet. Each holds the same empty `Renderer` and `Window`: every method returns its package's `NotImplemented` code (`software.not-implemented`, `vulkan.not-implemented`, `webgpu.not-implemented`, checked with `errors.Is`), and `SetMatrices` does nothing. To draw, use `opengl` or `metal` |
 | `failure` | Error codes: `failure.Define` declares one, `failure.Wrap` adds details; check them with `errors.Is` |
 | `internal/shading` | What the backends' shaders agree on (a sharp picture's offset, ambient light, the backdrop blur's weights); each backend keeps its own shader sources (OpenGL's 3D scene in `backend/opengl/*_shaders.go`; the overlay's, for OpenGL and OpenGL ES alike, in `backend/gles/shaders.go`) |
 | `internal/sceneplan` | Decides what a frame of a scene draws, for any backend: the draw commands in order, culling and levels of detail, instance batches, where the shadow and seabed maps look |
