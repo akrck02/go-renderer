@@ -30,7 +30,7 @@ scene, and it shows the result.
 | `internal/sceneplan` | Decides what a frame of a scene draws, for any backend: the draw commands in order, culling and levels of detail, instance batches, where the shadow and seabed maps look |
 | `internal/handles` | What a backend made on the GPU for a scene's thing (a mesh's buffers, a sky image's texture), kept in its `GPU` field once for each renderer that draws it: two windows each have their own graphics context, and each draws with its own names. gles and opengl use it; Metal keeps one handle per thing, and the 3DS its own records |
 | `overlay/internal/colourfont`, `overlay/internal/colourfont/colourfonttest` | Reads colour emoji fonts whose emoji are PNG pictures (CBDT and CBLC tables), which `x/image` does not: the overlay draws its emoji with it. `colourfonttest` makes small such fonts for tests |
-| `internal/deadkeys` | What a keyboard's dead keys type: the accent goes on the next character, as Unicode composes them (´ then e is é, through `internal/grapheme`). Plain Go, so Android's keys and any other platform's are tested on any computer |
+| `platform/android/internal/deadkeys` | What a keyboard's dead keys type: the accent goes on the next character, as Unicode composes them (´ then e is é, through `internal/grapheme`). Plain Go, so Android's keys are tested on any computer |
 | `internal/fitting` | Fits what a program hands a device to what it can take, when a backend uploads: a picture larger than the largest texture is shrunk, a mesh with more vertices than its indices can number is split |
 | `internal/grapheme` | What Unicode says of a character's place in a grapheme cluster, the stretch a reader sees as one character (an accent and its letter, a flag, a skin tone and its emoji), for whoever cuts a text to fit; and Unicode's compositions of a letter and an accent (e and ´ are é), from a table generated from Unicode's data, which the overlay draws whole and dead keys type |
 | `platform/nintendo3ds/internal/etc1` | Encodes 4 × 4 blocks of pixels in ETC1, Khronos' compressed texture format. The 3DS keeps its ETC1 textures with it, laying the blocks out as its GPU reads them |
@@ -90,8 +90,9 @@ and the tags that change the overlay's fonts and icons), and writes the diagram 
 3  backend/software · backend/vulkan · backend/webgpu · gltf · internal/handles · internal/sceneplan ·
    overlay · scene/sample · window/desktop
 2  platform/android/internal/keyreading · scene · svg · viewpoint/camera · window
-1  draw2d · immediate · internal/deadkeys · overlay/internal/colourfont · overlay/internal/fontfiles ·
-   platform/android/internal/orientation · platform/android/internal/pointerreading · viewpoint
+1  draw2d · immediate · overlay/internal/colourfont · overlay/internal/fontfiles ·
+   platform/android/internal/deadkeys · platform/android/internal/orientation ·
+   platform/android/internal/pointerreading · viewpoint
 0  failure · graphics · input · internal/collectortest · internal/fitting · internal/grapheme ·
    internal/shading · overlay/internal/circlemask · overlay/internal/colourfont/colourfonttest ·
    overlay/lucide · platform/android/callmain · platform/android/internal/crashreport ·

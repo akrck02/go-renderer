@@ -1,7 +1,7 @@
 // Package deadkeys writes what a keyboard's dead keys type: a dead key types nothing, and its
 // accent goes on the next character, as Unicode composes them (´ then e is é, grapheme.Composed). It is plain Go,
-// with no device behind it, so the rules are tested on any computer; a platform reads its own
-// keys and tells the Composer which are dead and which type.
+// with no device behind it, so the rules are tested on any computer; Android's key reading
+// (keyreading) reads the keys and tells the Composer which are dead and which type.
 package deadkeys
 
 import (

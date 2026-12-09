@@ -16,7 +16,7 @@ Each folder is one idea, and dependencies point one way: the scene knows nothing
 | `internal/grapheme` | What Unicode says of where a text may be cut (accents, conjuncts, Hangul, flags), and its compositions of a letter and an accent, for the overlay and dead keys | plain Go |
 | `overlay/internal/circlemask` | The overlay's circles drawn as masks: a disc, a ring, a soft shadow | plain Go |
 | `internal/collectortest` | Waiting in tests for the collector to free what they let go of, up to a generous deadline | plain Go |
-| `internal/deadkeys` | What a keyboard's dead keys type: the accent kept for the next letter, and Unicode's compositions (´ then e is é), for Android's keys | plain Go |
+| `platform/android/internal/deadkeys` | What a keyboard's dead keys type: the accent kept for the next letter, and Unicode's compositions (´ then e is é), for Android's keys | plain Go |
 | `platform/nintendo3ds/internal/etc1` | Pixels encoded in ETC1, Khronos' compressed texture format, a 4 × 4 block at a time, for the 3DS's textures | plain Go |
 | `platform/android/internal/keyreading`, `platform/android/internal/pointerreading`, `platform/android/internal/framepacing` | Android's key and pointer events read as input (a key by what the layout writes on it, Back, shortcuts, dead keys' accents, touches, pinches and the mouse), and when its loop paints and how long it waits; the `android` package reads the events in cgo and hands each over | plain Go |
 | `platform/android/internal/crashreport`, `platform/android/internal/emojipicture`, `platform/android/internal/orientation`, `platform/android/internal/videoframe` | What the `android` package gets from the system, read in plain Go: the last crash's report, an emoji picture from Java, the rotation sensor's reading as the screen's orientation, a film's decoded frame as RGBA | plain Go |
@@ -206,7 +206,7 @@ direction. In the author's words:
     in Go for Meta Quest since v0.5.0);
   - in December 2026, fitting uploads to small devices (`internal/fitting`), each renderer's
     own GPU handles (`internal/handles`), Unicode's grapheme cluster rules (`internal/grapheme`)
-    and the dead keys' composer, moved out of `android` (`internal/deadkeys`); the viewpoint's
+    and the dead keys' composer, moved out of `android` (now `platform/android/internal/deadkeys`); the viewpoint's
     maths moved out of `camera` (`viewpoint`).
 - **Hand-written parts, refactored by the AI at the author's request (2026-10-22):** the
   `Renderer` contract and `models` (split into `immediate`, `window` and the camera's `Lens`,

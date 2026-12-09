@@ -1,6 +1,6 @@
 package keyreading
 
-import "github.com/akrck02/go-renderer/internal/deadkeys"
+import "github.com/akrck02/go-renderer/platform/android/internal/deadkeys"
 
 // combiningAccent is Android's KeyCharacterMap.COMBINING_ACCENT: the bit getUnicodeChar sets on
 // what a dead key types, the combining accent it puts on the next letter. As a 32-bit integer
