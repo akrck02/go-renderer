@@ -28,6 +28,9 @@ const (
 	// A node may be written in three bytes ({},), so nodes alone could take a hundred times their
 	// file.
 	bytesPerNode = int64(unsafe.Sizeof(gltfNodeDefinition{}) + unsafe.Sizeof(scene.Node{}))
+	// bytesPerPrimitiveNode is a child node made for a primitive past its mesh's first, and its
+	// place among its parent's children.
+	bytesPerPrimitiveNode = int64(unsafe.Sizeof(scene.Node{}) + unsafe.Sizeof(&scene.Node{}))
 	// bytesPerDetailLevel is a simpler mesh a primitive is drawn with from afar.
 	bytesPerDetailLevel = int64(unsafe.Sizeof(scene.DetailLevel{}))
 )

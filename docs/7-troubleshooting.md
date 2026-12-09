@@ -152,7 +152,9 @@ its whole `detail` list), `the points of accessor 3` (`LoadModel` gives every pr
 its own), `the pixels of texture picture in buffer view 2` or `the pixels of sky image night.png`
 (a picture counts what `draw2d.DecodingBytes` says decoding it takes, from its header, before it
 is decoded: 4 bytes a pixel for an 8-bit colour PNG, more for grey, a palette, 16-bit colour or
-a JPEG) or `the nodes` (each
+a JPEG), `the nodes for the other primitives of node 4` (a node showing a mesh of several
+primitives gets a child node for each primitive but its first, so every node showing the mesh
+multiplies them) or `the nodes` (each
 node counts what the loader keeps for it, about 300 bytes, though `{},` writes one in three bytes). A real model never
 grows that much; a broken export or a hostile file (a kilobyte declaring millions of instances of
 zeros) does. Export the file again; if it is real and still refused, open an issue with it.

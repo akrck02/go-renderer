@@ -59,7 +59,11 @@ func (file *gltfFile) buildNode(nodeNumber, depth int, built []bool, meshes [][]
 		if err := checkNumber("mesh", *definition.Mesh, len(meshes)); err != nil {
 			return nil, err
 		}
-		attachPrimitives(node, meshes[*definition.Mesh], instances, isGround(definition.Extras))
+		primitives := meshes[*definition.Mesh]
+		if err := file.reservePrimitiveNodes(nodeNumber, len(primitives)); err != nil {
+			return nil, err
+		}
+		attachPrimitives(node, primitives, instances, isGround(definition.Extras))
 	}
 	return node, nil
 }
@@ -77,11 +81,22 @@ func nodeTransform(definition gltfNodeDefinition) graphics.Matrix {
 	)
 }
 
+// reservePrimitiveNodes counts the child nodes attachPrimitives makes for a node showing a mesh of
+// primitiveCount primitives: one for each primitive but the first. Every node showing the mesh
+// gets its own, so nodes times primitives is the file's to inflate, and is counted as nodes are.
+func (file *gltfFile) reservePrimitiveNodes(nodeNumber, primitiveCount int) error {
+	if primitiveCount <= 1 {
+		return nil
+	}
+	return file.content.memory.reserve(int64(primitiveCount-1), bytesPerPrimitiveNode, "the nodes for the other primitives of node "+strconv.Itoa(nodeNumber))
+}
+
 // attachPrimitives puts the first primitive on the node and the others on child nodes. A node
 // marked as ground is walkable itself (scene.Node.Ground), with the children it makes for its
 // other primitives: the mark is not written on the meshes, which other nodes may show too.
 func attachPrimitives(node *scene.Node, primitives []*scene.Mesh, instances *scene.Instances, ground bool) {
 	node.Ground = ground
+	node.Children = slices.Grow(node.Children, max(len(primitives)-1, 0))
 	for primitiveNumber, mesh := range primitives {
 		if primitiveNumber == 0 {
 			node.Mesh, node.Instances = mesh, instances

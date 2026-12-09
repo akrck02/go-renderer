@@ -94,7 +94,8 @@ refuses such a file with `loaders.extension-required`: `LoadScene` reads it.
 A file is also read with an eye on what it asks for, since a stranger may hand it in:
 
 * **Memory.** Each accessor is decoded once, however many nodes name it. What the loader makes for
-  a file (its accessors' values, its indices, its instances) may take 64 bytes for each byte of
+  a file (its accessors' values, its indices, its instances, its nodes, and the child node every
+  node showing a mesh gets for each primitive past the first) may take 64 bytes for each byte of
   the file and its buffers, and at least 256 MiB; past that the file is refused with
   `loaders.declares-too-much`. A kilobyte that declares millions of instances is such a file.
 * **Pictures** (textures and the sky's) declaring more than 16,384 × 16,384 pixels are refused,

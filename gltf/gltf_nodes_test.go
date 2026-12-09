@@ -430,15 +430,13 @@ func primitivesBomb(test *testing.T) string {
 }
 
 // Hunter q, round 275: buildNode gives a node showing a mesh of several primitives a child node
-// for each primitive but its first (attachPrimitives), and none of those children counts against
-// the file's allowance: only the document's own nodes do (bytesPerNode). Nodes times primitives
-// is the file's to inflate, as primitives times detail levels is, so a file of 250 KB, 6,000
-// nodes of one mesh of 6,000 primitives, asks for 36 million nodes and the loader dies with
-// "fatal error: out of memory", which no program recovers from, where the docs promise a file
-// that asks for more than its size allows is refused with loaders.declares-too-much. The child
-// that loads it may use 2 GB, so the test cannot take the machine's memory.
+// for each primitive but its first (attachPrimitives), so nodes times primitives is the file's to
+// inflate, as primitives times detail levels is: a file of 250 KB, 6,000 nodes of one mesh of
+// 6,000 primitives, asks for 36 million nodes. They must count against the file's allowance, so
+// the file is refused with loaders.declares-too-much, as the docs promise, before the loader
+// dies with "fatal error: out of memory", which no program recovers from. The child that loads
+// it may use 2 GB, so the test cannot take the machine's memory.
 func TestManyNodesOfAMeshOfManyPrimitivesAreRefused(test *testing.T) {
-	test.Skip("hunter q, round 275: the child nodes attachPrimitives makes are not counted against the file's allowance")
 	if builtWithRaceDetector() {
 		test.Skip("the race detector's shadow memory does not fit under the child's cap of address space (ulimit -v)")
 	}
