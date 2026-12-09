@@ -383,3 +383,21 @@ func TestATextCutToFitJoinsAnAccentToItsLetterAsPaintedTextDoes(test *testing.T)
 			len(apart), len(whole))
 	}
 }
+
+// A character no font has is written as a question mark; in a font that lacks the question mark
+// too (testdata/huge-notdef.ttf has only "a"), with no system fonts, it draws nothing and the atlas
+// gives it no room. Measuring must agree, or a label's box and a cut text's ellipsis are placed
+// for a width the line is not drawn at: characterAt promises a line is as wide as it is drawn.
+func TestACharacterThatDrawsNothingIsMeasuredAsTakingNoRoom(test *testing.T) {
+	test.Skip("hunter q, round 273: widthOf takes the .notdef's advance for a question mark the font lacks; the atlas draws it 0 wide")
+	const size = 16
+	loaded, err := loadFonts(Fonts{Regular: readFontFile(test, "testdata/huge-notdef.ttf"), Folders: []string{}})
+	if err != nil {
+		test.Fatal(err)
+	}
+	atlas, line := newAtlas(), loaded.lineFace(regularFace, size)
+	drawn := line.glyph(atlas, loaded, 'a').Advance + line.glyph(atlas, loaded, '?').Advance
+	if measured := loaded.lineWidth([]rune("ab"), regularFace, size); measured != drawn {
+		test.Errorf("«ab», whose b no font has, is measured %v pixels wide and drawn %v wide", measured, drawn)
+	}
+}
