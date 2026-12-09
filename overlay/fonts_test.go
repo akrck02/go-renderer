@@ -267,11 +267,11 @@ func TestTheIconsAProgramGivesReplaceTheBuiltInOnes(test *testing.T) {
 	}
 	icons := loaded.face(iconFace, 16)
 	kept, _ := lucide.Codepoint("anchor")
-	if !loaded.hasOwnGlyph(icons, kept) {
+	if _, own := ownAdvance(icons, kept); !own {
 		test.Error("the given icon font does not draw anchor, one of SmallIcons")
 	}
 	left, found := lucide.Codepoint("bike")
-	if found && loaded.hasOwnGlyph(icons, left) {
+	if _, own := ownAdvance(icons, left); found && own {
 		test.Error("the icons drew bike, which the given font lacks: the built-in font was used")
 	}
 }

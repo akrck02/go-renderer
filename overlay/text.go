@@ -49,10 +49,11 @@ func textSize(size, scale float32) (int, float32) {
 const glyphReachInSizes = 2
 
 // paintLine draws a line of text from pen on the baseline: its glyphs in colour, its emoji in their
-// own colours, faded as the text is. It stops where the line leaves the frame on the right: a line
-// far longer than the frame (a pasted file) would otherwise make a quad for every letter. Stretched
-// text only moves further right, so stopping before stretching is safe.
-func (painter *atlasPainter) paintLine(text []rune, face faceName, size int, pen float32, baseline int, colour [4]float32) {
+// own colours, faded as the text is, and gives back the pen after it. It stops where the line
+// leaves the frame on the right, giving back the pen there: a line far longer than the frame (a
+// pasted file) would otherwise make a quad for every letter. Stretched text only moves further
+// right, so stopping before stretching is safe.
+func (painter *atlasPainter) paintLine(text []rune, face faceName, size int, pen float32, baseline int, colour [4]float32) float32 {
 	emojiColour := [4]float32{1, 1, 1, colour[3]}
 	previous := noLetter
 	var letterPen, letterAdvance float32 // where the last letter or emoji was drawn, for the marks over it
@@ -60,7 +61,7 @@ func (painter *atlasPainter) paintLine(text []rune, face faceName, size int, pen
 	line := painter.fonts.lineFace(face, size)
 	for index := range text {
 		if pen > lastPen {
-			return
+			return pen
 		}
 		drawn := painter.fonts.characterAt(text, index, line, previous)
 		if !drawn.visible {
@@ -83,6 +84,7 @@ func (painter *atlasPainter) paintLine(text []rune, face faceName, size int, pen
 		letterPen, letterAdvance = pen, advance
 		pen += advance
 	}
+	return pen
 }
 
 // paintMark draws a combining mark over the letter drawn at letterPen, letterAdvance wide. A mark

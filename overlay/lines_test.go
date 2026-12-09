@@ -8,6 +8,7 @@ import (
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/scene"
+	"golang.org/x/image/font"
 	"golang.org/x/image/math/fixed"
 )
 
@@ -211,6 +212,39 @@ func TestAWordLongerThanItsBoxEndsInAnEllipsisThatFits(test *testing.T) {
 	}
 }
 
+// In a font without an ellipsis, with no system fonts, the ellipsis is drawn as a question mark:
+// a text cut to fit must make room for that, or it spills out of its box.
+func TestATextCutToFitInAFontWithoutAnEllipsisStillFits(test *testing.T) {
+	loaded, err := loadFonts(withBuiltInFonts(test, Fonts{Folders: []string{}}))
+	if err != nil {
+		test.Fatal(err)
+	}
+	const size, box = 13, 60
+	loaded.faces[faceKey{regularFace, size}] = withoutCharacter{loaded.face(regularFace, size), ellipsis}
+	fitted, width := loaded.fitText(nil, strings.Repeat("w", 40), regularFace, size, box)
+	if width > box {
+		test.Fatalf("%q is %v pixels wide, more than its box of %d", string(fitted), width, box)
+	}
+}
+
+// withoutCharacter is a face that lacks one character, as a font with a gap does.
+type withoutCharacter struct {
+	font.Face
+	missing rune
+}
+
+// GlyphAdvance is the face's, but not found for the missing character.
+func (face withoutCharacter) GlyphAdvance(character rune) (fixed.Int26_6, bool) {
+	advance, found := face.Face.GlyphAdvance(character)
+	return advance, found && character != face.missing
+}
+
+// GlyphBounds is the face's, but not found for the missing character.
+func (face withoutCharacter) GlyphBounds(character rune) (fixed.Rectangle26_6, fixed.Int26_6, bool) {
+	bounds, advance, found := face.Face.GlyphBounds(character)
+	return bounds, advance, found && character != face.missing
+}
+
 // A family emoji (people joined by zero-width joiners) is kept whole or left out, never cut at
 // a joiner.
 func TestFittingATextKeepsAJoinedEmojiWhole(test *testing.T) {
@@ -389,7 +423,6 @@ func TestATextCutToFitJoinsAnAccentToItsLetterAsPaintedTextDoes(test *testing.T)
 // gives it no room. Measuring must agree, or a label's box and a cut text's ellipsis are placed
 // for a width the line is not drawn at: characterAt promises a line is as wide as it is drawn.
 func TestACharacterThatDrawsNothingIsMeasuredAsTakingNoRoom(test *testing.T) {
-	test.Skip("hunter q, round 273: widthOf takes the .notdef's advance for a question mark the font lacks; the atlas draws it 0 wide")
 	const size = 16
 	loaded, err := loadFonts(Fonts{Regular: readFontFile(test, "testdata/huge-notdef.ttf"), Folders: []string{}})
 	if err != nil {
@@ -400,4 +433,48 @@ func TestACharacterThatDrawsNothingIsMeasuredAsTakingNoRoom(test *testing.T) {
 	if measured := loaded.lineWidth([]rune("ab"), regularFace, size); measured != drawn {
 		test.Errorf("«ab», whose b no font has, is measured %v pixels wide and drawn %v wide", measured, drawn)
 	}
+}
+
+// longestFuzzedLine is the most characters a fuzzed line keeps, so it ends inside the frame,
+// where paintLine draws every glyph.
+const longestFuzzedLine = 24
+
+// widthTolerance is how far apart, in pixels, a painted and a measured width may be: the same
+// advances, added in another order.
+const widthTolerance = 1e-3
+
+// FuzzALineIsPaintedAsWideAsItIsMeasured paints any short line, in every weight, in fonts with gaps
+// and no system fonts to fill them: Go's, which draw a missing character as a question mark, and
+// testdata/huge-notdef.ttf as the regular one, which has neither and draws it as nothing. Wherever
+// a character is drawn from, painting must move the pen as far as measuring says the line is wide.
+func FuzzALineIsPaintedAsWideAsItIsMeasured(f *testing.F) {
+	for _, seed := range []string{"ab", "a?b", "b\u0301a", "a中a", "…b", "a\U000F0000\u0301", "\tb\x01"} {
+		f.Add(seed)
+	}
+	gaps, err := NewPainter(withBuiltInFonts(f, Fonts{Regular: readFontFile(f, "testdata/huge-notdef.ttf"), Folders: []string{}}))
+	if err != nil {
+		f.Fatal(err)
+	}
+	goFonts, err := NewPainter(withBuiltInFonts(f, Fonts{Folders: []string{}}))
+	if err != nil {
+		f.Fatal(err)
+	}
+	const size = 16
+	f.Fuzz(func(test *testing.T, text string) {
+		line := appendRunes(nil, text)
+		if len(line) > longestFuzzedLine {
+			return
+		}
+		for _, painter := range []*Painter{gaps, goFonts} {
+			painter.frame, painter.quads = rectangle{right: 1000, bottom: 1000}, painter.quads[:0]
+			for _, weight := range []draw2d.Weight{draw2d.Regular, draw2d.Medium, draw2d.Bold, draw2d.Mono} {
+				face := faceForWeight(weight)
+				measured := painter.fonts.lineWidth(line, face, size)
+				painted := painter.paintLine(line, face, size, 0, 20, [4]float32{1, 1, 1, 1})
+				if math.Abs(float64(painted-measured)) > widthTolerance {
+					test.Errorf("%q in weight %v: painting moved the pen %v pixels, measuring says %v", text, weight, painted, measured)
+				}
+			}
+		}
+	})
 }

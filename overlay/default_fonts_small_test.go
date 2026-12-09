@@ -69,7 +69,7 @@ func TestASmallBuildDrawsWhatTheCutFontsLackWithTheSystemsFonts(test *testing.T)
 	}
 	question := measurer.MeasureText("?", 16, draw2d.Regular, 1).Width
 	for _, character := range beyondLatin1 {
-		if loaded.hasOwnGlyph(loaded.face(textFace, 16), character) {
+		if _, own := ownAdvance(loaded.face(textFace, 16), character); own {
 			test.Errorf("the cut text font has %q", character)
 		}
 		if loaded.faceFor(textFace, 16, character) == nil {

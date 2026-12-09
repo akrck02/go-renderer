@@ -168,24 +168,26 @@ func (drawn lineCharacter) letterAfter(previous rune) rune {
 	return drawn.letter()
 }
 
-// advance is how far a character moves the pen, in pixels, in the face that draws it.
+// advance is how far a character moves the pen, in pixels, in the face that draws it: nothing
+// when no face has it, as ownAdvance says.
 func (loaded *fonts) advance(name faceName, size int, character rune) float32 {
-	face := loaded.faceFor(name, size, character)
-	if face == nil {
-		return 0
-	}
-	advance, _ := face.GlyphAdvance(character) // a character no face has was made a question mark
-	return toPixels(advance)
+	advance, _ := ownAdvance(loaded.faceFor(name, size, character), character)
+	return advance
 }
 
 // ownAdvance is how far a face's own glyph for character moves the pen, in pixels, and whether
-// the face has one (false for a nil face).
+// the face has one (false for a nil face). A glyph the face lacks moves it nothing, as the atlas
+// draws it (rasteriseGlyph): the font gives its .notdef's advance, but the .notdef is not drawn.
+// Every width measured asks its advance here, so measuring and drawing agree.
 func ownAdvance(face font.Face, character rune) (float32, bool) {
 	if face == nil {
 		return 0, false
 	}
 	advance, own := face.GlyphAdvance(character)
-	return toPixels(advance), own
+	if !own {
+		return 0, false
+	}
+	return toPixels(advance), true
 }
 
 // roundPixel is a length rounded to the nearest whole pixel.
@@ -269,21 +271,20 @@ func fits(width float32, maximumWidth int) bool {
 	return int(math.Ceil(float64(width))) <= maximumWidth
 }
 
-// ellipsisWidth is how much an ellipsis after the letter previous widens a line.
+// ellipsisText is the ellipsis alone, as a line to measure.
+var ellipsisText = []rune{ellipsis}
+
+// ellipsisWidth is how much an ellipsis after the letter previous widens a line: as much as it
+// is drawn, a question mark or nothing in a font without one.
 func (loaded *fonts) ellipsisWidth(name faceName, size int, previous rune) float32 {
-	return loaded.kerning(name, size, previous, ellipsis) + loaded.advance(name, size, ellipsis)
+	line := loaded.lineFace(name, size)
+	return loaded.widthOf(loaded.characterAt(ellipsisText, 0, line, previous), name, size)
 }
 
-// kerning is how much closer, or further, character sits to the letter before it in a face, as
-// the font asks and browsers do («AV», «To»). Letters from different fonts are not kerned:
-// previous is a letter the face draws itself, or noLetter, as lineCharacter.letter gives.
-func (loaded *fonts) kerning(name faceName, size int, previous, character rune) float32 {
-	face := loaded.face(name, size)
-	return loaded.kerningIn(face, name, previous, character, face != nil && loaded.hasOwnGlyph(face, character))
-}
-
-// kerningIn is kerning with the face already looked up and whether it draws character itself
-// (own) already known, as a line drawing each character has them.
+// kerningIn is how much closer, or further, character sits to the letter before it in a face, as
+// the font asks and browsers do («AV», «To»). Letters from different fonts are not kerned: previous
+// is a letter the face draws itself, or noLetter, as lineCharacter.letter gives, and own tells
+// whether the face draws character itself.
 func (loaded *fonts) kerningIn(face font.Face, name faceName, previous, character rune, own bool) float32 {
 	if previous == noLetter || name == iconFace || !own || !loaded.kerningFaces.has(name) {
 		return 0

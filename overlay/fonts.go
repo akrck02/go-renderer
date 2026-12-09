@@ -323,12 +323,6 @@ func (loaded *fonts) drawsIcon(character rune) bool {
 	return drawn
 }
 
-// hasOwnGlyph tells whether a face itself draws character, rather than a fallback font.
-func (loaded *fonts) hasOwnGlyph(face font.Face, character rune) bool {
-	_, found := face.GlyphAdvance(character)
-	return found
-}
-
 // largestGlyphInEms bounds a glyph's width and height, in ems of the size it is drawn at. A font
 // says how large its glyphs are, and a broken or hostile one may say thousands of ems: a 636-byte
 // font declares a glyph 30,000 pixels a side at 16 pixels, gigabytes to rasterise. Real glyphs
