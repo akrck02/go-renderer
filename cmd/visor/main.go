@@ -13,13 +13,8 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/signal"
-	"runtime/pprof"
-	"slices"
 	"strconv"
 	"strings"
-	"sync"
-	"syscall"
 	"time"
 
 	"github.com/akrck02/go-renderer/failure"
@@ -103,64 +98,6 @@ func show(flags *flag.FlagSet, options viewer.Options, sampleName string) int {
 	return 0
 }
 
-// printUsage says how the visor is run, and lists its flags, on the standard error.
-func printUsage(flags *flag.FlagSet) {
-	fmt.Fprintln(os.Stderr, "usage: visor [flags] scene.glb (or -sample island)")
-	flags.SetOutput(os.Stderr)
-	flags.PrintDefaults()
-	flags.SetOutput(io.Discard)
-}
-
-// helpFlags are the words with which Go's flag package lists the flags.
-var helpFlags = []string{"-h", "-help", "--h", "--help"}
-
-// asksForHelpAfterTheScene reports whether a help flag came after the scene, among the arguments
-// Parse left: a person who typed the scene and then asked how to go on wants the flags listed,
-// not refused as an extra argument. The first left over is the scene, which after "--" may be a
-// file named -h.
-func asksForHelpAfterTheScene(leftOver []string) bool {
-	if len(leftOver) < 2 {
-		return false
-	}
-	for _, argument := range leftOver[1:] {
-		if slices.Contains(helpFlags, argument) {
-			return true
-		}
-	}
-	return false
-}
-
-// fileNamedLikeAFlag finds the argument Parse refused as a flag it does not define, when it
-// names a file that is there, such as -scene.glb: Go reads it as a flag, and only "--" before it
-// opens it. It walks the arguments as Parse does, so a flag's value (-capture -shot.png) is never
-// taken for the refused one.
-func fileNamedLikeAFlag(flags *flag.FlagSet, arguments []string) (string, bool) {
-	for index := 0; index < len(arguments); index++ {
-		argument := arguments[index]
-		if argument == "--" || argument == "-" || !strings.HasPrefix(argument, "-") {
-			return "", false // the flags end here
-		}
-		name, _, hasValue := strings.Cut(strings.TrimLeft(argument, "-"), "=")
-		defined := flags.Lookup(name)
-		if defined == nil {
-			if _, err := os.Stat(argument); err != nil {
-				return "", false // no such file: the flag was only mistyped
-			}
-			return argument, true
-		}
-		if !hasValue && !isBoolFlag(defined) {
-			index++ // the next argument is this flag's value
-		}
-	}
-	return "", false
-}
-
-// isBoolFlag reports whether a flag takes no value after it, as Go's flag package tells.
-func isBoolFlag(defined *flag.Flag) bool {
-	boolean, tells := defined.Value.(interface{ IsBoolFlag() bool })
-	return tells && boolean.IsBoolFlag()
-}
-
 // openScene builds the named sample, or loads the file given as the one argument. Anything more
 // is refused (ExtraArguments), naming what was left over.
 func openScene(sampleName string, arguments []string) (*scene.Scene, string, error) {
@@ -184,43 +121,4 @@ func openScene(sampleName string, arguments []string) (*scene.Scene, string, err
 		return nil, "", failure.Wrap(SceneNotLoaded, path, err)
 	}
 	return world, path, nil
-}
-
-// startProfile records where the processor spends its time until the returned function is called,
-// or until Ctrl-C (SIGINT) or SIGTERM ends the visor with the interrupted or terminated code: a
-// session started from a terminal, or by a script with a timeout, is usually ended that way, and
-// what was measured until then is what the profile is for.
-func startProfile(path string) (func(), error) {
-	file, err := os.Create(path)
-	if err != nil {
-		return nil, failure.Wrap(ProfileNotStarted, path, err)
-	}
-	if err := pprof.StartCPUProfile(file); err != nil {
-		file.Close() // the profile's own failure is the one worth reporting
-		return nil, failure.Wrap(ProfileNotStarted, path, err)
-	}
-	interrupts := make(chan os.Signal, 1)
-	signal.Notify(interrupts, os.Interrupt, syscall.SIGTERM)
-	stop := sync.OnceFunc(func() {
-		signal.Stop(interrupts) // no signal is sent to it after this, so it can be closed
-		close(interrupts)
-		pprof.StopCPUProfile()
-		file.Close() // the profile has its bytes; a close failure cannot be reported on any exit
-	})
-	go func() {
-		if received, interruptedNow := <-interrupts; interruptedNow {
-			stop()
-			os.Exit(exitCodeOf(received))
-		}
-	}()
-	return stop, nil
-}
-
-// exitCodeOf is the exit code of a session a signal ended: terminated for SIGTERM, interrupted
-// for Ctrl-C.
-func exitCodeOf(received os.Signal) int {
-	if received == syscall.SIGTERM {
-		return terminated
-	}
-	return interrupted
 }

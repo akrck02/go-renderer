@@ -1,0 +1,139 @@
+package draw2d
+
+import (
+	"bytes"
+	"fmt"
+	"image"
+	"image/color"
+	_ "image/gif" // the formats DecodePicture reads
+	_ "image/jpeg"
+	_ "image/png"
+	"io"
+
+	"github.com/akrck02/go-renderer/failure"
+)
+
+// largestDecodedPixels is how many pixels a picture DecodePicture reads may declare: 16,384 on a
+// side, the largest texture most devices the renderer draws on take (a larger one is shrunk to
+// fit anyway), and 1 GiB as 8-bit RGBA. The header is read first: a file of a few bytes may
+// declare billions of pixels, and decoding allocates them all before finding the data short.
+const largestDecodedPixels = 16384 * 16384
+
+// DecodeImage reads a PNG, JPEG or GIF picture (a file the program embeds, a download) into an
+// Image. A picture declaring more than 16,384 × 16,384 pixels is refused (PictureTooLarge).
+func DecodeImage(reader io.Reader) (*Image, error) {
+	picture, err := DecodePicture(reader)
+	if err != nil {
+		return nil, err
+	}
+	// the decoded picture is nobody else's: an opaque PNG, decoded as premultiplied RGBA, is made
+	// straight where it lies instead of into a second copy of its pixels
+	if premultiplied, isPremultiplied := picture.(*image.RGBA); isPremultiplied && isWholeFromOrigin(premultiplied) {
+		unpremultiplyInPlace(premultiplied.Pix)
+		return NewImage(&image.NRGBA{Pix: premultiplied.Pix, Stride: premultiplied.Stride, Rect: premultiplied.Rect}), nil
+	}
+	return NewImage(picture), nil
+}
+
+// isWholeFromOrigin tells whether a picture's pixels start at the origin, each row right after the
+// one before: not a part of a larger picture.
+func isWholeFromOrigin(picture *image.RGBA) bool {
+	return picture.Rect.Min == (image.Point{}) && picture.Stride == 4*picture.Rect.Dx()
+}
+
+// DecodePicture reads a PNG, JPEG or GIF picture as it is stored, for a program that reads its
+// pixels itself (a sky's panorama). It reads the header first, and refuses a picture declaring
+// more than 16,384 × 16,384 pixels (PictureTooLarge) before allocating them.
+func DecodePicture(reader io.Reader) (image.Image, error) {
+	content, err := io.ReadAll(reader)
+	if err != nil {
+		return nil, failure.Wrap(ImageNotDecoded, "its content", err)
+	}
+	if _, _, err := PictureSize(content); err != nil {
+		return nil, err
+	}
+	picture, _, err := image.Decode(bytes.NewReader(content))
+	if err != nil {
+		return nil, failure.Wrap(ImageNotDecoded, "", err)
+	}
+	return picture, nil
+}
+
+// PictureSize reads the width and height, in pixels, a PNG, JPEG or GIF picture's header declares,
+// without decoding its pixels, so a program can count what decoding will take first. A picture
+// declaring more than 16,384 × 16,384 pixels is refused (PictureTooLarge), as DecodePicture
+// refuses it.
+func PictureSize(content []byte) (width, height int, err error) {
+	header, _, err := image.DecodeConfig(bytes.NewReader(content))
+	if err != nil {
+		return 0, 0, failure.Wrap(ImageNotDecoded, "its header", err)
+	}
+	// counted in 64 bits: two sides of 65,535 overflow a 32-bit int
+	if int64(header.Width)*int64(header.Height) > largestDecodedPixels {
+		return 0, 0, failure.Wrap(PictureTooLarge, fmt.Sprintf("%d × %d pixels", header.Width, header.Height), nil)
+	}
+	return header.Width, header.Height, nil
+}
+
+// straightBytesPerPixel is a pixel of the straight RGBA copy NewImage keeps: a byte a channel.
+const straightBytesPerPixel = 4
+
+// DecodingBytes is the most bytes decoding a PNG, JPEG or GIF picture into an Image takes, from
+// what its header declares: its pixels as decoded (8 bytes each for 16-bit colour, 3 for a JPEG's
+// YCbCr, 1 for a palette) and, unless they are 8-bit RGBA (straight already, or premultiplied and
+// made straight where they lie), the straight RGBA copy kept, and for a progressive JPEG the
+// coefficients kept until its last scan (4 bytes a pixel of each component), and for an
+// interlaced PNG its passes, which together hold its pixels once more. A program counting
+// what a picture will take counts this, not 4 bytes a pixel: a 16-bit PNG takes three times that
+// while it is turned. It refuses what PictureSize refuses.
+func DecodingBytes(content []byte) (int64, error) {
+	width, height, err := PictureSize(content)
+	if err != nil {
+		return 0, err
+	}
+	header, _, err := image.DecodeConfig(bytes.NewReader(content))
+	if err != nil {
+		return 0, failure.Wrap(ImageNotDecoded, "its header", err)
+	}
+	decoded := decodedBytesPerPixel(header.ColorModel)
+	perPixel := decoded
+	if isInterlacedPNG(content) {
+		perPixel += decoded // its passes, each decoded into a picture of its own, then laid together
+	}
+	if header.ColorModel != color.NRGBAModel && header.ColorModel != color.RGBAModel {
+		perPixel += straightBytesPerPixel
+	}
+	return int64(width)*int64(height)*int64(perPixel) + progressiveCoefficientBytes(content), nil
+}
+
+// pngSignature starts every PNG file, and its header chunk (IHDR) follows it.
+const pngSignature = "\x89PNG\r\n\x1a\n"
+
+// pngInterlaceOffset is where a PNG's header chunk says how its rows are laid out: after the
+// signature, the chunk's length and kind, and its width, height, depth, colour type, compression
+// and filter. 1 is Adam7, seven passes over the picture.
+const pngInterlaceOffset = len(pngSignature) + 8 + 12
+
+// isInterlacedPNG says whether content is a PNG whose header says it is interlaced (Adam7).
+func isInterlacedPNG(content []byte) bool {
+	return len(content) > pngInterlaceOffset && string(content[:len(pngSignature)]) == pngSignature &&
+		string(content[len(pngSignature)+4:len(pngSignature)+8]) == "IHDR" && content[pngInterlaceOffset] == 1
+}
+
+// decodedBytesPerPixel is how many bytes image.Decode keeps a pixel of a colour model in.
+func decodedBytesPerPixel(model color.Model) int {
+	switch model {
+	case color.RGBA64Model, color.NRGBA64Model:
+		return 8
+	case color.Gray16Model:
+		return 2
+	case color.GrayModel, color.AlphaModel:
+		return 1
+	case color.YCbCrModel:
+		return 3 // at most: 4:4:4, where each pixel keeps its own two colour bytes
+	}
+	if _, paletted := model.(color.Palette); paletted {
+		return 1
+	}
+	return 4 // RGBA, NRGBA, CMYK
+}

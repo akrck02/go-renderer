@@ -1,4 +1,4 @@
-package failure
+package rules
 
 import (
 	"go/ast"
@@ -12,11 +12,8 @@ import (
 	"testing"
 )
 
-// repositoryRoot is where the library's packages live, seen from this package's folder.
-const repositoryRoot = ".."
-
 // troubleshootingPage is the page that promises every error starts with a code found on it.
-const troubleshootingPage = "../docs/7-troubleshooting.md"
+const troubleshootingPage = "docs/7-troubleshooting.md"
 
 // definedCode is one failure.Define in the library's own code.
 type definedCode struct {
@@ -30,7 +27,7 @@ func definedCodes(test *testing.T) []definedCode {
 	test.Helper()
 	var codes []definedCode
 	files := token.NewFileSet()
-	err := filepath.WalkDir(repositoryRoot, func(path string, entry fs.DirEntry, err error) error {
+	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}

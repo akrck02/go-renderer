@@ -75,3 +75,43 @@ func startsWithSkip(body *ast.BlockStmt) bool {
 	selector, isSelector := call.Fun.(*ast.SelectorExpr)
 	return isSelector && selector.Sel.Name == "Skip"
 }
+
+// Hunter q, round 271: the converse. Round c126 added the row for test_files_test.go saying the
+// guard is "skipped until the window, backend, platform, overlay, gltf, viewer and svg tests are
+// renamed"; once a121 and b149 were merged its Skip went, and the row still tells a reader that
+// nothing checks the rule. A row that says its guard is skipped names a file with a skipped test.
+func TestEveryGuardTheContributingChapterCallsSkippedIsSkipped(test *testing.T) {
+	page, err := os.ReadFile(contributingPage)
+	if err != nil {
+		test.Fatal(err)
+	}
+	for line := range strings.Lines(string(page)) {
+		row := guardRow.FindStringSubmatch(strings.TrimSpace(line))
+		if row == nil || !strings.Contains(row[2], "skipped") {
+			continue
+		}
+		skipped := false
+		for _, file := range guardFile.FindAllStringSubmatch(row[2], -1) {
+			skipped = skipped || hasASkippedTest(test, file[1])
+		}
+		if !skipped {
+			test.Errorf("the table says the guard of %q is skipped, but no test of %s is", row[1], row[2])
+		}
+	}
+}
+
+// hasASkippedTest tells whether a test file has a Test function whose first statement is a call to
+// Skip.
+func hasASkippedTest(test *testing.T, path string) bool {
+	parsed, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.SkipObjectResolution)
+	if err != nil {
+		test.Fatal(err)
+	}
+	for _, declaration := range parsed.Decls {
+		function, isFunction := declaration.(*ast.FuncDecl)
+		if isFunction && strings.HasPrefix(function.Name.Name, "Test") && startsWithSkip(function.Body) {
+			return true
+		}
+	}
+	return false
+}

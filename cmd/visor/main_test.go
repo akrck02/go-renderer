@@ -2,11 +2,21 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"image"
+	"image/draw"
+	"image/png"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 // printedBy runs the visor in this process and gives what it printed on stderr.
@@ -73,71 +83,6 @@ func TestACommandLineWithNothingToOpenEndsWithTheUsageCode(test *testing.T) {
 	}
 }
 
-// Asking for help is not a mistake: the flags are listed and the visor ends with 0, as every Go
-// command does (the flag package's own ExitOnError, which the visor used before, exits 0 for -h).
-func TestAskingForHelpEndsWithoutAFailure(test *testing.T) {
-	for _, arguments := range [][]string{{"-h"}, {"-help"}} {
-		if code := run(arguments); code != 0 {
-			test.Errorf("visor %v gave exit code %d; want 0", arguments, code)
-		}
-	}
-}
-
-// A refused flag that names a file that is there (-scene.glb) adds that "--" before it opens it.
-// In "visor -capture -shot.png -nope scene.glb", with a -shot.png from an earlier capture beside
-// it, the refusal is for -nope: a flag's value is not a scene, only the argument refused may be
-// one, so the hint does not name the capture's own file.
-func TestTheDashHintNamesNoFlagsValue(test *testing.T) {
-	test.Chdir(test.TempDir())
-	if err := os.WriteFile("-shot.png", nil, 0o600); err != nil {
-		test.Fatal(err)
-	}
-	if printed := printedBy(test, "-capture", "-shot.png", "-nope", "scene.glb"); strings.Contains(printed, "visor -- -shot.png") {
-		test.Errorf("visor -capture -shot.png -nope scene.glb printed:\n%.300s", printed)
-	}
-}
-
-// The guide says -h lists the visor's options and exits with 0. The visor refuses what comes
-// after the scene (visor.extra-arguments), but "visor scene.glb -h", the command line of a person
-// who typed the scene and then asked how to go on, still lists them: the help is there also for
-// those who do not know yet that flags go first.
-func TestAskingForHelpAfterTheSceneStillListsTheOptions(test *testing.T) {
-	scene := filepath.Join(test.TempDir(), "scene.glb")
-	for _, help := range []string{"-h", "--help"} {
-		printed := printedBy(test, scene, help)
-		if code := quietExitCode(test, scene, help); code != 0 || !strings.Contains(printed, "-sample") {
-			test.Errorf("visor scene.glb %s gave exit code %d and printed:\n%.300s", help, code, printed)
-		}
-	}
-}
-
-// quietExitCode runs the visor with arguments, printing nothing, and gives its exit code.
-func quietExitCode(test *testing.T, arguments ...string) int {
-	test.Helper()
-	discard, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
-	if err != nil {
-		test.Fatal(err)
-	}
-	defer discard.Close() // the null device keeps nothing a failed close could lose
-	saved := os.Stderr
-	os.Stderr = discard
-	defer func() { os.Stderr = saved }()
-	return run(arguments)
-}
-
-// A scene file whose name starts with a dash is read as a flag: "visor -scene.glb" says only
-// that no such flag is defined. Go's flag package opens it after "--" (or as ./-scene.glb): when
-// a file of that name is there, the words show how to open it.
-func TestASceneNamedLikeAFlagIsToldHowToOpenIt(test *testing.T) {
-	test.Chdir(test.TempDir())
-	if err := os.WriteFile("-scene.glb", nil, 0o600); err != nil {
-		test.Fatal(err)
-	}
-	if printed := printedBy(test, "-scene.glb"); !strings.Contains(printed, "-- -scene.glb") {
-		test.Errorf("visor -scene.glb, with the file there, printed:\n%.300s", printed)
-	}
-}
-
 // Go's flag package stops at the first argument that is not a flag, so in "visor scene.glb -walk"
 // the -walk is a second scene file. The visor then takes the command line for one that names no
 // scene (NoScene) and prints only its usage, which the guide keeps for a missing scene alone: a
@@ -152,4 +97,255 @@ func TestArgumentsAfterTheSceneAreRefusedWithACodeThatNamesThem(test *testing.T)
 			test.Errorf("visor %v printed, without a code naming %s:\n%.300s", arguments, leftOver, printed)
 		}
 	}
+}
+
+// screenTests names the variable that lets tests open windows, as in window/desktop.
+const screenTests = "GO_RENDERER_SCREEN_TESTS"
+
+// longestRun is how long a run that should end by itself may take.
+const longestRun = 10 * time.Second
+
+// builtVisor builds the visor into the test's folder, or skips without a screen.
+func builtVisor(test *testing.T) string {
+	test.Helper()
+	if os.Getenv(screenTests) == "" {
+		test.Skip("opens a window: run with " + screenTests + "=1 (under xvfb-run)")
+	}
+	binary := filepath.Join(test.TempDir(), "visor")
+	if output, err := exec.Command("go", "build", "-o", binary, ".").CombinedOutput(); err != nil {
+		test.Fatalf("building the visor: %v\n%s", err, output)
+	}
+	return binary
+}
+
+// runVisor runs the visor with arguments, and gives its exit code (-1 when it had to be stopped)
+// and everything it printed.
+func runVisor(test *testing.T, binary string, arguments ...string) (int, string) {
+	test.Helper()
+	context, cancel := context.WithTimeout(context.Background(), longestRun)
+	defer cancel()
+	command := exec.CommandContext(context, binary, arguments...)
+	var printed bytes.Buffer
+	command.Stdout, command.Stderr = &printed, &printed
+	err := command.Run()
+	if context.Err() != nil {
+		return -1, printed.String()
+	}
+	if exit, found := errors.AsType[*exec.ExitError](err); found {
+		return exit.ExitCode(), printed.String()
+	}
+	if err != nil {
+		test.Fatal(err)
+	}
+	return 0, printed.String()
+}
+
+// A window size of 0 or less is a mistake on the command line: the usage code, said in words, not
+// a panic from GLFW (0) or a C assertion that aborts (negative).
+func TestAWindowSizeOfZeroOrLessEndsWithTheUsageCode(test *testing.T) {
+	binary := builtVisor(test)
+	capture := filepath.Join(test.TempDir(), "frame.png")
+	for _, size := range [][]string{{"-width", "0", "-height", "0"}, {"-width", "-5"}} {
+		code, printed := runVisor(test, binary, append(size, "-sample", "island", "-capture", capture)...)
+		if code != usageFailed || strings.Contains(printed, "panic:") || strings.Contains(printed, "Assertion") {
+			test.Errorf("visor %v ended with %d and printed:\n%s", size, code, printed)
+		}
+	}
+}
+
+// A benchmark of no frames, or fewer, is a mistake: the usage code, not a session that opens and
+// waits for someone to close it.
+func TestABenchmarkOfNoFramesEndsWithTheUsageCode(test *testing.T) {
+	binary := builtVisor(test)
+	for _, frames := range []string{"0", "-3"} {
+		if code, printed := runVisor(test, binary, "-sample", "island", "-benchmark", frames); code != usageFailed {
+			test.Errorf("visor -benchmark %s ended with %d and printed:\n%s", frames, code, printed)
+		}
+	}
+}
+
+// A capture with a zoom that is not a number ends at once, refused with the usage code and
+// viewer.not-finite, as every number flag that is not finite is.
+func TestACaptureWithAZoomThatIsNotANumberEnds(test *testing.T) {
+	binary := builtVisor(test)
+	capture := filepath.Join(test.TempDir(), "frame.png")
+	code, printed := runVisor(test, binary, "-sample", "island", "-zoom", "NaN", "-capture", capture)
+	if code != usageFailed || !strings.Contains(printed, "viewer.not-finite") {
+		test.Errorf("visor -zoom NaN -capture ended with %d (-1: stopped after %v) and printed:\n%s", code, longestRun, printed)
+	}
+}
+
+// A capture into a path that is a folder fails as a session, with the frame-not-saved code.
+func TestACaptureIntoAFolderFailsWithItsCode(test *testing.T) {
+	binary := builtVisor(test)
+	folder := test.TempDir()
+	code, printed := runVisor(test, binary, "-sample", "island", "-capture", folder)
+	if code != failed || !strings.Contains(printed, "opengl.frame-not-saved") {
+		test.Errorf("a capture into a folder ended with %d and printed:\n%s", code, printed)
+	}
+}
+
+// A window wider or taller than X11 allows (its sides are 16-bit, 32,767 at most) is refused with
+// a code, as a size of 0 is. When -width and -height took anything up to math.MaxInt32, Xlib's own
+// error handler ended the process with "X Error of failed request: BadValue" and exit 1: no code,
+// and nothing the visor would do on its way out (a CPU profile) was done.
+func TestAWindowTooBigForTheWindowSystemIsRefusedWithACode(test *testing.T) {
+	binary := builtVisor(test)
+	capture := filepath.Join(test.TempDir(), "frame.png")
+	code, printed := runVisor(test, binary, "-width", "50000", "-height", "50000", "-sample", "island", "-capture", capture)
+	if code == 0 || strings.Contains(printed, "X Error") || !errorCode.MatchString(printed) {
+		test.Errorf("visor -width 50000 -height 50000 ended with %d and printed:\n%.400s", code, printed)
+	}
+}
+
+// writeDocument writes a .glb holding only a JSON document, at path.
+func writeDocument(test *testing.T, path string, document map[string]any) {
+	test.Helper()
+	text, err := json.Marshal(document)
+	if err != nil {
+		test.Fatal(err)
+	}
+	for len(text)%4 != 0 {
+		text = append(text, ' ')
+	}
+	container := binary.LittleEndian.AppendUint32(nil, 0x46546C67) // "glTF"
+	container = binary.LittleEndian.AppendUint32(container, 2)
+	container = binary.LittleEndian.AppendUint32(container, uint32(20+len(text)))
+	container = binary.LittleEndian.AppendUint32(container, uint32(len(text)))
+	container = binary.LittleEndian.AppendUint32(container, 0x4E4F534A) // "JSON"
+	if err := os.WriteFile(path, append(container, text...), 0o644); err != nil {
+		test.Fatal(err)
+	}
+}
+
+// Scenes with nothing to draw (only a camera, only a light, no scene at all) still open and are
+// captured, and a path with spaces and letters outside ASCII is read as it is.
+func TestScenesWithNothingToDrawAreCaptured(test *testing.T) {
+	binary := builtVisor(test)
+	folder := filepath.Join(test.TempDir(), "ñandú ☀")
+	if err := os.Mkdir(folder, 0o755); err != nil {
+		test.Fatal(err)
+	}
+	documents := map[string]map[string]any{
+		"only a camera.glb": {"asset": map[string]any{"version": "2.0"}, "scene": 0, "scenes": []any{map[string]any{"nodes": []int{0}}},
+			"cameras": []any{map[string]any{"type": "perspective", "perspective": map[string]any{"yfov": 1, "znear": 0.1}}},
+			"nodes":   []any{map[string]any{"camera": 0, "translation": []float32{0, 2, 5}}}},
+		"only a light.glb": {"asset": map[string]any{"version": "2.0"}, "extensionsUsed": []string{"KHR_lights_punctual"},
+			"extensions": map[string]any{"KHR_lights_punctual": map[string]any{"lights": []any{map[string]any{"type": "point"}}}},
+			"scene":      0, "scenes": []any{map[string]any{"nodes": []int{0}}},
+			"nodes": []any{map[string]any{"extensions": map[string]any{"KHR_lights_punctual": map[string]any{"light": 0}}}}},
+		"nothing.glb": {"asset": map[string]any{"version": "2.0"}},
+	}
+	for name, document := range documents {
+		path := filepath.Join(folder, name)
+		writeDocument(test, path, document)
+		capture := filepath.Join(folder, name+".png")
+		if code, printed := runVisor(test, binary, "-capture", capture, path); code != 0 {
+			test.Errorf("visor -capture %q ended with %d and printed:\n%s", name, code, printed)
+		}
+		if _, err := os.Stat(capture); err != nil {
+			test.Errorf("no capture of %q: %v", name, err)
+		}
+	}
+}
+
+// A folder named as the scene is not a file: the usage code, with the loader's.
+func TestAFolderAsTheSceneEndsWithTheUsageCodeAndNotAFile(test *testing.T) {
+	binary := builtVisor(test)
+	for _, arguments := range [][]string{{test.TempDir()}, {"-benchmark", "5", test.TempDir()}} {
+		code, printed := runVisor(test, binary, arguments...)
+		if code != usageFailed || !strings.Contains(printed, "loaders.not-a-file") {
+			test.Errorf("visor %v ended with %d and printed:\n%s", arguments, code, printed)
+		}
+	}
+}
+
+// A -look-at that is not two numbers is refused with the usage code and viewer.invalid-point, as
+// the guide says. "NaN,0" is read as a point, the view never settles, and the capture is a black picture.
+func TestALookAtThatIsNotANumberIsRefused(test *testing.T) {
+	binary := builtVisor(test)
+	capture := filepath.Join(test.TempDir(), "frame.png")
+	code, printed := runVisor(test, binary, "-sample", "island", "-walk", "-look-at", "NaN,0", "-capture", capture)
+	if code != usageFailed || !strings.Contains(printed, "viewer.invalid-point") {
+		test.Errorf("visor -look-at NaN,0 ended with %d and printed:\n%s", code, printed)
+	}
+}
+
+// A capture ends soon whatever numbers the sun and the walker start at. With an infinite sun
+// elevation, or a pitch that is not a number, the view never comes to rest, and
+// window.Settle counted each frame asked for at once as one millisecond of its two
+// seconds: 2,000 frames, 85 seconds under xvfb, before the picture was taken.
+func TestACaptureWithNumbersThatNeverSettleEndsSoon(test *testing.T) {
+	binary := builtVisor(test)
+	capture := filepath.Join(test.TempDir(), "frame.png")
+	for _, numbers := range [][]string{{"-sun-elevation", "Inf"}, {"-walk", "-pitch", "NaN"}} {
+		arguments := append(append([]string{"-sample", "island"}, numbers...), "-capture", capture)
+		if code, printed := runVisor(test, binary, arguments...); code == -1 {
+			test.Errorf("visor %v was still drawing after %v:\n%s", numbers, longestRun, printed)
+		}
+	}
+}
+
+// TestMetalDrawsTheSceneLikeOpenGL captures the sample island through both backends, by day and by
+// night, and compares them. They draw the same plan with translated shaders, so nearly every pixel
+// matches or differs by rounding (1/255); a few may differ where two surfaces lie in the same plane
+// and depth precision decides which shows (Metal's depth is 32-bit float, OpenGL's 24-bit). It opens
+// hidden windows, so it needs macOS with a display; -short skips it.
+func TestMetalDrawsTheSceneLikeOpenGL(test *testing.T) {
+	if runtime.GOOS != "darwin" || testing.Short() {
+		test.Skip("needs macOS and a display")
+	}
+	directory := test.TempDir()
+	program := filepath.Join(directory, "visor")
+	if output, err := exec.Command("go", "build", "-o", program, ".").CombinedOutput(); err != nil {
+		test.Fatalf("building the visor: %v\n%s", err, output)
+	}
+	for _, sample := range []string{"island", "night"} {
+		metal := capture(test, program, directory, "metal", sample)
+		opengl := capture(test, program, directory, "opengl", sample)
+		beyondRounding := countBeyondRounding(test, metal, opengl)
+		if limit := len(metal.Pix) / 4 / 1000; beyondRounding > limit {
+			test.Errorf("%s: %d pixels differ by more than rounding, more than 0.1 %%", sample, beyondRounding)
+		}
+	}
+}
+
+func capture(test *testing.T, program, directory, backend, sample string) *image.NRGBA {
+	test.Helper()
+	path := filepath.Join(directory, backend+"-"+sample+".png")
+	command := exec.Command(program, "-backend", backend, "-sample", sample, "-time", "12.5", "-width", "640", "-height", "400", "-capture", path)
+	if output, err := command.CombinedOutput(); err != nil {
+		test.Fatalf("capturing through %s: %v\n%s", backend, err, output)
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		test.Fatal(err)
+	}
+	defer file.Close()
+	picture, err := png.Decode(file)
+	if err != nil {
+		test.Fatal(err)
+	}
+	converted := image.NewNRGBA(picture.Bounds())
+	draw.Draw(converted, converted.Bounds(), picture, picture.Bounds().Min, draw.Src)
+	return converted
+}
+
+// countBeyondRounding counts the pixels where a colour channel differs by more than 1/255.
+func countBeyondRounding(test *testing.T, first, second *image.NRGBA) int {
+	test.Helper()
+	if first.Bounds() != second.Bounds() {
+		test.Fatalf("sizes differ: %v and %v", first.Bounds(), second.Bounds())
+	}
+	count := 0
+	for index := 0; index < len(first.Pix); index += 4 {
+		for channel := range 3 {
+			difference := int(first.Pix[index+channel]) - int(second.Pix[index+channel])
+			if difference > 1 || difference < -1 {
+				count++
+				break
+			}
+		}
+	}
+	return count
 }
