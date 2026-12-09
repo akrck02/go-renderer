@@ -13,28 +13,27 @@ type gradient struct {
 }
 
 // readGradient keeps a gradient's stops, wherever it is: in definitions or not.
-func (reader *documentReader) readGradient(name string, all attributes) {
+func (reader *documentReader) readGradient(name string, all *attributes) {
 	switch name {
 	case "linearGradient", "radialGradient":
-		reader.gradient = &gradient{reference: strings.TrimPrefix(all["href"], "#")}
-		reader.gradients[all["id"]] = reader.gradient
+		reader.gradient = &gradient{reference: strings.TrimPrefix(all.get("href"), "#")}
+		reader.gradients[all.get("id")] = reader.gradient
 	case "stop":
 		if reader.gradient == nil {
 			return
 		}
-		colour, _, found := readPaint(strings.TrimSpace(all["stop-color"]))
+		colour, _, found := readPaint(strings.TrimSpace(all.get("stop-color")))
 		if !found {
 			colour = draw2d.Color{0, 0, 0, 1}
 		}
-		colour[3] *= float32(alpha(strings.TrimSpace(all["stop-opacity"]), 1))
+		colour[3] *= float32(alpha(strings.TrimSpace(all.get("stop-opacity")), 1))
 		reader.gradient.stops = append(reader.gradient.stops, colour)
 	}
 }
 
 // finish paints the shapes with their gradients, found by now, and lays their opacities on.
 func (reader *documentReader) finish() {
-	for index := range reader.drawing.shapes {
-		shown := &reader.drawing.shapes[index].look
+	for _, shown := range reader.looks {
 		shown.fill = reader.resolved(shown.fill, shown.fillOpacity*shown.opacity)
 		shown.stroke = reader.resolved(shown.stroke, shown.strokeOpacity*shown.opacity)
 	}

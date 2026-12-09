@@ -30,7 +30,8 @@ func mustRead(test *testing.T, source string) *Drawing {
 }
 
 func TestADocumentThatIsNotSVGHasItsCode(test *testing.T) {
-	for _, source := range []string{"not xml at all <", `<html><body/></html>`, ""} {
+	for _, source := range []string{"not xml at all <", `<html><body/></html>`, "",
+		`<svg><g></svg>`, `<svg><g/>`, `<svg></g></svg>`} {
 		if _, err := Read([]byte(source)); !errors.Is(err, NotAnSVG) {
 			test.Errorf("%q: %v, not %s", source, err, NotAnSVG.Name())
 		}
@@ -200,17 +201,43 @@ func FuzzReadingAndDrawingAnSVG(f *testing.F) {
 	})
 }
 
-// Hunter b, round 153: reading alone, with no drawing, of the most compact documents at the
-// reading limit, a million steps, stays within the fuzzer's share, and so does what the drawing
-// keeps. A path of a million closes, one byte a step, took 304 MiB of a share of 128, as the steps
-// grew by append, five times what they keep; a million paths of one move took 2.2 GiB of 1.1.
-func TestReadingTheMostCompactDocumentsStaysWithinTheFuzzersShare(test *testing.T) {
-	for name, inside := range map[string]string{
+// readersShare is the most reading a document may allocate, and the most its drawing may keep:
+// half the fuzzer's share, which pays for reading and drawing together, so the drawing has the
+// other half.
+func readersShare(sourceBytes int) uint64 { return fuzzersShare(sourceBytes) / 2 }
+
+// readingLimitBytes is the size of the documents of many elements: that of a million paths of
+// one move, the most a document may draw.
+const readingLimitBytes = 16 << 20
+
+// repeatedTo is element repeated until it fills about size bytes.
+func repeatedTo(element string, size int) string {
+	return strings.Repeat(element, size/len(element))
+}
+
+// mostCompactDocuments are the documents of the reading limit that hold the most elements, steps
+// or attributes for their size: the costliest to read per byte.
+func mostCompactDocuments() map[string]string {
+	nested := strings.Repeat("<g>", largestNesting-1) + strings.Repeat("</g>", largestNesting-1)
+	return map[string]string{
 		"one path of closes":       `<path d="M0 0` + strings.Repeat("z", largestStepCount-1) + `"/>`,
 		"one path of lines":        `<path d="M0 0` + strings.Repeat("h1v1", largestStepCount/2-1) + `"/>`,
 		"paths of one move":        strings.Repeat(`<path d="M0 0"/>`, largestStepCount),
 		"rectangles of five steps": strings.Repeat(`<rect width="1" height="1"/>`, largestStepCount/5),
-	} {
+		"groups nested deep":       repeatedTo(nested, readingLimitBytes),
+		"empty groups":             repeatedTo(`<g/>`, readingLimitBytes),
+		"rectangles of many attributes": strings.Repeat(`<rect x="1" y="1" width="1" height="1" fill="#000" stroke="#fff" `+
+			`stroke-width="1" opacity="1" transform="scale(1)" class="a" data-a="1" data-b="2"/>`, largestStepCount/5),
+		"paths with a style": strings.Repeat(`<path d="M0 0" style="fill:#000;stroke:#fff;opacity:1"/>`, largestStepCount),
+	}
+}
+
+// Hunter b, round 153, and producer c, round 135: reading alone, with no drawing, of the most
+// compact documents at the reading limit stays within half the fuzzer's share, and so does what
+// the drawing keeps. A million paths of one move took 2.2 GiB of a share of 1.1, and then 978 MiB
+// as each element's attributes were kept in a map of their own.
+func TestReadingTheMostCompactDocumentsTakesAtMostHalfTheFuzzersShare(test *testing.T) {
+	for name, inside := range mostCompactDocuments() {
 		source := []byte(`<svg viewBox="0 0 9 9">` + inside + `</svg>`)
 		runtime.GC()
 		var before, after, kept runtime.MemStats
@@ -222,11 +249,12 @@ func TestReadingTheMostCompactDocumentsStaysWithinTheFuzzersShare(test *testing.
 		if err != nil {
 			test.Fatalf("%s: %v", name, err)
 		}
-		if allocated := after.TotalAlloc - before.TotalAlloc; allocated > fuzzersShare(len(source)) {
-			test.Errorf("%s: reading %d KB made %d MiB, past the share of %d", name, len(source)>>10, allocated>>20, fuzzersShare(len(source))>>20)
+		share := readersShare(len(source))
+		if allocated := after.TotalAlloc - before.TotalAlloc; allocated > share {
+			test.Errorf("%s: reading %d KB made %d MiB, past the share of %d", name, len(source)>>10, allocated>>20, share>>20)
 		}
-		if held := kept.HeapAlloc - min(kept.HeapAlloc, before.HeapAlloc); held > fuzzersShare(len(source)) {
-			test.Errorf("%s: the drawing of %d KB keeps %d MiB, past the share of %d", name, len(source)>>10, held>>20, fuzzersShare(len(source))>>20)
+		if held := kept.HeapAlloc - min(kept.HeapAlloc, before.HeapAlloc); held > share {
+			test.Errorf("%s: the drawing of %d KB keeps %d MiB, past the share of %d", name, len(source)>>10, held>>20, share>>20)
 		}
 		runtime.KeepAlive(drawing)
 	}

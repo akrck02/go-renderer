@@ -7,6 +7,7 @@
 // Where each part is read or drawn:
 //   - read.go: Read and the Drawing it returns
 //   - document.go: the XML elements, their groups, uses and definitions
+//   - attributes.go: the attributes and style properties the reader knows, read from an element
 //   - percents.go: lengths in percent, read as shares of the viewport an element is drawn in
 //   - gradients.go: gradients, painted as the average of their stops
 //   - shapes.go, pathdata.go, arc.go and transform.go: basic shapes, path data, elliptic
@@ -44,14 +45,8 @@ type rectangle struct{ x, y, width, height float64 }
 type shape struct {
 	steps     []step
 	placement transform
-	look
+	*look     // shared by the shapes next to each other painted alike: a look is most of a shape
 }
-
-// attributes are an element's attributes by name, its style's properties among them.
-type attributes map[string]string
-
-// number is an attribute read as a number, 0 when it is missing or not one.
-func (all attributes) number(name string) float64 { return length(all[name], 0) }
 
 // hiddenElements hold what is not drawn where it is: definitions, masks and clips, text, pictures.
 // Gradients and shapes with an id inside them are still read, for what refers to them; a use is
@@ -63,6 +58,7 @@ var hiddenElements = map[string]bool{
 
 // frame is what an element passes to the ones inside it.
 type frame struct {
+	name      xml.Name // the element's, which its end must close
 	look      look
 	placement transform
 	hidden    bool
@@ -79,7 +75,7 @@ func Read(source []byte) (*Drawing, error) {
 	reader := &documentReader{drawing: &Drawing{}, gradients: map[string]*gradient{}, definitions: map[string]definition{},
 		usedOutlines: map[string]outline{}}
 	for {
-		token, err := decoder.Token()
+		token, err := decoder.RawToken()
 		if errors.Is(err, io.EOF) {
 			break
 		}
@@ -90,7 +86,7 @@ func Read(source []byte) (*Drawing, error) {
 			return nil, err
 		}
 	}
-	if !reader.rootSeen {
+	if !reader.rootSeen || len(reader.frames) > 0 { // an element not closed is not XML
 		return nil, NotAnSVG
 	}
 	reader.finish()

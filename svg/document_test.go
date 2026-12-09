@@ -130,10 +130,10 @@ func TestAViewBoxOfNoWidthDrawsNothing(test *testing.T) {
 	}
 }
 
-// A use costs what reading it takes, not what its shape is written with: addUse clones every
-// attribute of the shape it names, and a shape of no steps (or a few) adds next to nothing to
-// largestStepCount, so 2,000 uses of a path of 2,000 attributes, 63 KB, clone four million
-// attributes. The fuzz test's bound for a document of that size is about 68 MiB; a shape of one attribute costs a few.
+// A use costs what reading it takes, not what its shape is written with: a use that copied
+// every attribute of the shape it names, 2,000 uses of a path of 2,000 attributes, 63 KB, would
+// copy four million, and a shape of no steps (or a few) adds next to nothing to largestStepCount.
+// The fuzz test's bound for a document of that size is about 68 MiB.
 func TestAUseOfAShapeWithManyAttributesCostsNoMoreThanTheUse(test *testing.T) {
 	const side = 2000
 	var body strings.Builder
@@ -161,13 +161,13 @@ func TestADocumentWithoutAViewBoxNeedsBothItsWidthAndHeight(test *testing.T) {
 		all  attributes
 		want rectangle
 	}{
-		{"a viewBox", attributes{"viewBox": "1 2 30 40", "width": "8", "height": "9"}, rectangle{1, 2, 30, 40}},
-		{"a width and a height", attributes{"width": "64", "height": "32"}, rectangle{0, 0, 64, 32}},
-		{"a width alone", attributes{"width": "64"}, rectangle{0, 0, 300, 150}},
-		{"a height alone", attributes{"height": "32"}, rectangle{0, 0, 300, 150}},
-		{"neither", attributes{}, rectangle{0, 0, 300, 150}},
+		{"a viewBox", attributesWritten(map[string]string{"viewBox": "1 2 30 40", "width": "8", "height": "9"}), rectangle{1, 2, 30, 40}},
+		{"a width and a height", attributesWritten(map[string]string{"width": "64", "height": "32"}), rectangle{0, 0, 64, 32}},
+		{"a width alone", attributesWritten(map[string]string{"width": "64"}), rectangle{0, 0, 300, 150}},
+		{"a height alone", attributesWritten(map[string]string{"height": "32"}), rectangle{0, 0, 300, 150}},
+		{"neither", attributesWritten(map[string]string{}), rectangle{0, 0, 300, 150}},
 	} {
-		if got := viewBoxOf(each.all); got != each.want {
+		if got := viewBoxOf(&each.all); got != each.want {
 			test.Errorf("%s: the area is %v, want %v", each.name, got, each.want)
 		}
 	}

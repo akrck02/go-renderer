@@ -8,10 +8,10 @@ import (
 
 // shapeData is a shape's outline written as a path's data, so every shape is read by the one
 // path reader. A shape that draws nothing (no size, an element that is not a shape) is "".
-func shapeData(element string, all attributes) string {
+func shapeData(element string, all *attributes) string {
 	switch element {
 	case "path":
-		return all["d"]
+		return all.get("d")
 	case "rect":
 		return rectangleData(all)
 	case "circle":
@@ -21,7 +21,7 @@ func shapeData(element string, all attributes) string {
 	case "line":
 		return fmt.Sprintf("M%g %g L%g %g", all.number("x1"), all.number("y1"), all.number("x2"), all.number("y2"))
 	case "polyline", "polygon":
-		points := strings.TrimSpace(all["points"])
+		points := strings.TrimSpace(all.get("points"))
 		if points == "" {
 			return ""
 		}
@@ -35,16 +35,16 @@ func shapeData(element string, all attributes) string {
 
 // rectangleData is a rectangle's outline, its corners rounded by rx and ry: one of them given
 // stands for both, and neither is more than half the side it rounds.
-func rectangleData(all attributes) string {
+func rectangleData(all *attributes) string {
 	x, y, width, height := all.number("x"), all.number("y"), all.number("width"), all.number("height")
 	if width <= 0 || height <= 0 {
 		return ""
 	}
 	radiusX, radiusY := all.number("rx"), all.number("ry")
-	if _, given := all["rx"]; !given {
+	if !all.has("rx") {
 		radiusX = radiusY
 	}
-	if _, given := all["ry"]; !given {
+	if !all.has("ry") {
 		radiusY = radiusX
 	}
 	radiusX, radiusY = math.Min(math.Max(radiusX, 0), width/2), math.Min(math.Max(radiusY, 0), height/2)

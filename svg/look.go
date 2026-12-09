@@ -2,6 +2,7 @@ package svg
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -67,9 +68,11 @@ var startingLook = look{
 
 // with is the look changed by an element's attributes and its style; unknown values are ignored,
 // so the look from its group stays.
-func (shown look) with(all attributes) look {
-	for name, value := range all {
-		shown.set(name, strings.TrimSpace(value))
+func (shown look) with(all *attributes) look {
+	for index, name := range knownNames {
+		if all.given&(1<<index) != 0 {
+			shown.set(name, strings.TrimSpace(all.values[index]))
+		}
 	}
 	return shown
 }
@@ -197,6 +200,16 @@ func (shown look) resolvedIn(box rectangle) look {
 		shown.dashOffset = length(resolvedPercent(written.offset, side), shown.dashOffset)
 	}
 	return shown
+}
+
+// sameAs says whether two looks paint alike.
+func (shown *look) sameAs(other *look) bool {
+	return shown.fill == other.fill && shown.stroke == other.stroke &&
+		shown.strokeWidth == other.strokeWidth && shown.miterLimit == other.miterLimit &&
+		shown.cap == other.cap && shown.join == other.join && shown.evenOdd == other.evenOdd &&
+		shown.opacity == other.opacity && shown.fillOpacity == other.fillOpacity &&
+		shown.strokeOpacity == other.strokeOpacity && slices.Equal(shown.dashes, other.dashes) &&
+		shown.dashOffset == other.dashOffset && shown.percents == other.percents && shown.invisible == other.invisible
 }
 
 // lengthOrPercent reads a length that may be written in percent: a number, or the percent kept

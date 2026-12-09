@@ -68,6 +68,9 @@ more plainly:
 
 - **Memory.** Reading allocates little more than what the drawing keeps, 56 bytes a step: a path
   is read once to count its steps and once to keep them, so a million take about 60 MiB to read.
+  Each element costs about 300 bytes more: its XML, and the attributes the reader knows, kept in
+  a small struct while it is read; shapes painted alike, one after another, share one look. A
+  million paths of one move, 16 MB, take about 340 MiB to read and keep 140.
   The steps a document reads make their own edges, the straight pieces a picture is filled from:
   one for each step of a fill, and for each of a stroke a polygon of seven at the most (224 bytes). Reading keeps about a million steps, so a shape holds 224 MiB of them at the
   most, from a document of megabytes; an icon makes kilobytes. Beyond them a picture may make 8 MiB:

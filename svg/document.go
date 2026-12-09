@@ -22,7 +22,8 @@ type documentReader struct {
 	// use whose data is the same: shapes only read their steps, and a path used thousands of
 	// times would otherwise be read and kept thousands of times
 	usedOutlines map[string]outline
-	stepCount    int // the steps of every shape kept so far
+	stepCount    int     // the steps of every shape kept so far
+	looks        []*look // the looks the shapes are painted with, each kept once
 }
 
 // outline is a shape's data and the steps read from it.
@@ -57,13 +58,21 @@ func (reader *documentReader) take(token xml.Token) error {
 	case xml.StartElement:
 		return reader.start(element)
 	case xml.EndElement:
-		if element.Name.Local == "linearGradient" || element.Name.Local == "radialGradient" {
-			reader.gradient = nil
-		}
-		if len(reader.frames) > 0 {
-			reader.frames = reader.frames[:len(reader.frames)-1]
-		}
+		return reader.end(element)
 	}
+	return nil
+}
+
+// end reads an element's closing, which must close the element opened last: the decoder reads
+// tokens raw, as Token's checks would box every token a second time.
+func (reader *documentReader) end(element xml.EndElement) error {
+	if len(reader.frames) == 0 || reader.frames[len(reader.frames)-1].name != element.Name {
+		return failure.Wrap(NotAnSVG, "</"+element.Name.Local+"> closes no element opened", nil)
+	}
+	if element.Name.Local == "linearGradient" || element.Name.Local == "radialGradient" {
+		reader.gradient = nil
+	}
+	reader.frames = reader.frames[:len(reader.frames)-1]
 	return nil
 }
 
@@ -75,7 +84,7 @@ func (reader *documentReader) start(element xml.StartElement) error {
 		return NotAnSVG
 	}
 	if isRoot {
-		reader.rootSeen, reader.drawing.viewBox = true, viewBoxOf(all)
+		reader.rootSeen, reader.drawing.viewBox = true, viewBoxOf(&all)
 	}
 	if len(reader.frames) >= largestNesting {
 		return failure.Wrap(TooDeep, "more than "+strconv.Itoa(largestNesting)+" elements inside one another", nil)
@@ -84,33 +93,33 @@ func (reader *documentReader) start(element xml.StartElement) error {
 	if len(reader.frames) > 0 {
 		around = reader.frames[len(reader.frames)-1]
 	}
-	if shapeElements[name] && all["id"] != "" { // as written, for a use to read in its own viewport
-		reader.definitions[all["id"]] = definition{name, all}
+	if shapeElements[name] && all.get("id") != "" { // as written, for a use to read in its own viewport
+		reader.definitions[all.get("id")] = definition{name, all}
 	}
 	geometry := all // the root's width and height are shares of a window the drawing does not know
 	if !isRoot {
-		geometry = geometryIn(all, around.viewBox)
+		geometry = geometryIn(&all, around.viewBox)
 	}
-	inside := frame{look: around.look.with(all), placement: around.placement.then(readTransform(all["transform"])),
+	inside := frame{name: element.Name, look: around.look.with(&all), placement: around.placement.then(readTransform(all.get("transform"))),
 		hidden: around.hidden, viewBox: around.viewBox}
 	if name == "svg" && !isRoot {
-		inside = inside.viewport(geometry)
+		inside = inside.viewport(&geometry)
 	}
-	inside.hidden = inside.hidden || hiddenElements[name] || all["display"] == "none"
+	inside.hidden = inside.hidden || hiddenElements[name] || all.get("display") == "none"
 	reader.frames = append(reader.frames, inside)
-	reader.readGradient(name, all)
-	if name == "use" && !around.hidden && all["display"] != "none" {
-		return reader.addUse(all["href"], geometry.number("x"), geometry.number("y"), frame{look: around.look.with(all), placement: around.placement.then(readTransform(all["transform"])),
+	reader.readGradient(name, &all)
+	if name == "use" && !around.hidden && all.get("display") != "none" {
+		return reader.addUse(all.get("href"), geometry.number("x"), geometry.number("y"), frame{look: around.look.with(&all), placement: around.placement.then(readTransform(all.get("transform"))),
 			viewBox: around.viewBox})
 	}
 	if inside.hidden || inside.look.invisible {
 		return nil
 	}
-	return reader.addShape(name, geometry, inside)
+	return reader.addShape(name, &geometry, inside)
 }
 
 // addShape keeps a shape, its outline placed where its groups put it.
-func (reader *documentReader) addShape(name string, geometry attributes, inside frame) error {
+func (reader *documentReader) addShape(name string, geometry *attributes, inside frame) error {
 	data := shapeData(name, geometry)
 	if data == "" {
 		return nil
@@ -132,9 +141,21 @@ func (reader *documentReader) addOutline(data string, steps []step, err error, i
 	}
 	if len(steps) > 0 {
 		reader.drawing.shapes = append(reader.drawing.shapes,
-			&shape{steps: steps, placement: inside.placement, look: inside.look.resolvedIn(inside.viewBox)})
+			&shape{steps: steps, placement: inside.placement, look: reader.keptLook(inside.look.resolvedIn(inside.viewBox))})
 	}
 	return nil
+}
+
+// keptLook is the look a shape is painted with: the one kept last when it is the same, as
+// shapes next to each other mostly are, or else a new one kept.
+func (reader *documentReader) keptLook(painted look) *look {
+	if last := len(reader.looks) - 1; last >= 0 && reader.looks[last].sameAs(&painted) {
+		return reader.looks[last]
+	}
+	kept := new(look) // allocated only here: a parameter whose address is kept is allocated on every call
+	*kept = painted
+	reader.looks = append(reader.looks, kept)
+	return kept
 }
 
 // addUse paints again the shape a use refers to, placed by the use (its transform, then its x and
@@ -146,17 +167,18 @@ func (reader *documentReader) addUse(href string, x, y float64, placed frame) er
 	if !found {
 		return nil
 	}
-	shape := defined.all            // shared by every use of the shape: only read, never written
-	if shape["display"] == "none" { // the copy keeps the shape's display, as a browser's does
+	shape := &defined.all
+	if shape.get("display") == "none" { // the copy keeps the shape's display, as a browser's does
 		return nil
 	}
 	shift := transform{1, 0, 0, 1, x, y}
-	placed.placement = placed.placement.then(shift).then(readTransform(shape["transform"]))
+	placed.placement = placed.placement.then(shift).then(readTransform(shape.get("transform")))
 	placed.look = placed.look.with(shape)
 	if placed.look.invisible { // hidden by the use or its groups, unless the shape shows itself again
 		return nil
 	}
-	data := shapeData(defined.name, geometryIn(shape, placed.viewBox))
+	geometry := geometryIn(shape, placed.viewBox)
+	data := shapeData(defined.name, &geometry)
 	if data == "" {
 		return nil
 	}
@@ -169,28 +191,13 @@ func (reader *documentReader) addUse(href string, x, y float64, placed frame) er
 	return reader.addOutline(data, read.steps, read.err, placed)
 }
 
-// attributesOf are an element's attributes by name, the properties of its style among them,
-// winning over attributes of the same name as CSS says.
-func attributesOf(element xml.StartElement) attributes {
-	all := attributes{}
-	for _, attribute := range element.Attr {
-		all[attribute.Name.Local] = attribute.Value
-	}
-	for declaration := range strings.SplitSeq(all["style"], ";") {
-		if name, value, found := strings.Cut(declaration, ":"); found {
-			all[strings.TrimSpace(name)] = strings.TrimSpace(value)
-		}
-	}
-	return all
-}
-
 // viewport is the frame an svg inside another gives what it holds: placed at its x and y, its
 // view box fitted into its width and height, which are its parent's when not given. One of no
 // size draws nothing, as the root's does.
-func (inside frame) viewport(all attributes) frame {
-	width, height := length(all["width"], inside.viewBox.width), length(all["height"], inside.viewBox.height)
+func (inside frame) viewport(all *attributes) frame {
+	width, height := length(all.get("width"), inside.viewBox.width), length(all.get("height"), inside.viewBox.height)
 	box := rectangle{0, 0, width, height}
-	if values := numbers(all["viewBox"]); len(values) == 4 && values[2] >= 0 && values[3] >= 0 {
+	if values := numbers(all.get("viewBox")); len(values) == 4 && values[2] >= 0 && values[3] >= 0 {
 		box = rectangle{values[0], values[1], values[2], values[3]}
 	}
 	if !(width > 0 && height > 0 && box.width > 0 && box.height > 0) {
@@ -206,8 +213,8 @@ func (inside frame) viewport(all attributes) frame {
 // viewBoxOf is the area of the document its shapes are drawn in: its viewBox, or else its width
 // and height, or else SVG's 300 by 150. A viewBox of no width or height is kept, and draws
 // nothing, as SVG says; a negative one is an error, and is not read.
-func viewBoxOf(all attributes) rectangle {
-	if values := numbers(all["viewBox"]); len(values) == 4 && values[2] >= 0 && values[3] >= 0 {
+func viewBoxOf(all *attributes) rectangle {
+	if values := numbers(all.get("viewBox")); len(values) == 4 && values[2] >= 0 && values[3] >= 0 {
 		return rectangle{values[0], values[1], values[2], values[3]}
 	}
 	width, height := all.number("width"), all.number("height")

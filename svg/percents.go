@@ -1,9 +1,7 @@
 package svg
 
 import (
-	"maps"
 	"math"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -17,39 +15,26 @@ var percentAxes = map[string]int{
 	"r": 2,
 }
 
-// geometryNames are the attributes that place and size an element: what shapeData and viewport
-// read. Its lengths in percent are among them, with a path's data, a polygon's points and an inner
-// svg's view box.
-var geometryNames = append([]string{"d", "points", "viewBox"}, slices.Collect(maps.Keys(percentAxes))...)
-
-// geometryIn is an element's geometry with its lengths in percent written as numbers, shares of
-// a view box. Without such lengths it is the element's own attributes; with them, a map of its
-// own of at most len(geometryNames) entries. Either way the element's attributes are only read,
-// so a shape every use shares stays as written, and a use costs the same however many attributes
-// its shape has.
-func geometryIn(all attributes, box rectangle) attributes {
+// geometryIn is an element's geometry: its attributes with its lengths in percent written as
+// numbers, shares of a view box. It is a copy, so a shape every use shares stays as written.
+func geometryIn(all *attributes, box rectangle) attributes {
+	geometry := *all
 	if !hasPercentLength(all) {
-		return all
+		return geometry
 	}
 	sides := [3]float64{box.width, box.height, math.Hypot(box.width, box.height) / math.Sqrt2}
-	geometry := make(attributes, len(geometryNames))
-	for _, name := range geometryNames {
-		value, found := all[name]
-		if !found {
-			continue
+	for name, axis := range percentAxes {
+		if all.has(name) {
+			geometry.set(name, resolvedPercent(all.get(name), sides[axis]))
 		}
-		if axis, isLength := percentAxes[name]; isLength {
-			value = resolvedPercent(value, sides[axis])
-		}
-		geometry[name] = value
 	}
 	return geometry
 }
 
 // hasPercentLength says whether any length that may be written in percent is.
-func hasPercentLength(all attributes) bool {
+func hasPercentLength(all *attributes) bool {
 	for name := range percentAxes {
-		if strings.HasSuffix(strings.TrimSpace(all[name]), "%") {
+		if strings.HasSuffix(strings.TrimSpace(all.get(name)), "%") {
 			return true
 		}
 	}

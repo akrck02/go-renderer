@@ -3,6 +3,7 @@ package svg
 import (
 	"bytes"
 	"math"
+	"reflect"
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
@@ -164,4 +165,47 @@ func TestAGroupsFillAndStrokeOpacityReachItsShapes(test *testing.T) {
 	if fill, stroke := alphaAt(picture, 10, 4), alphaAt(picture, 10, 15); fill != 128 || stroke != 128 {
 		test.Fatalf("the fill shows at %d and the stroke at %d; want half, 128, each", fill, stroke)
 	}
+}
+
+// Shapes painted alike share one look, so two looks that differ in any property must not be
+// taken for the same: a property added to look and forgotten by sameAs would paint one shape
+// with its neighbour's.
+func TestLooksThatDifferInAnyPropertyAreNotTheSame(test *testing.T) {
+	plain := startingLook
+	if !plain.sameAs(&startingLook) {
+		test.Fatal("a look is not the same as itself")
+	}
+	fields := reflect.ValueOf(&plain).Elem()
+	for index := range fields.NumField() {
+		changed := startingLook
+		differentFrom(writable(reflect.ValueOf(&changed).Elem().Field(index)))
+		if changed.sameAs(&startingLook) {
+			test.Errorf("a look with another %s is taken for the same", fields.Type().Field(index).Name)
+		}
+	}
+}
+
+// differentFrom changes a value, whatever its kind, to one it was not.
+func differentFrom(value reflect.Value) {
+	switch value.Kind() {
+	case reflect.Struct:
+		differentFrom(writable(value.Field(0)))
+	case reflect.Array:
+		differentFrom(value.Index(0))
+	case reflect.Slice:
+		value.Set(reflect.Append(value, reflect.Zero(value.Type().Elem())))
+	case reflect.String:
+		value.SetString(value.String() + "x")
+	case reflect.Bool:
+		value.SetBool(!value.Bool())
+	case reflect.Int:
+		value.SetInt(value.Int() + 1)
+	case reflect.Float32, reflect.Float64:
+		value.SetFloat(value.Float() + 1)
+	}
+}
+
+// writable is a field reflection may set, though it is unexported.
+func writable(field reflect.Value) reflect.Value {
+	return reflect.NewAt(field.Type(), field.Addr().UnsafePointer()).Elem()
 }
