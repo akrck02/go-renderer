@@ -197,11 +197,23 @@ func TestNodesNestedTooDeepAreRefused(test *testing.T) {
 	}
 }
 
+// builtWithRaceDetector is whether the test binary was built with -race, which its build
+// information records.
+func builtWithRaceDetector() bool {
+	information, found := debug.ReadBuildInfo()
+	return found && slices.ContainsFunc(information.Settings, func(setting debug.BuildSetting) bool {
+		return setting.Key == "-race" && setting.Value == "true"
+	})
+}
+
 // Nodes count against the file's allowance: a million written {} in 3 MB are 296 MB once read and
 // built on a 64-bit machine, past what 3 MB may take, and are refused before they are built. On a
 // 32-bit machine a node takes about half as much, the million fit, and they load. The child that
 // loads them may use 2 GB, so the test cannot take the machine's memory.
 func TestAMillionEmptyNodesCountAgainstTheFilesAllowance(test *testing.T) {
+	if builtWithRaceDetector() {
+		test.Skip("the race detector's shadow memory does not fit under the child's cap of address space (ulimit -v)")
+	}
 	const count = 1_000_000
 	path := nodesGLB(test, count, false)
 	information, err := os.Stat(path)
