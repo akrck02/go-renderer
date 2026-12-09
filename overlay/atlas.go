@@ -351,20 +351,21 @@ func (atlas *Atlas) glyph(loaded *fonts, name faceName, size int, character rune
 }
 
 // rasteriseGlyph draws a character of a face of size pixels into a mask of its own, and says
-// where it sits. A glyph larger than largestGlyphInEms is not drawn (glyphTooLarge): it keeps its
-// advance, so the text around it keeps its place.
+// where it sits. A character the face lacks draws nothing and takes no room (face.Glyph would
+// rasterise the font's .notdef first, of any size). A glyph larger than largestGlyphInEms is not
+// drawn (glyphTooLarge), but keeps its advance, so the text around it keeps its place.
 func rasteriseGlyph(face font.Face, size int, character rune) (*image.Alpha, atlasEntry, error) {
 	if face == nil {
 		return nil, atlasEntry{}, nil
 	}
-	if isTooLarge(face, size, character) {
-		advance, _ := face.GlyphAdvance(character) // found, as its bounds were
-		return nil, atlasEntry{Advance: toPixels(advance)}, glyphTooLarge
-	}
-	bounds, mask, maskPoint, advance, found := face.Glyph(fixed.Point26_6{}, character)
+	outline, advance, found := face.GlyphBounds(character)
 	if !found {
 		return nil, atlasEntry{}, nil
 	}
+	if isTooLarge(outline, size) {
+		return nil, atlasEntry{Advance: toPixels(advance)}, glyphTooLarge
+	}
+	bounds, mask, maskPoint, advance, _ := face.Glyph(fixed.Point26_6{}, character) // found, as its bounds were
 	entry := atlasEntry{Offset: bounds.Min, Advance: toPixels(advance)}
 	if bounds.Empty() {
 		return nil, entry, nil

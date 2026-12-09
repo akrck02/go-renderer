@@ -337,14 +337,13 @@ func (loaded *fonts) hasOwnGlyph(face font.Face, character rune) bool {
 // for, never what a font file says. (A glyph that passes the atlas's side is not drawn either.)
 const largestGlyphInEms = 8
 
-// isTooLarge tells whether a glyph is wider or taller than largestGlyphInEms at size pixels, from
-// its outline's bounds, which cost no rasterising. The sides are taken in 64 bits: a hostile
-// font's bounds may lie far apart.
-func isTooLarge(face font.Face, size int, character rune) bool {
-	bounds, _, found := face.GlyphBounds(character)
+// isTooLarge tells whether a glyph's outline bounds are wider or taller than largestGlyphInEms at
+// size pixels; bounds cost no rasterising. The sides are taken in 64 bits: a hostile font's bounds
+// may lie far apart.
+func isTooLarge(bounds fixed.Rectangle26_6, size int) bool {
 	largest := int64(largestGlyphInEms) * int64(size) * int64(fixed.I(1))
 	width, height := int64(bounds.Max.X)-int64(bounds.Min.X), int64(bounds.Max.Y)-int64(bounds.Min.Y)
-	return found && (width > largest || height > largest)
+	return width > largest || height > largest
 }
 
 // hasGlyph tells whether a face, or the system's fonts for it, can draw a character. The face's

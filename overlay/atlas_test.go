@@ -16,6 +16,9 @@ import (
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
+	"golang.org/x/image/font"
+	"golang.org/x/image/font/gofont/goregular"
+	"golang.org/x/image/font/opentype"
 )
 
 // The atlas and the pictures both rely on the packer for two promises: what it places never
@@ -425,11 +428,11 @@ func TestAGlyphFarLargerThanItsSizeIsNotRasterised(test *testing.T) {
 // rasteriseGlyph with the font's own face, and x/image draws it with the font's .notdef, its glyph
 // 0, which may be as large as any other, before saying it was not found. testdata/huge-notdef.ttf
 // is testdata/huge-glyph.ttf with a's outline given to its .notdef too (made with fontTools): its
-// .notdef is 1,875 ems square. isTooLarge asks GlyphBounds, which x/image answers as not found for
-// glyph 0, so the limit lets it through. At 1 pixel it costs tens of megabytes, cheap to show; at
-// 16 it is the 900 million pixels, gigabytes, the limit exists to refuse.
+// .notdef is 1,875 ems square, and GlyphBounds answers not found for glyph 0, so the size limit
+// never sees it. At 1 pixel it costs tens of megabytes, cheap to show; at 16 it is the 900 million
+// pixels, gigabytes, the limit exists to refuse. The character still draws nothing and takes no
+// room, as a missing one always has: no .notdef box.
 func TestACharacterTheFontLacksDoesNotRasteriseAHugeNotdef(test *testing.T) {
-	test.Skip("hunter q, round 272: a huge .notdef escapes largestGlyphInEms (35d3222)")
 	const size, lacking = 1, 'b'
 	const largestAllocation = 1 << 20 // bytes: far more than a glyph within the limit takes
 	const notdefInEms = 30000 / 16    // its side: 30,000 units in an em of 16
@@ -444,12 +447,59 @@ func TestACharacterTheFontLacksDoesNotRasteriseAHugeNotdef(test *testing.T) {
 	face := loaded.faceFor(regularFace, size, lacking)
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
-	rasteriseGlyph(face, size, lacking)
+	mask, entry, err := rasteriseGlyph(face, size, lacking)
 	runtime.ReadMemStats(&after)
+	if mask != nil || entry != (atlasEntry{}) || err != nil {
+		test.Errorf("%q, which the font lacks, drew %v at %+v (%v); want nothing, taking no room", lacking, mask != nil, entry, err)
+	}
 	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > largestAllocation {
 		test.Errorf("%q, which the font lacks, allocated %d MB, drawing a .notdef %d ems across; the limit is %d",
 			lacking, allocated>>20, notdefInEms, largestGlyphInEms)
 	}
+}
+
+// fuzzedGlyphSize is the size, in pixels, FuzzRasterisingAGlyph draws at: small, so a glyph that
+// escaped largestGlyphInEms would cost far more than the limit lets one cost.
+const fuzzedGlyphSize = 2
+
+// largestFuzzedGlyphAllocation is the most one glyph may allocate at fuzzedGlyphSize: far more than
+// its outline and its mask within the limit take, far less than a glyph that escapes it (the
+// .notdef of testdata/huge-notdef.ttf takes about 80 MB at this size).
+const largestFuzzedGlyphAllocation = 32 << 20
+
+// FuzzRasterisingAGlyph draws a character of any file read as a font, plainly and emboldened, as
+// the atlas does: what a font file says of its glyphs, broken or hostile, must neither panic nor
+// cost more than largestGlyphInEms lets a glyph cost. It starts from Go Regular and from the two
+// fonts in testdata, whose glyphs (one the .notdef) are thousands of ems across.
+func FuzzRasterisingAGlyph(f *testing.F) {
+	f.Add(goregular.TTF, 'a')
+	for _, name := range []string{"testdata/huge-glyph.ttf", "testdata/huge-notdef.ttf"} {
+		data, err := os.ReadFile(name)
+		if err != nil {
+			f.Fatal(err)
+		}
+		f.Add(data, 'a')
+		f.Add(data, 'b')
+	}
+	f.Fuzz(func(test *testing.T, data []byte, character rune) {
+		parsed, err := parseFont(fontSource{data: data})
+		if err != nil {
+			return // a refusal, as loadFonts gives a broken file
+		}
+		face, err := opentype.NewFace(parsed, &opentype.FaceOptions{Size: fuzzedGlyphSize, DPI: 72, Hinting: font.HintingVertical})
+		if err != nil {
+			return
+		}
+		for _, drawn := range []font.Face{face, newEmboldened(face, fuzzedGlyphSize)} {
+			var before, after runtime.MemStats
+			runtime.ReadMemStats(&before)
+			rasteriseGlyph(drawn, fuzzedGlyphSize, character)
+			runtime.ReadMemStats(&after)
+			if allocated := after.TotalAlloc - before.TotalAlloc; allocated > largestFuzzedGlyphAllocation {
+				test.Fatalf("%U allocated %d MB at %d pixels", character, allocated>>20, fuzzedGlyphSize)
+			}
+		}
+	})
 }
 
 // BenchmarkRasterisingAGlyph is one glyph rasterised (no atlas copy).

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"testing"
 
 	"golang.org/x/image/font"
@@ -127,10 +128,10 @@ func TestReadingNewGlyphsFromAMappedFontAllocatesNothing(test *testing.T) {
 
 // FuzzReadingAFontThroughTheMappedReaderAgreesWithItsBytes reads any file as a font collection
 // twice: from its bytes in memory, as Parse does, and through mappedReader, as a fallback font
-// is read (mappedFont). Both must take or refuse the same collections, hold as many fonts, take
-// the same fonts, and find the same glyph for a character in each, or a character found in one
-// would be missing from the other. Each piece the reader copies is the file's bytes there, as
-// io.ReaderAt promises. It starts from the whole Go Regular and from the subset of it
+// is read (mappedFont). Both must take or refuse the same collections and the same fonts, and
+// each font taken must give the same glyph and the same outline for a character, or a fallback
+// font would draw what its file does not hold. Each piece the reader copies is the file's bytes
+// there, as io.ReaderAt promises. It starts from the whole Go Regular and from the subset of it
 // FuzzParsingAFontFile starts from, in testdata/fuzz.
 func FuzzReadingAFontThroughTheMappedReaderAgreesWithItsBytes(f *testing.F) {
 	f.Add(goregular.TTF, 'a', int64(0), 16)
@@ -149,26 +150,28 @@ func FuzzReadingAFontThroughTheMappedReaderAgreesWithItsBytes(f *testing.F) {
 			test.Fatalf("%d fonts from its bytes, %d through the mapped reader", fromBytes.NumFonts(), mapped.NumFonts())
 		}
 		for index := range fromBytes.NumFonts() {
-			checkTheSameFont(test, fromBytes, mapped, data, index, character)
+			checkTheSameFont(test, mapped, data, index, character)
 		}
 	})
 }
 
-// checkTheSameFont checks that the font at index of a collection is taken from its bytes exactly
-// when mappedFont takes it through the mapped reader, and that both find the same glyph for a
-// character there.
-func checkTheSameFont(test *testing.T, fromBytes, mapped *opentype.Collection, data []byte, index int, character rune) {
+// checkTheSameFont checks that the font at index is taken by Parse, from data, exactly when
+// mappedFont takes it through the mapped reader, and that both read the same glyph and outline
+// for a character.
+func checkTheSameFont(test *testing.T, mapped *opentype.Collection, data []byte, index int, character rune) {
 	test.Helper()
-	_, bytesErr := fromBytes.Font(index)
-	taken := mappedFont(mapped, data, index) != nil
-	if taken != (bytesErr == nil) {
-		test.Fatalf("font %d: read from its bytes: %v; taken through the mapped reader: %t", index, bytesErr, taken)
+	fromBytes, err := Parse(data, index)
+	throughReader := mappedFont(mapped, data, index)
+	if (throughReader != nil) != (err == nil) {
+		test.Fatalf("font %d: read from its bytes: %v; taken through the mapped reader: %t", index, err, throughReader != nil)
 	}
-	if !taken {
+	if throughReader == nil {
 		return
 	}
-	if glyphOf(fromBytes, index, character) != glyphOf(mapped, index, character) {
-		test.Fatalf("font %d finds another glyph for %U through the mapped reader", index, character)
+	glyph, outline := glyphOf(fromBytes, character)
+	mappedGlyph, mappedOutline := glyphOf(throughReader, character)
+	if glyph != mappedGlyph || !slices.Equal(outline, mappedOutline) {
+		test.Fatalf("font %d reads another glyph or outline for %U through the mapped reader", index, character)
 	}
 }
 
@@ -212,16 +215,17 @@ func checkReadingAPiece(test *testing.T, data []byte, offset int64, length int) 
 	}
 }
 
-// glyphOf is a font's glyph for a character, 0 when the font or the glyph cannot be read.
-func glyphOf(collection *opentype.Collection, index int, character rune) sfnt.GlyphIndex {
-	found, err := collection.Font(index)
-	if err != nil {
-		return 0
-	}
+// glyphOf is a font's glyph for a character, 0 when it cannot be read, and the glyph's outline at
+// fuzzedFontSize, nil when that cannot be read.
+func glyphOf(parsed *opentype.Font, character rune) (sfnt.GlyphIndex, sfnt.Segments) {
 	var buffer sfnt.Buffer
-	glyph, err := found.GlyphIndex(&buffer, character)
+	glyph, err := parsed.GlyphIndex(&buffer, character)
 	if err != nil {
-		return 0
+		return 0, nil
 	}
-	return glyph
+	outline, err := parsed.LoadGlyph(&buffer, glyph, fixed.I(fuzzedFontSize), nil)
+	if err != nil {
+		return glyph, nil
+	}
+	return glyph, slices.Clone(outline) // the buffer owns what LoadGlyph gives
 }
