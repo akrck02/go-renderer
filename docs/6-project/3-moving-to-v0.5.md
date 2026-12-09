@@ -175,13 +175,13 @@ Paths outside Go files are yours to change by hand: scripts and CI that run `go 
 or `go run github.com/akrck02/go-renderer`, and a build of the cut fonts, which now runs from
 `overlay/smallfonts`.
 
-## A newer Go, and three changes besides names
+## A newer Go, and four changes besides names
 
 v0.4.0 asked for Go 1.25.6; v0.5.0 asks for Go 1.27.4. `go get` raises the `go` line of your
 `go.mod` to match, and an older `go` command (from Go 1.21 on) then fetches Go 1.27.4 on its own,
 unless `GOTOOLCHAIN=local` tells it not to: then it stops and names the version it needs.
 
-Three changes are not a removed name, so the table below cannot show them:
+Four changes are not a removed name, so the table below cannot show them:
 
 - `gles.Functions` asks for three more methods: `DeleteBuffer`, `DeleteProgram` and `Limits`. The
   module's own (`android.GL`, `browser.WebGL`) have them; a program with its own implementation
@@ -194,6 +194,9 @@ Three changes are not a removed name, so the table below cannot show them:
   Go (`//go:build go1.25`) writes `input.State{Requests: input.Requests{Clipboard: clipboard}}`.
 - `viewpoint.Lens` gained a `Focus` field, so a `Lens` written without field names
   (`viewpoint.Lens{position, target, …}`) no longer compiles: name the fields.
+- `window.Clock` (was `frameloop.Clock`) and `overlay.Measurer` now hold a function and a slice,
+  so two of them no longer compare with `==` and cannot be a map key. `NewClock` and
+  `NewMeasurer` give pointers: compare those, which tells one clock or measurer from another.
 
 ## Names gone since v0.4.0 for other reasons
 
