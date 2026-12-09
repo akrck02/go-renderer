@@ -456,3 +456,49 @@ func gifWithFrameAfterPlainText(side uint16) []byte {
 	content = append(content, 2, 7, 0x84, 0x8f, 0xa9, 0xcb, 0xed, 0x79, 0x42, 0)
 	return append(content, 0x3b)
 }
+
+// TestAGIFsApplicationExtensionHidesNoFrameFromPictureSize: image/gif reads an application
+// extension's first byte as the size of a fixed header and, whatever it is, then reads sub-blocks
+// up to an empty one; a 0 there does not end the extension. A walk that takes that 0 for the end
+// finds a 1 × 1 descriptor in the sub-block after it, so a GIF whose frame is 20,000 pixels square
+// would be counted as 1 × 1 instead of refused as PictureTooLarge.
+func TestAGIFsApplicationExtensionHidesNoFrameFromPictureSize(test *testing.T) {
+	test.Skip("hunter q, round 273: gifFrameSize ends an application extension at a 0 header size, image/gif reads on")
+	const decodedSide, refusedSide = 8, 20000
+	small := gifWithFrameAfterEmptyApplicationHeader(decodedSide)
+	if decoded, err := gif.Decode(bytes.NewReader(small)); err != nil || decoded.Bounds().Dx() != decodedSide {
+		test.Fatalf("the GIF is not what image/gif decodes at %d pixels a side: %v", decodedSide, err)
+	}
+	width, height, err := PictureSize(small)
+	if err != nil || width != decodedSide || height != decodedSide {
+		test.Errorf("read %d × %d, %v; image/gif decodes %d × %d", width, height, err, decodedSide, decodedSide)
+	}
+	if _, _, err := PictureSize(gifWithFrameAfterEmptyApplicationHeader(refusedSide)); !errors.Is(err, PictureTooLarge) {
+		test.Errorf("a GIF whose frame is %d pixels a side: %v, not %s", refusedSide, err, PictureTooLarge.Name())
+	}
+}
+
+// gifWithFrameAfterEmptyApplicationHeader is a GIF of one frame, side pixels square, as is its
+// screen, after an application extension whose header size is 0 and whose one sub-block, 44 bytes
+// long (0x2c, the separator's value), reads as a 1 × 1 frame descriptor to a walk that stops at that 0.
+func gifWithFrameAfterEmptyApplicationHeader(side uint16) []byte {
+	const imageSeparator = 0x2c // a frame descriptor starts with it
+	content := []byte("GIF89a")
+	content = binary.LittleEndian.AppendUint16(content, side)
+	content = binary.LittleEndian.AppendUint16(content, side)
+	content = append(content, 0x80, 0, 0, 0, 0, 0, 0xff, 0xff, 0xff) // a table of 2 colours
+	content = append(content, 0x21, 0xff, 0)                         // an application extension, header size 0
+	// a sub-block as long as the separator's value: a 1 × 1 descriptor, then padding
+	subBlock := make([]byte, imageSeparator)
+	copy(subBlock, []byte{0, 0, 0, 0, 1, 0, 1, 0, 0})
+	content = append(content, imageSeparator)
+	content = append(content, subBlock...)
+	content = append(content, 0) // its sub-blocks end
+	content = append(content, imageSeparator, 0, 0, 0, 0)
+	content = binary.LittleEndian.AppendUint16(content, side)
+	content = binary.LittleEndian.AppendUint16(content, side)
+	content = append(content, 0) // no colour table of its own
+	// 8 × 8 pixels of colour 0, compressed (LZW, codes of 3 bits); a larger frame is never decoded
+	content = append(content, 2, 7, 0x84, 0x8f, 0xa9, 0xcb, 0xed, 0x79, 0x42, 0)
+	return append(content, 0x3b)
+}
