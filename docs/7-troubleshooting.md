@@ -203,6 +203,14 @@ allows, and letting go of what earlier frames drew did not make room: what is on
 more than it holds, so some text or pictures are not drawn. Show fewer or smaller pictures, or
 fewer text sizes, at once.
 
+### `WARN overlay.glyph-too-large: a font's glyph is far larger than the size it is drawn at, …`
+
+A font says how large each of its letters is, and one of the fonts drawing your text (yours, or
+a system font standing in for a character yours lack) says a letter is more than eight times the
+text's size across. No real font's letters are, so the file is broken or made to harm: drawn,
+one such letter could take gigabytes. The overlay leaves it out and keeps its place in the line.
+Find which font draws the missing character and replace or remove the file.
+
 Why each one happens, and what it costs, is in [when the device is
 small](4-guides/15-when-the-device-is-small.md).
 

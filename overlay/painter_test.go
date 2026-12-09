@@ -76,6 +76,25 @@ func TestAFullAtlasIsReportedOnceWithItsCode(test *testing.T) {
 	}
 }
 
+// A glyph too large to draw is a broken font's, the same every frame: told once, with its code.
+func TestAGlyphTooLargeIsReportedOnceWithItsCode(test *testing.T) {
+	huge := hugeGlyphFont(test)
+	painter, err := NewPainter(Fonts{Regular: huge, Medium: huge, Bold: huge, Folders: []string{}})
+	if err != nil {
+		test.Fatal(err)
+	}
+	var warnings []string
+	painter.Warn = func(message string) { warnings = append(warnings, message) }
+	var list draw2d.List
+	list.Text("a", 0, 100, 16, draw2d.Regular, white)
+	for range 3 {
+		painter.Paint(&scene.Overlay{Drawing: &list}, nil, Frame{Width: 800, Height: 600})
+	}
+	if len(warnings) != 1 || !strings.HasPrefix(warnings[0], glyphTooLarge.Name()) {
+		test.Fatalf("three frames with the huge a warned %q; want one warning starting %s", warnings, glyphTooLarge.Name())
+	}
+}
+
 func TestAFullPicturesImageIsReportedOnceWithItsCode(test *testing.T) {
 	var list draw2d.List
 	for number := range 2 {

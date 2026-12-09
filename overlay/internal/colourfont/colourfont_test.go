@@ -1,10 +1,13 @@
 package colourfont
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"go/parser"
 	"go/token"
+	"image"
+	"image/png"
 	"math"
 	"path/filepath"
 	"slices"
@@ -220,6 +223,40 @@ func TestAColourFontsNumbersPastIntsRangeAreRefusedWhereIntHas32Bits(test *testi
 	for name, data := range fonts {
 		if err := parsedWithoutPanic(test, name, data); !errors.Is(err, invalid) {
 			test.Errorf("%s: %v, not %s", name, err, invalid.Name())
+		}
+	}
+}
+
+// A picture's offset is the sum of 32-bit numbers: where its subtable's images start, and the
+// pictures' one size times its place among them. Where int has 32 bits a size of 2³¹ is negative,
+// and twice it wraps to 0: the third picture would be read where the first one is. Like a 64-bit
+// int, the reader must find no picture 2³² bytes into the bitmap data.
+func TestAPicturesOffsetPastIntsRangeFindsNoPicture(test *testing.T) {
+	font, err := Parse(colourfonttest.FontIndexedBy(2, fuzzedCharacters...))
+	if err != nil {
+		test.Fatal(err)
+	}
+	const imageSizeOffset = 8 // after the subtable's header: its formats and where its images start
+	const halfOfTwoToThe32 = 1 << 31
+	subtable := font.strike.indexArrayStart + int(binary.BigEndian.Uint32(font.strike.indexArray[4:]))
+	binary.BigEndian.PutUint32(font.bitmapLookup[subtable+imageSizeOffset:], halfOfTwoToThe32)
+	if picture, found := font.Picture(fuzzedCharacters[2]); found {
+		test.Errorf("the third picture, 2³² bytes in, was found: %d bytes", len(picture.png))
+	}
+}
+
+// A PNG's header may say any size, and decoding allocates what it says before reading a pixel: a
+// picture wider than its metrics can say is refused before it is decoded, and one as wide as they
+// can say is read.
+func TestAPictureLargerThanItsMetricsCanSayIsRefused(test *testing.T) {
+	for _, width := range []int{largestPictureSide, largestPictureSide + 1} {
+		var encoded bytes.Buffer
+		if err := png.Encode(&encoded, image.NewGray(image.Rect(0, 0, width, 1))); err != nil {
+			test.Fatal(err)
+		}
+		_, err := Picture{png: encoded.Bytes()}.Decode()
+		if refused := errors.Is(err, invalid); refused != (width > largestPictureSide) {
+			test.Errorf("a picture %d pixels wide: %v", width, err)
 		}
 	}
 }

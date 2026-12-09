@@ -135,8 +135,8 @@ func (files *fontFileEmoji) make(character rune, size int) (*emojiGlyph, emojiAn
 	if decoded == nil && files.unread() {
 		return nil, emojiUnread
 	}
-	if decoded == nil {
-		return nil, emojiMissing
+	if decoded == nil || picture.Width > largestGlyphInEms || picture.Height > largestGlyphInEms {
+		return nil, emojiMissing // no picture, or a broken font's, which would scale to gigabytes
 	}
 	pixels := float32(size)
 	width, height := max(int(picture.Width*pixels+0.5), 1), max(int(picture.Height*pixels+0.5), 1)

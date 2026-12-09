@@ -75,17 +75,6 @@ func BenchmarkDrawingTheCommonCharactersOfAFace(benchmark *testing.B) {
 	benchmark.ReportMetric(float64(len(commonCharacters())), "glyphs/op")
 }
 
-// BenchmarkRasterisingAGlyph is one glyph rasterised (no atlas copy).
-func BenchmarkRasterisingAGlyph(benchmark *testing.B) {
-	painter := newTestPainter(benchmark)
-	face := painter.fonts.face(regularFace, 26)
-	benchmark.ReportAllocs()
-	benchmark.ResetTimer()
-	for iteration := range benchmark.N {
-		rasteriseGlyph(face, rune('A'+iteration%26))
-	}
-}
-
 // BenchmarkFindingAGlyph isolates the per-rune font lookup drawable does.
 func BenchmarkFindingAGlyph(benchmark *testing.B) {
 	painter := newTestPainter(benchmark)
@@ -243,6 +232,10 @@ func TestAFontOfACollectionIsReadFromItsOwnDirectory(test *testing.T) {
 	}
 	if hasKerning(fontSource{collection, 0}) != true {
 		test.Fatal("a directory past the end of the file was read as having no kerning")
+	}
+	binary.BigEndian.PutUint32(collection[12:], 0xFFFFFFF0) // as an int of 32 bits, 16 bytes before the file
+	if hasKerning(fontSource{collection, 0}) != true {
+		test.Fatal("a directory 4 GB into the file was read as having no kerning")
 	}
 }
 

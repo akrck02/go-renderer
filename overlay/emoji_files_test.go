@@ -2,9 +2,11 @@ package overlay
 
 import (
 	"bytes"
+	"encoding/binary"
 	"image"
 	"image/color"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -168,4 +170,33 @@ func TestAnEmojiAtANewSizeComesWhollyFromTheFirstFontOnceItIsRead(test *testing.
 func colourAtMiddle(glyph *emojiGlyph) color.NRGBA {
 	pixels := glyph.picture.Pixels
 	return pixels.NRGBAAt(pixels.Bounds().Dx()/2, pixels.Bounds().Dy()/2)
+}
+
+// tableAt is where a font's table of a tag starts, as its directory says: 16-byte records after a
+// 12-byte header, each a tag, a checksum, an offset and a length.
+func tableAt(test *testing.T, font []byte, tag string) int {
+	test.Helper()
+	const headerSize, recordSize, offsetInRecord = 12, 16, 8
+	for index := range int(binary.BigEndian.Uint16(font[4:])) {
+		record := headerSize + recordSize*index
+		if string(font[record:record+len(tag)]) == tag {
+			return int(binary.BigEndian.Uint32(font[record+offsetInRecord:]))
+		}
+	}
+	test.Fatalf("the font has no %s table", tag)
+	return 0
+}
+
+// A colour font says how large each emoji is, in its strike's pixels: a broken one may say 255
+// pixels in a strike of 8 per em, some 32 ems, which scaled to a large size takes gigabytes. An
+// emoji past largestGlyphInEms is not drawn.
+func TestAnEmojiFarLargerThanItsSizeIsNotDrawn(test *testing.T) {
+	font := colourfonttest.Font(wave)
+	const heightAndWidth = 4 // after CBDT's version, the picture's small metrics start
+	pictureMetrics := tableAt(test, font, "CBDT") + heightAndWidth
+	font[pictureMetrics], font[pictureMetrics+1] = math.MaxUint8, math.MaxUint8
+	files := newFontFileEmoji(withFontFolder(test, map[string][]byte{"NotoColorEmoji.ttf": font}).Folders)
+	if _, answer := files.emoji(wave, 16); answer != emojiMissing {
+		test.Fatalf("an emoji of 32 ems was answered %v, not emojiMissing", answer)
+	}
 }

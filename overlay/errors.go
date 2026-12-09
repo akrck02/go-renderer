@@ -17,3 +17,8 @@ var atlasFull = failure.Define("overlay.atlas-full", "the overlay's images are f
 // SystemFontNotFound is returned by SystemFonts when none of the system's interface fonts it knows
 // is on this device; the Go fonts are still there to draw with.
 var SystemFontNotFound = failure.Define("overlay.system-font-not-found", "the system's interface font is not on this device")
+
+// glyphTooLarge is reported once, through Painter.Report, when a font's glyph is far larger than
+// the size it is drawn at (largestGlyphInEms), as only a broken or hostile font's is; it is not
+// drawn, and the text around it keeps its place.
+var glyphTooLarge = failure.Define("overlay.glyph-too-large", "a font's glyph is far larger than the size it is drawn at: it is not drawn")

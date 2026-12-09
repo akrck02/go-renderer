@@ -119,6 +119,15 @@ func (painter *Painter) reportFull() {
 	painter.Report(atlasFull.Error())
 }
 
+// reportRefusedGlyph tells the program, once, that a glyph was not drawn (glyphTooLarge).
+func (painter *Painter) reportRefusedGlyph() {
+	if painter.atlas.refusedGlyph == nil {
+		return
+	}
+	painter.reportOnce(glyphTooLarge.Name(), painter.atlas.refusedGlyph.Error())
+	painter.atlas.refusedGlyph = nil
+}
+
 // Atlas returns the image the quads point into.
 func (painter *Painter) Atlas() *Atlas { return painter.atlas }
 
@@ -137,6 +146,7 @@ func (painter *Painter) Paint(overlay *scene.Overlay, anchors map[*scene.Node]gr
 	}
 	painter.atlas.restartable = false
 	painter.reportFull()
+	painter.reportRefusedGlyph()
 	return painter.quads
 }
 

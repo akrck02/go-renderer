@@ -2,10 +2,12 @@ package overlay
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/color"
 	"image/draw"
 	"math"
+	"os"
 	"slices"
 	"testing"
 	"time"
@@ -384,5 +386,47 @@ func TestTheAtlasGrowsOnlyWhenAPictureComesBackTwiceRunning(test *testing.T) {
 	storeInAFrame(atlas, second, mask) // came back twice running: grows
 	if atlas.Size() <= initialAtlasSize {
 		test.Errorf("a picture coming back twice running left the atlas at %d", atlas.Size())
+	}
+}
+
+// hugeGlyphFont is a 636-byte TrueType font (testdata/huge-glyph.ttf, made with fontTools) whose
+// glyph for a is a square of 30,000 units in an em of 16: 30,000 pixels a side at 16 pixels, as a
+// broken or hostile font may say. Its a moves the pen one em.
+func hugeGlyphFont(test testing.TB) []byte {
+	test.Helper()
+	data, err := os.ReadFile("testdata/huge-glyph.ttf")
+	if err != nil {
+		test.Fatal(err)
+	}
+	return data
+}
+
+// Rasterised, the huge font's a would take gigabytes (a mask of 900 million pixels, and some
+// four times as much while x/image draws it). It is refused from its bounds, before any
+// rasterising: not drawn, it keeps its advance, and the atlas keeps why for the painter to report.
+func TestAGlyphFarLargerThanItsSizeIsNotRasterised(test *testing.T) {
+	const size = 16
+	loaded, err := loadFonts(Fonts{Regular: hugeGlyphFont(test), Folders: []string{}})
+	if err != nil {
+		test.Fatal(err)
+	}
+	atlas := newAtlas()
+	entry := atlas.glyph(loaded, regularFace, size, 'a')
+	if !entry.Bounds.Empty() || entry.Advance != size {
+		test.Errorf("the huge a was placed at %v, advancing %v; want nothing drawn, advancing one em", entry.Bounds, entry.Advance)
+	}
+	if !errors.Is(atlas.refusedGlyph, glyphTooLarge) {
+		test.Errorf("the atlas kept %v, not %s", atlas.refusedGlyph, glyphTooLarge.Name())
+	}
+}
+
+// BenchmarkRasterisingAGlyph is one glyph rasterised (no atlas copy).
+func BenchmarkRasterisingAGlyph(benchmark *testing.B) {
+	painter := newTestPainter(benchmark)
+	face := painter.fonts.face(regularFace, 26)
+	benchmark.ReportAllocs()
+	benchmark.ResetTimer()
+	for iteration := range benchmark.N {
+		rasteriseGlyph(face, 26, rune('A'+iteration%26))
 	}
 }

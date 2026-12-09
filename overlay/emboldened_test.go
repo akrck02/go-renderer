@@ -21,8 +21,8 @@ func TestABoldThatIsTheRegularsFileIsDrawnBolder(test *testing.T) {
 	if boldAdvance <= regularAdvance {
 		test.Errorf("the made-up bold H advances %v, not more than the regular's %v", boldAdvance, regularAdvance)
 	}
-	regularMask, _ := rasteriseGlyph(regular, 'l')
-	boldMask, _ := rasteriseGlyph(bold, 'l')
+	regularMask, _, _ := rasteriseGlyph(regular, size, 'l')
+	boldMask, _, _ := rasteriseGlyph(bold, size, 'l')
 	if inked(boldMask.Pix) <= inked(regularMask.Pix) {
 		test.Errorf("the made-up bold l is not inked more than the regular one")
 	}

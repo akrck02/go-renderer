@@ -3,8 +3,6 @@ package overlay
 import (
 	"bytes"
 	"encoding/binary"
-	"image"
-	"image/draw"
 	"math"
 	"strconv"
 
@@ -130,15 +128,15 @@ func (set faceSet) has(name faceName) bool { return set&(1<<name) != 0 }
 func hasKerning(source fontSource) bool {
 	const headerSize, recordSize, tagSize = 12, 16, 4
 	directory, found := directoryOf(source)
-	if !found || len(source.data) < directory+headerSize {
+	if !found || uint64(len(source.data)) < directory+headerSize {
 		return true
 	}
-	tables := int(binary.BigEndian.Uint16(source.data[directory+4 : directory+6]))
-	if len(source.data) < directory+headerSize+tables*recordSize {
+	tables := binary.BigEndian.Uint16(source.data[directory+4 : directory+6])
+	if uint64(len(source.data)) < directory+headerSize+uint64(tables)*recordSize {
 		return true
 	}
 	data := source.data[directory:]
-	for index := range tables {
+	for index := range int(tables) {
 		start := headerSize + index*recordSize
 		if tag := string(data[start : start+tagSize]); tag == "kern" || tag == "GPOS" {
 			return true
@@ -153,7 +151,8 @@ const collectionTag = "ttcf"
 
 // directoryOf is where a font's table directory starts in its file: at the start of a file of one
 // font, else where the collection's header says. found is false for a header too short to say.
-func directoryOf(source fontSource) (offset int, found bool) {
+// The offset stays a number of 64 bits: as an int of 32 bits (the 3DS) it could be negative.
+func directoryOf(source fontSource) (offset uint64, found bool) {
 	const headerSize, offsetSize = 12, 4
 	if len(source.data) < headerSize || string(source.data[:len(collectionTag)]) != collectionTag {
 		return 0, true
@@ -162,7 +161,7 @@ func directoryOf(source fontSource) (offset int, found bool) {
 	if source.index < 0 || len(source.data) < at+offsetSize {
 		return 0, false
 	}
-	return int(binary.BigEndian.Uint32(source.data[at:])), true
+	return uint64(binary.BigEndian.Uint32(source.data[at:])), true
 }
 
 type fallbackKey struct {
@@ -330,36 +329,22 @@ func (loaded *fonts) hasOwnGlyph(face font.Face, character rune) bool {
 	return found
 }
 
-// glyph returns the picture of a character in a face of the fonts, drawing it into the atlas the
-// first time. The entry's offset places the picture relative to the dot on the baseline.
-func (atlas *Atlas) glyph(loaded *fonts, name faceName, size int, character rune) atlasEntry {
-	key := entryKey{kind: glyphEntry, face: name, size: size, character: character}
-	if entry, found := atlas.entries[key]; found {
-		return entry
-	}
-	mask, entry := rasteriseGlyph(loaded.faceFor(name, size, character), character)
-	return atlas.store(key, mask, entry)
-}
+// largestGlyphInEms bounds a glyph's width and height, in ems of the size it is drawn at. A font
+// says how large its glyphs are, and a broken or hostile one may say thousands of ems: a 636-byte
+// font declares a glyph 30,000 pixels a side at 16 pixels, gigabytes to rasterise. Real glyphs
+// stay within about 3 ems (a tall Tibetan stack, a calligraphic swash, a math font's largest
+// brace); 8 leaves them room, and makes what one glyph costs follow the size the program asks
+// for, never what a font file says. (A glyph that passes the atlas's side is not drawn either.)
+const largestGlyphInEms = 8
 
-func rasteriseGlyph(face font.Face, character rune) (*image.Alpha, atlasEntry) {
-	if face == nil {
-		return nil, atlasEntry{}
-	}
-	bounds, mask, maskPoint, advance, found := face.Glyph(fixed.Point26_6{}, character)
-	if !found {
-		return nil, atlasEntry{}
-	}
-	entry := atlasEntry{Offset: bounds.Min, Advance: toPixels(advance)}
-	if bounds.Empty() {
-		return nil, entry
-	}
-	copied := image.NewAlpha(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
-	if alpha, isAlpha := mask.(*image.Alpha); isAlpha { // what the fonts give: copied a row at a time
-		copyAlpha(copied, copied.Bounds(), alpha, maskPoint)
-		return copied, entry
-	}
-	draw.Draw(copied, copied.Bounds(), mask, maskPoint, draw.Src)
-	return copied, entry
+// isTooLarge tells whether a glyph is wider or taller than largestGlyphInEms at size pixels, from
+// its outline's bounds, which cost no rasterising. The sides are taken in 64 bits: a hostile
+// font's bounds may lie far apart.
+func isTooLarge(face font.Face, size int, character rune) bool {
+	bounds, _, found := face.GlyphBounds(character)
+	largest := int64(largestGlyphInEms) * int64(size) * int64(fixed.I(1))
+	width, height := int64(bounds.Max.X)-int64(bounds.Min.X), int64(bounds.Max.Y)-int64(bounds.Min.Y)
+	return found && (width > largest || height > largest)
 }
 
 // hasGlyph tells whether a face, or the system's fonts for it, can draw a character. The face's

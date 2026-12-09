@@ -2,9 +2,12 @@ package overlay
 
 import (
 	"image"
+	"image/draw"
 	"math"
 
 	"github.com/akrck02/go-renderer/overlay/internal/circlemask"
+	"golang.org/x/image/font"
+	"golang.org/x/image/math/fixed"
 )
 
 // Atlas is one grey image holding the shapes the overlay draws: the glyphs of the text, the
@@ -27,6 +30,8 @@ type Atlas struct {
 	shelves shelves
 	entries map[entryKey]atlasEntry
 	full    bool // a picture found no room at the largest side: it is not drawn
+	// refusedGlyph is why a glyph was last not drawn (glyphTooLarge), until the painter reports it
+	refusedGlyph error
 	// restartable says the atlas may start again, empty, rather than grow, for a picture that
 	// finds no room (the painter's first pass over a frame); restarted says it did
 	restartable, restarted bool
@@ -329,6 +334,48 @@ func (atlas *Atlas) stretchedShadow(radius, blur int) atlasEntry {
 	}
 	blurDrawn := float64(key.extra) / sixteenths
 	return atlas.store(key, circlemask.Shadow(largestDiscRadius-blurDrawn, blurDrawn), atlasEntry{})
+}
+
+// glyph returns the picture of a character in a face of the fonts, drawing it into the atlas the
+// first time. The entry's offset places the picture relative to the dot on the baseline.
+func (atlas *Atlas) glyph(loaded *fonts, name faceName, size int, character rune) atlasEntry {
+	key := entryKey{kind: glyphEntry, face: name, size: size, character: character}
+	if entry, found := atlas.entries[key]; found {
+		return entry
+	}
+	mask, entry, err := rasteriseGlyph(loaded.faceFor(name, size, character), size, character)
+	if err != nil {
+		atlas.refusedGlyph = err // kept, with its entry, until the painter reports it
+	}
+	return atlas.store(key, mask, entry)
+}
+
+// rasteriseGlyph draws a character of a face of size pixels into a mask of its own, and says
+// where it sits. A glyph larger than largestGlyphInEms is not drawn (glyphTooLarge): it keeps its
+// advance, so the text around it keeps its place.
+func rasteriseGlyph(face font.Face, size int, character rune) (*image.Alpha, atlasEntry, error) {
+	if face == nil {
+		return nil, atlasEntry{}, nil
+	}
+	if isTooLarge(face, size, character) {
+		advance, _ := face.GlyphAdvance(character) // found, as its bounds were
+		return nil, atlasEntry{Advance: toPixels(advance)}, glyphTooLarge
+	}
+	bounds, mask, maskPoint, advance, found := face.Glyph(fixed.Point26_6{}, character)
+	if !found {
+		return nil, atlasEntry{}, nil
+	}
+	entry := atlasEntry{Offset: bounds.Min, Advance: toPixels(advance)}
+	if bounds.Empty() {
+		return nil, entry, nil
+	}
+	copied := image.NewAlpha(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
+	if alpha, isAlpha := mask.(*image.Alpha); isAlpha { // what the fonts give: copied a row at a time
+		copyAlpha(copied, copied.Bounds(), alpha, maskPoint)
+		return copied, entry, nil
+	}
+	draw.Draw(copied, copied.Bounds(), mask, maskPoint, draw.Src)
+	return copied, entry, nil
 }
 
 // paintGlyph draws one character with its dot at (x, y) and returns its entry.
