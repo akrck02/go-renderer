@@ -24,10 +24,10 @@ const (
 	bytesPerIndex = 4
 	// bytesPerInstance is an instance's transform (16 floats) and colour (4 floats).
 	bytesPerInstance = (16 + 4) * bytesPerFloat
-	// bytesPerNode is a node: its definition as read from the file and the scene's node made of it.
-	// A node may be written in three bytes ({},), so nodes alone could take a hundred times their
-	// file.
-	bytesPerNode = int64(unsafe.Sizeof(gltfNodeDefinition{}) + unsafe.Sizeof(scene.Node{}))
+	// bytesPerNode is a node: its definition as read from the file, the scene's node made of it,
+	// and its place among its parent's children (in a tree a node is a child once at most). A node
+	// may be written in three bytes ({},), so nodes alone could take a hundred times their file.
+	bytesPerNode = int64(unsafe.Sizeof(gltfNodeDefinition{}) + unsafe.Sizeof(scene.Node{}) + unsafe.Sizeof(&scene.Node{}))
 	// bytesPerPrimitiveNode is a child node made for a primitive past its mesh's first, and its
 	// place among its parent's children.
 	bytesPerPrimitiveNode = int64(unsafe.Sizeof(scene.Node{}) + unsafe.Sizeof(&scene.Node{}))

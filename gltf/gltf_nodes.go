@@ -35,7 +35,8 @@ func (file *gltfFile) buildTree(rootNumber int, built []bool, meshes [][]*scene.
 	return root, nil
 }
 
-// buildNode builds a node, depth levels down its tree, without its children, marking it in built.
+// buildNode builds a node, depth levels down its tree, without its children but with room for
+// them, marking it in built.
 // glTF's nodes form trees, so a node met a second time has two parents, or is its own ancestor:
 // both are invalid, and building either would copy it once per listing, or forever.
 func (file *gltfFile) buildNode(nodeNumber, depth int, built []bool, meshes [][]*scene.Mesh) (*scene.Node, error) {
@@ -55,15 +56,20 @@ func (file *gltfFile) buildNode(nodeNumber, depth int, built []bool, meshes [][]
 	if err != nil {
 		return nil, err
 	}
+	var primitives []*scene.Mesh
 	if definition.Mesh != nil {
 		if err := checkNumber("mesh", *definition.Mesh, len(meshes)); err != nil {
 			return nil, err
 		}
-		primitives := meshes[*definition.Mesh]
+		primitives = meshes[*definition.Mesh]
 		if err := file.reservePrimitiveNodes(nodeNumber, len(primitives)); err != nil {
 			return nil, err
 		}
-		node.Children = make([]*scene.Node, 0, max(len(primitives)-1, 0)+len(definition.Children))
+	}
+	if childCount := max(len(primitives)-1, 0) + len(definition.Children); childCount > 0 {
+		node.Children = make([]*scene.Node, 0, childCount)
+	}
+	if definition.Mesh != nil {
 		attachPrimitives(node, primitives, instances, isGround(definition.Extras))
 	}
 	return node, nil

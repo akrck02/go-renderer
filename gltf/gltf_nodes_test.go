@@ -446,22 +446,29 @@ func TestManyNodesOfAMeshOfManyPrimitivesAreRefused(test *testing.T) {
 	}
 }
 
-// A node's children are the child nodes made for its mesh's other primitives and the children
-// the file gives it. Its list of them is made once at its full length: grown for the primitives
-// alone, it doubled when the file's children were added, past what the allowance had counted.
+// A node's children are the child nodes made for its mesh's other primitives, if it shows a mesh,
+// and the children the file gives it. Its list of them is made once at its full length, which the
+// allowance counts: grown by appending instead, it could double past what was counted.
 func TestANodesChildrenAreHeldInAListOfExactlyTheirNumber(test *testing.T) {
 	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
 	document := triangleDocument(positions)
 	primitive := map[string]any{"attributes": map[string]int{"POSITION": 0}}
 	document["meshes"] = []any{map[string]any{"primitives": []any{primitive, primitive, primitive}}}
-	document["nodes"] = []any{map[string]any{"name": "parent", "mesh": 0, "children": []int{1}}, map[string]any{"name": "child"}}
+	document["nodes"] = []any{
+		map[string]any{"name": "parent", "mesh": 0, "children": []int{1}},
+		map[string]any{"name": "group", "children": []int{2, 3, 4}},
+		map[string]any{"name": "first"}, map[string]any{"name": "second"}, map[string]any{"name": "third"},
+	}
 	loaded, err := LoadScene(writeGLB(test, document, positions))
 	if err != nil {
 		test.Fatal(err)
 	}
 	parent := loaded.Nodes[0]
-	if len(parent.Children) != 3 || cap(parent.Children) != 3 {
-		test.Errorf("the parent holds %d children in room for %d; want 3 in room for 3", len(parent.Children), cap(parent.Children))
+	group := parent.Children[2]
+	for _, node := range []*scene.Node{parent, group} {
+		if len(node.Children) != 3 || cap(node.Children) != 3 {
+			test.Errorf("%s holds %d children in room for %d; want 3 in room for 3", node.Name, len(node.Children), cap(node.Children))
+		}
 	}
 }
 
