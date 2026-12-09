@@ -5,9 +5,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-gl/glfw/v3.4/glfw"
+
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/window"
-	"github.com/go-gl/glfw/v3.4/glfw"
 )
 
 // countingApplication is an application that counts its update steps.
@@ -176,5 +177,30 @@ func TestAFrameAskedForLaterStaysAskedForAfterALookAtThePad(test *testing.T) {
 	}
 	if len(window.waits) != 1 || window.waits[0] != padLookInterval {
 		test.Fatalf("waited %v; want one look at the pad", window.waits)
+	}
+}
+
+// A whole turn of the loop of a real window (events, update steps, a frame drawn), continuous or
+// on demand, allocates nothing, now that its sizes are kept.
+func TestATurnOfTheLoopAllocatesNothing(test *testing.T) {
+	glfwWindow := openScreenTestWindow(test, 400, 300)
+	updates := 0
+	app := countingApplication(&updates)
+	app.Input = input.NewState()
+	ForwardInput(glfwWindow, app.Input)
+	clock := window.NewClock(1.0 / 120) // a step due at nearly every turn
+	running := newLoop(glfwWindow, app, clock, func() error { return nil })
+	running.resize = followResizing(glfwWindow, app, clock, func() error { return nil })
+	for range 5 {
+		if err := running.frame(); err != nil {
+			test.Fatal(err)
+		}
+	}
+	if allocations := testing.AllocsPerRun(20, func() { _ = running.frame() }); allocations != 0 {
+		test.Errorf("a turn of the loop allocated %v times", allocations)
+	}
+	running.onDemand = true
+	if allocations := testing.AllocsPerRun(20, func() { app.Input.RequestFrame(0); _ = running.frame() }); allocations != 0 {
+		test.Errorf("a turn of the loop on demand allocated %v times", allocations)
 	}
 }

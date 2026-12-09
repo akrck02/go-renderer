@@ -78,9 +78,14 @@ func TestNoPackageHoldsMoreThanTwentyFiveFiles(test *testing.T) {
 }
 
 // A file longer than about 400 lines holds several parts of its package: split by part (node,
-// scene, errors), each is read whole. A generated file is a table no one reads through.
+// scene, errors), each is read whole. A generated file is a table no one reads through. A test
+// file holds all the tests of its source file, however many (x_test.go tests x.go), so only
+// sources are held to the length: a long test file says its source may hold two parts.
 func TestNoFileIsLongerThanFourHundredLines(test *testing.T) {
 	for _, path := range moduleGoFiles(test) {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
 		lines, generated := fileLines(test, path)
 		if !generated && lines > mostFileLines {
 			test.Errorf("%s is %d lines long, more than %d: split it into parts", path, lines, mostFileLines)

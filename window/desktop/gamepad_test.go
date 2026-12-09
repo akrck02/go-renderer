@@ -78,3 +78,36 @@ func TestAnInfiniteAxisReadsAsAtRest(test *testing.T) {
 		test.Errorf("an infinite x and an axis of -0.5 read as %v, %v; want 0, 0.5", x, y)
 	}
 }
+
+// A pad resting with its sticks a little off centre, as worn sticks do, holds nothing and asks for
+// no frame: a window drawing on demand stays asleep.
+func TestASticksDriftInsideTheDeadZoneHoldsNothing(test *testing.T) {
+	state, pad := input.NewState(), &gamePad{}
+	var axes [6]float32
+	axes[glfw.AxisLeftX], axes[glfw.AxisLeftY] = 0.1, -0.1
+	axes[glfw.AxisRightX] = -0.14
+	for range 2 {
+		if pad.follow(state, axes, [15]glfw.Action{}) {
+			test.Fatal("a stick drifting inside the dead zone asked for a frame")
+		}
+	}
+	if state.AnyHeld() || state.Feed().HasInput() {
+		test.Fatal("a stick drifting inside the dead zone counts as held or as input")
+	}
+}
+
+// A pad that reports a broken axis (NaN, as a worn or badly mapped pad can) must not keep the
+// loop drawing forever: NaN differs from itself, so a stick that reads it looks moved every frame.
+func TestABrokenAxisNeitherReachesTheStickNorKeepsAskingForFrames(test *testing.T) {
+	state := input.NewState()
+	pad := new(gamePad)
+	var axes [6]float32
+	axes[glfw.AxisLeftX] = float32(math.NaN())
+	pad.follow(state, axes, [15]glfw.Action{})
+	if x, y := state.Stick(); math.IsNaN(x) || math.IsNaN(y) {
+		test.Errorf("the stick reads %v, %v", x, y)
+	}
+	if pad.follow(state, axes, [15]glfw.Action{}) {
+		test.Error("an unchanged broken axis still asks for a frame")
+	}
+}
