@@ -20,7 +20,8 @@ const minimumDashPattern = 0.5
 
 // pieceCorners is how many corners the polygon a straight piece of a stroke paints has at the
 // most: its four, and three for the join at its end. pieceBytes is what its edges, one for each
-// corner, take from the picture's allowance.
+// corner, take from the picture's allowance when the piece is not one read but added: a curve's
+// piece past its first, or a dash.
 const (
 	pieceCorners = 7
 	pieceBytes   = pieceCorners * edgeBytes
@@ -51,16 +52,58 @@ type run struct {
 // strokeEdges adds to edges the area a stroke paints, placed in pixels, to fill by the non-zero
 // rule: a polygon along each straight piece, holding the join at its end, a polygon for each cap
 // and each round join. Each is turned the same way round, so where they overlap they add up
-// instead of cancelling out. The edges it makes are taken from the pen's allowance.
+// instead of cancelling out. What it adds to the pieces read is taken from the pen's allowance.
 func strokeEdges(steps []step, drawn pen, edges []edge) []edge {
 	runs := runsOf(steps, curveTolerance/drawn.pixelsPerUnit, drawn.memory)
 	if drawn.dashes != nil && patternLength(drawn.dashes)*drawn.pixelsPerUnit >= minimumDashPattern {
 		runs = dashed(runs, drawn.dashes, drawn.dashOffset, drawn.memory)
 	}
+	edges = grown(edges, drawn.room(runs))
 	for _, each := range runs {
 		edges = drawn.stretch(edges, each)
 	}
 	return edges
+}
+
+// room is how many edges stroking runs makes at the most: a polygon of up to pieceCorners corners
+// for each straight piece, and the caps and round joins the allowance still gives. A stroke makes
+// its room once, where growing a list of millions of edges would copy it.
+func (drawn pen) room(runs []run) int {
+	corners, extra := 0, 0
+	for _, stretched := range runs {
+		count := len(stretched.points)
+		switch {
+		case count == 1:
+			extra += drawn.capCorners()
+		case stretched.closed:
+			corners += pieceCorners * count
+		default:
+			corners += pieceCorners * (count - 1)
+			extra += 2 * drawn.capCorners()
+		}
+		extra += roundSides * drawn.roundJoins(stretched)
+	}
+	return corners + min(extra, drawn.memory.left/edgeBytes)
+}
+
+// capCorners is how many corners the polygon of one of the pen's caps has.
+func (drawn pen) capCorners() int {
+	return [...]int{buttCap: 0, roundCap: roundSides, squareCap: 4}[drawn.cap]
+}
+
+// roundJoins is how many of a run's joins would be circles of their own.
+func (drawn pen) roundJoins(stretched run) int {
+	points, count, joins := stretched.points, len(stretched.points), 0
+	for index, at := range points {
+		if count < 2 || !stretched.closed && (index == 0 || index == count-1) {
+			continue // an open run's ends are capped, not joined
+		}
+		before, after := points[(index+count-1)%count], points[(index+1)%count]
+		if drawn.rounds(direction(before, at), direction(at, after)) {
+			joins++
+		}
+	}
+	return joins
 }
 
 // stretch adds the polygons of one run's stroke to edges.
@@ -109,7 +152,7 @@ func (drawn pen) corner(polygon []point, before, at, after point) ([]point, bool
 	if math.Abs(turn) < 1e-9 && into.x*out.x+into.y*out.y > 0 {
 		return polygon, false // straight on: no corner
 	}
-	if drawn.join == roundJoin && drawn.bevelMiss(into, out)*drawn.pixelsPerUnit >= roundJoinTolerance && drawn.allowed(roundSides) {
+	if drawn.rounds(into, out) && drawn.allowed(roundSides) {
 		return polygon, true
 	}
 	outer := -math.Copysign(1, turn) // the side of the turn's outside
@@ -163,6 +206,12 @@ func (drawn pen) dot(edges []edge, at point) []edge {
 			{at.x + drawn.half, at.y + drawn.half}, {at.x - drawn.half, at.y + drawn.half}})
 	}
 	return edges
+}
+
+// rounds says whether a run turning from one direction into another is joined by a circle of its
+// own, as a round join is where a bevel falls too far inside it.
+func (drawn pen) rounds(into, out point) bool {
+	return drawn.join == roundJoin && drawn.bevelMiss(into, out)*drawn.pixelsPerUnit >= roundJoinTolerance
 }
 
 // bevelMiss is how far a bevel across a turn falls inside the round join's circle:

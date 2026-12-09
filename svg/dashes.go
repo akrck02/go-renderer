@@ -14,7 +14,7 @@ func dashed(runs []run, dashes []float64, offset float64, memory *allowance) []r
 		if each.closed {
 			along = append(along[:len(along):len(along)], along[0])
 		}
-		pieces = append(pieces, dashesAlong(along, newDashWalk(dashes, offset), memory)...)
+		pieces = appendDashes(pieces, along, newDashWalk(dashes, offset), memory)
 	}
 	return pieces
 }
@@ -52,10 +52,9 @@ func (walk *dashWalk) next() {
 	walk.left, walk.on = walk.dashes[walk.index], !walk.on
 }
 
-// dashesAlong walks a line of points, keeping the dashes as runs of their own, as long as the
-// allowance gives for each cut.
-func dashesAlong(points []point, walk dashWalk, cuts *allowance) []run {
-	var pieces []run
+// appendDashes walks a line of points, adding its dashes to pieces as runs of their own, as long as
+// the allowance gives for each cut.
+func appendDashes(pieces []run, points []point, walk dashWalk, cuts *allowance) []run {
 	var current []point
 	if walk.on {
 		current = []point{points[0]}
@@ -67,7 +66,7 @@ func dashesAlong(points []point, walk dashWalk, cuts *allowance) []run {
 			done += walk.left
 			at := add(from, scaled(direction(from, to), done))
 			if walk.on {
-				pieces = append(pieces, run{points: append(current, at)})
+				pieces = append(grown(pieces, 1), run{points: append(current, at)})
 				current = nil
 			} else {
 				current = []point{at}
@@ -80,7 +79,7 @@ func dashesAlong(points []point, walk dashWalk, cuts *allowance) []run {
 		}
 	}
 	if walk.on && len(current) > 1 {
-		pieces = append(pieces, run{points: current})
+		pieces = append(grown(pieces, 1), run{points: current})
 	}
 	return pieces
 }

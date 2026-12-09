@@ -163,7 +163,7 @@ func TestACapPastThePicturesAllowanceIsDrawnAsAButt(test *testing.T) {
 		cap              lineCap
 		worth, wantEdges int // a polygon's edges: one for each side
 	}{{roundCap, roundSides, roundSides}, {squareCap, pieceCorners, 4}} {
-		needed := pieceBytes + each.worth*edgeBytes // the line of no length, then its cap
+		needed := each.worth * edgeBytes // the cap: the line of no length is read, so free
 		for left, want := range map[int]int{needed - 1: 0, needed: each.wantEdges} {
 			drawn := pen{half: 1, cap: each.cap, pixelsPerUnit: 1, memory: &allowance{left: left}, placement: identity}
 			if got := len(strokeEdges(steps, drawn, nil)); got != want {
@@ -176,9 +176,9 @@ func TestACapPastThePicturesAllowanceIsDrawnAsAButt(test *testing.T) {
 // Hunter q, round 277: the longest stroked outline the reader keeps, a million steps
 // (largestStepCount) in a zigzag of 4 MB, is drawn as an icon within the memory
 // FuzzReadingAndDrawingAnSVG allows a document of its size, about 320 MiB. Each step is stroked by
-// a polygon of up to pieceCorners corners, kept, placed and cut into edges, about 2.5 KB a step:
-// before each piece took its corners from the picture's allowance, it allocated 2.5 GB, where the
-// guide says sizes that would take gigabytes are refused or drawn more plainly.
+// a polygon of up to pieceCorners corners: once kept as steps and grown piece by piece, about
+// 2.5 KB a step, it allocated 2.5 GB, where the guide says sizes that would take gigabytes are
+// refused or drawn more plainly. Now its edges, 224 bytes a step at the most, get their room once.
 func TestTheLongestStrokedOutlineIsDrawnWithinTheFuzzersShareOfMemory(test *testing.T) {
 	source := stroked("M0 0"+strings.Repeat("L9 5L1 9", largestStepCount/2-1), `stroke-width="0.01"`)
 	drawing := mustRead(test, source)
@@ -193,8 +193,8 @@ func TestTheLongestStrokedOutlineIsDrawnWithinTheFuzzersShareOfMemory(test *test
 
 // A document of many long strokes, 63 zigzags of 16,000 lines, 4 MB, asks for a million stroked
 // pieces. Each shape bounded on its own and its pieces kept as steps, they allocated 2.2 GB,
-// garbage the collector chases on a small device; the picture's one allowance (mostEdgeBytes)
-// bounds them all, in one list of edges used again from shape to shape.
+// garbage the collector chases on a small device; now they are cut into edges in one list used
+// again from shape to shape.
 func TestManyLongStrokedShapesAreDrawnWithinTheFuzzersShareOfMemory(test *testing.T) {
 	const shapes, linesPerShape = 63, 16000
 	zigzag := `<path d="M0 0` + strings.Repeat("L9 5L1 9", linesPerShape/2) + `"/>`
@@ -227,7 +227,6 @@ func TestADetailedDrawingOfTwentyThousandStrokedLinesIsDrawnWhole(test *testing.
 }
 
 func TestADetailedDrawingOfFortyThousandStrokedLinesIsDrawnWhole(test *testing.T) {
-	test.Skip("hunter q, round 280: past 37,449 stroked pieces in the whole picture (mostEdgeBytes / pieceBytes) every later stroke is left out, though each shape's edges reuse one list; the border is lost, drawn on e288860")
 	// The same map as above, twice as detailed: four hundred lines of a hundred pieces each, about
 	// 380 KB, still a few hundred KB. Each line's edges take the place of the one before, so no
 	// shape holds more than a hundred pieces at once, and the last line, the border, is painted.

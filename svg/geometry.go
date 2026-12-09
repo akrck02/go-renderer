@@ -3,32 +3,31 @@ package svg
 import "math"
 
 // runsOf cuts an outline into its runs of straight pieces: curves cut within a tolerance, in the
-// outline's units, and a point repeated in a row kept once. Each piece, read or cut from a curve,
-// is stroked by a polygon of its own, so it takes pieceBytes from the picture's allowance: as it
-// runs short, curves are cut into fewer pieces, and once it is spent the rest of the outline is
-// left out.
+// outline's units, and a point repeated in a row kept once. Each piece is stroked by a polygon of
+// its own: one for each step read, which reading bounds, and the pieces a curve is cut into past its
+// first take pieceBytes each from the picture's allowance, so as it runs short curves are cut into
+// fewer pieces, down to straight lines.
 func runsOf(steps []step, tolerance float64, memory *allowance) []run {
 	var runs []run
 	var current run
-	drew := false // a move alone draws nothing; a line or a close, even of no length, draws a dot
+	var cut []edge // a curve's pieces, used again by each curve
+	drew := false  // a move alone draws nothing; a line or a close, even of no length, draws a dot
 	keep := func() {
 		if drew && len(current.points) > 0 {
-			runs = append(runs, current)
+			runs = append(grown(runs, 1), current)
 		}
 		current, drew = run{}, false
 	}
 	reached := point{} // where the outline is
 	for _, piece := range steps {
-		if piece.kind != moveStep && memory.take(1, pieceBytes) == 0 {
-			break
-		}
 		switch piece.kind {
 		case moveStep:
 			keep()
 			current.points = []point{piece.points[0]}
 		case curveStep:
 			drew = true
-			for _, each := range curveEdges(reached, piece.points, tolerance, memory, pieceBytes) {
+			cut = appendCurve(cut[:0], reached, piece.points, tolerance, memory, pieceBytes)
+			for _, each := range cut {
 				current.points = appendPoint(current.points, each.to)
 			}
 		case lineStep:
@@ -61,7 +60,7 @@ func appendPoint(points []point, next point) []point {
 	if len(points) > 0 && points[len(points)-1] == next {
 		return points
 	}
-	return append(points, next)
+	return append(grown(points, 1), next)
 }
 
 // appendCircle adds to a polygon's points a polygon close to a circle.

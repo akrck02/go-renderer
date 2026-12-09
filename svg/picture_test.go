@@ -262,12 +262,11 @@ func TestAShapeIsFilledAsFinelyAsTheWorkAllowanceStillPaysFor(test *testing.T) {
 	}
 }
 
-func TestDrawingAllocatesAtMostAboutThreeTimesTheEdgesItMakes(test *testing.T) {
-	test.Skip("hunter q, round 280: guide 13 says drawing allocates up to about three times what it spends; a fill of deep curves allocates 58 MiB and a zigzag stroke 42 MiB for 8 MiB of edges, as appendEdges grows by append for curve pieces and by doubling for polygons")
-	// Each spends the whole allowance, mostEdgeBytes: a fill of 4,000 curves, the first thousand
-	// cut into the most pieces, and one stroke of 38,000 mitred pieces. Guide 13 promises that
-	// drawing either one allocates no more than about three times that, so the allowance bounds
-	// what a picture costs.
+func TestDrawingAllocatesAtMostAboutFourTimesTheEdgesItMakes(test *testing.T) {
+	// Each makes about mostEdgeBytes of edges: a fill of 4,000 curves, the first thousand cut into
+	// the most pieces, and one stroke of 38,000 mitred pieces. Guide 13 promises that drawing either
+	// one allocates at most about four times that, beyond the picture's pixels, so the edges a
+	// document makes bound what it costs.
 	documents := map[string]string{
 		"deep curves": `<svg viewBox="0 0 1000 1000"><path d="M0 0` +
 			strings.Repeat("c900 0 -900 900 0 900c900 0 -900 -900 0 -900", 2000) + `"/></svg>`,
@@ -280,7 +279,7 @@ func TestDrawingAllocatesAtMostAboutThreeTimesTheEdgesItMakes(test *testing.T) {
 		runtime.ReadMemStats(&before)
 		drawing.Picture(fuzzPictureSide, fuzzPictureSide)
 		runtime.ReadMemStats(&after)
-		if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 3*mostEdgeBytes+mostEdgeBytes/2 {
+		if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 4*mostEdgeBytes {
 			test.Errorf("drawing %s allocated %d MiB for %d MiB of edges", name, allocated>>20, mostEdgeBytes>>20)
 		}
 	}

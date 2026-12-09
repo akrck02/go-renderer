@@ -119,20 +119,32 @@ func coverage(edges []edge, box area, samples int, evenOdd bool, covered []float
 	// edges as it reaches their top, and leave it past their bottom
 	slices.SortFunc(edges, func(one, other edge) int { return cmp.Compare(one.top(), other.top()) })
 	var crossings []crossing
-	across := make([]edge, 0, len(edges)) // made once as long as it may grow: growing allocates more
-	next := 0
+	first, next := 0, 0 // the edges across a row are edges[first:next], in place
 	for row := box.top; row < box.bottom; row++ {
 		line := covered[(row-box.top)*width : (row-box.top+1)*width]
 		for next < len(edges) && edges[next].top() < float64(row+1) {
-			across, next = append(across, edges[next]), next+1
+			next++
 		}
-		across = slices.DeleteFunc(across, func(piece edge) bool { return piece.bottom() <= float64(row) })
+		first = keepBelow(edges[:next], first, float64(row))
 		for sample := range samples {
-			crossings = crossingsAt(across, float64(row)+(float64(sample)+0.5)/float64(samples), crossings[:0])
+			crossings = crossingsAt(edges[first:next], float64(row)+(float64(sample)+0.5)/float64(samples), crossings[:0])
 			addInside(span{line, box.left, 1 / float64(samples)}, crossings, evenOdd)
 		}
 	}
 	return covered
+}
+
+// keepBelow moves the edges from first on that reach below y to the end of edges, in their order,
+// and says where they start: those that end above it are done with.
+func keepBelow(edges []edge, first int, y float64) int {
+	kept := len(edges)
+	for index := len(edges) - 1; index >= first; index-- {
+		if edges[index].bottom() > y {
+			kept--
+			edges[kept] = edges[index]
+		}
+	}
+	return kept
 }
 
 // crossingsAt are where edges cross the line y, sorted along it. An edge holds its upper end and
@@ -209,10 +221,6 @@ func (line span) add(start, end float64) {
 // its first such point. No edge then holds one, so the rows that sort edges by their top see them
 // all.
 func appendEdges(edges []edge, steps []step, memory *allowance) []edge {
-	// grown to twice its length, so growing it allocates about as much again, not five times
-	if len(edges)+len(steps) > cap(edges) {
-		edges = slices.Grow(edges, len(edges)+len(steps))
-	}
 	var reached, runStart point
 	started := false // whether the run has reached a point that is a number
 	for _, piece := range steps {
@@ -224,7 +232,7 @@ func appendEdges(edges []edge, steps []step, memory *allowance) []edge {
 		case !started:
 			reached, runStart, started = piece.end(), piece.end(), true
 		case piece.kind == curveStep && isNumber(piece.points[0]) && isNumber(piece.points[1]):
-			edges = append(edges, curveEdges(reached, piece.points, curveTolerance, memory, edgeBytes)...)
+			edges = appendCurve(edges, reached, piece.points, curveTolerance, memory, edgeBytes)
 			reached = piece.points[2]
 		case piece.kind != moveStep: // a line, a close back to the run's start, or a curve to its end
 			edges = append(edges, edge{reached, piece.end()})
@@ -232,6 +240,16 @@ func appendEdges(edges []edge, steps []step, memory *allowance) []edge {
 		}
 	}
 	return closeRun(edges, reached, runStart)
+}
+
+// grown makes room in a list for more things, at least doubling its room when it grows: growing a
+// list then allocates about as much again as it holds, where append, which grows a long list by a
+// quarter, allocates about five times as much.
+func grown[Thing any](list []Thing, more int) []Thing {
+	if len(list)+more <= cap(list) {
+		return list
+	}
+	return slices.Grow(list, max(more, len(list)))
 }
 
 // isNumber says whether both of a point's coordinates are numbers.
@@ -245,18 +263,18 @@ func closeRun(edges []edge, reached, runStart point) []edge {
 	return append(edges, edge{reached, runStart})
 }
 
-// curveEdges cuts a cubic curve from where the outline has reached into straight edges that stray
-// from it by a tolerance at the most. How many it takes follows from how much the curve bends,
-// its control points' second differences, as Wang's formula gives it for a cubic:
-// √(3·2/8 · bend / tolerance). Pieces past the first are taken from the picture's allowance, each
+// appendCurve cuts a cubic curve from where the outline has reached into straight edges that stray
+// from it by a tolerance at the most, and adds them to edges. How many it takes follows from how
+// much the curve bends, its control points' second differences, as Wang's formula gives it for a
+// cubic: √(3·2/8 · bend / tolerance). Pieces past the first are taken from the picture's allowance, each
 // worth the bytes it adds: once it is spent, a curve is one straight edge.
-func curveEdges(from point, controls [3]point, tolerance float64, memory *allowance, eachBytes int) []edge {
+func appendCurve(edges []edge, from point, controls [3]point, tolerance float64, memory *allowance, eachBytes int) []edge {
 	bend := max(distance(subtract(add(from, controls[1]), controls[0]), controls[0]),
 		distance(subtract(add(controls[0], controls[2]), controls[1]), controls[1]))
 	// in floats: a bend past the largest number is infinite, which machines turn to ints differently
 	wanted := int(min(max(math.Ceil(math.Sqrt(0.75*bend/tolerance)), 1), mostCurvePieces))
 	pieces := 1 + memory.take(wanted-1, eachBytes)
-	edges := make([]edge, 0, pieces)
+	edges = grown(edges, pieces)
 	previous := from
 	for piece := 1; piece <= pieces; piece++ {
 		next := bezier(from, controls, float64(piece)/float64(pieces))

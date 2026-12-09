@@ -31,7 +31,8 @@ func (drawing *Drawing) Picture(width, height int) *draw2d.Image {
 		placement := toPixels.then(each.placement)
 		if each.fill.visible() {
 			outline = placement.placed(append(outline[:0], each.steps...))
-			edges = appendEdges(edges[:0], outline, memory)
+			// an edge for each step, and one closing the last run: room made once, but for curves
+			edges = appendEdges(grown(edges[:0], len(outline)+1), outline, memory)
 			canvas.paint(edges, each.evenOdd, each.fill.colour, work)
 		}
 		if each.stroke.visible() && each.strokeWidth > 0 {
@@ -45,14 +46,14 @@ func (drawing *Drawing) Picture(width, height int) *draw2d.Image {
 	return draw2d.NewImage(canvas.straight())
 }
 
-// mostEdgeBytes is how many bytes of edges drawing one picture may make beyond a fill's own lines,
-// which are one edge for each step read: the pieces its curves are cut into, and every polygon
-// its strokes are painted with, each the bytes of its edges (pieceBytes for a straight piece or a
-// dash). Every shape draws from the same allowance, so a document made of many shapes cannot
-// multiply it, and the edges a shape holds at once, in the one list every shape uses again, never
-// pass it. An icon spends a small part of it. Once it runs short, curves are cut into fewer
-// pieces, down to straight lines, the rest of a dashed line falls as it is (all dash or all gap),
-// round joins are bevels and caps are butts; once it is spent, the rest of a stroke is left out.
+// mostEdgeBytes is how many bytes of edges drawing one picture may make beyond those of the steps it
+// reads, which reading bounds (largestStepCount): one edge for each step of a fill, one polygon for
+// each step of a stroke. Beyond them come the pieces its curves are cut into past their
+// first, the cuts of its dashes, its round joins and its caps, each the bytes of its edges
+// (pieceBytes for a piece or a dash). Every shape draws from the same allowance, so a document made
+// of many shapes cannot multiply it; an icon spends a small part of it. Once it runs short, curves
+// are cut into fewer pieces, down to straight lines, the rest of a dashed line falls as it is (all
+// dash or all gap), round joins are bevels and caps are butts. No stroke is ever cut short.
 const mostEdgeBytes = 8 << 20
 
 // allowance is what is left of what drawing a picture may make or do: bytes of edges, or work.

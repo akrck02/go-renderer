@@ -66,14 +66,15 @@ Drawing has two limits of its own, which no error reports. All of a picture's sh
 so a document cannot multiply them by repeating itself, and past them the picture is still drawn,
 more plainly:
 
-- **Memory.** A picture may make 8 MiB of edges, the straight pieces it is filled from, beyond one
-  for each step of a fill, which reading already bounds: the pieces its curves are cut into, and
-  the polygons its strokes are painted with, one for each straight piece or dash (seven edges at
-  the most, 224 bytes), each round join and each cap. That is about 37,000 stroked pieces; an icon
-  spends a small part of it. Drawing allocates up to about three times what it spends. As it runs short,
-  curves are cut into fewer pieces, down to straight lines, the rest of a dashed line falls as it
-  is, all dash or all gap, round joins are bevels and caps are butts; once it is spent, the rest of
-  a stroke is left out.
+- **Memory.** The steps a document reads make their own edges, the straight pieces a picture is
+  filled from: one for each step of a fill, and for each of a stroke a polygon of seven at the
+  most (224 bytes). Reading keeps about a million steps, so a shape holds 224 MiB of them at the
+  most, from a document of megabytes; an icon makes kilobytes. Beyond them a picture may make 8 MiB:
+  the pieces its curves are cut into past the first, its dashes, its round joins and its caps. As
+  that runs short, curves are cut into fewer pieces, down to straight lines, the rest of a dashed
+  line falls as it is, all dash or all gap, round joins are bevels and caps are butts; no stroke is
+  cut short. Beyond the picture's pixels, drawing allocates at most about four times the edges it
+  makes.
 - **Work.** Each shape is filled only over the pixels its edges reach, and the work of filling it,
   the rows its edges cross and the pixels it spans, comes from an allowance that grows with the
   picture's pixels: a second or two at 1,024 pixels a side, where an icon uses a fraction of it.
