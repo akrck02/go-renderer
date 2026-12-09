@@ -97,10 +97,13 @@ const (
 	gifHasColourTable       = 0x80 // the flag of a global colour table
 	gifColourTableSizeBits  = 0x07 // the flags' bits giving the table's size: 2^(bits+1) colours
 	gifBytesPerColour       = 3
-	gifExtensionIntroducer  = 0x21 // an extension: its label, then sub-blocks up to an empty one
-	gifExtensionHeaderBytes = 2    // the introducer and the label
-	gifPlainTextLabel       = 0x01 // the one extension whose sub-blocks follow a fixed header
-	gifPlainTextHeaderBytes = 13   // that header, as image/gif reads it whatever its first byte says
+	gifExtensionIntroducer  = 0x21 // an extension: its label, then what that kind holds
+	gifPlainTextLabel       = 0x01 // 13 bytes, then sub-blocks
+	gifPlainTextHeaderBytes = 13
+	gifGraphicControlLabel  = 0xf9 // 6 bytes, and nothing after them
+	gifGraphicControlBytes  = 6
+	gifCommentLabel         = 0xfe // sub-blocks only
+	gifApplicationLabel     = 0xff // a byte giving its header's size, that header, then sub-blocks
 	gifImageSeparator       = 0x2c // a frame's descriptor
 	gifFrameDescriptorBytes = 10   // the separator, the frame's left, top, width, height and flags
 	gifFrameWidthOffset     = 5    // where the frame's width lies in its descriptor, its height after
@@ -108,28 +111,47 @@ const (
 
 // gifFrameSize reads the width and height of a GIF's first frame from its descriptor, skipping
 // the colour table and the extensions before it, without decoding a pixel. It skips each
-// extension as image/gif reads it, so both find the same frame: a plain text extension's fixed
-// header, then sub-blocks. The other three image/gif reads (graphic control, comment and
-// application) are sub-blocks only, as their headers are shaped like one; a GIF breaking that
-// shape, or holding an extension of another kind, image/gif refuses to decode.
+// extension as image/gif reads it (gifExtensionEnd), so both find the same frame. image/gif
+// itself cannot be asked: it allocates a frame's pixels as soon as it has read its descriptor.
 func gifFrameSize(content []byte) (width, height int, err error) {
 	position := gifScreenEnd
 	if flags := content[gifScreenFlags]; flags&gifHasColourTable != 0 {
 		position += gifBytesPerColour << (flags&gifColourTableSizeBits + 1)
 	}
 	for position+1 < len(content) && content[position] == gifExtensionIntroducer {
-		label := content[position+1]
-		position += gifExtensionHeaderBytes
-		if label == gifPlainTextLabel {
-			position += gifPlainTextHeaderBytes
+		end, known := gifExtensionEnd(content, position+1)
+		if !known {
+			return 0, 0, failure.Wrap(ImageNotDecoded, fmt.Sprintf("a GIF extension of kind 0x%02x", content[position+1]), nil)
 		}
-		position = afterSubBlocks(content, position)
+		position = end
 	}
 	if position+gifFrameDescriptorBytes > len(content) || content[position] != gifImageSeparator {
 		return 0, 0, failure.Wrap(ImageNotDecoded, "a GIF with no frame", nil)
 	}
 	frameSize := content[position+gifFrameWidthOffset:]
 	return int(binary.LittleEndian.Uint16(frameSize)), int(binary.LittleEndian.Uint16(frameSize[2:])), nil
+}
+
+// gifExtensionEnd is where a GIF's extension whose label lies at position ends, read as
+// image/gif reads it, whatever its bytes say; known is false for a kind
+// image/gif refuses.
+func gifExtensionEnd(content []byte, position int) (end int, known bool) {
+	label := content[position]
+	position++
+	switch label {
+	case gifGraphicControlLabel:
+		return position + gifGraphicControlBytes, true
+	case gifPlainTextLabel:
+		position += gifPlainTextHeaderBytes
+	case gifCommentLabel:
+	case gifApplicationLabel:
+		if position < len(content) {
+			position += 1 + int(content[position])
+		}
+	default:
+		return 0, false
+	}
+	return afterSubBlocks(content, position), true
 }
 
 // afterSubBlocks is where a GIF's run of sub-blocks starting at position ends: each is a byte

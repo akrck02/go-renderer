@@ -334,8 +334,10 @@ func FuzzDecodingBytesCoverWhatDecodingAllocates(f *testing.F) {
 	}
 	f.Add(interlacedTranslucentPNG(fuzzedPictureSide))
 	f.Add(progressiveGreyJPEG(8 * fuzzedPictureSide))
-	f.Add(gifWithFrameAfterPlainText(fuzzedPictureSide))
 	f.Add(animatedGIF(f))
+	for _, extension := range gifExtensionsOfOddLengths() {
+		f.Add(gifWithExtensionBeforeItsFrame(extension))
+	}
 	f.Fuzz(func(test *testing.T, content []byte) {
 		counted, countErr := DecodingBytes(content)
 		var before, after runtime.MemStats
@@ -378,6 +380,50 @@ func animatedGIF(test testing.TB) []byte {
 		test.Fatal(err)
 	}
 	return buffer.Bytes()
+}
+
+// gifExtensionsOfOddLengths are a GIF's extensions of each kind image/gif reads, and one it
+// refuses, each label followed by what it holds: empty, short and long, and with headers of other
+// sizes than the specification's. Their bytes hold 1 × 1 frame descriptors where a walk that
+// misreads an extension's length would land, so the fuzzer starts next to every such mistake.
+func gifExtensionsOfOddLengths() [][]byte {
+	const longestSubBlock = 255
+	descriptors := bytes.Repeat([]byte{gifImageSeparator, 0, 0, 0, 0, 1, 0, 1, 0, 0}, 26)
+	subBlock := func(length int) []byte { return append([]byte{byte(length)}, descriptors[:length]...) }
+	join := func(parts ...[]byte) []byte { return bytes.Join(parts, nil) }
+	end := []byte{0}
+	return [][]byte{
+		{0xf9, 4, 0, 0, 0, 0, 0},                 // graphic control, as the specification has it
+		{0xf9, 0, gifImageSeparator, 0, 0, 0, 0}, // graphic control of size 0, which image/gif refuses
+		{0xfe, 0},                                // an empty comment
+		join([]byte{0xfe}, subBlock(1), end),     // a short comment
+		join([]byte{0xfe}, subBlock(longestSubBlock), subBlock(gifImageSeparator), end),
+		{0xff, 0, 0}, // an application header of size 0, no sub-blocks
+		join([]byte{0xff, 0}, subBlock(gifImageSeparator), end),
+		join([]byte{0xff, 11}, []byte("NETSCAPE2.0"), []byte{3, 1, 0, 0}, end),
+		join([]byte{0xff}, subBlock(longestSubBlock), subBlock(1), end),
+		join([]byte{0x01, 0}, descriptors[:12], end), // plain text: 13 bytes starting with a 0
+		join([]byte{0x01}, subBlock(12), subBlock(longestSubBlock), end),
+		{0x02, 0}, // a kind image/gif refuses
+	}
+}
+
+// gifWithExtensionBeforeItsFrame is a GIF of one frame, 8 pixels square, as is its screen, after
+// the extension given: its label and what it holds.
+func gifWithExtensionBeforeItsFrame(extension []byte) []byte {
+	content := []byte("GIF89a")
+	content = binary.LittleEndian.AppendUint16(content, fuzzedPictureSide)
+	content = binary.LittleEndian.AppendUint16(content, fuzzedPictureSide)
+	content = append(content, 0x80, 0, 0, 0, 0, 0, 0xff, 0xff, 0xff) // a table of 2 colours
+	content = append(content, gifExtensionIntroducer)
+	content = append(content, extension...)
+	content = append(content, gifImageSeparator, 0, 0, 0, 0)
+	content = binary.LittleEndian.AppendUint16(content, fuzzedPictureSide)
+	content = binary.LittleEndian.AppendUint16(content, fuzzedPictureSide)
+	content = append(content, 0) // no colour table of its own
+	// 8 × 8 pixels of colour 0, compressed (LZW, codes of 3 bits)
+	content = append(content, 2, 7, 0x84, 0x8f, 0xa9, 0xcb, 0xed, 0x79, 0x42, 0)
+	return append(content, 0x3b)
 }
 
 // A JPEG whose frame declares no width and 12,336 rows is refused as damaged, by PictureSize and
@@ -463,7 +509,6 @@ func gifWithFrameAfterPlainText(side uint16) []byte {
 // finds a 1 × 1 descriptor in the sub-block after it, so a GIF whose frame is 20,000 pixels square
 // would be counted as 1 × 1 instead of refused as PictureTooLarge.
 func TestAGIFsApplicationExtensionHidesNoFrameFromPictureSize(test *testing.T) {
-	test.Skip("hunter q, round 273: gifFrameSize ends an application extension at a 0 header size, image/gif reads on")
 	const decodedSide, refusedSide = 8, 20000
 	small := gifWithFrameAfterEmptyApplicationHeader(decodedSide)
 	if decoded, err := gif.Decode(bytes.NewReader(small)); err != nil || decoded.Bounds().Dx() != decodedSide {
