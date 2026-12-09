@@ -2,21 +2,19 @@ package svg
 
 import "math"
 
-// maximumDashes is how many dashes a run is cut into at the most; past them the rest of the run
-// stays as it falls, all dash or all gap. No picture shows that many, but a line far
-// longer than the picture would ask for them, and take seconds.
-const maximumDashes = 4096
-
 // dashed cuts runs into their dashes: open runs for the dashes, nothing for the gaps. Each run
-// starts the dashes again, at the offset, as SVG starts them again on each part of a path.
-func dashed(runs []run, dashes []float64, offset float64) []run {
+// starts the dashes again, at the offset, as SVG starts them again on each part of a path. Each cut
+// is a point taken from the picture's allowance: no picture shows millions of dashes, but lines
+// far longer than the picture would ask for them. Once it is spent, the rest of a run stays as it
+// falls, all dash or all gap.
+func dashed(runs []run, dashes []float64, offset float64, points *allowance) []run {
 	var pieces []run
 	for _, each := range runs {
-		points := each.points
+		along := each.points
 		if each.closed {
-			points = append(points[:len(points):len(points)], points[0])
+			along = append(along[:len(along):len(along)], along[0])
 		}
-		pieces = append(pieces, dashesAlong(points, newDashWalk(dashes, offset))...)
+		pieces = append(pieces, dashesAlong(along, newDashWalk(dashes, offset), points)...)
 	}
 	return pieces
 }
@@ -54,8 +52,9 @@ func (walk *dashWalk) next() {
 	walk.left, walk.on = walk.dashes[walk.index], !walk.on
 }
 
-// dashesAlong walks a line of points, keeping the dashes as runs of their own.
-func dashesAlong(points []point, walk dashWalk) []run {
+// dashesAlong walks a line of points, keeping the dashes as runs of their own, as long as the
+// allowance gives a point for each cut.
+func dashesAlong(points []point, walk dashWalk, cuts *allowance) []run {
 	var pieces []run
 	var current []point
 	if walk.on {
@@ -64,7 +63,7 @@ func dashesAlong(points []point, walk dashWalk) []run {
 	for index := 1; index < len(points); index++ {
 		from, to := points[index-1], points[index]
 		length, done := distance(from, to), 0.0
-		for length-done > walk.left && len(pieces) < maximumDashes {
+		for length-done > walk.left && cuts.take(1) == 1 {
 			done += walk.left
 			at := add(from, scaled(direction(from, to), done))
 			if walk.on {

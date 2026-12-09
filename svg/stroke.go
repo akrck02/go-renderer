@@ -25,6 +25,7 @@ type pen struct {
 	dashes        []float64 // a dashed stroke's dashes and gaps; none for a whole one
 	dashOffset    float64
 	pixelsPerUnit float64
+	points        *allowance // what the picture may still add, which round joins and caps take from
 }
 
 // run is one stretch of an outline, cut into straight pieces: its points, and whether it is
@@ -37,11 +38,11 @@ type run struct {
 // strokeOutline is the area a stroke paints, as an outline to fill by the non-zero rule: a
 // polygon along each straight piece, holding the join at its end, a polygon for each cap and each
 // round join. Each is turned the same way round, so where they overlap they add up instead of
-// cancelling out.
+// cancelling out. The points it adds are taken from the pen's allowance.
 func strokeOutline(steps []step, drawn pen) []step {
-	runs := runsOf(steps, curveTolerance/drawn.pixelsPerUnit)
+	runs := runsOf(steps, curveTolerance/drawn.pixelsPerUnit, drawn.points)
 	if drawn.dashes != nil && patternLength(drawn.dashes)*drawn.pixelsPerUnit >= minimumDashPattern {
-		runs = dashed(runs, drawn.dashes, drawn.dashOffset)
+		runs = dashed(runs, drawn.dashes, drawn.dashOffset, drawn.points)
 	}
 	var outline []step
 	for _, each := range runs {
@@ -96,7 +97,7 @@ func (drawn pen) corner(polygon []point, before, at, after point) ([]point, bool
 	if math.Abs(turn) < 1e-9 && into.x*out.x+into.y*out.y > 0 {
 		return polygon, false // straight on: no corner
 	}
-	if drawn.join == roundJoin && drawn.bevelMiss(into, out)*drawn.pixelsPerUnit >= roundJoinTolerance {
+	if drawn.join == roundJoin && drawn.bevelMiss(into, out)*drawn.pixelsPerUnit >= roundJoinTolerance && drawn.roundAllowed() {
 		return polygon, true
 	}
 	outer := -math.Copysign(1, turn) // the side of the turn's outside
@@ -118,6 +119,10 @@ func (drawn pen) corner(polygon []point, before, at, after point) ([]point, bool
 	return append(polygon, second, at), false
 }
 
+// roundAllowed says whether the picture's allowance still gives the corners of a round join or
+// cap, and takes them; once it is spent, joins are bevels and caps are butts.
+func (drawn pen) roundAllowed() bool { return drawn.points.take(roundSides) == roundSides }
+
 // roundJoin adds the circle a round join paints.
 func (drawn pen) roundJoin(outline []step, at point) []step {
 	var corners [roundSides]point
@@ -126,10 +131,10 @@ func (drawn pen) roundJoin(outline []step, at point) []step {
 
 // end adds the cap at a run's end, coming from the point before it.
 func (drawn pen) end(outline []step, before, at point) []step {
-	switch drawn.cap {
-	case roundCap:
+	switch {
+	case drawn.cap == roundCap && drawn.roundAllowed():
 		return drawn.roundJoin(outline, at)
-	case squareCap:
+	case drawn.cap == squareCap:
 		ahead := scaled(direction(before, at), drawn.half)
 		return drawn.piece(outline, at, add(at, ahead), point{}, false)
 	}
@@ -138,10 +143,10 @@ func (drawn pen) end(outline []step, before, at point) []step {
 
 // dot adds what a run of one point paints: nothing, unless its caps give it a shape.
 func (drawn pen) dot(outline []step, at point) []step {
-	switch drawn.cap {
-	case roundCap:
+	switch {
+	case drawn.cap == roundCap && drawn.roundAllowed():
 		return drawn.roundJoin(outline, at)
-	case squareCap:
+	case drawn.cap == squareCap:
 		return appendPolygon(outline, []point{{at.x - drawn.half, at.y - drawn.half}, {at.x + drawn.half, at.y - drawn.half},
 			{at.x + drawn.half, at.y + drawn.half}, {at.x - drawn.half, at.y + drawn.half}})
 	}

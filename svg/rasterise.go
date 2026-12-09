@@ -15,7 +15,8 @@ const subRows = 16
 // tolerance over its radius: at a hundredth of a pixel, a dot a pixel across keeps 98% of it.
 const curveTolerance = 0.01
 
-// mostCurvePieces is how many straight pieces a curve is cut into at the most.
+// mostCurvePieces is how many straight pieces a curve is cut into at the most; each past the first
+// is taken from the picture's allowance.
 const mostCurvePieces = 256
 
 // edge is a straight piece of an outline, in pixels.
@@ -34,9 +35,9 @@ type crossing struct {
 // coverage is how much of each pixel an outline covers, from 0 to 1, row after row: in each row
 // of samples, the edges' crossings are sorted along the row, and the spans between them that are
 // inside, as the fill rule says, are added, each pixel by the part of it they cover.
-func coverage(steps []step, width, height int, evenOdd bool) []float32 {
+func coverage(steps []step, width, height int, evenOdd bool, points *allowance) []float32 {
 	covered := make([]float32, width*height)
-	edges := flatten(steps)
+	edges := flatten(steps, points)
 	// edges from the top down, so each row looks only at those it may cross: a stroked icon has
 	// hundreds, and a row meets a few of them
 	slices.SortFunc(edges, func(one, other edge) int { return cmp.Compare(one.top(), other.top()) })
@@ -74,14 +75,25 @@ func crossingsAt(edges []edge, y float64, crossings []crossing) []crossing {
 		}
 		crossings = insertCrossing(crossings, crossing{piece.from.x + along*(piece.to.x-piece.from.x), direction})
 	}
+	if len(crossings) > fewCrossings {
+		slices.SortFunc(crossings, func(one, other crossing) int { return cmp.Compare(one.x, other.x) })
+	}
 	return crossings
 }
 
-// insertCrossing adds a crossing to a row's, kept sorted along it. A row meets a few dozen edges
-// at the most, so moving the ones past it along is cheaper than sorting them all afterwards. One
-// that is not a number goes first, as cmp.Compare orders it, so the winding stays as it was.
+// fewCrossings is how many crossings a row keeps sorted as they are added, at the most: a row of
+// an icon meets up to a few hundred, which insertion sorts quickest, but its time grows with
+// their square, and a row of a long dashed line meets hundreds of thousands, which are added
+// unsorted and sorted once.
+const fewCrossings = 256
+
+// insertCrossing adds a crossing to a row's, kept sorted along it while they are few. One that is
+// not a number goes first, as cmp.Compare orders it, so the winding stays as it was.
 func insertCrossing(crossings []crossing, added crossing) []crossing {
 	crossings = append(crossings, added)
+	if len(crossings) > fewCrossings {
+		return crossings
+	}
 	first := math.IsNaN(added.x)
 	index := len(crossings) - 1
 	for ; index > 0 && (first || crossings[index-1].x > added.x); index-- {
@@ -130,7 +142,7 @@ func addSpan(line []float32, start, end float64) {
 }
 
 // flatten cuts an outline into straight edges, each run closed, as a fill closes it.
-func flatten(steps []step) []edge {
+func flatten(steps []step, points *allowance) []edge {
 	var edges []edge
 	var reached, runStart point
 	for _, piece := range steps {
@@ -139,7 +151,7 @@ func flatten(steps []step) []edge {
 			edges = closeRun(edges, reached, runStart)
 			reached, runStart = piece.points[0], piece.points[0]
 		case curveStep:
-			edges = append(edges, curveEdges(reached, piece.points, curveTolerance)...)
+			edges = append(edges, curveEdges(reached, piece.points, curveTolerance, points)...)
 			reached = piece.points[2]
 		default: // a line, or a close back to the run's start
 			edges = append(edges, edge{reached, piece.end()})
@@ -160,11 +172,13 @@ func closeRun(edges []edge, reached, runStart point) []edge {
 // curveEdges cuts a cubic curve from where the outline has reached into straight edges that stray
 // from it by a tolerance at the most. How many it takes follows from how much the curve bends,
 // its control points' second differences, as Wang's formula gives it for a cubic:
-// √(3·2/8 · bend / tolerance).
-func curveEdges(from point, controls [3]point, tolerance float64) []edge {
+// √(3·2/8 · bend / tolerance). Pieces past the first are taken from the picture's allowance:
+// once it is spent, a curve is one straight edge.
+func curveEdges(from point, controls [3]point, tolerance float64, points *allowance) []edge {
 	bend := max(distance(subtract(add(from, controls[1]), controls[0]), controls[0]),
 		distance(subtract(add(controls[0], controls[2]), controls[1]), controls[1]))
-	pieces := min(max(int(math.Ceil(math.Sqrt(0.75*bend/tolerance))), 1), mostCurvePieces)
+	wanted := min(max(int(math.Ceil(math.Sqrt(0.75*bend/tolerance))), 1), mostCurvePieces)
+	pieces := 1 + points.take(wanted-1)
 	edges := make([]edge, 0, pieces)
 	previous := from
 	for piece := 1; piece <= pieces; piece++ {

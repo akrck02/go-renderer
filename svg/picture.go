@@ -10,6 +10,7 @@ import (
 // Picture draws the drawing into a picture of a size in pixels, in its own colours. Its view box
 // is scaled to fit and centred, as SVG draws a picture by default. It is drawn anew on each call:
 // keep the picture for as long as the size stays. A side of zero or less gives an empty picture.
+// A document that asks for more points than mostAddedPoints is drawn more plainly, as it says.
 func (drawing *Drawing) Picture(width, height int) *draw2d.Image {
 	if width <= 0 || height <= 0 {
 		// a size worked out by a layout can come out below zero (a window made very small): no
@@ -21,20 +22,40 @@ func (drawing *Drawing) Picture(width, height int) *draw2d.Image {
 		return draw2d.NewImage(canvas.straight()) // a view box of no size turns the drawing off
 	}
 	toPixels := drawing.fitting(width, height)
+	points := &allowance{left: mostAddedPoints}
 	for _, each := range drawing.shapes {
 		placement := toPixels.then(each.placement)
 		if each.fill.visible() {
 			outline := placement.placed(slices.Clone(each.steps))
-			canvas.lay(coverage(outline, width, height, each.evenOdd), each.fill.colour)
+			canvas.lay(coverage(outline, width, height, each.evenOdd, points), each.fill.colour)
 		}
 		if each.stroke.visible() && each.strokeWidth > 0 {
 			drawn := pen{half: each.strokeWidth / 2, cap: each.cap, join: each.join, miterLimit: each.miterLimit,
-				dashes: each.dashes, dashOffset: each.dashOffset, pixelsPerUnit: placement.largestStretch()}
+				dashes: each.dashes, dashOffset: each.dashOffset, pixelsPerUnit: placement.largestStretch(), points: points}
 			outline := placement.placed(strokeOutline(each.steps, drawn))
-			canvas.lay(coverage(outline, width, height, false), each.stroke.colour)
+			canvas.lay(coverage(outline, width, height, false, points), each.stroke.colour)
 		}
 	}
 	return draw2d.NewImage(canvas.straight())
+}
+
+// mostAddedPoints is how many points drawing one picture may add to the steps its shapes were read
+// with: the pieces its curves are cut into, the ends of its dashes, the corners of its round joins
+// and caps. An icon adds thousands. Every shape draws from the same allowance, so a document made
+// of many shapes cannot multiply it: once it is spent, curves are drawn as straight lines, the rest
+// of a dashed line as it falls (all dash or all gap), and round joins and caps as bevels and butts.
+// What is left is bounded by the steps the reader keeps (largestStepCount), each stroked by a
+// polygon of seven corners at the most.
+const mostAddedPoints = 1 << 18
+
+// allowance is what is left of the points drawing a picture may add.
+type allowance struct{ left int }
+
+// take takes up to a number of points from the allowance, and says how many it took.
+func (points *allowance) take(wanted int) int {
+	taken := min(max(wanted, 0), points.left)
+	points.left -= taken
+	return taken
 }
 
 // fitting is the transform from the view box to a picture's pixels: scaled to fit, centred.

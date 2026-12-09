@@ -1,11 +1,6 @@
 package svg
 
 import (
-	"context"
-	"fmt"
-	"os"
-	"os/exec"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -28,30 +23,11 @@ func TestADashedStrokePaintsItsDashesAndLeavesItsGaps(test *testing.T) {
 // million units long, far past the picture.
 const longDashedLines = 2_000
 
-// Hunter q, round 275: maximumDashes cuts each run of a path into 4,096 dashes at the most, but
-// counts them run by run (dashesAlong's pieces start empty for each), so a path of many short
-// moves, each to a line far past the picture, is cut into 4,096 dashes a line, and stroked with
-// a polygon and two caps for each. A document of 20 KB, 2,000 such lines in one path of 4,000
-// steps, well under largestStepCount, asks for 8 million dashes in one outline: gigabytes, and
-// minutes to fill, where the package promises that a document made to exhaust memory or time is
-// refused or drawn within bounds. The child that draws it may use 2 GB and 20 seconds, so the
-// test cannot take the machine's memory.
+// Hunter q, round 275: maximumDashes cut each run of a path into 4,096 dashes at the most, but
+// counted them run by run, so a path of many short moves, each to a line far past the picture,
+// was cut into 4,096 dashes a line, and stroked with a polygon for each. A document of 20 KB,
+// 2,000 such lines in one path, asked for 8 million dashes in one outline: gigabytes, and minutes
+// to fill. Every cut is now taken from the picture's one allowance, mostAddedPoints.
 func TestManyLongDashedLinesAreDrawnWithinBoundedMemory(test *testing.T) {
-	test.Skip("hunter q, round 275: maximumDashes bounds the dashes of one run, not of a path of many runs")
-	if runtime.GOOS == "js" {
-		test.Skip("a web page cannot start the child process that draws the file within bounded memory")
-	}
-	path := test.TempDir() + "/dashes.svg"
-	lines := strings.Repeat("M0 5H1e9", longDashedLines)
-	if err := os.WriteFile(path, []byte(stroked(lines, `stroke-dasharray="1"`)), 0o644); err != nil {
-		test.Fatal(err)
-	}
-	deadline, cancel := context.WithTimeout(context.Background(), svgChildLongest)
-	defer cancel()
-	command := exec.CommandContext(deadline, "sh", "-c", fmt.Sprintf("ulimit -v %d; exec \"$0\" -test.run '^TestSVGChild$'", svgChildMemoryKilobytes), os.Args[0])
-	command.Env = append(os.Environ(), useBombChild+"="+path)
-	printed, err := command.CombinedOutput()
-	if deadline.Err() != nil || err != nil || !strings.Contains(string(printed), "read: ") {
-		test.Errorf("the child ended with %v (deadline: %v) and printed:\n%.300s", err, deadline.Err(), printed)
-	}
+	readsAndDrawsInAChild(test, stroked(strings.Repeat("M0 5H1e9", longDashedLines), `stroke-dasharray="1"`))
 }

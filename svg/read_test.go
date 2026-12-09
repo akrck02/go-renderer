@@ -205,7 +205,7 @@ const (
 func TestSVGChild(test *testing.T) {
 	path := os.Getenv(useBombChild)
 	if path == "" {
-		test.Skip("run only as the child of TestAPathUsedManyTimesIsReadWithinBoundedMemory")
+		test.Skip("run only as the child of readsAndDrawsInAChild")
 	}
 	source, err := os.ReadFile(path)
 	if err != nil {
@@ -220,14 +220,21 @@ func TestSVGChild(test *testing.T) {
 
 // A file of 420 KB, one path of 20,000 lines used 20,000 times, is refused or drawn within a
 // bounded share of memory: each use reads the path's data again and keeps its own copy of its
-// 20,000 steps, 400 million in all, so the reader asks for gigabytes. The child that reads it may
-// use 2 GB, so the test cannot take the machine's memory.
+// 20,000 steps, 400 million in all, so the reader asks for gigabytes.
 func TestAPathUsedManyTimesIsReadWithinBoundedMemory(test *testing.T) {
+	readsAndDrawsInAChild(test, usedPath(20000, 20000))
+}
+
+// readsAndDrawsInAChild reads and draws a document in a child process, and fails the test unless
+// the child ends within svgChildLongest and svgChildMemoryKilobytes, so a document that takes
+// without bound cannot take the machine's memory or time.
+func readsAndDrawsInAChild(test *testing.T, document string) {
+	test.Helper()
 	if runtime.GOOS == "js" {
-		test.Skip("a web page cannot start the child process that reads the file within bounded memory")
+		test.Skip("a web page cannot start the child process that draws the file within bounded memory")
 	}
-	path := test.TempDir() + "/uses.svg"
-	if err := os.WriteFile(path, []byte(usedPath(20000, 20000)), 0o644); err != nil {
+	path := test.TempDir() + "/document.svg"
+	if err := os.WriteFile(path, []byte(document), 0o644); err != nil {
 		test.Fatal(err)
 	}
 	deadline, cancel := context.WithTimeout(context.Background(), svgChildLongest)

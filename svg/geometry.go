@@ -7,7 +7,7 @@ import (
 
 // runsOf cuts an outline into its runs of straight pieces: curves cut within a tolerance, in the
 // outline's units, and a point repeated in a row kept once.
-func runsOf(steps []step, tolerance float64) []run {
+func runsOf(steps []step, tolerance float64, points *allowance) []run {
 	var runs []run
 	var current run
 	drew := false // a move alone draws nothing; a line or a close, even of no length, draws a dot
@@ -25,7 +25,7 @@ func runsOf(steps []step, tolerance float64) []run {
 			current.points = []point{piece.points[0]}
 		case curveStep:
 			drew = true
-			for _, each := range curveEdges(reached, piece.points, tolerance) {
+			for _, each := range curveEdges(reached, piece.points, tolerance, points) {
 				current.points = appendPoint(current.points, each.to)
 			}
 		case lineStep:

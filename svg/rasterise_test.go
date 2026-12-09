@@ -2,6 +2,7 @@ package svg
 
 import (
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -66,4 +67,40 @@ func TestACircleCoversItsAreaAtEverySize(test *testing.T) {
 			test.Errorf("%s covers %.3f pixels; want %.3f", circle.name, area, circle.want)
 		}
 	}
+}
+
+// A shape reaching far past both sides of the picture fills the rows it covers, and one ending
+// inside it fills them up to its end: the crossings off the picture are folded into one before
+// each row and one at its end, and those must still open and close the spans.
+func TestAShapeReachingPastThePicturesSidesFillsItsRows(test *testing.T) {
+	across := tenUnits(`<rect x="-1e9" y="4" width="2e9" height="2"/>`)
+	for _, x := range []int{0, 5, 9} {
+		if got := opacityAt(test, across, 10, 10, x, 4); got < 0.99 {
+			test.Errorf("pixel %d of a row the shape crosses is %.2f covered, want 1", x, got)
+		}
+	}
+	fromTheLeft := tenUnits(`<rect x="-1e9" y="4" width="1000000005" height="2"/>`)
+	if opacityAt(test, fromTheLeft, 10, 10, 2, 4) < 0.99 || opacityAt(test, fromTheLeft, 10, 10, 7, 4) > 0.01 {
+		test.Error("a shape coming from far left of the picture does not end where it ends")
+	}
+}
+
+// curvesBentFarPastThePicture is a path of a thousand curves, each bent a hundred times as far as
+// the picture is wide, so each asks to be cut into the most pieces a curve is cut into.
+var curvesBentFarPastThePicture = "M0 5" + strings.Repeat("C0 1e3 10 -1e3 10 5C10 1e3 0 -1e3 0 5", 500)
+
+// A path of a thousand such curves, used a thousand times, a million steps that the reader keeps,
+// is drawn within bounded time: each use cut its curves into 256 pieces, a quarter of a thousand
+// million edges in all, and took minutes. The pieces past each curve's first are taken from the
+// picture's one allowance, and past it the curves are straight lines.
+func TestManyCurvesBentFarPastThePictureAreDrawnWithinBoundedTime(test *testing.T) {
+	path := `<defs><path id="bent" stroke="#000" stroke-linejoin="round" d="` + curvesBentFarPastThePicture + `"/></defs>`
+	readsAndDrawsInAChild(test, tenUnits(path+strings.Repeat(`<use href="#bent"/>`, 1000)))
+}
+
+// A dashed path running far to the left of the picture is drawn within bounded time: every row
+// it crosses meets the edges of all its dashes, and sorting them one by one took hours. Those left
+// of the picture are now folded into one crossing.
+func TestManyDashesLeftOfThePictureAreDrawnWithinBoundedTime(test *testing.T) {
+	readsAndDrawsInAChild(test, stroked(strings.Repeat("M0 5H-1e9", longDashedLines), `stroke-dasharray="1"`))
 }

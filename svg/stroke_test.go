@@ -147,3 +147,20 @@ func TestAStrokeIsStretchedAndSkewedWithItsShape(test *testing.T) {
 		}
 	}
 }
+
+// A round cap past the picture's allowance is drawn as a butt, which leaves a dot of no length
+// unpainted, and one within it as the circle it is: the allowance bounds how many 24-sided
+// polygons a document of many dots can ask for.
+func TestARoundCapPastThePicturesAllowanceIsDrawnAsAButt(test *testing.T) {
+	steps, err := readPathData("M5 5h0")
+	if err != nil {
+		test.Fatal(err)
+	}
+	circle := roundSides + 1 // a move to its first corner, a line to each other, and a close
+	for _, each := range []struct{ left, wantSteps int }{{roundSides - 1, 0}, {roundSides, circle}} {
+		drawn := pen{half: 1, cap: roundCap, pixelsPerUnit: 1, points: &allowance{left: each.left}}
+		if got := len(strokeOutline(steps, drawn)); got != each.wantSteps {
+			test.Errorf("with %d points left, the dot's outline holds %d steps, want %d", each.left, got, each.wantSteps)
+		}
+	}
+}

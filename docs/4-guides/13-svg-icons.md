@@ -58,6 +58,13 @@ icon needs (a radius of `1e200`, a width of `Inf`, dashes of a millionth of a pi
 near as they can be. Sizes no icon reaches are refused instead, as drawing them would take
 gigabytes and seconds.
 
+Drawing has one limit of its own, which no error reports: a picture may add about a quarter of a
+million points to the steps it was read with (the pieces its curves are cut into, the ends of its
+dashes, the corners of its round joins and caps), and all its shapes share them, so a document
+cannot multiply them by repeating itself. An icon adds a few thousand. Past them the picture is
+still drawn, more plainly: curves as straight lines, the rest of a dashed line as it falls, all
+dash or all gap, and round joins and caps as bevels and butts.
+
 Each error has a code, so a program can tell them apart without reading their text:
 
 | Code | When | The drawing |
