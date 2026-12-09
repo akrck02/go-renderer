@@ -3,6 +3,7 @@ package rules
 import (
 	"os"
 	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -54,5 +55,29 @@ func TestEveryOldPathTheMigrationPageListsIsToldInAGuide(test *testing.T) {
 		if len(formerPathsOn(page)) == 0 {
 			test.Errorf("a guide that imports github.com/akrck02/go-renderer/%s, gone since v0.5.0, passes", paths[0])
 		}
+	}
+}
+
+// goDirective is the go line of a go.mod: the least Go a module that requires this one builds with.
+var goDirective = regexp.MustCompile(`(?m)^go ([0-9.]+)$`)
+
+// The migration page tells a program which Go v0.5.0 needs, which go get then writes into the
+// program's go.mod; a go.mod that asks for a newer Go than the page says (hunter q, round 273)
+// stops a program the page told it would build.
+func TestTheMigrationPageNamesTheGoTheModuleAsksFor(test *testing.T) {
+	module, err := os.ReadFile("go.mod")
+	if err != nil {
+		test.Fatal(err)
+	}
+	version := goDirective.FindSubmatch(module)
+	if version == nil {
+		test.Fatal("go.mod has no go line")
+	}
+	page, err := os.ReadFile(migrationPage)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if want := "v0.5.0 asks for Go " + string(version[1]) + "."; !strings.Contains(string(page), want) {
+		test.Errorf("%s does not say %q, the go line of go.mod", migrationPage, want)
 	}
 }

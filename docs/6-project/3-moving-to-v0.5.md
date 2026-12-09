@@ -2,8 +2,9 @@
 
 This page is for someone whose program uses Go Renderer v0.4.0, the last release before this
 one, and who wants it to build against v0.5.0. It covers the reorganisation of the folders, which
-changed every import line; the few names removed for other reasons since v0.4.0 are listed at the
-end. At the end, its imports name the new paths, its code the new names, and `go vet` is clean.
+changed every import line; the newer Go it needs, the few other changes a program can trip on, and
+the names removed for other reasons since v0.4.0 are at the end. At the end, its imports name the
+new paths, its code the new names, and `go vet` is clean.
 
 ## Why the folders changed
 
@@ -173,6 +174,26 @@ What the recipe cannot know, which the compiler then names:
 Paths outside Go files are yours to change by hand: scripts and CI that run `go test ./browser`
 or `go run github.com/akrck02/go-renderer`, and a build of the cut fonts, which now runs from
 `overlay/smallfonts`.
+
+## A newer Go, and three changes besides names
+
+v0.4.0 asked for Go 1.25.6; v0.5.0 asks for Go 1.27.4. `go get` raises the `go` line of your
+`go.mod` to match, and an older `go` command (from Go 1.21 on) then fetches Go 1.27.4 on its own,
+unless `GOTOOLCHAIN=local` tells it not to: then it stops and names the version it needs.
+
+Three changes are not a removed name, so the table below cannot show them:
+
+- `gles.Functions` asks for three more methods: `DeleteBuffer`, `DeleteProgram` and `Limits`. The
+  module's own (`android.GL`, `browser.WebGL`) have them; a program with its own implementation
+  adds them, and for an OpenGL ES context `Limits` can return
+  `gles.LimitsOfOpenGLES(largestSide, version, extensions)`.
+- `input.State`'s clipboard and its asks of the window (`SetCursorShape`, `LockCursor`,
+  `SetFullscreen`) moved into `input.Requests`, which `State` embeds. `state.Clipboard` and
+  `state.SetClipboardText(text)` read as before, and so does `input.State{Clipboard: clipboard}`,
+  because Go 1.27 lets a literal name a field the struct embeds. Only a file that asks for an older
+  Go (`//go:build go1.25`) writes `input.State{Requests: input.Requests{Clipboard: clipboard}}`.
+- `viewpoint.Lens` gained a `Focus` field, so a `Lens` written without field names
+  (`viewpoint.Lens{position, target, …}`) no longer compiles: name the fields.
 
 ## Names gone since v0.4.0 for other reasons
 
