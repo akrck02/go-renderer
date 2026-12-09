@@ -290,7 +290,6 @@ func TestDrawingAllocatesAtMostAboutFourTimesTheEdgesItMakes(test *testing.T) {
 // short upright edges, every one across the same row of pixels, makes 32 MiB of edges; finding
 // where they cross that row must not cost more than the edges themselves.
 func TestAFillWhoseEdgesAllCrossOneRowAllocatesAtMostAboutFourTimesItsEdges(test *testing.T) {
-	test.Skip("hunter q, round 281: 7ad48e3 guide 13 says drawing allocates at most about four times its edges, but a fill of a million edges across one row allocates 176 MiB for 32 MiB: the row's crossings grow by append, about five times their 16 MiB")
 	const (
 		upAndDown      = 1<<19 - 1 // each a pair of steps, so the shape holds about a million
 		side           = 512

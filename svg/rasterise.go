@@ -118,7 +118,9 @@ func coverage(edges []edge, box area, samples int, evenOdd bool, covered []float
 	// edges from the top down, so each row looks only at those it crosses: they join the row's
 	// edges as it reaches their top, and leave it past their bottom
 	slices.SortFunc(edges, func(one, other edge) int { return cmp.Compare(one.top(), other.top()) })
-	var crossings []crossing
+	// room for every edge to cross a row, made once: grown by append, a row that many edges cross
+	// would allocate several times what it holds
+	crossings := make([]crossing, 0, len(edges))
 	first, next := 0, 0 // the edges across a row are edges[first:next], in place
 	for row := box.top; row < box.bottom; row++ {
 		line := covered[(row-box.top)*width : (row-box.top+1)*width]
