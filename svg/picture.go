@@ -44,13 +44,12 @@ func (drawing *Drawing) Picture(width, height int) *draw2d.Image {
 
 // mostAddedPoints is how many points drawing one picture may add to the steps its shapes were read
 // with: the pieces its curves are cut into, the ends of its dashes, the corners of its round joins
-// and of its caps. A point a stroke adds is worth the corners of the polygon it is stroked with
-// (pieceCorners), as that is near what it costs: a long dashed line that spends all of it takes
-// about 20 MiB to draw. An icon adds thousands. Every shape draws from the same allowance, so a
+// and of its caps, and the polygon each straight piece of a stroke is drawn with, worth its
+// corners (pieceCorners), as that is near what it costs: a long stroke that spends all of it takes
+// about 60 MiB to draw. An icon adds thousands. Every shape draws from the same allowance, so a
 // document made of many shapes cannot multiply it: once it is spent, curves are drawn as straight
-// lines, the rest of a dashed line as it falls (all dash or all gap), round joins as bevels and
-// caps as butts. What is left is bounded by the steps the reader keeps (largestStepCount), each
-// stroked by a polygon of pieceCorners corners at the most.
+// lines, the rest of a dashed line as it falls (all dash or all gap), round joins as bevels, caps
+// as butts, and the rest of a stroke is left out.
 const mostAddedPoints = 1 << 17
 
 // allowance is what is left of what drawing a picture may add or do: points, or work.

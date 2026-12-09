@@ -6,8 +6,9 @@ import (
 )
 
 // runsOf cuts an outline into its runs of straight pieces: curves cut within a tolerance, in the
-// outline's units, and a point repeated in a row kept once. Each piece a curve adds is stroked by
-// a polygon of its own, so it is worth pieceCorners points of the allowance.
+// outline's units, and a point repeated in a row kept once. Each piece, read or cut from a curve,
+// is stroked by a polygon of its own, so it is worth pieceCorners points of the allowance: once
+// that is spent, the rest of the outline is left out, as stroking it would hold gigabytes.
 func runsOf(steps []step, tolerance float64, points *allowance) []run {
 	var runs []run
 	var current run
@@ -20,6 +21,9 @@ func runsOf(steps []step, tolerance float64, points *allowance) []run {
 	}
 	var reached point
 	for _, piece := range steps {
+		if piece.kind != moveStep && points.take(1, pieceCorners) == 0 {
+			break
+		}
 		switch piece.kind {
 		case moveStep:
 			keep()
@@ -33,11 +37,8 @@ func runsOf(steps []step, tolerance float64, points *allowance) []run {
 			drew = true
 			current.points = appendPoint(current.points, piece.points[0])
 		case closeStep:
-			drew, current.closed = true, true
-			if count := len(current.points); count > 1 && current.points[count-1] == current.points[0] {
-				current.points = current.points[:count-1] // its last point is its first: kept once
-			}
-			start := current.points[0]
+			drew = true
+			start := current.close()
 			keep()
 			current.points = []point{start} // what follows a close starts where the run did
 		}
@@ -45,6 +46,16 @@ func runsOf(steps []step, tolerance float64, points *allowance) []run {
 	}
 	keep()
 	return runs
+}
+
+// close closes a run back to its start, which it gives: a last point that is its first is kept
+// once.
+func (stretch *run) close() point {
+	stretch.closed = true
+	if count := len(stretch.points); count > 1 && stretch.points[count-1] == stretch.points[0] {
+		stretch.points = stretch.points[:count-1]
+	}
+	return stretch.points[0]
 }
 
 // appendPoint adds a point to a run, unless it is the one before again.

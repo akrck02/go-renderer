@@ -163,7 +163,8 @@ func TestACapPastThePicturesAllowanceIsDrawnAsAButt(test *testing.T) {
 		worth, wantSteps int // a polygon's steps: a move to its first corner, a line to each other, and a close
 	}{{roundCap, roundSides, roundSides + 1}, {squareCap, pieceCorners, 4 + 1}} {
 		for left, want := range map[int]int{each.worth - 1: 0, each.worth: each.wantSteps} {
-			drawn := pen{half: 1, cap: each.cap, pixelsPerUnit: 1, points: &allowance{left: left}}
+			// the line of no length is a piece, worth its polygon's corners before the cap's
+			drawn := pen{half: 1, cap: each.cap, pixelsPerUnit: 1, points: &allowance{left: pieceCorners + left}}
 			if got := len(strokeOutline(steps, drawn)); got != want {
 				test.Errorf("cap %v with %d points left: the dot's outline holds %d steps, want %d", each.cap, left, got, want)
 			}
@@ -175,10 +176,9 @@ func TestACapPastThePicturesAllowanceIsDrawnAsAButt(test *testing.T) {
 // (largestStepCount) in a zigzag of 4 MB, is drawn as an icon within the memory
 // FuzzReadingAndDrawingAnSVG allows a document of its size, about 320 MiB. Each step is stroked by
 // a polygon of up to pieceCorners corners, kept, placed and cut into edges, about 2.5 KB a step:
-// it allocates 2.5 GB (4.4 GB before 695405d) and holds about 1 GB at once at 24 pixels, where
-// the guide says sizes that would take gigabytes are refused. As 200,000 separate lines, 370 MiB.
+// before each piece took its corners from the picture's allowance, it allocated 2.5 GB, where the
+// guide says sizes that would take gigabytes are refused or drawn more plainly.
 func TestTheLongestStrokedOutlineIsDrawnWithinTheFuzzersShareOfMemory(test *testing.T) {
-	test.Skip("hunter q, round 277: a million stroked steps, which the reader keeps, allocate 2.5 GB to draw as an icon")
 	source := stroked("M0 0"+strings.Repeat("L9 5L1 9", largestStepCount/2-1), `stroke-width="0.01"`)
 	drawing := mustRead(test, source)
 	var before, after runtime.MemStats

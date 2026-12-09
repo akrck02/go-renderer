@@ -39,7 +39,7 @@ type area struct{ left, top, right, bottom int }
 
 // reach is the area of a picture a shape's edges may cover, with a pixel to spare on each side
 // for rounding: a shape is filled over it alone, so a small one costs a few pixels, not the whole
-// picture. Ends that are not numbers are left out, as the crossings they make are.
+// picture.
 func reach(edges []edge, width, height int) area {
 	low, high := point{math.Inf(1), math.Inf(1)}, point{math.Inf(-1), math.Inf(-1)}
 	for _, piece := range edges {
@@ -94,7 +94,7 @@ func acrossEachRow(edges []edge, box area, across []int) []int {
 	clear(across)
 	for _, piece := range edges {
 		low, high := max(piece.top(), float64(box.top)), min(piece.bottom(), float64(box.bottom))
-		if low < high { // written so, an edge that is not a number crosses nothing
+		if low < high {
 			across[int(math.Floor(low))-box.top]++
 			across[int(math.Ceil(high))-box.top]--
 		}
@@ -196,25 +196,41 @@ func (line span) add(start, end float64) {
 	}
 }
 
-// flatten cuts an outline into straight edges, each run closed, as a fill closes it.
+// flatten cuts an outline into straight edges, each run closed, as a fill closes it. A point that
+// is no number, as infinity less infinity is, is left out, and the outline runs straight on to the
+// next point that is one; a run starts at its first such point. No edge then holds one, so the
+// rows that sort edges by their top see them all.
 func flatten(steps []step, points *allowance) []edge {
 	edges := make([]edge, 0, len(steps)) // a step is an edge, or the first of a curve's
-
 	var reached, runStart point
+	started := false // whether the run has reached a point that is a number
 	for _, piece := range steps {
-		switch piece.kind {
-		case moveStep:
-			edges = closeRun(edges, reached, runStart)
-			reached, runStart = piece.points[0], piece.points[0]
-		case curveStep:
+		if piece.kind == moveStep {
+			edges, reached, started = closeRun(edges, reached, runStart), runStart, false
+		}
+		switch {
+		case !isNumber(piece):
+		case !started:
+			reached, runStart, started = piece.end(), piece.end(), true
+		case piece.kind == curveStep:
 			edges = append(edges, curveEdges(reached, piece.points, curveTolerance, points, 1)...)
 			reached = piece.points[2]
-		default: // a line, or a close back to the run's start
+		case piece.kind != moveStep: // a line, or a close back to the run's start
 			edges = append(edges, edge{reached, piece.end()})
 			reached = piece.end()
 		}
 	}
 	return closeRun(edges, reached, runStart)
+}
+
+// isNumber says whether each of a step's points is a number.
+func isNumber(piece step) bool {
+	for _, each := range piece.points {
+		if math.IsNaN(each.x) || math.IsNaN(each.y) {
+			return false
+		}
+	}
+	return true
 }
 
 // closeRun adds the edge back to a run's start, when the run did not end there.
