@@ -186,7 +186,7 @@ func TestTheLongestStrokedOutlineIsDrawnWithinTheFuzzersShareOfMemory(test *test
 	runtime.ReadMemStats(&before)
 	drawing.Picture(fuzzPictureSide, fuzzPictureSide)
 	runtime.ReadMemStats(&after)
-	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > mostBytesPerFuzzedDrawing+64*uint64(len(source)) {
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > fuzzersShare(len(source)) {
 		test.Errorf("a document of %d KB made %d MiB", len(source)>>10, allocated>>20)
 	}
 }
@@ -205,7 +205,7 @@ func TestManyLongStrokedShapesAreDrawnWithinTheFuzzersShareOfMemory(test *testin
 	runtime.ReadMemStats(&before)
 	drawing.Picture(fuzzPictureSide, fuzzPictureSide)
 	runtime.ReadMemStats(&after)
-	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > mostBytesPerFuzzedDrawing+64*uint64(len(source)) {
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > fuzzersShare(len(source)) {
 		test.Errorf("a document of %d KB made %d MiB", len(source)>>10, allocated>>20)
 	}
 }

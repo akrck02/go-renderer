@@ -66,9 +66,10 @@ Drawing has two limits of its own, which no error reports. All of a picture's sh
 so a document cannot multiply them by repeating itself, and past them the picture is still drawn,
 more plainly:
 
-- **Memory.** The steps a document reads make their own edges, the straight pieces a picture is
-  filled from: one for each step of a fill, and for each of a stroke a polygon of seven at the
-  most (224 bytes). Reading keeps about a million steps, so a shape holds 224 MiB of them at the
+- **Memory.** Reading allocates little more than what the drawing keeps, 56 bytes a step: a path
+  is read once to count its steps and once to keep them, so a million take about 60 MiB to read.
+  The steps a document reads make their own edges, the straight pieces a picture is filled from:
+  one for each step of a fill, and for each of a stroke a polygon of seven at the most (224 bytes). Reading keeps about a million steps, so a shape holds 224 MiB of them at the
   most, from a document of megabytes; an icon makes kilobytes. Beyond them a picture may make 8 MiB:
   the pieces its curves are cut into past the first, its dashes, its round joins and its caps. As
   that runs short, curves are cut into fewer pieces, down to straight lines, the rest of a dashed

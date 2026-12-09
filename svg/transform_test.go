@@ -4,7 +4,7 @@ import "testing"
 
 // placedEnd gives where a shape's step ends once the shape is placed: shapes keep their
 // steps in their own units, so a stroke can be drawn there before the placement bends it.
-func placedEnd(drawn shape, step int) point {
+func placedEnd(drawn *shape, step int) point {
 	return drawn.placement.place(drawn.steps[step].end())
 }
 

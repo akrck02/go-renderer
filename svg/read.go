@@ -31,7 +31,8 @@ import (
 // its view box.
 type Drawing struct {
 	viewBox rectangle
-	shapes  []shape
+	shapes  []*shape // each kept where it was made: a list of whole shapes grown by append
+	// allocates five times what it holds, and a document of megabytes holds a million of them
 }
 
 // rectangle is an area in a document's units.

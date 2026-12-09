@@ -148,7 +148,7 @@ func TestAUseOfAShapeWithManyAttributesCostsNoMoreThanTheUse(test *testing.T) {
 	runtime.ReadMemStats(&before)
 	Read(source) // refused or read, what it costs is what is measured
 	runtime.ReadMemStats(&after)
-	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > mostBytesPerFuzzedDrawing+64*uint64(len(source)) {
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > fuzzersShare(len(source)) {
 		test.Errorf("a document of %d KB made %d MiB", len(source)>>10, allocated>>20)
 	}
 }

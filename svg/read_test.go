@@ -161,6 +161,15 @@ const fuzzPictureSide = 24
 // megabytes. More is a document that grows its outline without bound.
 const mostBytesPerFuzzedDrawing = 64 << 20
 
+// fuzzedBytesPerSourceByte is how much more reading and drawing a fuzzed document may allocate
+// for each byte of it: a document of megabytes may hold a million steps, which its shapes keep.
+const fuzzedBytesPerSourceByte = 64
+
+// fuzzersShare is the memory FuzzReadingAndDrawingAnSVG allows a document to read and draw.
+func fuzzersShare(sourceBytes int) uint64 {
+	return mostBytesPerFuzzedDrawing + fuzzedBytesPerSourceByte*uint64(sourceBytes)
+}
+
 // FuzzReadingAndDrawingAnSVG reads any document and draws it as an icon: neither may panic, hang,
 // or allocate far past the document's size.
 func FuzzReadingAndDrawingAnSVG(f *testing.F) {
@@ -185,10 +194,42 @@ func FuzzReadingAndDrawingAnSVG(f *testing.F) {
 			drawing.Picture(fuzzPictureSide, fuzzPictureSide)
 		}
 		runtime.ReadMemStats(&after)
-		if allocated := after.TotalAlloc - before.TotalAlloc; allocated > mostBytesPerFuzzedDrawing+64*uint64(len(source)) {
+		if allocated := after.TotalAlloc - before.TotalAlloc; allocated > fuzzersShare(len(source)) {
 			test.Errorf("a document of %d bytes made %d MiB", len(source), allocated>>20)
 		}
 	})
+}
+
+// Hunter b, round 153: reading alone, with no drawing, of the most compact documents at the
+// reading limit, a million steps, stays within the fuzzer's share, and so does what the drawing
+// keeps. A path of a million closes, one byte a step, took 304 MiB of a share of 128, as the steps
+// grew by append, five times what they keep; a million paths of one move took 2.2 GiB of 1.1.
+func TestReadingTheMostCompactDocumentsStaysWithinTheFuzzersShare(test *testing.T) {
+	for name, inside := range map[string]string{
+		"one path of closes":       `<path d="M0 0` + strings.Repeat("z", largestStepCount-1) + `"/>`,
+		"one path of lines":        `<path d="M0 0` + strings.Repeat("h1v1", largestStepCount/2-1) + `"/>`,
+		"paths of one move":        strings.Repeat(`<path d="M0 0"/>`, largestStepCount),
+		"rectangles of five steps": strings.Repeat(`<rect width="1" height="1"/>`, largestStepCount/5),
+	} {
+		source := []byte(`<svg viewBox="0 0 9 9">` + inside + `</svg>`)
+		runtime.GC()
+		var before, after, kept runtime.MemStats
+		runtime.ReadMemStats(&before)
+		drawing, err := Read(source)
+		runtime.ReadMemStats(&after)
+		runtime.GC()
+		runtime.ReadMemStats(&kept)
+		if err != nil {
+			test.Fatalf("%s: %v", name, err)
+		}
+		if allocated := after.TotalAlloc - before.TotalAlloc; allocated > fuzzersShare(len(source)) {
+			test.Errorf("%s: reading %d KB made %d MiB, past the share of %d", name, len(source)>>10, allocated>>20, fuzzersShare(len(source))>>20)
+		}
+		if held := kept.HeapAlloc - min(kept.HeapAlloc, before.HeapAlloc); held > fuzzersShare(len(source)) {
+			test.Errorf("%s: the drawing of %d KB keeps %d MiB, past the share of %d", name, len(source)>>10, held>>20, fuzzersShare(len(source))>>20)
+		}
+		runtime.KeepAlive(drawing)
+	}
 }
 
 // useBombChild names, in the environment of this test binary run again, the SVG file a child

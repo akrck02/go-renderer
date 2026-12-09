@@ -45,7 +45,7 @@ func TestALongDashedLineIsDrawnWithinTheFuzzersShareOfMemory(test *testing.T) {
 	runtime.ReadMemStats(&before)
 	mustRead(test, source).Picture(fuzzPictureSide, fuzzPictureSide)
 	runtime.ReadMemStats(&after)
-	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > mostBytesPerFuzzedDrawing+64*uint64(len(source)) {
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > fuzzersShare(len(source)) {
 		test.Errorf("a document of %d bytes made %d MiB", len(source), allocated>>20)
 	}
 }

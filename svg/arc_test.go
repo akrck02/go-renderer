@@ -65,9 +65,6 @@ func TestAnArcsFlagsChooseWhichWayRoundItGoes(test *testing.T) {
 	}
 }
 
-// largestFuzzedArcPieces is the most cubic curves an arc is drawn with: a whole turn in quarters.
-const largestFuzzedArcPieces = 4
-
 // largestFuzzedArcNumber is the largest coordinate or radius a fuzzed arc has: far past any
 // drawing's, yet where the sum of two ends is still a number, so a point past float64's range is
 // the arc's doing and not its ends'.
@@ -102,7 +99,7 @@ func FuzzAnArcEndsWhereThePathSays(f *testing.F) {
 			}
 			return
 		}
-		if len(steps) == 0 || len(steps) > largestFuzzedArcPieces {
+		if len(steps) == 0 || len(steps) > largestArcPieces {
 			test.Fatalf("an arc from %v to %v is %d steps", from, to, len(steps))
 		}
 		if end := steps[len(steps)-1].end(); end != to {

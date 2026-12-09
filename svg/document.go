@@ -132,7 +132,7 @@ func (reader *documentReader) addOutline(data string, steps []step, err error, i
 	}
 	if len(steps) > 0 {
 		reader.drawing.shapes = append(reader.drawing.shapes,
-			shape{steps: steps, placement: inside.placement, look: inside.look.resolvedIn(inside.viewBox)})
+			&shape{steps: steps, placement: inside.placement, look: inside.look.resolvedIn(inside.viewBox)})
 	}
 	return nil
 }

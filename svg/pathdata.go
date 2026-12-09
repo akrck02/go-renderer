@@ -39,6 +39,8 @@ type pathReader struct {
 	data           string
 	at             int
 	steps          []step
+	stepCount      int  // the steps read so far, kept or not
+	counting       bool // only count the steps, keeping none
 	pen, runStart  point
 	lastCommand    byte
 	cubicControl   point // the second control of the last C or S, mirrored by S
@@ -46,10 +48,20 @@ type pathReader struct {
 }
 
 // readPathData reads the d of a path into its steps. An empty one is no steps and no error; one
-// with an error gives the steps read before it, with BadPath.
+// with an error gives the steps read before it, with BadPath. The data is read twice: first to
+// count its steps, without the numbers' values, then into a list with room for them, as a list
+// grown one step at a time allocates several times what it keeps, and a long path's steps are
+// most of what a drawing holds. An arc is counted as its most pieces.
 func readPathData(data string) ([]step, error) {
-	reader := &pathReader{data: data}
-	command := byte(0)
+	counter := pathReader{data: data, counting: true}
+	counter.read() // its error, if any, is met again and given by the reading that keeps the steps
+	reader := pathReader{data: data, steps: make([]step, 0, counter.stepCount)}
+	return reader.read()
+}
+
+// read reads the reader's data from its start, adding the steps of each command.
+func (reader *pathReader) read() ([]step, error) {
+	data, command := reader.data, byte(0)
 	for reader.skipSeparators(); reader.at < len(data); reader.skipSeparators() {
 		if letter := data[reader.at]; isLetter(letter) {
 			command = letter
@@ -57,7 +69,7 @@ func readPathData(data string) ([]step, error) {
 		} else if command == 0 {
 			return nil, BadPath
 		}
-		if reader.steps == nil && command != 'M' && command != 'm' {
+		if reader.stepCount == 0 && command != 'M' && command != 'm' {
 			return nil, BadPath // a path starts with a move
 		}
 		if err := reader.command(command); err != nil {
@@ -204,6 +216,10 @@ func (reader *pathReader) arc(relative bool) error {
 	if err != nil {
 		return err
 	}
+	if reader.counting { // the pieces depend on the numbers, which counting does not read
+		reader.stepCount += largestArcPieces
+		return nil
+	}
 	shape := ellipse{radiusX: numbers[0], radiusY: numbers[1], turnDegrees: numbers[2]}
 	for _, piece := range arcSteps(reader.pen, to, shape, large, sweep) {
 		reader.add(piece)
@@ -211,10 +227,13 @@ func (reader *pathReader) arc(relative bool) error {
 	return nil
 }
 
-// add keeps a step and moves the pen to its end.
+// add keeps a step, unless only counting, and moves the pen to its end.
 func (reader *pathReader) add(piece step) {
-	reader.steps = append(reader.steps, piece)
+	reader.stepCount++
 	reader.pen = piece.end()
+	if !reader.counting {
+		reader.steps = append(reader.steps, piece)
+	}
 }
 
 // place reads a pair of numbers, a point; relative to the pen for a lower case command.
@@ -253,6 +272,9 @@ func (reader *pathReader) number() (float64, error) {
 		}
 		reader.skipDigits()
 	}
+	if reader.counting && reader.at > start {
+		return 0, nil // what is not a number is found by the reading that keeps the steps
+	}
 	value, err := strconv.ParseFloat(data[start:reader.at], 64)
 	if err != nil {
 		return 0, BadPath
@@ -278,9 +300,18 @@ func (reader *pathReader) skipDigits() {
 
 // skipSeparators steps over spaces and commas.
 func (reader *pathReader) skipSeparators() {
-	for reader.at < len(reader.data) && strings.IndexByte(" \t\n\r\f,", reader.data[reader.at]) >= 0 {
+	for reader.at < len(reader.data) && isSeparator(reader.data[reader.at]) {
 		reader.at++
 	}
+}
+
+// isSeparator tells whether a character is a space or a comma, which separate a path's numbers.
+func isSeparator(character byte) bool {
+	switch character {
+	case ' ', '\t', '\n', '\r', '\f', ',':
+		return true
+	}
+	return false
 }
 
 func isLetter(character byte) bool {
