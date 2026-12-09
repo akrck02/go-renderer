@@ -203,3 +203,25 @@ func TestALineToAFarPointAndBackCoversNothing(test *testing.T) {
 		test.Errorf("the square covers %.2f pixels alone and %.2f beside a line there and back", alone, beside)
 	}
 }
+
+func TestACurveWhoseControlPointIsInfiniteKeepsItsShape(test *testing.T) {
+	test.Skip("hunter q, round 279: curveEdges ends the curve at bezier(1), where 0 times infinity " +
+		"is no number, so the edge to its end is lost and the triangle covers 0 pixels")
+	// Scaled tenfold, 1e308 becomes infinity: the curve runs out to the right and back to (9, 9).
+	// Drawn as near as it can be, the triangle under it covers at least its 32 pixels.
+	source := tenUnits(`<path transform="scale(10)" d="M0.1 0.1 C1e308 0.1 0.9 0.9 0.9 0.9 L0.1 0.9Z"/>`)
+	if area, _ := coveredArea(test, source, 10); area < 31 {
+		test.Errorf("the shape covers %.2f pixels, want at least the 32 of its triangle", area)
+	}
+}
+
+func TestASquareWhoseRightSideIsInfinitelyFarFillsToTheEdge(test *testing.T) {
+	test.Skip("hunter q, round 279: crossingsAt gives a side at infinity the x infinity less " +
+		"infinity, no number, so the square covers 0 pixels; with its side at 1e308 it covers 72")
+	// Scaled tenfold, the right side at 1e308 lands at infinity: the square covers the 9 by 8
+	// pixels from x = 1 to the picture's right edge, as it does with its side at 1e308 itself.
+	source := tenUnits(`<path transform="scale(10)" d="M0.1 0.1H1e308V0.9H0.1Z"/>`)
+	if area, _ := coveredArea(test, source, 10); math.Abs(area-72) > 0.5 {
+		test.Errorf("the square covers %.2f pixels, want 72", area)
+	}
+}

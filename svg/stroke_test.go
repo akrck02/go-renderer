@@ -224,3 +224,17 @@ func TestADetailedDrawingOfTwentyThousandStrokedLinesIsDrawnWhole(test *testing.
 		test.Errorf("the last line of %d KB of stroked lines has an opacity of %d, want 255", len(source)>>10, border.A)
 	}
 }
+
+func TestALongWavyOutlineIsStrokedToItsEnd(test *testing.T) {
+	test.Skip("hunter q, round 279: 5de04d2 leaves out a stroke past 16,384 pieces cut from curves, " +
+		"though the picture's allowance would draw its curves as lines; 15874e9 drew it whole")
+	// One outline of 390 waves, a signature or a coastline, then a line across the picture. At 512 pixels each wave is cut into about 48 pieces, 18,000 in all: within the
+	// picture's allowance, so the whole outline is drawn, its curves at worst as straight lines.
+	wave := strings.Repeat("c1 -2 2 2 3 0", 30) + "l-90 3"
+	source := `<svg viewBox="0 0 100 100"><path fill="none" stroke="#000" stroke-width="2" d="M5 5` +
+		strings.Repeat(wave, 13) + `L95 95"/></svg>`
+	picture := pictureOf(test, source, 512).Pixels
+	if middle := picture.NRGBAAt(256, 355); middle.A != 255 {
+		test.Errorf("the middle of the outline's last line has an opacity of %d, want 255", middle.A)
+	}
+}
