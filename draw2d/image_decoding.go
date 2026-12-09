@@ -99,20 +99,31 @@ const (
 	gifBytesPerColour       = 3
 	gifExtensionIntroducer  = 0x21 // an extension: its label, then sub-blocks up to an empty one
 	gifExtensionHeaderBytes = 2    // the introducer and the label
+	gifPlainTextLabel       = 0x01 // the one extension whose sub-blocks follow a fixed header
+	gifPlainTextHeaderBytes = 13   // that header, as image/gif reads it whatever its first byte says
 	gifImageSeparator       = 0x2c // a frame's descriptor
 	gifFrameDescriptorBytes = 10   // the separator, the frame's left, top, width, height and flags
 	gifFrameWidthOffset     = 5    // where the frame's width lies in its descriptor, its height after
 )
 
 // gifFrameSize reads the width and height of a GIF's first frame from its descriptor, skipping
-// the colour table and the extensions before it, without decoding a pixel.
+// the colour table and the extensions before it, without decoding a pixel. It skips each
+// extension as image/gif reads it, so both find the same frame: a plain text extension's fixed
+// header, then sub-blocks. The other three image/gif reads (graphic control, comment and
+// application) are sub-blocks only, as their headers are shaped like one; a GIF breaking that
+// shape, or holding an extension of another kind, image/gif refuses to decode.
 func gifFrameSize(content []byte) (width, height int, err error) {
 	position := gifScreenEnd
 	if flags := content[gifScreenFlags]; flags&gifHasColourTable != 0 {
 		position += gifBytesPerColour << (flags&gifColourTableSizeBits + 1)
 	}
-	for position < len(content) && content[position] == gifExtensionIntroducer {
-		position = afterSubBlocks(content, position+gifExtensionHeaderBytes)
+	for position+1 < len(content) && content[position] == gifExtensionIntroducer {
+		label := content[position+1]
+		position += gifExtensionHeaderBytes
+		if label == gifPlainTextLabel {
+			position += gifPlainTextHeaderBytes
+		}
+		position = afterSubBlocks(content, position)
 	}
 	if position+gifFrameDescriptorBytes > len(content) || content[position] != gifImageSeparator {
 		return 0, 0, failure.Wrap(ImageNotDecoded, "a GIF with no frame", nil)

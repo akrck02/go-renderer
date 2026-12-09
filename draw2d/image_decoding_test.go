@@ -334,6 +334,8 @@ func FuzzDecodingBytesCoverWhatDecodingAllocates(f *testing.F) {
 	}
 	f.Add(interlacedTranslucentPNG(fuzzedPictureSide))
 	f.Add(progressiveGreyJPEG(8 * fuzzedPictureSide))
+	f.Add(gifWithFrameAfterPlainText(fuzzedPictureSide))
+	f.Add(animatedGIF(f))
 	f.Fuzz(func(test *testing.T, content []byte) {
 		counted, countErr := DecodingBytes(content)
 		var before, after runtime.MemStats
@@ -358,6 +360,24 @@ func FuzzDecodingBytesCoverWhatDecodingAllocates(f *testing.F) {
 			test.Fatalf("a picture declaring %d × %d decoded as %d × %d", width, height, decodedWidth, decodedHeight)
 		}
 	})
+}
+
+// animatedGIF is a GIF of two frames, looping, each shown for a while: image/gif writes it with
+// an application extension (its loop count) and a graphic control extension (its delay) before
+// the first frame, so the fuzzer starts from the extensions a GIF holds most.
+func animatedGIF(test testing.TB) []byte {
+	test.Helper()
+	const delayHundredths = 10
+	frame := image.NewPaletted(image.Rect(0, 0, fuzzedPictureSide, fuzzedPictureSide), color.Palette{color.Black, color.White})
+	animation := &gif.GIF{
+		Image: []*image.Paletted{frame, frame},
+		Delay: []int{delayHundredths, delayHundredths},
+	}
+	var buffer bytes.Buffer
+	if err := gif.EncodeAll(&buffer, animation); err != nil {
+		test.Fatal(err)
+	}
+	return buffer.Bytes()
 }
 
 // A JPEG whose frame declares no width and 12,336 rows is refused as damaged, by PictureSize and
@@ -403,7 +423,6 @@ func TestAGIFDecodesAtItsFirstFramesSize(test *testing.T) {
 // limit; before PictureSize read the frame, it counted the screen, which holds every frame, and
 // refused it as PictureTooLarge. An 8 × 8 one, as small, decodes at another size than read.
 func TestAGIFsPlainTextExtensionHidesNoFrameFromPictureSize(test *testing.T) {
-	test.Skip("hunter q, round 272: PictureSize reads a fake frame inside a GIF's plain text extension (1c7b912)")
 	const decodedSide, refusedSide = 8, 20000
 	small := gifWithFrameAfterPlainText(decodedSide)
 	width, height, err := PictureSize(small)
