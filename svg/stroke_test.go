@@ -2,6 +2,8 @@ package svg
 
 import (
 	"math"
+	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -166,5 +168,24 @@ func TestACapPastThePicturesAllowanceIsDrawnAsAButt(test *testing.T) {
 				test.Errorf("cap %v with %d points left: the dot's outline holds %d steps, want %d", each.cap, left, got, want)
 			}
 		}
+	}
+}
+
+// Hunter q, round 277: the longest stroked outline the reader keeps, a million steps
+// (largestStepCount) in a zigzag of 4 MB, is drawn as an icon within the memory
+// FuzzReadingAndDrawingAnSVG allows a document of its size, about 320 MiB. Each step is stroked by
+// a polygon of up to pieceCorners corners, kept, placed and cut into edges, about 2.5 KB a step:
+// it allocates 2.5 GB (4.4 GB before 695405d) and holds about 1 GB at once at 24 pixels, where
+// the guide says sizes that would take gigabytes are refused. As 200,000 separate lines, 370 MiB.
+func TestTheLongestStrokedOutlineIsDrawnWithinTheFuzzersShareOfMemory(test *testing.T) {
+	test.Skip("hunter q, round 277: a million stroked steps, which the reader keeps, allocate 2.5 GB to draw as an icon")
+	source := stroked("M0 0"+strings.Repeat("L9 5L1 9", largestStepCount/2-1), `stroke-width="0.01"`)
+	drawing := mustRead(test, source)
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	drawing.Picture(fuzzPictureSide, fuzzPictureSide)
+	runtime.ReadMemStats(&after)
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > mostBytesPerFuzzedDrawing+64*uint64(len(source)) {
+		test.Errorf("a document of %d KB made %d MiB", len(source)>>10, allocated>>20)
 	}
 }

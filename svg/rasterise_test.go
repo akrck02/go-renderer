@@ -161,3 +161,21 @@ func TestARowOfManyCrossingsIsFilledAsEachRuleSays(test *testing.T) {
 		}
 	}
 }
+
+// Hunter q, round 277: a shape keeps the edges that are numbers when one of its points is not. The
+// guide promises numbers no icon needs are drawn as near as they can be; here a point near the
+// largest number, under a transform that adds two infinities of opposite sign, lands at no number
+// at all. Its edges sort first, as cmp.Compare orders a top that is not a number, and stop the
+// rows from taking any edge after them, so the rectangle beside it is left out with it.
+func TestAShapeKeepsItsEdgesWhenOneOfItsPointsIsNotANumber(test *testing.T) {
+	test.Skip("hunter q, round 277: an edge whose top is not a number stops coverage from taking any edge, so the whole shape is left out")
+	const rectangle, farPoint = "M2 0H8V4H2Z", " M1e308 -1e308 L5 0"
+	shape := func(data string) string {
+		return tenUnits(`<path transform="matrix(1 2 0 2 0 -8)" d="` + data + `"/>`)
+	}
+	alone, _ := coveredArea(test, shape(rectangle), 10)
+	beside, _ := coveredArea(test, shape(rectangle+farPoint), 10)
+	if alone == 0 || beside != alone {
+		test.Errorf("the rectangle covers %.2f pixels alone and %.2f beside a point that is not a number", alone, beside)
+	}
+}
