@@ -2,6 +2,7 @@ package gltf
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -386,5 +387,63 @@ func TestASceneAsDeepAsTheLoaderAllowsLoadsAndFindsItsGroundInA3DSStack(test *te
 	printed, err := command.CombinedOutput()
 	if want := fmt.Sprintf("ground %d levels down at 2, true", largestNodeDepth); err != nil || !strings.Contains(string(printed), want) {
 		test.Errorf("a file %d levels deep, loaded in %d KiB of stack, ended with %v:\n%.300s", largestNodeDepth, threeDSStackBytes>>10, err, printed)
+	}
+}
+
+// primitivesBombSide is how many primitives the mesh has, and how many nodes show it: every node
+// gets a child node for each primitive but its first, so the file of about 250 KB asks for 36
+// million nodes, gigabytes.
+const primitivesBombSide = 6_000
+
+// primitivesBomb writes a .glb whose one mesh has primitivesBombSide primitives, all of one small
+// triangle, shown by primitivesBombSide nodes.
+func primitivesBomb(test *testing.T) string {
+	test.Helper()
+	data := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
+	primitives := make([]any, primitivesBombSide)
+	for index := range primitives {
+		primitives[index] = map[string]any{"attributes": map[string]int{"POSITION": 0}}
+	}
+	nodes, roots := make([]any, primitivesBombSide), make([]int, primitivesBombSide)
+	for index := range nodes {
+		nodes[index], roots[index] = map[string]any{"mesh": 0}, index
+	}
+	document := map[string]any{
+		"asset":       map[string]any{"version": "2.0"},
+		"scene":       0,
+		"scenes":      []any{map[string]any{"nodes": roots}},
+		"nodes":       nodes,
+		"meshes":      []any{map[string]any{"primitives": primitives}},
+		"accessors":   []any{map[string]any{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}},
+		"bufferViews": []any{map[string]any{"buffer": 0, "byteLength": len(data)}},
+		"buffers":     []any{map[string]any{"byteLength": len(data)}},
+	}
+	jsonData, err := json.Marshal(document)
+	if err != nil {
+		test.Fatal(err)
+	}
+	path := filepath.Join(test.TempDir(), "primitives.glb")
+	if err := os.WriteFile(path, glbContainer(jsonData, data), 0o644); err != nil {
+		test.Fatal(err)
+	}
+	return path
+}
+
+// Hunter q, round 275: buildNode gives a node showing a mesh of several primitives a child node
+// for each primitive but its first (attachPrimitives), and none of those children counts against
+// the file's allowance: only the document's own nodes do (bytesPerNode). Nodes times primitives
+// is the file's to inflate, as primitives times detail levels is, so a file of 250 KB, 6,000
+// nodes of one mesh of 6,000 primitives, asks for 36 million nodes and the loader dies with
+// "fatal error: out of memory", which no program recovers from, where the docs promise a file
+// that asks for more than its size allows is refused with loaders.declares-too-much. The child
+// that loads it may use 2 GB, so the test cannot take the machine's memory.
+func TestManyNodesOfAMeshOfManyPrimitivesAreRefused(test *testing.T) {
+	test.Skip("hunter q, round 275: the child nodes attachPrimitives makes are not counted against the file's allowance")
+	if builtWithRaceDetector() {
+		test.Skip("the race detector's shadow memory does not fit under the child's cap of address space (ulimit -v)")
+	}
+	printed, err := loadInChild(test, primitivesBomb(test))
+	if err != nil || !strings.Contains(printed, "loaded: loaders.declares-too-much") {
+		test.Errorf("the child ended with %v and printed:\n%.600s", err, printed)
 	}
 }
