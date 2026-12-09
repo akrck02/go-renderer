@@ -284,3 +284,26 @@ func TestDrawingAllocatesAtMostAboutFourTimesTheEdgesItMakes(test *testing.T) {
 		}
 	}
 }
+
+// Guide 13 promises that, beyond the picture's pixels, drawing allocates at most about four times
+// the edges it makes, so the edges a document makes bound what it costs. A fill of a million
+// short upright edges, every one across the same row of pixels, makes 32 MiB of edges; finding
+// where they cross that row must not cost more than the edges themselves.
+func TestAFillWhoseEdgesAllCrossOneRowAllocatesAtMostAboutFourTimesItsEdges(test *testing.T) {
+	test.Skip("hunter q, round 281: 7ad48e3 guide 13 says drawing allocates at most about four times its edges, but a fill of a million edges across one row allocates 176 MiB for 32 MiB: the row's crossings grow by append, about five times their 16 MiB")
+	const (
+		upAndDown      = 1<<19 - 1 // each a pair of steps, so the shape holds about a million
+		side           = 512
+		mostPixelBytes = 64 * side * side // the canvas, its coverage and the image drawn, generously
+	)
+	source := `<svg viewBox="0 0 512 512"><path d="M0 0` + strings.Repeat("v1v-1", upAndDown) + `"/></svg>`
+	drawing := mustRead(test, source)
+	edgeCount := 2 * upAndDown // one for each step but the move; the run ends where it started
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	drawing.Picture(side, side)
+	runtime.ReadMemStats(&after)
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > uint64(4*edgeCount*edgeBytes+mostPixelBytes) {
+		test.Errorf("drawing a fill of %d MiB of edges across one row allocated %d MiB", edgeCount*edgeBytes>>20, allocated>>20)
+	}
+}
