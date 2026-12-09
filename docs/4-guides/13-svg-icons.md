@@ -57,7 +57,7 @@ Icon themes come from anyone, so nothing in a document may stop or slow the prog
 icon needs (a radius of `1e200`, a width of `Inf`, dashes of a millionth of a pixel) are drawn as
 near as they can be. A point a transform makes no number, as `1e308` stretched both ways becomes
 infinity less infinity, is left out: its outline runs straight from the point before it to the
-one after. Sizes no icon reaches are refused instead, or drawn more plainly within the limits
+next one it passes through, the end of the curve when the point was a curve's control point. Sizes no icon reaches are refused instead, or drawn more plainly within the limits
 below, as drawing them would take gigabytes and seconds.
 
 Drawing has two limits of its own, which no error reports. All of a picture's shapes share them,
@@ -65,17 +65,21 @@ so a document cannot multiply them by repeating itself, and past them the pictur
 more plainly:
 
 - **Points.** A picture may add about 130,000 points to the steps it was read with: the pieces its
-  curves are cut into, the ends of its dashes, the corners of its round joins and of its caps.
-  Each straight piece of a stroke counts seven, the corners of the polygon it is stroked with,
-  since that is what it costs: spending them all takes about 60 MiB. An icon adds a few thousand.
-  Past them, curves are straight lines, the rest of a dashed line falls as it is, all dash or all
-  gap, round joins are bevels, caps are butts, and the rest of a stroke is left out.
+  curves are cut into, the ends of its dashes, the corners of its round joins and of its caps. A
+  point added to a stroke counts seven, the corners of the polygon it is stroked with, since that
+  is what it costs: spending them all takes about 20 MiB. An icon adds a few thousand. Past them,
+  curves are straight lines, the rest of a dashed line falls as it is, all dash or all gap, round
+  joins are bevels, and caps are butts.
 - **Work.** Each shape is filled only over the pixels its edges reach, and the work of filling it,
   the rows its edges cross and the pixels it spans, comes from an allowance that grows with the
   picture's pixels: a second or two at 1,024 pixels a side, where an icon uses a fraction of it.
   A shape that would take more than is left is filled with one row of samples to each row of
   pixels instead of sixteen, so its edges are not smoothed from top to bottom; one that would take
   more than that is left out.
+
+One limit is each shape's own, as a shape's stroke is let go before the next shape is drawn: a
+stroke may hold about 16,000 straight pieces, read or cut from curves, which take about 55 MiB to
+draw. Past them, the rest of that stroke is left out; an icon's strokes hold a few hundred.
 
 Each error has a code, so a program can tell them apart without reading their text:
 

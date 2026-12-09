@@ -164,8 +164,7 @@ func TestACapPastThePicturesAllowanceIsDrawnAsAButt(test *testing.T) {
 		worth, wantSteps int // a polygon's steps: a move to its first corner, a line to each other, and a close
 	}{{roundCap, roundSides, roundSides + 1}, {squareCap, pieceCorners, 4 + 1}} {
 		for left, want := range map[int]int{each.worth - 1: 0, each.worth: each.wantSteps} {
-			// the line of no length is a piece, worth its polygon's corners before the cap's
-			drawn := pen{half: 1, cap: each.cap, pixelsPerUnit: 1, points: &allowance{left: pieceCorners + left}}
+			drawn := pen{half: 1, cap: each.cap, pixelsPerUnit: 1, points: &allowance{left: left}}
 			if got := len(strokeOutline(steps, drawn)); got != want {
 				test.Errorf("cap %v with %d points left: the dot's outline holds %d steps, want %d", each.cap, left, got, want)
 			}
@@ -192,7 +191,6 @@ func TestTheLongestStrokedOutlineIsDrawnWithinTheFuzzersShareOfMemory(test *test
 }
 
 func TestADetailedDrawingOfTwentyThousandStrokedLinesIsDrawnWhole(test *testing.T) {
-	test.Skip("hunter q, round 278: runsOf (4c2e9da) charges every stroked line 7 points, so past 18,724 pieces the rest of every stroke is left out; drawn whole on 15874e9")
 	// A map's coastlines, streets and borders: two hundred lines of a hundred pieces each, about
 	// 190 KB. Drawings like it, a few hundred KB, are drawn whole in a few tens of MiB, so its last
 	// line, a border along the bottom, must still be painted.

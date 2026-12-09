@@ -132,19 +132,21 @@ func coverage(edges []edge, box area, samples int, evenOdd bool, covered []float
 }
 
 // crossingsAt are where edges cross the line y, sorted along it. An edge holds its upper end and
-// not its lower one, so two edges meeting at a corner cross once, not twice. One that is not a
-// number goes first, as cmp.Compare orders it, so the winding stays as it was.
+// not its lower one, so two edges meeting at a corner cross once, not twice. Where is worked out
+// from the upper end, whichever way the edge goes, so an edge and its reverse cross at the same x
+// and cancel out, however far their other end lies. One that is not a number goes first, as
+// cmp.Compare orders it, so the winding stays as it was.
 func crossingsAt(edges []edge, y float64, crossings []crossing) []crossing {
 	for _, piece := range edges {
 		if (piece.from.y <= y) == (piece.to.y <= y) {
 			continue
 		}
-		along := (y - piece.from.y) / (piece.to.y - piece.from.y)
-		direction := 1
-		if piece.to.y < piece.from.y {
-			direction = -1
+		upper, lower, direction := piece.from, piece.to, 1
+		if lower.y < upper.y {
+			upper, lower, direction = lower, upper, -1
 		}
-		crossings = append(crossings, crossing{piece.from.x + along*(piece.to.x-piece.from.x), direction})
+		along := (y - upper.y) / (lower.y - upper.y)
+		crossings = append(crossings, crossing{upper.x + along*(lower.x-upper.x), direction})
 	}
 	slices.SortFunc(crossings, func(one, other crossing) int { return cmp.Compare(one.x, other.x) })
 	return crossings
@@ -198,7 +200,8 @@ func (line span) add(start, end float64) {
 
 // flatten cuts an outline into straight edges, each run closed, as a fill closes it. A point that
 // is no number, as infinity less infinity is, is left out, and the outline runs straight on to the
-// next point that is one; a run starts at its first such point. No edge then holds one, so the
+// next point that is one: a curve with such a control point is a line to its end. A run starts at
+// its first such point. No edge then holds one, so the
 // rows that sort edges by their top see them all.
 func flatten(steps []step, points *allowance) []edge {
 	edges := make([]edge, 0, len(steps)) // a step is an edge, or the first of a curve's
@@ -209,13 +212,13 @@ func flatten(steps []step, points *allowance) []edge {
 			edges, reached, started = closeRun(edges, reached, runStart), runStart, false
 		}
 		switch {
-		case !isNumber(piece):
+		case !isNumber(piece.end()):
 		case !started:
 			reached, runStart, started = piece.end(), piece.end(), true
-		case piece.kind == curveStep:
+		case piece.kind == curveStep && isNumber(piece.points[0]) && isNumber(piece.points[1]):
 			edges = append(edges, curveEdges(reached, piece.points, curveTolerance, points, 1)...)
 			reached = piece.points[2]
-		case piece.kind != moveStep: // a line, or a close back to the run's start
+		case piece.kind != moveStep: // a line, a close back to the run's start, or a curve to its end
 			edges = append(edges, edge{reached, piece.end()})
 			reached = piece.end()
 		}
@@ -223,15 +226,8 @@ func flatten(steps []step, points *allowance) []edge {
 	return closeRun(edges, reached, runStart)
 }
 
-// isNumber says whether each of a step's points is a number.
-func isNumber(piece step) bool {
-	for _, each := range piece.points {
-		if math.IsNaN(each.x) || math.IsNaN(each.y) {
-			return false
-		}
-	}
-	return true
-}
+// isNumber says whether both of a point's coordinates are numbers.
+func isNumber(at point) bool { return !math.IsNaN(at.x) && !math.IsNaN(at.y) }
 
 // closeRun adds the edge back to a run's start, when the run did not end there.
 func closeRun(edges []edge, reached, runStart point) []edge {

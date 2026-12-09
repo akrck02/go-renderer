@@ -20,6 +20,13 @@ const minimumDashPattern = 0.5
 // curve's piece or of a dash, is worth as many points of the picture's allowance.
 const pieceCorners = 7
 
+// mostStrokedPieces is how many straight pieces, read or cut from a curve, one shape's stroke may
+// hold: each is kept as the steps of a polygon of up to pieceCorners corners and then as its
+// edges, about 700 bytes, and allocates about 3 KB on the way, so this many take about 55 MiB to
+// draw. A shape's stroke is let go before the next shape is drawn, so each shape has as many; an
+// icon's strokes hold hundreds. Past them, the rest of the stroke is left out.
+const mostStrokedPieces = 1 << 14
+
 // pen is how a stroke is drawn, in the units of the shape it strokes: half its width, its caps
 // and joins, and how many pixels a unit becomes at the most, for the tolerances in pixels.
 type pen struct {
