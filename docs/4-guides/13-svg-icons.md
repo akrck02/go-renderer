@@ -77,9 +77,11 @@ more plainly:
   pixels instead of sixteen, so its edges are not smoothed from top to bottom; one that would take
   more than that is left out.
 
-One limit is each shape's own, as a shape's stroke is let go before the next shape is drawn: a
-stroke may hold about 16,000 straight pieces, read or cut from curves, which take about 55 MiB to
-draw. Past them, the rest of that stroke is left out; an icon's strokes hold a few hundred.
+One limit is each shape's own, as a shape is drawn before the next one's edges take their place: a
+stroke may hold about 16,000 straight pieces, read or cut from curves, which take about 30 MiB to
+draw. Past them, the rest of that stroke is left out; an icon's strokes hold a few hundred. Each
+piece's polygon becomes edges as soon as it is made, into one list every shape uses again, so a
+document of many long strokes, 4 MB of them, allocates about a hundred MiB, not gigabytes.
 
 Each error has a code, so a program can tell them apart without reading their text:
 

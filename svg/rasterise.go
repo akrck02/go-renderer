@@ -198,13 +198,13 @@ func (line span) add(start, end float64) {
 	}
 }
 
-// flatten cuts an outline into straight edges, each run closed, as a fill closes it. A point that
+// appendEdges cuts an outline into straight edges, each run closed, as a fill closes it, and adds
+// them to edges. A point that
 // is no number, as infinity less infinity is, is left out, and the outline runs straight on to the
 // next point that is one: a curve with such a control point is a line to its end. A run starts at
-// its first such point. No edge then holds one, so the
-// rows that sort edges by their top see them all.
-func flatten(steps []step, points *allowance) []edge {
-	edges := make([]edge, 0, len(steps)) // a step is an edge, or the first of a curve's
+// its first such point. No edge then holds one, so the rows that sort edges by their top see them
+// all.
+func appendEdges(edges []edge, steps []step, points *allowance) []edge {
 	var reached, runStart point
 	started := false // whether the run has reached a point that is a number
 	for _, piece := range steps {

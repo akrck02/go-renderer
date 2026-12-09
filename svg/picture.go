@@ -3,7 +3,6 @@ package svg
 import (
 	"image"
 	"math"
-	"slices"
 
 	"github.com/akrck02/go-renderer/draw2d"
 )
@@ -26,17 +25,21 @@ func (drawing *Drawing) Picture(width, height int) *draw2d.Image {
 	toPixels := drawing.fitting(width, height)
 	points := &allowance{left: mostAddedPoints}
 	work := &allowance{left: workAllowed(width, height)}
+	var outline []step // a shape's outline placed, and its edges: used again by each shape
+	var edges []edge
 	for _, each := range drawing.shapes {
 		placement := toPixels.then(each.placement)
 		if each.fill.visible() {
-			outline := placement.placed(slices.Clone(each.steps))
-			canvas.paint(flatten(outline, points), each.evenOdd, each.fill.colour, work)
+			outline = placement.placed(append(outline[:0], each.steps...))
+			edges = appendEdges(edges[:0], outline, points)
+			canvas.paint(edges, each.evenOdd, each.fill.colour, work)
 		}
 		if each.stroke.visible() && each.strokeWidth > 0 {
 			drawn := pen{half: each.strokeWidth / 2, cap: each.cap, join: each.join, miterLimit: each.miterLimit,
-				dashes: each.dashes, dashOffset: each.dashOffset, pixelsPerUnit: placement.largestStretch(), points: points}
-			outline := placement.placed(strokeOutline(each.steps, drawn))
-			canvas.paint(flatten(outline, points), false, each.stroke.colour, work)
+				dashes: each.dashes, dashOffset: each.dashOffset, pixelsPerUnit: placement.largestStretch(),
+				points: points, placement: placement}
+			edges = strokeEdges(each.steps, drawn, edges[:0])
+			canvas.paint(edges, false, each.stroke.colour, work)
 		}
 	}
 	return draw2d.NewImage(canvas.straight())
@@ -50,7 +53,7 @@ func (drawing *Drawing) Picture(width, height int) *draw2d.Image {
 // document made of many shapes cannot multiply it: once it is spent, curves are drawn as straight
 // lines, the rest of a dashed line as it falls (all dash or all gap), round joins as bevels and
 // caps as butts. The straight pieces a shape's stroke holds are bounded on their own
-// (mostStrokedPieces), as each shape's stroke is let go before the next is drawn.
+// (mostStrokedPieces), as each shape's edges are drawn before the next shape's take their place.
 const mostAddedPoints = 1 << 17
 
 // allowance is what is left of what drawing a picture may add or do: points, or work.

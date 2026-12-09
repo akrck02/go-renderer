@@ -1,14 +1,12 @@
 package svg
 
-import (
-	"math"
-	"slices"
-)
+import "math"
 
 // runsOf cuts an outline into its runs of straight pieces: curves cut within a tolerance, in the
 // outline's units, and a point repeated in a row kept once. Each piece a curve adds is stroked by
 // a polygon of its own, so it is worth pieceCorners points of the allowance. Past
-// mostStrokedPieces pieces, the rest of the outline is left out, as stroking it would hold gigabytes.
+// mostStrokedPieces pieces, the rest of the outline is left out, as stroking it all could hold
+// hundreds of MiB.
 func runsOf(steps []step, tolerance float64, points *allowance) []run {
 	var runs []run
 	var current run
@@ -75,25 +73,6 @@ func appendCircle(points []point, centre point, radius float64) []point {
 		points = append(points, point{centre.x + radius*math.Cos(angle), centre.y + radius*math.Sin(angle)})
 	}
 	return points
-}
-
-// appendPolygon adds a polygon to an outline as a closed run, going round clockwise as the screen
-// shows it (its signed area positive, y growing down): one going the other way is turned round
-// first, in place.
-func appendPolygon(outline []step, polygon []point) []step {
-	area := 0.0
-	for index, at := range polygon {
-		next := polygon[(index+1)%len(polygon)]
-		area += at.x*next.y - next.x*at.y
-	}
-	if area < 0 {
-		slices.Reverse(polygon)
-	}
-	outline = append(outline, step{kind: moveStep, points: [3]point{polygon[0]}})
-	for _, at := range polygon[1:] {
-		outline = append(outline, step{kind: lineStep, points: [3]point{at}})
-	}
-	return append(outline, step{kind: closeStep, points: [3]point{polygon[0]}})
 }
 
 // meeting is where two lines cross, each through a point along a direction; none when parallel.
