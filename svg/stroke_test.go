@@ -148,19 +148,23 @@ func TestAStrokeIsStretchedAndSkewedWithItsShape(test *testing.T) {
 	}
 }
 
-// A round cap past the picture's allowance is drawn as a butt, which leaves a dot of no length
-// unpainted, and one within it as the circle it is: the allowance bounds how many 24-sided
-// polygons a document of many dots can ask for.
-func TestARoundCapPastThePicturesAllowanceIsDrawnAsAButt(test *testing.T) {
+// A round or square cap past the picture's allowance is drawn as a butt, which leaves a dot of no
+// length unpainted, and one within it as the polygon it is: the allowance bounds how many polygons
+// a document of many dots, or of many dashes, can ask for.
+func TestACapPastThePicturesAllowanceIsDrawnAsAButt(test *testing.T) {
 	steps, err := readPathData("M5 5h0")
 	if err != nil {
 		test.Fatal(err)
 	}
-	circle := roundSides + 1 // a move to its first corner, a line to each other, and a close
-	for _, each := range []struct{ left, wantSteps int }{{roundSides - 1, 0}, {roundSides, circle}} {
-		drawn := pen{half: 1, cap: roundCap, pixelsPerUnit: 1, points: &allowance{left: each.left}}
-		if got := len(strokeOutline(steps, drawn)); got != each.wantSteps {
-			test.Errorf("with %d points left, the dot's outline holds %d steps, want %d", each.left, got, each.wantSteps)
+	for _, each := range []struct {
+		cap              lineCap
+		worth, wantSteps int // a polygon's steps: a move to its first corner, a line to each other, and a close
+	}{{roundCap, roundSides, roundSides + 1}, {squareCap, pieceCorners, 4 + 1}} {
+		for left, want := range map[int]int{each.worth - 1: 0, each.worth: each.wantSteps} {
+			drawn := pen{half: 1, cap: each.cap, pixelsPerUnit: 1, points: &allowance{left: left}}
+			if got := len(strokeOutline(steps, drawn)); got != want {
+				test.Errorf("cap %v with %d points left: the dot's outline holds %d steps, want %d", each.cap, left, got, want)
+			}
 		}
 	}
 }

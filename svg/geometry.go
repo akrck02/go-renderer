@@ -6,7 +6,8 @@ import (
 )
 
 // runsOf cuts an outline into its runs of straight pieces: curves cut within a tolerance, in the
-// outline's units, and a point repeated in a row kept once.
+// outline's units, and a point repeated in a row kept once. Each piece a curve adds is stroked by
+// a polygon of its own, so it is worth pieceCorners points of the allowance.
 func runsOf(steps []step, tolerance float64, points *allowance) []run {
 	var runs []run
 	var current run
@@ -25,7 +26,7 @@ func runsOf(steps []step, tolerance float64, points *allowance) []run {
 			current.points = []point{piece.points[0]}
 		case curveStep:
 			drew = true
-			for _, each := range curveEdges(reached, piece.points, tolerance, points) {
+			for _, each := range curveEdges(reached, piece.points, tolerance, points, pieceCorners) {
 				current.points = appendPoint(current.points, each.to)
 			}
 		case lineStep:

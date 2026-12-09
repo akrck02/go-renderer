@@ -240,3 +240,22 @@ func mixOverGrey(colour color.Color) color.Color {
 	over := func(channel uint32) uint8 { return uint8((channel + grey*(65535-alpha)/65535) >> 8) }
 	return color.RGBA{over(red), over(green), over(blue), 255}
 }
+
+// A shape is filled with sixteen rows of samples to each row of pixels while the picture's work
+// allowance pays for them, with one while it pays for that, and is left out past it: so no
+// document takes longer than a fixed time for each pixel, while an icon, which takes a fraction
+// of the allowance, is smoothed. The square's top edge falls a quarter down a row of pixels,
+// which sixteen samples cover by three quarters and one sample, at the row's middle, wholly.
+func TestAShapeIsFilledAsFinelyAsTheWorkAllowanceStillPaysFor(test *testing.T) {
+	square := []edge{{point{1, 1.25}, point{3, 1.25}}, {point{3, 1.25}, point{3, 3}}, {point{3, 3}, point{1, 3}}, {point{1, 3}, point{1, 1.25}}}
+	box := reach(square, 4, 4)
+	across := acrossEachRow(square, box, nil)
+	smooth, plain := work(across, box, subRows, math.MaxInt32), work(across, box, 1, math.MaxInt32)
+	for _, each := range []struct{ left, want int }{{smooth, 191}, {plain, 255}, {plain - 1, 0}} {
+		painted := newCanvas(4, 4)
+		painted.paint(slices.Clone(square), false, draw2d.Color{0, 0, 0, 1}, &allowance{left: each.left})
+		if got := painted.straight().NRGBAAt(2, 1).A; int(got) != each.want {
+			test.Errorf("with %d of work left (%d smooth, %d plain), the top row has opacity %d, want %d", each.left, smooth, plain, got, each.want)
+		}
+	}
+}

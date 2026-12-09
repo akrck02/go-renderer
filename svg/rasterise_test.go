@@ -113,9 +113,9 @@ const largePictureSide = 1024
 // and lays width × height pixels for each), so its time is shapes times pixels: a square of one
 // unit used 50,000 times, a file of 800 KB, takes about 80 seconds at 1,024 pixels a side and half
 // an hour at 2,048, where the guide promises nothing in a document may stop or slow the program.
-// A shape that covers a few pixels should cost a few pixels.
+// A shape that covers a few pixels should cost a few pixels: it is now filled over the area its
+// edges reach alone, and the work of all of them is bounded by the picture's work allowance.
 func TestManySmallShapesAreDrawnLargeWithinBoundedTime(test *testing.T) {
-	test.Skip("hunter q, round 276: each shape is laid over the whole picture, so time is shapes times pixels")
 	square := `<rect id="square" width="1" height="1"/>`
 	readsAndDrawsInAChildAtSide(test, tenUnits(square+strings.Repeat(`<use href="#square"/>`, 50000)), largePictureSide)
 }
@@ -123,19 +123,18 @@ func TestManySmallShapesAreDrawnLargeWithinBoundedTime(test *testing.T) {
 // Hunter q, round 276: every row of samples sorts the crossings of all the edges across it, so a
 // path of 200,000 lines running down the whole picture, a file of 1.4 MB, sorts 400,000 crossings
 // sixteen times a row: about 80 seconds at 1,024 pixels a side and minutes more at 2,048, where the
-// guide promises nothing in a document may stop or slow the program.
+// guide promises nothing in a document may stop or slow the program. The picture's work allowance
+// now bounds the crossings of all its shapes' rows.
 func TestManyLinesDownThePictureAreDrawnLargeWithinBoundedTime(test *testing.T) {
-	test.Skip("hunter q, round 276: each row of samples sorts every edge crossing it, so time is edges times rows")
 	lines := `<path fill="none" stroke="#000" stroke-width="0.01" d="` + strings.Repeat("M5 0V10", 200000) + `"/>`
 	readsAndDrawsInAChildAtSide(test, tenUnits(lines), largePictureSide)
 }
 
-// A row is filled as its fill rule says whether it meets few crossings, which are kept sorted as
-// they are added, or many, which are sorted once: teeth drawn twice the same way round, from the
-// right, are filled by non-zero and left empty by even-odd, with 64 teeth (256 crossings a row,
-// the most kept sorted) as with 65 (260).
+// A row is filled as its fill rule says whether it meets few crossings or many: teeth drawn twice
+// the same way round, from the right, are filled by non-zero and left empty by even-odd, with 64
+// teeth (256 crossings a row) as with 65 (260).
 func TestARowOfManyCrossingsIsFilledAsEachRuleSays(test *testing.T) {
-	for _, teeth := range []int{fewCrossings / 4, fewCrossings/4 + 1} {
+	for _, teeth := range []int{64, 65} {
 		side := 2 * teeth
 		var comb strings.Builder
 		for tooth := teeth - 1; tooth >= 0; tooth-- {

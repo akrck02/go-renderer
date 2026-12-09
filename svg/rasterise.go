@@ -3,6 +3,7 @@ package svg
 import (
 	"cmp"
 	"math"
+	"math/bits"
 	"slices"
 )
 
@@ -32,37 +33,107 @@ type crossing struct {
 	direction int
 }
 
-// coverage is how much of each pixel an outline covers, from 0 to 1, row after row: in each row
+// area is a rectangle of whole pixels of a picture: left and top are the first columns and rows
+// in it, right and bottom the first past it.
+type area struct{ left, top, right, bottom int }
+
+// reach is the area of a picture a shape's edges may cover, with a pixel to spare on each side
+// for rounding: a shape is filled over it alone, so a small one costs a few pixels, not the whole
+// picture. Ends that are not numbers are left out, as the crossings they make are.
+func reach(edges []edge, width, height int) area {
+	low, high := point{math.Inf(1), math.Inf(1)}, point{math.Inf(-1), math.Inf(-1)}
+	for _, piece := range edges {
+		for _, end := range [2]point{piece.from, piece.to} {
+			if end.x < low.x {
+				low.x = end.x
+			}
+			if end.x > high.x {
+				high.x = end.x
+			}
+			if end.y < low.y {
+				low.y = end.y
+			}
+			if end.y > high.y {
+				high.y = end.y
+			}
+		}
+	}
+	left, right := pixelsBetween(low.x, high.x, width)
+	top, bottom := pixelsBetween(low.y, high.y, height)
+	return area{left, top, right, bottom}
+}
+
+// pixelsBetween are the first and the past-last pixels from 0 to size that hold low to high, a
+// pixel to spare on each side; none, as first equal to past-last, when low is past high.
+func pixelsBetween(low, high float64, size int) (first, pastLast int) {
+	first = int(min(max(math.Floor(low)-1, 0), float64(size)))
+	pastLast = int(min(max(math.Ceil(high)+1, 0), float64(size)))
+	return first, max(first, pastLast)
+}
+
+// work is about how long filling edges over an area takes, with samples rows of samples to each
+// row of pixels, from how many edges cross each row (acrossEachRow): each row of samples looks at
+// the edges across it and sorts their crossings, n of them taking n times the bits of n, and each
+// pixel of the area is cleared and laid. It is counted up to most and one past, no further, so it
+// holds in an int on every machine.
+func work(across []int, box area, samples, most int) int {
+	total, count := float64(box.right-box.left)*float64(box.bottom-box.top), 0
+	for _, change := range across[:box.bottom-box.top] {
+		count += change
+		total += float64(samples) * float64(count) * float64(bits.Len(uint(count)))
+	}
+	return int(min(total, float64(most)+1))
+}
+
+// acrossEachRow is, for each row of pixels of an area from the top, how many more edges cross it
+// than cross the row above: edges join at the row of their top and leave past their bottom. It is
+// counted in across, made longer as needed.
+func acrossEachRow(edges []edge, box area, across []int) []int {
+	rows := box.bottom - box.top + 1
+	across = slices.Grow(across[:0], rows)[:rows]
+	clear(across)
+	for _, piece := range edges {
+		low, high := max(piece.top(), float64(box.top)), min(piece.bottom(), float64(box.bottom))
+		if low < high { // written so, an edge that is not a number crosses nothing
+			across[int(math.Floor(low))-box.top]++
+			across[int(math.Ceil(high))-box.top]--
+		}
+	}
+	return across
+}
+
+// coverage is how much of each pixel of an area edges cover, from 0, row after row: in each row
 // of samples, the edges' crossings are sorted along the row, and the spans between them that are
-// inside, as the fill rule says, are added, each pixel by the part of it they cover.
-func coverage(steps []step, width, height int, evenOdd bool, points *allowance) []float32 {
-	covered := make([]float32, width*height)
-	edges := flatten(steps, points)
-	// edges from the top down, so each row looks only at those it may cross: a stroked icon has
-	// hundreds, and a row meets a few of them
+// inside, as the fill rule says, are added, each pixel by the part of it they cover. Where shapes
+// overlap themselves it may pass 1. It is counted in covered, made longer as needed.
+func coverage(edges []edge, box area, samples int, evenOdd bool, covered []float32) []float32 {
+	width := box.right - box.left
+	pixels := width * (box.bottom - box.top)
+	covered = slices.Grow(covered[:0], pixels)[:pixels]
+	clear(covered)
+	// edges from the top down, so each row looks only at those it crosses: they join the row's
+	// edges as it reaches their top, and leave it past their bottom
 	slices.SortFunc(edges, func(one, other edge) int { return cmp.Compare(one.top(), other.top()) })
 	var crossings []crossing
 	var across []edge
 	next := 0
-	for row := range height {
-		line := covered[row*width : (row+1)*width]
+	for row := box.top; row < box.bottom; row++ {
+		line := covered[(row-box.top)*width : (row-box.top+1)*width]
 		for next < len(edges) && edges[next].top() < float64(row+1) {
 			across, next = append(across, edges[next]), next+1
 		}
 		across = slices.DeleteFunc(across, func(piece edge) bool { return piece.bottom() <= float64(row) })
-		for sample := range subRows {
-			crossings = crossingsAt(across, float64(row)+(float64(sample)+0.5)/subRows, crossings[:0])
-			addInside(line, crossings, evenOdd)
+		for sample := range samples {
+			crossings = crossingsAt(across, float64(row)+(float64(sample)+0.5)/float64(samples), crossings[:0])
+			addInside(span{line, box.left, 1 / float64(samples)}, crossings, evenOdd)
 		}
-	}
-	for index, amount := range covered {
-		covered[index] = min(amount, 1)
 	}
 	return covered
 }
 
 // crossingsAt are where edges cross the line y, sorted along it. An edge holds its upper end and
-// not its lower one, so two edges meeting at a corner cross once, not twice.
+// not its lower one, so two edges meeting at a corner cross once, not twice. One that is not a
+// number goes first, as cmp.Compare orders it, so the winding stays as it was.
 func crossingsAt(edges []edge, y float64, crossings []crossing) []crossing {
 	for _, piece := range edges {
 		if (piece.from.y <= y) == (piece.to.y <= y) {
@@ -73,39 +144,23 @@ func crossingsAt(edges []edge, y float64, crossings []crossing) []crossing {
 		if piece.to.y < piece.from.y {
 			direction = -1
 		}
-		crossings = insertCrossing(crossings, crossing{piece.from.x + along*(piece.to.x-piece.from.x), direction})
+		crossings = append(crossings, crossing{piece.from.x + along*(piece.to.x-piece.from.x), direction})
 	}
-	if len(crossings) > fewCrossings {
-		slices.SortFunc(crossings, func(one, other crossing) int { return cmp.Compare(one.x, other.x) })
-	}
+	slices.SortFunc(crossings, func(one, other crossing) int { return cmp.Compare(one.x, other.x) })
 	return crossings
 }
 
-// fewCrossings is how many crossings a row keeps sorted as they are added, at the most: a row of
-// an icon meets up to a few hundred, which insertion sorts quickest, but its time grows with
-// their square, and a row of a long dashed line meets hundreds of thousands, which are added
-// unsorted and sorted once.
-const fewCrossings = 256
-
-// insertCrossing adds a crossing to a row's, kept sorted along it while they are few. One that is
-// not a number goes first, as cmp.Compare orders it, so the winding stays as it was.
-func insertCrossing(crossings []crossing, added crossing) []crossing {
-	crossings = append(crossings, added)
-	if len(crossings) > fewCrossings {
-		return crossings
-	}
-	first := math.IsNaN(added.x)
-	index := len(crossings) - 1
-	for ; index > 0 && (first || crossings[index-1].x > added.x); index-- {
-		crossings[index] = crossings[index-1]
-	}
-	crossings[index] = added
-	return crossings
+// span is a row of pixels of an area being covered: its pixels, the column of the picture the
+// first is, and how much of a pixel one row of samples covers.
+type span struct {
+	pixels []float32
+	left   int
+	share  float64
 }
 
 // addInside adds a row of samples' spans that are inside to a row of pixels. Non-zero is inside
 // where the edges crossed so far do not cancel out; even-odd where an odd number were crossed.
-func addInside(line []float32, crossings []crossing, evenOdd bool) {
+func addInside(line span, crossings []crossing, evenOdd bool) {
 	winding := 0
 	for index, each := range crossings[:max(len(crossings)-1, 0)] {
 		winding += each.direction
@@ -114,36 +169,37 @@ func addInside(line []float32, crossings []crossing, evenOdd bool) {
 			inside = winding%2 != 0
 		}
 		if inside {
-			addSpan(line, each.x, crossings[index+1].x)
+			line.add(each.x, crossings[index+1].x)
 		}
 	}
 }
 
-// addSpan adds a span of a row of samples to the pixels under it: whole pixels by a sample's
-// share, the pixels at its ends by the part of them it covers.
-func addSpan(line []float32, start, end float64) {
-	const share = 1.0 / subRows
-	start, end = max(start, 0), min(end, float64(len(line)))
+// add adds a span of a row of samples, from the column start to end of the picture, to the pixels
+// under it: whole pixels by a sample's share, the pixels at its ends by the part of them it covers.
+func (line span) add(start, end float64) {
+	start, end = max(start, float64(line.left)), min(end, float64(line.left+len(line.pixels)))
 	if !(start < end) { // written so, a span that is not a number is left out too
 		return
 	}
 	first, last := int(start), int(end)
+	pixels := line.pixels[first-line.left:]
 	if first == last {
-		line[first] += float32((end - start) * share)
+		pixels[0] += float32((end - start) * line.share)
 		return
 	}
-	line[first] += float32((float64(first+1) - start) * share)
-	for pixel := first + 1; pixel < last; pixel++ {
-		line[pixel] += share
+	pixels[0] += float32((float64(first+1) - start) * line.share)
+	for pixel := 1; pixel < last-first; pixel++ {
+		pixels[pixel] += float32(line.share)
 	}
-	if last < len(line) {
-		line[last] += float32((end - float64(last)) * share)
+	if last-first < len(pixels) {
+		pixels[last-first] += float32((end - float64(last)) * line.share)
 	}
 }
 
 // flatten cuts an outline into straight edges, each run closed, as a fill closes it.
 func flatten(steps []step, points *allowance) []edge {
-	var edges []edge
+	edges := make([]edge, 0, len(steps)) // a step is an edge, or the first of a curve's
+
 	var reached, runStart point
 	for _, piece := range steps {
 		switch piece.kind {
@@ -151,7 +207,7 @@ func flatten(steps []step, points *allowance) []edge {
 			edges = closeRun(edges, reached, runStart)
 			reached, runStart = piece.points[0], piece.points[0]
 		case curveStep:
-			edges = append(edges, curveEdges(reached, piece.points, curveTolerance, points)...)
+			edges = append(edges, curveEdges(reached, piece.points, curveTolerance, points, 1)...)
 			reached = piece.points[2]
 		default: // a line, or a close back to the run's start
 			edges = append(edges, edge{reached, piece.end()})
@@ -172,13 +228,13 @@ func closeRun(edges []edge, reached, runStart point) []edge {
 // curveEdges cuts a cubic curve from where the outline has reached into straight edges that stray
 // from it by a tolerance at the most. How many it takes follows from how much the curve bends,
 // its control points' second differences, as Wang's formula gives it for a cubic:
-// √(3·2/8 · bend / tolerance). Pieces past the first are taken from the picture's allowance:
-// once it is spent, a curve is one straight edge.
-func curveEdges(from point, controls [3]point, tolerance float64, points *allowance) []edge {
+// √(3·2/8 · bend / tolerance). Pieces past the first are taken from the picture's allowance, each
+// worth what it adds to the outline: once it is spent, a curve is one straight edge.
+func curveEdges(from point, controls [3]point, tolerance float64, points *allowance, each int) []edge {
 	bend := max(distance(subtract(add(from, controls[1]), controls[0]), controls[0]),
 		distance(subtract(add(controls[0], controls[2]), controls[1]), controls[1]))
 	wanted := min(max(int(math.Ceil(math.Sqrt(0.75*bend/tolerance))), 1), mostCurvePieces)
-	pieces := 1 + points.take(wanted-1)
+	pieces := 1 + points.take(wanted-1, each)
 	edges := make([]edge, 0, pieces)
 	previous := from
 	for piece := 1; piece <= pieces; piece++ {

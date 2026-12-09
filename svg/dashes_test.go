@@ -37,9 +37,9 @@ func TestManyLongDashedLinesAreDrawnWithinBoundedMemory(test *testing.T) {
 // drawn as an icon within the memory FuzzReadingAndDrawingAnSVG allows a document. maximumDashes
 // cut a run into 4,096 dashes and the line took 10 MiB; the picture's allowance, mostAddedPoints,
 // gives one line 262,144 cuts, each kept as a run and stroked with a polygon of its own, about
-// 1.5 KB a cut, so it takes 402 MiB and seconds. The fuzzer found it in under a minute.
+// 1.5 KB a cut, so it takes 402 MiB and seconds. The fuzzer found it in under a minute. A cut now
+// takes the corners of its polygon from the allowance, pieceCorners, and the allowance is half.
 func TestALongDashedLineIsDrawnWithinTheFuzzersShareOfMemory(test *testing.T) {
-	test.Skip("hunter q, round 276: the picture's allowance gives one dashed line 262,144 cuts, 402 MiB")
 	source := `<svg viewBox="0 0 1 1"><path d="M0 0H1e9" stroke="#000" stroke-dasharray="1"/></svg>`
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)

@@ -4,8 +4,9 @@ import "math"
 
 // dashed cuts runs into their dashes: open runs for the dashes, nothing for the gaps. Each run
 // starts the dashes again, at the offset, as SVG starts them again on each part of a path. Each cut
-// is a point taken from the picture's allowance: no picture shows millions of dashes, but lines
-// far longer than the picture would ask for them. Once it is spent, the rest of a run stays as it
+// starts a dash, stroked by a polygon of its own, so it takes pieceCorners points from the
+// picture's allowance: no picture shows millions of dashes, but lines far longer than the picture
+// would ask for them. Once it is spent, the rest of a run stays as it
 // falls, all dash or all gap.
 func dashed(runs []run, dashes []float64, offset float64, points *allowance) []run {
 	var pieces []run
@@ -53,7 +54,7 @@ func (walk *dashWalk) next() {
 }
 
 // dashesAlong walks a line of points, keeping the dashes as runs of their own, as long as the
-// allowance gives a point for each cut.
+// allowance gives for each cut.
 func dashesAlong(points []point, walk dashWalk, cuts *allowance) []run {
 	var pieces []run
 	var current []point
@@ -63,7 +64,7 @@ func dashesAlong(points []point, walk dashWalk, cuts *allowance) []run {
 	for index := 1; index < len(points); index++ {
 		from, to := points[index-1], points[index]
 		length, done := distance(from, to), 0.0
-		for length-done > walk.left && cuts.take(1) == 1 {
+		for length-done > walk.left && cuts.take(1, pieceCorners) == 1 {
 			done += walk.left
 			at := add(from, scaled(direction(from, to), done))
 			if walk.on {
