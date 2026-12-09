@@ -377,3 +377,23 @@ func TestAnEmptyTextDrawsNothing(test *testing.T) {
 		test.Fatalf("an empty notice drew %d quads", len(quads))
 	}
 }
+
+// An interface lays itself out every frame, so measuring a text it measured before allocates
+// nothing, in any script, weight or scale it uses.
+func TestMeasuringTextAgainAllocatesNothing(test *testing.T) {
+	measurer, err := NewMeasurer(Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	texts := []string{"Harbour", "Café", "Café", "a longer line of interface text", "Ελληνικά"}
+	measure := func() {
+		for _, text := range texts {
+			measurer.MeasureText(text, 14, draw2d.Regular, 2)
+			measurer.MeasureText(text, 16, draw2d.Bold, 1)
+		}
+	}
+	measure()
+	if allocations := testing.AllocsPerRun(10, measure); allocations != 0 {
+		test.Errorf("measuring the same texts again allocated %v times", allocations)
+	}
+}

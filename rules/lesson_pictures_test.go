@@ -1,4 +1,4 @@
-package viewer
+package rules
 
 import (
 	"image"
@@ -69,7 +69,7 @@ func TestEveryTutorialPictureIsWhatItsProgramDraws(test *testing.T) {
 		goCommand(test, module, append([]string{"run", "./" + run[0], "-width", tutorialPictureWidth, "-height",
 			tutorialPictureHeight, "-time", tutorialPictureSeconds, "-capture", captured}, run[1:]...)...)
 		drawn := decodedPicture(test, captured)
-		shown := decodedPicture(test, filepath.Join("..", "docs", "images", "tutorial", picture))
+		shown := decodedPicture(test, filepath.Join("docs", "images", "tutorial", picture))
 		if drawn.Bounds() != shown.Bounds() {
 			test.Errorf("%s is %v, its program draws %v", picture, shown.Bounds().Size(), drawn.Bounds().Size())
 			continue

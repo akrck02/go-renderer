@@ -2,13 +2,16 @@ package gltf
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -259,4 +262,426 @@ func TestANumberThatNamesNoPartIsRefused(test *testing.T) {
 			}
 		}
 	}
+}
+
+// The island read from embedded bytes (ReadScene, lesson 6's embed program) brings what the file
+// opened by its path does: the label, the sea, the walkable ground and the lamp.
+func TestTheTutorialsIslandReadFromBytesIsTheIslandLoadedFromItsPath(test *testing.T) {
+	islandFile, err := os.ReadFile(tutorialIslandPath)
+	if err != nil {
+		test.Fatal(err)
+	}
+	loaded, err := LoadScene(tutorialIslandPath)
+	if err != nil {
+		test.Fatal(err)
+	}
+	read, err := ReadScene(bytes.NewReader(islandFile))
+	if err != nil {
+		test.Fatal(err)
+	}
+	if len(read.Overlay.Labels) != len(loaded.Overlay.Labels) || read.Overlay.Labels[0].Text != loaded.Overlay.Labels[0].Text {
+		test.Errorf("read from bytes the labels are %+v; from the path %+v", read.Overlay.Labels, loaded.Overlay.Labels)
+	}
+	if read.Environment.Water == nil || *read.Environment.Water != *loaded.Environment.Water {
+		test.Errorf("read from bytes the sea is %+v; from the path %+v", read.Environment.Water, loaded.Environment.Water)
+	}
+	readHeight, readOnGround := read.GroundHeight(0, 0)
+	loadedHeight, loadedOnGround := loaded.GroundHeight(0, 0)
+	if readHeight != loadedHeight || readOnGround != loadedOnGround {
+		test.Errorf("read from bytes the ground is %v (%v); from the path %v (%v)", readHeight, readOnGround, loadedHeight, loadedOnGround)
+	}
+	if findIslandNode(read.Nodes, "lamp") == nil {
+		test.Error("read from bytes the island has no lamp")
+	}
+}
+
+// mostBytesPerFuzzedFile is how much a fuzzed file may make the loader allocate: the memory
+// allowance's floor (256 MiB) for a small file, and room for the decoding around it. More is a
+// file that slipped past the allowance.
+const mostBytesPerFuzzedFile = 320 << 20
+
+// fuzzSeeds are documents of the tests, each as JSON and its binary chunk: a masked triangle, one
+// quantized and required, one textured with an embedded picture, one instanced, one indexed with
+// interleaved colours, one whose extras dress the scene, and one whose primitives share an
+// accessor of zeros that no buffer view holds, its count a number the fuzzer can grow. A fuzzer that flips bytes seldom
+// writes a whole key, so between them they name every part of a file whose reading can go wrong.
+func fuzzSeeds(f *testing.F) [][2][]byte {
+	f.Helper()
+	var seeds [][2][]byte
+	add := func(document map[string]any, data []byte) {
+		text, err := json.Marshal(document)
+		if err != nil {
+			f.Fatal(err)
+		}
+		seeds = append(seeds, [2][]byte{text, data})
+	}
+	add(maskedTriangle())
+	required, data := maskedTriangle()
+	required["extensionsRequired"] = []string{"KHR_mesh_quantization", "KHR_texture_transform"}
+	add(required, data)
+	add(quantizedTriangle(f))
+	add(transformedTexturedTriangle(f))
+	instanced, data := maskedTriangle()
+	instanced["nodes"] = []any{map[string]any{"mesh": 0, "extensions": map[string]any{"EXT_mesh_gpu_instancing": map[string]any{
+		"attributes": map[string]int{"TRANSLATION": 0}}}}}
+	add(instanced, data)
+	add(indexedColouredTriangle())
+	add(dressedScene())
+	add(primitivesSharingZeros())
+	return seeds
+}
+
+// transformedTexturedTriangle is the textured triangle with a real PNG, so that its sampler is
+// read: in its binary chunk for its first material, with a texture transform, and as a data URI
+// for its second.
+func transformedTexturedTriangle(test testing.TB) (map[string]any, []byte) {
+	positions, uvs := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1), littleEndianFloats(0, 0, 1, 0, 0, 1)
+	picture := twoPixelPNG(test)
+	document := texturedTriangle(uvs, positions, map[string]any{"bufferView": 2, "mimeType": "image/png"})
+	document["bufferViews"].([]any)[2].(map[string]any)["byteLength"] = len(picture)
+	data := slices.Concat(positions, uvs, picture)
+	document["buffers"] = []any{map[string]any{"byteLength": len(data)}}
+	document["extensionsUsed"] = []string{"KHR_texture_transform"}
+	transform := map[string]any{"offset": []float32{0.5, 0}, "rotation": 1, "scale": []float32{2, 2}}
+	transformed := map[string]any{"pbrMetallicRoughness": map[string]any{"baseColorTexture": map[string]any{"index": 0,
+		"extensions": map[string]any{"KHR_texture_transform": transform}}}}
+	plain := map[string]any{"pbrMetallicRoughness": map[string]any{"baseColorTexture": map[string]any{"index": 1}}}
+	document["materials"] = []any{transformed, plain}
+	document["textures"] = append(document["textures"].([]any), map[string]any{"source": 1})
+	document["images"] = append(document["images"].([]any),
+		map[string]any{"uri": "data:image/png;base64," + base64.StdEncoding.EncodeToString(picture)})
+	return document, data
+}
+
+// indexedColouredTriangle is a triangle drawn by indices, its positions and its colours (normalized
+// unsigned bytes, RGBA and, on its simpler level of detail, RGB) interleaved in one strided view,
+// with a built-in texture named in its material's extras and a label on its node.
+func indexedColouredTriangle() (map[string]any, []byte) {
+	var data []byte
+	for _, position := range [][]float32{{0, 0, 0}, {1, 0, 0}, {0, 0, 1}} {
+		data = append(append(data, littleEndianFloats(position...)...), 255, 128, 0, 255)
+	}
+	data = append(data, 0, 0, 1, 0, 2, 0, 0, 0) // three unsigned short indices, padded to four bytes
+	primitive := map[string]any{"attributes": map[string]int{"POSITION": 0, "COLOR_0": 1}, "indices": 2, "material": 0}
+	return map[string]any{
+		"asset":  map[string]any{"version": "2.0"},
+		"scene":  0,
+		"scenes": []any{map[string]any{"nodes": []int{0}}},
+		"nodes":  []any{map[string]any{"name": "marker", "mesh": 0, "extras": map[string]any{"label": "Market", "icon": "pin", "pinned": 1}}},
+		"meshes": []any{
+			map[string]any{"primitives": []any{primitive}, "extras": map[string]any{"detail": []any{map[string]any{"mesh": 1, "screenSize": 0.1}}}},
+			map[string]any{"primitives": []any{map[string]any{"attributes": map[string]int{"POSITION": 0, "COLOR_0": 3}, "indices": 2}},
+				"extras": map[string]any{"ground": true}},
+		},
+		"materials": []any{map[string]any{"extras": map[string]any{"kind": "water", "texture": "cobbles", "textureScale": 2, "sway": 0.5}}},
+		"accessors": []any{
+			map[string]any{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"},
+			map[string]any{"bufferView": 0, "byteOffset": 12, "componentType": 5121, "normalized": true, "count": 3, "type": "VEC4"},
+			map[string]any{"bufferView": 1, "componentType": 5123, "count": 3, "type": "SCALAR"},
+			map[string]any{"bufferView": 0, "byteOffset": 12, "componentType": 5121, "normalized": true, "count": 3, "type": "VEC3"},
+		},
+		"bufferViews": []any{
+			map[string]any{"buffer": 0, "byteLength": 48, "byteStride": 16},
+			map[string]any{"buffer": 0, "byteOffset": 48, "byteLength": 6},
+		},
+		"buffers": []any{map[string]any{"byteLength": len(data)}},
+	}, data
+}
+
+// dressedScene is the masked triangle, one corner moved by a sparse substitute, in a scene whose
+// extras set its sun, fog, snow and wind, a sky with stars, a moon, clouds and a constellation,
+// and water whose level varies over two cells.
+func dressedScene() (map[string]any, []byte) {
+	document, positions := maskedTriangle()
+	heights, moved := littleEndianFloats(0.5, -0.5), littleEndianFloats(0, 1, 1)
+	data := slices.Concat(positions, heights, []byte{2, 0, 0, 0}, moved)
+	document["accessors"].([]any)[0].(map[string]any)["sparse"] = map[string]any{"count": 1,
+		"indices": map[string]any{"bufferView": 2, "componentType": 5121}, "values": map[string]any{"bufferView": 3}}
+	document["accessors"] = append(document["accessors"].([]any),
+		map[string]any{"bufferView": 1, "componentType": 5126, "count": 2, "type": "SCALAR"})
+	document["bufferViews"] = append(document["bufferViews"].([]any),
+		map[string]any{"buffer": 0, "byteOffset": len(positions), "byteLength": len(heights)},
+		map[string]any{"buffer": 0, "byteOffset": len(positions) + len(heights), "byteLength": 1},
+		map[string]any{"buffer": 0, "byteOffset": len(positions) + len(heights) + 4, "byteLength": len(moved)})
+	document["buffers"] = []any{map[string]any{"byteLength": len(data)}}
+	sky := map[string]any{
+		"nightZenith": []float32{0, 0, 0.1}, "stars": map[string]any{"density": 0.5, "twinkle": 1},
+		"moon":   map[string]any{"direction": []float32{0, 1, 0}, "size": 2, "phase": 0.5},
+		"clouds": map[string]any{"coverage": 0.4, "color": []float32{1, 1, 1}},
+		"constellations": []any{map[string]any{"name": "Kite", "stars": []any{[]float32{0, 1, 0}, []float32{1, 1, 0}},
+			"lines": []any{[]int{0, 1}}}},
+	}
+	water := map[string]any{"level": 1, "deep": []float32{0, 0, 0.5, 1}, "variation": map[string]any{
+		"minimum": []float32{0, 0}, "maximum": []float32{10, 10}, "columns": 2, "rows": 1, "inPhase": 1, "inQuadrature": 1}}
+	document["scenes"].([]any)[0].(map[string]any)["extras"] = map[string]any{"environment": map[string]any{
+		"sunDirection": []float32{0, 1, 1}, "ambient": 0.3, "fog": map[string]any{"near": 10, "far": 100},
+		"snow": map[string]any{"level": 5}, "wind": map[string]any{"strength": 2}, "water": water, "sky": sky,
+	}}
+	return document, data
+}
+
+// primitivesSharingZeros is a mesh of two primitives drawn from one accessor of zero positions,
+// stored nowhere, and indices that are zeros too: what a file declares, not what it holds,
+// decides how much the loader makes of it.
+func primitivesSharingZeros() (map[string]any, []byte) {
+	document, data := maskedTriangle()
+	document["accessors"] = append(document["accessors"].([]any),
+		map[string]any{"componentType": 5126, "count": 3, "type": "VEC3"},
+		map[string]any{"componentType": 5125, "count": 3, "type": "SCALAR"})
+	shared := map[string]any{"attributes": map[string]int{"POSITION": 1}, "indices": 2}
+	document["meshes"] = []any{map[string]any{"primitives": []any{shared, shared}}}
+	return document, data
+}
+
+// FuzzReadingAGLB reads any .glb a stranger might hand in, as a scene and as a model: neither may
+// panic, hang, or allocate past what the memory allowance lets the file have. The fuzzer changes
+// the JSON and the binary chunk; the container around them is kept whole, so the reader's work
+// goes past the header.
+func FuzzReadingAGLB(f *testing.F) {
+	for _, seed := range fuzzSeeds(f) {
+		f.Add(seed[0], seed[1])
+	}
+	f.Fuzz(func(test *testing.T, document, data []byte) {
+		content := glbContainer(document, data)
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		ReadScene(bytes.NewReader(content)) // an error is a refusal, which is what a broken file should get
+		file := &gltfFile{content: gltfContent{memory: memoryAllowance{fileBytes: int64(len(content))}}}
+		if file.content.parseGLBContainer(content) == nil && file.content.loadBuffers() == nil {
+			file.buildModel() // as LoadModel does, from the same content; an error is a refusal
+		}
+		runtime.ReadMemStats(&after)
+		if allocated := after.TotalAlloc - before.TotalAlloc; allocated > mostBytesPerFuzzedFile {
+			test.Errorf("a file of %d bytes made the loader allocate %d MiB", len(content), allocated>>20)
+		}
+	})
+}
+
+// deepParts are what a .glb's JSON names to reach the loader's deeper paths, each with the path
+// it reaches: a fuzzer that only flips bytes seldom writes a whole key the seeds lack.
+var deepParts = map[string]string{
+	`"indices"`:               "readIndices",
+	`"normalized"`:            "normalizeUnsigned and normalizeSigned",
+	`"COLOR_0"`:               "readVertexColors",
+	`"samplers"`:              "applySampler",
+	`"byteStride"`:            "packedValues",
+	`"KHR_texture_transform"`: "the transform's apply",
+	`"extras"`:                "applyEnvironment, applySky and the other extras",
+}
+
+// The fuzz test's seeds are what the fuzzer starts from, so they must be read whole, and between
+// them name every part of a file whose reading can go wrong. Seeded so, two million runs of
+// FuzzReadingAGLB covered 44% of the package's statements against the tests' 86%: the textured
+// seed is refused at its picture ("AAAA" is no PNG), so its sampler is never read, and no seed
+// has indices, normalized attributes, vertex colours, strides or extras.
+func TestTheGLBFuzzSeedsAreReadAndReachEveryPart(test *testing.T) {
+	var named strings.Builder
+	for index, seed := range fuzzSeeds(&testing.F{}) {
+		if _, err := ReadScene(bytes.NewReader(glbContainer(seed[0], seed[1]))); err != nil {
+			test.Errorf("seed %d is refused: %v", index, err)
+		}
+		named.Write(seed[0])
+	}
+	for part, reaches := range deepParts {
+		if !strings.Contains(named.String(), part) {
+			test.Errorf("no seed names %s, so the fuzzer seldom reaches %s", part, reaches)
+		}
+	}
+}
+
+// tutorialIslandPath is the file lesson 6 of the tutorial opens: a small island made the way an
+// exporter would, with the renderer's extras.
+const tutorialIslandPath = "../docs/3-the-quest/island.glb"
+
+var updateTutorialIsland = flag.Bool("update-island", false, "write lesson 6's island.glb again")
+
+// islandHillSide is how many cells the island's hill has along each side; islandHillHeight is its
+// height in the middle, in metres. They are lesson 1's hill, coarser, so the file stays small.
+const (
+	islandHillSide   = 24
+	islandHillHeight = 4
+)
+
+// islandMesh is a mesh's positions and indices, before they are packed into the buffer.
+type islandMesh struct {
+	positions []float32
+	indices   []uint16
+}
+
+// islandHill is lesson 1's round hill, side × side cells across 60 metres.
+func islandHill() islandMesh {
+	var hill islandMesh
+	half, cell := float64(islandHillSide)/2, 60.0/islandHillSide
+	for row := 0; row <= islandHillSide; row++ {
+		for column := 0; column <= islandHillSide; column++ {
+			x, z := (float64(column)-half)*cell, (float64(row)-half)*cell
+			distance := math.Hypot(x, z) / 30
+			y := islandHillHeight * math.Cos(math.Min(distance, 1.3)*math.Pi/2)
+			hill.positions = append(hill.positions, float32(x), float32(y), float32(z))
+		}
+	}
+	for row := range islandHillSide {
+		for column := range islandHillSide {
+			corner := uint16(row*(islandHillSide+1) + column)
+			below := corner + islandHillSide + 1
+			hill.indices = append(hill.indices, corner, below, corner+1, corner+1, below, below+1)
+		}
+	}
+	return hill
+}
+
+// islandBox is lesson 1's box: standing on the origin, each face with vertices of its own.
+func islandBox(width, height, depth float32) islandMesh {
+	var box islandMesh
+	x, z := width/2, depth/2
+	corners := [8][3]float32{
+		{-x, 0, -z}, {x, 0, -z}, {x, 0, z}, {-x, 0, z},
+		{-x, height, -z}, {x, height, -z}, {x, height, z}, {-x, height, z},
+	}
+	faces := [6][4]int{{0, 1, 2, 3}, {7, 6, 5, 4}, {3, 2, 6, 7}, {1, 0, 4, 5}, {2, 1, 5, 6}, {0, 3, 7, 4}}
+	for _, face := range faces {
+		first := uint16(len(box.positions) / 3)
+		for _, corner := range face {
+			box.positions = append(box.positions, corners[corner][:]...)
+		}
+		box.indices = append(box.indices, first, first+1, first+2, first, first+2, first+3)
+	}
+	return box
+}
+
+// islandFile is lesson 6's island.glb: the hill (walkable, in grass), the tower with its label, its
+// glowing lamp, and the sea and the wind in the scene's extras. The renderer works out the normals.
+func islandFile(test *testing.T) []byte {
+	test.Helper()
+	var parts islandParts
+	parts.add(test, islandHill(), 0)
+	parts.add(test, islandBox(2, 8, 2), 1)
+	parts.add(test, islandBox(3, 0.5, 0.5), 2)
+	text, err := json.Marshal(islandDocument(&parts))
+	if err != nil {
+		test.Fatal(err)
+	}
+	return glbContainer(text, parts.buffer.Bytes())
+}
+
+// islandParts are the island's meshes as a glTF file holds them: their bytes in one buffer, and the
+// views, accessors and meshes that point into it.
+type islandParts struct {
+	buffer                         bytes.Buffer
+	bufferViews, accessors, meshes []any
+}
+
+// add writes a mesh's positions and indices into the buffer, each in a view of its own with an
+// accessor, and the mesh in the given material.
+func (parts *islandParts) add(test *testing.T, mesh islandMesh, material int) {
+	minimum, maximum := positionBounds(mesh.positions)
+	parts.bufferViews = append(parts.bufferViews, map[string]any{"buffer": 0, "byteOffset": parts.buffer.Len(), "byteLength": len(mesh.positions) * 4})
+	if err := binary.Write(&parts.buffer, binary.LittleEndian, mesh.positions); err != nil {
+		test.Fatal(err)
+	}
+	parts.bufferViews = append(parts.bufferViews, map[string]any{"buffer": 0, "byteOffset": parts.buffer.Len(), "byteLength": len(mesh.indices) * 2})
+	if err := binary.Write(&parts.buffer, binary.LittleEndian, mesh.indices); err != nil {
+		test.Fatal(err)
+	}
+	for parts.buffer.Len()%4 != 0 {
+		parts.buffer.WriteByte(0)
+	}
+	parts.accessors = append(parts.accessors,
+		map[string]any{"bufferView": len(parts.bufferViews) - 2, "componentType": 5126, "count": len(mesh.positions) / 3, "type": "VEC3", "min": minimum, "max": maximum},
+		map[string]any{"bufferView": len(parts.bufferViews) - 1, "componentType": 5123, "count": len(mesh.indices), "type": "SCALAR"})
+	parts.meshes = append(parts.meshes, map[string]any{"primitives": []any{map[string]any{
+		"attributes": map[string]any{"POSITION": len(parts.accessors) - 2}, "indices": len(parts.accessors) - 1, "material": material}}})
+}
+
+// positionBounds are the smallest and largest x, y and z of xyz triples, which glTF asks of a
+// position accessor.
+func positionBounds(positions []float32) (minimum, maximum [3]float32) {
+	minimum, maximum = [3]float32{math.MaxFloat32, math.MaxFloat32, math.MaxFloat32}, [3]float32{-math.MaxFloat32, -math.MaxFloat32, -math.MaxFloat32}
+	for index, value := range positions {
+		minimum[index%3], maximum[index%3] = min(minimum[index%3], value), max(maximum[index%3], value)
+	}
+	return minimum, maximum
+}
+
+// islandDocument is the island's glTF document over its parts: the nodes with their label and
+// ground, the materials, and the sea and wind in the scene's extras.
+func islandDocument(parts *islandParts) map[string]any {
+	return map[string]any{
+		"asset": map[string]any{"version": "2.0", "generator": "go-renderer's gltf tests (gltf_test.go)"},
+		"scene": 0,
+		"scenes": []any{map[string]any{"nodes": []int{0, 1}, "extras": map[string]any{"environment": map[string]any{
+			"water": map[string]any{"level": 1, "size": 2000, "shallow": []float32{0.1, 0.5, 0.55, 1}, "deep": []float32{0.02, 0.12, 0.25, 1}},
+			"wind":  map[string]any{"direction": []float32{1, 0, 0.3}, "strength": 0.5},
+		}}}},
+		"nodes": []any{
+			map[string]any{"name": "island", "mesh": 0, "extras": map[string]any{"ground": true}},
+			map[string]any{"name": "lighthouse", "mesh": 1, "translation": []float32{0, 4, 0}, "children": []int{2},
+				"extras": map[string]any{"label": "North Point", "icon": "lightbulb", "badge": "lit"}},
+			map[string]any{"name": "lamp", "mesh": 2, "translation": []float32{0, 8, 0}},
+		},
+		"meshes": parts.meshes,
+		"materials": []any{
+			map[string]any{"name": "grass", "pbrMetallicRoughness": map[string]any{"baseColorFactor": []float32{0.45, 0.6, 0.3, 1}},
+				"extras": map[string]any{"texture": "grass", "textureScale": 0.25}},
+			map[string]any{"name": "whitewash", "pbrMetallicRoughness": map[string]any{"baseColorFactor": []float32{0.9, 0.9, 0.85, 1}}},
+			map[string]any{"name": "lamp", "pbrMetallicRoughness": map[string]any{"baseColorFactor": []float32{1, 0.85, 0.3, 1}},
+				"extras": map[string]any{"kind": "glow"}},
+		},
+		"accessors":   parts.accessors,
+		"bufferViews": parts.bufferViews,
+		"buffers":     []any{map[string]any{"byteLength": parts.buffer.Len()}},
+	}
+}
+
+// Lesson 6 opens docs/3-the-quest/island.glb, so the file there is the one this test writes:
+// `go test ./gltf -run TutorialsIsland -update-island` writes it again after a change here.
+func TestTheTutorialsIslandIsTheOneItsMakerWrites(test *testing.T) {
+	made := islandFile(test)
+	if *updateTutorialIsland {
+		if err := os.WriteFile(tutorialIslandPath, made, 0o644); err != nil {
+			test.Fatal(err)
+		}
+	}
+	kept, err := os.ReadFile(tutorialIslandPath)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if !bytes.Equal(kept, made) {
+		test.Error("docs/3-the-quest/island.glb is not the island this test makes: run it with -update-island")
+	}
+}
+
+// Lesson 6's checkpoint promises that the island's label, sea and walkable ground come with the
+// file, and its code finds the lamp by name.
+func TestTheTutorialsIslandBringsItsLabelSeaGroundAndLamp(test *testing.T) {
+	world, err := LoadScene(tutorialIslandPath)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if world.Environment.Water == nil || world.Environment.Water.Level != 1 {
+		test.Errorf("the sea is %+v, want one at a level of 1", world.Environment.Water)
+	}
+	if height, onGround := world.GroundHeight(0, 0); !onGround || math.Abs(float64(height)-islandHillHeight) > 0.01 {
+		test.Errorf("the ground in the middle is %v (found %v), want %v", height, onGround, islandHillHeight)
+	}
+	if labels := world.Overlay.Labels; len(labels) != 1 || labels[0].Text != "North Point" {
+		test.Errorf("the labels are %+v, want North Point", labels)
+	}
+	lamp := findIslandNode(world.Nodes, "lamp")
+	if lamp == nil || lamp.Mesh == nil || lamp.Mesh.Material.Kind != scene.GlowKind {
+		test.Errorf("the lamp is %+v, want a glowing mesh", lamp)
+	}
+}
+
+// findIslandNode is lesson 6's findNode.
+func findIslandNode(nodes []*scene.Node, name string) *scene.Node {
+	for _, node := range nodes {
+		if node.Name == name {
+			return node
+		}
+		if found := findIslandNode(node.Children, name); found != nil {
+			return found
+		}
+	}
+	return nil
 }

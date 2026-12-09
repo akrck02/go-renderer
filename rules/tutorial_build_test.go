@@ -1,4 +1,4 @@
-package viewer
+package rules
 
 import (
 	"bytes"
@@ -23,7 +23,7 @@ import (
 // rest in main), and build each lesson in a module of its own. Building the viewer's cgo takes a
 // while, so they run only when GO_RENDERER_TUTORIAL_TESTS is set:
 //
-//	GO_RENDERER_TUTORIAL_TESTS=1 go test ./viewer -run Tutorial
+//	GO_RENDERER_TUTORIAL_TESTS=1 go test ./rules -run Tutorial
 //
 // With -update-tutorial-pictures (and a display, or xvfb-run), they also draw every lesson's
 // picture that a program draws (lessonPictures) again from those programs.
@@ -146,7 +146,7 @@ func addSolvedBonuses(test *testing.T, programs map[string]string) {
 // before the tutorial.
 func getStartedProgram(test *testing.T) string {
 	test.Helper()
-	page, err := os.ReadFile("../docs/2-get-started.md")
+	page, err := os.ReadFile("docs/2-get-started.md")
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func getStartedProgram(test *testing.T) string {
 // Snippets that show only a part of a program are left out: they have no file of their own.
 func guidePrograms(test *testing.T) map[string]string {
 	test.Helper()
-	pages, err := filepath.Glob("../docs/4-guides/*.md")
+	pages, err := filepath.Glob("docs/4-guides/*.md")
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -319,7 +319,7 @@ func goCommand(test *testing.T, folder string, arguments ...string) {
 // from this repository, and gives its folder.
 func tutorialModule(test *testing.T) string {
 	test.Helper()
-	repository, err := filepath.Abs("..")
+	repository, err := filepath.Abs(".")
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -386,7 +386,7 @@ func drawTutorialPicture(test *testing.T, module, picture, lesson string, flags 
 	if err := jpeg.Encode(&encoded, frame, &jpeg.Options{Quality: tutorialPictureQuality}); err != nil {
 		test.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join("..", "docs", "images", "tutorial", picture), encoded.Bytes(), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join("docs", "images", "tutorial", picture), encoded.Bytes(), 0o644); err != nil {
 		test.Fatal(err)
 	}
 }

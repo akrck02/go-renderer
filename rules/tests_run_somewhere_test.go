@@ -31,11 +31,6 @@ var toolTests = map[string]string{
 	"platform/nintendo3ds/memory_test.go": "nintendo3ds",
 }
 
-// manualTests are test files run by hand on purpose, with what they need.
-var manualTests = map[string]string{
-	"svg/probe_test.go": "the probe tag and a folder of icon sets (SVG_SETS)",
-}
-
 // workflowTestRuns are the go test commands of testWorkflow, read from its lines: a step's env
 // sets GOOS and GOARCH, a "for tags in ..." loop gives a command each of its tag sets.
 func workflowTestRuns(test *testing.T) []testRun {
@@ -192,9 +187,8 @@ func runsThatCanRun(runs []testRun, path string) []testRun {
 // A test proves a promise only when it runs. A test that none of the CI's test runs builds, lists
 // or lets through its -run filter is compiled at most (Android's job vets), never run:
 // platform/android/errors_test.go, which checks that each of android's codes has its own name, was
-// such a file until its codes moved out of the android build. Each test file runs in one of the CI's test runs, or
-// says by hand what runs it. The author's folders (metal, whose shader test needs macOS) are
-// theirs to decide.
+// such a file until its codes moved out of the android build. Each test file runs in one of the
+// CI's test runs. The author's folders (metal, whose shader test needs macOS) are theirs to decide.
 func TestEveryTestFileRunsInOneOfTheCIsTestRuns(test *testing.T) {
 	runs := workflowTestRuns(test)
 	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
@@ -205,9 +199,6 @@ func TestEveryTestFileRunsInOneOfTheCIsTestRuns(test *testing.T) {
 			return filepath.SkipDir
 		}
 		if entry.IsDir() || !strings.HasSuffix(path, "_test.go") || isAuthors(path) {
-			return nil
-		}
-		if _, manual := manualTests[filepath.ToSlash(path)]; manual {
 			return nil
 		}
 		if !runsSomewhere(test, runsThatCanRun(runs, filepath.ToSlash(path)), ".", filepath.ToSlash(path)) {

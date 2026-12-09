@@ -1,8 +1,14 @@
 package svg
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -144,4 +150,134 @@ func TestNumbersOutOfRangeNeitherStopNorHangTheDrawing(test *testing.T) {
 			test.Fatalf("%s is still drawing after %v", name, patience)
 		}
 	}
+}
+
+// fuzzPictureSide is the side of the picture a fuzzed drawing is drawn at: an icon's.
+const fuzzPictureSide = 24
+
+// mostBytesPerFuzzedDrawing is how much reading and drawing a fuzzed document may allocate. A
+// 24-pixel picture needs a few kilobytes; an outline cut into its largest pieces, a few
+// megabytes. More is a document that grows its outline without bound.
+const mostBytesPerFuzzedDrawing = 64 << 20
+
+// FuzzReadingAndDrawingAnSVG reads any document and draws it as an icon: neither may panic, hang,
+// or allocate far past the document's size.
+func FuzzReadingAndDrawingAnSVG(f *testing.F) {
+	for _, seed := range []string{strokedIcon, filledIcon,
+		sixteenUnits(`<path d="M8 1 L12 15 L1 6 H15 L4 15 Z" stroke="#f008" stroke-width="10%" stroke-dasharray="1 2"/>`),
+		sixteenUnits(`<svg x="2" viewBox="0 0 160 160" width="8"><rect width="160" height="160" rx="5%"/></svg>`),
+		sixteenUnits(`<defs><circle id="dot" r="10%"/></defs><use href="#dot" x="50%" y="50%" transform="skewX(30) rotate(45 8 8)"/>`),
+		sixteenUnits(`<path d="M2 2 A6 3 30 1 0 14 14 Q2 14 8 8 T 1 1 z" stroke="#000" stroke-linejoin="miter" stroke-miterlimit="100"/>`),
+		// a gradient taking its stops from another in a ring, and a shape of several attributes
+		// used again and again inside nested pictures: the reader's chains and its uses' copies
+		sixteenUnits(`<linearGradient id="a" href="#b"/><linearGradient id="b" href="#a"><stop stop-color="#0f0"/></linearGradient>` +
+			`<defs><rect id="r" width="4" height="4" rx="1" fill="url(#a)" opacity="0.5"/></defs>` +
+			`<svg viewBox="0 0 8 8" width="16"><g transform="scale(2)"><use href="#r"/><use href="#r" x="4"/><use href="#r" y="4"/></g></svg>`),
+	} {
+		f.Add([]byte(seed))
+	}
+	f.Fuzz(func(test *testing.T, source []byte) {
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		drawing, err := Read(source)
+		if err == nil || drawing != nil {
+			drawing.Picture(fuzzPictureSide, fuzzPictureSide)
+		}
+		runtime.ReadMemStats(&after)
+		if allocated := after.TotalAlloc - before.TotalAlloc; allocated > mostBytesPerFuzzedDrawing+64*uint64(len(source)) {
+			test.Errorf("a document of %d bytes made %d MiB", len(source), allocated>>20)
+		}
+	})
+}
+
+// useBombChild names, in the environment of this test binary run again, the SVG file a child
+// process reads and draws; its answer goes to its standard output.
+const useBombChild = "GO_RENDERER_SVG_CHILD"
+
+// svgChildMemoryKilobytes is the address space the child may use, so a reader that allocates
+// without bound fails in the child, not on the machine; svgChildLongest is how long it may take.
+const (
+	svgChildMemoryKilobytes = 2_000_000
+	svgChildLongest         = 20 * time.Second
+)
+
+// TestSVGChild is the child's side: it reads the file and draws it small.
+func TestSVGChild(test *testing.T) {
+	path := os.Getenv(useBombChild)
+	if path == "" {
+		test.Skip("run only as the child of TestAPathUsedManyTimesIsReadWithinBoundedMemory")
+	}
+	source, err := os.ReadFile(path)
+	if err != nil {
+		test.Fatal(err)
+	}
+	drawing, err := Read(source)
+	if err == nil {
+		drawing.Picture(32, 32)
+	}
+	fmt.Printf("read: %v\n", err)
+}
+
+// A file of 420 KB, one path of 20,000 lines used 20,000 times, is refused or drawn within a
+// bounded share of memory: each use reads the path's data again and keeps its own copy of its
+// 20,000 steps, 400 million in all, so the reader asks for gigabytes. The child that reads it may
+// use 2 GB, so the test cannot take the machine's memory.
+func TestAPathUsedManyTimesIsReadWithinBoundedMemory(test *testing.T) {
+	if runtime.GOOS == "js" {
+		test.Skip("a web page cannot start the child process that reads the file within bounded memory")
+	}
+	path := test.TempDir() + "/uses.svg"
+	if err := os.WriteFile(path, []byte(usedPath(20000, 20000)), 0o644); err != nil {
+		test.Fatal(err)
+	}
+	deadline, cancel := context.WithTimeout(context.Background(), svgChildLongest)
+	defer cancel()
+	command := exec.CommandContext(deadline, "sh", "-c", fmt.Sprintf("ulimit -v %d; exec \"$0\" -test.run '^TestSVGChild$'", svgChildMemoryKilobytes), os.Args[0])
+	command.Env = append(os.Environ(), useBombChild+"="+path)
+	printed, err := command.CombinedOutput()
+	if deadline.Err() != nil || err != nil || !strings.Contains(string(printed), "read: ") {
+		test.Errorf("the child ended with %v (deadline: %v) and printed:\n%.300s", err, deadline.Err(), printed)
+	}
+}
+
+// The probe reads real icon sets, which CI does not have, so its tests skip without them: run it with
+//
+//	SVG_SETS=/folder/with/sets SVG_PROBE_OUT=/folder/for/pictures go test -run Probe -v ./svg
+//
+// Its comparison with librsvg is in picture_test.go.
+
+// setFiles are the SVG files under the folder SVG_SETS names; the test is skipped without it.
+func setFiles(test *testing.T) []string {
+	folder := os.Getenv("SVG_SETS")
+	if folder == "" {
+		test.Skip("SVG_SETS names no folder of icon sets")
+	}
+	var files []string
+	err := filepath.WalkDir(folder, func(path string, entry fs.DirEntry, err error) error {
+		if err == nil && !entry.IsDir() && filepath.Ext(path) == ".svg" {
+			files = append(files, path)
+		}
+		return err
+	})
+	if err != nil {
+		test.Fatal(err)
+	}
+	return files
+}
+
+func TestProbeEveryIconOfTheSetsReads(test *testing.T) {
+	files, failed := setFiles(test), 0
+	for _, path := range files {
+		source, err := os.ReadFile(path)
+		if err != nil {
+			test.Fatal(err)
+		}
+		if _, err := Read(source); err != nil {
+			failed++
+			if failed <= 20 {
+				test.Errorf("%s: %v", path, err)
+			}
+		}
+	}
+	test.Logf("%d icons read, %d failed", len(files), failed)
 }

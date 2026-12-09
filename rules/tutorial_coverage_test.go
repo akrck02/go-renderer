@@ -1,4 +1,4 @@
-package viewer
+package rules
 
 import (
 	"os"
@@ -82,7 +82,7 @@ var wholeProgramBlock = regexp.MustCompile("(?sm)^[ \t]*```go[^\n]*\n(?:[^`]|`[^
 // may start with its doc comment ("// Command clock draws …", as Go programs do), with a build
 // constraint, or inside a list, indented.
 func TestEveryWholeProgramOfTheGuidesIsBuilt(test *testing.T) {
-	pages, err := filepath.Glob("../docs/4-guides/*.md")
+	pages, err := filepath.Glob("docs/4-guides/*.md")
 	if err != nil {
 		test.Fatal(err)
 	}

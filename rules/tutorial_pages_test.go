@@ -1,4 +1,4 @@
-package viewer
+package rules
 
 import (
 	"math"
@@ -13,7 +13,7 @@ import (
 // Hunter q, round 82: the tutorial followed as a newcomer would, step by step, in a scratch module.
 
 // questFolder holds the tutorial's lessons.
-const questFolder = "../docs/3-the-quest/"
+const questFolder = "docs/3-the-quest/"
 
 // readLesson gives a lesson's page.
 func readLesson(test *testing.T, name string) string {
@@ -74,7 +74,7 @@ func TestLessonSixsFileIsOneANewcomerHas(test *testing.T) {
 	if !strings.Contains(readLesson(test, "6-scenes-from-files.md"), "go run ./cmd/visor "+tutorialIsland) {
 		test.Fatal("lesson 6's checkpoint no longer opens " + tutorialIsland + ": this test has nothing to check")
 	}
-	if _, err := os.Stat(filepath.Join("..", tutorialIsland)); err != nil {
+	if _, err := os.Stat(tutorialIsland); err != nil {
 		test.Error(err)
 	}
 }
@@ -136,7 +136,7 @@ func TestEveryPieceOfLessonFiveIsInItsWholeProgram(test *testing.T) {
 func declaresViewerType(test *testing.T, block string) bool {
 	test.Helper()
 	declaration := strings.TrimSpace(strings.ReplaceAll(block, "viewer.", ""))
-	files, err := filepath.Glob("*.go")
+	files, err := filepath.Glob("viewer/*.go")
 	if err != nil {
 		test.Fatal(err)
 	}

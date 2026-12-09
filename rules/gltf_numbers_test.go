@@ -1,4 +1,4 @@
-package gltf
+package rules
 
 import (
 	"go/ast"
@@ -23,7 +23,7 @@ var floatsTurnedToIntsElsewhere = map[string]string{
 // way names the part below instead of none. Every such number goes through partNumber, so no
 // other function of the loader turns a float64 into an integer by itself.
 func TestEveryJSONNumberTurnedIntoAnIntGoesThroughPartNumber(test *testing.T) {
-	paths, err := filepath.Glob("*.go")
+	paths, err := filepath.Glob("gltf/*.go")
 	if err != nil {
 		test.Fatal(err)
 	}

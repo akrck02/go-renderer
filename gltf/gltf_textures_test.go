@@ -296,3 +296,37 @@ func TestATextureLaidByAUVSetItsPrimitiveLacksIsInvalid(test *testing.T) {
 		test.Errorf("a texture laid by TEXCOORD_1 on a primitive without it gave %v, want %s", err, InvalidGLTF.Name())
 	}
 }
+
+// gltfpack quantizes UVs to normalized shorts over the range they span, and writes that range as a
+// KHR_texture_transform on each texture (listed as used, not required). Ignored, the texture is
+// stretched over the range: here the right half of the picture, scale 0.5 and offset 0.5, is laid
+// over the whole triangle.
+func TestQuantizedUVsKeepTheirTextureTransform(test *testing.T) {
+	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
+	uvs := littleEndianFloats(0, 0, 1, 0, 0, 1)
+	picture := twoPixelPNG(test)
+	document := texturedTriangle(uvs, positions, map[string]any{"bufferView": 2, "mimeType": "image/png"})
+	document["bufferViews"].([]any)[2].(map[string]any)["byteLength"] = len(picture)
+	binaryData := slices.Concat(positions, uvs, picture)
+	document["buffers"] = []any{map[string]any{"byteLength": len(binaryData)}}
+	document["extensionsUsed"] = []string{"KHR_mesh_quantization", "KHR_texture_transform"}
+	transformed := map[string]any{"pbrMetallicRoughness": map[string]any{"baseColorTexture": map[string]any{"index": 0,
+		"extensions": map[string]any{"KHR_texture_transform": map[string]any{"offset": []float32{0.5, 0}, "scale": []float32{0.5, 1}}}}}}
+	document["materials"] = []any{transformed, transformed}
+	content, err := os.ReadFile(writeGLB(test, document, binaryData))
+	if err != nil {
+		test.Fatal(err)
+	}
+	loaded, err := ReadScene(bytes.NewReader(content))
+	if err != nil {
+		test.Fatal(err)
+	}
+	mesh := loaded.Nodes[0].Mesh
+	scale, offset := mesh.Material.TextureScale, mesh.Material.TextureOffset
+	if scale == [2]float32{} {
+		scale = [2]float32{1, 1}
+	}
+	if u := mesh.UVs[0]*scale[0] + offset[0]; u != 0.5 {
+		test.Errorf("the corner at u = 0 reads the texture at u = %v, want 0.5", u)
+	}
+}

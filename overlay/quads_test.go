@@ -1,6 +1,7 @@
 package overlay
 
 import (
+	"math"
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
@@ -41,4 +42,35 @@ func BenchmarkClippingQuads(benchmark *testing.B) {
 		painter.quads = append(painter.quads[:0], source...)
 		painter.clipQuads(0, clip)
 	}
+}
+
+// boundsOf is the smallest rectangle holding every quad, or nothing when there are none.
+func boundsOf(quads []Quad) [4]float32 {
+	if len(quads) == 0 {
+		return [4]float32{}
+	}
+	area := quads[0].Screen
+	for _, quad := range quads[1:] {
+		area[0], area[1] = min(area[0], quad.Screen[0]), min(area[1], quad.Screen[1])
+		area[2], area[3] = max(area[2], quad.Screen[2]), max(area[3], quad.Screen[3])
+	}
+	return area
+}
+
+// abs is a value without its sign.
+func abs(value float32) float32 {
+	if value < 0 {
+		return -value
+	}
+	return value
+}
+
+// covered returns the smallest rectangle holding every quad.
+func covered(quads []Quad) [4]float32 {
+	bounds := [4]float32{math.MaxFloat32, math.MaxFloat32, -math.MaxFloat32, -math.MaxFloat32}
+	for _, quad := range quads {
+		bounds[0], bounds[1] = min(bounds[0], quad.Screen[0]), min(bounds[1], quad.Screen[1])
+		bounds[2], bounds[3] = max(bounds[2], quad.Screen[2]), max(bounds[3], quad.Screen[3])
+	}
+	return bounds
 }

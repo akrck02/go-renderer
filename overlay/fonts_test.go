@@ -3,6 +3,7 @@ package overlay
 import (
 	"encoding/binary"
 	"math"
+	"os"
 	"strings"
 	"testing"
 
@@ -321,4 +322,34 @@ func mustDrawnIconQuads(test *testing.T) int {
 		test.Fatalf("the whole Lucide warned about the anchor: %q", warnings)
 	}
 	return quads
+}
+
+// commonCharacters are the characters of most interface text, which the cut fonts of the
+// smallfonts tag keep: ASCII, Latin-1, and the arrows, dashes, ellipsis, euro and bullet.
+func commonCharacters() []rune {
+	var characters []rune
+	for character := rune(0x20); character <= 0x7e; character++ {
+		characters = append(characters, character)
+	}
+	for character := rune(0xa1); character <= 0xff; character++ {
+		characters = append(characters, character)
+	}
+	return append(characters, '→', '←', '↑', '↓', '…', '–', '—', '€', '•')
+}
+
+// drawCommonCharacters draws commonCharacters of a face at a size into the atlas.
+func drawCommonCharacters(atlas *Atlas, loaded *fonts, name faceName, size int) {
+	for _, character := range commonCharacters() {
+		atlas.glyph(loaded, name, size, character)
+	}
+}
+
+// readFontFile reads a font of the repository for a test, which then gives it in Fonts.
+func readFontFile(test testing.TB, path string) []byte {
+	test.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		test.Fatal(err)
+	}
+	return data
 }

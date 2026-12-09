@@ -59,7 +59,7 @@ and reads the whole module from its root:
 | A view aimed along a direction uses `viewpoint.Lens.Facing`, never a target set to a point plus a direction, which float32 turns far from the origin; a view of a point sets Target to the point | `rules/aimed_views_test.go` |
 | An error carries a code | `rules/error_codes_test.go` |
 | A test checks an error's code with `errors.Is`, as a program would, not with `==` | `rules/error_codes_compared_test.go` |
-| No file passes 400 lines, no package 25 files; an exported name of an `internal/` package is used by another package | `rules/structure_rules_test.go` |
+| No source file passes 400 lines (a test file may), no package 25 files; an exported name of an `internal/` package is used by another package | `rules/structure_rules_test.go` |
 | Names are whole words | `rules/structure_rules_test.go` (skipped until the whole module passes: `android`'s `GL`, `Config` and `ID` wait on the author) |
 | What runs every frame or every key allocates nothing (frame loops, input, the 3DS, Android, browser and headset frames) | `AllocsPerRun` tests beside each path |
 
@@ -91,7 +91,7 @@ whole programs, every Go block that starts with `package main`, are built beside
 the viewer's cgo, so it runs only when asked:
 
 ```sh
-GO_RENDERER_TUTORIAL_TESTS=1 go test ./viewer -run Tutorial
+GO_RENDERER_TUTORIAL_TESTS=1 go test ./rules -run Tutorial
 ```
 
 With a screen as well (`GO_RENDERER_SCREEN_TESTS=1`, under `xvfb-run -a` without a display), it
@@ -105,7 +105,7 @@ at what they wrote before committing it:
 |---|---|
 | `go test ./backend/opengl -run Texture -update` | the reference pictures in `backend/opengl/testdata` |
 | `go test ./gltf -run TutorialsIsland -update-island` | lesson 6's `docs/3-the-quest/island.glb` |
-| `GO_RENDERER_TUTORIAL_TESTS=1 xvfb-run -a go test ./viewer -run Tutorial -update-tutorial-pictures` | every lesson's picture, drawn from its code |
+| `GO_RENDERER_TUTORIAL_TESTS=1 xvfb-run -a go test ./rules -run Tutorial -update-tutorial-pictures` | every lesson's picture, drawn from its code |
 
 After changing a public name or its comment, regenerate the reference:
 

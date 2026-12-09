@@ -56,7 +56,7 @@ jobs:
         env:
           GO_RENDERER_TUTORIAL_TESTS: "1"
           GO_RENDERER_SCREEN_TESTS: "1"
-        run: xvfb-run -a go test -count=1 -run Tutorial ./viewer
+        run: xvfb-run -a go test -count=1 -run Tutorial ./rules
   browser:
     # The packages a web page uses, vetted and tested as WebAssembly: the desktop window (GLFW)
     # does not build there. The tests run under the runner's Node through Go's go_js_wasm_exec.

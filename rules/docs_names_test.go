@@ -1,4 +1,4 @@
-package viewer
+package rules
 
 import (
 	"go/ast"
@@ -32,7 +32,7 @@ var documentedPackages = map[string]string{
 // exportedNames are the package-level names a folder's Go files declare, for every platform.
 func exportedNames(test *testing.T, folder string) map[string]bool {
 	test.Helper()
-	files, err := filepath.Glob(filepath.Join("..", folder, "*.go"))
+	files, err := filepath.Glob(filepath.Join(folder, "*.go"))
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -75,12 +75,12 @@ var qualifiedName = regexp.MustCompile(`\b([a-z0-9]+)\.([A-Z][A-Za-z0-9]*)`)
 // renderer's packages, in their code and in their text, is declared in that package. A line about
 // another module's package of the same name (Go UI's window) is left out.
 func TestEveryNameTheGuidesGiveIsInItsPackage(test *testing.T) {
-	pages, err := filepath.Glob(filepath.Join("..", "docs", "[234]-*", "*.md"))
+	pages, err := filepath.Glob(filepath.Join("docs", "[234]-*", "*.md"))
 	if err != nil {
 		test.Fatal(err)
 	}
-	pages = append(pages, filepath.Join("..", "docs", "2-get-started.md"), filepath.Join("..", "README.md"),
-		filepath.Join("..", "docs", "8-contributing.md"))
+	pages = append(pages, filepath.Join("docs", "2-get-started.md"), "README.md",
+		filepath.Join("docs", "8-contributing.md"))
 	declared := map[string]map[string]bool{}
 	for _, page := range pages {
 		if strings.Contains(page, "5-reference") {

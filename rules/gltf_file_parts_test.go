@@ -1,4 +1,4 @@
-package gltf
+package rules
 
 import (
 	"go/ast"
@@ -24,7 +24,7 @@ var fileParts = map[string]string{
 // parentlessNodes and applyEnvironmentExtras in gltf.go, beside gltf_buffers.go, gltf_nodes.go
 // and gltf_environment.go.
 func TestAFunctionNamedForAPartOfTheFileLivesInThatPartsFile(test *testing.T) {
-	paths, err := filepath.Glob("*.go")
+	paths, err := filepath.Glob("gltf/*.go")
 	if err != nil {
 		test.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestAFunctionNamedForAPartOfTheFileLivesInThatPartsFile(test *testing.T) {
 				continue
 			}
 			for home, word := range fileParts {
-				if path != home && strings.Contains(function.Name.Name, word) {
+				if filepath.Base(path) != home && strings.Contains(function.Name.Name, word) {
 					test.Errorf("%s: %s is named for what %s reads", path, function.Name.Name, home)
 				}
 			}

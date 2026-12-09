@@ -69,8 +69,8 @@ Each error has a code, so a program can tell them apart without reading their te
 
 We checked it against librsvg, the library GNOME draws SVG with, on Catppuccin's and Material's
 icon sets for Zed, 6,500 icons: every one reads, and at 32 pixels they differ from librsvg's by
-0.2 % on average. `svg/probe_test.go` runs that comparison again (it needs both sets and
-ImageMagick, so CI does not run it).
+0.2 % on average. `TestProbeIconsLookAsLibrsvgDrawsThem`, in `svg/picture_test.go`, runs that
+comparison again; it needs both sets and ImageMagick, so in CI it skips.
 
 ## How a path becomes pixels
 

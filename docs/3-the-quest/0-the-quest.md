@@ -32,7 +32,7 @@ of lesson 5.
 > `-time 3` draws it as if three seconds had passed, so two captures can be compared. Every
 > picture of a lesson's program is `go run . -width 800 -height 450 -time 2 -capture shot.png`
 > (with `-night` or `-map` where the page says so), drawn from the code on its page; a test in
-> `viewer/lesson_pictures_test.go` checks they still match, so what you see is what you will get.
+> `rules/lesson_pictures_test.go` checks they still match, so what you see is what you will get.
 
 ---
 

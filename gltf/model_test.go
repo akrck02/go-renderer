@@ -5,13 +5,16 @@ import (
 	"errors"
 	"go/parser"
 	"go/token"
+	"math"
 	"os"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/scene"
 )
 
 func TestAModelIsReadWithItsPositionsAndShortIndices(test *testing.T) {
@@ -82,4 +85,50 @@ func TestOnlyTheModelFileImportsTheImmediateContract(test *testing.T) {
 			}
 		}
 	}
+}
+
+// LoadModel leaves the nodes out, so a quantized file reaches it without the scale that undoes its
+// positions: the one-metre triangle comes out a kilometre across. glTF puts the dequantization in
+// the node, so a loader that reads no nodes must refuse such a file, or apply the scale.
+func TestAQuantizedFileIsRefusedOrUndoneByLoadModel(test *testing.T) {
+	document, data := quantizedTriangle(test)
+	model, err := LoadModel(writeGLB(test, document, data))
+	if err != nil {
+		if failure.CodeOf(err) == nil {
+			test.Errorf("refused without a code: %v", err)
+		}
+		return
+	}
+	if x := model.Meshes[0].Vertices[1][0]; math.Abs(float64(x)-1) > 1e-6 {
+		test.Errorf("the far corner lies at x = %v, want one metre", x)
+	}
+}
+
+// LoadModel, the immediate renderers' loader, opens the island too, with a mesh for each of the
+// scene's meshes.
+func TestTheTutorialsIslandOpensAsAModel(test *testing.T) {
+	model, err := LoadModel(tutorialIslandPath)
+	if err != nil {
+		test.Fatal(err)
+	}
+	world, err := LoadScene(tutorialIslandPath)
+	if err != nil {
+		test.Fatal(err)
+	}
+	meshes := countMeshes(world.Nodes)
+	if len(model.Meshes) != meshes {
+		test.Errorf("the model has %d meshes; the scene %d", len(model.Meshes), meshes)
+	}
+}
+
+// countMeshes counts the nodes with a mesh, children included.
+func countMeshes(nodes []*scene.Node) int {
+	meshes := 0
+	for _, node := range nodes {
+		if node.Mesh != nil {
+			meshes++
+		}
+		meshes += countMeshes(node.Children)
+	}
+	return meshes
 }
