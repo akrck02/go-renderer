@@ -2,6 +2,7 @@ package svg
 
 import (
 	"math"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -103,4 +104,61 @@ func TestManyCurvesBentFarPastThePictureAreDrawnWithinBoundedTime(test *testing.
 // of the picture are now folded into one crossing.
 func TestManyDashesLeftOfThePictureAreDrawnWithinBoundedTime(test *testing.T) {
 	readsAndDrawsInAChild(test, stroked(strings.Repeat("M0 5H-1e9", longDashedLines), `stroke-dasharray="1"`))
+}
+
+// largePictureSide is a picture drawn large, as an app's icon or a poster is, in pixels.
+const largePictureSide = 1024
+
+// Hunter q, round 276: Picture lays every shape over the whole picture (coverage makes, walks
+// and lays width × height pixels for each), so its time is shapes times pixels: a square of one
+// unit used 50,000 times, a file of 800 KB, takes about 80 seconds at 1,024 pixels a side and half
+// an hour at 2,048, where the guide promises nothing in a document may stop or slow the program.
+// A shape that covers a few pixels should cost a few pixels.
+func TestManySmallShapesAreDrawnLargeWithinBoundedTime(test *testing.T) {
+	test.Skip("hunter q, round 276: each shape is laid over the whole picture, so time is shapes times pixels")
+	square := `<rect id="square" width="1" height="1"/>`
+	readsAndDrawsInAChildAtSide(test, tenUnits(square+strings.Repeat(`<use href="#square"/>`, 50000)), largePictureSide)
+}
+
+// Hunter q, round 276: every row of samples sorts the crossings of all the edges across it, so a
+// path of 200,000 lines running down the whole picture, a file of 1.4 MB, sorts 400,000 crossings
+// sixteen times a row: about 80 seconds at 1,024 pixels a side and minutes more at 2,048, where the
+// guide promises nothing in a document may stop or slow the program.
+func TestManyLinesDownThePictureAreDrawnLargeWithinBoundedTime(test *testing.T) {
+	test.Skip("hunter q, round 276: each row of samples sorts every edge crossing it, so time is edges times rows")
+	lines := `<path fill="none" stroke="#000" stroke-width="0.01" d="` + strings.Repeat("M5 0V10", 200000) + `"/>`
+	readsAndDrawsInAChildAtSide(test, tenUnits(lines), largePictureSide)
+}
+
+// A row is filled as its fill rule says whether it meets few crossings, which are kept sorted as
+// they are added, or many, which are sorted once: teeth drawn twice the same way round, from the
+// right, are filled by non-zero and left empty by even-odd, with 64 teeth (256 crossings a row,
+// the most kept sorted) as with 65 (260).
+func TestARowOfManyCrossingsIsFilledAsEachRuleSays(test *testing.T) {
+	for _, teeth := range []int{fewCrossings / 4, fewCrossings/4 + 1} {
+		side := 2 * teeth
+		var comb strings.Builder
+		for tooth := teeth - 1; tooth >= 0; tooth-- {
+			square := "M" + strconv.Itoa(2*tooth) + " 0h1v" + strconv.Itoa(side) + "h-1Z"
+			comb.WriteString(square + square)
+		}
+		for _, rule := range []string{"nonzero", "evenodd"} {
+			source := `<svg viewBox="0 0 ` + strconv.Itoa(side) + " " + strconv.Itoa(side) + `"><path fill-rule="` + rule + `" d="` + comb.String() + `"/></svg>`
+			picture := pictureOf(test, source, side)
+			wantTooth := uint8(255)
+			if rule == "evenodd" {
+				wantTooth = 0
+			}
+			for x := range side {
+				want := wantTooth
+				if x%2 == 1 {
+					want = 0 // a gap between teeth
+				}
+				if got := alphaAt(picture, x, side/2); got != want {
+					test.Errorf("%d teeth by %s: pixel %d has opacity %d, want %d", teeth, rule, x, got, want)
+					break
+				}
+			}
+		}
+	}
 }

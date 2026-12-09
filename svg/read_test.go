@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -194,6 +195,13 @@ func FuzzReadingAndDrawingAnSVG(f *testing.F) {
 // process reads and draws; its answer goes to its standard output.
 const useBombChild = "GO_RENDERER_SVG_CHILD"
 
+// childSideVariable names, in the child's environment, the side in pixels it draws the file at;
+// without it the child draws it as an icon, childIconSide pixels a side.
+const (
+	childSideVariable = "GO_RENDERER_SVG_CHILD_SIDE"
+	childIconSide     = 32
+)
+
 // svgChildMemoryKilobytes is the address space the child may use, so a reader that allocates
 // without bound fails in the child, not on the machine; svgChildLongest is how long it may take.
 const (
@@ -201,7 +209,7 @@ const (
 	svgChildLongest         = 20 * time.Second
 )
 
-// TestSVGChild is the child's side: it reads the file and draws it small.
+// TestSVGChild is the child's side: it reads the file and draws it, small unless told a side.
 func TestSVGChild(test *testing.T) {
 	path := os.Getenv(useBombChild)
 	if path == "" {
@@ -211,9 +219,13 @@ func TestSVGChild(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
+	side, sideErr := strconv.Atoi(os.Getenv(childSideVariable))
+	if sideErr != nil {
+		side = childIconSide // no side given: the child draws an icon
+	}
 	drawing, err := Read(source)
 	if err == nil {
-		drawing.Picture(32, 32)
+		drawing.Picture(side, side)
 	}
 	fmt.Printf("read: %v\n", err)
 }
@@ -230,6 +242,12 @@ func TestAPathUsedManyTimesIsReadWithinBoundedMemory(test *testing.T) {
 // without bound cannot take the machine's memory or time.
 func readsAndDrawsInAChild(test *testing.T, document string) {
 	test.Helper()
+	readsAndDrawsInAChildAtSide(test, document, childIconSide)
+}
+
+// readsAndDrawsInAChildAtSide is readsAndDrawsInAChild drawing the document side pixels a side.
+func readsAndDrawsInAChildAtSide(test *testing.T, document string, side int) {
+	test.Helper()
 	if runtime.GOOS == "js" {
 		test.Skip("a web page cannot start the child process that draws the file within bounded memory")
 	}
@@ -240,7 +258,7 @@ func readsAndDrawsInAChild(test *testing.T, document string) {
 	deadline, cancel := context.WithTimeout(context.Background(), svgChildLongest)
 	defer cancel()
 	command := exec.CommandContext(deadline, "sh", "-c", fmt.Sprintf("ulimit -v %d; exec \"$0\" -test.run '^TestSVGChild$'", svgChildMemoryKilobytes), os.Args[0])
-	command.Env = append(os.Environ(), useBombChild+"="+path)
+	command.Env = append(os.Environ(), useBombChild+"="+path, childSideVariable+"="+strconv.Itoa(side))
 	printed, err := command.CombinedOutput()
 	if deadline.Err() != nil || err != nil || !strings.Contains(string(printed), "read: ") {
 		test.Errorf("the child ended with %v (deadline: %v) and printed:\n%.300s", err, deadline.Err(), printed)
