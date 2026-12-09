@@ -394,3 +394,46 @@ func TestAGIFDecodesAtItsFirstFramesSize(test *testing.T) {
 		test.Errorf("a GIF declaring %d × %d decoded as %d × %d", width, height, decodedWidth, decodedHeight)
 	}
 }
+
+// A GIF's plain text extension is 13 bytes, whatever its first byte says, as image/gif reads it,
+// and sub-blocks after them. PictureSize reads that first byte as a sub-block's length: with a 0
+// there it skips one byte, and finds a 1 × 1 frame descriptor inside the extension, which image/gif
+// never reads, while the frame image/gif decodes comes after the extension. So a GIF whose real
+// frame is 20,000 pixels square is counted as 1 × 1 and decoded at 400 million pixels, past the
+// limit; before PictureSize read the frame, it counted the screen, which holds every frame, and
+// refused it as PictureTooLarge. An 8 × 8 one, as small, decodes at another size than read.
+func TestAGIFsPlainTextExtensionHidesNoFrameFromPictureSize(test *testing.T) {
+	test.Skip("hunter q, round 272: PictureSize reads a fake frame inside a GIF's plain text extension (1c7b912)")
+	const decodedSide, refusedSide = 8, 20000
+	small := gifWithFrameAfterPlainText(decodedSide)
+	width, height, err := PictureSize(small)
+	if err != nil || width != decodedSide || height != decodedSide {
+		test.Errorf("read %d × %d, %v; image/gif decodes %d × %d", width, height, err, decodedSide, decodedSide)
+	}
+	if decoded, err := gif.Decode(bytes.NewReader(small)); err != nil || decoded.Bounds().Dx() != decodedSide {
+		test.Fatalf("the GIF is not what image/gif decodes at %d pixels a side: %v", decodedSide, err)
+	}
+	if _, _, err := PictureSize(gifWithFrameAfterPlainText(refusedSide)); !errors.Is(err, PictureTooLarge) {
+		test.Errorf("a GIF whose frame is %d pixels a side: %v, not %s", refusedSide, err, PictureTooLarge.Name())
+	}
+}
+
+// gifWithFrameAfterPlainText is a GIF of one frame, side pixels square, as is its screen, after a
+// plain text extension whose 13 bytes start with a 0 and hold a 1 × 1 frame descriptor.
+func gifWithFrameAfterPlainText(side uint16) []byte {
+	const imageSeparator = 0x2c // a frame descriptor starts with it
+	content := []byte("GIF89a")
+	content = binary.LittleEndian.AppendUint16(content, side)
+	content = binary.LittleEndian.AppendUint16(content, side)
+	content = append(content, 0x80, 0, 0, 0, 0, 0, 0xff, 0xff, 0xff) // a table of 2 colours
+	content = append(content, 0x21, 0x01)                            // a plain text extension
+	content = append(content, 0, imageSeparator, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0)
+	content = append(content, 0) // its sub-blocks end
+	content = append(content, imageSeparator, 0, 0, 0, 0)
+	content = binary.LittleEndian.AppendUint16(content, side)
+	content = binary.LittleEndian.AppendUint16(content, side)
+	content = append(content, 0) // no colour table of its own
+	// 8 × 8 pixels of colour 0, compressed (LZW, codes of 3 bits); a larger frame is never decoded
+	content = append(content, 2, 7, 0x84, 0x8f, 0xa9, 0xcb, 0xed, 0x79, 0x42, 0)
+	return append(content, 0x3b)
+}
