@@ -1,0 +1,217 @@
+# 🧳 Moving to v0.5.0
+
+This page is for someone whose program uses Go Renderer v0.4.0, the last release before this
+one, and who wants it to build against v0.5.0. It covers the reorganisation of the folders, which
+changed every import line; the newer Go it needs, the few other changes a program can trip on, and
+the names removed for other reasons since v0.4.0 are at the end. At the end, its imports name the
+new paths, its code the new names, and `go vet` is clean.
+
+## Why the folders changed
+
+Up to v0.4.0, every package sat at the root, side by side: a graphics API (`opengl`), a device
+(`android`), a helper of the window (`frameloop`) and a file format (`loaders`) all looked alike.
+A newcomer had to open each one to learn what it was.
+
+v0.5.0 groups them by what they are, like drawers in a cupboard:
+
+- `backend/` holds one package per graphics API: OpenGL, OpenGL ES and WebGL2, Metal, and the
+  sketches of Vulkan, WebGPU and the software renderer.
+- `platform/` holds one package per device a program is built for: Android, a web page, the 3DS.
+- `window/` holds the frame loop, and `window/desktop` the desktop window that runs it.
+- `viewpoint/camera` holds the controllers that move a viewpoint (orbit, walk, map).
+- `overlay` left `opengl`, because every backend draws it, and `loaders` became `gltf`, named for
+  the one format it reads.
+- `openxr` left the module for Go for Meta Quest, its only user.
+
+The move changed no behaviour. Most packages kept their name, so only the import line changes; three
+got a new name, and the code that calls them changes its qualifier.
+
+## The new paths
+
+All paths are under `github.com/akrck02/go-renderer/`, except the last row's.
+
+| Old path | New path |
+|---|---|
+| `opengl/overlay` | `overlay` |
+| `opengl/overlay/lucide` | `overlay/lucide` |
+| `opengl/overlay/smallfonts` (fonts and their `cut.go`, not a package; after v0.4.0) | `overlay/smallfonts` |
+| `loaders` | `gltf` |
+| `frameloop` | `window` |
+| `windowloop` | `window/desktop` |
+| `camera` | `viewpoint/camera` |
+| `gles` | `backend/gles` |
+| `opengl` | `backend/opengl` |
+| `metal` | `backend/metal` |
+| `software` | `backend/software` |
+| `vulkan` | `backend/vulkan` |
+| `webgpu` | `backend/webgpu` |
+| `nintendo3ds` | `platform/nintendo3ds` |
+| `android` | `platform/android` |
+| `android/java` (the Java sources go-ui-android's `cmd/go-ui-apk` packages) | `platform/android/java` |
+| `android/callmain` | `platform/android/callmain` |
+| `browser` | `platform/browser` |
+| `openxr` | `github.com/akrck02/go-meta-quest/openxr`, another module |
+| the root's program (`go run github.com/akrck02/go-renderer`) | `cmd/triangle` |
+
+The helpers under `internal/` moved beside the package that uses them (`internal/etc1` into
+`platform/nintendo3ds/internal`, the overlay's font helpers into `overlay/internal`). Go lets no
+other module import them, so no program changes for them. The 3DS's shaders are made again with
+`go generate ./platform/nintendo3ds`.
+
+## The renamed names
+
+Three packages took a new name, so their qualifier changes. Nothing inside them was renamed.
+
+| Old name | New name |
+|---|---|
+| `loaders.LoadScene`, `loaders.ReadScene`, `loaders.InvalidGLTF`, and the rest | `gltf.LoadScene`, `gltf.ReadScene`, `gltf.InvalidGLTF`, and so on |
+| `frameloop.Clock`, `frameloop.NewClock`, `frameloop.RunUpdateStep`, `frameloop.Settle`, and the rest | `window.Clock`, `window.NewClock`, `window.RunUpdateStep`, `window.Settle`, and so on |
+| `windowloop.Run`, `windowloop.ForwardInput`, `windowloop.OnMainThread`, and the rest | `desktop.Run`, `desktop.ForwardInput`, `desktop.OnMainThread`, and so on |
+
+`camera` kept its name, and its controllers are written as before (`camera.Orbit`,
+`camera.NewOrbit`, `camera.Walk`). What went are its nine aliases of `viewpoint`'s names. Each was
+the same type or value, so the new name is a drop-in replacement (`camera.Aspect` came after
+v0.4.0):
+
+| Old name | New name |
+|---|---|
+| `camera.Lens`, `camera.Rig`, `camera.Ray` | `viewpoint.Lens`, `viewpoint.Rig`, `viewpoint.Ray` |
+| `camera.RayThrough`, `camera.CoveringLens`, `camera.Aspect` | `viewpoint.RayThrough`, `viewpoint.CoveringLens`, `viewpoint.Aspect` |
+| `camera.DefaultFieldOfViewRadians`, `camera.DefaultNear`, `camera.DefaultFar` | `viewpoint.DefaultFieldOfViewRadians`, `viewpoint.DefaultNear`, `viewpoint.DefaultFar` |
+
+## Error codes keep their strings
+
+An error's code is a name programs check and people search for, so it does not move with the
+folder. `gltf`'s eleven codes still read `loaders.…` (`loaders.invalid-gltf`), the desktop
+window's still reads `windowloop.not-on-main-thread`, and the backends and platforms keep
+`opengl.…`, `android.…` and the rest. A check with `errors.Is`, a log filter or a search for a
+code works as before.
+
+## The recipe
+
+First require the new version: `go get github.com/akrck02/go-renderer@v0.5.0`. A program that
+imported `openxr` also needs Go for Meta Quest, from its first version with that package. Then
+run this from the module's root, with your work committed so `git diff` shows what it did:
+
+```sh
+# 1. The renamed packages' qualifiers, in the files that import them. A name reached through a
+#    dot (node.camera.Main, each.frameloop.Elapsed()) is a field, not the package: it stays.
+for rename in loaders:gltf frameloop:window windowloop:desktop; do
+	old=${rename%:*} new=${rename#*:}
+	grep -rl --include='*.go' "go-renderer/$old\"" . |
+		xargs -r sed -i -E "s/(^|[^.[:alnum:]_])$old\.([A-Z])/\1$new.\2/g"
+done
+
+# 2. camera's aliases become viewpoint's names, and those files import viewpoint too.
+aliases='Lens|Rig|RayThrough|Ray|CoveringLens|Aspect|DefaultFieldOfViewRadians|DefaultNear|DefaultFar'
+grep -rlE --include='*.go' "(^|[^.[:alnum:]_])camera\.($aliases)\b" . |
+	xargs -r grep -l 'go-renderer/camera"' |
+	xargs -r sed -i -E "s/(^|[^.[:alnum:]_])camera\.($aliases)\b/\1viewpoint.\2/g
+		s#^(\s*)(import )?\"github.com/akrck02/go-renderer/camera\"#&\n\1\2\"github.com/akrck02/go-renderer/viewpoint\"#"
+
+# 3. The import paths. The closing quote keeps one path from matching the start of a longer one,
+#    and the longer paths still come first (opengl/overlay before opengl, android/java before
+#    android), so the list reads the same whichever way a line is changed.
+grep -rl --include='*.go' 'akrck02/go-renderer/' . | xargs -r sed -i -E '
+	s#go-renderer/opengl/overlay/lucide"#go-renderer/overlay/lucide"#
+	s#go-renderer/opengl/overlay"#go-renderer/overlay"#
+	s#go-renderer/loaders"#go-renderer/gltf"#
+	s#go-renderer/frameloop"#go-renderer/window"#
+	s#go-renderer/windowloop"#go-renderer/window/desktop"#
+	s#go-renderer/camera"#go-renderer/viewpoint/camera"#
+	s#go-renderer/(gles|opengl|metal|software|vulkan|webgpu)"#go-renderer/backend/\1"#
+	s#go-renderer/android/(java|callmain)"#go-renderer/platform/android/\1"#
+	s#go-renderer/(android|browser|nintendo3ds)"#go-renderer/platform/\1"#
+	s#go-renderer/openxr"#go-meta-quest/openxr"#'
+
+# 4. Sort the import blocks again. gofmt also drops an import a file now writes twice, as one
+#    that imported both frameloop and window, or camera and viewpoint, does.
+goFilesOfTheModules() { grep -rlE --include='*.go' 'akrck02/go-(renderer|meta-quest)/' .; }
+goFilesOfTheModules | xargs -r gofmt -w
+
+# 5. A file that used only camera's aliases no longer uses camera. The compiler says so a package
+#    at a time, and only for the files built for the system it checks: ask it for each system the
+#    program is built for (drop the ones yours is not) until it stops, dropping each import it
+#    calls unused. Each system checks only the packages that build for it, as one that cannot
+#    (a desktop program, for a web page) would stop the whole check. Android's packages need cgo,
+#    so set NDK_CLANG to the Android NDK's clang for arm64. Then sort the import blocks again and
+#    check.
+vetFor() {
+	env "$@" go vet $(env "$@" go list -e -f '{{if not (or .Error .DepsErrors)}}{{.ImportPath}}{{end}}' ./...)
+}
+vetEverySystem() {
+	vetFor
+	vetFor GOOS=js GOARCH=wasm
+	vetFor GOOS=android GOARCH=arm64 CGO_ENABLED=1 CC="$NDK_CLANG"
+	vetFor GOOS=linux GOARCH=arm GOFLAGS=-tags=nintendo3ds
+}
+unused='s#^(vet: )?([^:]+):([0-9]+):[0-9]+: "github.com/akrck02/go-renderer/viewpoint/camera" imported and not used#\2 \3#p'
+while lines=$(vetEverySystem 2>&1 | sed -nE "$unused" | sort -u) && [ -n "$lines" ]; do
+	echo "$lines" | while read -r file line; do sed -i "${line}d" "$file"; done
+done
+goFilesOfTheModules | xargs -r gofmt -w
+go vet ./...
+```
+
+It needs GNU sed, as on Linux; on macOS, install `gnu-sed` and write `gsed`. The checks of the
+other systems also print what the recipe does not read, such as C files that do not build for
+them; only the unused imports matter. The 3DS's own package needs TinyGo to be checked, so a
+package built for the 3DS that imports it keeps an unused camera import until
+`tinygo build -target=nintendo3ds` names it. The recipe was tried on copies of Go UI, Go Engine
+and a program written to hold the cases below: each vets clean for the desktop, the web page and
+Android.
+
+What the recipe cannot know, which the compiler then names:
+
+- A variable or parameter named like a renamed package (`window`, `desktop`, `gltf`, or
+  `viewpoint` in a file that used camera's aliases) hides the package where it lives, so
+  `window.NewClock` or `gltf.ReadScene` stops compiling there: rename the variable (`glfwWindow`,
+  `modelFile`, say).
+- An import of `camera` under another name (`cam "github.com/akrck02/go-renderer/camera"`) keeps
+  its aliases (`cam.Lens`), which no longer exist: write them as `viewpoint.Lens` and import
+  `viewpoint`.
+
+Paths outside Go files are yours to change by hand: scripts and CI that run `go test ./browser`
+or `go run github.com/akrck02/go-renderer`, and a build of the cut fonts, which now runs from
+`overlay/smallfonts`.
+
+## A newer Go, and four changes besides names
+
+v0.4.0 asked for Go 1.25.6; v0.5.0 asks for Go 1.27.4. `go get` raises the `go` line of your
+`go.mod` to match, and an older `go` command (from Go 1.21 on) then fetches Go 1.27.4 on its own,
+unless `GOTOOLCHAIN=local` tells it not to: then it stops and names the version it needs.
+
+Four changes are not a removed name, so the table below cannot show them:
+
+- `gles.Functions` asks for three more methods: `DeleteBuffer`, `DeleteProgram` and `Limits`. The
+  module's own (`android.GL`, `browser.WebGL`) have them; a program with its own implementation
+  adds them, and for an OpenGL ES context `Limits` can return
+  `gles.LimitsOfOpenGLES(largestSide, version, extensions)`.
+- `input.State`'s clipboard and its asks of the window (`SetCursorShape`, `LockCursor`,
+  `SetFullscreen`) moved into `input.Requests`, which `State` embeds. `state.Clipboard` and
+  `state.SetClipboardText(text)` read as before, and so does `input.State{Clipboard: clipboard}`,
+  because Go 1.27 lets a literal name a field the struct embeds. Only a file that asks for an older
+  Go (`//go:build go1.25`) writes `input.State{Requests: input.Requests{Clipboard: clipboard}}`.
+- `viewpoint.Lens` gained a `Focus` field, so a `Lens` written without field names
+  (`viewpoint.Lens{position, target, …}`) no longer compiles: name the fields.
+- `window.Clock` (was `frameloop.Clock`) and `overlay.Measurer` now hold a function and a slice,
+  so two of them no longer compare with `==` and cannot be a map key. `NewClock` and
+  `NewMeasurer` give pointers: compare those, which tells one clock or measurer from another.
+
+## Names gone since v0.4.0 for other reasons
+
+Between v0.4.0 and the reorganisation, a few exported names went away while their packages were
+reworked. The recipe does not touch them, and the compiler names each one a program still uses. `git
+log -S'NewAtlas' v0.4.0..v0.5.0` lists the commits that changed a name's count, newest first: the
+first one removed it, and its message and diff say what took its place. Each is given by the
+package's new path:
+
+| Package | Names gone |
+|---|---|
+| `window` (was `frameloop`) | `Clock.Advance`, `Clock.BorrowStep`, `Clock.StepOnce`, `Clock.Steps`, `Clock.UntilNextStep` |
+| `window/desktop` (was `windowloop`) | `ApplyCursorLock` |
+| `viewpoint/camera` | `Controller` |
+| `overlay` | `Entry`, `NewAtlas`, `NewPictures` |
+| `platform/android` | `YUVPlanes` |
+| `platform/browser` | `Canvas.Attach` |
+| `platform/nintendo3ds` | `EyeCamera`, `Orthographic` |

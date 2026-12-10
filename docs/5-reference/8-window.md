@@ -6,8 +6,27 @@ import "github.com/akrck02/go-renderer/window"
 
 Package window describes a program that draws in a window: what the window is
 (Options), what the program does every frame (Callbacks) and what the two share
-while it runs (Application). A backend (opengl.Window, metal.Window, the Android
-and browser loops) opens the window and drives the application.
+while it runs (Application). A backend (opengl.Window, metal.FlatWindow and
+metal.SceneWindow, the Android and browser loops) opens the window and drives
+the application.
+
+It also holds the parts of every window's main loop that do not depend on a
+window system: the fixed-step update clock (Clock), the update step itself,
+Settle, which lets a capture wait for the picture to stop moving,
+and PaintWanted, which tells whether a frame is painted. The desktop's loop
+(window/desktop, over GLFW), the browser's (over a canvas) and Android's share
+them, so an application advances the same way everywhere.
+
+### Functions
+
+| Function | |
+|---|---|
+| `func FollowedAtOnce(drawsOnDemand, hadInput bool) bool` | FollowedAtOnce tells whether a frame is followed by another at once, whatever the program asked for: every frame of a program that draws continuously, and a frame that had input in one that draws on demand, so what depends on where things were just laid out (the look of the control under the pointer) catches up. |
+| `func NoteFrameRequest(clock *Clock, app *Application)` | NoteFrameRequest looks at the program's request for another frame (input.State.RequestFrame), leaving it for the loop to take, and tells the clock whether the next frame continues an animation, owed the time until it, or only answers input or a wait, owed none. |
+| `func PaintWanted(app *Application, fresh, behind, stepped bool) bool` | PaintWanted tells whether a frame is painted. |
+| `func RunUpdateStep(app *Application, step float64) error` | RunUpdateStep calls the application update once and clears the per-step input deltas. |
+| `func Settle(nextRequest func() (time.Duration, bool), drawFrame func() error, sleep func(time.Duration)) error` | Settle draws frames while the program asks for the next one soon, so a capture shows the interface at rest rather than half way through a motion. |
+| `func StepFrame(clock *Clock, app *Application, resized bool) (bool, error)` | StepFrame runs a frame's update steps by a Clock and tells whether any ran: as many as the time since the last frame requires, so a program's pace follows the clock and not the frame rate. |
 
 ### Constants and variables
 
@@ -30,7 +49,7 @@ type Application struct {
 	// Renderer draws immediate-mode shapes; the backend fills it.
 	Renderer immediate.Renderer
 	// Camera is where the immediate-mode shapes are seen from.
-	Camera camera.Lens
+	Camera viewpoint.Lens
 	// Stop, when set by Update or Draw, ends the application after the current frame.
 	Stop bool
 	// ModelMatrix, ViewMatrix and ProjectionMatrix are the immediate-mode matrices: the backend
@@ -74,6 +93,22 @@ type Callbacks struct {
 }
 ```
 
+### Clock
+
+Clock runs Application.Update at a fixed time step, independent of the frame rate, so that simulations advance the same way on fast and slow machines. A loop runs it through StepFrame and NoteFrameRequest, which keep its rules for frames on demand, drags and resizes in one place; Step and SleepUntilNextStep are all a loop reads of it.
+
+```go
+type Clock struct {
+	// Has unexported fields.
+}
+```
+
+| Function or method | |
+|---|---|
+| `func NewClock(step float64) *Clock` | NewClock makes a clock of step seconds (1/60 when it is 0 or less, or not a finite number). |
+| `func (clock *Clock) SleepUntilNextStep()` | SleepUntilNextStep waits until the next update step is due. |
+| `func (clock *Clock) Step() float64` | Step is the clock's time step in seconds. |
+
 ### Kind
 
 Kind says whether a window is shown.
@@ -116,7 +151,12 @@ type Options struct {
 	// DrawOnDemand draws only when something happens (input, a resize, a frame asked for with
 	// Input.RequestFrame, or opengl.Wake from another goroutine) instead of every frame: the
 	// program sleeps in between, which an interface that is mostly still needs for the battery.
-	// Each frame runs exactly one update step. Needs Application.Input.
+	// A frame the program asked for soon (from Update or Draw: the next of an animation) runs
+	// the steps its time holds, so the animation keeps its pace; a frame that answers input, or
+	// one asked for a wait ahead (a caret's blink, 100 ms or more), runs one step, however often
+	// it repeats: a caret blinks every half second too. An animation slower than ten frames a
+	// second asks for its frames sooner and draws the same picture until it moves, or moves by
+	// the time (Input.Time), not by the steps. Needs Application.Input.
 	DrawOnDemand bool
 	// FlatOnly asks for a window with no depth or stencil buffer: a program that only draws flat
 	// shapes (an interface, see opengl.FlatRenderer) saves a buffer the size of the window, about

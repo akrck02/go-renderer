@@ -9,7 +9,9 @@ type Touch struct {
 }
 
 // Touches returns the fingers on the screen now: for gestures of more than one finger (pinch,
-// twist). One finger alone is also the pointer (TouchPointer).
+// twist). One finger alone is also the pointer (TouchPointer). The slice is the state's own, read
+// during this step: the next touch event changes it in place, so a program that keeps fingers
+// for a later step copies them (as TwoFingers does).
 func (state *State) Touches() []Touch { return state.touches }
 
 // SetTouch puts a finger down, or moves it (called by the backend).
@@ -22,6 +24,7 @@ func (feed Feed) SetTouch(finger int64, x, y float64) {
 		}
 	}
 	state.touches = append(state.touches, Touch{Finger: finger, X: x, Y: y})
+	state.fingersDown++
 }
 
 // LiftTouch takes a finger off the screen (called by the backend).
@@ -43,24 +46,23 @@ func (feed Feed) ClearTouches() { feed.state.touches = feed.state.touches[:0] }
 // finger lets the pointer go: two fingers are a gesture (pinch, twist), not a click or a drag; the
 // pointer comes back with the next finger down once all are lifted. Positions come in screen
 // pixels and go to the state in layout pixels, divided by the screen's scale; every finger is also
-// in the state's touches.
+// in the state's touches, which are also how it counts them: when a backend lets go of everything
+// (ReleaseEverything), the next finger down is the first again.
 type TouchPointer struct {
-	finger  int64 // the touch that is the pointer
-	down    bool  // the pointer's finger presses the button
-	fingers int   // how many fingers are on the screen
+	finger int64 // the touch that is the pointer
+	down   bool  // the pointer's finger presses the button
 }
 
 // Begin puts a finger down: the first becomes the pointer, a second lets it go.
 func (pointer *TouchPointer) Begin(state *State, finger int64, x, y, scale float32) {
-	pointer.fingers++
 	state.Feed().SetTouch(finger, float64(x/scale), float64(y/scale))
-	if pointer.fingers > 1 {
+	if len(state.touches) > 1 {
 		pointer.letGo(state)
 		return
 	}
 	pointer.finger, pointer.down = finger, true
 	state.Feed().MoveCursor(float64(x/scale), float64(y/scale))
-	state.Feed().SetButton(MouseLeft, true)
+	state.Feed().pressWithFinger(MouseLeft)
 }
 
 // Move follows a finger; the pointer follows its own.
@@ -74,7 +76,6 @@ func (pointer *TouchPointer) Move(state *State, finger int64, x, y, scale float3
 
 // End lifts a finger: lifting the pointer's is a click where it was.
 func (pointer *TouchPointer) End(state *State, finger int64, x, y, scale float32) {
-	pointer.fingers = max(pointer.fingers-1, 0)
 	state.Feed().LiftTouch(finger)
 	if !pointer.down || finger != pointer.finger {
 		return
@@ -88,7 +89,6 @@ func (pointer *TouchPointer) End(state *State, finger int64, x, y, scale float32
 // Cancel lets go of every finger, when the system takes the gesture over (a swipe from the
 // screen's edge): the button is released, so nothing stays pressed.
 func (pointer *TouchPointer) Cancel(state *State) {
-	pointer.fingers = 0
 	state.Feed().ClearTouches()
 	pointer.letGo(state)
 }
@@ -98,14 +98,15 @@ func (pointer *TouchPointer) letGo(state *State) {
 		return
 	}
 	pointer.down = false
-	state.Feed().SetButton(MouseLeft, false)
+	state.Feed().CancelButton(MouseLeft) // a gesture or the system took the finger: no click
 	state.Feed().PointerLeaves()
 }
 
 // TwoFingers follows a gesture of two fingers from one step to the next: how much they spread
 // (pinch), turned (twist) and moved together (pan).
 type TwoFingers struct {
-	first, second Touch // where the two fingers were at the last step
+	first, second Touch  // where the two fingers were at the last step
+	fingersDown   uint64 // the state's count of fingers put down at the last step
 	following     bool
 }
 
@@ -121,7 +122,10 @@ type Gesture struct {
 }
 
 // Step reads the state's touches and returns the gesture since the last step; false when there
-// are not exactly two fingers, or they just came down (a gesture starts at the next step).
+// are not exactly two fingers, or they just came down (a gesture starts at the next step). Two
+// fingers lifted and put down again within a step are new ones, though their numbers are the
+// old pair's (Android and the browsers reuse them): any finger put down since the last step
+// starts a new gesture, so the camera does not jump to where the new pair landed.
 func (follower *TwoFingers) Step(state *State) (Gesture, bool) {
 	touches := state.Touches()
 	if len(touches) != 2 {
@@ -129,9 +133,11 @@ func (follower *TwoFingers) Step(state *State) (Gesture, bool) {
 		return Gesture{}, false
 	}
 	first, second := touches[0], touches[1]
-	same := follower.following && first.Finger == follower.first.Finger && second.Finger == follower.second.Finger
+	same := follower.following && first.Finger == follower.first.Finger && second.Finger == follower.second.Finger &&
+		state.fingersDown == follower.fingersDown
 	before, after := [2]Touch{follower.first, follower.second}, [2]Touch{first, second}
 	follower.first, follower.second, follower.following = first, second, true
+	follower.fingersDown = state.fingersDown
 	if !same {
 		return Gesture{}, false
 	}

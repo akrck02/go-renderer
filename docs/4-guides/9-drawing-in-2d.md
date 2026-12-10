@@ -1,7 +1,8 @@
 # ✏️ Drawing in 2D
 
 This guide is for a Go programmer who wants flat shapes on screen: a card, a label, a line
-drawing. At the end you will know every command of a `draw2d.List` and how to show one.
+drawing. At the end you will know the commands of a `draw2d.List` that most interfaces need, how
+to show one, and where the others (lights, frosted glass) are explained.
 
 <p align="center"><img alt="A white card with a soft shadow, a yellow bulb icon and the words 'The lighthouse is lit', next to the outline of a lighthouse drawn as a dark line" src="../images/guide-flat.png" width="480"></p>
 
@@ -19,8 +20,8 @@ import (
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/input"
-	"github.com/akrck02/go-renderer/opengl"
-	"github.com/akrck02/go-renderer/opengl/overlay"
+	"github.com/akrck02/go-renderer/backend/opengl"
+	"github.com/akrck02/go-renderer/overlay"
 	"github.com/akrck02/go-renderer/window"
 )
 
@@ -66,8 +67,8 @@ func main() {
 }
 ```
 
-`go run .` opens the window above. Its body is `ExampleFlatRenderer` in `opengl/example_test.go`,
-so `go test ./opengl` checks that it still compiles.
+`go run .` opens the window above. Its body is `ExampleFlatRenderer` in
+`backend/opengl/example_test.go`, so `go test ./backend/opengl` checks that it still compiles.
 
 A few things to notice:
 
@@ -106,6 +107,12 @@ fmt.Println(len(drawing.Commands), "commands") // 4 commands
 Put the shadow first: later commands cover earlier ones. Colours come from `draw2d.MustHex`, with an
 optional opacity as the last two digits.
 
+`MustHex` panics on a colour it cannot read. That is on purpose: it is for colours written in the
+program, such as a theme's, where a typo should stop the program the first time it runs. A colour
+a person typed (a settings file, a field) is read with `ParseHex` instead, which also takes the
+short `#rgb` form and gives `draw2d.invalid-colour` when it cannot read one. `ExampleParseHex` shows
+both.
+
 ## Clips and layers
 
 A clip cuts what follows to a rectangle. A layer lifts what follows above lower layers, whatever
@@ -132,7 +139,8 @@ is left out as it is added, so a long scrolled list costs only its visible rows.
 ## Images
 
 A `draw2d.Image` is a picture the program keeps between frames, so the renderer uploads it once.
-`DecodeImage` reads a PNG, JPEG or GIF; `NewBlankImage` makes one to fill pixel by pixel:
+`DecodeImage` reads a PNG, JPEG or GIF, and refuses one whose header declares more than
+16,384 × 16,384 pixels (`draw2d.picture-too-large`); `NewBlankImage` makes one to fill pixel by pixel:
 
 ```go
 const side = 8
@@ -152,7 +160,18 @@ drawing.Image(tiles, draw2d.Rectangle{X: 24, Y: 24, Width: 64, Height: 64}, 8, w
 ```
 
 After changing its pixels, call `tiles.Changed()` so the renderer uploads them again (a video's
-next frame). Lights over images and frosted glass are in [the overlay](3-overlay.md#pictures).
+next frame).
+
+A picture from anywhere (a download, a file a person chose) can declare far more pixels than the
+program means to hold. `PictureSize` reads the size its header declares, and `DecodingBytes` how
+many bytes decoding will take, both without decoding a pixel: a program can say no before it
+spends the memory. `DecodingBytes` is more than 4 bytes a pixel when the colours must be turned
+into straight RGBA on the way, as `ExampleDecodingBytes` shows. The size read is the size decoded:
+a GIF's is its first frame's, not its screen's (the canvas an animation plays on, which a file of
+39 bytes can declare 12,336 pixels square), and a picture with a side of 0 is refused as damaged
+(`draw2d.image-not-decoded`).
+
+Lights over images and frosted glass are in [the overlay](3-overlay.md#pictures).
 
 ## Paths and strokes
 
@@ -180,10 +199,12 @@ fmt.Println(tower.Bounds()) // {0 0 4 10}
 `Stroke(path, x, y, scale, width, colour)` puts the path's point (0, 0) at (x, y) of the screen,
 and makes each of its units `scale` layout pixels. `width` is the line's thickness in layout
 pixels, whatever the scale. `CurveTo` is SVG's `C`: a cubic Bézier curve with two control points.
+A `MoveTo` with nothing drawn from it (another move, a `Circle` or a `RoundedRectangle` follows)
+draws nothing and is left out of `Bounds`, as in SVG and a canvas.
 
 ### Why a stroke is a cached picture
 
-A list only knows rectangles, text and pictures: that keeps every renderer small, from OpenGL to the
+A list knows no curves, only rectangles, text, icons, pictures and lights: that keeps every renderer small, from OpenGL to the
 3DS. So a stroke is drawn on the processor into a picture of its own, a **mask**. The mask is white,
 and the line's coverage is its opacity, with smoothed edges. The list shows it tinted with the
 colour, like any image.
@@ -195,6 +216,12 @@ width changes. Moving the stroke or changing its colour costs nothing more. So:
   frame draws its mask every frame.
 - **Change the colour freely**; change the size only when needed (a zoom, not every frame).
 - **A stroke is a picture**, so it covers and is covered like one, and follows clips and layers.
+- **A zoomed stroke goes soft.** The mask holds the whole path, on screen or not, and is never
+  longer than 2048 pixels, the most the overlay keeps of a picture (on a device whose textures
+  are smaller, the overlay shrinks it further). Zoomed in so far that it
+  would need more (a 100-metre plan at more than about 10 pixels a metre), the line is drawn at
+  a lower density and looks soft, at least a mask pixel wide. A picture that grew with the zoom
+  would cost the square of it: 1.6 GB at 100 pixels a metre.
 
 ## Not yet
 

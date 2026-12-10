@@ -1,0 +1,320 @@
+package overlay
+
+import (
+	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/overlay/lucide"
+	"github.com/akrck02/go-renderer/scene"
+)
+
+// Quad is a rectangle of the atlas drawn on screen with a colour: the atlas gives the coverage,
+// the colour the paint. A quad of an image also reads its colours in the Pictures, which the
+// colour then tints. Coordinates are pixels, with the origin at the top-left corner.
+type Quad struct {
+	Screen [4]float32 // left, top, right, bottom on screen
+	Atlas  [4]float32 // left, top, right, bottom in the atlas
+	Color  [4]float32 // straight RGBA; its alpha multiplies the coverage
+	// Picture is where the quad reads its colours in the Pictures (left, top, right, bottom), when
+	// Pictured.
+	Picture  [4]float32
+	Pictured bool
+	Sharp    bool // the picture is read at the nearest pixel (draw2d.Image's Sharp)
+	// Backdrop quads show the blurred picture of what was drawn before them (see Snapshot), cut
+	// by the atlas's coverage, instead of their colour.
+	Backdrop bool
+}
+
+// Snapshot asks the backend, before it draws the quad at At, to take a picture of everything drawn
+// so far and blur it by Blur screen pixels (a standard deviation): the backdrop quads after it read
+// that picture. There is one per layer that has backdrops, so many glass panels cost one blur.
+type Snapshot struct {
+	At   int
+	Blur float32
+}
+
+// LightQuad is a light laid out: a square of the screen it shines on, its colour (alpha: its
+// intensity) and either a picture it shines through (Pictured), or a disc that is full inside Inner
+// (a share of the square's half side) and fades to nothing at its edge. A light added inside a
+// draw2d clip shines only inside it (Clip, when Clipped): its square stays whole, so its disc or
+// picture keeps its shape, and the backend draws only the part of it within the clip
+// (AppendLightVertices does).
+type LightQuad struct {
+	Screen   [4]float32 // left, top, right, bottom on screen
+	Color    [4]float32
+	Picture  [4]float32 // where it reads its picture in the Pictures, when Pictured
+	Pictured bool
+	Inner    float32
+	Clip     [4]float32 // left, top, right, bottom on screen: where it may shine, when Clipped
+	Clipped  bool
+}
+
+// Lighting asks the backend, before it draws the quad at At, to light everything drawn so far:
+// the lights from First to Last (in Lights) are added over Ambient into a picture of light, which
+// then multiplies what is on screen. Light is kept at half (0.5 leaves a colour as it is), so it
+// can brighten up to twice.
+type Lighting struct {
+	At, First, Last int
+	Ambient         [4]float32
+	// Area is what it lights on screen (left, top, right, bottom): its list's clip, or the whole
+	// frame.
+	Area [4]float32
+}
+
+// Frame is what the layout needs to know about the frame being drawn.
+type Frame struct {
+	ViewProjection graphics.Matrix // the camera's projection times its view
+	Width, Height  int             // framebuffer size in pixels
+	Scale          float32         // framebuffer pixels per layout pixel: 2 on a high-density screen; 0 = 1
+	VerticalScale  float32         // the scene's vertical exaggeration; 0 = 1
+}
+
+// Painter lays out overlays frame after frame, keeping the atlas and the fonts between frames.
+// It is used from one goroutine, the one that draws.
+type Painter struct {
+	labelPainter
+	warned map[string]bool
+	// Warn hears of a problem once (an unknown icon name, lights a GPU cannot draw); nil = the
+	// default slog logger, which the program sets with slog.SetDefault (on the Nintendo 3DS, a line
+	// on the console).
+	Warn func(message string)
+
+	shown    []*draw2d.Image                 // the pictures the frame shows, reused
+	anchored map[*scene.Node]bool            // the nodes PaintScene's labels follow, reused
+	anchors  map[*scene.Node]graphics.Matrix // their world transforms, reused
+}
+
+// NewPainter reads the fonts (Fonts{} for the default ones) and prepares an empty atlas.
+func NewPainter(chosen Fonts) (*Painter, error) {
+	loaded, err := loadFonts(chosen)
+	if err != nil {
+		return nil, err
+	}
+	painter := &Painter{
+		labelPainter: labelPainter{listPainter: listPainter{
+			atlasPainter: atlasPainter{atlas: newAtlas(), pictures: newPictures(), fonts: loaded}}},
+		warned:   map[string]bool{},
+		anchored: map[*scene.Node]bool{}, anchors: map[*scene.Node]graphics.Matrix{},
+	}
+	return painter, nil
+}
+
+// SetLargestTextureSide keeps the atlas and the pictures image within side pixels a side: the
+// largest texture the device takes (gles.Limits). Without it they grow to 8192 and 4096. Call it
+// before the first frame; an image already larger starts again, empty. A side of 0 or less (a
+// device that could not say) holds nothing: no text or picture is drawn, and Report says so once
+// (overlay.atlas-full).
+func (painter *Painter) SetLargestTextureSide(side int) {
+	side = max(side, 0) // a negative rectangle would read as a positive one, turned around
+	painter.atlas.limitSide(side)
+	painter.pictures.limitSide(side)
+}
+
+// reportFull tells the program, once, that the atlas or the pictures image had no room for
+// something, which is then not drawn.
+func (painter *Painter) reportFull() {
+	if !painter.atlas.full && !painter.pictures.full || painter.warned[atlasFull.Name()] {
+		return
+	}
+	painter.warned[atlasFull.Name()] = true
+	painter.Report(atlasFull.Error())
+}
+
+// reportRefusedGlyph tells the program, once, that a glyph was not drawn (glyphTooLarge).
+func (painter *Painter) reportRefusedGlyph() {
+	if painter.atlas.refusedGlyph == nil {
+		return
+	}
+	painter.reportOnce(glyphTooLarge.Name(), painter.atlas.refusedGlyph.Error())
+	painter.atlas.refusedGlyph = nil
+}
+
+// Atlas returns the image the quads point into.
+func (painter *Painter) Atlas() *Atlas { return painter.atlas }
+
+// Pictures returns the image pictured quads read their colours from.
+func (painter *Painter) Pictures() *Pictures { return painter.pictures }
+
+// Paint lays out the whole overlay for a frame. anchors holds the world transform of the nodes
+// labels are anchored to (scene.WorldTransforms); labels whose node is missing are not drawn.
+// The returned slice is reused by the next call.
+func (painter *Painter) Paint(overlay *scene.Overlay, anchors map[*scene.Node]graphics.Matrix, frame Frame) []Quad {
+	painter.atlas.beginFrame()
+	painter.paintFrame(overlay, anchors, frame)
+	if painter.atlas.restarted { // what the frame placed before the atlas started again is gone
+		painter.atlas.restartable, painter.atlas.restarted = false, false
+		painter.paintFrame(overlay, anchors, frame)
+	}
+	painter.atlas.restartable = false
+	painter.reportFull()
+	painter.reportRefusedGlyph()
+	return painter.quads
+}
+
+// paintFrame lays out the whole overlay for a frame into the painter's quads.
+func (painter *Painter) paintFrame(overlay *scene.Overlay, anchors map[*scene.Node]graphics.Matrix, frame Frame) {
+	painter.quads, painter.occupied, painter.fittedTexts = painter.quads[:0], painter.occupied[:0], painter.fittedTexts[:0]
+	painter.snapshots.reset()
+	painter.lights.reset(frame.Width, frame.Height)
+	painter.frame = rectangle{right: frame.Width, bottom: frame.Height}
+	if overlay == nil || frame.Width <= 0 || frame.Height <= 0 {
+		return
+	}
+	scale := frame.scale()
+	painter.preparePictures(overlay, scale)
+	bottom := painter.paintHeader(overlay.Header, scale)
+	painter.notices = overlay.AppendVisibleNotices(painter.notices[:0])
+	painter.paintNotices(painter.notices, bottom, scale)
+	painter.paintLabels(overlay.Labels, anchors, frame)
+	painter.paintDrawing(overlay.Drawing, scale)
+	painter.reportMissingIcons()
+}
+
+// reportMissingIcons tells the program of the icons the frame's list could not draw, once each,
+// and forgets them for the next frame.
+func (painter *Painter) reportMissingIcons() {
+	for _, missing := range painter.missingIcons {
+		painter.reportIcon(missing.name, missing.problem)
+	}
+	painter.missingIcons = painter.missingIcons[:0]
+}
+
+// PaintScene lays out a scene's overlay for a frame of width × height pixels seen through
+// viewProjection, its labels following their nodes: only the transforms of those nodes are worked
+// out. scale is framebuffer pixels per layout pixel. The returned slice is reused by the next call.
+func (painter *Painter) PaintScene(world *scene.Scene, viewProjection graphics.Matrix, width, height int, scale float32) []Quad {
+	clear(painter.anchored)
+	for _, label := range world.Overlay.Labels {
+		if label != nil && label.Node != nil && !label.Hidden {
+			painter.anchored[label.Node] = true
+		}
+	}
+	frame := Frame{ViewProjection: viewProjection, Width: width, Height: height, Scale: scale,
+		VerticalScale: world.Environment.EffectiveVerticalScale()}
+	return painter.Paint(&world.Overlay, painter.anchorsIn(world), frame)
+}
+
+// anchorsIn is the world transform of every node a label follows, in a map reused every frame,
+// as scene.WorldTransforms gives them but without making a new map: nodes hidden, or under a
+// hidden node, or no longer in the scene are missing.
+func (painter *Painter) anchorsIn(world *scene.Scene) map[*scene.Node]graphics.Matrix {
+	clear(painter.anchors)
+	if len(painter.anchored) == 0 {
+		return painter.anchors
+	}
+	world.Walk(func(node *scene.Node, transform graphics.Matrix) {
+		if painter.anchored[node] {
+			painter.anchors[node] = transform
+		}
+	})
+	return painter.anchors
+}
+
+// Snapshots lists where, in the quads Paint just gave, the backend takes and blurs a picture of the
+// frame so far; empty when nothing on screen is frosted, which then costs nothing.
+func (painter *Painter) Snapshots() []Snapshot { return painter.snapshots.taken }
+
+// Lights are the lights Paint laid out, which the Lightings take in turn.
+func (painter *Painter) Lights() []LightQuad { return painter.lights.quads }
+
+// Lightings list where, in the quads Paint just gave, the backend lights what it drew so far;
+// empty when nothing is lit, which then costs nothing.
+func (painter *Painter) Lightings() []Lighting { return painter.lights.lightings }
+
+func (frame Frame) scale() float32 {
+	if frame.Scale <= 0 {
+		return 1
+	}
+	return frame.Scale
+}
+
+func (frame Frame) verticalScale() float32 {
+	if frame.VerticalScale <= 0 {
+		return 1
+	}
+	return frame.VerticalScale
+}
+
+// iconProblem is why an icon could not be drawn, or iconFound.
+type iconProblem int
+
+// findIcon is the character of an icon in the icon font, or 0 and why it has none. It reports
+// nothing, so a frame can look an icon up as often as it draws it.
+func (painter *atlasPainter) findIcon(name string) (rune, iconProblem) {
+	if name == "" {
+		return 0, iconFound // no icon asked for
+	}
+	character, found := lucide.Codepoint(name)
+	if !found {
+		return 0, iconUnknown
+	}
+	if painter.fonts.parsed[iconFace] == nil {
+		return 0, iconFontAbsent
+	}
+	if !painter.fonts.drawsIcon(character) {
+		return 0, iconNotInFont
+	}
+	return character, iconFound
+}
+
+// missingIcon is an icon the frame asked for that could not be drawn, and why.
+type missingIcon struct {
+	name    string
+	problem iconProblem
+}
+
+// iconFor is the character of an icon in the icon font, or 0; an icon that cannot be drawn is
+// noted in missingIcons, for the Painter to report.
+func (painter *atlasPainter) iconFor(name string) rune {
+	character, problem := painter.findIcon(name)
+	if problem != iconFound {
+		painter.missingIcons = append(painter.missingIcons, missingIcon{name, problem})
+	}
+	return character
+}
+
+// reportIcon tells the program, once for each name, why an icon is not drawn; nothing for an icon
+// found.
+func (painter *Painter) reportIcon(name string, problem iconProblem) {
+	key := name
+	if problem == iconFontAbsent {
+		key = noIconFont
+	}
+	if problem == iconFound || painter.warned[key] {
+		return // told already: the message is not made again every frame
+	}
+	switch problem {
+	case iconUnknown:
+		painter.reportOnce(name, "overlay: no icon named "+quote(name)+" (see https://lucide.dev/icons)")
+	case iconFontAbsent:
+		painter.reportOnce(noIconFont, "overlay: no icon font: built with the ownicons tag, icons come only from Fonts.Icons")
+	case iconNotInFont:
+		painter.reportOnce(name, "overlay: the icon font has no "+quote(name)+": it holds a part of Lucide (the smallfonts tag keeps lucide.SmallIcons)")
+	}
+}
+
+// noIconFont is the warned key of the missing icon font: one warning for every icon, since the
+// font is what is missing. No icon name is empty, so it cannot clash with one.
+const noIconFont = ""
+
+// reportOnce reports message the first time key is warned about.
+func (painter *Painter) reportOnce(key, message string) {
+	if painter.warned[key] {
+		return
+	}
+	painter.warned[key] = true
+	painter.Report(message)
+}
+
+// Report tells the program of a problem a frame works around: through Warn when the program set
+// it, otherwise through warnByDefault (the default slog logger; a line on the console on the
+// Nintendo 3DS, where slog would cost about 42 KB of every program). Backends that draw with the painter
+// report through it too, so a program hears of every problem in one place.
+func (painter *Painter) Report(message string) {
+	if painter.Warn != nil {
+		painter.Warn(message)
+		return
+	}
+	warnByDefault(message)
+}
+
+func quote(text string) string { return "\"" + text + "\"" }

@@ -5,10 +5,10 @@ import "github.com/akrck02/go-renderer/draw2d"
 ```
 
 Package draw2d is a list of flat shapes to draw over the 3D view, in screen
-space: rounded rectangles with a border, soft shadows, lines of text and icons,
-each optionally clipped to a rectangle and placed on a layer. A program (or
-an interface library) fills a List every frame; a backend paints it on top of
-everything else.
+space: rounded rectangles with a border, soft shadows, frosted backdrops,
+lines of text, icons, pictures, strokes and 2D lights, each optionally clipped
+to a rectangle and placed on a layer. A program (or an interface library) fills
+a List every frame; a backend paints it on top of everything else.
 
 Coordinates are layout pixels with the origin at the top-left corner of the
 window: the same units as the cursor in input.State. The backend multiplies them
@@ -18,14 +18,24 @@ same size on every screen and stays sharp.
 The package does no drawing and needs no graphics context: it is plain data,
 easy to build and to check in tests.
 
+### Functions
+
+| Function | |
+|---|---|
+| `func DecodePicture(reader io.Reader) (image.Image, error)` | DecodePicture reads a PNG, JPEG or GIF picture as it is stored, for a program that reads its pixels itself (a sky's panorama). |
+| `func DecodingBytes(content []byte) (int64, error)` | DecodingBytes is the most bytes decoding a PNG, JPEG or GIF picture into an Image takes, from what its header declares: its pixels as decoded (8 bytes each for 16-bit colour, 3 for a JPEG's YCbCr, 1 for a palette) and, unless they are 8-bit RGBA (straight already, or premultiplied and made straight where they lie), the straight RGBA copy kept, and for a progressive JPEG the coefficients kept until its last scan (4 bytes a pixel of each component), and for an interlaced PNG its passes, which together hold its pixels once more. |
+| `func PictureSize(content []byte) (width, height int, err error)` | PictureSize reads the width and height, in pixels, a PNG, JPEG or GIF picture's header declares, without decoding its pixels, so a program can count what decoding will take first. |
+
 ### Constants and variables
 
 ```go
 var (
-	// InvalidColour is a colour that is not written as "#rrggbb" or "#rrggbbaa".
-	InvalidColour = failure.Define("draw2d.invalid-colour", "a colour must be written as #rrggbb or #rrggbbaa")
+	// InvalidColour is a colour that is not written as "#rrggbb", "#rrggbbaa", "#rgb" or "#rgba".
+	InvalidColour = failure.Define("draw2d.invalid-colour", "a colour must be written as #rrggbb, #rrggbbaa, #rgb or #rgba")
 	// ImageNotDecoded is a picture that is not a PNG, JPEG or GIF, or is damaged.
 	ImageNotDecoded = failure.Define("draw2d.image-not-decoded", "the picture could not be decoded")
+	// PictureTooLarge is a picture whose header declares more pixels than DecodeImage reads.
+	PictureTooLarge = failure.Define("draw2d.picture-too-large", "the picture declares more pixels than are read")
 )
 ```
 
@@ -47,8 +57,8 @@ type Color [4]float32
 
 | Function or method | |
 |---|---|
-| `func MustHex(text string) Color` | Hex reads a colour written as "#rrggbb" or "#rrggbbaa". |
-| `func ParseHex(text string) (Color, error)` | ParseHex reads a colour written as on a web page, "#rrggbb", "#rrggbbaa" or the short "#rgb"; InvalidColour otherwise. |
+| `func MustHex(text string) Color` | MustHex reads a colour written as "#rrggbb" or "#rrggbbaa". |
+| `func ParseHex(text string) (Color, error)` | ParseHex reads a colour written as on a web page, "#rrggbb", "#rrggbbaa" or the short "#rgb" and "#rgba", each digit of which stands for two; InvalidColour otherwise. |
 | `func (color Color) IsVisible() bool` | IsVisible tells whether the colour paints anything. |
 | `func (color Color) Mix(other Color, amount float32) Color` | Mix blends towards another colour: 0 keeps this one, 1 gives the other. |
 | `func (color Color) WithAlpha(opacity float32) Color` | WithAlpha returns the colour with its alpha multiplied by an opacity. |
@@ -86,12 +96,12 @@ Image is a picture a list draws: a photo, a map tile, a video's frame. A program
 
 ```go
 type Image struct {
+
 	// Pixels are the picture's colours, not premultiplied by their opacity.
 	Pixels *image.NRGBA
 	// Sharp draws the picture scaled to the nearest pixel, as pixel art wants, instead of blended
 	// between pixels. On the 3DS it holds for every picture of a frame that shows a sharp one.
 	Sharp bool
-
 	// Has unexported fields.
 }
 ```
@@ -102,7 +112,7 @@ type Image struct {
 | `func NewBlankImage(width, height int) *Image` | NewBlankImage makes an Image of a size, transparent, for pixels the program writes itself (a video's frames). |
 | `func NewImage(picture image.Image) *Image` | NewImage makes an Image of a decoded picture (image.Decode's PNG, JPEG or GIF), turning its colours into straight RGBA. |
 | `func (picture *Image) Changed()` | Changed tells the backend that Pixels hold another picture of the same size, to upload again. |
-| `func (picture *Image) ID() uint64` | ID tells images apart for the life of the program. |
+| `func (picture *Image) ID() uint64` | ID tells images apart for the life of the program, however the image was made: one made as a literal, without NewImage, takes its number the first time it is asked. |
 | `func (picture *Image) Size() (width, height int)` | Size is the picture's width and height in pixels. |
 | `func (picture *Image) Version() uint64` | Version counts the times the picture changed (Changed). |
 
@@ -183,7 +193,7 @@ type Path struct {
 
 | Function or method | |
 |---|---|
-| `func (path *Path) Bounds() Rectangle` | Bounds is the smallest rectangle, in the path's units, that holds every point of it. |
+| `func (path *Path) Bounds() Rectangle` | Bounds is the smallest rectangle, in the path's units, that holds every point of its line. |
 | `func (path *Path) Circle(centreX, centreY, radius float32)` | Circle adds a circle about a centre, as a run of its own. |
 | `func (path *Path) Close()` | Close draws a straight piece back to where the run began. |
 | `func (path *Path) CurveTo(firstX, firstY, secondX, secondY, x, y float32)` | CurveTo draws a cubic Bézier curve from the last point to (x, y), pulled towards two control points, as SVG's C does. |

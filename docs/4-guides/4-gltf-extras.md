@@ -3,7 +3,9 @@
 glTF describes geometry and materials, but not things like the sky at night, the tide or which
 surfaces you can walk on. The renderer reads those from the file's *extras*: free JSON that glTF
 allows on scenes, nodes, meshes and materials. Any program that writes glTF (Go Scene Builder does)
-can use them.
+can use them. Why extras and not an extension of our own? Every glTF reader keeps extras and is free
+to ignore them, so a file that uses them still opens in any other viewer; a required extension of
+our own would make those viewers refuse it.
 
 <table>
 <tr><th width="50%">The sky by day</th><th width="50%">The same sky at night</th></tr>
@@ -14,19 +16,93 @@ can use them.
 <tr><td colspan="2" align="center">The sample island is built in Go, but it uses the same settings a file gives here: <code>sky.clouds</code>, <code>sky.stars</code>, the <code>moon</code>, a constellation, a <code>label</code> with an <code>icon</code> and a <code>badge</code>.</td></tr>
 </table>
 
-* scene `extras.environment`: `sunDirection`, `sunColor`, `skyZenith`, `skyHorizon`, `groundAmbient`, `ambient`, `fog {color, near, far}`, `water {level, deep, shallow, size, waveLength, floorDepth, colorDepth, shoreFade, variation}` (the sea fades into the shore over `shoreFade` of depth, with a line of foam; water meshes such as rivers keep their own colour and do not follow the variation), `verticalScale`, `wind {direction, strength}`, `sky`:
+* scene `extras.environment`: `sunDirection`, `sunColor`, `skyZenith`, `skyHorizon`, `groundAmbient`, `ambient` (each light value the file gives is drawn as it is, 0 as none; one it leaves out keeps the default), `fog {color, near, far}`, `water {level, deep, shallow, size, waveLength, floorDepth, colorDepth, shoreFade, variation}` (the sea fades into the shore over `shoreFade` of depth, with a line of foam; water meshes such as rivers keep their own colour and do not follow the variation), `verticalScale`, `wind {direction, strength}`, `sky`:
   * `nightZenith`, `nightHorizon`, `nightAmbient`, `twilightColor`, `celestialPole`: vectors
   * `stars {density, brightness, twinkle, daytimeVisibility}`
   * `moon {direction, size (degrees), color, phase (0 new, 0.5 full), light}` or `false`
   * `clouds {coverage, color, speed, scale}`
   * `constellations [{name, stars: [[x, y, z], ...] as seen at midnight, lines: [[first, second], ...], color}]`
-  * `dayImage`, `nightImage`: `"panorama.png"` or `{faces: [+X, -X, +Y, -Y, +Z, -Z]}`, paths relative to the glTF file (PNG or JPEG); the night image turns with the stars
+  * `dayImage`, `nightImage`: `"panorama.png"` or `{faces: [+X, -X, +Y, -Y, +Z, -Z]}`, paths relative to the glTF file (PNG or JPEG), read as a texture's are (see *Buffers and pictures* below for which files a scene may name): a scene read from bytes (`ReadScene`) has no folder, so it can name none; the night image turns with the stars
 * `water.variation`: a surface that rises and falls with one harmonic that differs from place to place (tides): `{minimum: [x, z], maximum: [x, z], columns, rows, inPhase: accessor, inQuadrature: accessor, angle}`; the offset at a point is `inPhase·cos(angle) + inQuadrature·sin(angle)`. A simulation moves the angle (`Water.Variation.Angle`); walking uses `Water.LevelAt(x, z)`
-* material `extras.kind`: `lit` | `unlit` | `water` | `waterfall`; `extras.depthBias`: share of its distance the surface is pulled towards the camera, so rivers and roads lying on the terrain stay visible over its simpler far versions; `extras.sway`: how much the wind bends it (plants modelled with height 1 and the base at the origin)
+* scene `extras.environment` also: `snow {level, blend, color}` (lit surfaces facing up above `level` turn white, fading in over `blend`), `foliageTint [r, g, b, amount]` (the colour foliage materials take, a season's)
+* material `extras.kind`: `lit` | `unlit` | `water` | `waterfall` | `glow` (lit by day, shining with its own colour in the dark); `extras.foliage: true` takes the environment's `foliageTint`; `extras.depthBias`: share of its distance the surface is pulled towards the camera, so rivers and roads lying on the terrain stay visible over its simpler far versions; `extras.sway`: how much the wind bends it (plants modelled with height 1 and the base at the origin)
 * material `extras.texture`: a built-in texture (`cobbles`, `planks`, `panels`…, see [textures on meshes](12-textures-on-meshes.md)) for a material without a texture of its own, repeated `extras.textureScale` times a unit of UV. *Deprecated:* `extras.pattern` and `extras.patternScale` (the size of one stone, course or board in model units) still give the same texture, at the scale that keeps cells of that size
 * mesh `extras.detail`: `[{"mesh": index, "screenSize": fraction of the screen height}, ...]`, simpler versions from finer to coarser; the renderer culls instanced nodes by cells and picks a level per cell
-* mesh, primitive or node `extras.ground: true`: walkable surface
+* mesh, primitive or node `extras.ground: true`: walkable surface (on a node, only that node: other nodes showing the same mesh stay as they are)
 * node `extras.label`, `icon`, `badge`, `label_color`, `pinned`: the [overlay](3-overlay.md). A node with a `label` (text), an `icon` (a [Lucide](https://lucide.dev/icons) name) or a `badge` (a short text) gets a label above it, as high as its mesh; `label_color` (`"#rrggbb"`) tints the icon and the badge. With `pinned` (a number) it becomes that line of the header instead: `{"label": "12:00", "icon": "clock", "pinned": 1}`
+
+## 🧱 What a file may hold
+
+The loader reads glTF 2.0 and refuses, with the error code `loaders.invalid-gltf`, a file that
+breaks its rules instead of drawing something half broken:
+
+* **Nodes form trees.** No node has two parents, and none is its own ancestor. A node listed twice
+  (by two parents, or in a loop) is refused: built as written, it would be copied once per listing,
+  or forever.
+* **The scene.** `scene` chooses one of `scenes`, whose `nodes` are the roots; without `scene`,
+  the first is shown. A file without scenes shows every node, from those no other node lists as
+  a child; then every node must be reached from them, so a loop with no root is refused.
+* **Numbers that name something** (a scene, a node, a mesh, a material, a buffer, a buffer view,
+  an accessor, a texture, its picture or its sampler, a mesh in the `detail` extras, the
+  accessors of a water variation and the two stars of a constellation's line) must name one that
+  exists. All are held to it alike: one that names none, -1, past the last or not whole (`0.5`),
+  is refused, not read as if it were not there or cut to the number below. A `detail` level
+  naming a mesh with no triangles is left out: that mesh has nothing to draw in the finer one's
+  place.
+* **A picture says what it is.** One in a buffer view declares its `mimeType`, and any picture's
+  `mimeType` is its own format (`image/png` for a PNG, `image/jpeg` for a JPEG): a PNG declared
+  `image/jpeg` is refused, as a viewer that trusts the declaration would read it wrong. A picture
+  in a data URI with no `mimeType` is declared by the URI's own media type
+  (`data:image/png;base64,…`), and is held to it the same way. Both are read leniently, as
+  browsers read them, where glTF's schema allows only `image/png` and `image/jpeg` as written: in
+  any case, with parameters set aside (`image/jpeg; charset=binary`), and with the names
+  exporters write besides the registered ones (`image/jpg` and `image/pjpeg` for a JPEG,
+  `image/x-png` for a PNG) read as that format. Only a picture of another format than the one
+  declared is refused.
+* **Buffers and pictures** are in the .glb, in a base64 data URI (`data:`, in any case), or in a file beside the document
+  named by a percent-encoded URI (`my%20plan.bin` for `my plan.bin`). `ReadScene` has no folder, so
+  it reads only the first two. Which files a scene may name follows who chose it. A file the
+  program opened with `LoadScene` was chosen, so its names are read wherever they lead: exporters
+  write `../textures/grass.png`, and `%2E%2E/` or a symbolic link reach the same. A scene read with
+  `ReadScene` came as bytes (over a network, inside a program) and nobody chose it on this disk, so
+  it may name no file at all, in any form: it is refused with `loaders.named-file-refused`, a code
+  of its own, so a program can tell it from a damaged file. The same
+  goes for buffers, textures and sky images. Textures that name one image, even with different samplers,
+  share one picture: the image is decoded once.
+* **Buffer views** lie inside their buffer; **accessors** lie inside their buffer view, and their
+  counts are not negative. An accessor without a buffer view reads as zeros, at most 2²⁴ elements.
+  A **sparse** accessor's substitutions are applied: each names one of its elements, and its
+  indices and values lie inside their buffer views.
+* **Indices** are unsigned bytes, shorts or integers, one per element, and each names a vertex of
+  its primitive.
+* **A water variation** has whole numbers of columns and rows, from 1 to 2,147,483,647 (what a
+  32-bit int holds, so a grid means the same on a console as on a desktop), and one value per
+  cell in each grid.
+  Two negative sides could multiply to the right count, so each side is checked on its own.
+
+A file that lists in `extensionsRequired` an extension the loader does not read (Draco compression,
+for one) is refused with `loaders.extension-required`, as glTF asks: its meshes could not be read.
+The three it reads are `KHR_mesh_quantization`, `EXT_mesh_gpu_instancing` and
+`KHR_texture_transform`. A base colour texture's transform (offset, rotation and scale; gltfpack
+writes one to undo the UVs it quantized) is applied at load to a copy of the UVs for each mesh,
+so meshes sharing a UV accessor are each moved once. The UV set laid is the one the texture names
+(`texCoord`), or its transform's, `TEXCOORD_0` unless either says otherwise; a primitive without
+that set is refused, as its texture would have nothing to lie on. `LoadModel` reads no
+nodes, and a quantized file's positions only come right through its nodes' transforms, so it
+refuses such a file with `loaders.extension-required`: `LoadScene` reads it.
+
+A file is also read with an eye on what it asks for, since a stranger may hand it in:
+
+* **Memory.** Each accessor is decoded once, however many nodes name it. What the loader makes for
+  a file (its accessors' values, its indices, its instances, its nodes, and the child node every
+  node showing a mesh gets for each primitive past the first) may take 64 bytes for each byte of
+  the file and its buffers, and at least 256 MiB; past that the file is refused with
+  `loaders.declares-too-much`. A kilobyte that declares millions of instances is such a file.
+* **Pictures** (textures and the sky's) declaring more than 16,384 × 16,384 pixels are refused,
+  with `draw2d.picture-too-large` under `loaders.image-not-decoded`, before their pixels are made.
+* **Vertices that are not numbers** (NaN, infinite) are read, and reported once for the file with
+  `loaders.vertex-not-finite` on log/slog's default logger. The scene's bounds leave them out, so
+  the cameras still frame the rest.
 
 ---
 

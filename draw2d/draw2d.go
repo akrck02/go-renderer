@@ -1,6 +1,6 @@
 // Package draw2d is a list of flat shapes to draw over the 3D view, in screen space: rounded
-// rectangles with a border, soft shadows, lines of text and icons, each optionally clipped to a
-// rectangle and placed on a layer. A program (or an interface library) fills a List every frame;
+// rectangles with a border, soft shadows, frosted backdrops, lines of text, icons, pictures, strokes
+// and 2D lights, each optionally clipped to a rectangle and placed on a layer. A program (or an interface library) fills a List every frame;
 // a backend paints it on top of everything else.
 //
 // Coordinates are layout pixels with the origin at the top-left corner of the window: the same
@@ -59,7 +59,7 @@ type Color [4]float32
 // Transparent paints nothing.
 var Transparent = Color{}
 
-// Hex reads a colour written as "#rrggbb" or "#rrggbbaa". It panics on a malformed colour, so it
+// MustHex reads a colour written as "#rrggbb" or "#rrggbbaa". It panics on a malformed colour, so it
 // is meant for constants such as a theme's; use ParseHex for colours read from files.
 func MustHex(text string) Color {
 	color, err := ParseHex(text)
@@ -69,25 +69,44 @@ func MustHex(text string) Color {
 	return color
 }
 
-// ParseHex reads a colour written as on a web page, "#rrggbb", "#rrggbbaa" or the short "#rgb";
-// InvalidColour otherwise.
+// ParseHex reads a colour written as on a web page, "#rrggbb", "#rrggbbaa" or the short "#rgb"
+// and "#rgba", each digit of which stands for two; InvalidColour otherwise. A colour read costs no
+// allocation, since programs often write MustHex where they draw, frame after frame.
 func ParseHex(text string) (Color, error) {
 	digits := strings.TrimPrefix(strings.TrimSpace(text), "#")
-	if len(digits) == 3 {
-		digits = string([]byte{digits[0], digits[0], digits[1], digits[1], digits[2], digits[2]})
-	}
-	if len(digits) != 6 && len(digits) != 8 {
+	if len(digits) != 3 && len(digits) != 4 && len(digits) != 6 && len(digits) != 8 {
 		return Color{}, failure.Wrap(InvalidColour, strconv.Quote(text), nil)
 	}
-	if len(digits) == 6 {
-		digits += "ff"
+	short := len(digits) <= 4
+	var value uint32
+	for index := range len(digits) {
+		digit, isDigit := hexDigit(digits[index])
+		if !isDigit {
+			return Color{}, failure.Wrap(InvalidColour, strconv.Quote(text), nil)
+		}
+		value = value<<4 | digit
+		if short { // each digit of the short form stands for two
+			value = value<<4 | digit
+		}
 	}
-	value, err := strconv.ParseUint(digits, 16, 32)
-	if err != nil {
-		return Color{}, failure.Wrap(InvalidColour, strconv.Quote(text), err)
+	if len(digits) == 3 || len(digits) == 6 {
+		value = value<<8 | 0xff // no alpha written: opaque
 	}
 	channel := func(shift uint) float32 { return float32((value>>shift)&0xff) / 255 }
 	return Color{channel(24), channel(16), channel(8), channel(0)}, nil
+}
+
+// hexDigit is the value of a hexadecimal digit, in either case.
+func hexDigit(digit byte) (uint32, bool) {
+	switch {
+	case '0' <= digit && digit <= '9':
+		return uint32(digit - '0'), true
+	case 'a' <= digit && digit <= 'f':
+		return uint32(digit-'a') + 10, true
+	case 'A' <= digit && digit <= 'F':
+		return uint32(digit-'A') + 10, true
+	}
+	return 0, false
 }
 
 // WithAlpha returns the colour with its alpha multiplied by an opacity.

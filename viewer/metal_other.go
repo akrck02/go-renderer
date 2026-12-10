@@ -3,7 +3,9 @@
 package viewer
 
 import (
-	"github.com/akrck02/go-renderer/metal"
+	"errors"
+
+	"github.com/akrck02/go-renderer/backend/metal"
 	"github.com/akrck02/go-renderer/window"
 )
 
@@ -11,3 +13,6 @@ import (
 func runMetal(session *viewer, app *window.Application) error {
 	return (&metal.SceneWindow{Fonts: session.fonts}).Run(app)
 }
+
+// metalUnavailable reports whether Metal could not start here, so the session falls back to OpenGL.
+func metalUnavailable(err error) bool { return errors.Is(err, metal.Unavailable) }

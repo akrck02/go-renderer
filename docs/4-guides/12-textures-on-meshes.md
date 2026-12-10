@@ -11,6 +11,7 @@ will know how to give a material a texture, how it repeats, and what each target
 ## A texture in four lines
 
 ```go
+// square is the *scene.Mesh of a paved square
 cobbles, _ := scene.BuiltInTexture("cobbles")
 square.Material = &scene.Material{
 	BaseColor:    graphics.Vector{0.6, 0.58, 0.55, 1},
@@ -37,8 +38,8 @@ counts as 1), and `TextureOffset` slides it, in repeats.
 `scene.BuiltInTexture(name)` makes a texture in Go the first time it is asked for and keeps it,
 so every material that asks for one shares it. Each is a square, 64 or 128 pixels a side, that
 repeats without a seam (a test checks each edge runs into the other). Each has a `Gain` that
-brings its average to white, so a cobbled square is as bright as its `BaseColor`, as the old
-procedural patterns were; give a picture of your own a `Gain` for the same:
+brings its average to white, so a cobbled square is as bright as its `BaseColor`; give a
+picture of your own a `Gain` for the same:
 
 | Surfaces | Details |
 |---|---|
@@ -58,10 +59,10 @@ if err != nil {
 poster := &scene.Texture{Picture: picture}
 ```
 
-Give it to as many materials as you like: each backend uploads its pixels once. To show other
-pixels, write them into `picture.Pixels` and call `picture.Changed()`: the texture is uploaded
-again, once, and every mesh that shows it changes. A picture's colours are sRGB, as a PNG's are,
-and come out as they went in under white light.
+Give it to as many materials as you like: each renderer uploads its pixels once for each way it is
+sampled (its `Wrap` and `Sharp`). To show other pixels, write them into `picture.Pixels` and call
+`picture.Changed()`: each renderer uploads it again, once, and every mesh that shows it changes. A
+picture's colours are sRGB, as a PNG's are, and come out as they went in under white light.
 
 | Setting | Values | Default |
 |---|---|---|
@@ -75,19 +76,42 @@ and come out as they went in under white light.
 
 ## Models that bring their own
 
-`loaders.LoadScene` and `ReadScene` read a glTF's `TEXCOORD_0` and its materials' base colour
-texture: a PNG or JPEG inside the `.glb`, in a data URI, or beside a `.gltf` (`LoadScene` only).
+`gltf.LoadScene` and `ReadScene` read a glTF's materials' base colour texture: a PNG or JPEG
+inside the `.glb`, in a data URI (`data:`, in any case), or beside a `.gltf` (`LoadScene` only, as
+a scene read from bytes has no folder to look in). A mesh may carry several sets of UVs, and the
+texture says which one it is laid by (its `texCoord`, `TEXCOORD_0` when it names none), so that is
+the set read; a texture transform (`KHR_texture_transform`) is applied to it as the scene loads.
 The sampler's wrapping along u becomes `Wrap`, and a nearest magnification `Sharp`. Two
-materials that name the same texture share one `scene.Texture`.
+materials that name the same texture share one `scene.Texture`, and two textures that name the
+same image share one picture: it is decoded once.
+
+## What is refused
+
+A texture that cannot be shown as the file says is refused, with an error whose code says why,
+rather than drawn some other way. `draw2d.DecodeImage` refuses a picture it cannot decode
+(`draw2d.image-not-decoded`) and one that declares more than 16,384 × 16,384 pixels
+(`draw2d.picture-too-large`), before it decodes a single one. The glTF loader holds a model's
+textures to more:
+
+| What the file does | Code |
+|---|---|
+| A picture that is not a PNG or a JPEG (a GIF, say: glTF allows only those two), that cannot be decoded, or that declares more than 16,384 × 16,384 pixels (`draw2d.picture-too-large` under it) | `loaders.image-not-decoded` |
+| A picture whose `mimeType` (or data URI type) is another format than its own; one in a buffer view with no `mimeType` | `loaders.invalid-gltf` |
+| A texture, picture or sampler number that names none, or a texture laid by a `TEXCOORD_n` its primitive lacks | `loaders.invalid-gltf` |
+| Pictures whose pixels, as their headers declare them, take more memory than the file's size allows (64 bytes for each of its bytes, and at least 256 MiB, with everything else it declares) | `loaders.declares-too-much` |
+| A picture beside the file, in a scene read from bytes (`ReadScene`) | `loaders.named-file-refused` |
+
+The numbers and the `mimeType` rules are the same for every part of a glTF file: see
+[the glTF guide](4-gltf-extras.md).
 
 ## On each target
 
 | Target | What it does |
 |---|---|
-| OpenGL (desktop) | sRGB textures with smaller copies for distance (mipmaps), sampled as each texture asks |
-| OpenGL ES (browser, Android) | The same; a picture whose sides are not powers of two is clamped, without smaller copies, as OpenGL ES 2 requires |
+| OpenGL (desktop) | Textures with smaller copies for distance (mipmaps), sampled as each texture asks; their colours turned linear by the power 2.2, as in gles, so they match the same colour given as a material |
+| OpenGL ES (browser, Android) | The same; a picture whose sides are not powers of two is clamped, without smaller copies, as OpenGL ES 2 requires. A picture wider than the device's largest texture is shrunk to fit as it is uploaded, and `gles.picture-shrunk` is reported once; one that changes every frame is shrunk every frame, so keep such pictures within the device. See [when the device is small](15-when-the-device-is-small.md) |
 | Metal | The same as the desktop; written without a Mac, still to be built and looked at on one |
 | Nintendo 3DS | Sides scaled to powers of two from 8 to 1024; RGBA8, RGB565 or ETC1; the texture multiplies the baked light. Water and moving nodes draw without it. See [the 3DS guide](8-3ds.md#textures) |
 
 A scene without textures costs what it did before them: UVs live in a buffer of their own, made
-only for meshes drawn with a texture (see [the optimization plan](../6-project/1-optimization-plan.md#textures-2026-10-26)).
+only for meshes drawn with a texture (see [the measurements](../proposals/2-textures-on-meshes.md#measurements-2026-10-26)).

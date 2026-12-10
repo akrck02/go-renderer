@@ -1,0 +1,257 @@
+package draw2d
+
+import (
+	"hash/maphash"
+	"strings"
+	"testing"
+)
+
+var ink = Color{0.1, 0.2, 0.3, 1}
+
+// A backend reads what each shape was given from its command.
+func TestEachShapeIsOneCommandWithWhatItWasGiven(test *testing.T) {
+	var list List
+	area := Rectangle{X: 10, Y: 20, Width: 100, Height: 40}
+	list.Rectangle(area, 6, ink, Color{1, 0, 0, 1}, 2)
+	list.Text("Harbour", 15, 50, 14, Bold, ink)
+	list.Icon("anchor", 120, 20, 16, ink)
+	want := []Command{
+		{Kind: RectangleKind, Area: area, Radius: 6, Fill: ink, Border: Color{1, 0, 0, 1}, BorderWidth: 2},
+		{Kind: TextKind, Text: "Harbour", Area: Rectangle{X: 15, Y: 36, Height: 14}, Baseline: 50, Size: 14, Weight: Bold, Fill: ink},
+		{Kind: IconKind, Text: "anchor", Area: Rectangle{X: 120, Y: 20, Width: 16, Height: 16}, Size: 16, Fill: ink},
+	}
+	if len(list.Commands) != len(want) {
+		test.Fatalf("got %d commands", len(list.Commands))
+	}
+	for index := range want {
+		if list.Commands[index] != want[index] {
+			test.Errorf("command %d is %+v, want %+v", index, list.Commands[index], want[index])
+		}
+	}
+}
+
+func TestAShadowCoversItsCasterGrownByItsBlurAndMovedDown(test *testing.T) {
+	var list List
+	list.Shadow(Rectangle{X: 10, Y: 10, Width: 100, Height: 50}, 8, 6, 4, ink)
+	command := list.Commands[0]
+	if command.Kind != ShadowKind || command.Area != (Rectangle{X: 4, Y: 8, Width: 112, Height: 62}) || command.Blur != 6 {
+		test.Fatalf("got %+v", command)
+	}
+}
+
+func TestEachCommandIsStampedWithItsLayer(test *testing.T) {
+	var list List
+	list.SetLayer(2)
+	list.Icon("anchor", 0, 0, 16, ink)
+	if list.Commands[0].Layer != 2 {
+		test.Fatal("commands take the current layer")
+	}
+}
+
+func TestResetEmptiesTheListAndForgetsItsLayerAndClip(test *testing.T) {
+	var list List
+	list.SetLayer(2)
+	list.PushClip(Rectangle{Width: 10, Height: 10})
+	list.Rectangle(Rectangle{Width: 5, Height: 5}, 0, ink, Transparent, 0)
+	list.Reset()
+	if !list.IsEmpty() {
+		test.Fatal("a reset list still has commands")
+	}
+	list.Rectangle(Rectangle{X: 50, Y: 50, Width: 5, Height: 5}, 0, ink, Transparent, 0)
+	if len(list.Commands) != 1 || list.Commands[0].Layer != 0 || list.Commands[0].HasClip {
+		test.Fatalf("after a reset a shape got %+v; want layer 0 and no clip", list.Commands)
+	}
+}
+
+func TestANilListIsEmpty(test *testing.T) {
+	var list *List
+	if !list.IsEmpty() {
+		test.Fatal("a nil list is not empty")
+	}
+}
+
+func TestAClipInsideAClipKeepsOnlyWhatBothShow(test *testing.T) {
+	var list List
+	list.PushClip(Rectangle{X: 0, Y: 0, Width: 100, Height: 100})
+	list.PushClip(Rectangle{X: 50, Y: 50, Width: 100, Height: 100})
+	list.Rectangle(Rectangle{X: 60, Y: 60, Width: 10, Height: 10}, 0, ink, Transparent, 0)
+	list.PopClip()
+	list.PopClip()
+	list.Rectangle(Rectangle{X: 0, Y: 0, Width: 10, Height: 10}, 0, ink, Transparent, 0)
+	if clip := list.Commands[0].Clip; clip != (Rectangle{X: 50, Y: 50, Width: 50, Height: 50}) {
+		test.Fatalf("the inner clip should be inside the outer one, got %v", clip)
+	}
+	if list.Commands[1].HasClip {
+		test.Fatal("after popping every clip nothing is clipped")
+	}
+}
+
+func TestAShapeClippedAwayIsLeftOut(test *testing.T) {
+	var list List
+	list.PushClip(Rectangle{X: 0, Y: 0, Width: 10, Height: 10})
+	list.Rectangle(Rectangle{X: 20, Y: 20, Width: 5, Height: 5}, 0, ink, Transparent, 0)
+	if !list.IsEmpty() {
+		test.Fatal("a rectangle outside the clip draws nothing")
+	}
+}
+
+func TestATextOutOfTheClipIsLeftOut(test *testing.T) {
+	var list List
+	list.PushClip(Rectangle{X: 0, Y: 100, Width: 200, Height: 100})
+	list.Text("above", 10, 90, 12, Regular, ink) // its line ends at 94
+	list.Text("inside", 10, 150, 12, Regular, ink)
+	list.Text("half in", 10, 104, 12, Regular, ink) // its top is clipped, the rest shows
+	list.Text("below", 10, 220, 12, Regular, ink)
+	list.Text("right", 210, 150, 12, Regular, ink)
+	list.Text("from the left", -50, 150, 12, Regular, ink) // may run into the clip
+	var kept []string
+	for _, command := range list.Commands {
+		kept = append(kept, command.Text)
+	}
+	if strings.Join(kept, ",") != "inside,half in,from the left" {
+		test.Fatalf("kept %v", kept)
+	}
+}
+
+// Nothing that would not show costs a command: an invisible shape, an image with nothing to show,
+// a light that cannot shine, a backdrop without blur (a system asking for less transparency draws
+// its glass without one).
+func TestWhatWouldNotShowAddsNoCommand(test *testing.T) {
+	var list List
+	area := Rectangle{Width: 40, Height: 40}
+	list.Image(nil, area, 0, Color{1, 1, 1, 1})
+	list.Image(NewBlankImage(0, 0), area, 0, Color{1, 1, 1, 1})
+	list.Image(NewBlankImage(4, 4), area, 0, Color{1, 1, 1, 0})
+	list.Rectangle(Rectangle{Width: 10, Height: 10}, 4, Transparent, Transparent, 1)
+	list.Text("", 0, 10, 13, Regular, ink)
+	list.Icon("anchor", 0, 0, 16, Transparent)
+	list.PointLight(0, 0, 0, 0, Color{1, 1, 1, 1})
+	list.PointLight(0, 0, 0, 10, Color{1, 1, 1, 0})
+	list.SpriteLight(nil, Rectangle{Width: 10, Height: 10}, Color{1, 1, 1, 1})
+	list.Backdrop(Rectangle{X: 10, Y: 10, Width: 100, Height: 100}, 8, 0)
+	if !list.IsEmpty() {
+		test.Fatalf("nothing visible was added, got %d commands", len(list.Commands))
+	}
+}
+
+func TestAFingerprintChangesWithWhatIsDrawn(test *testing.T) {
+	seed := maphash.MakeSeed()
+	build := func(text string, fill Color) *List {
+		var list List
+		list.Rectangle(Rectangle{X: 1, Y: 2, Width: 30, Height: 40}, 4, fill, Color{}, 0)
+		list.Text(text, 5, 20, 12, Medium, ink)
+		return &list
+	}
+	same := build("Faro", MustHex("#ffffff")).Fingerprint(seed)
+	if build("Faro", MustHex("#ffffff")).Fingerprint(seed) != same {
+		test.Fatal("the same picture, the same fingerprint")
+	}
+	if build("Faros", MustHex("#ffffff")).Fingerprint(seed) == same || build("Faro", MustHex("#fffffe")).Fingerprint(seed) == same {
+		test.Fatal("a different text or colour changes it")
+	}
+	var empty List
+	if empty.Fingerprint(seed) == same {
+		test.Fatal("an empty list differs")
+	}
+}
+
+func TestEachLightIsACommandWithWhatItWasGiven(test *testing.T) {
+	var list List
+	picture := NewBlankImage(4, 4)
+	list.PointLight(100, 50, 10, 40, Color{1, 0.9, 0.6, 1.5})
+	list.SpriteLight(picture, Rectangle{X: 0, Y: 0, Width: 20, Height: 10}, Color{1, 1, 1, 1})
+	list.Lighting(Color{1, 1, 1, 0.72})
+	if len(list.Commands) != 3 {
+		test.Fatalf("three light commands made %d", len(list.Commands))
+	}
+	point := list.Commands[0]
+	if point.Kind != PointLightKind || point.Area != (Rectangle{X: 60, Y: 10, Width: 80, Height: 80}) || point.Radius != 10 || point.Fill[3] != 1.5 {
+		test.Fatalf("the point light is %+v", point)
+	}
+	if list.Commands[1].Kind != SpriteLightKind || list.Commands[1].Picture != picture {
+		test.Fatalf("the sprite light is %+v", list.Commands[1])
+	}
+	if lighting := list.Commands[2]; lighting.Kind != LightingKind || lighting.Fill[3] != 0.72 {
+		test.Fatalf("the lighting is %+v", lighting)
+	}
+}
+
+func TestALightingUnderAClipLightsOnlyTheClip(test *testing.T) {
+	var list List
+	clip := Rectangle{X: 100, Y: 100, Width: 10, Height: 10}
+	list.PushClip(clip)
+	list.Lighting(Color{1, 1, 1, 1})
+	list.PopClip()
+	if len(list.Commands) != 1 || !list.Commands[0].HasClip || list.Commands[0].Clip != clip {
+		test.Fatalf("a lighting under a clip became %+v", list.Commands)
+	}
+}
+
+// controlCount is how many controls the benchmark draws: a busy screen of an interface.
+const controlCount = 300
+
+// buildControls fills a list with a frame of an interface: each control a shadow, a rounded
+// rectangle, a label and an icon, inside a clip.
+func buildControls(list *List) {
+	background, border, text := MustHex("#20242c"), MustHex("#3a4150"), MustHex("#e8eaf0")
+	list.Reset()
+	list.PushClip(Rectangle{X: 0, Y: 0, Width: 1280, Height: 720})
+	for index := range controlCount {
+		area := Rectangle{X: float32(index%10) * 120, Y: float32(index/10) * 24, Width: 110, Height: 20}
+		list.Shadow(area, 4, 6, 2, Color{0, 0, 0, 0.3})
+		list.Rectangle(area, 4, background, border, 1)
+		list.Text("Button", area.X+24, area.Y+14, 12, Regular, text)
+		list.Icon("circle", area.X+4, area.Y+2, 16, text)
+	}
+	list.PopClip()
+}
+
+// BenchmarkBuildingAListOfThreeHundredControls measures a frame of an interface into a list
+// reused every frame.
+func BenchmarkBuildingAListOfThreeHundredControls(benchmark *testing.B) {
+	list := &List{}
+	benchmark.ReportAllocs()
+	for benchmark.Loop() {
+		buildControls(list)
+	}
+}
+
+// An interface builds its list again at every frame, into the same List: once the first frame has
+// grown it, building it again allocates nothing.
+func TestBuildingAListAgainAllocatesNothing(test *testing.T) {
+	list := &List{}
+	buildControls(list)
+	if allocations := testing.AllocsPerRun(100, func() { buildControls(list) }); allocations != 0 {
+		test.Fatalf("building three hundred controls again allocates %v times", allocations)
+	}
+}
+
+// A list is filled anew every frame, so filling it again after Reset with every kind of command
+// costs no allocation once it has held them all: its commands keep their room.
+func TestAListRefilledWithEveryKindOfCommandAllocatesNothing(test *testing.T) {
+	picture := NewBlankImage(8, 8)
+	var path Path
+	path.Circle(10, 10, 10)
+	white, area := Color{1, 1, 1, 1}, Rectangle{X: 10, Y: 10, Width: 100, Height: 40}
+	var list List
+	fill := func() {
+		list.Reset()
+		list.SetLayer(1)
+		list.PushClip(Rectangle{Width: 400, Height: 300})
+		list.Shadow(area, 8, 10, 3, white)
+		list.Backdrop(area, 8, 12)
+		list.Rectangle(area, 8, white, white, 1)
+		list.Text("Score 10", 20, 30, 14, Bold, white)
+		list.Icon("anchor", 20, 20, 16, white)
+		list.Image(picture, area, 4, white)
+		list.Stroke(&path, 0, 0, 1, 1.5, white)
+		list.PointLight(50, 50, 10, 40, white)
+		list.SpriteLight(picture, area, white)
+		list.Lighting(Color{0.5, 0.5, 0.5, 1})
+		list.PopClip()
+	}
+	fill()
+	if allocations := testing.AllocsPerRun(20, fill); allocations != 0 {
+		test.Errorf("refilling a list with every kind of command allocated %v times", allocations)
+	}
+}

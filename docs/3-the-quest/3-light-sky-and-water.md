@@ -13,9 +13,18 @@ The scene's **weather report**: one struct says where the sun is, how far the fo
 
 ## The environment
 
+This lesson needs no new imports: each snippet goes in `main`, before `viewer.Run`.
+
 Everything that is not a node lives in `world.Environment`: the sun, the sky, fog, water, wind,
 snow and the season's tint on leaves. `scene.New()` starts from `scene.DefaultEnvironment()`, a
 clear afternoon; you change only what you need.
+
+Why start from a full forecast instead of an empty one? Because an empty one would be pitch black:
+a sun of no colour and no light from the sky. So even a scene written by hand
+(`&scene.Scene{}`) is lit: each light field left at zero takes its default
+(`Environment.EffectiveLight()`), so setting only the sun's direction keeps the usual colours.
+`scene.New()` also sets `ExactLight`, which says your zeros mean what they say: an `Ambient` of 0
+is no light from the sky at all, which a cave or a night lit only by lamps wants.
 
 ### The sea
 
@@ -39,11 +48,23 @@ world.Environment.FogNear, world.Environment.FogFar = 80, 400 // FogFar 0 means 
 world.Environment.Wind = scene.Wind{Direction: graphics.Vector{1, 0, 0.3, 0}, Strength: 0.5}
 ```
 
-The wind moves the clouds and bends every material with a `Sway`. Plants are modelled with their
-base at the origin and a height of one; the higher a vertex, the more it bends:
+The wind moves the clouds and bends every material with a `Sway`. `Sway` is set for plants
+modelled with their base at the origin and a height of one. The bend grows with the square of a
+vertex's height in the model, times the size its node or instance gives it. Lesson 2's cone is
+three metres tall in the model, so its tip would bend nine times as far as a plant of one: a sway
+of a third, 0.1, makes it bend as a one-metre plant of 0.3 grown to three metres would:
 
 ```go
-forest.Mesh.Material.Sway = 0.3
+forest.Mesh.Material.Sway = 0.1 // 0.3 for a plant one unit tall; the cone is three
+```
+
+### The evening sun
+
+`SunDirection` points towards the sun. Low in the west, it makes an evening, with long shadows
+through the forest:
+
+```go
+world.Environment.SunDirection = graphics.Vector{-0.8, 0.3, 0.3, 0}.Normalize() // west is −x
 ```
 
 ### Clouds
@@ -88,10 +109,10 @@ outer one, and lights the lit materials it reaches, besides the sun and the sky:
 
 ```go
 world.Lights = []scene.PointLight{{
-	Position: graphics.Vector{2, 3.2, 0, 1},       // the lamp, at the top of the tower
+	Position: graphics.Vector{0, 12, 0, 1},        // the lamp: the tower's foot at 4, eight metres up
 	Color:    graphics.Vector{1, 0.85, 0.5, 1.5},  // warm, at one and a half times (alpha is the intensity)
 	Inner:    0.5,
-	Outer:    6,
+	Outer:    12, // far enough to reach the hill, eight metres below
 }}
 ```
 
@@ -102,7 +123,7 @@ reach meets it (`MaxLightsPerDraw` in the module's `internal/sceneplan`), chosen
 shaders stay short on every platform: this is what Unity's and Godot's forward renderers do on
 phones. Lamps far apart can light a whole village; four lamps piled on one small thing are as
 many as it shows. Move a lamp by changing its position between frames. The 3DS bakes the lamps
-into its colours with the sun (its guide).
+into its colours with the sun ([the 3DS guide](../4-guides/8-3ds.md#point-lights-in-3d)).
 
 ### Material kinds
 

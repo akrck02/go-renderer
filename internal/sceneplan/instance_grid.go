@@ -66,10 +66,7 @@ func buildInstanceGrid(instances *scene.Instances, meshBounds box) *instanceGrid
 func (grid *instanceGrid) updateInstance(instances *scene.Instances, instance int, meshBounds box) int {
 	slot := grid.slots[instance]
 	packInstance(instances, instance, grid.packed[slot*FloatsPerInstance:])
-	cell := &grid.cells[grid.cellOf[instance]]
-	instanceBounds := meshBounds.transformed(instances.Transforms[instance], 1)
-	cell.bounds.merge(instanceBounds)
-	cell.largest = float32(math.Max(float64(cell.largest), float64(instanceBounds.diagonal())))
+	grid.cells[grid.cellOf[instance]].widen(meshBounds.transformed(instances.Transforms[instance], 1))
 	return grid.cellOf[instance]
 }
 
@@ -78,11 +75,15 @@ func cellsPerSide(count int) int {
 	return int(math.Max(1, math.Min(maximumCellsPerSide, float64(perSide))))
 }
 
-// originsArea returns the box around the instance positions.
+// originsArea returns the box around the instance positions that are numbers: Go's min and max
+// keep a NaN, and one instance at NaN would make the whole area NaN, every instance one cell's.
 func originsArea(transforms []graphics.Matrix) box {
 	area := emptyBox()
 	for _, transform := range transforms {
-		area.include(graphics.Vector{transform[12], transform[13], transform[14], 1})
+		origin := graphics.Vector{transform[12], transform[13], transform[14], 1}
+		if isFinite(origin[0]) && isFinite(origin[1]) && isFinite(origin[2]) {
+			area.include(origin)
+		}
 	}
 	return area
 }
@@ -96,11 +97,11 @@ func cellIndex(transform graphics.Matrix, area box, perSide int) int {
 
 func cellCoordinate(value, minimum, maximum float32, perSide int) int {
 	extent := maximum - minimum
-	if extent <= 0 {
-		return 0
+	if !(extent > 0) || !isFinite(value) {
+		return 0 // one place, no place, or an instance not at a number: the first cell
 	}
 	coordinate := int(float32(perSide) * (value - minimum) / extent)
-	return int(math.Max(0, math.Min(float64(perSide-1), float64(coordinate))))
+	return min(max(coordinate, 0), perSide-1)
 }
 
 // assignFirstInstances gives each cell the start of its range, in cell order.
@@ -118,11 +119,21 @@ func measureCells(cells []instanceCell, packed []float32, meshBounds box) {
 		cell := &cells[index]
 		cell.bounds = emptyBox()
 		for instance := cell.first; instance < cell.first+cell.count; instance++ {
-			instanceBounds := meshBounds.transformed(unpackTransform(packed, instance), 1)
-			cell.bounds.merge(instanceBounds)
-			cell.largest = float32(math.Max(float64(cell.largest), float64(instanceBounds.diagonal())))
+			cell.widen(meshBounds.transformed(unpackTransform(packed, instance), 1))
 		}
 	}
+}
+
+// widen grows a cell to hold an instance's box. A box that is not finite (an instance moved by a
+// NaN) is left out: merged, it would make the cell's box NaN, which passes every visibility test,
+// and its size NaN, which picks the finest level, for every instance of the cell.
+func (cell *instanceCell) widen(instanceBounds box) {
+	instanceBounds = finiteOrEmpty(instanceBounds)
+	if instanceBounds.isEmpty() {
+		return
+	}
+	cell.bounds.merge(instanceBounds)
+	cell.largest = max(cell.largest, instanceBounds.diagonal())
 }
 
 func unpackTransform(packed []float32, instance int) graphics.Matrix {

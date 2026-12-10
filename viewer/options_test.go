@@ -1,0 +1,121 @@
+package viewer
+
+import (
+	"bytes"
+	"flag"
+	"io"
+	"os"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/akrck02/go-renderer/failure"
+)
+
+// TestTheViewerGuideListsEveryFlag keeps the guide's table of options true: each flag the viewer
+// registers has a row of its own there, and the table names no flag that does not exist.
+func TestTheViewerGuideListsEveryFlag(test *testing.T) {
+	guide, err := os.ReadFile("../docs/4-guides/2-viewer.md")
+	if err != nil {
+		test.Fatal(err)
+	}
+	flags := flag.NewFlagSet("visor", flag.ContinueOnError)
+	options := DefaultOptions()
+	options.RegisterFlags(flags)
+	flags.String("cpu-profile", "", "") // cmd/visor's own two
+	flags.String("sample", "", "")
+	flags.VisitAll(func(each *flag.Flag) {
+		if !strings.Contains(string(guide), "| `-"+each.Name+"`") && !strings.Contains(string(guide), "| `-"+each.Name+" ") {
+			test.Errorf("the guide's table has no row for -%s", each.Name)
+		}
+	})
+	for line := range strings.SplitSeq(string(guide), "\n") {
+		if !strings.HasPrefix(line, "| `-") {
+			continue
+		}
+		name := strings.FieldsFunc(strings.TrimPrefix(line, "| `-"), func(character rune) bool { return character == ' ' || character == '`' })[0]
+		if flags.Lookup(name) == nil {
+			test.Errorf("the guide's table lists -%s, which is no flag", name)
+		}
+	}
+}
+
+// The viewer's guide is where a user learns which window sides the visor takes. Each side its
+// table names as the largest (-width W, -height H: "from 1 to N") must be one the flags take, so
+// a user who asks for the documented largest window is not refused as too large.
+func TestTheGuidesLargestWindowSideIsOneTheFlagsTake(test *testing.T) {
+	guide, err := os.ReadFile("../docs/4-guides/2-viewer.md")
+	if err != nil {
+		test.Fatal(err)
+	}
+	row := regexp.MustCompile("(?m)^\\| `-(width|height) [A-Z]` \\|.*from 1 to ([0-9,]+)")
+	matches := row.FindAllStringSubmatch(string(guide), -1)
+	if len(matches) == 0 {
+		test.Skip("the guide names no largest window side")
+	}
+	for _, match := range matches {
+		flagName, largest := match[1], strings.ReplaceAll(match[2], ",", "")
+		if _, err := parsedOptions("-"+flagName, largest); err != nil {
+			test.Errorf("the guide says -%s goes up to %s, but the flags refuse it: %v", flagName, match[2], err)
+		}
+	}
+}
+
+// parsedOptions is the options a command line gives, and the error it parsed with.
+func parsedOptions(arguments ...string) (Options, error) {
+	var options Options
+	flags := flag.NewFlagSet("visor", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	options.RegisterFlags(flags)
+	return options, flags.Parse(arguments)
+}
+
+// The usage message names what a size flag takes, a number, as it did before the flags refused 0:
+// "-width value" tells a reader nothing it did not know.
+func TestTheUsageMessageNamesASizeFlagsArgument(test *testing.T) {
+	var options Options
+	flags := flag.NewFlagSet("visor", flag.ContinueOnError)
+	var printed bytes.Buffer
+	flags.SetOutput(&printed)
+	options.RegisterFlags(flags)
+	flags.PrintDefaults()
+	for _, name := range []string{"width", "height", "benchmark"} {
+		if strings.Contains(printed.String(), "-"+name+" value") {
+			test.Errorf("the usage message lists -%s as taking a value", name)
+		}
+	}
+}
+
+// What the size flags read before they refused 0 they still read, and what is not given keeps
+// its default: a size, a benchmark, a plus sign, the largest side, and nothing at all.
+func TestTheSizeFlagsReadWhatTheyReadBefore(test *testing.T) {
+	defaults := DefaultOptions()
+	options, err := parsedOptions()
+	if err != nil || options.Width != defaults.Width || options.Height != defaults.Height || options.Measure.BenchmarkFrames != 0 {
+		test.Fatalf("no flags gave %d×%d, benchmark %d, %v; want the defaults", options.Width, options.Height, options.Measure.BenchmarkFrames, err)
+	}
+	options, err = parsedOptions("-width", "+800", "-height=600", "-benchmark", "100")
+	if err != nil || options.Width != 800 || options.Height != 600 || options.Measure.BenchmarkFrames != 100 {
+		test.Errorf("gave %d×%d, benchmark %d, %v; want 800×600, benchmark 100", options.Width, options.Height, options.Measure.BenchmarkFrames, err)
+	}
+	if options, err := parsedOptions("-width", "16384"); err != nil || options.Width != 16384 {
+		test.Errorf("-width 16384, the largest side, gave %d, %v; want 16384", options.Width, err)
+	}
+}
+
+// A refused flag's code cannot reach a program through flag.FlagSet.Parse: Parse formats what Set
+// returns with %v and gives back a new error of those words alone (errors.New, Go 1.26), so no
+// flag.Value can keep a code there. What does reach the program is the code's name, at the start
+// of the words, which the visor prints under its own code (visor.invalid-flag). This test holds
+// both halves, so it fails if the flag package ever keeps the chain and the visor can use it.
+func TestARefusedFlagsCodeReachesParsesWordsButNotItsChain(test *testing.T) {
+	for _, each := range []struct {
+		flag, value string
+		code        *failure.Code
+	}{{"-width", "x", NotPositive}, {"-width", "16385", TooLarge}, {"-look-at", "x", InvalidPoint}} {
+		_, err := parsedOptions(each.flag, each.value)
+		if err == nil || failure.Is(err, each.code) || !strings.Contains(err.Error(), each.code.Name()) {
+			test.Errorf("%s %s parsed with %v; want the words of %s without its chain", each.flag, each.value, err, each.code.Name())
+		}
+	}
+}

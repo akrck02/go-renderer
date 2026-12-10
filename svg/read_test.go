@@ -1,10 +1,18 @@
 package svg
 
 import (
+	"context"
 	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
 	"testing"
-
-	"github.com/akrck02/go-renderer/draw2d"
+	"time"
 )
 
 // document wraps shapes in an SVG of 24 units a side, as icon sets draw them.
@@ -21,105 +29,9 @@ func mustRead(test *testing.T, source string) *Drawing {
 	return drawing
 }
 
-func TestEachShapeReadsIntoAPath(test *testing.T) {
-	cases := map[string]string{
-		"path":         `<path d="M2 2 L22 22"/>`,
-		"rect":         `<rect x="2" y="2" width="20" height="20"/>`,
-		"rounded rect": `<rect x="2" y="2" width="20" height="20" rx="4"/>`,
-		"circle":       `<circle cx="12" cy="12" r="10"/>`,
-		"ellipse":      `<ellipse cx="12" cy="12" rx="10" ry="5"/>`,
-		"line":         `<line x1="2" y1="2" x2="22" y2="22"/>`,
-		"polyline":     `<polyline points="2,2 22,2 22,22"/>`,
-		"polygon":      `<polygon points="2 2 22 2 22 22"/>`,
-	}
-	for name, inside := range cases {
-		drawing := mustRead(test, document(inside))
-		if len(drawing.shapes) != 1 || len(drawing.shapes[0].steps) < 2 {
-			test.Errorf("a %s reads into %d shapes, want one with its steps", name, len(drawing.shapes))
-			continue
-		}
-		bounds := outlineBounds(drawing.shapes[0].steps)
-		if bounds.x < 2-1e-6 || bounds.y < 2-1e-6 || bounds.x+bounds.width > 22+1e-6 || bounds.y+bounds.height > 22+1e-6 {
-			test.Errorf("a %s spans %+v, outside where it was drawn", name, bounds)
-		}
-	}
-	if drawing := mustRead(test, document("")); drawing.viewBox != (rectangle{0, 0, 24, 24}) {
-		test.Errorf("the view box is %+v, want 0 0 24 24", drawing.viewBox)
-	}
-}
-
-func TestAGroupPassesItsColoursAndPlaceDown(test *testing.T) {
-	drawing := mustRead(test, document(
-		`<g fill="none" stroke="#f00" stroke-width="2" stroke-linecap="round" transform="translate(10 0)">`+
-			`<path d="M0 0 L1 0"/><path style="stroke: #00ff00; stroke-linejoin: bevel" d="M0 0 L1 0"/></g>`))
-	first, second := drawing.shapes[0], drawing.shapes[1]
-	if first.fill.visible() || first.stroke.colour != draw2d.MustHex("#ff0000") || first.strokeWidth != 2 || first.cap != roundCap {
-		test.Errorf("the first path does not take its group's paint: %+v", first.look)
-	}
-	if second.stroke.colour != draw2d.MustHex("#00ff00") || second.join != bevelJoin {
-		test.Errorf("a path's own style does not win over its group's: %+v", second.look)
-	}
-	if start := first.steps[0].end(); !near(start, point{10, 0}) {
-		test.Errorf("the group's move does not place the path: it starts at %v", start)
-	}
-}
-
-func TestEveryKindOfTransformPlacesAShape(test *testing.T) {
-	cases := map[string]point{
-		"translate(5)":              {6, 0},
-		"translate(5 5)":            {6, 5},
-		"scale(2)":                  {2, 0},
-		"scale(2 3)":                {2, 0},
-		"rotate(90)":                {0, 1},
-		"rotate(90 10 10)":          {20, 1},
-		"skewX(45)":                 {1, 0},
-		"skewY(45)":                 {1, 1},
-		"matrix(1 0 0 1 3 4)":       {4, 4},
-		"translate(1,1) scale(2,2)": {3, 1},
-	}
-	for transform, want := range cases {
-		drawing := mustRead(test, document(`<path transform="`+transform+`" d="M0 0 L1 0"/>`))
-		if got := drawing.shapes[0].steps[1].end(); !near(got, want) {
-			test.Errorf("%s puts (1,0) at %v, want %v", transform, got, want)
-		}
-	}
-}
-
-// Fills and strokes default as SVG says: a black fill, no stroke, a stroke one unit wide.
-func TestColoursDefaultAndReadAsSVGWritesThem(test *testing.T) {
-	plain := mustRead(test, document(`<path d="M0 0 L1 1"/>`)).shapes[0]
-	if plain.fill.colour != draw2d.MustHex("#000000") || plain.stroke.visible() || plain.strokeWidth != 1 {
-		test.Errorf("a path with no paint is %+v, want a black fill and no stroke", plain.look)
-	}
-	short := mustRead(test, document(`<path fill="#f80" fill-opacity="0.5" d="M0 0 L1 1"/>`)).shapes[0]
-	if want := draw2d.MustHex("#ff8800").WithAlpha(0.5); short.fill.colour != want {
-		test.Errorf("#f80 at half opacity reads as %v, want %v", short.fill.colour, want)
-	}
-}
-
-// A gradient is drawn as the plain colour of its stops' average, wherever it is defined.
-func TestAGradientIsTheAverageOfItsStops(test *testing.T) {
-	drawing := mustRead(test, document(
-		`<path fill="url(#warm)" d="M0 0 L1 1"/>`+
-			`<defs><linearGradient id="warm"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/></linearGradient></defs>`))
-	if want := draw2d.MustHex("#800080"); !closeColour(drawing.shapes[0].fill.colour, want) {
-		test.Errorf("the gradient is drawn in %v, want about %v", drawing.shapes[0].fill.colour, want)
-	}
-}
-
-func TestADocumentWithWhatIsNotDrawnStillGivesItsShapes(test *testing.T) {
-	drawing := mustRead(test, document(
-		`<defs><clipPath id="clip"><rect width="1" height="1"/></clipPath></defs>`+
-			`<mask id="hole"><rect width="24" height="24" fill="#fff"/></mask>`+
-			`<text x="1" y="1">words</text>`+
-			`<g clip-path="url(#clip)" mask="url(#hole)"><path d="M0 0 L1 1"/></g>`))
-	if len(drawing.shapes) != 1 {
-		test.Errorf("the document gives %d shapes, want only its one path", len(drawing.shapes))
-	}
-}
-
 func TestADocumentThatIsNotSVGHasItsCode(test *testing.T) {
-	for _, source := range []string{"not xml at all <", `<html><body/></html>`, ""} {
+	for _, source := range []string{"not xml at all <", `<html><body/></html>`, "",
+		`<svg><g></svg>`, `<svg><g/>`, `<svg></g></svg>`} {
 		if _, err := Read([]byte(source)); !errors.Is(err, NotAnSVG) {
 			test.Errorf("%q: %v, not %s", source, err, NotAnSVG.Name())
 		}
@@ -138,78 +50,328 @@ func TestABadPathIsToldAndTheRestIsKept(test *testing.T) {
 	}
 }
 
-// closeColour tells whether two colours are the same to within a step of 8 bits.
-func closeColour(one, other draw2d.Color) bool {
-	for channel := range one {
-		if difference := one[channel] - other[channel]; difference > 1.0/255 || difference < -1.0/255 {
-			return false
-		}
-	}
-	return true
-}
-
-// A use of a shape defined elsewhere paints that shape, placed by the use: icon sets draw the
-// same piece several times this way.
-func TestAUseOfAShapePaintsItWhereTheUseSays(test *testing.T) {
+func TestADocumentWithWhatIsNotDrawnStillGivesItsShapes(test *testing.T) {
 	drawing := mustRead(test, document(
-		`<defs><path id="piece" fill="#00ff00" d="M0 0 L1 0"/></defs>`+
-			`<use href="#piece" transform="translate(5 0)"/><use xlink:href="#piece" x="0" y="3"/><use href="#nothing"/>`))
-	if len(drawing.shapes) != 2 {
-		test.Fatalf("two uses give %d shapes, want 2", len(drawing.shapes))
-	}
-	if start := drawing.shapes[0].steps[0].end(); !near(start, point{5, 0}) {
-		test.Errorf("the first use starts at %v, want (5,0)", start)
-	}
-	if start := drawing.shapes[1].steps[0].end(); !near(start, point{0, 3}) {
-		test.Errorf("the second use starts at %v, want (0,3)", start)
-	}
-	if drawing.shapes[0].fill.colour != draw2d.MustHex("#00ff00") {
-		test.Errorf("a use does not keep its shape's own colour: %v", drawing.shapes[0].fill.colour)
+		`<defs><clipPath id="clip"><rect width="1" height="1"/></clipPath></defs>`+
+			`<mask id="hole"><rect width="24" height="24" fill="#fff"/></mask>`+
+			`<text x="1" y="1">words</text>`+
+			`<g clip-path="url(#clip)" mask="url(#hole)"><path d="M0 0 L1 1"/></g>`))
+	if len(drawing.shapes) != 1 {
+		test.Errorf("the document gives %d shapes, want only its one path", len(drawing.shapes))
 	}
 }
 
-// tenUnits is a document of 10 units a side, drawn at a pixel a unit in a picture of 10.
-func tenUnits(inside string) string {
-	return `<svg viewBox="0 0 10 10">` + inside + `</svg>`
-}
-
-// What a group sets is kept by what it holds unless they say otherwise, as CSS inherits it:
-// a shape shown inside a hidden group shows, and "inherit" keeps the group's value.
-func TestAShapeSaysOtherwiseThanItsGroupOrInheritsIt(test *testing.T) {
-	shown := tenUnits(`<g visibility="hidden"><rect width="10" height="10" visibility="visible"/></g>`)
-	if got := opacityAt(test, shown, 10, 10, 5, 5); got < 0.99 {
-		test.Errorf("a visible shape in a hidden group is not painted: %.2f", got)
+// Every use of one shape shares the steps read for it: read again and kept for each use, a long
+// path used many times takes memory in proportion to both.
+func TestTheUsesOfAShapeShareItsSteps(test *testing.T) {
+	drawing, err := Read([]byte(usedPath(100, 3)))
+	if err != nil {
+		test.Fatal(err)
 	}
-	inherited := `<svg viewBox="0 0 10 10"><g stroke-linecap="round"><path fill="none" stroke="#000" stroke-width="2" ` +
-		`stroke-linecap="inherit" d="M2 5 H8"/></g></svg>`
-	if got := opacityAt(test, inherited, 10, 10, 1, 4); got < 0.5 {
-		test.Errorf("inherit drops the group's round caps: %.2f at the cap's corner", got)
+	if len(drawing.shapes) != 3 {
+		test.Fatalf("%d shapes, want 3", len(drawing.shapes))
 	}
-}
-
-func TestNumbersOfATransformMayRunTogether(test *testing.T) {
-	moved := tenUnits(`<rect width="2" height="2" transform="translate(4-0)"/>`)
-	if got := opacityAt(test, moved, 10, 10, 5, 1); got < 0.99 {
-		test.Errorf("translate(4-0) does not move the square 4 across: %.2f", got)
-	}
-}
-
-func TestAColourIsReadOnlyWithItsHash(test *testing.T) {
-	for _, value := range []string{"add", "beef00"} {
-		if _, _, found := readPaint(value); found {
-			test.Errorf("%q, with no #, reads as a colour", value)
+	for _, used := range drawing.shapes[1:] {
+		if &used.steps[0] != &drawing.shapes[0].steps[0] {
+			test.Errorf("a use holds its own copy of the shape's steps")
 		}
 	}
 }
 
-// Opacity fades what it is on, and a group's fades what the group holds.
-func TestOpacityFadesAShapeAndWhatAGroupHolds(test *testing.T) {
-	alone := tenUnits(`<rect width="10" height="10" opacity="0.5"/>`)
-	inGroup := tenUnits(`<g opacity="0.5"><rect width="10" height="10" fill-opacity="0.5"/></g>`)
-	if got := opacityAt(test, alone, 10, 10, 5, 5); got < 0.48 || got > 0.52 {
-		test.Errorf("a shape at half opacity covers %.2f", got)
+// A document whose shapes hold more steps together than are read is refused with its code, even
+// when each shape is small: 1,025 uses of a path of 1,024 lines are over a million steps.
+func TestShapesHoldingTooManyStepsAreRefused(test *testing.T) {
+	if _, err := Read([]byte(usedPath(1024, 1025))); !errors.Is(err, TooManySteps) {
+		test.Errorf("%v, not %s", err, TooManySteps.Name())
 	}
-	if got := opacityAt(test, inGroup, 10, 10, 5, 5); got < 0.23 || got > 0.27 {
-		test.Errorf("a half-faded fill in a half-faded group covers %.2f, want a quarter", got)
+	if _, err := Read([]byte(usedPath(1024, 1000))); err != nil {
+		test.Errorf("1,000 uses of a path of 1,024 lines were refused: %v", err)
 	}
+}
+
+// A document nested deeper than is read is refused with its code; one as deep as is read is drawn.
+func TestElementsNestedTooDeepAreRefused(test *testing.T) {
+	nested := func(depth int) []byte {
+		return []byte(`<svg viewBox="0 0 10 10">` + strings.Repeat("<g>", depth) + `<rect width="5" height="5"/>` + strings.Repeat("</g>", depth) + `</svg>`)
+	}
+	if _, err := Read(nested(largestNesting)); !errors.Is(err, TooDeep) {
+		test.Errorf("%d groups in the root: %v, not %s", largestNesting, err, TooDeep.Name())
+	}
+	if _, err := Read(nested(largestNesting - 2)); err != nil {
+		test.Errorf("%d groups in the root were refused: %v", largestNesting-2, err)
+	}
+}
+
+// usedPath is an SVG whose one path of points lines is used uses times.
+func usedPath(points, uses int) string {
+	var text strings.Builder
+	text.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><defs><path id="long" d="M0 0`)
+	for index := range points {
+		fmt.Fprintf(&text, " L%d %d", index%10, index%7)
+	}
+	text.WriteString(`"/></defs>`)
+	for range uses {
+		text.WriteString(`<use href="#long"/>`)
+	}
+	text.WriteString(`</svg>`)
+	return text.String()
+}
+
+// patience is how long a picture of a few pixels may take before a test calls it stuck
+const patience = 5 * time.Second
+
+// Icon themes come from anyone, so a file with numbers no icon needs must still give a picture,
+// quickly, and never stop the program that draws it.
+func TestNumbersOutOfRangeNeitherStopNorHangTheDrawing(test *testing.T) {
+	sources := map[string]string{
+		"an arc of a huge radius":                  document(`<path d="M0 0 A1e200 1e200 0 0 1 10 0"/>`),
+		"an arc of a tiny radius":                  document(`<path d="M0 0 A1e-200 1e-200 0 0 1 10 0"/>`),
+		"a stroke of infinite width":               stroked("M2 2 L8 8", `stroke-width="Inf"`),
+		"a view box that is no number":             `<svg viewBox="NaN 0 24 24"><rect width="4" height="4"/></svg>`,
+		"dashes too small to see":                  stroked("M0 0 L10 10", `stroke-dasharray="1e-300"`),
+		"dashes along a line far past the picture": stroked("M0 0 L1e12 0", `stroke-dasharray="1"`),
+	}
+	for name, source := range sources {
+		drawn := make(chan error, 1)
+		go func() {
+			defer func() {
+				if stop := recover(); stop != nil {
+					drawn <- nil
+					test.Errorf("%s stops the drawing: %v", name, stop)
+				}
+			}()
+			drawing, err := Read([]byte(source))
+			if err == nil {
+				drawing.Picture(16, 16)
+			}
+			drawn <- err
+		}()
+		select {
+		case <-drawn:
+		case <-time.After(patience):
+			test.Fatalf("%s is still drawing after %v", name, patience)
+		}
+	}
+}
+
+// fuzzPictureSide is the side of the picture a fuzzed drawing is drawn at: an icon's.
+const fuzzPictureSide = 24
+
+// mostBytesPerFuzzedDrawing is how much reading and drawing a fuzzed document may allocate. A
+// 24-pixel picture needs a few kilobytes; an outline cut into its largest pieces, a few
+// megabytes. More is a document that grows its outline without bound.
+const mostBytesPerFuzzedDrawing = 64 << 20
+
+// fuzzedBytesPerSourceByte is how much more reading and drawing a fuzzed document may allocate
+// for each byte of it: a document of megabytes may hold a million steps, which its shapes keep.
+const fuzzedBytesPerSourceByte = 64
+
+// fuzzersShare is the memory FuzzReadingAndDrawingAnSVG allows a document to read and draw.
+func fuzzersShare(sourceBytes int) uint64 {
+	return mostBytesPerFuzzedDrawing + fuzzedBytesPerSourceByte*uint64(sourceBytes)
+}
+
+// FuzzReadingAndDrawingAnSVG reads any document and draws it as an icon: neither may panic, hang,
+// or allocate far past the document's size.
+func FuzzReadingAndDrawingAnSVG(f *testing.F) {
+	for _, seed := range []string{strokedIcon, filledIcon,
+		sixteenUnits(`<path d="M8 1 L12 15 L1 6 H15 L4 15 Z" stroke="#f008" stroke-width="10%" stroke-dasharray="1 2"/>`),
+		sixteenUnits(`<svg x="2" viewBox="0 0 160 160" width="8"><rect width="160" height="160" rx="5%"/></svg>`),
+		sixteenUnits(`<defs><circle id="dot" r="10%"/></defs><use href="#dot" x="50%" y="50%" transform="skewX(30) rotate(45 8 8)"/>`),
+		sixteenUnits(`<path d="M2 2 A6 3 30 1 0 14 14 Q2 14 8 8 T 1 1 z" stroke="#000" stroke-linejoin="miter" stroke-miterlimit="100"/>`),
+		// a gradient taking its stops from another in a ring, and a shape of several attributes
+		// used again and again inside nested pictures: the reader's chains and its uses' copies
+		sixteenUnits(`<linearGradient id="a" href="#b"/><linearGradient id="b" href="#a"><stop stop-color="#0f0"/></linearGradient>` +
+			`<defs><rect id="r" width="4" height="4" rx="1" fill="url(#a)" opacity="0.5"/></defs>` +
+			`<svg viewBox="0 0 8 8" width="16"><g transform="scale(2)"><use href="#r"/><use href="#r" x="4"/><use href="#r" y="4"/></g></svg>`),
+	} {
+		f.Add([]byte(seed))
+	}
+	f.Fuzz(func(test *testing.T, source []byte) {
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		drawing, err := Read(source)
+		if err == nil || drawing != nil {
+			drawing.Picture(fuzzPictureSide, fuzzPictureSide)
+		}
+		runtime.ReadMemStats(&after)
+		if allocated := after.TotalAlloc - before.TotalAlloc; allocated > fuzzersShare(len(source)) {
+			test.Errorf("a document of %d bytes made %d MiB", len(source), allocated>>20)
+		}
+	})
+}
+
+// readersShare is the most reading a document may allocate, and the most its drawing may keep:
+// half the fuzzer's share, which pays for reading and drawing together, so the drawing has the
+// other half.
+func readersShare(sourceBytes int) uint64 { return fuzzersShare(sourceBytes) / 2 }
+
+// readingLimitBytes is the size of the documents of many elements: that of a million paths of
+// one move, the most a document may draw.
+const readingLimitBytes = 16 << 20
+
+// repeatedTo is element repeated until it fills about size bytes.
+func repeatedTo(element string, size int) string {
+	return strings.Repeat(element, size/len(element))
+}
+
+// mostCompactDocuments are the documents of the reading limit that hold the most elements, steps
+// or attributes for their size: the costliest to read per byte.
+func mostCompactDocuments() map[string]string {
+	nested := strings.Repeat("<g>", largestNesting-1) + strings.Repeat("</g>", largestNesting-1)
+	return map[string]string{
+		"one path of closes":       `<path d="M0 0` + strings.Repeat("z", largestStepCount-1) + `"/>`,
+		"one path of lines":        `<path d="M0 0` + strings.Repeat("h1v1", largestStepCount/2-1) + `"/>`,
+		"paths of one move":        strings.Repeat(`<path d="M0 0"/>`, largestStepCount),
+		"rectangles of five steps": strings.Repeat(`<rect width="1" height="1"/>`, largestStepCount/5),
+		"groups nested deep":       repeatedTo(nested, readingLimitBytes),
+		"empty groups":             repeatedTo(`<g/>`, readingLimitBytes),
+		"rectangles of many attributes": strings.Repeat(`<rect x="1" y="1" width="1" height="1" fill="#000" stroke="#fff" `+
+			`stroke-width="1" opacity="1" transform="scale(1)" class="a" data-a="1" data-b="2"/>`, largestStepCount/5),
+		"paths with a style": strings.Repeat(`<path d="M0 0" style="fill:#000;stroke:#fff;opacity:1"/>`, largestStepCount),
+	}
+}
+
+// Hunter b, round 153, and producer c, round 135: reading alone, with no drawing, of the most
+// compact documents at the reading limit stays within half the fuzzer's share, and so does what
+// the drawing keeps. A million paths of one move took 2.2 GiB of a share of 1.1, and then 978 MiB
+// as each element's attributes were kept in a map of their own.
+func TestReadingTheMostCompactDocumentsTakesAtMostHalfTheFuzzersShare(test *testing.T) {
+	for name, inside := range mostCompactDocuments() {
+		source := []byte(`<svg viewBox="0 0 9 9">` + inside + `</svg>`)
+		runtime.GC()
+		var before, after, kept runtime.MemStats
+		runtime.ReadMemStats(&before)
+		drawing, err := Read(source)
+		runtime.ReadMemStats(&after)
+		runtime.GC()
+		runtime.ReadMemStats(&kept)
+		if err != nil {
+			test.Fatalf("%s: %v", name, err)
+		}
+		share := readersShare(len(source))
+		if allocated := after.TotalAlloc - before.TotalAlloc; allocated > share {
+			test.Errorf("%s: reading %d KB made %d MiB, past the share of %d", name, len(source)>>10, allocated>>20, share>>20)
+		}
+		if held := kept.HeapAlloc - min(kept.HeapAlloc, before.HeapAlloc); held > share {
+			test.Errorf("%s: the drawing of %d KB keeps %d MiB, past the share of %d", name, len(source)>>10, held>>20, share>>20)
+		}
+		runtime.KeepAlive(drawing)
+	}
+}
+
+// useBombChild names, in the environment of this test binary run again, the SVG file a child
+// process reads and draws; its answer goes to its standard output.
+const useBombChild = "GO_RENDERER_SVG_CHILD"
+
+// childSideVariable names, in the child's environment, the side in pixels it draws the file at;
+// without it the child draws it as an icon, childIconSide pixels a side.
+const (
+	childSideVariable = "GO_RENDERER_SVG_CHILD_SIDE"
+	childIconSide     = 32
+)
+
+// svgChildMemoryKilobytes is the address space the child may use, so a reader that allocates
+// without bound fails in the child, not on the machine; svgChildLongest is how long it may take.
+const (
+	svgChildMemoryKilobytes = 2_000_000
+	svgChildLongest         = 20 * time.Second
+)
+
+// TestSVGChild is the child's side: it reads the file and draws it, small unless told a side.
+func TestSVGChild(test *testing.T) {
+	path := os.Getenv(useBombChild)
+	if path == "" {
+		test.Skip("run only as the child of readsAndDrawsInAChild")
+	}
+	source, err := os.ReadFile(path)
+	if err != nil {
+		test.Fatal(err)
+	}
+	side, sideErr := strconv.Atoi(os.Getenv(childSideVariable))
+	if sideErr != nil {
+		side = childIconSide // no side given: the child draws an icon
+	}
+	drawing, err := Read(source)
+	if err == nil {
+		drawing.Picture(side, side)
+	}
+	fmt.Printf("read: %v\n", err)
+}
+
+// A file of 420 KB, one path of 20,000 lines used 20,000 times, is refused or drawn within a
+// bounded share of memory: each use reads the path's data again and keeps its own copy of its
+// 20,000 steps, 400 million in all, so the reader asks for gigabytes.
+func TestAPathUsedManyTimesIsReadWithinBoundedMemory(test *testing.T) {
+	readsAndDrawsInAChild(test, usedPath(20000, 20000))
+}
+
+// readsAndDrawsInAChild reads and draws a document in a child process, and fails the test unless
+// the child ends within svgChildLongest and svgChildMemoryKilobytes, so a document that takes
+// without bound cannot take the machine's memory or time.
+func readsAndDrawsInAChild(test *testing.T, document string) {
+	test.Helper()
+	readsAndDrawsInAChildAtSide(test, document, childIconSide)
+}
+
+// readsAndDrawsInAChildAtSide is readsAndDrawsInAChild drawing the document side pixels a side.
+func readsAndDrawsInAChildAtSide(test *testing.T, document string, side int) {
+	test.Helper()
+	if runtime.GOOS == "js" {
+		test.Skip("a web page cannot start the child process that draws the file within bounded memory")
+	}
+	path := test.TempDir() + "/document.svg"
+	if err := os.WriteFile(path, []byte(document), 0o644); err != nil {
+		test.Fatal(err)
+	}
+	deadline, cancel := context.WithTimeout(context.Background(), svgChildLongest)
+	defer cancel()
+	command := exec.CommandContext(deadline, "sh", "-c", fmt.Sprintf("ulimit -v %d; exec \"$0\" -test.run '^TestSVGChild$'", svgChildMemoryKilobytes), os.Args[0])
+	command.Env = append(os.Environ(), useBombChild+"="+path, childSideVariable+"="+strconv.Itoa(side))
+	printed, err := command.CombinedOutput()
+	if deadline.Err() != nil || err != nil || !strings.Contains(string(printed), "read: ") {
+		test.Errorf("the child ended with %v (deadline: %v) and printed:\n%.300s", err, deadline.Err(), printed)
+	}
+}
+
+// The probe reads real icon sets, which CI does not have, so its tests skip without them: run it with
+//
+//	SVG_SETS=/folder/with/sets SVG_PROBE_OUT=/folder/for/pictures go test -run Probe -v ./svg
+//
+// Its comparison with librsvg is in picture_test.go.
+
+// setFiles are the SVG files under the folder SVG_SETS names; the test is skipped without it.
+func setFiles(test *testing.T) []string {
+	folder := os.Getenv("SVG_SETS")
+	if folder == "" {
+		test.Skip("SVG_SETS names no folder of icon sets")
+	}
+	var files []string
+	err := filepath.WalkDir(folder, func(path string, entry fs.DirEntry, err error) error {
+		if err == nil && !entry.IsDir() && filepath.Ext(path) == ".svg" {
+			files = append(files, path)
+		}
+		return err
+	})
+	if err != nil {
+		test.Fatal(err)
+	}
+	return files
+}
+
+func TestProbeEveryIconOfTheSetsReads(test *testing.T) {
+	files, failed := setFiles(test), 0
+	for _, path := range files {
+		source, err := os.ReadFile(path)
+		if err != nil {
+			test.Fatal(err)
+		}
+		if _, err := Read(source); err != nil {
+			failed++
+			if failed <= 20 {
+				test.Errorf("%s: %v", path, err)
+			}
+		}
+	}
+	test.Logf("%d icons read, %d failed", len(files), failed)
 }

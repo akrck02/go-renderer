@@ -1,0 +1,126 @@
+package sceneplan
+
+import "github.com/akrck02/go-renderer/scene"
+
+// instancedGroups are what the planner keeps for its instanced nodes: each group's grid and
+// selections (instancedDetail), the store their batches live in, and the selections of groups
+// swept away, whose batches' handles the next new group takes over.
+type instancedGroups struct {
+	batches BatchStore
+	details map[instancedKey]*instancedDetail
+	// spareSelections are the selections of swept groups, by pass, with their batches' handles,
+	// for the next new group to take over; a store that can free them frees those no group took
+	// by the next sweep
+	spareSelections [passCount][]*instanceSelection
+}
+
+// instancedKey names an instanced node's detail by its instances and its mesh: a glTF mesh of
+// several primitives makes a node and a child per primitive that share one Instances, and with
+// one grid per Instances the trunk's and the crown's would replace each other at every frame.
+type instancedKey struct {
+	instances *scene.Instances
+	mesh      *scene.Mesh
+}
+
+// detailFor returns the grid of a node's instances, building it when they, their mesh or the
+// mesh's box (meshBounds) changed: the cells' boxes are the instances' places grown by the mesh's
+// box. A mesh edited in place (it or a simpler version marked Dirty) has its batches filled again
+// too, though its box is the same: a recoloured field's merged copies take its new colours.
+// generation is the mesh boxes' sweep the planner is in, and frame the frame it plans.
+func (groups *instancedGroups) detailFor(node *scene.Node, meshBounds box, generation uint32, frame uint64) *instancedDetail {
+	key := instancedKey{instances: node.Instances, mesh: node.Mesh}
+	detail, found := groups.details[key]
+	if !found {
+		detail, found = groups.takeReplacedDetail(node.Instances, frame)
+	}
+	version := node.Instances.TakeChanges()
+	if found && detail.mesh == node.Mesh && detail.meshBounds == meshBounds && sameLevels(detail.levels, node.Mesh) {
+		changed, whole := node.Instances.ChangedSince(detail.version)
+		if !whole {
+			detail.seen, detail.version, detail.askedIn = generation, version, frame
+			detail.applyChanges(groups.batches, node.Instances, changed, meshBounds)
+			return detail
+		}
+	}
+	previous := detail
+	grid := buildInstanceGrid(node.Instances, meshBounds)
+	detail = &instancedDetail{grid: grid, mesh: node.Mesh, meshBounds: meshBounds, levels: levelEditsOf(node.Mesh),
+		seen: generation, version: version, askedIn: frame}
+	for which := range detail.selections {
+		// the batches go on with their handles, so the store reuses its buffers instead of
+		// making new ones for every rebuild, or for every group that comes back after a sweep
+		var selection *instanceSelection
+		if found {
+			selection = previous.selections[which]
+		} else {
+			selection = groups.newSelection(Pass(which))
+		}
+		selection.forgetCells()
+		detail.selections[which] = selection
+	}
+	groups.details[key] = detail
+	return detail
+}
+
+// takeReplacedDetail finds a detail of the same instances that no command asked for this frame,
+// and takes it out of the groups: its node was given another mesh. Its batches go on with the
+// new mesh's grid, as they did when the grids were kept by instances alone, so a program that
+// gives a node a new mesh every frame does not make new GPU buffers every frame until a sweep.
+func (groups *instancedGroups) takeReplacedDetail(instances *scene.Instances, frame uint64) (*instancedDetail, bool) {
+	for key, detail := range groups.details {
+		if key.instances == instances && detail.askedIn != frame {
+			delete(groups.details, key)
+			return detail, true
+		}
+	}
+	return nil, false
+}
+
+// forgetUnseen drops the groups no frame asked for since the sweep of this generation, keeping
+// their selections for the groups to come, and frees the spare selections no group took since
+// the last sweep.
+func (groups *instancedGroups) forgetUnseen(generation uint32) {
+	groups.freeSpareSelections()
+	for key, detail := range groups.details {
+		if detail.seen != generation {
+			groups.keepSpareSelections(detail)
+			delete(groups.details, key)
+		}
+	}
+}
+
+// keepSpareSelections keeps a swept group's selections, with their batches' handles, for the next
+// new group: without them, a group that leaves the view for a while and comes back would make
+// new GPU buffers each time, and the old ones would never be freed.
+func (groups *instancedGroups) keepSpareSelections(detail *instancedDetail) {
+	for which, selection := range detail.selections {
+		selection.forgetBatchMeshes()
+		groups.spareSelections[which] = append(groups.spareSelections[which], selection)
+	}
+}
+
+// newSelection is a selection for a new group in a pass: a spare one when a group was swept.
+func (groups *instancedGroups) newSelection(which Pass) *instanceSelection {
+	spares := groups.spareSelections[which]
+	if len(spares) == 0 {
+		return &instanceSelection{}
+	}
+	selection := spares[len(spares)-1]
+	spares[len(spares)-1] = nil
+	groups.spareSelections[which] = spares[:len(spares)-1]
+	return selection
+}
+
+// freeSpareSelections frees the batches of the spare selections in a store that can, and lets the
+// selections go; a store that cannot keeps them, as its buffers would otherwise be lost for good.
+func (groups *instancedGroups) freeSpareSelections() {
+	for which, spares := range groups.spareSelections {
+		for _, selection := range spares {
+			if !forgetBatches(groups.batches, selection.batches) {
+				return
+			}
+		}
+		clear(spares)
+		groups.spareSelections[which] = spares[:0]
+	}
+}

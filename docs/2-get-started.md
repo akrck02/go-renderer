@@ -8,7 +8,7 @@ experience.
 
 1. Install Go and a C compiler, which the window needs.
 2. Get Go Renderer and open its sample island.
-3. Write a program of your own that shows a box on a square of grass.
+3. Write a program of your own that shows a square of grass in the sun.
 
 > ⚠️ Go Renderer is an educational project, not a finished product: its API still changes from one
 > week to the next. Pin the commit you build against.
@@ -17,7 +17,7 @@ experience.
 
 | You need | Why | How |
 |---|---|---|
-| **Go 1.25** or later | The language | [go.dev/dl](https://go.dev/dl/), then `go version` |
+| **Go 1.27.4** or later (the version in `go.mod`) | The language | [go.dev/dl](https://go.dev/dl/), then `go version` |
 | **A C compiler** | The window (GLFW) and OpenGL are reached through cgo | Linux: `gcc`; macOS: `xcode-select --install`; Windows: [MinGW-w64](https://www.mingw-w64.org/) on the `PATH` |
 | **OpenGL 4.1** and its headers | What draws on Linux and Windows (macOS draws through Metal) | Linux (Debian, Ubuntu): `sudo apt install libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev`; Fedora: `sudo dnf install mesa-libGL-devel libXcursor-devel libXrandr-devel libXinerama-devel libXi-devel libXxf86vm-devel wayland-devel libxkbcommon-devel` |
 
@@ -98,8 +98,6 @@ A green square in the sunlight: that is a scene. Three ideas carry everything el
 - You describe the scene once; the renderer uploads it to the graphics card and draws it every
   frame. This is a *retained* scene: to change it, you change the structs.
 - **`viewer.Run`** opens the window, gives you cameras and draws until the window closes.
-
-![The first lesson's island: a white tower on a green hill](images/tutorial/tutorial-1.jpg)
 
 ## Where next
 

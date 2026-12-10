@@ -1,10 +1,12 @@
 package viewer
 
 import (
-	"github.com/akrck02/go-renderer/camera"
+	"errors"
+
+	"github.com/akrck02/go-renderer/backend/metal"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
-	"github.com/akrck02/go-renderer/metal"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 	"github.com/akrck02/go-renderer/window"
 )
 
@@ -17,9 +19,12 @@ func runMetal(session *viewer, app *window.Application) error {
 
 type metalScene struct{ renderer *metal.SceneRenderer }
 
-func (scene metalScene) draw(world *scene.Scene, camera camera.Lens, width, height int, seconds float64, settings drawSettings) sceneplan.FrameStatistics {
+func (scene metalScene) draw(world *scene.Scene, camera viewpoint.Lens, width, height int, seconds float64, settings drawSettings) sceneplan.FrameStatistics {
 	renderer := scene.renderer
 	renderer.Shadows.Enabled, renderer.OverlayScale, renderer.Profiling = settings.shadows, settings.overlayScale, settings.profiling
 	renderer.Draw(world, camera, width, height, seconds)
 	return renderer.Statistics
 }
+
+// metalUnavailable reports whether Metal could not start here, so the session falls back to OpenGL.
+func metalUnavailable(err error) bool { return errors.Is(err, metal.Unavailable) }

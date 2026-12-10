@@ -49,12 +49,15 @@ func Night() *scene.Scene {
 // The village stands on a flat terrace around this point.
 const villageX, villageZ, villageRadius = 20, 15, 20
 
+// terraceHeight is the height of the village's terrace: the natural relief at its middle, worked
+// out once rather than at each of the terrain's ten thousand points.
+var terraceHeight = naturalHeightAt(villageX, villageZ)
+
 // heightAt is the island's relief: a cone with a few ridges, below the sea far from the centre,
 // flattened into a terrace where the village stands.
 func heightAt(x, z float64) float64 {
-	terrace := naturalHeightAt(villageX, villageZ)
 	blend := smoothStep(villageRadius, villageRadius+10, math.Hypot(x-villageX, z-villageZ))
-	return terrace + (naturalHeightAt(x, z)-terrace)*blend
+	return terraceHeight + (naturalHeightAt(x, z)-terraceHeight)*blend
 }
 
 func naturalHeightAt(x, z float64) float64 {
@@ -72,8 +75,11 @@ func smoothStep(low, high, value float64) float64 {
 // terrainMesh is a grid over the island, coloured by height: sand, grass, rock.
 func terrainMesh() *scene.Mesh {
 	const divisions, size = 96, 2.4 * islandRadius
+	const points = (divisions + 1) * (divisions + 1)
 	mesh := &scene.Mesh{Name: "terrain", Ground: true,
-		Material: &scene.Material{Name: "ground", BaseColor: graphics.Vector{1, 1, 1, 1}, Texture: builtIn("grass"), TextureScale: repeatsPerUnit(6)}}
+		Material:  &scene.Material{Name: "ground", BaseColor: graphics.Vector{1, 1, 1, 1}, Texture: builtIn("grass"), TextureScale: repeatsPerUnit(6)},
+		Positions: make([]float32, 0, 3*points), Colors: make([]float32, 0, 4*points),
+		Indices: make([]uint32, 0, 6*divisions*divisions)}
 	for row := 0; row <= divisions; row++ {
 		for column := 0; column <= divisions; column++ {
 			x := (float64(column)/divisions - 0.5) * size
@@ -84,8 +90,8 @@ func terrainMesh() *scene.Mesh {
 			mesh.Colors = append(mesh.Colors, colour[0], colour[1], colour[2], 1)
 		}
 	}
-	for row := 0; row < divisions; row++ {
-		for column := 0; column < divisions; column++ {
+	for row := range divisions {
+		for column := range divisions {
 			corner := uint32(row*(divisions+1) + column)
 			below := corner + divisions + 1
 			mesh.Indices = append(mesh.Indices, corner, below, corner+1, corner+1, below, below+1)
@@ -111,8 +117,8 @@ func tide() *scene.LevelVariation {
 	const cells = 4
 	variation := &scene.LevelVariation{MinimumX: -300, MinimumZ: -300, MaximumX: 300, MaximumZ: 300,
 		Columns: cells, Rows: cells, Angle: 0.6}
-	for row := 0; row < cells; row++ {
-		for column := 0; column < cells; column++ {
+	for row := range cells {
+		for column := range cells {
 			variation.InPhase = append(variation.InPhase, float32(column)*0.4-0.6)
 			variation.InQuadrature = append(variation.InQuadrature, float32(row)*0.3-0.45)
 		}
@@ -149,13 +155,14 @@ func treeMesh() *scene.Mesh {
 // coneMesh is a cone of the given number of sides, unindexed.
 func coneMesh(name string, sides int, material *scene.Material) *scene.Mesh {
 	mesh := &scene.Mesh{Name: name, Material: material}
-	for side := 0; side < sides; side++ {
+	for side := range sides {
 		first := 2 * math.Pi * float64(side) / float64(sides)
 		second := 2 * math.Pi * float64(side+1) / float64(sides)
+		// counter-clockwise seen from outside, so ComputeNormals points the sides out of the cone
 		mesh.Positions = append(mesh.Positions,
 			0, 1, 0,
-			float32(0.35*math.Cos(first)), 0, float32(0.35*math.Sin(first)),
-			float32(0.35*math.Cos(second)), 0, float32(0.35*math.Sin(second)))
+			float32(0.35*math.Cos(second)), 0, float32(0.35*math.Sin(second)),
+			float32(0.35*math.Cos(first)), 0, float32(0.35*math.Sin(first)))
 	}
 	mesh.ComputeNormals()
 	return mesh

@@ -46,7 +46,10 @@ app.Update = func(app *window.Application, seconds float64) error {
 | `Typed(key)` | it went down or the system repeated it: Backspace held in a text field |
 
 `input.Key` holds letters, digits, arrows, Space, Tab, Enter, Escape, Shift, Control, Alt, the
-Command or Windows key (`KeySuper`), and `KeyF1` to `KeyF12`. Characters typed (an "ñ", an "€")
+Command or Windows key (`KeySuper`), and `KeyF1` to `KeyF12`. Two keys that pull opposite ways (Left and
+Right for turning, Minus and Plus for zoom) make an axis like a stick's: `KeyAxis(negative,
+positive)` is -1 or 1 while one is held, and 0 with neither or both, so a camera written for a
+stick reads the keys with the same code (`ExampleState_KeyAxis`). Characters typed (an "ñ", an "€")
 come from `TypedText()`, after the keyboard layout. A field of many lines reads
 `TypedTextWithLineBreaks()` instead: the same characters with a `'\n'` for each Enter, where it came
 among them, so a fast typist's lines keep their order even when several arrive in one step. When an interface has the keyboard (a text
@@ -72,6 +75,8 @@ sideways := stickX * metresPerSecond * seconds
 fmt.Println(forward, sideways, state.PadPressed(input.PadA)) // 2 1 true
 ```
 
+This is `ExampleState_PadPressed`.
+
 `PadDown(button)` and `PadPressed(button)` work like `Down` and `Pressed`. The sticks are read with
 `Stick()` and `RightStick()`, each giving x and y from -1 to 1, **right and up positive**, and 0 at rest. A small dead zone round the middle reads
 as 0, since a stick let go never sits exactly there.
@@ -96,11 +101,12 @@ bottomButton := map[input.PadLayout]string{
 }
 state := input.NewState()
 // a browser's name for a pad; a window's backend reads the GUID instead (PadLayoutFromGUID)
-state.SetPadLayout(input.PadLayoutFromName("Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)"))
+state.Feed().SetPadLayout(input.PadLayoutFromName("Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)"))
 fmt.Println("Press", bottomButton[state.PadLayout()], "to jump") // Press ✕ to jump
 ```
 
-The backend sets the layout when a pad connects; a program only reads `state.PadLayout()`. It is
+This is `ExamplePadLayoutFromName`. The backend sets the layout when a pad connects; a program
+only reads `state.PadLayout()`. It is
 worked out from the pad's **USB vendor**, which every system gives, while pad names vary by
 driver: 054c is Sony, 057e Nintendo, anything else reads as Xbox. Only the names change: the
 Nintendo layout's "B" is still `PadA`, the bottom button.
@@ -110,7 +116,7 @@ Nintendo layout's "B" is still `PadA`, the bottom button.
 `SetFullscreen(true)` **asks** for the whole screen, and `Fullscreen()` tells what was asked. The
 backend applies it after the frame, in its own way:
 
-- **A desktop window** (`windowloop`) moves to the screen that holds most of it, at that screen's
+- **A desktop window** (`window/desktop`) moves to the screen that holds most of it, at that screen's
   size. Asked no more, it goes back to its place and size. Without a screen (a headless display),
   the request is dropped and `Fullscreen()` turns false. The system gives the new size when it
   likes, on Wayland not always with a size event, so for half a second after the change the
@@ -129,9 +135,14 @@ Leaving needs no such moment, anywhere.
 | Desktop window (GLFW) | yes | first pad | first pad | from the GUID | yes |
 | Web page | yes, no F keys yet | not yet | not yet | from the pad's name | on the next press |
 | Nintendo 3DS (`nintendo3ds`) | its buttons, as keys | — | circle pad, C-stick | — | always |
+| Android (`android`) | a keyboard's, F1–F12 too | not yet | not yet | — | — |
+| Headset (Go for Meta Quest's `openxr`) | — | A, B, X, Y and the sticks' clicks | both thumbsticks | — | — |
 
 On the desktop, GLFW gives every known pad Xbox's order, so one program reads them all the same
-way.
+way. GLFW raises no event for a pad, so a window that draws on demand looks at a connected pad
+about 60 times a second instead of sleeping until an event. It draws only when the pad moves
+something: a button goes down or up, or a stick is off its centre. While a pad is connected, an
+idle window does not give its unused memory back to the system.
 
 ## Not yet
 

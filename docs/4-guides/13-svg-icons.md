@@ -23,7 +23,8 @@ list.Image(picture, draw2d.Rectangle{X: 10, Y: 10, Width: 16, Height: 16}, 0, dr
 ```
 
 Here a 16-pixel icon is drawn into a 32-pixel picture, so it stays sharp on a screen of twice the
-density. `ExampleDrawing_Picture`, in `svg/example_test.go`, runs this and checks what it paints.
+density. `ExampleDrawing_Picture`, in `svg/example_test.go`, does the same with an icon written
+inline and checks the pixels it paints.
 
 Drawing is the slow part, about a millisecond for a stroked icon at 32 pixels: do it once per
 size, never every frame, as the overlay does with the letters of a font.
@@ -33,31 +34,71 @@ size, never every frame, as the overlay does with the letters of a font.
 Icon sets use a small part of SVG, and that part is what `svg` reads: paths with every command,
 rectangles, circles, ellipses, lines and polygons; groups that pass their colours and their
 transforms down; fills by either rule; strokes with their caps, joins and dashes; and `use` of a
-shape defined elsewhere.
+shape defined elsewhere, unless the use or a group around it is hidden (`display: none`,
+`visibility: hidden`). Lengths may be plain numbers, pixels or the absolute units `in`, `cm`,
+`mm`, `pt` and `pc`, at 96 pixels to the inch as CSS has it; `em` and `ex` are not read.
 
 What it does not draw it leaves out quietly: text, masks, clip paths, filters. A few things it
 draws more simply than a browser:
 
 - A gradient is drawn in the plain colour of its stops' average, which at 16 pixels is hard to
-  tell from the real thing.
-- Colours are read as `#rgb`, `#rrggbb`, `#rrggbbaa`, `black`, `white` and `none`; `rgb(…)` and
-  CSS's other names are drawn black. The icon sets we checked use none of them.
+  tell from the real thing. A colour after it (`url(#shade) #00ff00`) is painted when the
+  gradient is not found.
+- Colours are read as `#rgb`, `#rrggbb`, `#rrggbbaa`, `black`, `white`, `none`, `transparent`
+  and `currentColor` (black, as an icon has no text around it). `rgb(…)` and CSS's other names
+  are skipped: the shape keeps the colour it would have without them, its group's or SVG's
+  default. The icon sets we checked use none of them.
 - Opacity fades each shape on its own, not its group as one picture: overlapping shapes of a
   half-faded group darken where they meet, and a shape's fill shows through the inner half of its
   stroke.
 - A dash that runs over a closed outline's start is cut there, into two dashes with caps.
 
-Numbers no icon needs (a radius of `1e200`, a width of `Inf`, dashes of a millionth of a pixel)
-are drawn as near as they can be, never stopping or slowing the program: icon themes come from
-anyone.
-Two errors have codes: `svg.not-an-svg` for a document that is not SVG at all, and `svg.bad-path`
-for a path whose data breaks SVG's grammar. With the second, `Read` still gives the drawing, with
-everything it could read, as a browser would.
+Icon themes come from anyone, so nothing in a document may stop or slow the program. Numbers no
+icon needs (a radius of `1e200`, a width of `Inf`, dashes of a millionth of a pixel) are drawn as
+near as they can be. A point a transform makes no number, as `1e308` stretched both ways becomes
+infinity less infinity, is left out: its outline runs straight from the point before it to the
+next one it passes through, the end of the curve when the point was a curve's control point. A
+point a transform sends to infinity is placed at the largest number instead, so a side there
+fills to the picture's edge. Sizes no icon reaches are refused instead, or drawn more plainly
+within the limits below, as drawing them would take gigabytes and seconds.
+
+Drawing has two limits of its own, which no error reports. All of a picture's shapes share them,
+so a document cannot multiply them by repeating itself, and past them the picture is still drawn,
+more plainly:
+
+- **Memory.** Reading allocates little more than what the drawing keeps, 56 bytes a step: a path
+  is read once to count its steps and once to keep them, so a million take about 60 MiB to read.
+  Each element costs about 300 bytes more: its XML, and the attributes the reader knows, kept in
+  a small struct while it is read; shapes painted alike, one after another, share one look. A
+  million paths of one move, 16 MB, take about 340 MiB to read and keep 140.
+  The steps a document reads make their own edges, the straight pieces a picture is filled from:
+  one for each step of a fill, and for each of a stroke a polygon of seven at the most (224 bytes). Reading keeps about a million steps, so a shape holds 224 MiB of them at the
+  most, from a document of megabytes; an icon makes kilobytes. Beyond them a picture may make 8 MiB:
+  the pieces its curves are cut into past the first, its dashes, its round joins and its caps. As
+  that runs short, curves are cut into fewer pieces, down to straight lines, the rest of a dashed
+  line falls as it is, all dash or all gap, round joins are bevels and caps are butts; no stroke is
+  cut short. Beyond the picture's pixels, drawing allocates at most about four times the edges it
+  makes.
+- **Work.** Each shape is filled only over the pixels its edges reach, and the work of filling it,
+  the rows its edges cross and the pixels it spans, comes from an allowance that grows with the
+  picture's pixels: a second or two at 1,024 pixels a side, where an icon uses a fraction of it.
+  A shape that would take more than is left is filled with one row of samples to each row of
+  pixels instead of sixteen, so its edges are not smoothed from top to bottom; one that would take
+  more than that is left out.
+
+Each error has a code, so a program can tell them apart without reading their text:
+
+| Code | When | The drawing |
+|---|---|---|
+| `svg.not-an-svg` | the document is not XML, or not an `<svg>` | none |
+| `svg.bad-path` | a path's data breaks SVG's grammar | given, with everything that could be read, as a browser would |
+| `svg.too-deep` | more than 1,024 elements inside one another | none |
+| `svg.too-many-steps` | the shapes hold more than about a million lines, curves and moves together | none |
 
 We checked it against librsvg, the library GNOME draws SVG with, on Catppuccin's and Material's
 icon sets for Zed, 6,500 icons: every one reads, and at 32 pixels they differ from librsvg's by
-0.2 % on average. `svg/probe_test.go` runs that comparison again (it needs both sets and
-ImageMagick, so CI does not run it).
+0.2 % on average. `TestProbeIconsLookAsLibrsvgDrawsThem`, in `svg/picture_test.go`, runs that
+comparison again; it needs both sets and ImageMagick, so in CI it skips.
 
 ## How a path becomes pixels
 

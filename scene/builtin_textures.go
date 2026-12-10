@@ -10,11 +10,11 @@ import (
 )
 
 // builtInTexture is how one built-in texture is made: its side in pixels and its brightness at
-// each point (u and v from 0 to 1), which repeats past 1 without a seam.
+// each point (textureU and textureV, each from 0 to 1), which repeats past 1 without a seam.
 type builtInTexture struct {
 	name       string
 	side       int
-	brightness func(u, v float64) float64
+	brightness func(textureU, textureV float64) float64
 }
 
 // The sides of the built-in textures, in pixels: larger for those with more detail in a repeat.
@@ -84,8 +84,8 @@ func (recipe builtInTexture) paint() *image.NRGBA {
 	pixels := image.NewNRGBA(image.Rect(0, 0, recipe.side, recipe.side))
 	for y := range recipe.side {
 		for x := range recipe.side {
-			u, v := (float64(x)+0.5)/float64(recipe.side), (float64(y)+0.5)/float64(recipe.side)
-			grey := uint8(255*clampToUnit(recipe.brightness(u, v)) + 0.5)
+			textureU, textureV := (float64(x)+0.5)/float64(recipe.side), (float64(y)+0.5)/float64(recipe.side)
+			grey := uint8(255*clampToUnit(recipe.brightness(textureU, textureV)) + 0.5)
 			pixels.SetNRGBA(x, y, color.NRGBA{grey, grey, grey, 255})
 		}
 	}
@@ -93,11 +93,18 @@ func (recipe builtInTexture) paint() *image.NRGBA {
 }
 
 // gainToAverageOne is the gain that makes a grey picture average 1 in linear light, as the GPU
-// reads it (its pixels are sRGB).
+// reads it (its pixels are sRGB). It counts the pixels of each grey first, so it works out 256
+// powers, not one for each pixel: those were half the time of making a texture.
 func gainToAverageOne(pixels *image.NRGBA) float32 {
-	total := 0.0
+	var counts [256]int
 	for index := 0; index < len(pixels.Pix); index += 4 {
-		total += linearOf(pixels.Pix[index])
+		counts[pixels.Pix[index]]++
+	}
+	total := 0.0
+	for grey, count := range counts {
+		if count > 0 {
+			total += float64(count) * linearOf(uint8(grey))
+		}
 	}
 	return float32(float64(len(pixels.Pix)/4) / total)
 }

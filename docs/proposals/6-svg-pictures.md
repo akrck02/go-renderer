@@ -57,7 +57,7 @@ each pixel's distance to the line, draws one colour only and would be slow for f
 - [x] T2 — read a document: elements, transforms, colours, style, inheritance · `svg/read.go` · R1, R4, R5 · tests: `each shape reads into a path`, `a group passes its colours down`, `a document with what is not drawn still gives its shapes`
 - [x] T3 — fill into a picture by either rule, smoothed, colours laid in order · `svg/rasterise.go`, `svg/picture.go` · R2 · tests: `a square half over a pixel covers half of it`, `a ring is filled as each rule says`
 - [x] T4 — strokes: width, caps, joins · `svg/stroke.go` · R3 · tests: `a line's caps reach as far as their kind says`, `a corner is joined as its kind says`
-- [x] T5 — gradients as the average of their stops; the probe on both sets against ImageMagick · `svg/read.go`, `svg/probe_test.go` (build tag `probe`) · R4, R6
+- [x] T5 — gradients as the average of their stops; the probe on both sets against ImageMagick · `svg/read.go`, the probe in `svg/read_test.go` and `svg/picture_test.go` (once `svg/probe_test.go`, build tag `probe`) · R4, R6
 - [x] T6 — docs: a reference page for `svg`, and a guide "Drawing an SVG icon"; the README's AI disclosure · `docs/5-reference/`, `docs/4-guides/`
 
 ## Result

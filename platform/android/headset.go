@@ -1,0 +1,89 @@
+//go:build android
+
+package android
+
+/*
+#cgo LDFLAGS: -lGLESv3
+#include "activity.h"
+*/
+import "C"
+
+import (
+	"runtime"
+
+	"github.com/akrck02/go-renderer/failure"
+)
+
+// Headset is what an OpenXR runtime needs from the program: the Java VM, the activity, and the EGL
+// context its drawing thread holds (JavaVM*, jobject, EGLDisplay, EGLConfig, EGLContext), handed
+// over as they are for the package that speaks to the runtime. They are numbers, not Go pointers:
+// a jobject global reference is an encoded index and an EGLDisplay is often 1, which the garbage
+// collector must never take for an address.
+type Headset struct {
+	JavaVM, Activity, Display, Config, Context uintptr
+}
+
+// HeadsetOptions tune RunHeadset.
+type HeadsetOptions struct {
+	// Hidden is called on the drawing thread when the activity is paused (the headset taken off, the
+	// system's menu over the program), Shown when it is resumed, the first time included.
+	Hidden, Shown func()
+}
+
+// headsetThread is RunHeadset's drawing thread's state.
+type headsetThread struct {
+	activityThread
+	frame   func(headset Headset, functions GL) bool
+	context C.headset_context
+	handles C.headset_handles
+	headset Headset
+}
+
+// RunHeadset runs a program that draws for a headset rather than into a window: an OpenXR runtime
+// takes its pictures from images of its own. A thread of its own holds an OpenGL ES 3 context, current
+// on a small pbuffer, and calls frame again and again until it returns false; frame paces itself
+// (OpenXR's xrWaitFrame, or a short sleep while the session does not run). The activity's news is
+// still read, and its windows and input queue let go of as Android requires. When frame returns
+// false the context is let go and the activity finished. It must be called from main.
+func RunHeadset(options HeadsetOptions, frame func(headset Headset, functions GL) bool) error {
+	crashes.Keep()
+	current := &headsetThread{activityThread: activityThread{hidden: options.Hidden, shown: options.Shown}, frame: frame}
+	done := make(chan error, 1)
+	go func() { done <- current.run() }()
+	return <-done
+}
+
+func (current *headsetThread) run() error {
+	runtime.LockOSThread() // the graphics context, the looper and the runtime's session belong to it
+	prepareLooper()
+	defer current.end()
+	current.javaEnvironment = C.attach_thread()
+	if C.headset_context_open(&current.context) == 0 {
+		return failure.Wrap(HeadsetContextNotMade, "EGL refused a context", nil)
+	}
+	C.headset_handles_fill(current.javaEnvironment, &current.context, &current.handles)
+	handles := current.handles
+	current.headset = Headset{
+		JavaVM: uintptr(handles.java_vm), Activity: uintptr(handles.activity),
+		Display: uintptr(handles.display), Config: uintptr(handles.config), Context: uintptr(handles.context),
+	}
+	logInformation("the headset's drawing thread holds an OpenGL ES 3 context")
+	for {
+		// never sleeps here: frame waits on the runtime, and the news must not hold it up
+		C.ALooper_pollOnce(0, nil, nil, nil)
+		takeNews(current.follow) // there is no window to draw on: a window is only let go when Android takes it away
+		if current.queue != nil {
+			C.headset_drain_queue(current.queue)
+		}
+		if !current.frame(current.headset, GL{}) {
+			return nil
+		}
+	}
+}
+
+// end lets go of the graphics context and the runtime's handles, then ends as any drawing thread.
+func (current *headsetThread) end() {
+	C.headset_context_close(&current.context)
+	C.headset_handles_release(current.javaEnvironment, &current.handles)
+	current.activityThread.end()
+}

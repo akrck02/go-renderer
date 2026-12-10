@@ -10,20 +10,59 @@ Each folder is one idea, and dependencies point one way: the scene knows nothing
 | Folder | What lives there | Needs |
 |---|---|---|
 | `graphics`, `immediate`, `window` | Vectors and matrices, the immediate-mode `Renderer` contract, a program's window and loop | plain Go |
-| `scene`, `scene/sample`, `loaders` | The retained scene, glTF files, the sample island | plain Go |
+| `scene`, `scene/sample`, `gltf` | The retained scene, glTF files, the sample island | plain Go |
 | `internal/shading` | What every backend's shaders agree on; the sources live in each backend | plain Go |
 | `internal/sceneplan` | What a frame draws, decided once for every backend; internal, as only the module's backends use it | plain Go |
-| `input`, `camera`, `draw2d`, `frameloop` | Input (what programs read, and the `Feed` backends write), the camera and its controllers, 2D draw lists, the clock | plain Go |
-| `opengl`, `opengl/overlay`, `windowloop` | The desktop backend: GLFW, OpenGL 4.1, the overlay | cgo |
-| `metal` | The Metal backend on macOS (Objective-C) | cgo, macOS |
-| `gles`, `browser`, `android` | OpenGL ES renderers, the web page, the Android activity | WebAssembly or the NDK |
-| `nintendo3ds` | The Nintendo 3DS, through citro3d | TinyGo |
-| `software`, `vulkan`, `webgpu` | Backends of the immediate-mode contract, to be built later: every function returns `<backend>.not-implemented` | — |
+| `internal/grapheme` | What Unicode says of where a text may be cut (accents, conjuncts, Hangul, flags), and its compositions of a letter and an accent, for the overlay and dead keys | plain Go |
+| `overlay/internal/circlemask` | The overlay's circles drawn as masks: a disc, a ring, a soft shadow | plain Go |
+| `internal/collectortest` | Waiting in tests for the collector to free what they let go of, up to a generous deadline | plain Go |
+| `platform/android/internal/deadkeys` | What a keyboard's dead keys type: the accent kept for the next letter, and Unicode's compositions (´ then e is é), for Android's keys | plain Go |
+| `platform/nintendo3ds/internal/etc1` | Pixels encoded in ETC1, Khronos' compressed texture format, a 4 × 4 block at a time, for the 3DS's textures | plain Go |
+| `platform/android/internal/keyreading`, `platform/android/internal/pointerreading`, `platform/android/internal/framepacing` | Android's key and pointer events read as input (a key by what the layout writes on it, Back, shortcuts, dead keys' accents, touches, pinches and the mouse), and when its loop paints and how long it waits; the `android` package reads the events in cgo and hands each over | plain Go |
+| `platform/android/internal/crashreport`, `platform/android/internal/emojipicture`, `platform/android/internal/orientation`, `platform/android/internal/videoframe` | What the `android` package gets from the system, read in plain Go: the last crash's report, an emoji picture from Java, the rotation sensor's reading as the screen's orientation, a film's decoded frame as RGBA | plain Go |
+| `internal/handles`, `internal/fitting` | What each renderer made on the GPU for a scene's thing (a mesh's buffers, a sky image's texture), kept once for each renderer that draws it; and fitting an upload to a device, a picture shrunk to its largest texture and a mesh split where its indices run out | plain Go |
+| `overlay/internal/fontfiles`, `overlay/internal/colourfont`, `overlay/internal/colourfont/colourfonttest` | Reading font files, colour (emoji) fonts, and the small colour font their tests draw with | plain Go |
+| `input`, `viewpoint`, `viewpoint/camera`, `draw2d`, `svg` | Input (what programs read, and the `Feed` backends write), where a scene is seen from (the `Lens`), the camera controllers that move it, 2D draw lists, SVG pictures | plain Go |
+| `backend/opengl`, `window/desktop` | The desktop backend: GLFW and OpenGL 4.1 | cgo |
+| `overlay` (with its icon font in `overlay/lucide`) | The overlay every backend draws its 2D lists with: text, icons, pictures | plain Go |
+| `backend/metal` | The Metal backend on macOS (Objective-C) | cgo, macOS |
+| `backend/gles` | The OpenGL ES renderers, shared by the web page, Android and headsets | plain Go |
+| `platform/android/java` | The Java an Android program carries as source, for what Android only offers to Java | the Android SDK |
+| `platform/browser`, `platform/android` (with `platform/android/callmain`) | The web page, the Android activity (a headset's too) | WebAssembly or the NDK |
+| `platform/nintendo3ds` | The Nintendo 3DS, through citro3d | TinyGo |
+| `backend/software`, `backend/vulkan`, `backend/webgpu` | Backends of the immediate-mode contract, to be built later: every function returns `<backend>.not-implemented` | — |
 | `failure` | Error codes shared by every package | — |
 | `viewer`, `cmd/…` | The viewer and the programs | cgo |
 | `docs/` | These pages; `docs/5-reference` is generated | — |
+| `rules/` | The guards that check the whole module (its floors, layout, error codes, comments, docs and CI): tests only, run from the module's root | plain Go |
 
 The bigger picture is in [the architecture](4-guides/1-architecture.md).
+
+### Where new code goes
+
+New code goes in the package of the idea it belongs to, beside the code it works with. A new idea
+gets a package named for it (`viewpoint`, `fitting`), never a `util` or a `common`; one only the
+module's own packages use goes under `internal/`. The guards in `rules/` check these rules, so a
+change that breaks one fails before anyone reads it. `rules/` holds tests only, in package `rules`,
+and reads the whole module from its root:
+
+| Rule | Checked by |
+|---|---|
+| Imports point down the floors; every backend sits in `backend/`; no backend or platform imports another; the scene and what fills it import nothing that draws; `internal/` packages import nothing above them | `rules/architecture_test.go` |
+| Only the OpenGL backend and the programs that pick a backend (the viewer, the commands) import a package under `backend/opengl/` | `rules/opengl_imports_test.go` |
+| A test lives in the package whose behaviour it tests, beside its code | `rules/tests_beside_code_test.go` |
+| A test file is named after the source file it tests | `rules/test_files_test.go` |
+| A function, a test's included, fits in about 40 lines | `rules/function_length_test.go`, `rules/test_function_length_test.go` |
+| A package comment's map of its files names each file, by its whole name, and no other | `rules/file_maps_test.go` |
+| Every public name has a comment, and it starts with the name | `rules/doc_comments_name_test.go` |
+| A `package.Name` a guide writes, in backticks or in a block of Go, is declared by that package | `rules/docs_package_names_test.go` |
+| A name a comment gives is declared | `rules/comment_names_declared_test.go` |
+| A view aimed along a direction uses `viewpoint.Lens.Facing`, never a target set to a point plus a direction, which float32 turns far from the origin; a view of a point sets Target to the point | `rules/aimed_views_test.go` |
+| An error carries a code, defined once in its package's `errors.go`, named by a test of that package and found on the troubleshooting page | `rules/error_codes_test.go`, `rules/error_codes_defined_test.go` |
+| A test checks an error's code with `errors.Is`, as a program would, not with `==` | `rules/error_codes_compared_test.go` |
+| No source file passes 400 lines (a test file may), no package 25 files; an exported name of an `internal/` package is used by another package | `rules/structure_rules_test.go` |
+| Names are whole words | `rules/structure_rules_test.go` (skipped until the whole module passes: `android`'s `GL`, `Config` and `ID` wait on the author) |
+| What runs every frame or every key allocates nothing (frame loops, input, the 3DS, Android, browser and headset frames) | `AllocsPerRun` tests beside each path |
 
 ## Building and testing
 
@@ -35,16 +74,57 @@ go vet ./...
 go test ./...
 ```
 
-Tests that need OpenGL open a hidden window, and skip themselves without a display. To run them
-on a computer with no screen, use Xvfb (`xvfb-run go test ./opengl`); the CI has no display, so
-it skips them. Tests that take the screen (a window put on the whole screen and back) run only
-when asked, on a desktop: `GO_RENDERER_SCREEN_TESTS=1 go test ./windowloop`. The examples in `*_test.go` (`ExampleFlatRenderer`,
-`ExampleState_Pressed`…) are the guides' code: if a guide's code changes, change its example.
+Tests that need OpenGL open a hidden window, and skip themselves without a display. To run them on a
+computer with no screen, use Xvfb (`xvfb-run go test ./backend/opengl`), as the CI does. Tests that
+take the screen (a window put on the whole screen and back, the visor run as a person runs it) run
+only when asked, on a desktop or under Xvfb:
+
+```sh
+GO_RENDERER_SCREEN_TESTS=1 xvfb-run -a go test ./window/desktop ./cmd/visor
+```
+
+Each test file holds the tests of the source file it is named after: the ground index's tests are in
+`scene/ground_test.go`, beside `scene/ground.go`, and a variant for one platform keeps its suffix
+(the tests of a file ending in _linux.go, or of a plain one on Linux only, end in _linux_test.go). Only a
+package's runnable examples, in `scene/example_test.go` and its like, and the guards in `rules/`
+test no one file.
+
+The examples in `*_test.go` (`ExampleFlatRenderer`, `ExampleState_Pressed`…) are the guides' code:
+if a guide's code changes, change its example.
+
+The tutorial's code is checked the same way. A test puts each lesson's program together from its
+page, bonus and final challenge included, and builds it in a module of its own. The guides'
+whole programs, every Go block that starts with `package main`, are built beside them. It builds
+the viewer's cgo, so it runs only when asked:
+
+```sh
+GO_RENDERER_TUTORIAL_TESTS=1 go test ./rules -run Tutorial
+```
+
+With a screen as well (`GO_RENDERER_SCREEN_TESTS=1`, under `xvfb-run -a` without a display), it
+also draws each lesson's picture from its program and checks it against the one the page shows,
+as CI's tutorial job does.
+
+Some tests keep a file they made, and write it again when asked, after a change on purpose. Look
+at what they wrote before committing it:
+
+| Flag | Writes |
+|---|---|
+| `go test ./backend/opengl -run Texture -update` | the reference pictures in `backend/opengl/testdata` |
+| `go test ./gltf -run TutorialsIsland -update-island` | lesson 6's `docs/3-the-quest/island.glb` |
+| `GO_RENDERER_TUTORIAL_TESTS=1 xvfb-run -a go test ./rules -run Tutorial -update-tutorial-pictures` | every lesson's picture, drawn from its code |
 
 After changing a public name or its comment, regenerate the reference:
 
 ```sh
 python3 docs/5-reference/generate.py
+```
+
+After adding a package, or an import between two of them, write the floors of the architecture
+guide again. `rules/architecture_test.go` fails until they hold:
+
+```sh
+python3 docs/4-guides/floors.py
 ```
 
 ### What the CI checks
@@ -53,26 +133,93 @@ python3 docs/5-reference/generate.py
 
 | Job | Checks |
 |---|---|
-| `test` | `gofmt`, `go vet ./...` and `go test ./...` on Ubuntu, with the OpenGL, X11 and Wayland headers |
-| `browser` | `go vet` with `GOOS=js GOARCH=wasm` of every package a web page uses |
+| `test` | `gofmt`, `go vet ./...` and `go test ./...` on Ubuntu, with the OpenGL, X11 and Wayland headers, under Xvfb with Mesa's software driver and `GO_RENDERER_SCREEN_TESTS=1`, so the tests that draw and those that take the screen run |
+| `tutorial` | the tutorial's build test (`GO_RENDERER_TUTORIAL_TESTS=1`): every lesson, bonus, Get started's first scene and the guides' whole programs, built from the pages; under Xvfb with `GO_RENDERER_SCREEN_TESTS=1`, each lesson's picture drawn from its program and compared with the page's |
+| `browser` | `go vet` with `GOOS=js GOARCH=wasm` of every package a web page uses, then their tests under Node, twice (`-count=2`), so a test that leaves the page changed fails; `gltf` is left out, as one of its tests starts a child process |
+| `android` | `go vet` of `platform/android` and its packages for arm64, with the runner's NDK (`$ANDROID_NDK_LATEST_HOME`) |
+| `nintendo3ds` | the shader binaries (`.shbin`) made again from their `.v.pica` sources with `go generate` and checked with `git diff --exit-code` and `git status --porcelain` (a binary changed, or made and not kept); then the 3DS programs (each `cmd/*/main.go` with a `//go:build nintendo3ds` line) built with the author's TinyGo (`0.42.0-3ds.2`, downloaded and checked against its checksum) in devkitPro's image, by the same step that checks the garbage of the planner, of the overlay and its font packages, and of `nintendo3ds` under TinyGo (`go test -timeout 20m -run UnderTinyGo ./platform/nintendo3ds`, which builds those programs and `platform/nintendo3ds/testdata/everypath`, a program that calls every export of `nintendo3ds`, with `-print-allocs`; holds each allocation, by its function and what it allocates, to code that runs when something is made or grows; and skips where TinyGo is missing, but fails here, where `GO_RENDERER_TINYGO_REQUIRED=1` says TinyGo must be there) |
+| `thirty-two-bit` | `go test` with `GOARCH=386` of the plain-Go packages, where `int` has 32 bits as on the 3DS and older phones |
 
-It does not build Metal (macOS), Android or the 3DS yet, and it does not draw frames. A change to
-those parts is tried by hand: say what you tried.
+It does not build Metal (macOS), and nothing runs on a phone, a headset or a 3DS: a vet or a
+build proves the code compiles there, not that it draws. A change to those parts is tried by
+hand: say what you tried.
+
+### Checking the other platforms
+
+These commands catch most mistakes before a device is at hand. Each needs its own tools, described
+in the platform's guide.
+
+```sh
+# a web page: vet what a page can import, then run its tests under Node (the CI does both)
+GOOS=js GOARCH=wasm go vet ./platform/browser ./cmd/web-island ./backend/gles ./input ./draw2d ./graphics \
+  ./viewpoint/... ./gltf ./immediate ./window ./scene/... ./internal/... ./overlay/...
+GOOS=js GOARCH=wasm go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" -count=2 ./platform/browser ./backend/gles \
+  ./input ./draw2d ./window ./graphics ./viewpoint/... ./scene/... ./internal/... ./overlay/... ./svg ./failure
+# 32-bit: the 3DS and old phones have a 32-bit int (the CI runs this too)
+GOARCH=386 go test ./backend/gles ./internal/... ./overlay/... ./gltf ./input ./scene/... ./failure
+# Android: vet with the NDK's compiler for 64-bit ARM (API level 29 here; the CI does too)
+CC=<ndk>/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang \
+  GOOS=android GOARCH=arm64 CGO_ENABLED=1 go vet ./platform/android/...
+# the Nintendo 3DS: build a program with TinyGo's nintendo3ds target (the CI builds all five)
+tinygo build -target=nintendo3ds -o triangle.3dsx ./cmd/triangle3ds
+```
+
+Building and installing an app is in [on Android](4-guides/6-android.md#building) and
+[on the Nintendo 3DS](4-guides/8-3ds.md#building). A vet or a build proves the code compiles for
+the platform, not that it draws: say so when you send the change.
 
 `.github/workflows/publish-docs.yaml` publishes `docs/` as a website on every push to `main`.
 
 ## Hand-written and AI-written code
 
 Part of this project is written by hand by its author, and part by an AI assistant under his
-direction. The README's *AI disclosure* lists which.
+direction. In the author's words:
 
-- **Hand-written by the author:** the immediate-mode `Renderer` contract (now `immediate`, with
-  `window`), the `graphics` maths, the first OpenGL work, and the `software`, `vulkan`, `metal`
-  (its stubs) and `webgpu` backends. On 2026-10-22 the author asked the AI to refactor them to the
-  guidelines (whole-word names, coded errors, no panics or prints); that refactoring is pending his
-  review. Do not change them further without asking him.
+> I write most of my code by hand, so I want to be clear about where AI was used here.
+
+- **Hand-written (May 2026):** the immediate-mode `Renderer` contract, the `software`, `vulkan`,
+  `metal` and `webgpu` backends, the `graphics` maths and the first OpenGL work. Do not change
+  them further without asking the author.
+- **Written by an AI assistant (Claude, by Anthropic) under the author's direction, since
+  September 2026:**
+  - the retained scene (`scene`), the glTF loader, the OpenGL scene renderer (sky, shadows, water,
+    instancing, levels of detail, the overlay of labels and notices with its font and icon atlas
+    in `overlay`, and the 2D draw lists of `draw2d` it paints), `camera`, `input`,
+    `viewer`, `cmd/visor` and the documentation in `docs/`; it also extended `graphics`,
+    `loaders` (now `gltf`) and the first `models` package;
+  - since October 2026: the shared window loop (now `window/desktop`), the frame planning both scene
+    renderers share (`internal/sceneplan`), the sample island (`scene/sample`) and the Metal
+    renderers in `backend/metal/` (flat and 3D: `FlatWindow`, `FlatRenderer`, `SceneWindow`,
+    `SceneRenderer`, the Objective-C files and the translated shaders), next to the hand-written
+    `metal` stubs, which it left as they were;
+  - the first step towards browsers and phones: the OpenGL ES renderers (`gles`), the browser
+    canvas and loop (`platform/browser`), the Android activity and loop (`platform/android`, with
+    its C), the shared
+    clock (now in `window`) and `cmd/web-island`; later emoji in a page (`cmd/web-emoji`), the screen
+    reader's side on Android (`platform/android/screenreader*`, with the Java class in `platform/android/java`),
+    the phone's own emoji on Android (`platform/android/emoji*`, with `EmojiPicture.java`), the file
+    chooser on Android (`platform/android/files*`, with `FileChooser.java`), and the first drawing on the
+    Nintendo 3DS (`platform/nintendo3ds`, with its C, and `cmd/triangle3ds`);
+  - on 2026-10-22, with the audit, the error codes (`failure`) and what the shaders agree on
+    (`internal/shading`); from October 2026, the other 3DS programs (`cmd/*3ds`);
+  - in November 2026, the SVG reader and drawer (`svg`) and headsets through OpenXR (`openxr`,
+    in Go for Meta Quest since v0.5.0);
+  - in December 2026, fitting uploads to small devices (`internal/fitting`), each renderer's
+    own GPU handles (`internal/handles`), Unicode's grapheme cluster rules (`internal/grapheme`)
+    and the dead keys' composer, moved out of `android` (now `platform/android/internal/deadkeys`); the viewpoint's
+    maths moved out of `camera` (`viewpoint`).
+- **Hand-written parts, refactored by the AI at the author's request (2026-10-22):** the
+  `Renderer` contract and `models` (split into `immediate`, `window` and the camera's `Lens`,
+  `viewpoint.Lens` since December 2026), the
+  `graphics` maths (`Vec4`/`Mat4` became `Vector`/`Matrix`), the first OpenGL work
+  (`opengl.Window`, `opengl.Renderer`), `gltf.LoadModel`, the small program now in `cmd/triangle` and the stubs:
+  whole-word names, comments, coded errors instead of panics and prints. This refactoring is
+  pending his review.
 - **AI-written work** goes on a `feature/…` branch, never on `main`. Its commits end with a
-  `Co-Authored-By:` line, and the author merges it after review. Until then it is pending review.
+  `Co-Authored-By: Claude` line, and the author merges it after review.
+
+**Status: pending thorough review.** The code compiles and its tests pass, but the author has not
+yet reviewed it line by line. Treat it as a working draft, not as code he vouches for.
 
 ## Proposing a change
 

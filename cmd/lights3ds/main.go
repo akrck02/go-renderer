@@ -13,8 +13,8 @@ import (
 	"image/color"
 
 	"github.com/akrck02/go-renderer/draw2d"
-	"github.com/akrck02/go-renderer/nintendo3ds"
-	"github.com/akrck02/go-renderer/opengl/overlay"
+	"github.com/akrck02/go-renderer/overlay"
+	"github.com/akrck02/go-renderer/platform/nintendo3ds"
 )
 
 // checkSide is the checked picture's side, in pixels, and checkCell a check's.

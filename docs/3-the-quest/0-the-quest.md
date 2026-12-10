@@ -27,9 +27,12 @@ Every lesson closes with **practice**: a small change to try on your own, with a
 under it. The [complete program](5-editing-with-the-pointer.md#the-whole-program) is at the end
 of lesson 5.
 
-> 💡 **Captures.** Every program built on `viewer` takes the viewer's flags. `-capture shot.png`
+> 💡 **Captures.** From lesson 1 on, your program registers the viewer's flags (`options.RegisterFlags`). `-capture shot.png`
 > draws one frame into a picture and exits, which is how the pictures in these lessons were made;
-> `-time 3` draws it as if three seconds had passed, so two captures can be compared.
+> `-time 3` draws it as if three seconds had passed, so two captures can be compared. Every
+> picture of a lesson's program is `go run . -width 800 -height 450 -time 2 -capture shot.png`
+> (with `-night` or `-map` where the page says so), drawn from the code on its page; a test in
+> `rules/lesson_pictures_test.go` checks they still match, so what you see is what you will get.
 
 ---
 

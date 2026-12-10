@@ -1,14 +1,20 @@
 // Package window describes a program that draws in a window: what the window is (Options), what
 // the program does every frame (Callbacks) and what the two share while it runs (Application).
-// A backend (opengl.Window, metal.Window, the Android and browser loops) opens the window and
-// drives the application.
+// A backend (opengl.Window, metal.FlatWindow and metal.SceneWindow, the Android and browser loops)
+// opens the window and drives the application.
+//
+// It also holds the parts of every window's main loop that do not depend on a window system: the
+// fixed-step update clock (Clock), the update step itself, Settle, which lets a capture wait for
+// the picture to stop moving, and PaintWanted, which tells whether a frame is painted. The
+// desktop's loop (window/desktop, over GLFW), the browser's (over a canvas) and Android's share
+// them, so an application advances the same way everywhere.
 package window
 
 import (
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/immediate"
 	"github.com/akrck02/go-renderer/input"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // Kind says whether a window is shown.
@@ -45,7 +51,12 @@ type Options struct {
 	// DrawOnDemand draws only when something happens (input, a resize, a frame asked for with
 	// Input.RequestFrame, or opengl.Wake from another goroutine) instead of every frame: the
 	// program sleeps in between, which an interface that is mostly still needs for the battery.
-	// Each frame runs exactly one update step. Needs Application.Input.
+	// A frame the program asked for soon (from Update or Draw: the next of an animation) runs
+	// the steps its time holds, so the animation keeps its pace; a frame that answers input, or
+	// one asked for a wait ahead (a caret's blink, 100 ms or more), runs one step, however often
+	// it repeats: a caret blinks every half second too. An animation slower than ten frames a
+	// second asks for its frames sooner and draws the same picture until it moves, or moves by
+	// the time (Input.Time), not by the steps. Needs Application.Input.
 	DrawOnDemand bool
 	// FlatOnly asks for a window with no depth or stencil buffer: a program that only draws flat
 	// shapes (an interface, see opengl.FlatRenderer) saves a buffer the size of the window, about
@@ -84,7 +95,7 @@ type Application struct {
 	// Renderer draws immediate-mode shapes; the backend fills it.
 	Renderer immediate.Renderer
 	// Camera is where the immediate-mode shapes are seen from.
-	Camera camera.Lens
+	Camera viewpoint.Lens
 	// Stop, when set by Update or Draw, ends the application after the current frame.
 	Stop bool
 	// ModelMatrix, ViewMatrix and ProjectionMatrix are the immediate-mode matrices: the backend

@@ -4,6 +4,11 @@ import "github.com/akrck02/go-renderer/graphics"
 
 // DetailLevel is a simpler version of a mesh. It replaces the finer versions when the model looks
 // smaller on screen than ScreenSize, a fraction of the screen height (0.05 = a twentieth of it).
+// It is drawn in its Mesh's own material, or in the finer version's when it has none. An
+// instanced node's cells each choose their version, and each version blends over what is behind
+// it as its own material says (a far card see-through, the near tree solid); opengl and gles shade
+// each version in its own material, metal each in the first material of its kind, and the 3DS all
+// in the finer version's.
 type DetailLevel struct {
 	Mesh       *Mesh
 	ScreenSize float32
@@ -17,10 +22,7 @@ func (mesh *Mesh) Level(index int) *Mesh {
 	if index <= 0 || len(mesh.Details) == 0 {
 		return mesh
 	}
-	if index > len(mesh.Details) {
-		index = len(mesh.Details)
-	}
-	return mesh.Details[index-1].Mesh
+	return mesh.Details[min(index, len(mesh.Details))-1].Mesh
 }
 
 // LevelForScreenSize returns the index of the version to draw for a model of this apparent size:

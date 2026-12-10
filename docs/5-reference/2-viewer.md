@@ -11,12 +11,13 @@ fixed step, to change the scene while it is shown (a simulation, for example);
 the viewer itself knows nothing about what changes it.
 
 Controls: left drag rotates, right drag pans, scroll zooms (orbit camera).
-Tab switches to walking on the ground: WASD or arrows move, mouse looks, shift
-runs, [ and ] change the walking speed. J/L turn the sun, I/K raise or lower it
-(below the horizon it is night), N jumps between day and night, Z/X change the
-vertical exaggeration, F toggles fog, O toggles shadows. M switches to a map:
-the ground from straight above without perspective, then an isometric view,
-then back; on the map any drag moves it, scroll zooms and Q/E turn it a quarter.
+Tab switches to walking on the ground: WASD or the up and down arrows move, the
+left and right arrows turn, the mouse looks while a button is held, shift runs,
+[ and ] change the walking speed. J/L turn the sun, I/K raise or lower it (below
+the horizon it is night), N jumps between day and night, Z/X change the vertical
+exaggeration, F toggles fog, O toggles shadows. M switches to a map: the ground
+from straight above without perspective, then an isometric view, then back; on
+the map a left or right drag moves it, scroll zooms and Q/E turn it a quarter.
 
 ### Functions
 
@@ -31,6 +32,14 @@ then back; on the map any drag moves it, scroll zooms and Q/E turn it a quarter.
 var (
 	// InvalidPoint is a point flag (-look-at) not written as two numbers, "x,z".
 	InvalidPoint = failure.Define("viewer.invalid-point", "a point is written as two numbers, x,z")
+	// NotPositive is a -width, -height or -benchmark that is not a whole number above 0.
+	NotPositive = failure.Define("viewer.not-positive", "a window side or a count of frames is a whole number above 0")
+	// TooLarge is a -width or -height wider than the visor asks a window system for (16384
+	// pixels), or a -benchmark too large to count.
+	TooLarge = failure.Define("viewer.too-large", "a window side is at most 16384 pixels, and a count of frames fits an int")
+	// NotFinite is a number flag (-sun-elevation, -pitch, -zoom, -time…) that is not a number, or
+	// is infinite.
+	NotFinite = failure.Define("viewer.not-finite", "a number flag is a finite number")
 	// UnknownBackend is a -backend that is not automatic, metal or opengl.
 	UnknownBackend = failure.Define("viewer.unknown-backend", "the backend is automatic, metal or opengl")
 )
@@ -141,7 +150,8 @@ type Start struct {
 	// LookAt is the point (x, z) the view starts centred on, and where walking starts; nil is the
 	// scene's centre.
 	LookAt *[2]float32
-	// Zoom is the starting orbit distance (or map span) as a fraction of the default; 0 is 1.
+	// Zoom is the starting orbit distance (or map span) as a fraction of the default; 0, less or
+	// NaN is 1.
 	Zoom float64
 	// SunElevationDegrees and SunAzimuthDegrees (clockwise from north) place the sun; NaN keeps
 	// the scene's.
@@ -172,7 +182,7 @@ View is what an editing program knows about the view at a step: the camera that 
 
 ```go
 type View struct {
-	Camera        camera.Lens
+	Camera        viewpoint.Lens
 	Width, Height int // window pixels
 
 	// Has unexported fields.
@@ -184,7 +194,7 @@ type View struct {
 | `func (view View) FrameGround(minimumX, minimumZ, maximumX, maximumZ float32)` | FrameGround asks the cameras to show a rectangle of ground whole (x and z from minimum to maximum): they aim at its middle and the map's span fits it in the window. |
 | `func (view View) PointOnGround(x, y float64) (graphics.Vector, bool)` | PointOnGround returns the point of the window (x, y in window pixels) on the scene's walkable ground (meshes marked Ground), with its true height. |
 | `func (view View) PointOnPlane(x, y float64, height float32) (graphics.Vector, bool)` | PointOnPlane returns the point of the window (x, y in window pixels) on the horizontal plane at a true height: a flat floor. |
-| `func (view View) Ray(x, y float64) (camera.Ray, bool)` | Ray returns the ray from the camera through a point of the window, in drawn heights. |
+| `func (view View) Ray(x, y float64) (viewpoint.Ray, bool)` | Ray returns the ray from the camera through a point of the window, in drawn heights. |
 | `func (view View) Span() float64` | Span is how much ground the map shows from the bottom of the window to its top, in world units: a program shows its zoom from it. |
 | `func (view View) ZoomBy(factor float64)` | ZoomBy asks the cameras to come nearer by a factor (2 shows half as much, 0.5 twice as much), keeping what they aim at, as a zoom button does. |
 

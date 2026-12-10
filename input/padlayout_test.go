@@ -47,3 +47,19 @@ func TestAPadIsReadAsAnXboxPadUntilTheBackendSaysOtherwise(test *testing.T) {
 		test.Fatal("the layout set is not the layout read")
 	}
 }
+
+// Reading a pad's vendor allocates nothing, in either case of hexadecimal digits a browser or a
+// GUID writes it in, as parseHexadecimal promises: a pad that connects in the middle of a game
+// costs its frame no garbage.
+func TestReadingAPadsVendorAllocatesNothingInEitherCase(test *testing.T) {
+	read := func() {
+		PadLayoutFromName("Pro Controller (STANDARD GAMEPAD Vendor: 057E Product: 2009)")
+		PadLayoutFromGUID("030000004C050000CC09000011810000")
+	}
+	if allocations := testing.AllocsPerRun(10, read); allocations != 0 {
+		test.Errorf("reading a pad's vendor allocated %v times", allocations)
+	}
+	if got := PadLayoutFromGUID("030000004C050000CC09000011810000"); got != PlayStationLayout {
+		test.Errorf("a Sony GUID in capitals reads as %v", got)
+	}
+}

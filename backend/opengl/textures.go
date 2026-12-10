@@ -1,0 +1,135 @@
+package opengl
+
+import (
+	"github.com/go-gl/gl/v4.1-core/gl"
+
+	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/internal/handles"
+	"github.com/akrck02/go-renderer/internal/sceneplan"
+	"github.com/akrck02/go-renderer/scene"
+)
+
+// surfaceTextureUnit is the texture unit of the texture a draw lays over its surface.
+const surfaceTextureUnit = 12
+
+// textureStore keeps the scene's textures on the GPU (handles.Textures keeps the account of them)
+// and the white pixel bound when a draw has none.
+type textureStore struct {
+	textures    *handles.Textures[uint32]
+	placeholder uint32 // a white pixel, bound when no texture is: drivers check every sampler
+	uploads     int    // pictures uploaded so far, which tests count
+	samplings   int    // samplings set so far, which tests count
+}
+
+func newTextureStore() *textureStore {
+	store := &textureStore{textures: handles.NewTextures(deleteTexture)}
+	gl.GenTextures(1, &store.placeholder)
+	white := [4]uint8{255, 255, 255, 255}
+	gl.BindTexture(gl.TEXTURE_2D, store.placeholder)
+	gl.TexImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, gl.Ptr(&white[0]))
+	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+	return store
+}
+
+func deleteTexture(handle uint32) { gl.DeleteTextures(1, &handle) }
+
+// beginFrame deletes the textures of pictures the program let go of, and binds the placeholder:
+// other passes may have used the unit since the last frame.
+func (store *textureStore) beginFrame(program *shaderProgram) {
+	store.textures.DeleteReleased()
+	program.setInteger("surfaceTexture", surfaceTextureUnit)
+	gl.ActiveTexture(gl.TEXTURE0 + surfaceTextureUnit)
+	gl.BindTexture(gl.TEXTURE_2D, store.placeholder)
+	gl.ActiveTexture(gl.TEXTURE0)
+	store.textures.ForgetBound()
+}
+
+// bind makes a material's texture the one draws read, uploading it first when new or changed.
+func (store *textureStore) bind(material *scene.Material) {
+	texture := material.Texture
+	uploaded, current, bound := store.textures.Find(texture)
+	if bound {
+		return
+	}
+	gl.ActiveTexture(gl.TEXTURE0 + surfaceTextureUnit)
+	defer gl.ActiveTexture(gl.TEXTURE0)
+	if !current {
+		uploaded = store.upload(texture, uploaded)
+	}
+	gl.BindTexture(gl.TEXTURE_2D, uploaded.Handle)
+	store.textures.SetBound(texture)
+}
+
+// upload sends a texture's pixels and its sampling to the GPU, into the texture it had if any.
+// bind calls it only when the texture is new or its picture changed, never in a frame that only
+// draws.
+func (store *textureStore) upload(texture *scene.Texture, uploaded *handles.Uploaded[uint32]) *handles.Uploaded[uint32] {
+	if uploaded == nil {
+		var handle uint32
+		gl.GenTextures(1, &handle)
+		uploaded = store.textures.Add(texture, handle)
+	}
+	gl.BindTexture(gl.TEXTURE_2D, uploaded.Handle)
+	uploadPixels(texture.Picture)
+	store.uploads++
+	setSampling(texture)
+	store.samplings++
+	uploaded.Version = texture.Picture.Version()
+	return uploaded
+}
+
+// uploadPixels fills the bound texture with a picture, and its smaller copies for smooth sampling
+// far away. A picture's colours are as the screen shows them, as a PNG's are: they are kept as
+// they are, and the shader turns them into linear light by the power 2.2 the frame's end undoes
+// (pictureColor), so they come out as they went in. The GPU's sRGB decoding would follow another
+// curve, and a dark picture would come out lighter than the same colour given as a material.
+func uploadPixels(picture *draw2d.Image) {
+	width, height := picture.Size()
+	pixels := picture.Pixels
+	gl.PixelStorei(gl.UNPACK_ALIGNMENT, 1)
+	gl.PixelStorei(gl.UNPACK_ROW_LENGTH, int32(pixels.Stride/bytesPerPixel))
+	gl.TexImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, int32(width), int32(height), 0, gl.RGBA, gl.UNSIGNED_BYTE, gl.Ptr(pixels.Pix))
+	gl.PixelStorei(gl.UNPACK_ROW_LENGTH, 0)
+	gl.GenerateMipmap(gl.TEXTURE_2D)
+}
+
+// setSmoothSampling makes the bound 2D texture blend between its texels and stop at its edges:
+// the sampling of every picture drawn whole, at about its size.
+func setSmoothSampling() {
+	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+}
+
+// openglWraps are the wrapping modes of scene.Wrap, in its order.
+var openglWraps = [...]int32{scene.Repeat: gl.REPEAT, scene.Clamp: gl.CLAMP_TO_EDGE, scene.Mirror: gl.MIRRORED_REPEAT}
+
+// setSampling sets how the bound texture is read: wrapped as the texture says, and smooth (blended
+// between pixels and between its smaller copies) or sharp (the nearest pixel).
+func setSampling(texture *scene.Texture) {
+	wrap := openglWraps[scene.Repeat]
+	if int(texture.Wrap) < len(openglWraps) {
+		wrap = openglWraps[texture.Wrap]
+	}
+	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap)
+	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap)
+	minifying, magnifying := int32(gl.LINEAR_MIPMAP_LINEAR), int32(gl.LINEAR)
+	if texture.Sharp {
+		minifying, magnifying = gl.NEAREST_MIPMAP_NEAREST, gl.NEAREST
+	}
+	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, minifying)
+	gl.TexParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, magnifying)
+}
+
+// setTexture tells the scene program whether a draw is textured, and how; it binds the texture.
+func (store *textureStore) setTexture(program *shaderProgram, material *scene.Material) {
+	if !sceneplan.IsTextured(material) {
+		program.setInteger("textured", 0)
+		return
+	}
+	store.bind(material)
+	program.setInteger("textured", 1)
+	program.setVector4("texturePlacement", sceneplan.TexturePlacement(material))
+}

@@ -15,6 +15,29 @@ A map in a **museum** has little cards on it: a name pinned over each thing, a t
 All of it lives in `world.Overlay`, drawn over the scene in screen space: it stays the same size
 however far the camera is, and costs one draw call.
 
+The text needs `fmt`, and the card `draw2d`, so the file now begins:
+
+```go
+package main
+
+import (
+	"flag"
+	"fmt"
+	"log"
+	"math"
+	"math/rand/v2"
+
+	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/input"
+	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewer"
+)
+```
+
+As in lesson 2, the snippets that start with `func` go beside the others, and the rest go in
+`main`, before the update function.
+
 ## A label over the lighthouse
 
 ```go
@@ -61,14 +84,18 @@ sharp). It is the same list Go UI fills with its panels and buttons.
 ```go
 card := &draw2d.List{}
 world.Overlay.Drawing = card
-drawWindCard(card, world.Environment.Wind.Strength)
 ```
 
 ```go
-// drawWindCard paints a card in the bottom-left corner with the wind's strength.
-func drawWindCard(drawing *draw2d.List, strength float32) {
+// windCardMargin is the gap between the wind card and the window's edges, in layout pixels.
+const windCardMargin = 16
+
+// drawWindCard paints a card in the bottom-left corner of a window windowHeight layout pixels
+// high, with the wind's strength.
+func drawWindCard(drawing *draw2d.List, strength, windowHeight float32) {
 	drawing.Reset()
-	card := draw2d.Rectangle{X: 16, Y: 380, Width: 180, Height: 52}
+	const width, height = 180, 52
+	card := draw2d.Rectangle{X: windCardMargin, Y: windowHeight - windCardMargin - height, Width: width, Height: height}
 	drawing.Shadow(card, 12, 10, 3, draw2d.MustHex("#00000040")) // before what casts it
 	drawing.Rectangle(card, 12, draw2d.MustHex("#ffffff"), draw2d.Transparent, 0)
 	drawing.Icon("wind", card.X+14, card.Y+14, 24, draw2d.MustHex("#3b6ea5"))
@@ -77,10 +104,17 @@ func drawWindCard(drawing *draw2d.List, strength float32) {
 }
 ```
 
+The card is drawn from the update function, after the lamp, at every step: the bottom-left
+corner is measured from the window's height (`state.WindowHeight`, in layout pixels), which
+changes when the window is resized, and the wind's strength may change too:
+
+```go
+drawWindCard(card, world.Environment.Wind.Strength, float32(state.WindowHeight))
+```
+
 `Text` takes the **baseline**, the line letters sit on, not the top of the text. Later commands
 cover earlier ones; `SetLayer` puts what follows on a higher layer, and `PushClip` cuts it to a
-rectangle. To redraw the card when the wind changes, call `drawWindCard` again from the update
-function: `Reset` keeps the list's memory, so a frame allocates nothing.
+rectangle. `Reset` keeps the list's memory, so drawing the card again at every step reuses it.
 
 ![Labels, the header, a notice and the wind card over the island](../images/tutorial/tutorial-4.jpg)
 

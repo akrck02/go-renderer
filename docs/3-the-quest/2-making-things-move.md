@@ -12,6 +12,30 @@ hundred trees for the price of one.
 
 A **clockmaker** sets the hands on the dial, and the dial on the clock: move the clock and the hands go with it. A child node is a hand on its parent's dial. And a forest is a **rubber stamp**: one tree, stamped three hundred times, each copy in its own place.
 
+## Two more imports
+
+This lesson's code adds to lesson 1's file. The update function takes the input state, and the
+forest is planted at random, so the file now begins:
+
+```go
+package main
+
+import (
+	"flag"
+	"log"
+	"math"
+	"math/rand/v2"
+
+	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/input"
+	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewer"
+)
+```
+
+The snippets that start with `func` go beside `hill` and `box`; the others go in `main`, after the
+tower, and the last `viewer.Run` takes the place of lesson 1's.
+
 ## The update function
 
 `viewer.Run`'s fourth argument is a function the viewer calls at a **fixed step**, sixty times a
@@ -108,7 +132,7 @@ func plant(forest *scene.Instances, x, y, z, size float32) {
 	)
 	forest.Transforms = append(forest.Transforms, placement)
 	forest.Colors = append(forest.Colors, graphics.Vector{1, 1, 1, 1}) // white keeps the mesh's colour
-	forest.Dirty = true                                              // added one: upload them all again
+	forest.Dirty = true                                                // added one: upload them all again
 }
 ```
 
@@ -143,7 +167,7 @@ say so, or it keeps drawing the old ones:
 | Instances added, removed, or most of them moved | `instances.Dirty = true` |
 | A few instances | `instances.MarkChanged(3, 17)`: only those are uploaded |
 | A mesh's positions, colours or indices | `mesh.Dirty = true` |
-| A walkable mesh | Also `world.InvalidateGround()`, so `GroundHeight` sees it |
+| A walkable mesh's positions or indices | Also `world.InvalidateGround()`, so `GroundHeight` sees it (a walkable node moved, hidden or added needs nothing) |
 
 Forests of a hundred thousand trees stay fast: instances are kept in cells, cells out of sight are
 skipped, and a mesh with simpler versions (`Mesh.Details`) uses them far away
@@ -169,15 +193,31 @@ random angle.
 <details>
 <summary>🔓 Show the solution</summary>
 
-A rotation of an angle about the vertical axis is the quaternion `{0, sin(angle/2), 0,
-cos(angle/2)}`:
+Every tree goes through `plant`, so replace it with this version. It keeps its arguments, so the
+trees you plant with a click in lesson 5 vary too. A rotation of an angle about the vertical axis
+is the quaternion `{0, sin(angle/2), 0, cos(angle/2)}`, and the shade takes the place of white, so
+each tree still has one colour:
 
 ```go
-turn := random.Float64() * 2 * math.Pi
-rotation := graphics.Vector{0, float32(math.Sin(turn / 2)), 0, float32(math.Cos(turn / 2))}
-shade := 0.8 + random.Float32()*0.4
-forest.Colors = append(forest.Colors, graphics.Vector{shade, 1, shade, 1})
+// plant adds a tree of a size to the forest, standing at a point, turned about its trunk by a
+// random angle and tinted a slightly different green.
+func plant(forest *scene.Instances, x, y, z, size float32) {
+	turn := rand.Float64() * 2 * math.Pi
+	rotation := graphics.Vector{0, float32(math.Sin(turn / 2)), 0, float32(math.Cos(turn / 2))}
+	placement := graphics.FromTranslationRotationScale(
+		graphics.Vector{x, y, z, 1},          // where
+		rotation,                             // turned about the trunk
+		graphics.Vector{size, size, size, 1}, // how big
+	)
+	shade := 0.8 + rand.Float32()*0.4 // a little less or more red and blue than the green
+	forest.Transforms = append(forest.Transforms, placement)
+	forest.Colors = append(forest.Colors, graphics.Vector{shade, 1, shade, 1})
+	forest.Dirty = true
+}
 ```
+
+`rand.Float64`, without a generator of your own, draws differently on every run: the forest
+stands where it did, but its turns and shades change.
 
 </details>
 

@@ -1,6 +1,7 @@
 package sceneplan
 
 import (
+	"math"
 	"slices"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -42,11 +43,26 @@ func (planner *Planner) prepareLights(world *scene.Scene) []FrameLight {
 		intensity := light.Color[3]
 		colour := graphics.Vector{light.Color[0] * intensity, light.Color[1] * intensity, light.Color[2] * intensity, 1}
 		// the inner radius stays short of the outer one: a fade over no distance is undefined in GLSL
-		inner := min(max(light.Inner, 0), light.Outer*innerShareMost)
-		lights = append(lights, FrameLight{Position: position, Color: colour, Inner: inner, Outer: light.Outer})
+		inner, outer := min(max(light.Inner, 0), light.Outer*innerShareMost), light.Outer
+		if !isLight(colour, inner) {
+			colour, inner, outer = graphics.Vector{}, 0, 0 // kept, so the lights after it keep their indices, but in no one's reach
+		}
+		lights = append(lights, FrameLight{Position: position, Color: colour, Inner: inner, Outer: outer})
 	}
 	planner.lights = lights
 	return lights
+}
+
+// isLight says whether a light's colour (times its intensity) and inner radius are numbers the
+// shaders can fade by. Go's min and max keep a NaN, so a NaN inner radius gets this far, and a NaN
+// or infinite intensity makes the colour one; such a light lights nothing.
+func isLight(colour graphics.Vector, inner float32) bool {
+	return isFinite(colour[0]) && isFinite(colour[1]) && isFinite(colour[2]) && isFinite(inner)
+}
+
+// isFinite says whether a value is a number and not an infinity.
+func isFinite(value float32) bool {
+	return !math.IsNaN(float64(value)) && !math.IsInf(float64(value), 0)
 }
 
 // nearestLights chooses the lights that reach a box of the world, the nearest when more do, and
@@ -58,13 +74,20 @@ func nearestLights(lights []FrameLight, bounds box) DrawLights {
 	for index := range lights {
 		light := &lights[index]
 		distance := bounds.squaredDistanceTo(light.Position)
-		if light.Outer <= 0 || distance >= light.Outer*light.Outer {
+		if !inReach(distance, light.Outer) {
 			continue
 		}
 		chosen.insert(uint16(index), distance, &distances)
 	}
 	slices.Sort(chosen.Indices[:chosen.Count])
 	return chosen
+}
+
+// inReach says whether a light whose reach is outer meets something at a squared distance. The test
+// is written so that a NaN, which every comparison fails, leaves the light out, and a reach that
+// is not finite, which would fade by Inf/Inf in the shaders, does too.
+func inReach(squaredDistance, outer float32) bool {
+	return outer > 0 && outer <= math.MaxFloat32 && squaredDistance < outer*outer
 }
 
 // insert keeps a light among the chosen when it is nearer than one of them, the nearest first.
@@ -100,7 +123,7 @@ func (planner *Planner) lightsOfNode(node *scene.Node, transform graphics.Matrix
 	if len(planner.lights) == 0 {
 		return DrawLights{}
 	}
-	bounds := planner.boundsOf(node.Mesh)
+	bounds := planner.meshBoxes.of(node.Mesh)
 	if node.Instances != nil {
 		bounds = planner.instancedDetailFor(node).grid.bounds()
 	}

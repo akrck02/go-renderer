@@ -9,14 +9,33 @@ nodes with transforms, meshes with per-vertex normals and colors, materials,
 GPU instancing and the environment (sun, sky, fog, water).
 
 Backends upload meshes once and draw them every frame. Simulations can change
-geometry or instances later and mark them Dirty so the backend uploads them
-again.
+geometry or instances later and mark them, so that every renderer takes the new
+state: changes.go states that contract (which marks there are, who sets and who
+takes them), and Scene.UntakenMarks lists what a frame left.
+
+Where each part is declared:
+  - scene.go: the Scene, its tree of Nodes with their Instances, point lights
+    and bounds
+  - walk.go: walking the tree in order, without allocating
+  - mesh.go and detail.go: a Mesh, its Material and normals, and its simpler
+    versions
+  - texture.go: pictures a material lays over its surfaces
+  - builtin_textures.go, builtin_patterns.go and builtin_lattices.go: the
+    textures the package draws itself, the patterns they show and the lattices
+    those are made of
+  - environment.go, sky.go, daylight.go and level_variation.go: the water,
+    fog, snow and wind, the sky over a day, the light at the sun's height,
+    and the water's changing level
+  - ground.go and ground_placed.go: the walkable ground's height at a point
+  - overlay.go: the labels, header and notices drawn over the view
+  - changes.go: the change marks' contract
 
 ### Functions
 
 | Function | |
 |---|---|
 | `func BuiltInTextureNames() []string` | BuiltInTextureNames lists the textures BuiltInTexture makes. |
+| `func Footprint(minimum, maximum graphics.Vector) (middle graphics.Vector, side float32)` | Footprint is where bounds (from Scene.Bounds, or any box) sit on the ground, to fit a camera, a shadow or a framed rectangle to them: the middle of their x and z, at a height of 0, and the longer of those two sides, in scene units. |
 
 ### Constants and variables
 
@@ -83,7 +102,7 @@ type Daylight struct {
 
 ### DetailLevel
 
-DetailLevel is a simpler version of a mesh. It replaces the finer versions when the model looks smaller on screen than ScreenSize, a fraction of the screen height (0.05 = a twentieth of it).
+DetailLevel is a simpler version of a mesh. It replaces the finer versions when the model looks smaller on screen than ScreenSize, a fraction of the screen height (0.05 = a twentieth of it). It is drawn in its Mesh's own material, or in the finer version's when it has none. An instanced node's cells each choose their version, and each version blends over what is behind it as its own material says (a far card see-through, the near tree solid); opengl and gles shade each version in its own material, metal each in the first material of its kind, and the 3DS all in the finer version's.
 
 ```go
 type DetailLevel struct {
@@ -94,7 +113,7 @@ type DetailLevel struct {
 
 ### Environment
 
-Environment holds the lighting and atmosphere.
+Environment holds the lighting and atmosphere. Its zero value is daylight, as DefaultEnvironment gives: each light field left zero means the default one (EffectiveLight), and every other field says what its zero means, so a Scene literal is lit. A light whose zeros mean none (a cave, a night lit only by lamps) says so with ExactLight, which DefaultEnvironment, scene.New and gltf's scenes already set.
 
 ```go
 type Environment struct {
@@ -113,13 +132,17 @@ type Environment struct {
 	Wind          Wind
 	Snow          *Snow           // snow on the ground above a height (nil = none)
 	FoliageTint   graphics.Vector // colour foliage materials take (alpha = how much; zero = none): the season's
+	// ExactLight says the light fields are exact: a field left zero is none, an ambient of 0 no
+	// ambient at all. Without it, each light field left zero takes its default (EffectiveLight).
+	ExactLight bool
 }
 ```
 
 | Function or method | |
 |---|---|
 | `func DefaultEnvironment() Environment` | DefaultEnvironment returns a daylight environment. |
-| `func (environment Environment) Daylight() Daylight` | Daylight computes the sky and the lighting for the current sun direction. |
+| `func (environment Environment) Daylight() Daylight` | Daylight computes the sky and the lighting for the current sun direction, from the effective light (EffectiveLight). |
+| `func (environment Environment) EffectiveLight() Environment` | EffectiveLight returns the environment with each light field left zero set to the default one: the sun's direction and colour, the sky's and the ground's ambient colours, the ambient amount and the fog's colour, one by one, as Material's Effective fields are. |
 | `func (environment Environment) EffectiveSky() *Sky` | EffectiveSky returns the sky, or the default sky when unset. |
 | `func (environment Environment) EffectiveVerticalScale() float32` | EffectiveVerticalScale returns the vertical scale, treating 0 as 1. |
 
@@ -137,7 +160,7 @@ type HeaderLine struct {
 
 ### Instances
 
-Instances draws a mesh many times with a transform and a color per instance. After changing instances, a simulation either sets Dirty (instances were added or removed, or most of them changed: everything is prepared again) or lists the changed ones with MarkChanged (only those are uploaded). The backend clears both.
+Instances draws a mesh many times with a transform and a color per instance. After changing instances, a simulation either sets Dirty (instances were added or removed, or most of them changed: everything is prepared again) or lists the changed ones with MarkChanged (only those are uploaded). Renderers take both with TakeChanges, which keeps them for every renderer that draws the instances.
 
 ```go
 type Instances struct {
@@ -146,12 +169,16 @@ type Instances struct {
 	Dirty      bool
 	Changed    []int // indices changed since the last draw
 	GPU        any
+	// Has unexported fields.
 }
 ```
 
 | Function or method | |
 |---|---|
+| `func (instances *Instances) ChangedSince(version uint64) (indices []int, whole bool)` | ChangedSince returns the instances changed after a version that TakeChanges returned, or whole true when every instance must be prepared again. |
 | `func (instances *Instances) MarkChanged(indices ...int)` | MarkChanged records that these instances changed their transform or color. |
+| `func (instances *Instances) TakeChanges() uint64` | TakeChanges moves the Dirty mark and the Changed list into the instances' record, which every renderer reads (ChangedSince), and returns the version they reach. |
+| `func (instances *Instances) Version() uint64` | Version is the version TakeChanges would return now, without taking the marks: a reader that only needs to know whether the instances changed leaves them for the backends that read them. |
 
 ### Label
 
@@ -194,18 +221,22 @@ type LevelVariation struct {
 	InPhase            []float32 // Rows×Columns, row by row from MinimumZ; heights in world units
 	InQuadrature       []float32
 	Angle              float32 // radians
-	Dirty              bool    // the grids changed: backends upload them again
+	Dirty              bool    // the grids changed: backends upload them again (ClearDirty)
 	GPU                any
+	// Has unexported fields.
 }
 ```
 
 | Function or method | |
 |---|---|
+| `func (variation *LevelVariation) Cells() (int, bool)` | Cells is how many cells the grids have, Columns × Rows, and whether they can be read: false when a side is not positive, or either grid holds fewer heights than that. |
+| `func (variation *LevelVariation) ClearDirty()` | ClearDirty takes the variation's Dirty mark and counts it in Version, as Mesh.ClearDirty does: a backend that draws in several windows uploads the grids again in each, by the version. |
 | `func (variation *LevelVariation) OffsetAt(x, z float32) float32` | OffsetAt returns the height of the surface above the water level at a point. |
+| `func (variation *LevelVariation) Version() uint64` | Version counts the Dirty marks cleared with ClearDirty. |
 
 ### Material
 
-Material describes how a mesh is shaded.
+Material describes how a mesh is shaded. Not every renderer draws every field: the architecture guide's table "What each renderer draws of a material" says which honours which (the desktop's OpenGL honours them all; the others leave out some of DoubleSided, wind sway, depth bias and the foliage tint).
 
 ```go
 type Material struct {
@@ -214,6 +245,11 @@ type Material struct {
 	BaseColor   graphics.Vector // linear RGBA multiplied with vertex colors
 	DoubleSided bool
 	Transparent bool
+	// AlphaCutoff cuts the surface where its opacity (BaseColor × the vertex colour × the texture)
+	// is under it: nothing is drawn there, and the rest is opaque, sorted and casting shadows as an
+	// opaque surface does. Leaves, fences and grass cards are cut so (glTF's alphaMode MASK).
+	// 0 cuts nothing.
+	AlphaCutoff float32
 	// Additive adds the surface's light to what is behind it instead of covering it: beams, sparks,
 	// glows. It never darkens, and is drawn with the transparent surfaces (its alpha scales it).
 	Additive  bool
@@ -265,15 +301,17 @@ type Mesh struct {
 	Indices   []uint32
 	Material  *Material
 	Details   []DetailLevel // simpler versions for when the mesh looks small, from finer to coarser
-	Ground    bool          // walkable surface (used by GroundHeight)
-	Dirty     bool          // geometry changed: backends upload it again
-	GPU       any           // backend handle
+	Ground    bool          // walkable wherever it is shown (GroundHeight); a node alone can be too (Node.Ground)
+	Dirty     bool          // geometry changed: backends upload it again (ClearDirty)
+	GPU       any           // backend handles; a copy made by value is given its own
+	// Has unexported fields.
 }
 ```
 
 | Function or method | |
 |---|---|
 | `func (mesh *Mesh) Bounds() (minimum, maximum graphics.Vector)` | Bounds returns the box around the mesh positions in its own coordinates. |
+| `func (mesh *Mesh) ClearDirty()` | ClearDirty takes the mesh's Dirty mark and counts it in Version. |
 | `func (mesh *Mesh) ComputeNormals()` | ComputeNormals fills smooth vertex normals from the triangles (weighted by triangle area). |
 | `func (mesh *Mesh) ForEachTriangle(visit func(first, second, third uint32))` | ForEachTriangle calls visit with the vertex indices of every triangle. |
 | `func (mesh *Mesh) HasUVs() bool` | HasUVs tells whether the mesh carries its own UVs, two for each vertex. |
@@ -282,6 +320,7 @@ type Mesh struct {
 | `func (mesh *Mesh) LevelForScreenSize(screenSize float32) int` | LevelForScreenSize returns the index of the version to draw for a model of this apparent size: the coarsest level whose ScreenSize is still larger than it. |
 | `func (mesh *Mesh) SurfaceUVs() []float32` | SurfaceUVs returns the mesh's UVs, or, when it has none, UVs projected from where its vertices are, one unit of the model a repeat: x and z on what faces up or down, along the wall and up on what faces sideways (its facing taken from its normals; up when it has none). |
 | `func (mesh *Mesh) Top() float32` | Top returns the highest y of the mesh's vertices (0 for an empty mesh), to lift a label above it. |
+| `func (mesh *Mesh) Version() uint64` | Version counts the Dirty marks cleared with ClearDirty. |
 | `func (mesh *Mesh) Vertex(index uint32) graphics.Vector` | Vertex returns the position of a vertex. |
 | `func (mesh *Mesh) VertexCount() int` | VertexCount returns the number of vertices. |
 
@@ -311,6 +350,9 @@ type Node struct {
 	Instances *Instances
 	Children  []*Node
 	Hidden    bool
+	// Ground makes the node's mesh walkable here, whatever the mesh says (Mesh.Ground): for a mesh
+	// shared by nodes of which only some are ground, a path and a roof made from one mesh.
+	Ground bool
 	// Moving says the node's transform changes often, turning as well as moving: a ship, a
 	// vehicle. Backends that work a mesh's light out once for each way it is turned (nintendo3ds, on the
 	// 3DS) light a moving node on the GPU every frame instead.
@@ -318,6 +360,10 @@ type Node struct {
 	Tags   map[string]any // free data from the file (glTF extras) for the application
 }
 ```
+
+| Function or method | |
+|---|---|
+| `func (node *Node) Walkable() bool` | Walkable tells whether the node's mesh is walkable ground where the node shows it: the mesh is marked so (Mesh.Ground), or the node is (Node.Ground). |
 
 ### Notice
 
@@ -359,6 +405,7 @@ type Overlay struct {
 | `func (overlay *Overlay) AddLabel(label *Label)` | AddLabel shows a label; the caller keeps the pointer to change or remove it later. |
 | `func (overlay *Overlay) AddNotice(icon, text string, tint graphics.Vector)` | AddNotice shows a message now; it fades after the notice duration. |
 | `func (overlay *Overlay) Advance(seconds float64)` | Advance moves the overlay's clock on and forgets the notices that have faded out. |
+| `func (overlay *Overlay) AppendVisibleNotices(visible []VisibleNotice) []VisibleNotice` | AppendVisibleNotices appends the notices to draw now to visible, as VisibleNotices gives them, and returns the longer slice. |
 | `func (overlay *Overlay) IsEmpty() bool` | IsEmpty tells whether there is nothing to draw on the overlay. |
 | `func (overlay *Overlay) RemoveLabel(label *Label)` | RemoveLabel stops showing a label. |
 | `func (overlay *Overlay) VisibleNotices() []VisibleNotice` | VisibleNotices returns the notices to draw now, newest first, at most MaximumNotices. |
@@ -378,7 +425,7 @@ type PointLight struct {
 
 ### Scene
 
-Scene is the root of a scene.
+Scene is everything a renderer draws: the tree of nodes, the environment, the point lights and the overlay. Backends read it; programs build it and change it between frames. New makes one with the default environment written out; a Scene literal works too, its zero Environment meaning the same daylight (Environment.EffectiveLight).
 
 ```go
 type Scene struct {
@@ -399,8 +446,10 @@ type Scene struct {
 | `func New() *Scene` | New returns an empty scene with the default environment. |
 | `func (scene *Scene) Bounds() (minimum, maximum graphics.Vector)` | Bounds returns the world-space bounding box of all meshes (instances counted by their origin). |
 | `func (scene *Scene) GroundHeight(x, z float32) (float32, bool)` | GroundHeight returns the highest walkable surface at (x, z), before vertical scaling. |
-| `func (scene *Scene) InvalidateGround()` | InvalidateGround drops the ground index; call it after changing walkable meshes. |
-| `func (scene *Scene) Walk(visit func(node *Node, world graphics.Matrix))` | Walk visits every visible node with its world transform. |
+| `func (scene *Scene) GroundHeights() (lowest, highest float32, found bool)` | GroundHeights returns the lowest and highest walkable surface anywhere, before vertical scaling, as the ground is now: a search along a ray for the ground (viewpoint.Ray.PointOnGround) covers only those heights, and a program that edits its ground moves them. |
+| `func (scene *Scene) InvalidateGround()` | InvalidateGround drops the ground index; call it after changing walkable meshes' vertices. |
+| `func (scene *Scene) UntakenMarks() []string` | UntakenMarks lists the change marks a renderer has left on the scene's visible nodes and its water: a mesh still Dirty, instances still Dirty or with Changed, a level variation still Dirty. |
+| `func (scene *Scene) Walk(visit func(node *Node, world graphics.Matrix))` | Walk visits every visible node with its world transform, each before its children. |
 | `func (scene *Scene) WorldTransforms(wanted map[*Node]bool) map[*Node]graphics.Matrix` | WorldTransforms returns the world transform of every visible node, for anchoring labels. |
 
 ### Sky
@@ -480,8 +529,10 @@ type Texture struct {
 	Wrap    Wrap          // what the surface shows past the picture's edges
 	// Sharp shows the nearest pixel, as pixel art wants, instead of blending between pixels (and
 	// between smaller copies of the picture far away).
-	Sharp  bool
-	Format TextureFormat // how the 3DS keeps it in its memory; other targets keep RGBA8
+	Sharp bool
+	// Format is the pixel layout the texture asks to be kept in, which a backend short of memory
+	// may honour. The 3DS does; the others keep RGBA8 whatever it says.
+	Format TextureFormat
 	// Gain multiplies the texture's colour (0 = 1): a picture darker on average than white, as a
 	// pattern with dark joints is, would darken every surface that wears it. The built-in
 	// textures set it so that, on average, they keep the material's brightness.
@@ -492,11 +543,11 @@ type Texture struct {
 | Function or method | |
 |---|---|
 | `func BuiltInTexture(name string) (texture *Texture, found bool)` | BuiltInTexture returns a texture made in Go, by name: surfaces (cobbles, masonry, plaster, shingles, planks, grass) and tiling details (panels, grid, stripes, carbon, hexagons, worn, camouflage, windows). |
-| `func (texture *Texture) EffectiveGain() float32` | EffectiveGain is the texture's Gain, 1 when unset. |
+| `func (texture *Texture) EffectiveGain() float32` | EffectiveGain is the texture's Gain, 1 when it is zero or below. |
 
 ### TextureFormat
 
-TextureFormat is how the 3DS keeps a texture's pixels: in full, in half the memory, or in an eighth. Other targets keep every texture in RGBA8.
+TextureFormat is a pixel layout a texture may ask a backend to keep it in: in full, in half the memory, or in an eighth. A backend short of memory honours it, as the 3DS's does; one that keeps every texture in RGBA8 reads none of them.
 
 ```go
 type TextureFormat int
@@ -525,7 +576,7 @@ type VisibleNotice struct {
 
 ### Water
 
-Water is an infinite animated water plane.
+Water is an animated sea: a plane Size wide at Level, deep and shallow colours, and waves.
 
 ```go
 type Water struct {

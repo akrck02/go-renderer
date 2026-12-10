@@ -28,7 +28,8 @@ A `scene.Label` floats above something in the world:
 | `Text` | A short text, cut with "…" when it is very long |
 | `Icon` | The name of a [Lucide](https://lucide.dev/icons) icon (`anchor`, `sailboat`, `clock`…), drawn before the text or alone in a circle |
 | `Badge` | A very short text in a small pill under the label: `7/10`, `open` |
-| `Tint` | Colour of the icon and the badge, as on a web page (`draw2d.ParseHex("#2563eb")`); the text stays dark |
+| `Tint` | Colour of the icon and the badge (`graphics.Vector(draw2d.MustHex("#2563eb"))`); the text stays dark |
+| `Display` | Write the text in the display font (`Fonts.Display`), as a theme's titles |
 | `Hidden` | Keep it, but do not draw it |
 
 ```go
@@ -73,82 +74,57 @@ alone.
 
 ## How it is drawn
 
-The overlay is the last pass of the OpenGL scene renderer, after the scene, the sky and the water:
+The idea behind the overlay's speed is that **everything is a rectangle cut from one picture**. A
+letter, an icon, a pill's rounded corner: each is a small grey mask kept in one texture, the
+**atlas**, and a frame is a list of rectangles that each show a piece of it. A GPU draws thousands
+of rectangles from one texture in a single call, so a busy overlay costs about what an empty one
+does.
 
-1. **Layout** (package `opengl/overlay`, plain Go, no graphics context needed): every label's
-   anchor is projected to the screen, the labels are sorted nearest first, and the header, notices
-   and labels are cut into rectangles of one **atlas**.
-2. **The atlas** is a single grey image holding coverage masks: the glyphs of the text (Go Medium
-   and Go Bold, from `golang.org/x/image/font/gofont`), the icons (the Lucide icon font) and the
-   rounded corners of the pills (a disc, a ring and a soft shadow of each size). Pictures are drawn
-   into it the first time they are needed, at the exact pixel size they are shown at, so text stays
-   crisp; ASCII, Latin-1 and a few signs (`→ … € •`) are drawn as soon as a size is first used.
-3. **Drawing**: the atlas is uploaded when it changed, and every rectangle becomes two triangles in
-   one draw call, in screen pixels, with alpha blending and no depth test. Pills of any width are
-   built from the disc as nine pieces: four corners that keep their size and stretched edges.
+The overlay is the last pass of the OpenGL scene renderer, after the scene, the sky and the water,
+in three steps.
 
-**Fonts.** Each painter, measurer and renderer that draws text is given an `overlay.Fonts` when it
-is made: a font file for each weight, and the folders of the system's fonts. Its zero value,
-`overlay.Fonts{}`, is the default: the Go fonts and the system's usual folders. A brand's fonts go
-in the same value, so two windows can draw in two fonts, and nothing is read when the package is
-imported. Give the measurer the fonts the renderer draws with, so what is measured is what is drawn.
+**1. Layout** (package `overlay`, plain Go, no graphics context). Every label's anchor is
+projected to the screen and the labels are sorted nearest first. Then the header, notices, labels
+and drawing are cut into rectangles of the atlas. Text is laid out as a draw list's is: the same
+kerning, emoji and fonts ([text and fonts](17-text-and-fonts.md)). A line is laid out only as far as
+the frame, so text above, below or right of it costs nothing.
 
-**Other scripts.** The Go fonts (or a program's own) have Latin, Greek and Cyrillic.
-A character they lack (Chinese, Arabic, Devanagari, a symbol) is drawn with one of the system's
-fonts, as a system's own text is: `Fonts.Folders`, by default `DefaultFontFolders()`, are
-Android's `/system/fonts`, or the desktop's usual folders. The font is found by the name of its file, which names its script (`NotoNaskhArabic`,
-`NotoSansCJK`, from Go's `unicode` tables); a character of no named font is looked for in every
-file under 8 MB, the last resort. Files are read the first time a character needs them, and a font
-found is kept, shared by every painter and measurer. Letters are drawn one after another, left to
-right: Arabic letters are not joined yet, and right-to-left text is not turned round.
+**2. The atlas.** It holds the glyphs of the text, the icons, and the rounded corners of the pills
+(a disc, a ring and a soft shadow of each size). Colours (pictures and emoji) live in a second
+atlas. What it holds is chosen so the atlas stays small:
 
-**Mapped, not copied.** On macOS, Linux and Android, a system font file is mapped into memory
-rather than read into it: the system reads only the pages of the glyphs drawn, shares them with
-every other program using that font, and drops them when memory runs short. A font file holds
-thousands of glyphs and an interface draws a few dozen, and the files are large: macOS's own
-interface font is 7.5 MB, its colour emoji about 180 MB. A file looked in for a character it
-lacks is let go at once. Windows and the browser read files whole, as before.
+- **Drawn when first needed, at the size shown.** Text stays crisp, and a new size costs only the
+  letters the text writes, not the alphabet. That matters in a pinch or a zoom, where nearly every
+  frame shows a new size.
+- **Large things are stretched.** Text larger than 256 pixels is drawn at 256 and stretched, a
+  little softer at its edges: a glyph a million pixels tall would fill gigabytes. Text of size 0,
+  below it or not a number draws and measures nothing.
+- **Emptied before it grows.** When a frame finds the atlas full, it empties it and paints that
+  frame again, so the atlas holds what the frame shows. It doubles only when one frame's pictures
+  do not fit. A zoom from 1× to 3× passes through some two hundred text sizes: kept, they would grow
+  the atlas to 8192 pixels a side; emptied, it stays at 512.
+- **Doubled for what comes back.** When what it let go comes back twice running (two sizes shown
+  in turn, a pinch rocking back and forth), the atlas doubles instead, so they settle in it.
 
-One risk comes with it: a font file cut shorter, in place, while a program has it mapped stops
-that program (`SIGBUS`). The system's own fonts live on read-only volumes; deleting or replacing a
-user's font is harmless, as the old file stays until it is let go.
+**3. Drawing.** The atlases are uploaded when they changed, and only the area that changed when
+the atlas kept its size: typing sends its new letters, not the whole atlas. Every rectangle
+becomes two triangles in screen pixels, with alpha blending and no depth test. It is one draw call,
+cut in two at each frosted backdrop and each 2D light (below).
 
-**Emoji** are drawn in their own colours, from the system's colour emoji font: each is a PNG in
-the font's `CBDT` table, found through `CBLC` and `cmap`, which `colour.go` reads (`x/image` does
-not). An emoji becomes a picture in the picture atlas, scaled once to each size it is drawn at, and
-goes in the same draw call as the text, faded as the text is. An emoji by default (a face, a
-pictograph, transport) is drawn as a picture before any outline of it; another character is when
-it is followed by `U+FE0F` (❤️) or when no font has an outline of it. The variation selectors and
-the zero width joiner are not drawn; sequences joined by it (a family, a skin tone) show as their
-parts, as the font's ligatures are not read. Only files named as fonts (`.ttf`, `.otf`, `.ttc`,
-`.otc`) are read, and they are tried in turn, the one for flags alone last.
-
-Some systems draw their emoji from vector outlines (COLRv1), which are not read here. Android 13 and
-later keep the pictures too, in `NotoColorEmojiLegacy`, but a newer phone, or one whose maker ships
-its own emoji font, may have no file the overlay can read. For those, a platform can draw the
-emoji itself: `overlay.UseSystemEmoji(drawer)` sets a function the overlay asks for an emoji no font
-file has, once per emoji and size. The `android` package sets it before `main` runs, and Android's
-own canvas draws the emoji (see [On Android](6-android.md)). Without a font file or a drawer, the
-character is a question mark, as before.
-
-In a **browser** a program cannot read the system's font files, but the browser draws with them.
-So each emoji is drawn by the browser, on a canvas that is never shown, and read back as a picture,
-once per size; from there it goes the same way. To tell a colour emoji from a letter, the browser
-draws it twice in two colours: a colour emoji keeps its own, a letter takes the fill's and is left
-to the text's fonts. See [In a web browser](5-web.md) for the page that shows them.
+**Pills of any size from one disc.** A pill is nine pieces of the disc: four corners that keep
+their size, and stretched edges between them. A corner rounder than 256 pixels (a map's pin zoomed
+in) stretches the 256-pixel disc's quarter, a little softer at the edge, so zooming makes no new
+picture. Soft shadows do the same. A thin border cannot: stretched, it would fade into a haze. So
+a border up to 74 pixels thick, or up to 200 while under 15 % of its radius, has its corners cut
+into strips 12 pixels across, each copied pixel for pixel from a 256-pixel ring at the same angle.
+The line stays crisp, each edge within a pixel of its place, and only the strips the frame shows
+are drawn.
 
 On a high-density screen one window pixel is two framebuffer pixels; the viewer sets
 `SceneRenderer.OverlayScale` so the overlay keeps its size.
 
 The colours aim for calm and contrast: white pills at 92 % opacity with a thin border and a soft
 shadow, dark text (`#18212e`), and colour only where it means something (the icon and the badge).
-
-## The icons
-
-The icons come from [Lucide](https://lucide.dev) (ISC licence), copied from the `lucide-static`
-npm package into `opengl/overlay/lucide`: the font `lucide.ttf`, its licence and a generated table
-from names to characters. `opengl/overlay/lucide/generate.go` explains how to update them. An
-unknown icon name draws nothing and is reported once in the log.
 
 ## Free drawing: `Overlay.Drawing`
 
@@ -173,7 +149,7 @@ drawing.Text("The lamp is lit", 64, 61, 13, draw2d.Regular, draw2d.MustHex("#142
 |---|---|
 | `Rectangle(area, radius, fill, border, width)` | A rectangle with rounded corners, a fill and a border inside its area |
 | `Shadow(area, radius, blur, drop, colour)` | A soft shadow for a rectangle, fading out over `blur` pixels and falling `drop` pixels |
-| `Text(text, x, baseline, size, weight, colour)` | One line of text in Go Regular, Medium or Bold |
+| `Text(text, x, baseline, size, weight, colour)` | One line of text: `Regular`, `Medium`, `Bold` or `Mono` |
 | `Icon(name, x, y, size, colour)` | A Lucide icon in a square |
 | `Image(picture, area, radius, tint)` | A picture covering a rounded rectangle, cropped evenly where their shapes differ; white tints nothing |
 | `PushClip(area)` / `PopClip()` | Cuts what follows to a rectangle (nested clips intersect) |
@@ -187,8 +163,8 @@ that draws on demand compares it with the last frame's to skip a frame that woul
 Coordinates are **layout pixels** from the top-left corner, the same units as the cursor in
 `input.State`; on a high-density screen the renderer doubles them, so sizes match on every screen
 and text is drawn at its real pixel size. Shapes use the same atlas as the labels (the disc, ring
-and shadow pictures, cut into nine pieces), so a whole interface is still one draw call. Clipping
-is done on the processor: each rectangle is cut, and its atlas coordinates with it.
+and shadow pictures, cut into nine pieces). Clipping is done on the processor: each rectangle is
+cut, and its atlas coordinates with it.
 
 To lay text out before drawing it, `overlay.NewMeasurer(overlay.Fonts{})` measures a line exactly as it will be
 painted (`MeasureText(text, size, weight, scale)`); it needs no graphics context. Every command, with paths and strokes, is in [drawing in 2D](9-drawing-in-2d.md). Interface
@@ -197,23 +173,33 @@ libraries such as [Go UI](https://github.com/akrck02/go-ui) build on these two p
 ### Pictures
 
 A picture is a `draw2d.Image`: `draw2d.DecodeImage(reader)` reads a PNG, JPEG or GIF (a file the
-program embeds), `draw2d.NewImage(picture)` takes an `image.Image`, and `draw2d.NewBlankImage`
-makes one whose pixels the program writes itself. Keep it between frames: its pixels are uploaded
-once. To show other pixels in it (a video's next frame), write them into `Pixels` and call
-`Changed`; only its own area is uploaded again. Pixel art sets `Sharp`: scaled up, its pixels stay
-square blocks instead of blending into their neighbours. The shaders read such a picture at the
-middle of its nearest pixel; the quads say so by adding a large offset (`SharpPictureOffset`, in the module's `internal/shading`) to their
-picture position, so every other picture is read as before and the vertices keep their layout.
+program embeds), refusing one that declares more than 16,384 × 16,384 pixels
+(`draw2d.picture-too-large`) before making its pixels; `draw2d.NewImage(picture)` takes an
+`image.Image`, and `draw2d.NewBlankImage` makes one whose pixels the program writes itself. Keep it
+between frames: its pixels are uploaded once. To show other pixels in it (a video's next frame),
+write them into `Pixels` and call `Changed`; only its own area is uploaded again. Pixel art sets
+`Sharp`: scaled up, its pixels stay square blocks instead of blending into their neighbours. The
+shaders read such a picture at the middle of its nearest pixel; the quads say so by adding a large
+offset (`SharpPictureOffset`, in the module's `internal/shading`) to their picture position, so
+every other picture is read smoothly and the vertices keep their layout.
 
 Pictures sit side by side in a second atlas, of colours (`overlay.Pictures`, RGBA, made with the
 first picture). A picture's quads read their colours there and their coverage in the grey atlas,
-as any rounded rectangle does, so corners and clips work as for every other shape and the whole
-interface stays one draw call. Photos larger than 2048 pixels are scaled down to it as they are
+as any rounded rectangle does, so corners and clips work as for every other shape. Photos larger than 2048 pixels are scaled down to it as they are
 copied in; the atlas grows to 4096 pixels, and when even that is full it is emptied and holds only
-the pictures of the frame being drawn.
+the pictures of the frame being drawn. On a device whose largest texture is smaller, both atlases
+stop there; what still finds no room is not drawn, and `overlay.atlas-full` says so once (see
+[when the device is small](15-when-the-device-is-small.md)).
 
 A program that is only an interface, with no scene, uses `opengl.FlatRenderer`: it clears the
-window to a background colour and paints a draw list, with the same atlas and one draw call.
+window to a background colour and paints a draw list, with the same atlases.
+
+The last step, from quads to pixels, is written once, in `gles`, for OpenGL ES. The desktop's
+OpenGL draws it too: `opengl` hands gles a small translator (`desktopFunctions`) that turns each
+OpenGL ES call into its OpenGL 4.1 one, rewrites the shaders' GLSL ES 1.00 into GLSL 4.10 as they
+are compiled, and keeps the vertex array object a desktop context needs and OpenGL ES 2 has not.
+Going through an interface costs nothing that can be measured: a call through it takes the same
+22.7 ns as a direct one, and a frame makes 28 of them (61 with eight lights).
 
 ### Frosted glass: backdrops
 
@@ -244,8 +230,8 @@ and every backdrop of that layer reads the blurred copy where it sits on screen.
 - **The blur runs on a small picture.** For a 24-pixel blur the copy is halved four times, to a
   sixteenth of the screen's side, so the blur itself works on under half a percent of the pixels;
   halving is a cheap, smooth average of four pixels into one. What is left is moving the frame
-  once: on OpenGL it is halved straight from the frame (a multisampled frame is copied first), on
-  OpenGL ES 2 copied first, as ES 2 cannot copy and shrink at once.
+  once: it is copied into a texture first, then halved, as OpenGL ES 2 cannot copy and shrink at
+  once; the desktop's OpenGL draws the same code.
 - **The textures are kept.** They are made the first time and again only when the window changes
   size.
 - **Metal** reads the drawable directly, which needs the layer's `framebufferOnly` off on every
@@ -260,13 +246,16 @@ frame of ten frosted panels over stripes, against the same frame without backdro
 | 2560 × 1520 | 7.0 ms | 13.5 ms |
 
 A graphics card does the same work in a fraction of that. An interface that draws only when
-something changes, as go-ui's window does, pays it only on the frames it draws; over a 3D scene,
+something changes, as Go UI's window does, pays it only on the frames it draws; over a 3D scene,
 which draws every frame, it is paid every frame. A blur of 0 asks for no backdrop at all, so a
 system that asks for less transparency costs nothing.
 
 Not done yet: Metal blurs a flat interface's backdrops but not those over a 3D scene, which it
-leaves out (the panels show unblurred); and the snapshot is the whole frame, where copying only
-the area under the panels would save more on large windows.
+leaves out (the panels show unblurred); a multisampled OpenGL window cannot be copied that way
+(no program of the stack asks for one); and the snapshot is the whole frame, where copying only
+the area under the panels would save more on large windows. In gles, a frame wider or taller than
+the device's largest texture leaves its backdrops unblurred, said once as
+`gles.backdrop-unblurred`.
 
 ### Light: 2D lights
 
@@ -306,7 +295,7 @@ each lighting the backend:
 
 **What it costs**:
 
-- **Nothing, without lights.** A list with no `Lighting` draws as before.
+- **Nothing, without lights.** A list with no `Lighting` takes none of the steps below.
 - **Half the resolution** for the picture of light, a quarter of the pixels: light is soft, and
   nobody sees the difference.
 - **Three steps per lighting**, however many lights it has: a clear, one draw call for all its
@@ -321,10 +310,10 @@ draw into and two blends.
 
 The 3DS draws them too, in its own way ([its guide](8-3ds.md#2d-lights)).
 
-Metal draws a flat interface's lights the same way, and lights 3D scenes with point lights as
-OpenGL does. That code was written on Linux, where Metal cannot be built: it waits for a check on
-a Mac (`go test ./metal` compiles its shaders there). Lights in an overlay over a 3D scene are left
-unlit on Metal for now, like its backdrops there.
+Metal draws a flat interface's lights the same way, and lights 3D scenes with point lights as OpenGL
+does. That code was written on Linux, where Metal cannot be built: it waits for a check on a Mac
+(`go test ./backend/metal` compiles its shaders there). Lights in an overlay over a 3D scene are
+left unlit on Metal for now, like its backdrops there.
 
 ---
 

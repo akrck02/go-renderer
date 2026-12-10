@@ -15,7 +15,7 @@ its Go and docs chapters) and against the proposal's two imperatives: **a simple
 - a small syntax-tree scan of every `.go` file, whatever its build tags: functions over 40 lines,
   names of one or two letters, abbreviations, `errors.New`/`fmt.Errorf`, `panic`, printing,
   exported names without a comment;
-- the [baseline benchmarks](../6-project/1-optimization-plan.md#baseline-2026-10-22) and memory
+- the [baseline benchmarks](1-towards-version-1.md#measurements-the-baseline-2026-10-22) and memory
   profiles of the frames that still allocate;
 - `go doc` of each package, and the imports of go-ui and go-engine, to know who uses what.
 
@@ -507,7 +507,7 @@ New in T1; copied from go-engine. Nothing to audit.
   with lights and a blurred backdrop (what GL fills through a pointer lives in the renderer;
   vertices go to GL as a pointer to their first value) all make no garbage. Each has a
   `testing.AllocsPerRun` test; the numbers are in the
-  [optimization plan](../6-project/1-optimization-plan.md#after-phases-a-and-b-2026-10-22).
+  [proposal towards 1.0](1-towards-version-1.md#measurements-after-phases-a-and-b-2026-10-22).
 - **Error codes** in every AI-written package, each in its `errors.go` with a test:
   `overlay.font-not-read`, `opengl.framebuffer-incomplete`, `windowloop.not-on-main-thread`,
   `gles.shader-not-compiled`/`program-not-linked`, `draw2d.invalid-colour`/`image-not-decoded`,
@@ -629,7 +629,7 @@ allocates.
 - `gles.Functions` reads in words (`SetUniformInteger`, `SetTextureImage`,
   `DescribeVertexAttribute`), each comment naming the OpenGL ES function.
 
-**Performance.** Every benchmark was run again ([*After C/D*](../6-project/1-optimization-plan.md#after-phases-c-and-d-2026-10-22)).
+**Performance.** Every benchmark was run again ([*After C/D*](1-towards-version-1.md#measurements-after-phases-c-and-d-2026-10-22)).
 Two had grown by 1–23 % from changes elsewhere in the binary, and were won back with real work:
 ordering a list's commands and moving a box's corners. Clipping quads now keeps those wholly
 inside the clip without copying them, and a character is looked up once in its own face instead

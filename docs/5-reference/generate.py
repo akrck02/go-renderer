@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the package reference in docs/reference from the Go doc comments.
+"""Writes the package reference in docs/5-reference from the Go doc comments.
 
 Run from the repository's root after changing a public API:
 
@@ -12,40 +12,49 @@ are the source of truth: improve them, not the generated pages.
 import os
 import re
 import subprocess
-import sys
 
 MODULE = "github.com/akrck02/go-renderer"
 
-# (folder, page, operating system for go doc, architecture, group)
+# (folder, page, operating system for go doc, architecture)
 PACKAGES = [
-    ("scene", "1-scene.md", "", "", "core"),
-    ("viewer", "2-viewer.md", "", "", "core"),
-    ("input", "3-input.md", "", "", "core"),
-    ("camera", "4-camera.md", "", "", "core"),
-    ("draw2d", "5-draw2d.md", "", "", "core"),
-    ("svg", "23-svg.md", "", "", "core"),
-    ("loaders", "6-loaders.md", "", "", "core"),
-    ("graphics", "7-graphics.md", "", "", "core"),
-    ("window", "8-window.md", "", "", "core"),
-    ("immediate", "22-immediate.md", "", "", "core"),
-    ("scene/sample", "9-scene-sample.md", "", "", "core"),
-    ("opengl", "16-opengl.md", "", "", "platform"),
-    ("opengl/overlay", "15-opengl-overlay.md", "", "", "platform"),
-    ("metal", "14-metal.md", "", "", "platform"),
-    ("gles", "13-gles.md", "", "", "platform"),
-    ("browser", "11-browser.md", "js", "wasm", "platform"),
-    ("android", "10-android.md", "android", "arm64", "platform"),
-    ("windowloop", "17-windowloop.md", "", "", "platform"),
-    ("frameloop", "12-frameloop.md", "", "", "platform"),
-    ("failure", "18-failure.md", "", "", "core"),
-    ("software", "19-software.md", "", "", "platform"),
-    ("vulkan", "20-vulkan.md", "", "", "platform"),
-    ("webgpu", "21-webgpu.md", "", "", "platform"),
+    ("scene", "1-scene.md", "", ""),
+    ("viewer", "2-viewer.md", "", ""),
+    ("input", "3-input.md", "", ""),
+    ("viewpoint/camera", "4-viewpoint-camera.md", "", ""),
+    ("viewpoint", "29-viewpoint.md", "", ""),
+    ("draw2d", "5-draw2d.md", "", ""),
+    ("svg", "23-svg.md", "", ""),
+    ("gltf", "6-gltf.md", "", ""),
+    ("graphics", "7-graphics.md", "", ""),
+    ("window", "8-window.md", "", ""),
+    ("immediate", "22-immediate.md", "", ""),
+    ("scene/sample", "9-scene-sample.md", "", ""),
+    ("backend/opengl", "16-backend-opengl.md", "", ""),
+    ("overlay", "15-overlay.md", "", ""),
+    ("backend/metal", "14-backend-metal.md", "darwin", "arm64"),  # macOS: elsewhere it is a stub that says so
+    ("backend/gles", "13-backend-gles.md", "", ""),
+    ("platform/browser", "11-platform-browser.md", "js", "wasm"),
+    ("platform/android", "10-platform-android.md", "android", "arm64"),
+    ("window/desktop", "17-window-desktop.md", "", ""),
+    ("failure", "18-failure.md", "", ""),
+    ("backend/software", "19-backend-software.md", "", ""),
+    ("backend/vulkan", "20-backend-vulkan.md", "", ""),
+    ("backend/webgpu", "21-backend-webgpu.md", "", ""),
+    ("platform/nintendo3ds", "24-platform-nintendo3ds.md", "linux", "arm"),
+    ("overlay/lucide", "26-overlay-lucide.md", "", ""),
+    ("platform/android/java", "27-platform-android-java.md", "android", "arm64"),
+    ("platform/android/callmain", "28-platform-android-callmain.md", "android", "arm64"),
 ]
 
-# Turns `go doc -all` of a package into a Markdown reference: functions, and each type with its
-# declaration, constructors and methods, each with the first sentence of its comment.
-import re, subprocess, sys
+# The build tags a package is made only with, for go doc to read its files.
+BUILD_TAGS = {"platform/nintendo3ds": "nintendo3ds"}
+
+# What a page says of the build it shows, for a package that builds everywhere but differs by
+# system: its page is read for one system, so it reads the same whoever runs the script.
+BUILD_NOTES = {
+    "backend/metal": "Shown as built with `GOOS=darwin`. On other systems the package builds as a stub "
+                     "whose windows return `metal.unavailable`.",
+}
 
 def first_sentence(text):
     text = " ".join(text.split())
@@ -53,7 +62,6 @@ def first_sentence(text):
     return (match.group(1) if match else text).replace("|", "\\|")
 
 def parse(output):
-    blocks, current = [], None
     section = None
     lines = output.split("\n")
     index = 0
@@ -116,7 +124,6 @@ def render_output(output):
                 declaration = [declaration[0].split("=")[0].rstrip() + " = …"]
             out.append("```go\n" + "\n".join(declaration) + "\n```\n")
             if doc: out.append(first_sentence(doc) + "\n")
-    current = None
     rows = []
     def flush():
         if rows:
@@ -142,24 +149,30 @@ def render_output(output):
     return "\n".join(out)
 
 
-
 def write_page(folder, page, goos, goarch):
     environment = dict(os.environ)
     if goos:
         environment["GOOS"], environment["GOARCH"] = goos, goarch
         environment["CGO_ENABLED"] = "1"  # without it, go doc leaves out the files that use cgo
+    tags = BUILD_TAGS.get(folder, "")
+    if tags:
+        environment["GOFLAGS"] = "-tags=" + tags  # go doc has no -tags of its own
     output = subprocess.run(["go", "doc", "-all", "./" + folder], capture_output=True, text=True,
                             check=True, env=environment).stdout
     body = render_output(output)
-    import_path = MODULE + ("/" + folder if folder != "." else "")
+    import_path = MODULE + "/" + folder
     built = f"\n> Built only with `GOOS={goos}`.\n" if goos else ""
-    text = (f"# {folder if folder != '.' else MODULE.split('/')[-1]}\n\n```go\nimport \"{import_path}\"\n```\n{built}\n"
+    if tags:
+        built = f"\n> Built only with the `{tags}` build tag.\n"
+    if folder in BUILD_NOTES:
+        built = f"\n> {BUILD_NOTES[folder]}\n"
+    text = (f"# {folder}\n\n```go\nimport \"{import_path}\"\n```\n{built}\n"
             f"{body}\n---\n\n[← Reference](0-packages.md) · generated from the doc comments by `generate.py`\n")
     with open(os.path.join("docs", "5-reference", page), "w") as file:
         file.write(text)
 
 
 if __name__ == "__main__":
-    for folder, page, goos, goarch, _ in PACKAGES:
+    for folder, page, goos, goarch in PACKAGES:
         write_page(folder, page, goos, goarch)
         print("wrote", page)

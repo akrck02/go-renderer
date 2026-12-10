@@ -23,7 +23,7 @@ type Mesh struct {
 
 ### Model
 
-Model is a set of meshes drawn together, as a file loaded with loaders.LoadModel.
+Model is a set of meshes drawn together, as a file loaded with gltf.LoadModel.
 
 ```go
 type Model struct {
