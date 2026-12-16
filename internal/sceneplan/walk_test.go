@@ -102,6 +102,22 @@ func TestEachLevelOfAnInstancedNodeIsDrawnInItsOwnMaterialAndCountedInItsPass(te
 	}
 }
 
+// A node with a single mesh drawn into the sun's shadow map is counted in the shadow pass, as its
+// batches are: the frame's statistics tell the camera's draws apart from the shadow's.
+func TestASingleMeshDrawnInTheShadowPassIsCountedInIt(test *testing.T) {
+	solid := placedAt(cube(2), 0, 0, -10)
+	world := scene.New()
+	world.Nodes = []*scene.Node{solid}
+	planner := NewPlanner(countingStore{})
+	frame := planner.Plan(world, lookingDownMinusZ, 800, 600, ShadowSettings{})
+	planner.DrawCommand(frame.Commands[0], frame.View, ShadowPass, &idleDrawer{})
+	statistics := planner.Statistics(0)
+	if statistics.DrawCalls != 0 || statistics.ShadowDrawCalls != 1 || statistics.ShadowTriangles != 12 {
+		test.Errorf("a cube drawn in the shadow pass counted %d main draws, %d shadow draws and %d shadow triangles; want 0, 1 and 12",
+			statistics.DrawCalls, statistics.ShadowDrawCalls, statistics.ShadowTriangles)
+	}
+}
+
 // idleDrawer asks nothing of a GPU: what is left is the walk's own cost.
 type idleDrawer struct{}
 
