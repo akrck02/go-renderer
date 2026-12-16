@@ -48,6 +48,7 @@ type SceneRenderer struct {
 	attributesOn bool                   // the vertex attributes were switched on in the context
 	frameLights  []sceneplan.FrameLight // the frame's point lights, which each draw takes a few of
 	plans        int                    // frames planned, so tests can tell DrawViews plans once
+	drawer       commandDrawer          // what the planner's walk draws through
 }
 
 // NewSceneRenderer compiles the shaders and prepares the overlay's atlas; the overlay's text is
@@ -209,54 +210,58 @@ func (renderer *SceneRenderer) drawCommands(commands []sceneplan.Command, view s
 	if len(commands) == 0 {
 		return
 	}
-	functions := renderer.functions
 	renderer.program.use()
-	functions.Enable(DepthTest)
-	functions.SetDepthFunction(LessOrEqual)
-	transparent := commands[0].Transparent
-	if transparent {
-		functions.Enable(Blend)
-		functions.SetDepthWrite(false) // translucent surfaces do not hide what is drawn after them
-	}
-	blending := sceneplan.BlendNone
-	for _, command := range commands {
-		if wanted := sceneplan.BlendingOf(command); transparent && wanted != blending {
-			renderer.blendFor(wanted)
-			blending = wanted
-		}
-		renderer.drawCommand(command, view)
-	}
-	if transparent {
+	renderer.functions.Enable(DepthTest)
+	renderer.functions.SetDepthFunction(LessOrEqual)
+	renderer.drawer = commandDrawer{renderer}
+	renderer.planner.Walk(commands, view, &renderer.drawer)
+}
+
+// commandDrawer makes the GPU calls of the planner's walk over a frame's commands (sceneplan.Drawer).
+type commandDrawer struct{ renderer *SceneRenderer }
+
+// SetBlending mixes what is drawn next over what is behind it by alpha, or adds its light; a
+// translucent surface does not hide what is drawn after it, so it writes no depth.
+func (drawer *commandDrawer) SetBlending(blending sceneplan.Blending) {
+	functions := drawer.renderer.functions
+	switch blending {
+	case sceneplan.BlendNone:
 		functions.SetDepthWrite(true)
 		functions.Disable(Blend)
-	}
-}
-
-// blendFor mixes what is drawn next over what is behind it by alpha, or adds its light.
-func (renderer *SceneRenderer) blendFor(blending sceneplan.Blending) {
-	if blending == sceneplan.BlendAdditive {
-		renderer.functions.SetBlendFactors(SourceAlpha, One, One, OneMinusSourceAlpha)
 		return
+	case sceneplan.BlendAdditive:
+		functions.SetBlendFactors(SourceAlpha, One, One, OneMinusSourceAlpha)
+	default:
+		functions.SetBlendFactors(SourceAlpha, OneMinusSourceAlpha, One, OneMinusSourceAlpha)
 	}
-	renderer.functions.SetBlendFactors(SourceAlpha, OneMinusSourceAlpha, One, OneMinusSourceAlpha)
+	functions.Enable(Blend)
+	functions.SetDepthWrite(false)
 }
 
-func (renderer *SceneRenderer) drawCommand(command sceneplan.Command, view sceneplan.Viewpoint) {
-	program := renderer.program
+// BeginCommand sets the command's material, lights and place.
+func (drawer *commandDrawer) BeginCommand(command sceneplan.Command) {
+	renderer := drawer.renderer
 	renderer.setMaterial(command.Material)
 	renderer.setDrawLights(command.Lights)
-	if command.Node.Instances != nil {
-		renderer.drawInstances(command, view)
-		return
-	}
-	mesh, visible := renderer.planner.MeshToDraw(command, view)
-	if !visible {
-		return
-	}
 	renderer.setModel(command.World)
-	program.setVector4("tint", graphics.Vector{1, 1, 1, 1})
-	renderer.drawMesh(mesh, command.Material)
-	renderer.planner.Count(sceneplan.MainPass, mesh, 0)
+	renderer.program.setVector4("tint", graphics.Vector{1, 1, 1, 1})
+}
+
+// SwitchMaterial sets a level's own material.
+func (drawer *commandDrawer) SwitchMaterial(_ sceneplan.Command, material *scene.Material) {
+	drawer.renderer.setMaterial(material)
+}
+
+// Draw draws a mesh, or a batch as the meshes holding its copies, one call each.
+func (drawer *commandDrawer) Draw(batch sceneplan.Batch, material *scene.Material) {
+	instances, _ := batch.Handle.(*sceneplan.MergedBatch)
+	if instances == nil {
+		drawer.renderer.drawMesh(batch.Mesh, material)
+		return
+	}
+	for _, merged := range instances.MergedFor(batch.Mesh, batch.Count) {
+		drawer.renderer.drawMesh(merged, material)
+	}
 }
 
 // setMaterial sets what the scene shader draws a material with.
@@ -268,28 +273,6 @@ func (renderer *SceneRenderer) setMaterial(material *scene.Material) {
 	program.setFloat("depthBias", material.DepthBias)
 	program.setInteger("kind", int32(material.Kind))
 	renderer.textures.setTexture(program, material)
-}
-
-// drawInstances draws the visible instances of a node at the level of detail the planner chose
-// for their cell: each batch as meshes holding its copies, one call each, in its level's material.
-func (renderer *SceneRenderer) drawInstances(command sceneplan.Command, view sceneplan.Viewpoint) {
-	drawn := command.Material // the material set for the command
-	for _, batch := range renderer.planner.InstanceBatches(command, view, sceneplan.MainPass) {
-		instances, _ := batch.Handle.(*sceneplan.MergedBatch)
-		if instances == nil || batch.Count == 0 {
-			continue
-		}
-		if material := sceneplan.LevelMaterial(batch.Mesh, command.Material); material != drawn {
-			renderer.setMaterial(material)
-			drawn = material
-		}
-		renderer.setModel(command.World)
-		renderer.program.setVector4("tint", graphics.Vector{1, 1, 1, 1})
-		for _, merged := range instances.MergedFor(batch.Mesh, batch.Count) {
-			renderer.drawMesh(merged, drawn)
-		}
-		renderer.planner.Count(sceneplan.MainPass, batch.Mesh, batch.Count)
-	}
 }
 
 // setModel sets the model matrix, and the normal matrix and handedness that go with it.
