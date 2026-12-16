@@ -57,8 +57,9 @@ type SceneRenderer struct {
 	// they are taken into, reused.
 	releasedBatches *handles.Released[*instanceBatch]
 	batchesLetGo    []*instanceBatch
-	made            madeObjects // what it made that only it can find again, for Release
-	released        bool        // Release ran: the renderer must not draw, and a second Release does nothing
+	made            madeObjects   // what it made that only it can find again, for Release
+	drawer          commandDrawer // what the planner's walk draws through
+	released        bool          // Release ran: the renderer must not draw, and a second Release does nothing
 }
 
 // ShadowSettings controls the sun's shadows: whether they are drawn, and the shadow map's
@@ -238,7 +239,8 @@ func (renderer *SceneRenderer) renderShadows(world *scene.Scene, frame sceneplan
 		return err
 	}
 	drawCaster := func(program *shaderProgram, command sceneplan.Command) {
-		renderer.drawGeometry(program, command, frame.Shadow.View, sceneplan.ShadowPass)
+		renderer.drawer = commandDrawer{renderer: renderer, program: program, which: sceneplan.ShadowPass}
+		renderer.planner.DrawCommand(command, frame.Shadow.View, sceneplan.ShadowPass, &renderer.drawer)
 	}
 	renderer.shadow.renderShadowPass(frame.Commands, frame.Shadow.Region, world.Environment.EffectiveVerticalScale(), world.Environment.Wind, seconds, renderer.textures, drawCaster)
 	return nil
@@ -315,21 +317,13 @@ func setSeason(program *shaderProgram, environment scene.Environment) {
 	program.setVector3("snowColor", environment.Snow.Color)
 }
 
+// executeDrawCommands draws commands from the camera, in the main pass, through the planner's walk.
 func (renderer *SceneRenderer) executeDrawCommands(commands []sceneplan.Command, view sceneplan.Viewpoint) {
 	gl.UseProgram(renderer.sceneProgram.handle)
 	gl.Enable(gl.DEPTH_TEST)
 	gl.DepthFunc(gl.LEQUAL)
-	blending := sceneplan.BlendNone
-	for _, command := range commands {
-		if wanted := sceneplan.BlendingOf(command); wanted != blending {
-			setBlending(wanted)
-			blending = wanted
-		}
-		renderer.drawNode(command, view)
-	}
-	if blending != sceneplan.BlendNone {
-		disableBlending()
-	}
+	renderer.drawer = commandDrawer{renderer: renderer, program: renderer.sceneProgram, which: sceneplan.MainPass}
+	renderer.planner.Walk(commands, view, &renderer.drawer)
 	gl.BindVertexArray(0)
 }
 
@@ -351,15 +345,6 @@ func setBlending(blending sceneplan.Blending) {
 func disableBlending() {
 	gl.DepthMask(true)
 	gl.Disable(gl.BLEND)
-}
-
-func (renderer *SceneRenderer) drawNode(command sceneplan.Command, view sceneplan.Viewpoint) {
-	program := renderer.sceneProgram
-	renderer.setMaterial(command.Material)
-	program.setInteger("levelVariationEnabled", boolToInteger(command.SeaSurface && renderer.levelVariation.active))
-	program.setInteger("seaSurface", boolToInteger(command.SeaSurface))
-	renderer.setDrawLights(command.Lights)
-	renderer.drawGeometry(program, command, view, sceneplan.MainPass)
 }
 
 // setMaterial sets what the scene shader draws a material with.

@@ -6,26 +6,65 @@ import (
 	"github.com/go-gl/gl/v4.1-core/gl"
 )
 
-// drawGeometry draws a command's mesh as seen from a viewpoint: culled against it and at the
-// level of detail its apparent size calls for (sceneplan chooses). Materials must already be set.
-func (renderer *SceneRenderer) drawGeometry(program *shaderProgram, command sceneplan.Command, view sceneplan.Viewpoint, which sceneplan.Pass) {
-	program.setModel(command.World)
-	program.setFloat("sway", command.Material.Sway)
-	program.setFloat("depthBias", passBias(command.Material, which))
-	if command.Node.Instances != nil {
-		renderer.drawVisibleInstances(program, command, view, which)
+// commandDrawer makes the GPU calls of the planner's walk over a frame's commands
+// (sceneplan.Drawer) in a pass, with a program: the scene's in the main pass; in the shadow pass
+// the depth program a caster's material asks for (plain or masked), which a level's can change.
+type commandDrawer struct {
+	renderer *SceneRenderer
+	program  *shaderProgram
+	which    sceneplan.Pass
+}
+
+// SetBlending mixes what is drawn next with what is behind it (setBlending).
+func (drawer *commandDrawer) SetBlending(blending sceneplan.Blending) { setBlending(blending) }
+
+// BeginCommand sets the command's place, and in the main pass its material and lights.
+func (drawer *commandDrawer) BeginCommand(command sceneplan.Command) {
+	if drawer.which == sceneplan.MainPass {
+		renderer, program := drawer.renderer, drawer.program
+		renderer.setMaterial(command.Material)
+		program.setInteger("levelVariationEnabled", boolToInteger(command.SeaSurface && renderer.levelVariation.active))
+		program.setInteger("seaSurface", boolToInteger(command.SeaSurface))
+		renderer.setDrawLights(command.Lights)
+	}
+	drawer.place(command, command.Material)
+}
+
+// place sets where the program draws a command, bent by the command's sway, with a material's bias.
+func (drawer *commandDrawer) place(command sceneplan.Command, material *scene.Material) {
+	drawer.program.setModel(command.World)
+	drawer.program.setFloat("sway", command.Material.Sway)
+	drawer.program.setFloat("depthBias", passBias(material, drawer.which))
+}
+
+// SwitchMaterial sets a level's material: in the shadow pass by its depth program, which then
+// needs the command's place too.
+func (drawer *commandDrawer) SwitchMaterial(command sceneplan.Command, material *scene.Material) {
+	if drawer.which == sceneplan.MainPass {
+		drawer.renderer.setMaterial(material)
 		return
 	}
-	mesh, visible := renderer.planner.MeshToDraw(command, view)
-	if !visible {
+	depth := drawer.renderer.shadow.programs.forMaterial(material, drawer.renderer.textures)
+	if depth != drawer.program {
+		drawer.program = depth
+		drawer.place(command, material)
+	}
+}
+
+// Draw draws a mesh, uploaded the first time, or a batch of instances in one call; each reads its
+// UVs once it is drawn textured.
+func (drawer *commandDrawer) Draw(batch sceneplan.Batch, material *scene.Material) {
+	instances, _ := batch.Handle.(*instanceBatch)
+	if instances == nil {
+		buffers := uploadMesh(drawer.renderer.self, batch.Mesh)
+		if drawer.which == sceneplan.MainPass {
+			ensureUVs(buffers, batch.Mesh, material)
+		}
+		drawSingle(drawer.program, buffers)
 		return
 	}
-	buffers := uploadMesh(renderer.self, mesh)
-	if which == sceneplan.MainPass {
-		ensureUVs(buffers, mesh, command.Material)
-	}
-	drawSingle(program, buffers)
-	renderer.planner.Count(which, mesh, 0)
+	instances.ensureUVs(batch.Mesh, material)
+	drawInstanced(drawer.program, instances, batch.Count)
 }
 
 // passBias is the depth bias a pass draws a material with: its own in the main pass, which the
@@ -36,43 +75,6 @@ func passBias(material *scene.Material, which sceneplan.Pass) float32 {
 		return 0
 	}
 	return material.DepthBias
-}
-
-// drawVisibleInstances draws the visible cells of an instanced node, one call per level of detail,
-// each level in its own material: in the shadow pass too, so a level cut out as a card casts the
-// shadow of its picture, not of the finer version's.
-func (renderer *SceneRenderer) drawVisibleInstances(program *shaderProgram, command sceneplan.Command, view sceneplan.Viewpoint, which sceneplan.Pass) {
-	drawn := command.Material // the material set for the command
-	for _, batch := range renderer.planner.InstanceBatches(command, view, which) {
-		buffers, _ := batch.Handle.(*instanceBatch)
-		if buffers == nil || batch.Count == 0 {
-			continue
-		}
-		if material := sceneplan.LevelMaterial(batch.Mesh, command.Material); material != drawn {
-			program = renderer.switchMaterial(program, command, material, which)
-			drawn = material
-		}
-		buffers.ensureUVs(batch.Mesh, drawn)
-		drawInstanced(program, buffers, batch.Count)
-		renderer.planner.Count(which, batch.Mesh, batch.Count)
-	}
-}
-
-// switchMaterial sets a level's material for the rest of a command's batches and gives back the
-// program to draw them with: the scene's in the main pass; in the shadow pass the depth program
-// the material asks for (plain or masked), which then needs the command's own uniforms too.
-func (renderer *SceneRenderer) switchMaterial(program *shaderProgram, command sceneplan.Command, material *scene.Material, which sceneplan.Pass) *shaderProgram {
-	if which == sceneplan.MainPass {
-		renderer.setMaterial(material)
-		return program
-	}
-	depth := renderer.shadow.programs.forMaterial(material, renderer.textures)
-	if depth != program {
-		depth.setModel(command.World)
-		depth.setFloat("sway", command.Material.Sway)
-		depth.setFloat("depthBias", passBias(material, which))
-	}
-	return depth
 }
 
 // instanceBatch is an instance buffer drawn with one version of the mesh.
