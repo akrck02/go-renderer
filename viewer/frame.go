@@ -29,7 +29,7 @@ func (session *viewer) advance(app *window.Application, seconds float64) error {
 	state := &unclaimed
 	session.world.Overlay.Advance(seconds)
 	session.handleShortcuts(state, seconds)
-	session.cameras.followVerticalScale(session.world.Environment.EffectiveVerticalScale())
+	session.cameras.followVerticalScale(session.world.Environment.Effective().VerticalScale)
 	session.cameras.move(&app.Camera, state, seconds)
 	if session.stillChanging(app, before) {
 		app.Input.RequestFrame(0)

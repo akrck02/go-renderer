@@ -84,7 +84,7 @@ func TestTheSkyImageOfASceneLetGoOfIsDeletedFromTheGPU(test *testing.T) {
 	if _, found := skyTexture(renderer, closedImage); found {
 		test.Error("the sky image of a scene let go of still names its texture")
 	}
-	if keptTexture, _ := skyTexture(renderer, kept.Environment.EffectiveSky().DayImage); gl.IsTexture(texture) && texture != keptTexture {
+	if keptTexture, _ := skyTexture(renderer, kept.Environment.Effective().Sky.DayImage); gl.IsTexture(texture) && texture != keptTexture {
 		test.Error("the texture of a scene let go of is still on the GPU")
 	}
 }

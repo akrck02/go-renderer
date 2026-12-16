@@ -94,7 +94,7 @@ func (modes *cameraModes) toggleWalking(environment *scene.Environment) {
 		modes.orbit.Face(modes.walk.Heading())
 		return
 	}
-	modes.savedScale = environment.EffectiveVerticalScale()
+	modes.savedScale = environment.Effective().VerticalScale
 	environment.VerticalScale = 1
 	modes.walk.X, modes.walk.Z = modes.orbit.Target[0], modes.orbit.Target[2]
 	modes.walk.Face(modes.orbit.Heading())

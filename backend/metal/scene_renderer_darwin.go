@@ -522,7 +522,7 @@ func (renderer *SceneRenderer) drawSky(encoder unsafe.Pointer, environment scene
 	if !invertible {
 		return
 	}
-	sky := environment.EffectiveSky()
+	sky := environment.Effective().Sky
 	uniforms := skyUniformsFor(environment, plan.Light, camera, inverse, seconds)
 	C.sceneEncoderSetPipeline(encoder, renderer.pipelines.sky)
 	C.sceneEncoderSetDepthState(encoder, renderer.depthStates.blended)

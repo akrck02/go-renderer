@@ -75,16 +75,17 @@ func TestTheSunStopsAtItsHighestAndLowest(test *testing.T) {
 }
 
 // A scene.Scene literal is lit by daylight: each light field it leaves zero takes the default
-// (Environment.EffectiveLight). The viewer's sun control writes SunDirection when the session
+// (Environment.Effective). The viewer's sun control writes SunDirection when the session
 // starts, even with no -sun-azimuth or -sun-elevation; the sun's colour and the ambient it left
 // zero must still take their defaults, or the scene the program handed the viewer opens dark.
 func TestTheViewerKeepsALiteralScenesDaylight(test *testing.T) {
 	world := &scene.Scene{}
 	session := newViewer(world)
 	session.start(DefaultOptions().Start)
-	light, defaults := world.Environment.EffectiveLight(), scene.DefaultEnvironment()
+	light, defaults := world.Environment.Effective(), scene.DefaultEnvironment()
 	if light.SunColor != defaults.SunColor || light.Ambient != defaults.Ambient {
 		test.Errorf("a literal scene opened in the viewer has a sun of %v and an ambient of %v; the default light has %v and %v",
 			light.SunColor, light.Ambient, defaults.SunColor, defaults.Ambient)
 	}
 }
+

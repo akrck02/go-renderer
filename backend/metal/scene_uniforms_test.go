@@ -79,7 +79,7 @@ func TestATexturedDrawTellsTheShaderHowToReadItsTexture(test *testing.T) {
 }
 
 // A program may write scene.Scene{} and leave its light unset: OpenGL and gles light it as the
-// default environment (Environment.EffectiveLight), its ambient and the sky's sun too. Metal must
+// default environment (Environment.Effective), its ambient and the sky's sun too. Metal must
 // show the same frame, so its uniforms are filled from the effective light, not the zeros.
 func TestAZeroEnvironmentIsLitAndItsSkyShowsTheSunAsTheDefaultOne(test *testing.T) {
 	defaults := scene.DefaultEnvironment()

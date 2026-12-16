@@ -7,16 +7,16 @@ import (
 	"github.com/akrck02/go-renderer/scene"
 )
 
-// ExampleEnvironment_EffectiveLight shows the two ways a scene's light can be read. A program
+// ExampleEnvironment_Effective shows the two ways a scene's light can be read. A program
 // that writes an Environment by hand and sets only what it cares about (here a low sun) keeps the
 // default for every light field it left zero; one that means its zeros (a cave with no ambient
 // light) says so with ExactLight.
-func ExampleEnvironment_EffectiveLight() {
+func ExampleEnvironment_Effective() {
 	sketched := scene.Environment{SunDirection: graphics.Vector{0, 0.3, 1, 0}}
-	fmt.Println("sketched ambient:", sketched.EffectiveLight().Ambient > 0)
+	fmt.Println("sketched ambient:", sketched.Effective().Ambient > 0)
 
 	cave := scene.Environment{SunDirection: graphics.Vector{0, 0.3, 1, 0}, ExactLight: true}
-	fmt.Println("cave ambient:", cave.EffectiveLight().Ambient)
+	fmt.Println("cave ambient:", cave.Effective().Ambient)
 	// Output:
 	// sketched ambient: true
 	// cave ambient: 0

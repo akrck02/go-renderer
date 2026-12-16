@@ -22,7 +22,7 @@ clear afternoon; you change only what you need.
 Why start from a full forecast instead of an empty one? Because an empty one would be pitch black:
 a sun of no colour and no light from the sky. So even a scene written by hand
 (`&scene.Scene{}`) is lit: each light field left at zero takes its default
-(`Environment.EffectiveLight()`), so setting only the sun's direction keeps the usual colours.
+(`Environment.Effective()`), so setting only the sun's direction keeps the usual colours.
 `scene.New()` also sets `ExactLight`, which says your zeros mean what they say: an `Ambient` of 0
 is no light from the sky at all, which a cave or a night lit only by lamps wants.
 

@@ -9,7 +9,7 @@ import (
 	"github.com/akrck02/go-renderer/viewpoint"
 )
 
-// Each light field left zero means the default one (scene.Environment.EffectiveLight), and opengl
+// Each light field left zero means the default one (scene.Environment.Effective), and opengl
 // and gles light a scene literal so. The 3DS must too: reading environment.Ambient itself, 0 in a
 // literal, lit such a scene by the sun alone, every face turned from it black. The 3DS shades a
 // literal scene as it shades the default environment's.

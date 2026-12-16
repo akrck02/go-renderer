@@ -249,7 +249,7 @@ func checkNoMagentaUnderTheGlass(test *testing.T, framebuffer uint32, frame stri
 }
 
 // scene.Scene is a struct a program fills itself, and Go's way is that a literal works: a zero
-// Environment means the default light (Environment.EffectiveLight), so a Scene literal, not made
+// Environment means the default light (Environment.Effective), so a Scene literal, not made
 // by scene.New, shows its lit ground (not a floor and a sky all black, with nothing to say why),
 // and is drawn as scene.New's scene is, its ambient as well as its sun, by both renderers.
 func TestALiteralSceneIsDrawnAsNewsScene(test *testing.T) {
@@ -280,7 +280,7 @@ func TestGlesDrawsAZeroEnvironmentAsTheDefaultLight(test *testing.T) {
 	zero := &scene.Scene{Nodes: made.Nodes}
 	portable.Draw(zero, lens, lightTestSide, lightTestSide)
 	unset := middlePixel()
-	given := &scene.Scene{Nodes: made.Nodes, Environment: zero.Environment.EffectiveLight()}
+	given := &scene.Scene{Nodes: made.Nodes, Environment: zero.Environment.Effective()}
 	portable.Draw(given, lens, lightTestSide, lightTestSide)
 	if shown := middlePixel(); shown != unset {
 		test.Errorf("a zero environment shows %v, the default light given outright %v", unset, shown)

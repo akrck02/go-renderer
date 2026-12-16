@@ -72,7 +72,7 @@ func (node *Node) Walkable() bool { return node.Mesh != nil && (node.Mesh.Ground
 // Scene is everything a renderer draws: the tree of nodes, the environment, the point lights
 // and the overlay. Backends read it; programs build it and change it between frames. New makes
 // one with the default environment written out; a Scene literal works too, its zero Environment
-// meaning the same daylight (Environment.EffectiveLight).
+// meaning the same daylight (Environment.Effective).
 type Scene struct {
 	Nodes       []*Node
 	Environment Environment

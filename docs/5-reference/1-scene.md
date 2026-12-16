@@ -113,7 +113,7 @@ type DetailLevel struct {
 
 ### Environment
 
-Environment holds the lighting and atmosphere. Its zero value is daylight, as DefaultEnvironment gives: each light field left zero means the default one (EffectiveLight), and every other field says what its zero means, so a Scene literal is lit. A light whose zeros mean none (a cave, a night lit only by lamps) says so with ExactLight, which DefaultEnvironment, scene.New and gltf's scenes already set.
+Environment holds the lighting and atmosphere. Its zero value is daylight, as DefaultEnvironment gives: each light field left zero means the default one (Effective), and every other field says what its zero means, so a Scene literal is lit. A light whose zeros mean none (a cave, a night lit only by lamps) says so with ExactLight, which DefaultEnvironment, scene.New and gltf's scenes already set.
 
 ```go
 type Environment struct {
@@ -133,7 +133,7 @@ type Environment struct {
 	Snow          *Snow           // snow on the ground above a height (nil = none)
 	FoliageTint   graphics.Vector // colour foliage materials take (alpha = how much; zero = none): the season's
 	// ExactLight says the light fields are exact: a field left zero is none, an ambient of 0 no
-	// ambient at all. Without it, each light field left zero takes its default (EffectiveLight).
+	// ambient at all. Without it, each light field left zero takes its default (Effective).
 	ExactLight bool
 }
 ```
@@ -141,10 +141,8 @@ type Environment struct {
 | Function or method | |
 |---|---|
 | `func DefaultEnvironment() Environment` | DefaultEnvironment returns a daylight environment. |
-| `func (environment Environment) Daylight() Daylight` | Daylight computes the sky and the lighting for the current sun direction, from the effective light (EffectiveLight). |
-| `func (environment Environment) EffectiveLight() Environment` | EffectiveLight returns the environment with each light field left zero set to the default one: the sun's direction and colour, the sky's and the ground's ambient colours, the ambient amount and the fog's colour, one by one, as Material's Effective fields are. |
-| `func (environment Environment) EffectiveSky() *Sky` | EffectiveSky returns the sky, or the default sky when unset. |
-| `func (environment Environment) EffectiveVerticalScale() float32` | EffectiveVerticalScale returns the vertical scale, treating 0 as 1. |
+| `func (environment Environment) Daylight() Daylight` | Daylight computes the sky and the lighting for the current sun direction, from the effective light (Effective). |
+| `func (environment Environment) Effective() Environment` | Effective is the environment with each field left zero set to its default: the sky (DefaultSky) and the vertical scale (1) always, and each light field unless ExactLight says its zeros mean none. |
 
 ### HeaderLine
 
@@ -422,7 +420,7 @@ type PointLight struct {
 
 ### Scene
 
-Scene is everything a renderer draws: the tree of nodes, the environment, the point lights and the overlay. Backends read it; programs build it and change it between frames. New makes one with the default environment written out; a Scene literal works too, its zero Environment meaning the same daylight (Environment.EffectiveLight).
+Scene is everything a renderer draws: the tree of nodes, the environment, the point lights and the overlay. Backends read it; programs build it and change it between frames. New makes one with the default environment written out; a Scene literal works too, its zero Environment meaning the same daylight (Environment.Effective).
 
 ```go
 type Scene struct {
@@ -591,10 +589,7 @@ type Water struct {
 
 | Function or method | |
 |---|---|
-| `func (water *Water) EffectiveColorDepth() float32` | EffectiveColorDepth returns the color depth, deriving it from the floor depth when unset. |
-| `func (water *Water) EffectiveFloorDepth() float32` | EffectiveFloorDepth returns the floor depth, deriving it from the size when unset. |
-| `func (water *Water) EffectiveShoreFade() float32` | EffectiveShoreFade returns the shore fade depth, deriving it from the color depth when unset. |
-| `func (water *Water) EffectiveWaveLength() float32` | EffectiveWaveLength returns the wave length, deriving it from the size when unset. |
+| `func (water *Water) Effective() Water` | Effective is the water with each length and depth left zero (or below) set to its default, as the fields' comments say: the wave length and the floor depth from the size, the colour depth from the floor depth, and the shore fade from the colour depth. |
 | `func (water *Water) LevelAt(x, z float32) float32` | LevelAt returns the height of the water surface at a point. |
 
 ### Wind

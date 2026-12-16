@@ -249,3 +249,15 @@ or calls `MarkChanged` changes nothing; one that reads the marks, as a renderer 
 | `LevelVariation.ClearDirty()`, `LevelVariation.Version()` | `LevelVariation.TakeChanges()` |
 | `Instances.Version()` | `Instances.TakeChanges()` |
 | `Instances.Changed` (the field) | `Instances.MarkChanged(indices...)` to write it; readers use `TakeChanges` and `ChangedSince` |
+
+The defaults of a field left zero are read one way too: through the whole value, filled in.
+
+| Gone from `scene` | What replaces it |
+|---|---|
+| `Environment.EffectiveLight()` | `Environment.Effective()` |
+| `Environment.EffectiveSky()` | `Environment.Effective().Sky` |
+| `Environment.EffectiveVerticalScale()` | `Environment.Effective().VerticalScale` |
+| `Water.EffectiveWaveLength()` | `Water.Effective().WaveLength` |
+| `Water.EffectiveFloorDepth()` | `Water.Effective().FloorDepth` |
+| `Water.EffectiveColorDepth()` | `Water.Effective().ColorDepth` |
+| `Water.EffectiveShoreFade()` | `Water.Effective().ShoreFade` |

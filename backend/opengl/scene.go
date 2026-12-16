@@ -170,7 +170,7 @@ func (renderer *SceneRenderer) drawArea(world *scene.Scene, camera viewpoint.Len
 	renderer.restoreFramebuffers() // the map passes drew into their own
 	shadowsReady := err == nil && frame.Shadow.Enabled
 	clearFrame(frame.Light, area, over)
-	renderer.setFrameUniforms(world.Environment.EffectiveLight(), frame.Light, camera, frame.Matrices, seconds)
+	renderer.setFrameUniforms(world.Environment.Effective(), frame.Light, camera, frame.Matrices, seconds)
 	renderer.shadow.bindForLighting(renderer.sceneProgram, frame.Shadow.Region, shadowsReady)
 	renderer.seabed.bindForWater(renderer.sceneProgram, world.Environment.Water)
 	renderer.levelVariation.bind(renderer.sceneProgram, world.Environment.Water)
@@ -179,7 +179,7 @@ func (renderer *SceneRenderer) drawArea(world *scene.Scene, camera viewpoint.Len
 	renderer.measurePass("scene", func() { renderer.executeDrawCommands(frame.Opaque, frame.View) })
 	if !over {
 		renderer.measurePass("sky", func() {
-			renderer.sky.draw(world.Environment.EffectiveLight(), frame.Light, camera, frame.Matrices, seconds)
+			renderer.sky.draw(world.Environment.Effective(), frame.Light, camera, frame.Matrices, seconds)
 		})
 		renderer.sky.keepImagesShownBy(world)
 	}
@@ -242,7 +242,7 @@ func (renderer *SceneRenderer) renderShadows(world *scene.Scene, frame sceneplan
 		renderer.drawer = commandDrawer{renderer: renderer, program: program, which: sceneplan.ShadowPass}
 		renderer.planner.DrawCommand(command, frame.Shadow.View, sceneplan.ShadowPass, &renderer.drawer)
 	}
-	renderer.shadow.renderShadowPass(frame.Commands, frame.Shadow.Region, world.Environment.EffectiveVerticalScale(), world.Environment.Wind, seconds, renderer.textures, drawCaster)
+	renderer.shadow.renderShadowPass(frame.Commands, frame.Shadow.Region, world.Environment.Effective().VerticalScale, world.Environment.Wind, seconds, renderer.textures, drawCaster)
 	return nil
 }
 
@@ -280,14 +280,15 @@ func clearFrame(light scene.Daylight, area Area, over bool) {
 	gl.Disable(gl.CULL_FACE)
 }
 
-// setFrameUniforms sets what every draw of the frame shares; the light is the sun or the moon.
+// setFrameUniforms sets what every draw of the frame shares, from the effective environment
+// (Environment.Effective); the light is the sun or the moon.
 func (renderer *SceneRenderer) setFrameUniforms(environment scene.Environment, light scene.Daylight, camera viewpoint.Lens, matrices sceneplan.CameraMatrices, seconds float64) {
 	program := renderer.sceneProgram
 	gl.UseProgram(program.handle)
 	program.setMatrix("projection", matrices.Projection)
 	program.setMatrix("view", matrices.View)
 	program.setVector4("depthBiasAxis", sceneplan.DepthBiasAxis(matrices.View, matrices.Projection))
-	program.setFloat("verticalScale", environment.EffectiveVerticalScale())
+	program.setFloat("verticalScale", environment.VerticalScale)
 	program.setVector3("sunDirection", light.LightDirection)
 	program.setVector3("sunColor", light.LightColor)
 	program.setVector3("skyColor", light.SkyLight)

@@ -40,7 +40,7 @@ func (view View) PointOnPlane(x, y float64, height float32) (graphics.Vector, bo
 	if !inSight {
 		return graphics.Vector{}, false
 	}
-	scale := view.session.world.Environment.EffectiveVerticalScale()
+	scale := view.session.world.Environment.Effective().VerticalScale
 	point, hit := ray.PointAtHeight(height * scale)
 	point[1] = height
 	return point, hit
@@ -60,7 +60,7 @@ func (view View) PointOnGround(x, y float64) (graphics.Vector, bool) {
 	if !found {
 		return graphics.Vector{}, false
 	}
-	return ray.PointOnGround(world.GroundHeight, world.Environment.EffectiveVerticalScale(), lowest, highest)
+	return ray.PointOnGround(world.GroundHeight, world.Environment.Effective().VerticalScale, lowest, highest)
 }
 
 // FrameGround asks the cameras to show a rectangle of ground whole (x and z from minimum to

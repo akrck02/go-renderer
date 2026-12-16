@@ -26,10 +26,10 @@ type Daylight struct {
 }
 
 // Daylight computes the sky and the lighting for the current sun direction, from the effective
-// light (EffectiveLight).
+// light (Effective).
 func (environment Environment) Daylight() Daylight {
-	environment = environment.EffectiveLight()
-	sky := environment.EffectiveSky()
+	environment = environment.Effective()
+	sky := environment.Sky
 	sunHeight := environment.SunDirection.Normalize()[1]
 	light := Daylight{
 		DayAmount:      smoothStep(-0.12, 0.08, sunHeight),

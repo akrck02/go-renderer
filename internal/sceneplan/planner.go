@@ -74,7 +74,7 @@ type ShadowPlan struct {
 func (planner *Planner) Plan(world *scene.Scene, camera viewpoint.Lens, width, height int, shadows ShadowSettings) Frame {
 	planner.forgetWhatFramesNoLongerMeet()
 	planner.frameNumber++
-	planner.verticalScale = world.Environment.EffectiveVerticalScale()
+	planner.verticalScale = world.Environment.Effective().VerticalScale
 	planner.counters = [passCount]counter{}
 	frame := Frame{Matrices: ComputeCameraMatrices(camera, width, height), Light: world.Environment.Daylight()}
 	frame.View = newViewpoint(frame.Matrices.ViewProjection, camera)
@@ -111,7 +111,7 @@ func (planner *Planner) forgetWhatFramesNoLongerMeet() {
 
 // planShadows fits the shadow map's region to the camera and the scene.
 func (planner *Planner) planShadows(world *scene.Scene, camera viewpoint.Lens, frame Frame, settings ShadowSettings) ShadowPlan {
-	verticalScale := world.Environment.EffectiveVerticalScale()
+	verticalScale := world.Environment.Effective().VerticalScale
 	extent := shadowExtent(camera, planner.sceneSize)
 	depthRange := extent*2 + planner.sceneHeight*verticalScale*2
 	region := fitShadowRegion(frame.Light.LightDirection, shadowCenter(camera, extent), extent, depthRange, settings.EffectiveResolution())

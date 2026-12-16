@@ -185,7 +185,7 @@ func (painter *Painter) PaintScene(world *scene.Scene, viewProjection graphics.M
 		}
 	}
 	frame := Frame{ViewProjection: viewProjection, Width: width, Height: height, Scale: scale,
-		VerticalScale: world.Environment.EffectiveVerticalScale()}
+		VerticalScale: world.Environment.Effective().VerticalScale}
 	return painter.paint(&world.Overlay, painter.anchorsIn(world), frame)
 }
 

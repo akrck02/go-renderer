@@ -28,12 +28,12 @@ type frameShading struct {
 }
 
 // shadingFor works out a frame's shading from the environment, its daylight and the camera. The
-// ambient amount is the environment's effective one (scene.Environment.EffectiveLight), as gles and
+// ambient amount is the environment's effective one (scene.Environment.Effective), as gles and
 // opengl read it, so a scene literal is lit as the default environment is.
 func shadingFor(environment scene.Environment, light scene.Daylight, camera viewpoint.Lens) frameShading {
 	sunDirection := light.LightDirection.Normalize()
-	ambient := environment.EffectiveLight().Ambient
-	verticalScale := environment.EffectiveVerticalScale()
+	effective := environment.Effective()
+	ambient, verticalScale := effective.Ambient, effective.VerticalScale
 	shading := frameShading{
 		camera:        graphics.Vector{camera.Position[0], camera.Position[1], camera.Position[2], 1},
 		sunDirection:  graphics.Vector{sunDirection[0], sunDirection[1], sunDirection[2], 0},

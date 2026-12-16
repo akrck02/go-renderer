@@ -65,7 +65,8 @@ func newSkyRenderer() (*skyRenderer, error) {
 }
 
 // draw paints the sky where the opaque scene left the far plane uncovered, so the covered pixels
-// cost nothing; it leaves depth testing ready for the transparent scene.
+// cost nothing; it leaves depth testing ready for the transparent scene. The environment is
+// already effective (Environment.Effective).
 func (renderer *skyRenderer) draw(environment scene.Environment, light scene.Daylight, camera viewpoint.Lens, matrices sceneplan.CameraMatrices, seconds float64) {
 	inverse, invertible := matrices.ViewProjection.Inverse()
 	if !invertible {
@@ -76,14 +77,14 @@ func (renderer *skyRenderer) draw(environment scene.Environment, light scene.Day
 	gl.Enable(gl.DEPTH_TEST)
 	gl.DepthFunc(gl.LEQUAL)
 	renderer.drawDome(environment, light, camera, inverse, seconds)
-	renderer.drawConstellations(environment.EffectiveSky(), light, camera, matrices)
+	renderer.drawConstellations(environment.Sky, light, camera, matrices)
 	gl.DepthMask(true)
 	gl.Enable(gl.DEPTH_TEST)
 	gl.DepthFunc(gl.LEQUAL)
 }
 
 func (renderer *skyRenderer) drawDome(environment scene.Environment, light scene.Daylight, camera viewpoint.Lens, inverse graphics.Matrix, seconds float64) {
-	sky := environment.EffectiveSky()
+	sky := environment.Sky
 	program := renderer.program
 	gl.UseProgram(program.handle)
 	program.setMatrix("inverseViewProjection", inverse)
@@ -102,7 +103,7 @@ func (renderer *skyRenderer) drawDome(environment scene.Environment, light scene
 }
 
 func setSunAndDaylight(program *shaderProgram, environment scene.Environment, light scene.Daylight) {
-	sky := environment.EffectiveSky()
+	sky := environment.Sky
 	program.setVector3("sunDirection", environment.SunDirection.Normalize())
 	program.setVector3("sunColor", environment.SunColor)
 	program.setFloat("sunVisible", light.SunVisible)

@@ -86,7 +86,7 @@ func uploadSkyImage(owner contextOwner, skyImage *scene.SkyImage) uint32 {
 // images rather than upload them again every frame. A deleted image forgets its texture, so it is
 // uploaded again if drawn again.
 func (renderer *skyRenderer) keepImagesShownBy(world *scene.Scene) {
-	sky := world.Environment.EffectiveSky()
+	sky := world.Environment.Effective().Sky
 	shown := [2]*scene.SkyImage{sky.DayImage, sky.NightImage}
 	renderer.forgetCollectedScenes()
 	key := weak.Make(world)

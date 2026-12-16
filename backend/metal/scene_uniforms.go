@@ -126,9 +126,9 @@ func metalClipSpace(projection graphics.Matrix) graphics.Matrix {
 
 // frameUniformsFor fills what every draw of the main pass shares, as the OpenGL renderer's
 // setFrameUniforms, bindForLighting, bindForWater and the level variation do. A light left zero
-// is the default one (Environment.EffectiveLight), as there.
+// is the default one (Environment.Effective), as there.
 func frameUniformsFor(environment scene.Environment, frame sceneplan.Frame, camera camera.Lens, seconds float64, shadowsReady bool) frameUniforms {
-	environment = environment.EffectiveLight()
+	environment = environment.Effective()
 	light := frame.Light
 	uniforms := frameUniforms{
 		projection: metalClipSpace(frame.Matrices.Projection), view: frame.Matrices.View,
@@ -137,7 +137,7 @@ func frameUniformsFor(environment scene.Environment, frame sceneplan.Frame, came
 		cameraPosition: camera.Position, foliageTint: environment.FoliageTint,
 		depthBiasAxis: sceneplan.DepthBiasAxis(frame.Matrices.View, frame.Matrices.Projection),
 		fogRange:      [2]float32{environment.FogNear, environment.FogFar},
-		verticalScale: environment.EffectiveVerticalScale(), windStrength: environment.Wind.Strength,
+		verticalScale: environment.VerticalScale, windStrength: environment.Wind.Strength,
 		ambient: environment.Ambient, brightness: light.Brightness, time: float32(seconds),
 		waveLength: sceneplan.WaveLengthFor(environment.Water),
 	}
@@ -155,7 +155,8 @@ func frameUniformsFor(environment scene.Environment, frame sceneplan.Frame, came
 		uniforms.seabedViewProjection = metalClipSpace(frame.Seabed.Region.ViewProjection)
 		uniforms.seabedHeightRange = [2]float32{frame.Seabed.Region.Top, frame.Seabed.Region.Bottom}
 		uniforms.waterShallowColor = sceneplan.ShallowColorOf(water)
-		uniforms.waterColorDepth, uniforms.shoreFadeDepth = water.EffectiveColorDepth(), water.EffectiveShoreFade()
+		effective := water.Effective()
+		uniforms.waterColorDepth, uniforms.shoreFadeDepth = effective.ColorDepth, effective.ShoreFade
 	}
 	if variation := levelVariationOf(environment.Water); variation != nil {
 		uniforms.levelVariationArea = graphics.Vector{variation.MinimumX, variation.MinimumZ, variation.MaximumX, variation.MaximumZ}
@@ -168,7 +169,7 @@ func frameUniformsFor(environment scene.Environment, frame sceneplan.Frame, came
 // OpenGL depth program sets nothing else, so the rest stays zero, as it does there).
 func shadowPassUniforms(environment scene.Environment, region sceneplan.ShadowRegion, seconds float64) frameUniforms {
 	uniforms := frameUniforms{projection: metalClipSpace(region.LightProjection), view: region.LightView,
-		verticalScale: environment.EffectiveVerticalScale(), time: float32(seconds), windStrength: environment.Wind.Strength}
+		verticalScale: environment.Effective().VerticalScale, time: float32(seconds), windStrength: environment.Wind.Strength}
 	uniforms.windDirection[0], uniforms.windDirection[1] = sceneplan.WindDirection(environment.Wind)
 	return uniforms
 }
@@ -232,10 +233,10 @@ func drawUniformsFor(command sceneplan.Command, levelVariationActive bool, frame
 }
 
 // skyUniformsFor fills the sky dome's, as the OpenGL sky renderer does: its sun is the default
-// one when the environment leaves it zero (Environment.EffectiveLight).
+// one when the environment leaves it zero (Environment.Effective).
 func skyUniformsFor(environment scene.Environment, light scene.Daylight, camera camera.Lens, inverse graphics.Matrix, seconds float64) skyUniforms {
-	environment = environment.EffectiveLight()
-	sky := environment.EffectiveSky()
+	environment = environment.Effective()
+	sky := environment.Sky
 	uniforms := skyUniforms{inverseViewProjection: inverse, starRotation: light.StarRotation,
 		cameraPosition: camera.Position, sunDirection: environment.SunDirection.Normalize(), sunColor: environment.SunColor,
 		skyColor: light.Zenith, horizonColor: light.Horizon, twilightColor: sky.TwilightColor,

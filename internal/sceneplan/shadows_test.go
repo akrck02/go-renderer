@@ -89,7 +89,7 @@ func TestShadowsArePlannedOnlyWhenEnabled(test *testing.T) {
 }
 
 // A scene written as a literal leaves the sun out, and is lit as if it had the default one
-// (Environment.EffectiveLight): its shadows must fall away from that sun too. Fitted to a sun
+// (Environment.Effective): its shadows must fall away from that sun too. Fitted to a sun
 // direction of zero, the region would look nowhere, and the ground under a tower would get no
 // shadow while the tower is lit from the side.
 func TestALiteralScenesShadowsFallFromTheDefaultSun(test *testing.T) {

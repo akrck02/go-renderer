@@ -99,7 +99,7 @@ func (session *viewer) adjustVerticalScale(state *input.State, seconds float64) 
 		return
 	}
 	environment := &session.world.Environment
-	scale := float64(environment.EffectiveVerticalScale())
+	scale := float64(environment.Effective().VerticalScale)
 	if direction > 0 {
 		scale = math.Max(scale, math.Min(largestKeyedVerticalScale, scale*math.Exp(seconds)))
 	} else {

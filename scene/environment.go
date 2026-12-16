@@ -19,14 +19,6 @@ type Water struct {
 	ShoreFade  float32         // depth over which the sea fades into the shore; 0 = ColorDepth / 20
 }
 
-// EffectiveShoreFade returns the shore fade depth, deriving it from the color depth when unset.
-func (water *Water) EffectiveShoreFade() float32 {
-	if water.ShoreFade > 0 {
-		return water.ShoreFade
-	}
-	return water.EffectiveColorDepth() / 20
-}
-
 // LevelAt returns the height of the water surface at a point.
 func (water *Water) LevelAt(x, z float32) float32 {
 	if water.Variation == nil {
@@ -35,32 +27,28 @@ func (water *Water) LevelAt(x, z float32) float32 {
 	return water.Level + water.Variation.OffsetAt(x, z)
 }
 
-// EffectiveWaveLength returns the wave length, deriving it from the size when unset.
-func (water *Water) EffectiveWaveLength() float32 {
-	if water.WaveLength > 0 {
-		return water.WaveLength
+// Effective is the water with each length and depth left zero (or below) set to its default, as
+// the fields' comments say: the wave length and the floor depth from the size, the colour depth
+// from the floor depth, and the shore fade from the colour depth.
+func (water *Water) Effective() Water {
+	effective := *water
+	if effective.WaveLength <= 0 {
+		effective.WaveLength = effective.Size / 2000
 	}
-	return water.Size / 2000
-}
-
-// EffectiveFloorDepth returns the floor depth, deriving it from the size when unset.
-func (water *Water) EffectiveFloorDepth() float32 {
-	if water.FloorDepth > 0 {
-		return water.FloorDepth
+	if effective.FloorDepth <= 0 {
+		effective.FloorDepth = effective.Size / 500
 	}
-	return water.Size / 500
-}
-
-// EffectiveColorDepth returns the color depth, deriving it from the floor depth when unset.
-func (water *Water) EffectiveColorDepth() float32 {
-	if water.ColorDepth > 0 {
-		return water.ColorDepth
+	if effective.ColorDepth <= 0 {
+		effective.ColorDepth = effective.FloorDepth / 8
 	}
-	return water.EffectiveFloorDepth() / 8
+	if effective.ShoreFade <= 0 {
+		effective.ShoreFade = effective.ColorDepth / 20
+	}
+	return effective
 }
 
 // Environment holds the lighting and atmosphere. Its zero value is daylight, as DefaultEnvironment
-// gives: each light field left zero means the default one (EffectiveLight), and every other field
+// gives: each light field left zero means the default one (Effective), and every other field
 // says what its zero means, so a Scene literal is lit. A light whose zeros mean none (a cave, a
 // night lit only by lamps) says so with ExactLight, which DefaultEnvironment, scene.New and
 // gltf's scenes already set.
@@ -81,7 +69,7 @@ type Environment struct {
 	Snow          *Snow           // snow on the ground above a height (nil = none)
 	FoliageTint   graphics.Vector // colour foliage materials take (alpha = how much; zero = none): the season's
 	// ExactLight says the light fields are exact: a field left zero is none, an ambient of 0 no
-	// ambient at all. Without it, each light field left zero takes its default (EffectiveLight).
+	// ambient at all. Without it, each light field left zero takes its default (Effective).
 	ExactLight bool
 }
 
@@ -117,24 +105,32 @@ func DefaultEnvironment() Environment {
 
 var fallbackSky = DefaultSky()
 
-// fallbackLight is made once: DefaultEnvironment makes a sky, and EffectiveLight runs every frame.
+// fallbackLight is made once: DefaultEnvironment makes a sky, and Effective runs every frame.
 var fallbackLight = DefaultEnvironment()
 
-// EffectiveSky returns the sky, or the default sky when unset.
-func (environment Environment) EffectiveSky() *Sky {
-	return cmp.Or(environment.Sky, fallbackSky)
+// Effective is the environment with each field left zero set to its default: the sky
+// (DefaultSky) and the vertical scale (1) always, and each light field unless ExactLight says
+// its zeros mean none. It is small enough to be inlined, as it is read many times in a frame: an
+// environment with nothing to fill in, as scene.New makes, is returned as it is.
+func (environment Environment) Effective() Environment {
+	if environment.Sky == nil || environment.VerticalScale == 0 || !environment.ExactLight {
+		environment.fillDefaults()
+	}
+	return environment
 }
 
-// EffectiveLight returns the environment with each light field left zero set to the default
-// one: the sun's direction and colour, the sky's and the ground's ambient colours, the ambient
-// amount and the fog's colour, one by one, as Material's Effective fields are. A program that sets
-// only the sun's direction keeps the default colours; a dim moon set dim stays dim. With
-// ExactLight the light is returned as it is, its zeros meaning none.
-func (environment Environment) EffectiveLight() Environment {
+// fillDefaults sets the sky, the vertical scale and, unless ExactLight, each light field left
+// zero to its default: the sun's direction and colour, the sky's and the ground's ambient
+// colours, the ambient amount and the fog's colour, one by one, as Material's Effective fields
+// are. A program that sets only the sun's direction keeps the default colours; a dim moon set dim
+// stays dim.
+func (environment *Environment) fillDefaults() {
+	environment.Sky = cmp.Or(environment.Sky, fallbackSky)
+	environment.VerticalScale = cmp.Or(environment.VerticalScale, 1)
 	if environment.ExactLight {
-		return environment
+		return
 	}
-	defaults := fallbackLight
+	defaults := &fallbackLight
 	environment.SunDirection = orDefault(environment.SunDirection, defaults.SunDirection)
 	environment.SunColor = orDefault(environment.SunColor, defaults.SunColor)
 	environment.SkyZenith = orDefault(environment.SkyZenith, defaults.SkyZenith)
@@ -142,7 +138,6 @@ func (environment Environment) EffectiveLight() Environment {
 	environment.GroundAmbient = orDefault(environment.GroundAmbient, defaults.GroundAmbient)
 	environment.FogColor = orDefault(environment.FogColor, defaults.FogColor)
 	environment.Ambient = cmp.Or(environment.Ambient, defaults.Ambient)
-	return environment
 }
 
 // orDefault is value, or fallback when value is zero.
@@ -151,9 +146,4 @@ func orDefault(value, fallback graphics.Vector) graphics.Vector {
 		return fallback
 	}
 	return value
-}
-
-// EffectiveVerticalScale returns the vertical scale, treating 0 as 1.
-func (environment Environment) EffectiveVerticalScale() float32 {
-	return cmp.Or(environment.VerticalScale, 1)
 }

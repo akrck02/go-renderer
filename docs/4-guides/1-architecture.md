@@ -198,7 +198,7 @@ nothing. A program that sets one of those callbacks itself should call the one i
 - **The environment**: sun, sky, fog, water plane, wind, snow and foliage tint, and the vertical
   exaggeration. `scene.Sky` describes the sky over a whole day, and `Environment.Daylight()`
   derives, from the sun's height, the sky colours and the light of the moment (sun by day, moon by
-  night). An `Environment` written by hand may leave its light out: `EffectiveLight()` gives
+  night). An `Environment` written by hand may leave its light out: `Effective()` gives
   each zero field its default, unless `ExactLight` says the zeros were meant (as `New` and the
   gltf sets it).
 

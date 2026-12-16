@@ -80,8 +80,9 @@ func (seabed *seabedMap) bindForWater(program *shaderProgram, water *scene.Water
 	program.setMatrix("seabedViewProjection", seabed.plan.Region.ViewProjection)
 	gl.Uniform2f(program.location("seabedHeightRange"), seabed.plan.Region.Top, seabed.plan.Region.Bottom)
 	program.setVector4("waterShallowColor", sceneplan.ShallowColorOf(water))
-	program.setFloat("waterColorDepth", water.EffectiveColorDepth())
-	program.setFloat("shoreFadeDepth", water.EffectiveShoreFade())
+	effective := water.Effective()
+	program.setFloat("waterColorDepth", effective.ColorDepth)
+	program.setFloat("shoreFadeDepth", effective.ShoreFade)
 }
 
 // drawWholeMesh draws a command's full mesh (or all its instances) without culling.

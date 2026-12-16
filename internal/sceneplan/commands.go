@@ -286,7 +286,7 @@ func (planner *Planner) waterFloorCommand(water *scene.Water, camera viewpoint.L
 	material := planner.waterFloor.Mesh.Material
 	deep := water.Deep
 	material.BaseColor = graphics.Vector{deep[0] * waterFloorDarkening, deep[1] * waterFloorDarkening, deep[2] * waterFloorDarkening, 1}
-	depth := water.Level - water.EffectiveFloorDepth()
+	depth := water.Level - water.Effective().FloorDepth
 	world := graphics.Translate(graphics.Vector{camera.Position[0], depth, camera.Position[2], 0})
 	return Command{Node: planner.waterFloor, World: world, Material: material}
 }
@@ -352,10 +352,13 @@ func newWaterPlane(size float32) *scene.Mesh {
 
 // WaveLengthFor is the length of the sea's main wave, 1 without water.
 func WaveLengthFor(water *scene.Water) float32 {
-	if water == nil || water.EffectiveWaveLength() <= 0 {
+	if water == nil {
 		return 1
 	}
-	return water.EffectiveWaveLength()
+	if length := water.Effective().WaveLength; length > 0 {
+		return length
+	}
+	return 1
 }
 
 // ShallowColorOf is the colour of shallow water, with a default when it is unset.
