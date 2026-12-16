@@ -15,6 +15,10 @@ var (
 	Unavailable = failure.Define("metal.unavailable", "Metal cannot start on this computer")
 	// ShaderNotCompiled is a Metal shader the device would not compile.
 	ShaderNotCompiled = failure.Define("metal.shader-not-compiled", "Metal could not compile a shader")
+	// WindowNotOpened is a window GLFW could not open: no display, or GLFW would not start.
+	WindowNotOpened = failure.Define("metal.window-not-opened", "the window could not be opened")
+	// FrameNotSaved is a captured frame that could not be written to its file.
+	FrameNotSaved = failure.Define("metal.frame-not-saved", "the frame could not be saved")
 	// NothingCaptured is a capture to a picture that drew nothing.
 	NothingCaptured = failure.Define("metal.nothing-captured", "the capture drew nothing")
 	// NotImplemented is what the immediate-mode Window and Renderer return until they are built.
@@ -58,6 +62,22 @@ type FlatWindow struct {
 | `func (flat *FlatWindow) Renderer() *FlatRenderer` | Renderer is the window's renderer, for the application's Draw callback. |
 | `func (flat *FlatWindow) Run(app *window.Application) error` | Run opens the window and runs the application until it closes; a Headless application draws one frame into its CapturePath instead. |
 
+### FrameStatistics
+
+FrameStatistics describes a frame drawn: its draw calls, triangles and instances, the time it took on the processor and, with Profiling, on the GPU.
+
+```go
+type FrameStatistics = sceneplan.FrameStatistics
+```
+
+### PassTimes
+
+PassTimes are the GPU's time on each pass of a frame, measured when Profiling is on. Metal measures the frame as a whole, counted in Scene.
+
+```go
+type PassTimes = sceneplan.PassTimes
+```
+
 ### Renderer
 
 Renderer will draw the immediate-mode shapes (immediate.Renderer) with Metal. Until it is built, every method returns NotImplemented.
@@ -82,9 +102,9 @@ SceneRenderer draws a scene.Scene through Metal: the same frame as the OpenGL sc
 
 ```go
 type SceneRenderer struct {
-	Shadows    sceneplan.ShadowSettings
-	Profiling  bool                      // measure the GPU time of each frame (waits for the GPU every frame)
-	Statistics sceneplan.FrameStatistics // the last frame drawn
+	Shadows    ShadowSettings
+	Profiling  bool            // measure the GPU time of each frame (waits for the GPU every frame)
+	Statistics FrameStatistics // the last frame drawn
 	// OverlayScale is how many framebuffer pixels make one pixel of the overlay (labels, header,
 	// notices): 2 on a high-density screen, so they keep their size; 0 = 1.
 	OverlayScale float32
@@ -116,6 +136,18 @@ type SceneWindow struct {
 |---|---|
 | `func (scene *SceneWindow) Renderer() *SceneRenderer` | Renderer is the window's renderer, for the application's Draw callback. |
 | `func (scene *SceneWindow) Run(app *window.Application) error` | Run opens the window and runs the application until it closes; a Headless application draws one frame into its CapturePath instead. |
+
+### ShadowSettings
+
+ShadowSettings controls the sun's shadows: whether they are drawn, and the shadow map's resolution in texels per side (0 for 4096), as in the OpenGL backend. It names sceneplan's type, which a program outside this module cannot import.
+
+```go
+type ShadowSettings = sceneplan.ShadowSettings
+```
+
+| Function or method | |
+|---|---|
+| `func DefaultShadowSettings() ShadowSettings` | DefaultShadowSettings turns shadows on, with a map of 4096 texels per side. |
 
 ### Window
 

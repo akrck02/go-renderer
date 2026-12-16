@@ -266,7 +266,7 @@ reaches that. Simplify the drawing, or draw the repeated shape once.
 not `2563eb` or `blue`. `draw2d.MustHex` panics with the same error, as it is meant for colours
 written in the program.
 
-### `opengl.frame-not-saved` or `metal.nothing-captured`
+### `opengl.frame-not-saved`, `metal.frame-not-saved` or `metal.nothing-captured`
 
 `-capture` drew the frame but could not write it (its folder does not exist, or you may not
 write there), or, in Metal, the capture drew nothing. Name a file in a folder you can write to;
@@ -313,6 +313,11 @@ the page brings it back.
 
 Metal would not start: a Mac without a Metal device (an old one, or a virtual machine). Use
 OpenGL: `go run ./cmd/visor -backend opengl …`.
+
+### `metal.window-not-opened`
+
+GLFW would not start or open the window for Metal, most often because the program runs without
+a desktop session (over SSH, for example). Run it from a terminal on the Mac's own desktop.
 
 ### `opengl.not-implemented`, or `software.`, `vulkan.`, `metal.`, `webgpu.not-implemented`
 

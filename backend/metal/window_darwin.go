@@ -3,12 +3,11 @@ package metal
 import (
 	"fmt"
 	"image"
-	"image/png"
-	"os"
 	"time"
 
 	"github.com/go-gl/glfw/v3.4/glfw"
 
+	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/overlay"
 	"github.com/akrck02/go-renderer/window"
 	"github.com/akrck02/go-renderer/window/desktop"
@@ -85,7 +84,7 @@ func (metal *metalWindow) run(app *window.Application, makeRenderer func(*glfw.W
 		return desktop.NotOnMainThread
 	}
 	if err := desktop.StartGLFW(); err != nil {
-		return err
+		return failure.Wrap(WindowNotOpened, "starting GLFW", err)
 	}
 	defer desktop.StopGLFW()
 	glfwWindow, err := openWindow(app)
@@ -121,7 +120,7 @@ func openWindow(app *window.Application) (*glfw.Window, error) {
 	}
 	glfwWindow, err := glfw.CreateWindow(app.Width, app.Height, fmt.Sprintf("%s %s", app.Title, app.Version), nil, nil)
 	if err != nil {
-		return nil, err
+		return nil, failure.Wrap(WindowNotOpened, "creating the window", err)
 	}
 	if app.MinWidth > 0 || app.MinHeight > 0 {
 		glfwWindow.SetSizeLimits(max(app.MinWidth, glfw.DontCare), max(app.MinHeight, glfw.DontCare), glfw.DontCare, glfw.DontCare)
@@ -178,11 +177,5 @@ func (metal *metalWindow) capture(app *window.Application, clock *window.Clock, 
 	if picture == nil {
 		return NothingCaptured
 	}
-	path := app.CapturePathOrDefault()
-	file, err := os.Create(path)
-	if err != nil {
-		return err
-	}
-	defer file.Close()
-	return png.Encode(file, picture)
+	return savePicture(picture, app.CapturePathOrDefault())
 }

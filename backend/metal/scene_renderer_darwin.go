@@ -29,9 +29,9 @@ import (
 // shadows, levels of detail, instancing and overlay. Meshes and instances are uploaded once and
 // kept on the GPU, again only when they change. Create and use it on the main thread.
 type SceneRenderer struct {
-	Shadows    sceneplan.ShadowSettings
-	Profiling  bool                      // measure the GPU time of each frame (waits for the GPU every frame)
-	Statistics sceneplan.FrameStatistics // the last frame drawn
+	Shadows    ShadowSettings
+	Profiling  bool            // measure the GPU time of each frame (waits for the GPU every frame)
+	Statistics FrameStatistics // the last frame drawn
 	// OverlayScale is how many framebuffer pixels make one pixel of the overlay (labels, header,
 	// notices): 2 on a high-density screen, so they keep their size; 0 = 1.
 	OverlayScale float32
@@ -74,7 +74,7 @@ func NewSceneRenderer(window *glfw.Window, vsync bool, fonts overlay.Fonts) (*Sc
 	if err != nil {
 		return nil, err
 	}
-	renderer := &SceneRenderer{device: device, Shadows: sceneplan.DefaultShadowSettings(), overlay: overlayLayer{painter: painter}, collected: newCollectedCopies()}
+	renderer := &SceneRenderer{device: device, Shadows: DefaultShadowSettings(), overlay: overlayLayer{painter: painter}, collected: newCollectedCopies()}
 	renderer.planner = sceneplan.NewPlanner(metalBatches{renderer})
 	if err := renderer.preparePipelines(); err != nil {
 		renderer.Close()
@@ -246,7 +246,7 @@ func (renderer *SceneRenderer) finish(frame unsafe.Pointer, width, height int, s
 	C.sceneFrameFinish(frame, pixels, timing)
 	renderer.Statistics = renderer.planner.Statistics(processorTime)
 	if renderer.Profiling {
-		renderer.Statistics.GPU = sceneplan.PassTimes{Scene: time.Duration(float64(gpuSeconds) * float64(time.Second))}
+		renderer.Statistics.GPU = PassTimes{Scene: time.Duration(float64(gpuSeconds) * float64(time.Second))}
 	}
 	if picture != nil {
 		swapRedAndBlue(picture)

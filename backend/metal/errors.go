@@ -9,6 +9,10 @@ var (
 	Unavailable = failure.Define("metal.unavailable", "Metal cannot start on this computer")
 	// ShaderNotCompiled is a Metal shader the device would not compile.
 	ShaderNotCompiled = failure.Define("metal.shader-not-compiled", "Metal could not compile a shader")
+	// WindowNotOpened is a window GLFW could not open: no display, or GLFW would not start.
+	WindowNotOpened = failure.Define("metal.window-not-opened", "the window could not be opened")
+	// FrameNotSaved is a captured frame that could not be written to its file.
+	FrameNotSaved = failure.Define("metal.frame-not-saved", "the frame could not be saved")
 	// NothingCaptured is a capture to a picture that drew nothing.
 	NothingCaptured = failure.Define("metal.nothing-captured", "the capture drew nothing")
 	// NotImplemented is what the immediate-mode Window and Renderer return until they are built.
