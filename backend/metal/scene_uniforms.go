@@ -123,8 +123,10 @@ func metalClipSpace(projection graphics.Matrix) graphics.Matrix {
 }
 
 // frameUniformsFor fills what every draw of the main pass shares, as the OpenGL renderer's
-// setFrameUniforms, bindForLighting, bindForWater and the level variation do.
+// setFrameUniforms, bindForLighting, bindForWater and the level variation do. A light left zero
+// is the default one (Environment.EffectiveLight), as there.
 func frameUniformsFor(environment scene.Environment, frame sceneplan.Frame, camera camera.Lens, seconds float64, shadowsReady bool) frameUniforms {
+	environment = environment.EffectiveLight()
 	light := frame.Light
 	uniforms := frameUniforms{
 		projection: metalClipSpace(frame.Matrices.Projection), view: frame.Matrices.View,
@@ -193,8 +195,10 @@ func drawUniformsFor(command sceneplan.Command, levelVariationActive bool, frame
 	return uniforms
 }
 
-// skyUniformsFor fills the sky dome's, as the OpenGL sky renderer does.
+// skyUniformsFor fills the sky dome's, as the OpenGL sky renderer does: its sun is the default
+// one when the environment leaves it zero (Environment.EffectiveLight).
 func skyUniformsFor(environment scene.Environment, light scene.Daylight, camera camera.Lens, inverse graphics.Matrix, seconds float64) skyUniforms {
+	environment = environment.EffectiveLight()
 	sky := environment.EffectiveSky()
 	uniforms := skyUniforms{inverseViewProjection: inverse, starRotation: light.StarRotation,
 		cameraPosition: camera.Position, sunDirection: environment.SunDirection.Normalize(), sunColor: environment.SunColor,

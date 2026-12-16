@@ -82,7 +82,6 @@ func TestATexturedDrawTellsTheShaderHowToReadItsTexture(test *testing.T) {
 // default environment (Environment.EffectiveLight), its ambient and the sky's sun too. Metal must
 // show the same frame, so its uniforms are filled from the effective light, not the zeros.
 func TestAZeroEnvironmentIsLitAndItsSkyShowsTheSunAsTheDefaultOne(test *testing.T) {
-	test.Skip("hunter: Metal lights a zero environment with no ambient and draws its sky without a sun, where OpenGL uses EffectiveLight (round 282)")
 	defaults := scene.DefaultEnvironment()
 	frame := frameUniformsFor(scene.Environment{}, sceneplan.Frame{}, viewpoint.Lens{}, 0, false)
 	if frame.ambient != defaults.Ambient {
