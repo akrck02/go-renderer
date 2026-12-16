@@ -92,6 +92,19 @@ func TestGroundAlongALineMakesAFewCells(test *testing.T) {
 	}
 }
 
+// The cells start at the ground's lowest x and z, wherever its first triangle lies: a triangle
+// before the cells' corner could not be numbered, and every question would test it one by one.
+func TestTheGroundsCellsStartAtItsLowestCorner(test *testing.T) {
+	index := buildGroundIndex([]groundTriangle{
+		{{0, 0, 0, 1}, {1, 0, 0, 1}, {0, 0, 1, 1}},
+		{{-5, 0, -7, 1}, {-4, 0, -7, 1}, {-5, 0, -6, 1}},
+	})
+	if index.originX != -5 || index.originZ != -7 || len(index.large) != 0 {
+		test.Errorf("the cells start at (%g, %g), with %d triangles tested one by one; want (-5, -7) and none",
+			index.originX, index.originZ, len(index.large))
+	}
+}
+
 // mostTrianglesACell is the most triangles a cell of a grid of equal squares holds: the two of
 // its own square and those of the squares around that reach into it, with room to spare.
 const mostTrianglesACell = 16

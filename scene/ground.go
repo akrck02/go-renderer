@@ -88,16 +88,17 @@ func groundTriangleCount(placed []placedGround, moving bool) int {
 
 func buildGroundIndex(triangles []groundTriangle) *groundIndex {
 	index := &groundIndex{triangles: triangles, lowest: float32(math.Inf(1)), highest: float32(math.Inf(-1))}
-	for _, triangle := range triangles {
-		for _, corner := range triangle {
-			index.lowest, index.highest = min(index.lowest, corner[1]), max(index.highest, corner[1])
-		}
-	}
 	if len(triangles) == 0 {
 		return index
 	}
-	minimum, _ := horizontalExtent(triangles)
-	index.originX, index.originZ = minimum[0], minimum[1]
+	// the cells start at the lowest x and z of any corner
+	index.originX, index.originZ = triangles[0][0][0], triangles[0][0][2]
+	for _, triangle := range triangles {
+		for _, corner := range triangle {
+			index.lowest, index.highest = min(index.lowest, corner[1]), max(index.highest, corner[1])
+			index.originX, index.originZ = min(index.originX, corner[0]), min(index.originZ, corner[2])
+		}
+	}
 	index.cellSize = typicalTriangleSide(triangles)
 	index.fillCells(index.cellsTouched())
 	if index.coarser = coarserIndex(triangles, index.large); index.coarser != nil {
@@ -125,38 +126,14 @@ func coarserIndex(triangles []groundTriangle, large []int32) *groundIndex {
 	return buildGroundIndex(largeTriangles)
 }
 
-// horizontalExtent returns the minimum and maximum x (first value) and z (second value).
-func horizontalExtent(triangles []groundTriangle) (minimum, maximum [2]float32) {
-	infinity := float32(math.Inf(1))
-	minimum, maximum = [2]float32{infinity, infinity}, [2]float32{-infinity, -infinity}
-	for _, triangle := range triangles {
-		for _, corner := range triangle {
-			// plain comparisons: Go's min and max also order NaNs and zeros' signs, which cost a
-			// quarter of building an island's index
-			if corner[0] < minimum[0] {
-				minimum[0] = corner[0]
-			}
-			if corner[2] < minimum[1] {
-				minimum[1] = corner[2]
-			}
-			if corner[0] > maximum[0] {
-				maximum[0] = corner[0]
-			}
-			if corner[2] > maximum[1] {
-				maximum[1] = corner[2]
-			}
-		}
-	}
-	return minimum, maximum
-}
-
-// triangleExtent is horizontalExtent of one triangle, asked for twice of every triangle (its
-// size, then its cells).
+// triangleExtent returns a triangle's minimum and maximum x (first value) and z (second value).
+// It is asked for twice of every triangle (its size, then its cells).
 func triangleExtent(triangle groundTriangle) (minimum, maximum [2]float32) {
 	minimum = [2]float32{triangle[0][0], triangle[0][2]}
 	maximum = minimum
 	for _, corner := range triangle[1:] {
-		// plain comparisons, as in horizontalExtent
+		// plain comparisons: Go's min and max also order NaNs and zeros' signs, which cost a
+		// quarter of building an island's index
 		if corner[0] < minimum[0] {
 			minimum[0] = corner[0]
 		} else if corner[0] > maximum[0] {
