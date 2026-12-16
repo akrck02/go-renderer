@@ -30,15 +30,15 @@ func TestEverySyllableWrittenAsItsJamoIsOneCluster(test *testing.T) {
 	for syllable := rune(firstHangulSyllable); syllable <= lastHangulSyllable; syllable++ {
 		jamo := jamoOf(syllable)
 		for index := 1; index < len(jamo); index++ {
-			if !HangulJoins(jamo[index-1], jamo[index]) {
+			if !hangulJoins(jamo[index-1], jamo[index]) {
 				test.Fatalf("%c written apart is cut between %U and %U", syllable, jamo[index-1], jamo[index])
 			}
 		}
 		open := len(jamo) == 2
-		if !HangulJoins(syllable, beforeFirstTrailing+1) || HangulJoins(syllable, firstVowelJamo) != open {
+		if !hangulJoins(syllable, beforeFirstTrailing+1) || hangulJoins(syllable, firstVowelJamo) != open {
 			test.Fatalf("%c (open: %v) takes the wrong jamo after it", syllable, open)
 		}
-		if HangulJoins(syllable, firstLeadingJamo) || HangulJoins(syllable, syllable) {
+		if hangulJoins(syllable, firstLeadingJamo) || hangulJoins(syllable, syllable) {
 			test.Fatalf("%c joins the syllable after it", syllable)
 		}
 	}
@@ -51,7 +51,7 @@ func TestEverySyllableWrittenAsItsJamoIsOneCluster(test *testing.T) {
 func TestOnlyHangulJoinsHangul(test *testing.T) {
 	for _, other := range []rune{'a', 0x10FF, 0xD7A4, 0xA97D, 0xD7FC} {
 		for _, hangul := range []rune{firstLeadingJamo, firstVowelJamo, beforeFirstTrailing + 1, firstHangulSyllable} {
-			if HangulJoins(other, hangul) || HangulJoins(hangul, other) {
+			if hangulJoins(other, hangul) || hangulJoins(hangul, other) {
 				test.Errorf("%U joins %U", other, hangul)
 			}
 		}

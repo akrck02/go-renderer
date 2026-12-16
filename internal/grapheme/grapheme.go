@@ -2,8 +2,8 @@
 // stretch of text a reader sees as one character: an accent written apart belongs to its letter,
 // a skin tone to its emoji, two regional indicators make one flag, and a conjunct or a Hangul
 // syllable stays whole. Each rule names its place in UAX #29, Unicode's text segmentation, and the
-// data file its table comes from. A program that cuts a text to fit decides with them where it may
-// cut; how it treats what it does not draw (controls, line breaks) is its own choice.
+// data file its table comes from. StartsCluster puts them together to tell where a text may be
+// cut; how a program treats what it does not draw (controls, line breaks) is its own choice.
 package grapheme
 
 import "unicode"
@@ -18,11 +18,11 @@ func IsMark(character rune) bool {
 	return character >= firstCombiningMark && unicode.In(character, unicode.Mn, unicode.Me)
 }
 
-// IsSpacingMark tells a mark that takes room of its own beside its letter, as Devanagari's vowel
+// isSpacingMark tells a mark that takes room of its own beside its letter, as Devanagari's vowel
 // sign ा after क in «का»: it is drawn as a letter, but cutting before it changes the word. It is
 // Unicode's Grapheme_Cluster_Break=SpacingMark (UAX #29): the spacing marks (Mc) but
 // cuttableSpacingMarks, and Thai's and Lao's am, which are letters (Lo).
-func IsSpacingMark(character rune) bool {
+func isSpacingMark(character rune) bool {
 	if character < firstCombiningMark {
 		return false
 	}
@@ -59,20 +59,38 @@ const (
 	lastSkinTone  = 0x1F3FF
 )
 
-// IsSkinTone tells a skin tone, which changes the emoji before it (👍🏽).
-func IsSkinTone(character rune) bool { return character >= firstSkinTone && character <= lastSkinTone }
+// isSkinTone tells a skin tone, which changes the emoji before it (👍🏽).
+func isSkinTone(character rune) bool { return character >= firstSkinTone && character <= lastSkinTone }
 
 // ZeroWidthJoiner joins the characters on either side of it: emoji into one (a family, a
 // profession), and a consonant to a virama in a conjunct.
 const ZeroWidthJoiner = 0x200d
 
-// RegionalRunAfter is how many regional indicators in a row end with character.
-func RegionalRunAfter(character rune, regionalRun int) int {
-	if IsRegionalIndicator(character) {
-		return regionalRun + 1
+// isRegionalIndicator tells a letter of a flag: two of them name a country.
+func isRegionalIndicator(character rune) bool { return character >= 0x1F1E6 && character <= 0x1F1FF }
+
+// StartsCluster tells whether text may be cut before text[index], not inside a grapheme cluster
+// (UAX #29): a character joins the one before it when that is a zero-width joiner, when it is a
+// mark, a spacing mark or a skin tone, when it ends a conjunct, when the one before is a
+// prepended mark, and inside a Hangul syllable. A regional indicator joins the one before it when
+// it is the second of a flag: an odd one in a row. The first character always starts one.
+func StartsCluster(text []rune, index int) bool {
+	if index == 0 {
+		return true
 	}
-	return 0
+	character, previous := text[index], text[index-1]
+	if previous == ZeroWidthJoiner || IsMark(character) || isSpacingMark(character) || isSkinTone(character) ||
+		endsConjunct(text, index) || prependsTo(previous, character) || hangulJoins(previous, character) {
+		return false
+	}
+	return !isRegionalIndicator(character) || regionalRunBefore(text, index)%2 == 0
 }
 
-// IsRegionalIndicator tells a letter of a flag: two of them name a country.
-func IsRegionalIndicator(character rune) bool { return character >= 0x1F1E6 && character <= 0x1F1FF }
+// regionalRunBefore is how many regional indicators come in a row right before text[index].
+func regionalRunBefore(text []rune, index int) int {
+	run := 0
+	for before := index - 1; before >= 0 && isRegionalIndicator(text[before]); before-- {
+		run++
+	}
+	return run
+}

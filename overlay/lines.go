@@ -221,12 +221,11 @@ func (loaded *fonts) fitText(into []rune, text string, name faceName, size, maxi
 func (loaded *fonts) cutToFit(into []rune, start int, name faceName, size, maximumWidth int) []rune {
 	characters := into[start:]
 	width, previous, line := float32(0), noLetter, loaded.lineFace(name, size)
-	cut, regionalRun := 0, 0
+	cut := 0
 	for index := range characters {
-		if startsCluster(characters, index, regionalRun) && fits(width+loaded.ellipsisWidth(name, size, previous), maximumWidth) {
+		if startsCluster(characters, index) && fits(width+loaded.ellipsisWidth(name, size, previous), maximumWidth) {
 			cut = index
 		}
-		regionalRun = grapheme.RegionalRunAfter(characters[index], regionalRun)
 		drawn := loaded.characterAt(characters, index, line, previous)
 		width += loaded.widthOf(drawn, name, size)
 		previous = drawn.letterAfter(previous)
@@ -244,26 +243,8 @@ const zeroWidthJoiner = grapheme.ZeroWidthJoiner
 // startsCluster tells whether a text may be cut before text[index]: not inside a grapheme
 // cluster, as package grapheme tells them, with the overlay's own choices: a tab or a line break
 // is cut before as a space, and what is not drawn (invisible) joins the character before it.
-// regionalRun is how many regional indicators come right before it: a flag is two, so an odd run
-// is half a flag.
-func startsCluster(text []rune, index, regionalRun int) bool {
-	if index == 0 {
-		return true
-	}
-	character := asSpace(text[index]) // a tab or a line break is drawn as a space, and cut before as one
-	previous := text[index-1]
-	if previous == zeroWidthJoiner || joinsPrevious(character) || grapheme.EndsConjunct(text, index) ||
-		grapheme.PrependsTo(previous, text[index]) || grapheme.HangulJoins(previous, character) {
-		return false
-	}
-	return !grapheme.IsRegionalIndicator(character) || regionalRun%2 == 0
-}
-
-// joinsPrevious tells a character that belongs to the cluster of the one before it, whatever that
-// is: a mark over it or beside it, an invisible selector or joiner, or a skin tone for an emoji.
-func joinsPrevious(character rune) bool {
-	return grapheme.IsMark(character) || grapheme.IsSpacingMark(character) || invisible(character) ||
-		grapheme.IsSkinTone(character)
+func startsCluster(text []rune, index int) bool {
+	return index == 0 || !invisible(asSpace(text[index])) && grapheme.StartsCluster(text, index)
 }
 
 // fits tells whether a width, rounded up to whole pixels as a pill is sized, fits a maximum.

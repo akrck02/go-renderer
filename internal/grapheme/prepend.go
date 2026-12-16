@@ -24,10 +24,10 @@ var prependedMarks = &unicode.RangeTable{
 	},
 }
 
-// PrependsTo tells whether previous belongs to the cluster of the character after it: a
+// prependsTo tells whether previous belongs to the cluster of the character after it: a
 // prepended mark, as the Arabic number sign ؀ (U+0600) written under the digits after it, joins
 // whatever follows but a line break or a control (UAX #29, GB9b).
-func PrependsTo(previous, character rune) bool {
+func prependsTo(previous, character rune) bool {
 	return previous >= firstPrependedMark && unicode.Is(prependedMarks, previous) && !breaksAlways(character)
 }
 

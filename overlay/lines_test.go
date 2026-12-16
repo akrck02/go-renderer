@@ -99,54 +99,21 @@ func TestALinesFaceKeepsEachSizesOwnAdvances(test *testing.T) {
 	}
 }
 
-// clusterCut is a text and whether it may be cut before its last character.
-type clusterCut struct {
-	name string
-	text string
-	cut  bool
-}
-
-// clusterCuts are the places fitText may and may not cut a text. A character that belongs to the
-// cluster before it keeps the cut away, after whatever letter or emoji it follows; a letter after
-// a letter starts a cluster of its own. Several came from texts that fitted wrong on Android with
-// Noto fonts installed: "प्रकाश" into "प्…", "काका" into "क…", "ทำทำ" into "ท…".
-var clusterCuts = []clusterCut{
-	{"an accent written apart", "e\u0301", false},
-	{"a letter after a letter", "ab", true},
-	{"a variation selector", "❤️", false},
-	{"a skin tone", "\U0001F44D\U0001F3FD", false},
-	{"a letter after a joiner", "\U0001F468‍\U0001F469", false},
-	// a vowel sign with room of its own (a spacing mark) stays with its consonant
-	{"Devanagari's vowel sign aa", "का", false},
-	// Thai's sara am and Lao's am are letters (Lo), not marks, but Unicode keeps them as spacing marks
-	{"Thai's am", "ทำ", false},
-	{"Lao's am", "ກຳ", false},
-	// a few spacing marks Unicode lets a text be cut before, as Myanmar's tall aa
-	{"Myanmar's tall aa", "ခါ", true},
-	// a consonant, a virama and a consonant are one conjunct (UAX #29, GB9c); only a virama joins them
-	{"an Indic conjunct", "प्र", false},
-	{"two consonants no virama joins", "पर", true},
-	{"a word after a conjunct", "प्र र", true},
-	// a Hangul syllable written as loose letters (jamo) is one syllable (GB6 to GB8, GraphemeBreakTest.txt)
-	{"a leading consonant, then a vowel", "\u1100\u1161", false},
-	{"a leading consonant, then a whole syllable", "ᄀ가", false},
-	{"an open syllable, then a trailing consonant", "\uac00\u11a8", false},
-	{"a closed syllable, then a trailing consonant", "각ᆨ", false},
-	{"a leading consonant, then a trailing one", "ᄀᆨ", true},
-	{"a closed syllable, then a vowel", "각ᅡ", true},
-	{"two syllables", "가가", true},
-	// a prepended mark, as the Arabic number sign, is written under the digits after it (GB9b)
-	{"the Arabic number sign, then a digit", "؀١", false},
-	{"the Arabic number sign, then a line break", "؀\n", true},
-}
-
-// fitText cuts a text only between grapheme clusters, as Unicode tells them (UAX #29): cutting
-// inside one leaves half a letter, a syllable or an emoji, and changes the word.
-func TestATextIsCutOnlyBetweenGraphemeClusters(test *testing.T) {
-	for _, each := range clusterCuts {
+// What the overlay does not draw joins the character before it, and a tab or a line break is cut
+// before as a space: the rest of where a text may be cut is package grapheme's (StartsCluster).
+func TestATextIsNotCutBeforeWhatItDoesNotDraw(test *testing.T) {
+	for _, each := range []struct {
+		name string
+		text string
+		cut  bool
+	}{
+		{"a variation selector", "❤️", false},
+		{"a tab after a letter", "a\t", true},
+		{"a line break after a letter", "a\n", true},
+	} {
 		characters := []rune(each.text)
 		last := len(characters) - 1
-		if got := startsCluster(characters, last, 0); got != each.cut {
+		if got := startsCluster(characters, last); got != each.cut {
 			test.Errorf("%s: a cut before %U is allowed %v, want %v", each.name, characters[last], got, each.cut)
 		}
 	}

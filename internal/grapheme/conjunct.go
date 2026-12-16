@@ -2,12 +2,12 @@ package grapheme
 
 import "unicode"
 
-// EndsConjunct tells whether text[index] is a consonant joined to the one before it by a virama,
+// endsConjunct tells whether text[index] is a consonant joined to the one before it by a virama,
 // as ra in «प्र»: Unicode 15.1 keeps such a conjunct in one cluster (UAX #29, rule GB9c). Between
 // the two consonants come one or more viramas (isConjunctLinker) and any marks or joiners, which
 // stand here for Unicode's InCB=Extend: the few marks they differ by are not written in a
 // conjunct.
-func EndsConjunct(text []rune, index int) bool {
+func endsConjunct(text []rune, index int) bool {
 	if !unicode.Is(conjunctConsonants, text[index]) {
 		return false
 	}

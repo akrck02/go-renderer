@@ -6,7 +6,7 @@ import (
 	"unicode"
 )
 
-// IsMark, IsSpacingMark and PrependsTo skip Unicode's tables below a first code point, where most
+// IsMark, isSpacingMark and prependsTo skip Unicode's tables below a first code point, where most
 // of an interface's text lies: no mark or prepended mark may lie below it, or it would be told
 // apart from the letter it belongs to.
 func TestNoMarkLiesBeforeTheFastPaths(test *testing.T) {
@@ -19,20 +19,6 @@ func TestNoMarkLiesBeforeTheFastPaths(test *testing.T) {
 		if unicode.Is(prependedMarks, character) {
 			test.Fatalf("%U is a prepended mark before firstPrependedMark", character)
 		}
-	}
-}
-
-// A flag is two regional indicators: counting them in a row tells an odd one, half a flag.
-func TestRegionalIndicatorsAreCountedInARow(test *testing.T) {
-	run := 0
-	for _, character := range "🇪🇸🇫" {
-		run = RegionalRunAfter(character, run)
-	}
-	if run != 3 {
-		test.Fatalf("three regional indicators in a row counted %d", run)
-	}
-	if RegionalRunAfter('a', run) != 0 {
-		test.Fatal("a letter does not end a run of regional indicators")
 	}
 }
 
@@ -49,29 +35,25 @@ const (
 // in pairs.
 func clusterStarts(text []rune) []bool {
 	starts := make([]bool, len(text))
-	regionalRun := 0
-	for index, character := range text {
-		starts[index] = index == 0 || startsAt(text, index, regionalRun)
-		regionalRun = RegionalRunAfter(character, regionalRun)
+	for index := range text {
+		starts[index] = index == 0 || startsAt(text, index)
 	}
 	return starts
 }
 
-// startsAt tells whether a cluster starts at text[index], after index > 0 characters of which
-// the last regionalRun are regional indicators.
-func startsAt(text []rune, index, regionalRun int) bool {
+// startsAt tells whether a cluster starts at text[index], after index > 0 characters: StartsCluster,
+// with a joiner kept with what comes before it and controls and line breaks alone.
+func startsAt(text []rune, index int) bool {
 	previous, character := text[index-1], text[index]
 	switch {
 	case previous == carriageReturn && character == lineFeed:
 		return false
 	case breaksAlways(previous) || breaksAlways(character):
 		return true
-	case HangulJoins(previous, character), PrependsTo(previous, character), EndsConjunct(text, index):
-		return false
-	case IsMark(character), IsSpacingMark(character), IsSkinTone(character), character == ZeroWidthJoiner, previous == ZeroWidthJoiner:
+	case character == ZeroWidthJoiner:
 		return false
 	}
-	return !IsRegionalIndicator(character) || regionalRun%2 == 0
+	return StartsCluster(text, index)
 }
 
 // clustersOf cuts a text into its grapheme clusters.
@@ -123,7 +105,7 @@ func checkClusterStart(test *testing.T, text []rune, start, number int) {
 	if number == 0 || breaksAlways(text[start-1]) {
 		return
 	}
-	if unicode.In(character, unicode.Mn, unicode.Me) || IsSkinTone(character) {
+	if unicode.In(character, unicode.Mn, unicode.Me) || isSkinTone(character) {
 		test.Fatalf("a cluster of %q starts with %U, which belongs to the character before it", string(text), character)
 	}
 }
@@ -133,7 +115,7 @@ func checkFlagsWhole(test *testing.T, cluster []rune) {
 	test.Helper()
 	indicators := 0
 	for _, character := range cluster {
-		if IsRegionalIndicator(character) {
+		if isRegionalIndicator(character) {
 			indicators++
 		}
 	}
@@ -168,14 +150,14 @@ func TestTheFastPathsAgreeWithUnicodesTablesForEveryCharacter(test *testing.T) {
 		if IsMark(character) != unicode.In(character, unicode.Mn, unicode.Me) {
 			test.Errorf("IsMark(%U) = %v, unlike Unicode's tables", character, IsMark(character))
 		}
-		if IsSpacingMark(character) && (IsMark(character) || !(unicode.Is(unicode.Mc, character) || character == thaiAm || character == laoAm)) {
-			test.Errorf("IsSpacingMark(%U), which is no spacing mark", character)
+		if isSpacingMark(character) && (IsMark(character) || !(unicode.Is(unicode.Mc, character) || character == thaiAm || character == laoAm)) {
+			test.Errorf("isSpacingMark(%U), which is no spacing mark", character)
 		}
-		if IsRegionalIndicator(character) != unicode.Is(unicode.Regional_Indicator, character) {
-			test.Errorf("IsRegionalIndicator(%U) = %v, unlike Unicode's tables", character, IsRegionalIndicator(character))
+		if isRegionalIndicator(character) != unicode.Is(unicode.Regional_Indicator, character) {
+			test.Errorf("isRegionalIndicator(%U) = %v, unlike Unicode's tables", character, isRegionalIndicator(character))
 		}
-		if PrependsTo(character, 'a') != unicode.Is(prependedMarks, character) {
-			test.Errorf("PrependsTo(%U, 'a') = %v, unlike the table of prepended marks", character, PrependsTo(character, 'a'))
+		if prependsTo(character, 'a') != unicode.Is(prependedMarks, character) {
+			test.Errorf("prependsTo(%U, 'a') = %v, unlike the table of prepended marks", character, prependsTo(character, 'a'))
 		}
 	}
 }
@@ -186,8 +168,60 @@ func TestTheFastPathsAgreeWithUnicodesTablesForEveryCharacter(test *testing.T) {
 func TestASpacingMarkStaysBesideItsLetter(test *testing.T) {
 	const devanagariAa, myanmarTallAa, acute = 0x093E, 0x102B, 0x0301
 	for character, isSpacing := range map[rune]bool{devanagariAa: true, thaiAm: true, laoAm: true, myanmarTallAa: false, acute: false, 'a': false} {
-		if IsSpacingMark(character) != isSpacing {
-			test.Errorf("IsSpacingMark(%U) = %v", character, !isSpacing)
+		if isSpacingMark(character) != isSpacing {
+			test.Errorf("isSpacingMark(%U) = %v", character, !isSpacing)
+		}
+	}
+}
+
+// clusterCut is a text and whether it may be cut before its last character.
+type clusterCut struct {
+	name string
+	text string
+	cut  bool
+}
+
+// clusterCuts are the places a text may and may not be cut. A character that belongs to the
+// cluster before it keeps the cut away, after whatever letter or emoji it follows; a letter after
+// a letter starts a cluster of its own. Several came from texts that fitted wrong on Android with
+// Noto fonts installed: "प्रकाश" into "प्…", "काका" into "क…", "ทำทำ" into "ท…".
+var clusterCuts = []clusterCut{
+	{"an accent written apart", "e\u0301", false},
+	{"a letter after a letter", "ab", true},
+	{"a skin tone", "\U0001F44D\U0001F3FD", false},
+	{"a letter after a joiner", "\U0001F468‍\U0001F469", false},
+	// a vowel sign with room of its own (a spacing mark) stays with its consonant
+	{"Devanagari's vowel sign aa", "का", false},
+	// Thai's sara am and Lao's am are letters (Lo), not marks, but Unicode keeps them as spacing marks
+	{"Thai's am", "ทำ", false},
+	{"Lao's am", "ກຳ", false},
+	// a few spacing marks Unicode lets a text be cut before, as Myanmar's tall aa
+	{"Myanmar's tall aa", "ခါ", true},
+	// a consonant, a virama and a consonant are one conjunct (UAX #29, GB9c); only a virama joins them
+	{"an Indic conjunct", "प्र", false},
+	{"two consonants no virama joins", "पर", true},
+	{"a word after a conjunct", "प्र र", true},
+	// a Hangul syllable written as loose letters (jamo) is one syllable (GB6 to GB8, GraphemeBreakTest.txt)
+	{"a leading consonant, then a vowel", "\u1100\u1161", false},
+	{"a leading consonant, then a whole syllable", "ᄀ가", false},
+	{"an open syllable, then a trailing consonant", "\uac00\u11a8", false},
+	{"a closed syllable, then a trailing consonant", "각ᆨ", false},
+	{"a leading consonant, then a trailing one", "ᄀᆨ", true},
+	{"a closed syllable, then a vowel", "각ᅡ", true},
+	{"two syllables", "가가", true},
+	// a prepended mark, as the Arabic number sign, is written under the digits after it (GB9b)
+	{"the Arabic number sign, then a digit", "؀١", false},
+	{"the Arabic number sign, then a line break", "؀\n", true},
+}
+
+// A text is cut only between grapheme clusters, as Unicode tells them (UAX #29): cutting inside
+// one leaves half a letter, a syllable or an emoji, and changes the word.
+func TestATextIsCutOnlyBetweenGraphemeClusters(test *testing.T) {
+	for _, each := range clusterCuts {
+		characters := []rune(each.text)
+		last := len(characters) - 1
+		if got := StartsCluster(characters, last); got != each.cut {
+			test.Errorf("%s: a cut before %U is allowed %v, want %v", each.name, characters[last], got, each.cut)
 		}
 	}
 }

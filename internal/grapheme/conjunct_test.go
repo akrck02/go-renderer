@@ -30,11 +30,11 @@ func TestAConsonantAfterAViramaEndsAConjunct(test *testing.T) {
 		{"Tamil's virama", []rune{devanagariKa, tamilVirama, devanagariRa}, false},
 		{"a virama, then a letter", []rune{devanagariKa, devanagariVirama, 'a'}, false},
 	} {
-		if ends := EndsConjunct(each.text, len(each.text)-1); ends != each.ends {
-			test.Errorf("%s: EndsConjunct = %v, want %v", each.name, ends, each.ends)
+		if ends := endsConjunct(each.text, len(each.text)-1); ends != each.ends {
+			test.Errorf("%s: endsConjunct = %v, want %v", each.name, ends, each.ends)
 		}
 	}
-	if EndsConjunct([]rune{devanagariRa}, 0) {
+	if endsConjunct([]rune{devanagariRa}, 0) {
 		test.Error("the first character ends a conjunct")
 	}
 }

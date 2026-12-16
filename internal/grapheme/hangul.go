@@ -43,11 +43,11 @@ func hangulPartOf(character rune) hangulPart {
 	return notHangul
 }
 
-// HangulJoins tells whether two Hangul characters are one syllable (UAX #29, GB6 to GB8): a
+// hangulJoins tells whether two Hangul characters are one syllable (UAX #29, GB6 to GB8): a
 // leading consonant joins a leading consonant, a vowel or a syllable after it, a vowel or an open
 // syllable joins a vowel or a trailing consonant, and a trailing consonant or a closed syllable
 // joins another trailing consonant.
-func HangulJoins(previous, character rune) bool {
+func hangulJoins(previous, character rune) bool {
 	after := hangulPartOf(character)
 	switch hangulPartOf(previous) {
 	case hangulLeading:
