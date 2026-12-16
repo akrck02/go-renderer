@@ -12,12 +12,14 @@ NotImplemented.
 
 ```go
 var (
-	Window   = window.Unbuilt{NotImplemented: NotImplemented}
+	// Window will open a window drawn with the software immediate-mode renderer.
+	Window = window.Unbuilt{NotImplemented: NotImplemented}
+	// Renderer will draw the immediate-mode shapes (immediate.Renderer) with software.
 	Renderer = Window
 )
 ```
 
-Window will open a window drawn with the software immediate-mode renderer, and Renderer will draw its shapes (immediate.Renderer).
+The software immediate-mode backend, not built yet: every method of its window and renderer returns NotImplemented.
 
 ```go
 var NotImplemented = failure.Define("software.not-implemented", "the software backend is not implemented yet")

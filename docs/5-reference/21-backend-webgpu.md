@@ -12,12 +12,14 @@ NotImplemented.
 
 ```go
 var (
-	Window   = window.Unbuilt{NotImplemented: NotImplemented}
+	// Window will open a window drawn with the WebGPU immediate-mode renderer.
+	Window = window.Unbuilt{NotImplemented: NotImplemented}
+	// Renderer will draw the immediate-mode shapes (immediate.Renderer) with WebGPU.
 	Renderer = Window
 )
 ```
 
-Window will open a window drawn with the WebGPU immediate-mode renderer, and Renderer will draw its shapes (immediate.Renderer).
+The WebGPU immediate-mode backend, not built yet: every method of its window and renderer returns NotImplemented.
 
 ```go
 var NotImplemented = failure.Define("webgpu.not-implemented", "the WebGPU backend is not implemented yet")

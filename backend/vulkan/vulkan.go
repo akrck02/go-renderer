@@ -2,10 +2,11 @@ package vulkan
 
 import "github.com/akrck02/go-renderer/window"
 
-// Window will open a window drawn with the Vulkan immediate-mode renderer, and Renderer will draw
-// its shapes (immediate.Renderer). Until they are built, every method of both returns
-// NotImplemented.
+// The Vulkan immediate-mode backend, not built yet: every method of its window and renderer
+// returns NotImplemented.
 var (
-	Window   = window.Unbuilt{NotImplemented: NotImplemented}
+	// Window will open a window drawn with the Vulkan immediate-mode renderer.
+	Window = window.Unbuilt{NotImplemented: NotImplemented}
+	// Renderer will draw the immediate-mode shapes (immediate.Renderer) with Vulkan.
 	Renderer = Window
 )
