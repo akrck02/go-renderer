@@ -254,7 +254,7 @@ const gammaSteps = 4096
 var gammaTable = func() [gammaSteps + 1]uint8 {
 	var table [gammaSteps + 1]uint8
 	for step := range table {
-		table[step] = uint8(math.Round(math.Pow(float64(step)/gammaSteps, 1/2.2) * 255))
+		table[step] = uint8(math.Round(gammaOf(float32(step)/gammaSteps) * 255))
 	}
 	return table
 }()
