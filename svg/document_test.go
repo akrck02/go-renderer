@@ -92,6 +92,21 @@ func TestWhatIsNotShownDrawsNothing(test *testing.T) {
 	}
 }
 
+// A use inside what is never shown (defs, a group with display none, a symbol, a mask) paints
+// nothing there, as a browser's does: an icon keeps its variants in defs and shows the one it uses.
+func TestAUseInsideWhatIsNotShownPaintsNothing(test *testing.T) {
+	square := `<rect id="square" width="10" height="10"/>`
+	for name, body := range map[string]string{
+		"in defs":                    `<defs>` + square + `<use href="#square"/></defs>`,
+		"in a group with no display": `<defs>` + square + `</defs><g display="none"><use href="#square"/></g>`,
+		"in a symbol":                `<defs>` + square + `</defs><symbol><use href="#square"/></symbol>`,
+	} {
+		if covered := opacityAt(test, tenUnits(body), 10, 10, 5, 5); covered > 0 {
+			test.Errorf("a use %s: the middle is %.2f covered, want nothing drawn", name, covered)
+		}
+	}
+}
+
 // An svg inside another places what it holds at its x and y, and lengths in percent inside it are
 // shares of its own view box, not the root's.
 func TestAnSVGInsideAnotherIsAViewportOfItsOwn(test *testing.T) {
