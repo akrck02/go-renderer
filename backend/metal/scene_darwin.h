@@ -9,9 +9,8 @@ enum {
 	sceneFormatBGRA8 = 1,     // a frame's colours
 	sceneFormatR8 = 2,        // the overlay atlas (coverage)
 	sceneFormatRG32Float = 3, // the water level variation (two harmonics)
-	sceneFormatRGBA8sRGB = 4, // sky images, read as linear colours
 	sceneFormatDepth32 = 5,   // shadow and seabed maps
-	sceneFormatRGBA8 = 6,     // the overlay's pictures, read as they are
+	sceneFormatRGBA8 = 6,     // pictures (surfaces, sky images, the overlay's), read as they are
 };
 
 // Blending of a pipeline.

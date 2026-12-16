@@ -35,7 +35,7 @@ type uploadedTexture struct {
 func (renderer *SceneRenderer) prepareSurfaceTextures() {
 	white := []byte{255, 255, 255, 255}
 	renderer.textures = &textureStore{byPicture: map[uint64]*uploadedTexture{}}
-	renderer.textures.placeholder = renderer.newTexture(C.sceneFormatRGBA8sRGB, 1, 1, false, false)
+	renderer.textures.placeholder = renderer.newTexture(C.sceneFormatRGBA8, 1, 1, false, false)
 	C.sceneTextureWrite(renderer.textures.placeholder, 0, 1, 1, unsafe.Pointer(&white[0]), 4)
 	renderer.placeholders.uvs = renderer.newBuffer([]float32{0, 0})
 }
@@ -54,8 +54,8 @@ func (renderer *SceneRenderer) surfaceTexture(material *scene.Material) unsafe.P
 	return renderer.uploadTexture(material.Texture, uploaded)
 }
 
-// uploadTexture sends a texture's pixels to the GPU, in sRGB (read as linear light, as on the
-// desktop), with its smaller copies for smooth reading far away. A changed picture of another size
+// uploadTexture sends a texture's pixels to the GPU as they are (the shader turns them linear by
+// the power 2.2, pictureColor, as on the desktop), with its smaller copies for smooth reading far away. A changed picture of another size
 // gets a new texture. It runs only when a picture is new or changed.
 func (renderer *SceneRenderer) uploadTexture(texture *scene.Texture, uploaded *uploadedTexture) unsafe.Pointer {
 	picture := texture.Picture
@@ -63,7 +63,7 @@ func (renderer *SceneRenderer) uploadTexture(texture *scene.Texture, uploaded *u
 	if uploaded != nil {
 		C.sceneRelease(uploaded.handle)
 	}
-	uploaded = &uploadedTexture{handle: renderer.newTexture(C.sceneFormatRGBA8sRGB, width, height, false, true), version: picture.Version()}
+	uploaded = &uploadedTexture{handle: renderer.newTexture(C.sceneFormatRGBA8, width, height, false, true), version: picture.Version()}
 	pixels := picture.Pixels
 	C.sceneTextureWrite(uploaded.handle, 0, C.int(width), C.int(height), unsafe.Pointer(&pixels.Pix[0]), C.long(pixels.Stride))
 	C.sceneTextureGenerateMipmaps(renderer.device, uploaded.handle)

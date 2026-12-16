@@ -442,8 +442,17 @@ float waterfallOpacity(float baseOpacity, float3 worldPosition, constant FrameUn
     return baseOpacity * (0.45 + 0.55 * smoothstep(0.0, 0.5, streak));
 }
 
-// sampleSurface reads a surface texture with the sampler its draw chose (textureSamplingOf). The
-// texture is sRGB, so the read is already linear light, as OpenGL's is.
+// pictureColor turns a picture's colours, stored as the screen shows them, into linear light by
+// the power 2.2 that the frame's end undoes, as OpenGL and gles do. Pictures are uploaded as plain
+// RGBA8, not sRGB: Metal's sRGB curve is not the power 2.2, and it would filter and make the
+// smaller copies in linear light where OpenGL does it on the stored colours, so the frame would
+// not match OpenGL's.
+float4 pictureColor(float4 texel) {
+    return float4(pow(texel.rgb, float3(2.2)), texel.a);
+}
+
+// sampleSurface reads a surface texture with the sampler its draw chose (textureSamplingOf), as
+// stored: pictureColor makes its colour linear, and its alpha is read as it is.
 float4 sampleSurface(texture2d<float> surface, float2 uv, int sampling) {
     switch (sampling) {
         case 1: return surface.sample(repeatSharp, uv);
@@ -479,7 +488,7 @@ fragment float4 sceneFragment(SceneVaryings input [[stage_in]],
     bool front = frontFacing != (input.handedness < 0.0);
     if (draw.singleSided == 1 && !front) discard_fragment(); // glTF's back-face culling, mirrored models included
     float4 color = input.surfaceColor * draw.baseColor;
-    if (draw.textured == 1) color *= sampleSurface(surfaceTexture, input.surfaceUV, draw.textureSampling);
+    if (draw.textured == 1) color *= pictureColor(sampleSurface(surfaceTexture, input.surfaceUV, draw.textureSampling));
     if (draw.alphaCutoff > 0.0) {
         if (color.a < draw.alphaCutoff) discard_fragment(); // a leaf or fence card: only its picture is drawn
         color.a = 1.0;                                      // and what is drawn of it is opaque
@@ -573,8 +582,9 @@ float3 samplePanorama(texture2d<float> panorama, float3 direction) {
     float2 alongY = float2(dfdy(coordinates.x), dfdy(shifted));
     float gradientX = abs(alongX.x) < abs(alongX.y) ? alongX.x : alongX.y;
     float gradientY = abs(alongY.x) < abs(alongY.y) ? alongY.x : alongY.y;
-    return panorama.sample(panoramaSampler, coordinates,
-                           gradient2d(float2(gradientX, dfdx(coordinates.y)), float2(gradientY, dfdy(coordinates.y)))).rgb;
+    float3 texel = panorama.sample(panoramaSampler, coordinates,
+                                   gradient2d(float2(gradientX, dfdx(coordinates.y)), float2(gradientY, dfdy(coordinates.y)))).rgb;
+    return pow(texel, float3(2.2)); // to linear light, as the frame's end undoes
 }
 
 float3 dayGradient(float3 direction, constant SkyUniforms &sky) {
@@ -655,7 +665,7 @@ float4 cloudLayer(float3 direction, constant SkyUniforms &sky) {
 
 float3 daySky(float3 direction, constant SkyUniforms &sky, texture2d<float> dayPanorama, texturecube<float> dayCube) {
     if (sky.dayImageKind == 1) return samplePanorama(dayPanorama, direction);
-    if (sky.dayImageKind == 2) return dayCube.sample(cubeSampler, direction).rgb;
+    if (sky.dayImageKind == 2) return pow(dayCube.sample(cubeSampler, direction).rgb, float3(2.2));
     float3 color = dayGradient(direction, sky);
     float towardsSun = max(dot(direction, normalize(sky.sunDirection.xyz)), 0.0);
     color += sky.sunColor.xyz * sky.sunVisible * (pow(towardsSun, 900.0) * 3.0 + pow(towardsSun, 12.0) * 0.25);
@@ -665,7 +675,7 @@ float3 daySky(float3 direction, constant SkyUniforms &sky, texture2d<float> dayP
 float3 nightSky(float3 direction, constant SkyUniforms &sky, texture2d<float> nightPanorama, texturecube<float> nightCube) {
     float3 celestial = upperLeft(sky.starRotation) * direction;
     if (sky.nightImageKind == 1) return samplePanorama(nightPanorama, celestial);
-    if (sky.nightImageKind == 2) return nightCube.sample(cubeSampler, celestial).rgb;
+    if (sky.nightImageKind == 2) return pow(nightCube.sample(cubeSampler, celestial).rgb, float3(2.2));
     return dayGradient(direction, sky);
 }
 

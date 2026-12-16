@@ -1,6 +1,7 @@
 package metal
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -67,5 +68,31 @@ func TestASingleSidedSurfacesBackIsCutByTheSideSeen(test *testing.T) {
 	const cut = "if (draw.singleSided == 1 && !front) discard_fragment();"
 	if !strings.Contains(sceneShaderSource, cut) {
 		test.Errorf("the scene shader lacks %q", cut)
+	}
+}
+
+// A picture's colours are stored as the screen shows them. OpenGL and gles keep them so (RGBA8)
+// and turn them linear by the power 2.2, which the frame's end undoes, so a picture comes out as
+// it went in. Metal must do the same to show the same frame: an sRGB format would use the sRGB
+// curve, not the power 2.2, and filter and make the smaller copies in linear light. So no picture
+// is stored as sRGB, and every read of a surface or sky picture goes through the power.
+func TestPicturesAreTurnedLinearByThePowerOpenGLUses(test *testing.T) {
+	header, err := os.ReadFile("scene_darwin.h")
+	if err != nil {
+		test.Fatal(err)
+	}
+	if strings.Contains(string(header), "sRGB") {
+		test.Error("scene_darwin.h still offers an sRGB texture format")
+	}
+	for _, wanted := range []string{
+		"return float4(pow(texel.rgb, float3(2.2)), texel.a);",
+		"color *= pictureColor(sampleSurface(surfaceTexture, input.surfaceUV, draw.textureSampling));",
+		"return pow(texel, float3(2.2)); // to linear light",
+		"return pow(dayCube.sample(cubeSampler, direction).rgb, float3(2.2));",
+		"return pow(nightCube.sample(cubeSampler, celestial).rgb, float3(2.2));",
+	} {
+		if !strings.Contains(sceneShaderSource, wanted) {
+			test.Errorf("the scene shaders lack %q", wanted)
+		}
 	}
 }

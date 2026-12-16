@@ -153,9 +153,9 @@ func (renderer *SceneRenderer) prepareTextures() {
 	renderer.seabedMap = C.sceneTextureCreate(renderer.device, C.sceneFormatDepth32, seabedResolution, seabedResolution, 0, 0, 1)
 	black := []byte{0, 0, 0, 255}
 	placeholders := &renderer.placeholders
-	placeholders.panorama = renderer.newTexture(C.sceneFormatRGBA8sRGB, 1, 1, false, false)
+	placeholders.panorama = renderer.newTexture(C.sceneFormatRGBA8, 1, 1, false, false)
 	C.sceneTextureWrite(placeholders.panorama, 0, 1, 1, unsafe.Pointer(&black[0]), 4)
-	placeholders.cube = renderer.newTexture(C.sceneFormatRGBA8sRGB, 1, 1, true, false)
+	placeholders.cube = renderer.newTexture(C.sceneFormatRGBA8, 1, 1, true, false)
 	for face := 0; face < 6; face++ {
 		C.sceneTextureWrite(placeholders.cube, C.int(face), 1, 1, unsafe.Pointer(&black[0]), 4)
 	}
@@ -537,13 +537,13 @@ func (renderer *SceneRenderer) skyTexture(skyImage *scene.SkyImage, cube bool) u
 	keepCopy(renderer.collected, skyImage, &skyImage.GPU, texture)
 	if cube {
 		size := skyImage.Faces[0].Bounds().Dx()
-		texture.handle = renderer.newTexture(C.sceneFormatRGBA8sRGB, size, size, true, false)
+		texture.handle = renderer.newTexture(C.sceneFormatRGBA8, size, size, true, false)
 		for face, picture := range skyImage.Faces {
 			writePicture(texture.handle, face, picture)
 		}
 	} else {
 		bounds := skyImage.Equirectangular.Bounds()
-		texture.handle = renderer.newTexture(C.sceneFormatRGBA8sRGB, bounds.Dx(), bounds.Dy(), false, true)
+		texture.handle = renderer.newTexture(C.sceneFormatRGBA8, bounds.Dx(), bounds.Dy(), false, true)
 		writePicture(texture.handle, 0, skyImage.Equirectangular)
 		C.sceneTextureGenerateMipmaps(renderer.device, texture.handle)
 	}

@@ -99,9 +99,11 @@ the author's decision.
   calls; the logic stays in Go. A frame waits for the previous one, so buffers can be rewritten in
   place (a simulation moving instances).
 - **Textures** (`backend/metal/scene_textures_darwin.go`): uploaded once per picture and version, in
-  sRGB with their smaller copies; UVs in a buffer of their own. Metal's samplers are declared in the
-  shader, so the six ways of reading a texture (repeated, clamped or mirrored; smooth or sharp) are
-  six samplers, and each draw names one. Written without a Mac: still to be built and looked at on
+  RGBA8 as stored, with their smaller copies, and turned linear in the shader by the power 2.2, as
+  OpenGL does (an sRGB format would use another curve and filter in linear light); UVs in a
+  buffer of their own. Metal's samplers are declared in the shader, so the six ways of reading a
+  texture (repeated, clamped or mirrored; smooth or sharp) are six samplers, and each draw names
+  one. Written without a Mac: still to be built and looked at on
   one.
 - **Memoryless depth buffer** where the GPU allows it (Apple silicon): nothing reads it after the
   frame, so it takes no memory.
