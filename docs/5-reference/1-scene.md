@@ -589,7 +589,7 @@ type Water struct {
 
 | Function or method | |
 |---|---|
-| `func (water *Water) Effective() Water` | Effective is the water with each length and depth left zero (or below) set to its default, as the fields' comments say: the wave length and the floor depth from the size, the colour depth from the floor depth, and the shore fade from the colour depth. |
+| `func (water *Water) Effective() Water` | Effective is the water with each length and depth not above zero (or NaN) set to its default, as the fields' comments say: the wave length and the floor depth from the size, the colour depth from the floor depth, and the shore fade from the colour depth. |
 | `func (water *Water) LevelAt(x, z float32) float32` | LevelAt returns the height of the water surface at a point. |
 
 ### Wind

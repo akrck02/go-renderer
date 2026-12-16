@@ -27,21 +27,21 @@ func (water *Water) LevelAt(x, z float32) float32 {
 	return water.Level + water.Variation.OffsetAt(x, z)
 }
 
-// Effective is the water with each length and depth left zero (or below) set to its default, as
+// Effective is the water with each length and depth not above zero (or NaN) set to its default, as
 // the fields' comments say: the wave length and the floor depth from the size, the colour depth
 // from the floor depth, and the shore fade from the colour depth.
 func (water *Water) Effective() Water {
 	effective := *water
-	if effective.WaveLength <= 0 {
+	if !(effective.WaveLength > 0) {
 		effective.WaveLength = effective.Size / 2000
 	}
-	if effective.FloorDepth <= 0 {
+	if !(effective.FloorDepth > 0) {
 		effective.FloorDepth = effective.Size / 500
 	}
-	if effective.ColorDepth <= 0 {
+	if !(effective.ColorDepth > 0) {
 		effective.ColorDepth = effective.FloorDepth / 8
 	}
-	if effective.ShoreFade <= 0 {
+	if !(effective.ShoreFade > 0) {
 		effective.ShoreFade = effective.ColorDepth / 20
 	}
 	return effective

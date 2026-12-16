@@ -106,7 +106,6 @@ func TestWaterTakesTheDefaultOfEachLengthAndDepthLeftZero(test *testing.T) {
 
 // A water length or depth that is not a number is unset, as before b167: it takes its default.
 func TestAWaterLengthThatIsNotANumberTakesItsDefault(test *testing.T) {
-	test.Skip("hunter: b167 keeps a NaN water length where the Effective* methods took its default (round 300)")
 	notANumber := float32(math.NaN())
 	water := Water{Size: 4000, WaveLength: notANumber, FloorDepth: notANumber, ColorDepth: notANumber, ShoreFade: notANumber}
 	if got := water.Effective(); got.WaveLength != 2 || got.FloorDepth != 8 || got.ColorDepth != 1 || got.ShoreFade != 0.05 {
