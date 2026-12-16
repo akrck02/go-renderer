@@ -40,8 +40,8 @@ func TestEveryFieldOfAMaterialHasANeed(test *testing.T) {
 }
 
 // honouredNeeds are the fields of a material a renderer's code honours: a read of the field of a
-// material, or a call of the planner's function that answers it, used in a way that can change
-// what is drawn. A value thrown away (_ = material.Sway) honours nothing; an answer only compared
+// material, a call of the planner's function that answers it, or a value that answer gives, used
+// in a way that can change what is drawn. A value thrown away (_ = material.Sway) honours nothing; an answer only compared
 // with some of its values honours only the fields those values stand for (Values).
 func honouredNeeds(test *testing.T, folder string) map[string]bool {
 	honoured := map[string]bool{}
@@ -94,6 +94,9 @@ func noteUse(node, parent ast.Node, honoured map[string]bool) {
 		if strings.EqualFold(lastName(typed.X), "material") {
 			honoured[typed.Sel.Name] = true
 		}
+		if lastName(typed.X) == "sceneplan" {
+			noteValue(typed.Sel.Name, honoured)
+		}
 	case *ast.CallExpr:
 		function, isSelector := typed.Fun.(*ast.SelectorExpr)
 		if !isSelector || lastName(function.X) != "sceneplan" {
@@ -104,6 +107,17 @@ func noteUse(node, parent ast.Node, honoured map[string]bool) {
 			if need.AnsweredBy == function.Sel.Name && (compared == "" || len(need.Values) == 0 || slices.Contains(need.Values, compared)) {
 				honoured[need.Field] = true
 			}
+		}
+	}
+}
+
+// noteValue marks the fields a planner's value stands for (Values), used on its own: a Drawer
+// that handles sceneplan.BlendAdditive in its SetBlending draws what Planner.Walk asked of
+// sceneplan.BlendingOf.
+func noteValue(value string, honoured map[string]bool) {
+	for _, need := range materialNeeds {
+		if slices.Contains(need.Values, value) {
+			honoured[need.Field] = true
 		}
 	}
 }
