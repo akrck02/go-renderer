@@ -1,6 +1,9 @@
 package window
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 // A program that draws continuously draws its next frame at once, and one that draws on demand
 // only after a frame that had input: the frame after it lays out what the input changed.
@@ -59,5 +62,31 @@ func TestAFrameSaysItSteppedEvenWhenItsPictureRepeats(test *testing.T) {
 	stepped, wasPainted, err := clock.Frame(app, Surface{Resized: true}, func() error { painted++; return nil })
 	if err != nil || !stepped || wasPainted || painted != 0 {
 		test.Errorf("a resized frame that repeats: stepped %v, painted %v (%d times), error %v; want a step and no paint", stepped, wasPainted, painted, err)
+	}
+}
+
+// A frame on demand that its painting asks to follow (an animation that asks from Draw) is owed
+// the time until the next one, as one asked for from Update is: at 20 frames a second the next
+// frame runs about three steps, not the one a frame after a wait for input runs.
+func TestAFrameAskedForWhilePaintingIsOwedItsTime(test *testing.T) {
+	updates := 0
+	app := onDemandApplication(&updates)
+	clock := stoppedClock(1.0 / 60)
+	paint := func() error {
+		app.Input.RequestFrame(0) // the animation goes on
+		return nil
+	}
+	frame := func(waited time.Duration) {
+		clock.previous = clock.previous.Add(-waited)
+		if _, _, err := clock.Frame(app, Surface{}, paint); err != nil {
+			test.Fatal(err)
+		}
+		app.Input.Feed().TakeFrameRequest() // the loop takes the request once the frame is shown
+	}
+	frame(0)
+	updates = 0
+	frame(framesTwentyASecond)
+	if updates < 2 {
+		test.Errorf("the frame after one whose painting asked for it ran %d steps, want the 3 of its %v", updates, framesTwentyASecond)
 	}
 }
