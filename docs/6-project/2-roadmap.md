@@ -52,8 +52,6 @@ Smaller things that are true today and not yet planned; the details are under ea
 yet*, gathered in the [overview](../1-overview.md#-not-done-yet).
 
 - Metal does not fit pictures and meshes to a small device yet.
-- Metal still clears a mesh's change mark itself instead of taking it by version, so a second
-  renderer drawing the same scene in Metal misses the change.
 - The browser and Android draw a simpler scene than the desktop: no shadows, sky dome or waves.
 - No true instanced drawing in WebGL2 and OpenGL ES: a forest costs a copy of each mesh.
 

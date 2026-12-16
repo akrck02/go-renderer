@@ -78,7 +78,7 @@ type Renderer struct{}
 
 ### SceneRenderer
 
-SceneRenderer draws a scene.Scene through Metal: the same frame as the OpenGL scene renderer (sceneplan decides what to draw; the shaders are a faithful translation), with its sky, water, shadows, levels of detail, instancing and overlay. Meshes and instances are uploaded once and kept on the GPU, again only when marked Dirty. Create and use it on the main thread.
+SceneRenderer draws a scene.Scene through Metal: the same frame as the OpenGL scene renderer (sceneplan decides what to draw; the shaders are a faithful translation), with its sky, water, shadows, levels of detail, instancing and overlay. Meshes and instances are uploaded once and kept on the GPU, again only when they change. Create and use it on the main thread.
 
 ```go
 type SceneRenderer struct {

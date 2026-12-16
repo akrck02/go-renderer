@@ -203,9 +203,7 @@ nothing. A program that sets one of those callbacks itself should call the one i
   gltf sets it).
 
 Meshes and instances can be marked `Dirty` so a simulation changes them and the backend uploads
-them again; `Instances.MarkChanged(indices...)` uploads only the instances that changed. One
-difference remains on Metal: over water, drawing the seabed map takes an instanced ground's
-`Dirty` before the main pass sees it, so instances moved there may be drawn where they were.
+them again; `Instances.MarkChanged(indices...)` uploads only the instances that changed.
 One scene may be drawn by several renderers (two windows, a view and a small map), so the marks
 are counted rather than cleared away: a backend clears a mesh's mark with `ClearDirty`, which
 counts it in `Mesh.Version`, and `Instances.TakeChanges` moves the instances' marks into a record

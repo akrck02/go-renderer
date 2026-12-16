@@ -27,7 +27,7 @@ import (
 // SceneRenderer draws a scene.Scene through Metal: the same frame as the OpenGL scene renderer
 // (sceneplan decides what to draw; the shaders are a faithful translation), with its sky, water,
 // shadows, levels of detail, instancing and overlay. Meshes and instances are uploaded once and
-// kept on the GPU, again only when marked Dirty. Create and use it on the main thread.
+// kept on the GPU, again only when they change. Create and use it on the main thread.
 type SceneRenderer struct {
 	Shadows    sceneplan.ShadowSettings
 	Profiling  bool                      // measure the GPU time of each frame (waits for the GPU every frame)
@@ -439,19 +439,20 @@ func (renderer *SceneRenderer) levelVariationTexture(water *scene.Water) (unsafe
 	if variation == nil {
 		return renderer.placeholders.levelVariation, false
 	}
-	texture, uploaded := variation.GPU.(*metalTexture)
-	if uploaded && !variation.Dirty {
+	variation.ClearDirty() // counted in its version, which the texture is compared with
+	texture, _ := variation.GPU.(*metalVariation)
+	if !texture.outdated(variation) {
 		return texture.handle, true
 	}
-	if uploaded {
+	if texture != nil {
 		C.sceneRelease(texture.handle)
 	}
 	data := sceneplan.InterleaveHarmonics(variation)
-	texture = &metalTexture{handle: renderer.newTexture(C.sceneFormatRG32Float, variation.Columns, variation.Rows, false, false)}
+	texture = &metalVariation{handle: renderer.newTexture(C.sceneFormatRG32Float, variation.Columns, variation.Rows, false, false), version: variation.Version()}
 	if len(data) > 0 {
 		C.sceneTextureWrite(texture.handle, 0, C.int(variation.Columns), C.int(variation.Rows), unsafe.Pointer(&data[0]), C.long(variation.Columns*8))
 	}
-	variation.GPU, variation.Dirty = texture, false
+	variation.GPU = texture
 	return texture.handle, true
 }
 
@@ -566,18 +567,12 @@ func (renderer *SceneRenderer) constellationBufferFor(sky *scene.Sky) *constella
 // metalTexture is a texture kept in a scene object's GPU field.
 type metalTexture struct{ handle unsafe.Pointer }
 
-// metalMesh is a mesh's buffers on the GPU, kept in Mesh.GPU.
-type metalMesh struct {
-	vertices, indices unsafe.Pointer // indices is nil for a mesh without them
-	uvs               unsafe.Pointer // nil until the mesh is drawn with a texture
-	count             int            // vertices read by a draw call
-}
-
 // uploadMesh returns the GPU buffers of a mesh, making or refreshing them when needed. A frame
 // waits for the previous one to finish, so replacing buffers here never pulls them from under it.
 func (renderer *SceneRenderer) uploadMesh(mesh *scene.Mesh) *metalMesh {
+	mesh.ClearDirty() // counted in its version, which the buffers are compared with
 	buffers, _ := mesh.GPU.(*metalMesh)
-	if buffers != nil && !mesh.Dirty {
+	if !buffers.outdated(mesh) {
 		return buffers
 	}
 	if buffers != nil {
@@ -585,28 +580,26 @@ func (renderer *SceneRenderer) uploadMesh(mesh *scene.Mesh) *metalMesh {
 		C.sceneRelease(buffers.indices)
 		C.sceneRelease(buffers.uvs)
 	}
-	buffers = &metalMesh{vertices: renderer.newBuffer(sceneplan.InterleaveVertices(mesh)), count: sceneplan.ElementCount(mesh)}
+	buffers = &metalMesh{vertices: renderer.newBuffer(sceneplan.InterleaveVertices(mesh)), count: sceneplan.ElementCount(mesh), version: mesh.Version()}
 	if len(mesh.Indices) > 0 {
 		buffers.indices = C.sceneBufferCreate(renderer.device, unsafe.Pointer(&mesh.Indices[0]), C.long(len(mesh.Indices)*4))
 	}
-	mesh.GPU, mesh.Dirty = buffers, false
+	mesh.GPU = buffers
 	return buffers
 }
 
-// metalInstances is every instance of a node on the GPU, kept in Instances.GPU: the seabed map
-// draws them all.
-type metalInstances struct{ buffer unsafe.Pointer }
-
+// uploadInstances returns the GPU buffer of every instance of a node, filling it again when the
+// instances changed.
 func (renderer *SceneRenderer) uploadInstances(instances *scene.Instances) unsafe.Pointer {
 	buffers, _ := instances.GPU.(*metalInstances)
-	if buffers != nil && !instances.Dirty {
+	if !buffers.outdated(instances) {
 		return buffers.buffer
 	}
 	if buffers != nil {
 		C.sceneRelease(buffers.buffer)
 	}
-	buffers = &metalInstances{buffer: renderer.newBuffer(sceneplan.PackInstances(instances))}
-	instances.GPU, instances.Dirty = buffers, false
+	buffers = &metalInstances{buffer: renderer.newBuffer(sceneplan.PackInstances(instances)), version: instances.Version()}
+	instances.GPU = buffers
 	return buffers.buffer
 }
 
