@@ -109,3 +109,18 @@ func TestACaptureDoesNotWaitForAFrameAskedJustOverAMotionsAhead(test *testing.T)
 		test.Errorf("a capture drew %d frames for a frame asked %v ahead; want none", drawn, asked)
 	}
 }
+
+// Frames asked for at once, drawn quickly, count as a millisecond each: a capture draws at most
+// settleLimit's worth of them (2,000), not as many as fit in two seconds of real time.
+func TestFramesAskedForAtOnceCountAMillisecondEach(test *testing.T) {
+	state := stillInput()
+	state.RequestFrame(0)
+	drawn := 0
+	atOnce := func() error { drawn++; state.RequestFrame(0); return nil }
+	if err := Settle(state.Feed(), atOnce, func(time.Duration) {}); err != nil {
+		test.Fatal(err)
+	}
+	if most := int(settleLimit / time.Millisecond); drawn > most {
+		test.Errorf("%d frames asked at once were drawn, want at most %d", drawn, most)
+	}
+}

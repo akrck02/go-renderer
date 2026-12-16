@@ -147,3 +147,19 @@ func TestUntakenMarksNamesEachMarkUntilARendererTakesIt(test *testing.T) {
 		test.Errorf("marks taken as the contract says are still listed: %q", untaken)
 	}
 }
+
+// A program may build a set of instances again and write it over the old one (*forest =
+// rebuilt), keeping the pointer its node holds. Its record starts again from nothing, so a
+// renderer that saw a later version of the old one must prepare every instance again, not read
+// past the new record's changes.
+func TestInstancesWrittenOverInPlacePrepareEveryInstanceAgain(test *testing.T) {
+	instances := tenInstances()
+	instances.MarkChanged(1, 2, 3)
+	seen := instances.TakeChanges()
+	*instances = *tenInstances()
+	instances.MarkChanged(4)
+	instances.TakeChanges()
+	if changed, whole := instances.ChangedSince(seen); !whole {
+		test.Errorf("since a version of the instances written over: got %v, want every instance", changed)
+	}
+}

@@ -166,3 +166,15 @@ func BenchmarkFillingPackedInstances(benchmark *testing.B) {
 		instances = fillPacked(instances, quads)
 	}
 }
+
+// A light whose clip misses it (a lamp scrolled out of its panel) draws nothing: its square is
+// cut to an empty one, not turned inside out into a square outside the clip, which a backend
+// that draws both sides of a triangle would light.
+func TestALightWhoseClipMissesItDrawsNothing(test *testing.T) {
+	light := LightQuad{Screen: [4]float32{0, 0, 10, 10}, Clip: [4]float32{20, 30, 40, 50}, Clipped: true}
+	screen, _, _ := light.Shown()
+	width, height := screen[2]-screen[0], screen[3]-screen[1]
+	if width < 0 || height < 0 || width*height != 0 {
+		test.Errorf("a light clipped away is drawn over %v, want an empty square", screen)
+	}
+}
