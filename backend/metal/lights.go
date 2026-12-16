@@ -8,12 +8,14 @@ import (
 // The flat renderer's 2D lights (see overlay.Lighting), laid out for the Objective-C side
 // (flat_darwin.h), byte for byte.
 
-// light is one light as the shader reads it: where it is on screen, its colour (alpha: its
-// intensity), the picture it shines through (-1 for a point light) and how far it is full. 64 bytes.
+// light is one light as the shader reads it: the part of it drawn on screen, its colour (alpha:
+// its intensity), the part of the picture it shines through (-1 for a point light), where the
+// part drawn lies on its disc (-1 to 1 across the whole square) and how far it is full. 80 bytes.
 type light struct {
 	screen  [4]float32
 	color   [4]float32
 	picture [4]float32
+	disc    [4]float32
 	inner   float32
 	unused  [3]float32
 }
@@ -27,15 +29,13 @@ type lighting struct {
 	area                    [4]float32
 }
 
-// packLights turns the painter's lights into the Objective-C side's, reusing into's memory.
+// packLights turns the painter's lights into the Objective-C side's, reusing into's memory. A
+// clipped light keeps only its part within the clip (overlay.LightQuad.Shown), as on OpenGL.
 func packLights(lights []overlay.LightQuad, into []light) []light {
 	packed := into[:0]
 	for _, each := range lights {
-		picture := noPicture
-		if each.Pictured {
-			picture = each.Picture
-		}
-		packed = append(packed, light{screen: each.Screen, color: each.Color, picture: picture, inner: each.Inner})
+		screen, disc, picture := each.Shown()
+		packed = append(packed, light{screen: screen, color: each.Color, picture: picture, disc: disc, inner: each.Inner})
 	}
 	return packed
 }

@@ -63,14 +63,7 @@ func AppendQuadVertices(vertices []float32, quads []Quad) []float32 {
 func AppendLightVertices(vertices []float32, lights []LightQuad) []float32 {
 	vertices = slices.Grow(vertices, len(lights)*CornersPerQuad*FloatsPerVertex)
 	for _, light := range lights {
-		picture := [4]float32{-1, -1, -1, -1}
-		if light.Pictured {
-			picture = light.Picture
-		}
-		screen, disc := light.shown()
-		if light.Pictured {
-			picture = partOf(picture, disc)
-		}
+		screen, disc, picture := light.Shown()
 		for _, corner := range triangleCorners {
 			x, y := corner[0], corner[1]
 			start := len(vertices)
@@ -90,9 +83,25 @@ func AppendLightVertices(vertices []float32, lights []LightQuad) []float32 {
 // -1 at its left and top edges to 1 at its right and bottom ones.
 var wholeDisc = [4]float32{-1, -1, 1, 1}
 
-// shown is the part of a light's square drawn on screen, within its clip when it has one, and
+// noPicture is the picture position of a light that shines through none.
+var noPicture = [4]float32{-1, -1, -1, -1}
+
+// Shown is what a backend draws of the light: the part of its square on screen (all of it, or
+// what lies within its clip when Clipped; an empty square when none does), where that part lies
+// on its disc (-1 to 1 across the whole square, so the disc keeps its shape) and the part of its
+// picture it covers (-1 on every edge when not Pictured). AppendLightVertices lays it out for
+// the OpenGL shaders; a backend with a layout of its own reads it here.
+func (light LightQuad) Shown() (screen, disc, picture [4]float32) {
+	screen, disc = light.clipped()
+	if !light.Pictured {
+		return screen, disc, noPicture
+	}
+	return screen, disc, partOf(light.Picture, disc)
+}
+
+// clipped is the part of a light's square drawn on screen, within its clip when it has one, and
 // where that part lies in the disc's coordinates (wholeDisc for the whole square).
-func (light LightQuad) shown() (screen, disc [4]float32) {
+func (light LightQuad) clipped() (screen, disc [4]float32) {
 	if !light.Clipped {
 		return light.Screen, wholeDisc
 	}

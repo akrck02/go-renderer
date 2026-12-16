@@ -23,13 +23,16 @@ typedef struct {
 	float weights[5];
 } flatSnapshot;
 
-// flatLight is one of the overlay's 2D lights (see overlay.LightQuad): where it is on screen, its
-// colour (alpha: its intensity), the picture it shines through (-1 for a point light, which is a
-// disc full within inner, a share of its half side) and inner. 64 bytes, as lights.go writes it.
+// flatLight is one of the overlay's 2D lights (see overlay.LightQuad): the part of it drawn on
+// screen (within its clip), its colour (alpha: its intensity), the part of the picture it shines
+// through (-1 for a point light, which is a disc full within inner, a share of its half side),
+// where the part drawn lies on its disc (-1 to 1 across the whole square) and inner. 80 bytes, as
+// lights.go writes it.
 typedef struct {
 	float screen[4];
 	float color[4];
 	float picture[4];
+	float disc[4];
 	float inner;
 	float unused[3];
 } flatLight;

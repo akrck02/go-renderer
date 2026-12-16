@@ -141,6 +141,10 @@ type LightQuad struct {
 }
 ```
 
+| Function or method | |
+|---|---|
+| `func (light LightQuad) Shown() (screen, disc, picture [4]float32)` | Shown is what a backend draws of the light: the part of its square on screen (all of it, or what lies within its clip when Clipped; an empty square when none does), where that part lies on its disc (-1 to 1 across the whole square, so the disc keeps its shape) and the part of its picture it covers (-1 on every edge when not Pictured). |
+
 ### Lighting
 
 Lighting asks the backend, before it draws the quad at At, to light everything drawn so far: the lights from First to Last (in Lights) are added over Ambient into a picture of light, which then multiplies what is on screen. Light is kept at half (0.5 leaves a colour as it is), so it can brighten up to twice.
