@@ -1,6 +1,9 @@
 package sceneplan
 
-import "github.com/akrck02/go-renderer/scene"
+import (
+	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/scene"
+)
 
 // instancedGroups are what the planner keeps for its instanced nodes: each group's grid and
 // selections (instancedDetail), the store their batches live in, and the selections of groups
@@ -46,20 +49,42 @@ func (groups *instancedGroups) detailFor(node *scene.Node, meshBounds box, gener
 	grid := buildInstanceGrid(node.Instances, meshBounds)
 	detail = &instancedDetail{grid: grid, mesh: node.Mesh, meshBounds: meshBounds, levels: levelEditsOf(node.Mesh),
 		seen: generation, version: version, askedIn: frame}
-	for which := range detail.selections {
+	if found {
 		// the batches go on with their handles, so the store reuses its buffers instead of
-		// making new ones for every rebuild, or for every group that comes back after a sweep
-		var selection *instanceSelection
-		if found {
-			selection = previous.selections[which]
-		} else {
-			selection = groups.newSelection(Pass(which))
+		// making new ones for every rebuild; a new group takes spare ones (selectionFor)
+		detail.selections = previous.selections
+		for _, selections := range detail.selections {
+			for _, selection := range selections {
+				selection.forgetCells()
+			}
 		}
-		selection.forgetCells()
-		detail.selections[which] = selection
 	}
 	groups.details[key] = detail
 	return detail
+}
+
+// selectionFor is the selection of a detail's pass that draws it at world in this frame: the one
+// a command already took for world, else one no command took this frame, else a new one. A
+// selection taken for another place would be filled again for this one, after the backend was
+// handed its batches: a GPU that reads the buffers once the frame is encoded (Metal) would then
+// draw this place's instances for both.
+func (groups *instancedGroups) selectionFor(detail *instancedDetail, which Pass, world graphics.Matrix, frame uint64) *instanceSelection {
+	var free *instanceSelection
+	for _, selection := range detail.selections[which] {
+		if selection.takenIn == frame && selection.takenFor == world {
+			return selection
+		}
+		if selection.takenIn != frame && free == nil {
+			free = selection
+		}
+	}
+	if free == nil {
+		free = groups.newSelection(which)
+		free.forgetCells() // a spare one holds a swept group's cells
+		detail.selections[which] = append(detail.selections[which], free)
+	}
+	free.takenIn, free.takenFor = frame, world
+	return free
 }
 
 // takeReplacedDetail finds a detail of the same instances that no command asked for this frame,
@@ -93,9 +118,11 @@ func (groups *instancedGroups) forgetUnseen(generation uint32) {
 // new group: without them, a group that leaves the view for a while and comes back would make
 // new GPU buffers each time, and the old ones would never be freed.
 func (groups *instancedGroups) keepSpareSelections(detail *instancedDetail) {
-	for which, selection := range detail.selections {
-		selection.forgetBatchMeshes()
-		groups.spareSelections[which] = append(groups.spareSelections[which], selection)
+	for which, selections := range detail.selections {
+		for _, selection := range selections {
+			selection.forgetBatchMeshes()
+			groups.spareSelections[which] = append(groups.spareSelections[which], selection)
+		}
 	}
 }
 

@@ -2,6 +2,7 @@ package sceneplan
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -263,5 +264,64 @@ func BenchmarkPlanningAFrameWhileTurningInAForest(benchmark *testing.B) {
 	benchmark.ReportAllocs()
 	for benchmark.Loop() {
 		frame()
+	}
+}
+
+// inPlaceStore keeps each batch's instances in one buffer it fills again in place, as Metal's
+// store does: a GPU that reads the buffers once the frame is encoded draws, for every batch
+// handed out in the frame, what its buffer holds at the end.
+type inPlaceStore struct{}
+
+func (inPlaceStore) FillBatch(handle any, _ *scene.Mesh, packed []float32) any {
+	buffer, _ := handle.(*[]float32)
+	if buffer == nil {
+		buffer = new([]float32)
+	}
+	*buffer = append((*buffer)[:0], packed...)
+	return buffer
+}
+
+func (inPlaceStore) RewriteInstances(handle any, position int, packed []float32) {
+	copy((*handle.(*[]float32))[position*FloatsPerInstance:], packed)
+}
+
+// Two nodes may draw the same instances with the same mesh in two places (one node walked under
+// two parents, or two nodes given one Instances): each sees other cells. A batch handed out for
+// one of them must not be filled again for the other in the same frame, or a GPU that reads the
+// buffers after the frame is encoded draws the second one's instances twice (q284).
+func TestABatchHandedOutInAFrameIsNotFilledAgainInIt(test *testing.T) {
+	instances := &scene.Instances{} // two clumps 200 apart, enough for a cell each
+	for index := range 4 * instancesPerCell {
+		clump := float32(200 * (index % 2))
+		instances.Transforms = append(instances.Transforms, graphics.Translate(graphics.Vector{clump, 0, -10, 0}))
+	}
+	mesh := cube(1)
+	here := &scene.Node{Transform: graphics.Identity(), Mesh: mesh, Instances: instances}
+	there := &scene.Node{Transform: graphics.Translate(graphics.Vector{-200, 0, 0, 0}), Mesh: mesh, Instances: instances}
+	world := scene.New()
+	world.Nodes = []*scene.Node{here, there}
+	planner := NewPlanner(inPlaceStore{})
+	for frame := range 3 {
+		plan := planner.Plan(world, lookingDownMinusZ, 800, 600, ShadowSettings{})
+		type handedOut struct {
+			buffer *[]float32
+			held   []float32
+		}
+		var drawn []handedOut
+		for _, command := range plan.Commands {
+			for _, batch := range planner.InstanceBatches(command, plan.View, MainPass) {
+				if buffer, _ := batch.Handle.(*[]float32); buffer != nil && batch.Count > 0 {
+					drawn = append(drawn, handedOut{buffer, append([]float32(nil), (*buffer)[:batch.Count*FloatsPerInstance]...)})
+				}
+			}
+		}
+		if len(drawn) != 2 {
+			test.Fatalf("frame %d: %d batches drawn, want one for each node", frame, len(drawn))
+		}
+		for index, each := range drawn {
+			if !slices.Equal((*each.buffer)[:len(each.held)], each.held) {
+				test.Errorf("frame %d: batch %d was filled again after it was handed out", frame, index)
+			}
+		}
 	}
 }

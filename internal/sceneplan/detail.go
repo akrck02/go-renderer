@@ -91,7 +91,9 @@ type instancedDetail struct {
 	seen       uint32      // the mesh boxes' generation that last asked for it; see forgetWhatFramesNoLongerMeet
 	askedIn    uint64      // the planner's frame that last asked for it
 	version    uint64      // the instances' version applied (scene.Instances.TakeChanges)
-	selections [passCount]*instanceSelection
+	// selections are each pass's, one for every place a frame draws the instances at: a node
+	// walked under two parents, or two nodes given one Instances and one mesh (selectionFor)
+	selections [passCount][]*instanceSelection
 	// the cells' boxes in world units, for the world matrix and vertical scale they were made for:
 	// the same every frame unless the node moves or the relief's exaggeration changes
 	worldCells      []worldCell
@@ -115,6 +117,9 @@ type instanceSelection struct {
 	ofKind  []Batch // the batches of one kind of level (batchesBlending), made again each call
 	staging []float32
 	stale   bool // the batches hold another grid's instances: every level is filled again
+	// the planner's frame that last took the selection, and the node's world matrix then
+	takenIn  uint64
+	takenFor graphics.Matrix
 }
 
 // levelCells are one level of detail's cells in a pass: those visible at that level this frame,
@@ -153,7 +158,7 @@ func coarserLevel(mesh *scene.Mesh, level, bias int) int {
 // again through the planner's BatchStore. The list holds until the next call.
 func (planner *Planner) InstanceBatches(command Command, view Viewpoint, which Pass) []Batch {
 	detail := planner.instancedDetailFor(command.Node)
-	selection := detail.selections[which]
+	selection := planner.instanced.selectionFor(detail, which, command.World, planner.frameNumber)
 	selection.choose(planner.instanced.batches, detail, command.World, planner.verticalScale, view)
 	if opaque, transparent := firstLevelOfEachKind(detail.mesh); opaque == nil || transparent == nil {
 		return selection.batches
@@ -234,8 +239,10 @@ func (detail *instancedDetail) applyChanges(store BatchStore, instances *scene.I
 		}
 		cell := detail.grid.updateInstance(instances, instance, meshBounds)
 		detail.worldCells = detail.worldCells[:0] // a cell's box may have changed: made again, in place
-		for _, selection := range detail.selections {
-			selection.rewriteInstance(store, detail.grid, instance, cell)
+		for _, selections := range detail.selections {
+			for _, selection := range selections {
+				selection.rewriteInstance(store, detail.grid, instance, cell)
+			}
 		}
 	}
 }
