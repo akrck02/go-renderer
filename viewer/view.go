@@ -14,10 +14,8 @@ import (
 // is in the same window pixels.
 type View struct {
 	Camera        viewpoint.Lens
-	Width, Height int // window pixels
-	world         *scene.Scene
-	framing       **[4]float32
-	zooming       *float64
+	Width, Height int     // window pixels
+	session       *viewer // the session it asks to frame or zoom, after the step
 	span          float64 // the map's span when the step began
 }
 
@@ -27,8 +25,7 @@ func (session *viewer) view(app *window.Application) View {
 	if width == 0 || height == 0 {
 		width, height = app.Width, app.Height
 	}
-	return View{Camera: app.Camera, Width: width, Height: height, world: session.world,
-		framing: &session.framing, zooming: &session.zooming, span: session.cameras.mapView.Span}
+	return View{Camera: app.Camera, Width: width, Height: height, session: session, span: session.cameras.mapView.Span}
 }
 
 // Ray returns the ray from the camera through a point of the window, in drawn heights.
@@ -43,7 +40,7 @@ func (view View) PointOnPlane(x, y float64, height float32) (graphics.Vector, bo
 	if !inSight {
 		return graphics.Vector{}, false
 	}
-	scale := view.world.Environment.EffectiveVerticalScale()
+	scale := view.session.world.Environment.EffectiveVerticalScale()
 	point, hit := ray.PointAtHeight(height * scale)
 	point[1] = height
 	return point, hit
@@ -58,11 +55,12 @@ func (view View) PointOnGround(x, y float64) (graphics.Vector, bool) {
 	if !inSight {
 		return graphics.Vector{}, false
 	}
-	lowest, highest, found := view.world.GroundHeights()
+	world := view.session.world
+	lowest, highest, found := world.GroundHeights()
 	if !found {
 		return graphics.Vector{}, false
 	}
-	return ray.PointOnGround(view.world.GroundHeight, view.world.Environment.EffectiveVerticalScale(), lowest, highest)
+	return ray.PointOnGround(world.GroundHeight, world.Environment.EffectiveVerticalScale(), lowest, highest)
 }
 
 // FrameGround asks the cameras to show a rectangle of ground whole (x and z from minimum to
@@ -70,8 +68,8 @@ func (view View) PointOnGround(x, y float64) (graphics.Vector, bool) {
 // this step, as when a program opens another part of what it edits. A rectangle of nothing (a
 // minimum past its maximum, as the bounds of nothing are) or not finite leaves the cameras as they were.
 func (view View) FrameGround(minimumX, minimumZ, maximumX, maximumZ float32) {
-	if view.framing != nil {
-		*view.framing = &[4]float32{minimumX, minimumZ, maximumX, maximumZ}
+	if view.session != nil { // a View a program made itself has no session to ask
+		view.session.framing = &[4]float32{minimumX, minimumZ, maximumX, maximumZ}
 	}
 }
 
@@ -117,11 +115,8 @@ func framesGround(rectangle *[4]float32) bool {
 // ZoomBy asks the cameras to come nearer by a factor (2 shows half as much, 0.5 twice as much),
 // keeping what they aim at, as a zoom button does. It takes effect after this step.
 func (view View) ZoomBy(factor float64) {
-	if view.zooming != nil && factor > 0 {
-		if *view.zooming == 0 {
-			*view.zooming = 1
-		}
-		*view.zooming *= factor
+	if view.session != nil && factor > 0 {
+		view.session.zoom *= factor
 	}
 }
 
@@ -131,11 +126,11 @@ func (view View) Span() float64 { return view.span }
 
 // applyZoom moves the cameras by the zoom the program asked for, if it asked.
 func (session *viewer) applyZoom(app *window.Application) {
-	factor := session.zooming
-	if factor == 0 {
+	factor := session.zoom
+	if factor == 1 {
 		return
 	}
-	session.zooming = 0
+	session.zoom = 1
 	session.cameras.mapView.Span = min(max(session.cameras.mapView.Span/factor, session.cameras.mapView.MinimumSpan), session.cameras.mapView.MaximumSpan)
 	session.cameras.orbit.Distance /= factor
 	app.Input.RequestFrame(0)

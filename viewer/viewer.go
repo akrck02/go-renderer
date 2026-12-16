@@ -43,7 +43,7 @@ type viewer struct {
 	shown          drawnFrame  // what the window shows, when drawing on demand
 	anyShown       bool        // whether a frame was shown yet: shown means nothing before
 	framing        *[4]float32 // a rectangle of ground the program asked to show (View.FrameGround)
-	zooming        float64     // how much nearer the program asked the cameras to come (View.ZoomBy); 0 = no change
+	zoom           float64     // how much nearer the program asked the cameras to come (View.ZoomBy); 1 = no change
 }
 
 // init keeps the main goroutine on the main thread, where the window system must run; it has to
@@ -165,7 +165,7 @@ func newViewer(world *scene.Scene) *viewer {
 	if size == 0 {
 		size = unmeasuredSceneSize
 	}
-	session := &viewer{world: world, sceneSize: size, started: time.Now(), fixedTime: math.NaN(),
+	session := &viewer{world: world, sceneSize: size, started: time.Now(), fixedTime: math.NaN(), zoom: 1,
 		fog: newFogControl(&world.Environment), sun: newSunControl(&world.Environment)}
 	session.cameras = newCameraModes(world, center, size)
 	return session
