@@ -66,7 +66,7 @@ func (renderer *FlatRenderer) uploadPictures() {
 	}
 	if renderer.pictures == nil || renderer.picturesSize != size {
 		if renderer.pictures != nil {
-			renderer.retiredTextures.retire(renderer.pictures, frameNumber)
+			released.retire(retiredTexture{renderer.pictures})
 		}
 		renderer.pictures = C.newPicturesTexture(C.int(size))
 		renderer.picturesSize = size
@@ -92,7 +92,7 @@ func (renderer *FlatRenderer) uploadAtlas() bool {
 	size := atlas.Size()
 	if renderer.texture == nil || renderer.textureSize != size {
 		if renderer.texture != nil {
-			renderer.retiredTextures.retire(renderer.texture, frameNumber)
+			released.retire(retiredTexture{renderer.texture})
 		}
 		renderer.texture = C.newCoverageTexture(C.int(size))
 		renderer.textureSize = size
@@ -118,8 +118,13 @@ func (renderer *FlatRenderer) Release() {
 	}
 }
 
-// freeFlatTexture lets go of one of a flat renderer's textures.
-func freeFlatTexture(texture *C.C3D_Tex) { C.freeTexture(texture) }
+// freeTexture lets go of a texture and its linear memory, a flat renderer's or a scene's.
+func freeTexture(texture *C.C3D_Tex) { C.freeTexture(texture) }
+
+// retiredTexture is a texture a renderer stopped using in the middle of a frame (see retiring).
+type retiredTexture struct{ texture *C.C3D_Tex }
+
+func (retired retiredTexture) free() { freeTexture(retired.texture) }
 
 // releaseOutsideFrame deletes the 2D lights' render target, which citro3d deletes only outside a
 // frame, after waiting for the GPU.
@@ -137,7 +142,6 @@ func (renderer *FlatRenderer) releaseAfterTheGPU() {
 		C.freeTexture(renderer.pictures)
 	}
 	renderer.texture, renderer.pictures = nil, nil
-	renderer.retiredTextures.freeAll()
 	renderer.lights.releaseTextures()
 	for index := range renderer.lists {
 		freeLinearMemory(renderer.lists[index].memory.data)

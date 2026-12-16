@@ -87,25 +87,31 @@ func TestAReleasedRenderersMemoryGoesAroundTheNextFramesBegin(test *testing.T) {
 	}
 }
 
+// retiredStep records when retired memory is freed, against the frame's begin.
+type retiredStep struct {
+	name  string
+	steps *[]string
+}
+
+func (memory retiredStep) free() { *memory.steps = append(*memory.steps, "free "+memory.name) }
+
 // Memory a renderer stops using in the middle of a frame (a pictures' texture outgrown, a texture
 // whose picture changed, a mesh baked again) may still be read by a draw earlier in the same
-// frame, which the GPU has not run yet. It is freed at the renderer's first use of a later frame,
-// after BeginFrame has waited for the GPU, and everything at Release.
-func TestRetiredMemoryIsFreedOnlyInALaterFrame(test *testing.T) {
+// frame, which the GPU has not run yet. It is freed after the next BeginFrame has waited for the
+// GPU, and once only.
+func TestRetiredMemoryIsFreedAfterTheNextFramesBegin(test *testing.T) {
 	var steps []string
-	retired := retiredMemory[string]{free: func(thing string) { steps = append(steps, "free "+thing) }}
-	retired.retire("old atlas", 1)
-	retired.freeBefore(1)
-	retired.retire("old bake", 1)
-	steps = append(steps, "frame 2")
-	retired.freeBefore(2)
-	retired.freeBefore(2)
-	retired.retire("old picture", 2)
-	steps = append(steps, "frame 3")
-	retired.retire("older bake", 3)
-	steps = append(steps, "release")
-	retired.freeAll()
-	want := []string{"frame 2", "free old atlas", "free old bake", "frame 3", "free old picture", "release", "free older bake"}
+	var queue releaseQueue
+	queue.retire(retiredStep{"old atlas", &steps})
+	queue.retire(retiredStep{"old bake", &steps})
+	if len(steps) != 0 {
+		test.Fatalf("retiring freed %v at once, want nothing before the next frame", steps)
+	}
+	queue.beginFrame(func() { steps = append(steps, "begin") })
+	queue.retire(retiredStep{"old picture", &steps})
+	queue.beginFrame(func() { steps = append(steps, "begin") })
+	queue.beginFrame(func() { steps = append(steps, "begin") })
+	want := []string{"begin", "free old atlas", "free old bake", "begin", "free old picture", "begin"}
 	if !slices.Equal(steps, want) {
 		test.Errorf("the frees around three frames were %v, want %v", steps, want)
 	}
@@ -239,8 +245,7 @@ var freedByTheProgram = []string{"Free"}
 // with why: a function, whose every free is safe, or one call, "caller → callee". The walk does
 // not go on through them.
 var freedSafelyInAFrame = map[string]string{
-	"freeBefore":                      "it frees only what earlier frames retired, after BeginFrame waited for the GPU",
-	"nextFrame":                       "it frees what earlier frames retired, and what no draw used for forgetAfter frames",
+	"nextFrame":                       "it frees what no draw used for forgetAfter frames",
 	"growLinear":                      "a list's buffer grows before the list is drawn, and each list is drawn once a frame",
 	"prepare":                         "it frees only the lights' textures it has just made, which nothing has drawn with",
 	"NewFlatRenderer → Free":          "a renderer that fails to be made frees the shader it has just loaded, never drawn with",
@@ -251,7 +256,7 @@ var freedSafelyInAFrame = map[string]string{
 // Memory a draw of the frame may still read must not be freed inside that frame: the GPU runs the
 // frame's draws only after EndFrame. Every path from an exported function a program may call
 // inside a frame to a C call that frees or deletes is found, so a new one cannot slip by; it
-// retires the memory instead (retiredMemory), or freedSafelyInAFrame says why it may free it.
+// retires the memory instead (released.retire), or freedSafelyInAFrame says why it may free it.
 func TestEveryFreeInsideAFrameIsOfMemoryNoDrawOfTheFrameReads(test *testing.T) {
 	for _, path := range pathsToFrees(callGraphOf(test, ".")) {
 		test.Errorf("%s frees GPU memory inside a frame: retire it, or say in freedSafelyInAFrame why no draw reads it", strings.Join(path, " → "))
@@ -268,16 +273,14 @@ func TestTheSearchForFreesInsideAFrameSeesAShaderFreedInAPaint(test *testing.T) 
 }
 
 // A function kept in a field and called through it frees as much as when it is called by name,
-// whatever the field is named: the walk follows what was put in the field.
+// whatever the field is named: the walk follows what was put in the field, even where it is put
+// in a function no frame calls.
 func TestTheSearchForFreesFollowsAFunctionKeptInAField(test *testing.T) {
 	folder := test.TempDir()
-	copyPackageWith(test, folder, "held.go", "\tfree  func(Held)\n", "\tletGo func(Held)\n")
-	replaceInCopy(test, folder, "held.go", "retired.free(thing)", "retired.letGo(thing)")
-	replaceInCopy(test, folder, "flat.go", "{free: freeFlatTexture}", "{letGo: freeFlatTexture}")
-	replaceInCopy(test, folder, "scene_textures.go", "{free: freeSurfaceTexture}", "{letGo: freeSurfaceTexture}")
-	replaceInCopy(test, folder, "meshes_on_gpu.go", "{free: (*meshOnGPU).free}", "{letGo: (*meshOnGPU).free}")
-	replaceInCopy(test, folder, "flat.go", "\t\trenderer.retiredTextures.freeBefore(frameNumber)\n", "\t\trenderer.retiredTextures.freeAll()\n")
-	checkAPathPasses(test, folder, "freeFlatTexture")
+	copyPackageWith(test, folder, "flat.go", "\tlights lightPass", "\tletGo func(*C.C3D_Tex)\n\tlights lightPass")
+	replaceInCopy(test, folder, "flat.go", "\trenderer.layer.Drawing = list\n", "\trenderer.layer.Drawing = list\n\trenderer.letGo(renderer.texture)\n")
+	replaceInCopy(test, folder, "flat_textures.go", "\nfunc freeTexture(", "\nfunc (renderer *FlatRenderer) keep() { renderer.letGo = freeTexture }\n\nfunc freeTexture(")
+	checkAPathPasses(test, folder, "field letGo")
 }
 
 // checkAPathPasses fails the test unless the search for frees in the package's sources in folder
@@ -429,8 +432,8 @@ type packageReader struct {
 	information *types.Info
 	checked     *types.Package
 	// byName are the package's methods and function fields by name, for a selector types could not
-	// resolve: retiredTextures.freeAll(), on a generic made with C's typeless *C.C3D_Tex, reaches
-	// every method and function field called freeAll
+	// resolve, as one on a generic made with C's typeless types: it reaches every method and
+	// function field of that name
 	byName map[string][]types.Object
 }
 
@@ -507,8 +510,8 @@ func calleesByName(information *types.Info, checked *types.Package) map[string][
 }
 
 // structFieldsOf are the fields of the struct a literal's type names, by name. They are found by
-// the type's name, as declared: a generic made with C's typeless types (retiredMemory[*C.C3D_Tex])
-// has no fields once instantiated here.
+// the type's name, as declared: a generic made with C's typeless types (a list of *C.C3D_Tex) has no
+// fields once instantiated here.
 func structFieldsOf(typeExpression ast.Expr, information *types.Info) map[string]types.Object {
 	for {
 		switch named := typeExpression.(type) {
@@ -590,7 +593,7 @@ func freesInC(call *ast.CallExpr) bool {
 // drawBaked or drawShaded in a local, draw, so a free in drawBaked must be found as well. Each
 // change is a file of the copy, what it says, and what it says instead.
 var freesThroughALocal = map[string][3]string{
-	"a function in a local": {"flat.go", "\trenderer.layer.Drawing = list\n", "\trenderer.layer.Drawing = list\n\tletGo := freeFlatTexture\n\tletGo(renderer.texture)\n"},
+	"a function in a local": {"flat.go", "\trenderer.layer.Drawing = list\n", "\trenderer.layer.Drawing = list\n\tletGo := freeTexture\n\tletGo(renderer.texture)\n"},
 	"a method value":        {"flat.go", "\trenderer.layer.Drawing = list\n", "\trenderer.layer.Drawing = list\n\tletGo := renderer.shader.Free\n\tletGo()\n"},
 	"drawCommand's draw":    {"scene_commands.go", "\tkey := bakeKey{\n", "\tC.freeTexture(nil)\n\tkey := bakeKey{\n"},
 }
