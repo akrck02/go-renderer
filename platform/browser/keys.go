@@ -26,18 +26,13 @@ var keysFromCodes = map[string]input.Key{
 	"Home": input.KeyHome, "End": input.KeyEnd,
 }
 
+// init adds the letters and the digits, which run in order in both KeyboardEvent.code and input.
 func init() {
-	letters := []input.Key{input.KeyA, input.KeyB, input.KeyC, input.KeyD, input.KeyE, input.KeyF, input.KeyG,
-		input.KeyH, input.KeyI, input.KeyJ, input.KeyK, input.KeyL, input.KeyM, input.KeyN, input.KeyO, input.KeyP,
-		input.KeyQ, input.KeyR, input.KeyS, input.KeyT, input.KeyU, input.KeyV, input.KeyW, input.KeyX, input.KeyY,
-		input.KeyZ}
-	for index, key := range letters {
-		keysFromCodes["Key"+string(rune('A'+index))] = key
+	for letter := 'A'; letter <= 'Z'; letter++ {
+		keysFromCodes["Key"+string(letter)] = input.KeyA + input.Key(letter-'A')
 	}
-	digits := []input.Key{input.Key0, input.Key1, input.Key2, input.Key3, input.Key4, input.Key5, input.Key6,
-		input.Key7, input.Key8, input.Key9}
-	for index, key := range digits {
-		keysFromCodes["Digit"+string(rune('0'+index))] = key
+	for digit := '0'; digit <= '9'; digit++ {
+		keysFromCodes["Digit"+string(digit)] = input.Key0 + input.Key(digit-'0')
 	}
 }
 

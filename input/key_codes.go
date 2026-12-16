@@ -4,7 +4,8 @@ package input
 type Key int
 
 // The keys a State knows, named for what is printed on them on a US keyboard; KeyUnknown is any
-// other key.
+// other key. The letters and the digits run in order, A to Z and 0 to 9, so a platform can find
+// one by its offset from KeyA or Key0.
 const (
 	KeyUnknown Key = iota
 	KeyA
