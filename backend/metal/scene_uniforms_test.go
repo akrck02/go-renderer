@@ -198,3 +198,24 @@ func TestOnlyASingleSidedMaterialHidesItsBackAndOnlyInTheMainPass(test *testing.
 		test.Error("a double-sided material hides its back")
 	}
 }
+
+// OpenGL shades an instanced node's simpler level in the level's own material (switchMaterial),
+// but bends it with the wind of the command's material, in every pass: drawGeometry sets sway
+// from command.Material and switchMaterial leaves it (opengl/detail.go). So a tree whose far
+// version has a material of its own, with no sway, still sways as its near one does, and does
+// not stop at the level switch. Metal must draw it the same.
+func TestASimplerLevelInItsOwnMaterialSwaysAsTheCommandsMaterialSaysAsOnOpenGL(test *testing.T) {
+	test.Skip("hunter: Metal's setMaterial takes the level's sway, where OpenGL keeps the command's (round 287)")
+	near := &scene.Material{Sway: 0.5}
+	far := &scene.Material{BaseColor: graphics.Vector{0.2, 0.4, 0.2, 1}}
+	main := drawUniformsFor(sceneplan.Command{Material: near}, false, nil)
+	main.setMaterial(far, true)
+	if main.sway != near.Sway {
+		test.Errorf("the far level sways %v in the main pass; OpenGL's sways %v", main.sway, near.Sway)
+	}
+	caster := casterUniforms(sceneplan.Command{Material: near})
+	caster.setMaterial(far, false)
+	if caster.sway != near.Sway {
+		test.Errorf("the far level's shadow sways %v; OpenGL's sways %v", caster.sway, near.Sway)
+	}
+}
