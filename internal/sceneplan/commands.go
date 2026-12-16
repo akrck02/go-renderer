@@ -168,7 +168,7 @@ func firstLevelOfEachKind(mesh *scene.Mesh) (opaque, transparent *scene.Material
 		if level == nil {
 			continue
 		}
-		material := LevelMaterial(level, base)
+		material := levelMaterial(level, base)
 		switch {
 		case IsTransparent(material) && transparent == nil:
 			transparent = material
@@ -189,16 +189,16 @@ func (planner *Planner) materialToDraw(node *scene.Node, transform graphics.Matr
 		return materialOrDefault(mesh.Material)
 	}
 	if level, visible := planner.levelToDraw(mesh, transform, planner.walkView); visible {
-		return LevelMaterial(level, materialOrDefault(mesh.Material))
+		return levelMaterial(level, materialOrDefault(mesh.Material))
 	}
 	return materialOrDefault(mesh.Material)
 }
 
-// LevelMaterial is the material a version of a mesh is drawn in: its own, or finer, its finer
+// levelMaterial is the material a version of a mesh is drawn in: its own, or finer, its finer
 // version's, when it has none. A renderer drawing an instanced node's batches, each cell at its
 // own level, asks it for each batch, with the command's material as finer; the batches of one
 // command all blend, or all do not, as the command does (collectNode, InstanceBatches).
-func LevelMaterial(level *scene.Mesh, finer *scene.Material) *scene.Material {
+func levelMaterial(level *scene.Mesh, finer *scene.Material) *scene.Material {
 	if level.Material != nil {
 		return level.Material
 	}

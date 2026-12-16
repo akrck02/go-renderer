@@ -184,7 +184,7 @@ func casterUniforms(command sceneplan.Command) drawUniforms {
 }
 
 // setMaterial writes how a draw shades its material, in place of any written before: an
-// instanced node's batches each take their level's material (sceneplan.LevelMaterial). The main
+// instanced node's batches each take their level's material (sceneplan.Planner.DrawCommand). The main
 // pass reads all of it; a depth-only pass (main false) only what the cut reads when the material
 // is masked, as casterUniforms says. The sway is not the level's: every level of a command bends
 // by the command's material, as on OpenGL, so a far card keeps swaying at the level switch.
@@ -217,7 +217,7 @@ func seabedPassUniforms(region sceneplan.SeabedRegion) frameUniforms {
 	return frameUniforms{projection: metalClipSpace(region.ViewProjection), view: graphics.Identity(), verticalScale: 1}
 }
 
-// drawUniformsFor fills a draw of a command's material, as the OpenGL renderer's drawNode does.
+// drawUniformsFor fills a draw of a command's material, as the OpenGL renderer's commandDrawer does.
 func drawUniformsFor(command sceneplan.Command, levelVariationActive bool, frameLights []sceneplan.FrameLight) drawUniforms {
 	uniforms := drawUniforms{model: command.World, sway: command.Material.Sway,
 		levelVariationEnabled: boolean(command.SeaSurface && levelVariationActive), seaSurface: boolean(command.SeaSurface)}

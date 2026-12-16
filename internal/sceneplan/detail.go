@@ -163,7 +163,7 @@ func (selection *instanceSelection) batchesBlending(mesh *scene.Mesh, transparen
 	base, previousLength := materialOrDefault(mesh.Material), len(selection.ofKind)
 	selection.ofKind = selection.ofKind[:0]
 	for level, batch := range selection.batches {
-		if version := mesh.Level(level); version != nil && IsTransparent(LevelMaterial(version, base)) == transparent {
+		if version := mesh.Level(level); version != nil && IsTransparent(levelMaterial(version, base)) == transparent {
 			selection.ofKind = append(selection.ofKind, batch)
 		}
 	}

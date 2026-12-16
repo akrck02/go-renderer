@@ -102,7 +102,7 @@ func highCard(material *scene.Material) *scene.Mesh {
 }
 
 // An instanced node's batches are drawn each in its detail level's material (sceneplan.
-// LevelMaterial), in the shadow pass as in the main pass: a far tree drawn as a masked card (a
+// Planner.DrawCommand), in the shadow pass as in the main pass: a far tree drawn as a masked card (a
 // level with AlphaCutoff) casts the shadow of what the card shows, not its whole square. Here a
 // card cut away entirely, so nothing is drawn of it, leaves the floor beside it as it was.
 func TestAnInstancedLevelCastsTheShadowOfItsOwnMaterial(test *testing.T) {

@@ -242,6 +242,10 @@ Two draw the whole frame: `opengl.SceneRenderer` and, on macOS, `metal.SceneRend
 chooses with `-backend`; Metal by default on macOS). `gles.SceneRenderer` draws a simpler one in
 browsers and on Android, with no shadows or sky dome. What a frame draws is decided once, in
 `internal/sceneplan`, which makes no graphics calls; each backend only uploads and draws that plan.
+The planner even walks the plan for them (`Planner.Walk`, `Planner.DrawCommand`). It switches the
+blending, picks each mesh or batch and its level's material, and counts the draws. A backend
+gives it a `Drawer`, four methods that make the GPU calls, so the three of them cannot drift
+apart in what they draw. The Nintendo 3DS keeps its own walk.
 The OpenGL and Metal shaders are faithful translations of each other. Their captures of the sample island match
 except for rounding and where two surfaces lie in the same plane (`cmd/visor`'s
 `TestMetalDrawsTheSceneLikeOpenGL`; [side by side, and measured](7-metal.md)).
@@ -279,7 +283,8 @@ forest of a hundred thousand trees costs a few draw calls. Every frame goes thro
 A material asks something of the renderer with each of its fields. A field a renderer forgets is
 drawn as if it were not set, and nothing says so, so the asks are written down once, in
 `sceneplan`'s `materialNeeds`. Some are worked out by the planner for every renderer (its function is
-named below), and a renderer honours them by calling it; the others each renderer reads itself.
+named below), and a renderer honours them by calling it, or by drawing the values it gives (a
+`Drawer` that handles `BlendAdditive`); the others each renderer reads itself.
 This table says which renderer honours which, and a test
 (`internal/sceneplan/material_needs_test.go`) checks it against their code: a renderer that starts
 or stops honouring a field changes this table too. Only a use that can change what is drawn
@@ -293,7 +298,7 @@ honours only the fields they stand for (`BlendingOf(command) == BlendAdditive` s
 | `Kind` | a shading model: lit, unlit, water, a waterfall or a glow | each renderer | yes | yes | yes | yes |
 | `BaseColor` | a colour multiplied with the vertex colours | `sceneplan.BaseColorOf` | yes | yes | yes | yes |
 | `DoubleSided` | both faces drawn; when false, the back is left out | each renderer | yes | yes | yes | no |
-| `Transparent` | blending over what is behind, drawn after what is opaque | `sceneplan.BlendingOf` | yes | yes | no | yes |
+| `Transparent` | blending over what is behind, drawn after what is opaque | `sceneplan.BlendingOf` | yes | yes | yes | yes |
 | `AlphaCutoff` | nothing drawn where the opacity is under it | each renderer | yes | yes | yes | yes |
 | `Additive` | its light added to what is behind | `sceneplan.BlendingOf` | yes | yes | yes | yes |
 | `Sway` | the mesh bent by the wind | each renderer | yes | no | yes | no |

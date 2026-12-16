@@ -160,7 +160,7 @@ func TestAMaskedMaterialIsCutInEveryPass(test *testing.T) {
 }
 
 // An instanced node's simpler versions may have materials of their own (a far tree drawn as a cut
-// card), and each batch is shaded in its level's (sceneplan.LevelMaterial), as on OpenGL. So the
+// card), and each batch is shaded in its level's (sceneplan.Planner.DrawCommand), as on OpenGL. So the
 // uniforms made for the finer material, given the coarser one, must shade as the coarser's in
 // every field, in the main pass and as a caster: nothing of how the finer material looks may be
 // left behind. Only the sway stays the command's, since every level bends alike, as on OpenGL
@@ -201,9 +201,9 @@ func TestOnlyASingleSidedMaterialHidesItsBackAndOnlyInTheMainPass(test *testing.
 	}
 }
 
-// OpenGL shades an instanced node's simpler level in the level's own material (switchMaterial),
-// but bends it with the wind of the command's material, in every pass: drawGeometry sets sway
-// from command.Material and switchMaterial leaves it (opengl/detail.go). So a tree whose far
+// OpenGL shades an instanced node's simpler level in the level's own material (SwitchMaterial),
+// but bends it with the wind of the command's material, in every pass: its commandDrawer sets
+// sway from command.Material (opengl/detail.go). So a tree whose far
 // version has a material of its own, with no sway, still sways as its near one does, and does
 // not stop at the level switch. Metal must draw it the same.
 func TestASimplerLevelInItsOwnMaterialSwaysAsTheCommandsMaterialSaysAsOnOpenGL(test *testing.T) {

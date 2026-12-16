@@ -55,7 +55,7 @@ func (planner *Planner) DrawCommand(command Command, view Viewpoint, which Pass,
 		if batch.Handle == nil || batch.Count == 0 {
 			continue
 		}
-		if material := LevelMaterial(batch.Mesh, command.Material); material != drawn {
+		if material := levelMaterial(batch.Mesh, command.Material); material != drawn {
 			drawer.SwitchMaterial(command, material)
 			drawn = material
 		}

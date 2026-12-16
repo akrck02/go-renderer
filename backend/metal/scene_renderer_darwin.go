@@ -56,6 +56,7 @@ type SceneRenderer struct {
 	// capturing draws frames into an off-screen picture (captured) instead of the window.
 	capturing bool
 	captured  *image.NRGBA
+	drawer    commandDrawer // what the planner's walk draws through
 }
 
 // seabedResolution is the texels per side of the seabed map, as in the OpenGL renderer.
@@ -297,59 +298,71 @@ func (renderer *SceneRenderer) setBlendedPipeline(encoder unsafe.Pointer, additi
 	C.sceneEncoderSetPipeline(encoder, renderer.pipelines.sceneBlended)
 }
 
-// drawCommands draws opaque or transparent commands from the camera.
+// drawCommands draws opaque or transparent commands from the camera, through the planner's walk.
 func (renderer *SceneRenderer) drawCommands(encoder unsafe.Pointer, commands []sceneplan.Command, view sceneplan.Viewpoint, resources sceneResources, blended bool) {
 	if len(commands) == 0 {
 		return
 	}
 	renderer.bindScene(encoder, resources, blended)
-	additive := false
-	for _, command := range commands {
-		if wanted := sceneplan.BlendingOf(command) == sceneplan.BlendAdditive; wanted != additive {
-			additive = wanted
-			renderer.setBlendedPipeline(encoder, additive)
-		}
-		uniforms := drawUniformsFor(command, resources.levelVariationActive, resources.lights)
-		renderer.drawGeometry(encoder, command, view, sceneplan.MainPass, uniforms)
+	renderer.drawer = commandDrawer{renderer: renderer, encoder: encoder, which: sceneplan.MainPass, resources: resources}
+	renderer.planner.Walk(commands, view, &renderer.drawer)
+}
+
+// commandDrawer makes the GPU calls of the planner's walk over a frame's commands
+// (sceneplan.Drawer) in a pass, into an encoder, with the uniforms of the command being drawn.
+type commandDrawer struct {
+	renderer  *SceneRenderer
+	encoder   unsafe.Pointer
+	which     sceneplan.Pass
+	resources sceneResources // the main pass's: its lights and level variation
+	uniforms  drawUniforms
+	additive  bool // the transparent commands are drawn with the additive pipeline
+}
+
+// SetBlending switches between the blended pipelines bindScene and setBlendedPipeline set: by
+// alpha, or adding light.
+func (drawer *commandDrawer) SetBlending(blending sceneplan.Blending) {
+	additive := blending == sceneplan.BlendAdditive
+	if blending == sceneplan.BlendNone || additive == drawer.additive {
+		return
+	}
+	drawer.additive = additive
+	drawer.renderer.setBlendedPipeline(drawer.encoder, additive)
+}
+
+// BeginCommand fills the uniforms of the command's draws: all of its material, lights and place
+// in the main pass, what its depth needs in the shadow pass.
+func (drawer *commandDrawer) BeginCommand(command sceneplan.Command) {
+	if drawer.which == sceneplan.MainPass {
+		drawer.uniforms = drawUniformsFor(command, drawer.resources.levelVariationActive, drawer.resources.lights)
+	} else {
+		drawer.uniforms = casterUniforms(command)
+	}
+	if command.Node.Instances != nil {
+		drawer.uniforms.instanced = 1
 	}
 }
 
-// drawGeometry draws a command's mesh as seen from a viewpoint, culled and at the level of detail
-// sceneplan chooses, with these uniforms (their instanced flag is set here).
-func (renderer *SceneRenderer) drawGeometry(encoder unsafe.Pointer, command sceneplan.Command, view sceneplan.Viewpoint, which sceneplan.Pass, uniforms drawUniforms) {
-	main := which == sceneplan.MainPass
-	if command.Node.Instances != nil {
-		uniforms.instanced = 1
-		drawn := command.Material // the material the uniforms were made for
-		for _, batch := range renderer.planner.InstanceBatches(command, view, which) {
-			instances, _ := batch.Handle.(*metalBatch)
-			if instances == nil || batch.Count == 0 {
-				continue
-			}
-			// each level in its own material: in the shadow pass too, so a level cut out as a card
-			// casts the shadow of its picture, not of the finer version's
-			if material := sceneplan.LevelMaterial(batch.Mesh, command.Material); material != drawn {
-				drawn = material
-				uniforms.setMaterial(material, main)
-				if !main {
-					renderer.setDepthPipeline(encoder, material)
-				}
-			}
-			buffers := renderer.uploadMesh(batch.Mesh)
-			renderer.bindSurface(encoder, batch.Mesh, buffers, drawn, main || isMasked(drawn))
-			renderer.drawMesh(encoder, buffers, instances.buffer, batch.Count, &uniforms)
-			renderer.planner.Count(which, batch.Mesh, batch.Count)
-		}
-		return
+// SwitchMaterial writes a level's own material into the uniforms; a caster's depth pipeline
+// follows it (plain or masked).
+func (drawer *commandDrawer) SwitchMaterial(_ sceneplan.Command, material *scene.Material) {
+	main := drawer.which == sceneplan.MainPass
+	drawer.uniforms.setMaterial(material, main)
+	if !main {
+		drawer.renderer.setDepthPipeline(drawer.encoder, material)
 	}
-	mesh, visible := renderer.planner.MeshToDraw(command, view)
-	if !visible {
-		return
+}
+
+// Draw draws a mesh, or a batch of instances, in one call.
+func (drawer *commandDrawer) Draw(batch sceneplan.Batch, material *scene.Material) {
+	renderer := drawer.renderer
+	instances, count := renderer.placeholders.instances, 0
+	if handle, _ := batch.Handle.(*metalBatch); handle != nil {
+		instances, count = handle.buffer, batch.Count
 	}
-	buffers := renderer.uploadMesh(mesh)
-	renderer.bindSurface(encoder, mesh, buffers, command.Material, main || isMasked(command.Material))
-	renderer.drawMesh(encoder, buffers, renderer.placeholders.instances, 0, &uniforms)
-	renderer.planner.Count(which, mesh, 0)
+	buffers := renderer.uploadMesh(batch.Mesh)
+	renderer.bindSurface(drawer.encoder, batch.Mesh, buffers, material, drawer.which == sceneplan.MainPass || isMasked(material))
+	renderer.drawMesh(drawer.encoder, buffers, instances, count, &drawer.uniforms)
 }
 
 // bindSurface binds what a draw reads of its texture when its fragment function reads one (the
@@ -396,12 +409,13 @@ func (renderer *SceneRenderer) drawShadows(frame unsafe.Pointer, environment sce
 	uniforms := shadowPassUniforms(environment, plan.Shadow.Region, seconds)
 	C.sceneEncoderSetVertexBytes(encoder, unsafe.Pointer(&uniforms), C.long(unsafe.Sizeof(uniforms)), 2)
 	C.sceneEncoderSetVertexTexture(encoder, renderer.placeholders.levelVariation, 0)
+	renderer.drawer = commandDrawer{renderer: renderer, encoder: encoder, which: sceneplan.ShadowPass}
 	for _, command := range plan.Commands {
 		if !sceneplan.CastsShadow(command) {
 			continue
 		}
 		renderer.setDepthPipeline(encoder, command.Material)
-		renderer.drawGeometry(encoder, command, plan.Shadow.View, sceneplan.ShadowPass, casterUniforms(command))
+		renderer.planner.DrawCommand(command, plan.Shadow.View, sceneplan.ShadowPass, &renderer.drawer)
 	}
 	C.sceneEncoderEnd(encoder)
 	return true
