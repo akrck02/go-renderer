@@ -13,14 +13,6 @@
 static jclass chooser_class;
 static jmethodID open_method;
 
-static int thrown(JNIEnv *env) {
-	if ((*env)->ExceptionCheck(env)) {
-		(*env)->ExceptionClear(env);
-		return 1;
-	}
-	return 0;
-}
-
 // files_chosen is FileChooser.chosen: one chosen file, its name in UTF-16, as Java keeps it (JNI's
 // own UTF-8 is not quite UTF-8), its size, and its bytes when Java read them.
 static void JNICALL files_chosen(JNIEnv *env, jclass class, jstring name, jlong size, jbyteArray content) {
@@ -50,12 +42,12 @@ void files_install(JNIEnv *env, jobject activity) {
 		{"chosen", "(Ljava/lang/String;J[B)V", (void *)files_chosen},
 		{"done", "()V", (void *)files_done},
 	};
-	if ((*env)->RegisterNatives(env, found, natives, sizeof natives / sizeof natives[0]) != 0 || thrown(env)) {
+	if ((*env)->RegisterNatives(env, found, natives, sizeof natives / sizeof natives[0]) != 0 || java_threw(env)) {
 		(*env)->DeleteLocalRef(env, found);
 		return;
 	}
 	open_method = (*env)->GetStaticMethodID(env, found, "open", "(Landroid/app/Activity;J)Z");
-	if (thrown(env) || open_method == NULL) {
+	if (java_threw(env) || open_method == NULL) {
 		(*env)->DeleteLocalRef(env, found);
 		return;
 	}
@@ -72,5 +64,5 @@ int files_open(jlong largest) {
 	JNIEnv *env = attach_thread();
 	if (env == NULL) return 0;
 	jboolean opened = (*env)->CallStaticBooleanMethod(env, chooser_class, open_method, current_activity->clazz, largest);
-	return !thrown(env) && opened;
+	return !java_threw(env) && opened;
 }

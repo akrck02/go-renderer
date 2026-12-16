@@ -32,6 +32,13 @@ int surface_behind(surface *opened);
 
 // Called on the drawing thread, with the JNI environment of that thread.
 JNIEnv *attach_thread(void);
+
+// java_threw clears the exception a JNI call left, if any, and tells whether there was one: a
+// thread with an exception pending may make no other JNI call (system.c, for every C file).
+int java_threw(JNIEnv *env);
+// call_object calls an object's method that takes nothing and returns an object: NULL when the
+// object is NULL, the method is missing or Java threw.
+jobject call_object(JNIEnv *env, jobject object, const char *name, const char *signature);
 int window_insets(JNIEnv *env, int *top, int *bottom, int *left, int *right);
 int bar_height(JNIEnv *env, const char *name);
 int night_mode(JNIEnv *env);

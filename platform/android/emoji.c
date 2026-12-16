@@ -14,14 +14,6 @@
 static jclass emoji_class;
 static jmethodID draw_method;
 
-static int thrown(JNIEnv *env) {
-	if ((*env)->ExceptionCheck(env)) {
-		(*env)->ExceptionClear(env);
-		return 1;
-	}
-	return 0;
-}
-
 // emoji_install finds the class, the first time. Called on the interface thread whenever Android
 // makes the activity: there the activity's class loader finds the package's classes.
 void emoji_install(JNIEnv *env, jobject activity) {
@@ -32,7 +24,7 @@ void emoji_install(JNIEnv *env, jobject activity) {
 		return;
 	}
 	draw_method = (*env)->GetStaticMethodID(env, found, "draw", "(II)[I");
-	if (thrown(env) || draw_method == NULL) {
+	if (java_threw(env) || draw_method == NULL) {
 		(*env)->DeleteLocalRef(env, found);
 		return;
 	}
@@ -51,12 +43,12 @@ jint *emoji_draw(int character, int pixels, int *length) {
 	JNIEnv *env = attach_thread();
 	if (env == NULL) return NULL;
 	jintArray answer = (jintArray)(*env)->CallStaticObjectMethod(env, emoji_class, draw_method, character, pixels);
-	if (thrown(env) || answer == NULL) return NULL;
+	if (java_threw(env) || answer == NULL) return NULL;
 	jsize count = (*env)->GetArrayLength(env, answer);
 	jint *copy = malloc(sizeof(jint) * (count > 0 ? count : 1));
 	if (copy != NULL) {
 		(*env)->GetIntArrayRegion(env, answer, 0, count, copy);
-		if (thrown(env)) {
+		if (java_threw(env)) {
 			free(copy);
 			copy = NULL;
 		} else {

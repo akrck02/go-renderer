@@ -9,20 +9,12 @@
 #include <string.h>
 #include "activity.h"
 
-static int cleared(JNIEnv *env) {
-	if ((*env)->ExceptionCheck(env)) {
-		(*env)->ExceptionClear(env);
-		return 0;
-	}
-	return 1;
-}
-
 // method finds a method of an object's class, or NULL.
 static jmethodID method(JNIEnv *env, jobject object, const char *name, const char *signature) {
 	jclass class = (*env)->GetObjectClass(env, object);
 	jmethodID found = (*env)->GetMethodID(env, class, name, signature);
 	(*env)->DeleteLocalRef(env, class);
-	return cleared(env) ? found : NULL;
+	return java_threw(env) ? NULL : found;
 }
 
 // call_setter calls a Notification.Builder setter, which returns the builder, and drops the ref.
@@ -34,14 +26,14 @@ static int call_setter(JNIEnv *env, jobject builder, const char *name, const cha
 	jobject same = (*env)->CallObjectMethodV(env, builder, setter, arguments);
 	va_end(arguments);
 	if (same != NULL) (*env)->DeleteLocalRef(env, same);
-	return cleared(env);
+	return !java_threw(env);
 }
 
 int sdk_level(JNIEnv *env) {
 	jclass version = (*env)->FindClass(env, "android/os/Build$VERSION");
-	if (!cleared(env) || version == NULL) return 0;
+	if (java_threw(env) || version == NULL) return 0;
 	jfieldID field = (*env)->GetStaticFieldID(env, version, "SDK_INT", "I");
-	int level = cleared(env) && field != NULL ? (*env)->GetStaticIntField(env, version, field) : 0;
+	int level = !java_threw(env) && field != NULL ? (*env)->GetStaticIntField(env, version, field) : 0;
 	(*env)->DeleteLocalRef(env, version);
 	return level;
 }
@@ -60,7 +52,7 @@ int notifications_allowed(void) {
 	jstring name = (*env)->NewStringUTF(env, permission_name);
 	int result = (*env)->CallIntMethod(env, activity, check, name);
 	(*env)->DeleteLocalRef(env, name);
-	return cleared(env) && result == 0; // PackageManager.PERMISSION_GRANTED
+	return !java_threw(env) && result == 0; // PackageManager.PERMISSION_GRANTED
 }
 
 // ask_for_notifications shows Android's question to allow notifications (Android 13 and later),
@@ -71,11 +63,11 @@ void ask_for_notifications(void) {
 	jobject activity = current_activity->clazz;
 	jmethodID request = method(env, activity, "requestPermissions", "([Ljava/lang/String;I)V");
 	jclass string = (*env)->FindClass(env, "java/lang/String");
-	if (request == NULL || !cleared(env) || string == NULL) return;
+	if (request == NULL || java_threw(env) || string == NULL) return;
 	jstring name = (*env)->NewStringUTF(env, permission_name);
 	jobjectArray names = (*env)->NewObjectArray(env, 1, string, name);
 	(*env)->CallVoidMethod(env, activity, request, names, 1);
-	cleared(env);
+	java_threw(env); // cleared and let go: this step is a best effort
 	(*env)->DeleteLocalRef(env, names);
 	(*env)->DeleteLocalRef(env, name);
 	(*env)->DeleteLocalRef(env, string);
@@ -96,14 +88,14 @@ static jobject open_application(JNIEnv *env, jobject context, int id, const char
 	jobject manager = (*env)->CallObjectMethod(env, context, packages);
 	jobject name = (*env)->CallObjectMethod(env, context, own_name);
 	jobject result = NULL;
-	if (cleared(env) && manager != NULL && name != NULL) {
+	if (!java_threw(env) && manager != NULL && name != NULL) {
 		jmethodID launch = method(env, manager, "getLaunchIntentForPackage", "(Ljava/lang/String;)Landroid/content/Intent;");
 		jobject intent = launch ? (*env)->CallObjectMethod(env, manager, launch, name) : NULL;
-		if (cleared(env) && intent != NULL) {
+		if (!java_threw(env) && intent != NULL) {
 			jmethodID flags = method(env, intent, "addFlags", "(I)Landroid/content/Intent;");
 			jobject same = flags ? (*env)->CallObjectMethod(env, intent, flags, 0x20000000) : NULL; // FLAG_ACTIVITY_SINGLE_TOP
 			if (same != NULL) (*env)->DeleteLocalRef(env, same);
-			cleared(env);
+			java_threw(env); // cleared and let go: this step is a best effort
 		}
 		if (intent != NULL && target != NULL && target[0] != 0) {
 			jmethodID put = method(env, intent, "putExtra", "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;");
@@ -113,16 +105,16 @@ static jobject open_application(JNIEnv *env, jobject context, int id, const char
 			if (same != NULL) (*env)->DeleteLocalRef(env, same);
 			(*env)->DeleteLocalRef(env, key);
 			(*env)->DeleteLocalRef(env, value);
-			cleared(env);
+			java_threw(env); // cleared and let go: this step is a best effort
 		}
 		jclass pending = (*env)->FindClass(env, "android/app/PendingIntent");
-		if (cleared(env) && intent != NULL && pending != NULL) {
+		if (!java_threw(env) && intent != NULL && pending != NULL) {
 			jmethodID activity = (*env)->GetStaticMethodID(env, pending, "getActivity",
 				"(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;");
 			const int immutable_and_update = 0x04000000 | 0x08000000; // FLAG_IMMUTABLE | FLAG_UPDATE_CURRENT
-			if (cleared(env) && activity != NULL) {
+			if (!java_threw(env) && activity != NULL) {
 				result = (*env)->CallStaticObjectMethod(env, pending, activity, context, id, intent, immutable_and_update);
-				if (!cleared(env)) result = NULL;
+				if (java_threw(env)) result = NULL;
 			}
 		}
 		if (pending != NULL) (*env)->DeleteLocalRef(env, pending);
@@ -137,7 +129,7 @@ static jobject open_application(JNIEnv *env, jobject context, int id, const char
 static int small_icon(JNIEnv *env, jobject context) {
 	jmethodID resources_of = method(env, context, "getResources", "()Landroid/content/res/Resources;");
 	jobject resources = resources_of ? (*env)->CallObjectMethod(env, context, resources_of) : NULL;
-	if (!cleared(env) || resources == NULL) return 0;
+	if (java_threw(env) || resources == NULL) return 0;
 	jmethodID identifier = method(env, resources, "getIdentifier", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I");
 	int icon = 0;
 	if (identifier != NULL) {
@@ -145,7 +137,7 @@ static int small_icon(JNIEnv *env, jobject context) {
 		jstring kind = (*env)->NewStringUTF(env, "drawable");
 		jstring package = (*env)->NewStringUTF(env, "android");
 		icon = (*env)->CallIntMethod(env, resources, identifier, name, kind, package);
-		if (!cleared(env)) icon = 0;
+		if (java_threw(env)) icon = 0;
 		(*env)->DeleteLocalRef(env, name);
 		(*env)->DeleteLocalRef(env, kind);
 		(*env)->DeleteLocalRef(env, package);
@@ -158,15 +150,15 @@ static int small_icon(JNIEnv *env, jobject context) {
 // application's settings by its name. Making it again changes nothing.
 static int make_channel(JNIEnv *env, jobject manager, jstring channel, jstring channel_name) {
 	jclass class = (*env)->FindClass(env, "android/app/NotificationChannel");
-	if (!cleared(env) || class == NULL) return 0;
+	if (java_threw(env) || class == NULL) return 0;
 	jmethodID make = (*env)->GetMethodID(env, class, "<init>", "(Ljava/lang/String;Ljava/lang/CharSequence;I)V");
 	int made = 0;
-	if (cleared(env) && make != NULL) {
+	if (!java_threw(env) && make != NULL) {
 		jobject made_channel = (*env)->NewObject(env, class, make, channel, channel_name, 3); // IMPORTANCE_DEFAULT
 		jmethodID create = method(env, manager, "createNotificationChannel", "(Landroid/app/NotificationChannel;)V");
-		if (cleared(env) && made_channel != NULL && create != NULL) {
+		if (!java_threw(env) && made_channel != NULL && create != NULL) {
 			(*env)->CallVoidMethod(env, manager, create, made_channel);
-			made = cleared(env);
+			made = !java_threw(env);
 		}
 		if (made_channel != NULL) (*env)->DeleteLocalRef(env, made_channel);
 	}
@@ -186,7 +178,7 @@ int post_notification(int id, const char *channel_id, const char *channel_label,
 	jstring service_name = (*env)->NewStringUTF(env, "notification");
 	jobject manager = (*env)->CallObjectMethod(env, context, service, service_name);
 	(*env)->DeleteLocalRef(env, service_name);
-	if (!cleared(env) || manager == NULL) return 0;
+	if (java_threw(env) || manager == NULL) return 0;
 	jstring channel = (*env)->NewStringUTF(env, channel_id);
 	jstring label = (*env)->NewStringUTF(env, channel_label);
 	jstring heading = (*env)->NewStringUTF(env, title);
@@ -194,11 +186,11 @@ int post_notification(int id, const char *channel_id, const char *channel_label,
 	int posted = 0;
 	jclass builder_class = (*env)->FindClass(env, "android/app/Notification$Builder");
 	jmethodID make = builder_class ? (*env)->GetMethodID(env, builder_class, "<init>", "(Landroid/content/Context;Ljava/lang/String;)V") : NULL;
-	if (cleared(env) && make != NULL && make_channel(env, manager, channel, label)) {
+	if (!java_threw(env) && make != NULL && make_channel(env, manager, channel, label)) {
 		jobject builder = (*env)->NewObject(env, builder_class, make, context, channel);
 		jobject opening = open_application(env, context, id, target);
 		int icon = small_icon(env, context);
-		if (cleared(env) && builder != NULL && icon != 0 &&
+		if (!java_threw(env) && builder != NULL && icon != 0 &&
 			call_setter(env, builder, "setSmallIcon", "(I)Landroid/app/Notification$Builder;", icon) &&
 			call_setter(env, builder, "setContentTitle", "(Ljava/lang/CharSequence;)Landroid/app/Notification$Builder;", heading) &&
 			call_setter(env, builder, "setContentText", "(Ljava/lang/CharSequence;)Landroid/app/Notification$Builder;", body) &&
@@ -207,9 +199,9 @@ int post_notification(int id, const char *channel_id, const char *channel_label,
 			jmethodID build = method(env, builder, "build", "()Landroid/app/Notification;");
 			jobject notification = build ? (*env)->CallObjectMethod(env, builder, build) : NULL;
 			jmethodID show = method(env, manager, "notify", "(ILandroid/app/Notification;)V");
-			if (cleared(env) && notification != NULL && show != NULL) {
+			if (!java_threw(env) && notification != NULL && show != NULL) {
 				(*env)->CallVoidMethod(env, manager, show, id, notification);
-				posted = cleared(env);
+				posted = !java_threw(env);
 			}
 			if (notification != NULL) (*env)->DeleteLocalRef(env, notification);
 		}
@@ -241,12 +233,12 @@ char *notification_target(void) {
 	jobject activity = current_activity->clazz;
 	jmethodID get_intent = method(env, activity, "getIntent", "()Landroid/content/Intent;");
 	jobject intent = get_intent ? (*env)->CallObjectMethod(env, activity, get_intent) : NULL;
-	if (!cleared(env) || intent == NULL) return NULL;
+	if (java_threw(env) || intent == NULL) return NULL;
 	char *found = NULL;
 	jstring key = (*env)->NewStringUTF(env, target_extra);
 	jmethodID get = method(env, intent, "getStringExtra", "(Ljava/lang/String;)Ljava/lang/String;");
 	jstring value = get ? (jstring)(*env)->CallObjectMethod(env, intent, get, key) : NULL;
-	if (cleared(env) && value != NULL) {
+	if (!java_threw(env) && value != NULL) {
 		const char *text = (*env)->GetStringUTFChars(env, value, NULL);
 		if (text != NULL) {
 			found = strdup(text);
@@ -254,7 +246,7 @@ char *notification_target(void) {
 		}
 		jmethodID remove = method(env, intent, "removeExtra", "(Ljava/lang/String;)V");
 		if (remove != NULL) (*env)->CallVoidMethod(env, intent, remove, key);
-		cleared(env);
+		java_threw(env); // cleared and let go: this step is a best effort
 		(*env)->DeleteLocalRef(env, value);
 	}
 	(*env)->DeleteLocalRef(env, key);

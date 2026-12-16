@@ -13,14 +13,6 @@
 static jclass input_class;
 static jmethodID install_method, show_method, set_method;
 
-static int thrown(JNIEnv *env) {
-	if ((*env)->ExceptionCheck(env)) {
-		(*env)->ExceptionClear(env);
-		return 1;
-	}
-	return 0;
-}
-
 // input_edited passes on the field's state after the keyboard edited it, its text as Java keeps it,
 // UTF-16: JNI's own UTF-8 is not quite UTF-8, and an emoji in it stops the program.
 static void JNICALL input_edited(JNIEnv *env, jclass class, jlong field, jint edit, jstring text, jint selection_start,
@@ -40,14 +32,14 @@ static int prepare_input_class(JNIEnv *env, jobject activity) {
 	JNINativeMethod natives[] = {
 		{"edited", "(JILjava/lang/String;IIII)V", (void *)input_edited},
 	};
-	if ((*env)->RegisterNatives(env, found, natives, sizeof natives / sizeof natives[0]) != 0 || thrown(env)) {
+	if ((*env)->RegisterNatives(env, found, natives, sizeof natives / sizeof natives[0]) != 0 || java_threw(env)) {
 		(*env)->DeleteLocalRef(env, found);
 		return 0;
 	}
 	install_method = (*env)->GetStaticMethodID(env, found, "install", "(Landroid/app/Activity;)V");
 	show_method = (*env)->GetStaticMethodID(env, found, "show", "(Z)V");
 	set_method = (*env)->GetStaticMethodID(env, found, "set", "(JILjava/lang/String;IIIII)V");
-	if (thrown(env) || install_method == NULL || show_method == NULL || set_method == NULL) {
+	if (java_threw(env) || install_method == NULL || show_method == NULL || set_method == NULL) {
 		(*env)->DeleteLocalRef(env, found);
 		return 0;
 	}
@@ -61,7 +53,7 @@ static int prepare_input_class(JNIEnv *env, jobject activity) {
 int text_input_install(JNIEnv *env, jobject activity) {
 	if (!prepare_input_class(env, activity)) return 0;
 	(*env)->CallStaticVoidMethod(env, input_class, install_method, activity);
-	return !thrown(env);
+	return !java_threw(env);
 }
 
 // text_input_show brings the keyboard up for the view, or puts it away; 0 when the package has no
@@ -71,7 +63,7 @@ int text_input_show(int typing) {
 	JNIEnv *env = attach_thread();
 	if (env == NULL) return 0;
 	(*env)->CallStaticVoidMethod(env, input_class, show_method, typing ? JNI_TRUE : JNI_FALSE);
-	return !thrown(env);
+	return !java_threw(env);
 }
 
 // text_input_set gives the view a field's text as Go has it; indices are in UTF-16 units.
@@ -81,9 +73,9 @@ void text_input_set(jlong field, int edit, const jchar *characters, int length, 
 	JNIEnv *env = attach_thread();
 	if (env == NULL) return;
 	jstring text = (*env)->NewString(env, characters, length);
-	if (thrown(env) || text == NULL) return;
+	if (java_threw(env) || text == NULL) return;
 	(*env)->CallStaticVoidMethod(env, input_class, set_method, field, edit, text, selection_start, selection_end,
 		composing_start, composing_end, kind);
-	thrown(env);
+	java_threw(env);
 	(*env)->DeleteLocalRef(env, text);
 }
