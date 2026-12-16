@@ -285,6 +285,21 @@ func TestUnknownIconsWarnOnceAndDrawNothing(test *testing.T) {
 	}
 }
 
+// A frame that draws an unknown icon forever keeps nothing of it once told: the list of icons
+// the frame could not draw starts empty in every frame, rather than growing by one each frame.
+func TestTheIconsAFrameCouldNotDrawAreForgottenOnceTold(test *testing.T) {
+	painter := newTestPainter(test)
+	painter.Warn = func(string) {}
+	overlay := &scene.Overlay{}
+	overlay.AddLabel(&scene.Label{Icon: "sea-serpent", Point: graphics.Vector{0, 0, 0, 1}})
+	for range 3 {
+		painter.Paint(overlay, nil, testFrame())
+		if held := len(painter.missingIcons); held != 0 {
+			test.Fatalf("after a frame the painter still holds %d missing icons, want none", held)
+		}
+	}
+}
+
 func TestWithoutWarnAProblemGoesToTheDefaultLogger(test *testing.T) {
 	var logged bytes.Buffer
 	previous := slog.Default()
