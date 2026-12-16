@@ -157,3 +157,33 @@ func TestPerspectivesMapTheNearPlaneToEachBackendsDepth(test *testing.T) {
 		}
 	}
 }
+
+// A glTF node's rotation is a quaternion; every other turn in the module is built from an axis
+// and an angle. Both must turn a point the same way about any axis, or a model loaded from a file
+// would face elsewhere than the same model placed in code: FromTranslationRotationScale must be
+// Translate × Rotate × Scale, and Rotate about x must be RotateX. Each entry of each matrix is
+// checked, so a single sign slipped while two copies of the formula are merged shows here.
+func TestANodesQuaternionTurnsAsTheSameAxisAndAngleDo(test *testing.T) {
+	const radians = 0.7
+	sine, cosine := float32(math.Sin(radians/2)), float32(math.Cos(radians/2))
+	translation, scale := Vector{1, -2, 3, 0}, Vector{2, 3, 4, 0}
+	for _, axis := range []Vector{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, Vector{1, 2, -2, 0}.Normalize()} {
+		rotation := Vector{axis[0] * sine, axis[1] * sine, axis[2] * sine, cosine}
+		got := FromTranslationRotationScale(translation, rotation, scale)
+		want := Translate(translation).Multiply(Rotate(axis, radians)).Multiply(Scale(Vector{2, 3, 4, 1}))
+		for element := range got {
+			if !approximatelyEqual(got[element], want[element]) {
+				test.Fatalf("about %v, element %d is %v, want %v", axis, element, got[element], want[element])
+			}
+		}
+		if quaternion := (Quaternion{rotation[0], rotation[1], rotation[2], rotation[3]}).Matrix(); quaternion != FromTranslationRotationScale(Vector{}, rotation, Vector{1, 1, 1, 0}) {
+			test.Errorf("about %v, Quaternion.Matrix and FromTranslationRotationScale differ", axis)
+		}
+	}
+	aboutX, rotateX := Rotate(Vector{1, 0, 0, 0}, radians), RotateX(radians)
+	for element := range aboutX {
+		if !approximatelyEqual(aboutX[element], rotateX[element]) {
+			test.Fatalf("Rotate about x differs from RotateX at %d: %v and %v", element, aboutX, rotateX)
+		}
+	}
+}
