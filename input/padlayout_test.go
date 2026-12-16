@@ -49,8 +49,7 @@ func TestAPadIsReadAsAnXboxPadUntilTheBackendSaysOtherwise(test *testing.T) {
 }
 
 // Reading a pad's vendor allocates nothing, in either case of hexadecimal digits a browser or a
-// GUID writes it in, as parseHexadecimal promises: a pad that connects in the middle of a game
-// costs its frame no garbage.
+// GUID writes it in: a pad that connects in the middle of a game costs its frame no garbage.
 func TestReadingAPadsVendorAllocatesNothingInEitherCase(test *testing.T) {
 	read := func() {
 		PadLayoutFromName("Pro Controller (STANDARD GAMEPAD Vendor: 057E Product: 2009)")
