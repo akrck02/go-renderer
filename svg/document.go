@@ -18,19 +18,8 @@ type documentReader struct {
 	pathError error     // the first path that could not be read
 	// definitions are the shapes with an id, which a use paints again
 	definitions map[string]definition
-	// usedOutlines are the steps of the shapes uses painted, by id, read once and shared by every
-	// use whose data is the same: shapes only read their steps, and a path used thousands of
-	// times would otherwise be read and kept thousands of times
-	usedOutlines map[string]outline
-	stepCount    int     // the steps of every shape kept so far
-	looks        []*look // the looks the shapes are painted with, each kept once
-}
-
-// outline is a shape's data and the steps read from it.
-type outline struct {
-	data  string
-	steps []step
-	err   error
+	stepCount   int     // the steps of every shape kept so far
+	looks       []*look // the looks the shapes are painted with, each kept once
 }
 
 // largestNesting is how many elements deep, one inside another, a document may go. Icons nest a
@@ -43,10 +32,16 @@ const largestNesting = 1024
 // hundreds of millions, gigabytes to keep and seconds to draw.
 const largestStepCount = 1 << 20
 
-// definition is a shape with an id: its element's name and attributes, as written.
+// definition is a shape with an id: its element's name and attributes, as written, and the steps
+// its uses last read from its data. Every use whose data is the same shares those steps: shapes
+// only read them, and a path used thousands of times would otherwise be read and kept thousands
+// of times.
 type definition struct {
-	name string
-	all  attributes
+	name  string
+	all   attributes
+	data  string // what steps and err were read from; none before a use reads it
+	steps []step
+	err   error
 }
 
 // shapeElements are the elements that are a shape, which a use may paint.
@@ -94,7 +89,7 @@ func (reader *documentReader) start(element xml.StartElement) error {
 		around = reader.frames[len(reader.frames)-1]
 	}
 	if shapeElements[name] && all.get("id") != "" { // as written, for a use to read in its own viewport
-		reader.definitions[all.get("id")] = definition{name, all}
+		reader.definitions[all.get("id")] = definition{name: name, all: all}
 	}
 	geometry := all // the root's width and height are shares of a window the drawing does not know
 	if !isRoot {
@@ -109,8 +104,7 @@ func (reader *documentReader) start(element xml.StartElement) error {
 	reader.frames = append(reader.frames, inside)
 	reader.readGradient(name, &all)
 	if name == "use" && !around.hidden && all.get("display") != "none" {
-		return reader.addUse(all.get("href"), geometry.number("x"), geometry.number("y"), frame{look: around.look.with(&all), placement: around.placement.then(readTransform(all.get("transform"))),
-			viewBox: around.viewBox})
+		return reader.addUse(all.get("href"), geometry.number("x"), geometry.number("y"), inside)
 	}
 	if inside.hidden || inside.look.invisible {
 		return nil
@@ -182,13 +176,12 @@ func (reader *documentReader) addUse(href string, x, y float64, placed frame) er
 	if data == "" {
 		return nil
 	}
-	read, found := reader.usedOutlines[reference]
-	if !found || read.data != data {
-		read.data = data
-		read.steps, read.err = readPathData(data)
-		reader.usedOutlines[reference] = read
+	if defined.data != data {
+		defined.data = data
+		defined.steps, defined.err = readPathData(data)
+		reader.definitions[reference] = defined
 	}
-	return reader.addOutline(data, read.steps, read.err, placed)
+	return reader.addOutline(data, defined.steps, defined.err, placed)
 }
 
 // viewport is the frame an svg inside another gives what it holds: placed at its x and y, its

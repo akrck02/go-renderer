@@ -72,8 +72,7 @@ type frame struct {
 // the memory or the time of a document made to exhaust them.
 func Read(source []byte) (*Drawing, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(source))
-	reader := &documentReader{drawing: &Drawing{}, gradients: map[string]*gradient{}, definitions: map[string]definition{},
-		usedOutlines: map[string]outline{}}
+	reader := &documentReader{drawing: &Drawing{}, gradients: map[string]*gradient{}, definitions: map[string]definition{}}
 	for {
 		token, err := decoder.RawToken()
 		if errors.Is(err, io.EOF) {
