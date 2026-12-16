@@ -194,6 +194,24 @@ func TestTheBatchOfALevelTakenAwayIsFreed(test *testing.T) {
 	}
 }
 
+// Levels taken away free exactly their own batches, never one still drawn, and when the levels
+// come back their batches start empty: a freed handle given to FillBatch again would make a
+// backend write into buffers it already deleted.
+func TestLevelsTakenAwayAndBackFreeOnlyTheirOwnBatches(test *testing.T) {
+	store := &handleStore{}
+	kept, first, second := 0, 1, 2
+	batches := []Batch{{Handle: &kept}, {Handle: &first}, {Handle: &second}}
+	batches = resizeBatches(store, batches, 1)
+	if len(store.forgotten) != 2 || !store.forgotten[&first] || !store.forgotten[&second] || batches[0].Handle != &kept {
+		test.Fatalf("taking three levels down to one freed %v and kept %v, want the last two freed and the first kept",
+			store.forgotten, batches[0].Handle)
+	}
+	batches = resizeBatches(store, batches, 3)
+	if batches[0].Handle != &kept || batches[1].Handle != nil || batches[2].Handle != nil {
+		test.Fatalf("the levels back hold %v, want the first kept and the others empty", batches)
+	}
+}
+
 // turningInAForest is a frame of a camera standing in a wide forest and turning a little each
 // frame, so the cells it sees, and the instances of its batches, change at every frame. Each call
 // plans the frame and asks every command's meshes and batches for the main and shadow passes, as a
