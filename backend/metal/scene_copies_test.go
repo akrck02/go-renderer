@@ -112,8 +112,7 @@ func TestAMeshLetGoOfHandsBackWhatItsCopyHoldsThen(test *testing.T) {
 	first, refilled, indices := new(byte), new(byte), new(byte)
 	mesh := &scene.Mesh{}
 	buffers := &metalMesh{vertices: unsafe.Pointer(first)}
-	mesh.GPU = buffers
-	releaseWhenCollected(collected, mesh, buffers)
+	keepCopy(collected, mesh, &mesh.GPU, buffers)
 	*buffers = metalMesh{vertices: unsafe.Pointer(refilled), indices: unsafe.Pointer(indices)} // uploaded again
 	mesh = nil
 	objects := takeUntilCollected(collected)
@@ -132,8 +131,7 @@ func TestASkyImageLetGoOfHandsBackItsTexture(test *testing.T) {
 	handle := new(byte)
 	image := &scene.SkyImage{}
 	texture := &metalTexture{handle: unsafe.Pointer(handle)}
-	image.GPU = texture
-	releaseWhenCollected(collected, image, texture)
+	keepCopy(collected, image, &image.GPU, texture)
 	image = nil
 	if objects := takeUntilCollected(collected); !slices.Equal(objects, []unsafe.Pointer{unsafe.Pointer(handle)}) {
 		test.Fatalf("handed back %v, want the texture %p", objects, handle)
@@ -145,9 +143,58 @@ func TestASkyImageLetGoOfHandsBackItsTexture(test *testing.T) {
 func TestAFrameWithNothingCollectedAllocatesNothing(test *testing.T) {
 	collected := newCollectedCopies()
 	kept := &scene.Mesh{}
-	releaseWhenCollected(collected, kept, &metalMesh{})
+	keepCopy(collected, kept, &kept.GPU, &metalMesh{})
 	if allocations := testing.AllocsPerRun(10, func() { collected.take() }); allocations != 0 {
 		test.Errorf("a frame's take allocated %v times", allocations)
 	}
+	if allocations := testing.AllocsPerRun(10, func() { copyIn[*metalMesh](collected, &kept.GPU) }); allocations != 0 {
+		test.Errorf("finding a mesh's copy, done for every draw, allocated %v times", allocations)
+	}
 	runtime.KeepAlive(kept)
+}
+
+// A mesh copied by value from one already drawn (variant := *mesh, then reshaped) carries the
+// original's copy in its GPU field. It must be uploaded with a copy of its own: drawing the
+// original's would draw the wrong shape, and once the original is collected its buffers are let
+// go of while the variant would still draw them (q286).
+func TestAVariantCopiedFromADrawnMeshGetsACopyOfItsOwn(test *testing.T) {
+	collected := newCollectedCopies()
+	originalVertices, variantVertices := new(byte), new(byte)
+	original := &scene.Mesh{}
+	keepCopy(collected, original, &original.GPU, &metalMesh{vertices: unsafe.Pointer(originalVertices)})
+	variant := new(scene.Mesh)
+	*variant = *original
+	if found := copyIn[*metalMesh](collected, &variant.GPU); found != nil {
+		test.Fatalf("the variant found the original's copy %+v", found)
+	}
+	keepCopy(collected, variant, &variant.GPU, &metalMesh{vertices: unsafe.Pointer(variantVertices)})
+	original = nil
+	if objects := takeUntilCollected(collected); !slices.Equal(objects, []unsafe.Pointer{unsafe.Pointer(originalVertices)}) {
+		test.Fatalf("handed back %v, want only the original's vertices %p", objects, originalVertices)
+	}
+	if found := copyIn[*metalMesh](collected, &variant.GPU); found == nil || found.vertices != unsafe.Pointer(variantVertices) {
+		test.Errorf("the variant's own copy is gone: %+v", found)
+	}
+	_ = original
+}
+
+// Two renderers drawing one mesh each keep and let go of their own copy: the second never draws
+// the first one's, so it does not lose it when the first renderer is gone.
+func TestEachRendererKeepsAndLetsGoOfItsOwnCopy(test *testing.T) {
+	first, second := newCollectedCopies(), newCollectedCopies()
+	firstVertices, secondVertices := new(byte), new(byte)
+	mesh := &scene.Mesh{}
+	keepCopy(first, mesh, &mesh.GPU, &metalMesh{vertices: unsafe.Pointer(firstVertices)})
+	if found := copyIn[*metalMesh](second, &mesh.GPU); found != nil {
+		test.Fatalf("the second renderer found the first one's copy %+v", found)
+	}
+	keepCopy(second, mesh, &mesh.GPU, &metalMesh{vertices: unsafe.Pointer(secondVertices)})
+	if found := copyIn[*metalMesh](first, &mesh.GPU); found == nil || found.vertices != unsafe.Pointer(firstVertices) {
+		test.Fatalf("the first renderer lost its copy: %+v", found)
+	}
+	first, mesh = nil, nil
+	if objects := takeUntilCollected(second); !slices.Equal(objects, []unsafe.Pointer{unsafe.Pointer(secondVertices)}) {
+		test.Fatalf("the second renderer was handed %v, want its own vertices %p", objects, secondVertices)
+	}
+	_, _ = first, mesh
 }

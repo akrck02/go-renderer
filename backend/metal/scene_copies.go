@@ -13,7 +13,7 @@ import (
 // mark with ClearDirty, never by setting it to false, and only reads the instances' marks: their
 // planner, and other renderers drawing the same scene, must still see the change.
 
-// metalMesh is a mesh's buffers on the GPU, kept in Mesh.GPU.
+// metalMesh is a mesh's buffers on the GPU, kept in Mesh.GPU for each renderer (keepCopy).
 type metalMesh struct {
 	vertices, indices unsafe.Pointer // indices is nil for a mesh without them
 	uvs               unsafe.Pointer // nil until the mesh is drawn with a texture
@@ -94,20 +94,37 @@ func appendMade(into []unsafe.Pointer, objects ...unsafe.Pointer) []unsafe.Point
 // an object on a goroutine of its own, where no Metal call may be made, so the renderer takes
 // their Metal objects at its next frame, on the main thread, and lets go of them there.
 type collectedCopies struct {
+	self     weak.Pointer[collectedCopies] // the owner of the copies it keeps (handles.List)
 	released *handles.Released[sceneCopy]
 	taken    []sceneCopy      // reused from frame to frame
 	objects  []unsafe.Pointer // reused from frame to frame
 }
 
 func newCollectedCopies() *collectedCopies {
-	return &collectedCopies{released: &handles.Released[sceneCopy]{}}
+	collected := &collectedCopies{released: &handles.Released[sceneCopy]{}}
+	collected.self = weak.Make(collected)
+	return collected
 }
 
-// releaseWhenCollected hands the object's copy to collected once the program lets go of the
-// object and it is collected, while collected lives. The copy is refilled in place, never
-// replaced, so what it holds then is what gets let go of.
-func releaseWhenCollected[Object any](collected *collectedCopies, object *Object, kept sceneCopy) {
-	handles.ReleaseWhenCollected(object, weak.Make(collected.released), kept)
+// copyIn is the copy this renderer keeps in slot, a scene object's GPU field, or the zero Copy
+// when it keeps none there. Each renderer keeps its own, and an object copied by value (variant :=
+// *mesh) carries the original's copies in its slot: those are not its own, and drawing them would
+// draw the original's shape, which is let go of with the original (handles.Kept).
+func copyIn[Copy sceneCopy](collected *collectedCopies, slot *any) Copy {
+	var kept Copy
+	if list := handles.Kept[collectedCopies, Copy](slot); list != nil {
+		kept, _, _ = list.Of(collected.self)
+	}
+	return kept
+}
+
+// keepCopy keeps this renderer's copy of an object in slot, the object's GPU field, and hands it
+// to collected once the program lets go of the object and it is collected, while collected
+// lives. The copy is refilled in place, never replaced, so what it holds then is what gets let go
+// of.
+func keepCopy[Object any, Copy sceneCopy](collected *collectedCopies, object *Object, slot *any, kept Copy) {
+	handles.In[collectedCopies, Copy](slot).Set(collected.self, kept, 0) // the copy keeps its version
+	handles.ReleaseWhenCollected(object, weak.Make(collected.released), sceneCopy(kept))
 }
 
 // take returns the Metal objects of the copies collected since the last take, for the renderer to
