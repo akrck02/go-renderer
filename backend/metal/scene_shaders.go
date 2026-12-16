@@ -15,8 +15,8 @@ package metal
 //     and Metal textures have row 0 at the top, so shadow and seabed lookups flip v and use the
 //     depth as it is; the sky keeps OpenGL's inverse view-projection, as its maths is written for it;
 //   - samplers are declared in the shader, so the renderer binds no sampler states;
-//   - GLSL's atan(y, x), inverse and textureGrad have no exact MSL spelling: see atan2,
-//     inverseTranspose and gradient2d below;
+//   - GLSL's atan(y, x) and textureGrad have no exact MSL spelling: see atan2 and gradient2d
+//     below;
 //   - the constellation shader's drawingPoints switch becomes two fragment functions, one for
 //     lines and one for points, because a point coordinate only exists when drawing points.
 //
@@ -194,15 +194,28 @@ float3x3 upperLeft(float4x4 transform) {
     return float3x3(transform[0].xyz, transform[1].xyz, transform[2].xyz);
 }
 
-// inverseTranspose is GLSL's transpose(inverse(matrix)), which MSL lacks: the cofactors divided
-// by the determinant. The columns of the inverse transpose are the cross products of the other
-// two columns.
-float3x3 inverseTranspose(float3x3 transform) {
-    float3 first = cross(transform[1], transform[2]);
-    float3 second = cross(transform[2], transform[0]);
-    float3 third = cross(transform[0], transform[1]);
-    float determinant = dot(transform[0], first);
-    return float3x3(first / determinant, second / determinant, third / determinant);
+// handednessOf is -1 for a matrix that mirrors, 1 for one that does not, read as
+// sceneplan.Handedness and the OpenGL shader read it: by its determinant's sign, or, flattened
+// along an axis (a determinant of 0), by how the two other axes turn about the flattened one,
+// that axis's own cofactor.
+float handednessOf(float3x3 transform, float3x3 turned) {
+    float determinant = dot(transform[0], turned[0]);
+    if (determinant != 0.0) return determinant < 0.0 ? -1.0 : 1.0;
+    int flattened = 0;
+    for (int column = 1; column < 3; column++) {
+        if (dot(turned[column], turned[column]) > dot(turned[flattened], turned[flattened])) flattened = column;
+    }
+    return turned[flattened][flattened] < 0.0 ? -1.0 : 1.0;
+}
+
+// cofactors turns normals as the inverse transpose does, up to a positive scale that the fragment
+// shader's normalize takes away, without dividing: a model flattened along one axis (a scale of 0)
+// still has normals, where the inverse would give NaN. A mirrored model keeps its normals' side,
+// as its handedness says, which it also gives (mirror), as the OpenGL shader's cofactors do.
+float3x3 cofactors(float3x3 transform, thread float &mirror) {
+    float3x3 turned = float3x3(cross(transform[1], transform[2]), cross(transform[2], transform[0]), cross(transform[0], transform[1]));
+    mirror = handednessOf(transform, turned);
+    return turned * mirror;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -229,6 +242,7 @@ struct SceneVaryings {
     float4 position [[position]];
     float3 worldPosition;
     float3 worldNormal;
+    float handedness; // -1 for a mirrored model and instance, whose front faces are wound clockwise
     float4 surfaceColor;
     float2 surfaceUV;
 };
@@ -278,12 +292,14 @@ vertex SceneVaryings sceneVertex(uint vertexIndex [[vertex_id]],
     world.xz += windBend(modelMatrix, vertexPosition, frame, draw);
     if (draw.kind == 2 && draw.levelVariationEnabled == 1) world.y += levelOffset(world.xz, frame, levelVariation);
     world.y *= frame.verticalScale;
-    // the inverse transpose keeps normals perpendicular under scales that differ per axis
-    float3 normal = inverseTranspose(upperLeft(modelMatrix)) * vertexNormal;
+    // the cofactors keep normals perpendicular under scales that differ per axis
+    float handedness;
+    float3 normal = cofactors(upperLeft(modelMatrix), handedness) * vertexNormal;
     normal.y /= frame.verticalScale;
     SceneVaryings output;
     output.worldPosition = world.xyz;
     output.worldNormal = normal;
+    output.handedness = handedness;
     output.surfaceColor = color;
     // an untextured draw binds a buffer of one UV, which it must not read past
     float2 uv = draw.textured == 1 ? float2(uvs[vertexIndex]) : float2(0.0);
@@ -334,10 +350,10 @@ float3 lampLight(float3 surface, float3 worldPosition, constant DrawUniforms &dr
     return total;
 }
 
-float3 shadeLit(float3 color, SceneVaryings input, bool frontFacing,
+float3 shadeLit(float3 color, SceneVaryings input, bool front,
                 constant FrameUniforms &frame, constant DrawUniforms &draw, depth2d<float> shadowMap) {
     float3 normal = normalize(input.worldNormal);
-    if (!frontFacing) normal = -normal;
+    if (!front) normal = -normal;
     float sunlight = max(dot(normal, normalize(frame.sunDirection.xyz)), 0.0) * sunVisibility(normal, input.worldPosition, frame, shadowMap);
     float3 skylight = mix(frame.groundColor.xyz, frame.skyColor.xyz, normal.y * 0.5 + 0.5) * frame.ambient;
     return color * (skylight + frame.sunColor.xyz * sunlight + lampLight(normal, input.worldPosition, draw));
@@ -438,13 +454,15 @@ fragment float4 sceneFragment(SceneVaryings input [[stage_in]],
                               depth2d<float> shadowMap [[texture(0)]],
                               depth2d<float> seabedMap [[texture(1)]],
                               texture2d<float> surfaceTexture [[texture(2)]]) {
+    // a mirrored model's triangles are wound clockwise, so Metal takes its front for its back
+    bool front = frontFacing != (input.handedness < 0.0);
     float4 color = input.surfaceColor * draw.baseColor;
     if (draw.textured == 1) color *= sampleSurface(surfaceTexture, input.surfaceUV, draw.textureSampling);
     float3 worldPosition = input.worldPosition;
     float3 towardsCamera = normalize(frame.cameraPosition.xyz - worldPosition);
     if (draw.kind == 0 || draw.kind == 4) {
         float3 normal = normalize(input.worldNormal);
-        if (!frontFacing) normal = -normal;
+        if (!front) normal = -normal;
         if (draw.foliage == 1 && frame.foliageTint.a > 0.0) {
             float lightness = 0.6 + 0.8 * dot(color.rgb, float3(0.333));
             color.rgb = mix(color.rgb, frame.foliageTint.rgb * lightness, frame.foliageTint.a);
@@ -456,10 +474,10 @@ fragment float4 sceneFragment(SceneVaryings input [[stage_in]],
         }
     }
     if (draw.kind == 0) {
-        color.rgb = shadeLit(color.rgb, input, frontFacing, frame, draw, shadowMap);
+        color.rgb = shadeLit(color.rgb, input, front, frame, draw, shadowMap);
     } else if (draw.kind == 4) {
         // glows: lit by day, its own colour in the dark
-        color.rgb = max(shadeLit(color.rgb, input, frontFacing, frame, draw, shadowMap), color.rgb * (1.0 - frame.brightness) * 1.4);
+        color.rgb = max(shadeLit(color.rgb, input, front, frame, draw, shadowMap), color.rgb * (1.0 - frame.brightness) * 1.4);
     } else if (draw.kind == 2) {
         color = shadeWater(color, towardsCamera, worldPosition, frame, draw, seabedMap);
     } else if (draw.kind == 3) {

@@ -11,8 +11,25 @@ import (
 // shader must not divide by that determinant either, or its normals become NaN and the surface
 // is shaded black or not at all.
 func TestAFlattenedModelsNormalsAreNotDividedByItsDeterminant(test *testing.T) {
-	test.Skip("hunter: Metal's inverseTranspose divides by a flattened model's zero determinant, where OpenGL turns normals by cofactors (round 282)")
 	if strings.Contains(sceneShaderSource, "/ determinant") {
 		test.Error("the scene shader divides normals by the model's determinant, which is 0 for a flattened model")
+	}
+}
+
+// A mirrored model (a left half made from its right, as exporters write symmetric models) has
+// its triangles wound clockwise, so Metal's front_facing takes their front for their back.
+// OpenGL passes the model's handedness to its fragment shader and turns the facing round with it;
+// Metal must do the same, or a mirrored surface is lit from behind and goes dark.
+func TestAMirroredModelsFrontIsNotTakenForItsBack(test *testing.T) {
+	for _, wanted := range []string{
+		"output.handedness = handedness;",
+		"bool front = frontFacing != (input.handedness < 0.0);",
+	} {
+		if !strings.Contains(sceneShaderSource, wanted) {
+			test.Errorf("the scene shader lacks %q", wanted)
+		}
+	}
+	if strings.Contains(sceneShaderSource, "if (!frontFacing)") || strings.Contains(sceneShaderSource, "input, frontFacing,") {
+		test.Error("the scene shader still shades by front_facing alone")
 	}
 }
