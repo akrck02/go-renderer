@@ -154,6 +154,27 @@ func TestAProgramZoomsTheCameras(test *testing.T) {
 	}
 }
 
+// Two zooms asked for in the same step both count, as two presses of a zoom button do: 2 and
+// then 1.5 bring the cameras three times nearer, not only by the last factor.
+func TestZoomsAskedForInOneStepMultiply(test *testing.T) {
+	session := newViewer(sample.Island())
+	steps := 0
+	session.edit = func(_ *scene.Scene, _ *input.State, _ float64, view View) {
+		steps++
+		if steps == 1 {
+			view.ZoomBy(2)
+			view.ZoomBy(1.5)
+		}
+	}
+	app := newApplication(session, DefaultOptions(), "test")
+	app.Input.WindowWidth, app.Input.WindowHeight = 800, 400
+	before := session.cameras.mapView.Span
+	step(test, session, app)
+	if want := before / 3; math.Abs(session.cameras.mapView.Span-want) > want*1e-12 {
+		test.Errorf("span %v after zooming by 2 and 1.5 from %v, want %v", session.cameras.mapView.Span, before, want)
+	}
+}
+
 // groundSquare is a walkable square of ground 100 units wide, flat at a height.
 func groundSquare(height float32) *scene.Mesh {
 	return &scene.Mesh{Ground: true,
