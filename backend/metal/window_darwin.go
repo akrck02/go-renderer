@@ -169,7 +169,7 @@ func (metal *metalWindow) capture(app *window.Application, clock *window.Clock, 
 			}
 			return drawApplication(app)
 		}
-		if err := window.Settle(app.Input.Feed().TakeFrameRequest, drawFrame, time.Sleep); err != nil {
+		if err := window.Settle(app.Input.Feed(), drawFrame, time.Sleep); err != nil {
 			return err
 		}
 	}

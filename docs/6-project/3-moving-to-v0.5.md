@@ -175,13 +175,13 @@ Paths outside Go files are yours to change by hand: scripts and CI that run `go 
 or `go run github.com/akrck02/go-renderer`, and a build of the cut fonts, which now runs from
 `overlay/smallfonts`.
 
-## A newer Go, and four changes besides names
+## A newer Go, and five changes besides names
 
 v0.4.0 asked for Go 1.25.6; v0.5.0 asks for Go 1.27.4. `go get` raises the `go` line of your
 `go.mod` to match, and an older `go` command (from Go 1.21 on) then fetches Go 1.27.4 on its own,
 unless `GOTOOLCHAIN=local` tells it not to: then it stops and names the version it needs.
 
-Four changes are not a removed name, so the table below cannot show them:
+Five changes are not a removed name, so the table below cannot show them:
 
 - `gles.Functions` asks for three more methods: `DeleteBuffer`, `DeleteProgram` and `Limits`. The
   module's own (`android.GL`, `browser.WebGL`) have them; a program with its own implementation
@@ -197,6 +197,9 @@ Four changes are not a removed name, so the table below cannot show them:
 - `window.Clock` (was `frameloop.Clock`) and `overlay.Measurer` now hold a function and a slice,
   so two of them no longer compare with `==` and cannot be a map key. `NewClock` and
   `NewMeasurer` give pointers: compare those, which tells one clock or measurer from another.
+- `window.Settle` (was `frameloop.Settle`) takes the `input.Feed` itself, instead of a function
+  giving the next request: `window.Settle(app.Input.Feed(), drawFrame, time.Sleep)`. Given
+  `Feed.TakeFrameRequest`, it judged a frame's time left, not the delay asked, and kept drawing.
 
 ## Names gone since v0.4.0 for other reasons
 
