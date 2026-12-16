@@ -8,9 +8,9 @@ import (
 )
 
 // Clock runs Application.Update at a fixed time step, independent of the frame rate, so that
-// simulations advance the same way on fast and slow machines. A loop runs it through StepFrame
-// and NoteFrameRequest, which keep its rules for frames on demand, drags and resizes in one
-// place; Step and SleepUntilNextStep are all a loop reads of it.
+// simulations advance the same way on fast and slow machines. A loop runs each frame through
+// Frame, which keeps its rules for frames on demand, drags and resizes in one place; Step and
+// SleepUntilNextStep are all a loop reads of it.
 type Clock struct {
 	step        float64
 	now         func() time.Time // time.Now; a test stops it, to count only the time it simulates
@@ -43,7 +43,7 @@ const mostSecondsCaughtUp = 0.25
 
 // advance runs as many update steps as the elapsed time requires (at most mostSecondsCaughtUp
 // worth, so a stall does not trigger a long catch-up). After a wait for input
-// (NoteFrameRequest), the time only pays back what is owed: a program idle on demand had
+// (noteFrameRequest), the time only pays back what is owed: a program idle on demand had
 // nothing moving, and a press after 400 ms of it ran 14 steps where one answers it.
 func (clock *Clock) advance(app *Application) error {
 	now := clock.now()
@@ -65,7 +65,7 @@ func (clock *Clock) advance(app *Application) error {
 	return nil
 }
 
-// StepFrame runs a frame's update steps by a Clock and tells whether any ran: as many as the time
+// stepFrame runs a frame's update steps by the clock and tells whether any ran: as many as the time
 // since the last frame requires, so a program's pace follows the clock and not the frame rate.
 // When none is due, a frame that needs one now borrows it from the next steps' time:
 //
@@ -83,8 +83,8 @@ func (clock *Clock) advance(app *Application) error {
 //     its pace at 20 frames a second and 2.4 times too fast at 144. A frame after a wait for
 //     input, when the program asked for no frame or for one a wait ahead (shortestWait or more: a
 //     caret's blink), is owed no time: it runs the one step borrowed. The loops look again once
-//     the frame is drawn (NoteFrameRequest), so a request made in Draw counts too.
-func StepFrame(clock *Clock, app *Application, resized bool) (bool, error) {
+//     the frame is drawn (noteFrameRequest), so a request made in Draw counts too.
+func (clock *Clock) stepFrame(app *Application, resized bool) (bool, error) {
 	if !resized {
 		clock.forgiveDebtLongerThanAStep()
 	}
@@ -102,7 +102,7 @@ func StepFrame(clock *Clock, app *Application, resized bool) (bool, error) {
 		}
 	}
 	stepped := clock.steps > before
-	NoteFrameRequest(clock, app)
+	clock.noteFrameRequest(app)
 	if !stepped && app.DrawOnDemand && app.Input != nil {
 		app.Input.RequestFrame(clock.untilNextStep())
 	}
@@ -114,12 +114,12 @@ func StepFrame(clock *Clock, app *Application, resized bool) (bool, error) {
 // easing, 33 ms at 30 frames a second), a caret's blink or a tooltip half a second ahead.
 const shortestWait = 100 * time.Millisecond
 
-// NoteFrameRequest looks at the program's request for another frame (input.State.RequestFrame),
+// noteFrameRequest looks at the program's request for another frame (input.State.RequestFrame),
 // leaving it for the loop to take, and tells the clock whether the next frame continues an
-// animation, owed the time until it, or only answers input or a wait, owed none. StepFrame calls
-// it after the steps; a loop calls it again once the frame is drawn, before it takes the request,
+// animation, owed the time until it, or only answers input or a wait, owed none. stepFrame calls
+// it after the steps, and Frame again once the frame is drawn, before the loop takes the request,
 // so a frame asked for from Draw counts as one asked for from Update.
-func NoteFrameRequest(clock *Clock, app *Application) {
+func (clock *Clock) noteFrameRequest(app *Application) {
 	onDemand := app.DrawOnDemand && app.Input != nil
 	clock.waitedForInput = onDemand && !animating(app.Input)
 }

@@ -172,7 +172,7 @@ once.
 - **The loop.** `browser.Run` is `desktop.Run`'s twin: the same fixed-step clock
   (in `window`, shared by both), the same drawing on demand. It asks for an animation frame only
   when something happens (an event, a size change, `RequestFrame`, `browser.Wake`), so a page left
-  alone draws no frames at all. Each frame steps with `window.StepFrame`, so a program's pace
+  alone draws no frames at all. Each frame runs with `window.Clock.Frame`, so a program's pace
   follows the clock whatever the screen's rate. When the mouse leaves the canvas with no button
   held, the pointer goes off it, so nothing stays hovered; a drag, which the canvas captured, goes
   on.

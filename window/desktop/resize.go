@@ -28,14 +28,9 @@ func followResizing(glfwWindow *glfw.Window, app *window.Application, clock *win
 		follower.updateSizes = func() { UpdateSizes(glfwWindow, app.Input) }
 	}
 	draw := func() {
-		if follower.failure != nil {
-			return
+		if follower.failure == nil {
+			_, _, follower.failure = follower.frame(window.Surface{Exposed: true}, drawFrame)
 		}
-		if _, err := follower.advance(); err != nil {
-			follower.failure = err
-			return
-		}
-		follower.failure = drawFrame()
 	}
 	glfwWindow.SetRefreshCallback(func(*glfw.Window) { draw() })
 	// macOS asks for a refresh only when AppKit paints the view, which it never does for a view that
@@ -56,15 +51,15 @@ func afterSizeChange(previous glfw.FramebufferSizeCallback, resized *glfw.Window
 	draw()
 }
 
-// advance runs the update steps that are due, and tells whether one ran, by window.StepFrame's
-// rule: when the window changed size and no step is due, it runs one anyway, borrowed from the
-// next frame's time, so what is drawn is laid out for the new size.
-func (follower *resizeFollower) advance() (stepped bool, err error) {
+// frame runs a frame by the clock (window.Clock.Frame) on the window's surface, telling it whether
+// the window changed size: then a step runs even when none is due, so what is painted is laid out
+// for the new size.
+func (follower *resizeFollower) frame(surface window.Surface, paint func() error) (stepped, painted bool, err error) {
 	width, height := follower.framebufferSize()
 	if follower.updateSizes != nil {
 		follower.updateSizes()
 	}
-	resized := width != follower.width || height != follower.height
+	surface.Resized = width != follower.width || height != follower.height
 	follower.width, follower.height = width, height
-	return window.StepFrame(follower.clock, follower.app, resized)
+	return follower.clock.Frame(follower.app, surface, paint)
 }

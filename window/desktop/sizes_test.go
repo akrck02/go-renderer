@@ -43,7 +43,7 @@ func TestAFrameOfAWatchedWindowReadsItsSizesWithoutAllocating(test *testing.T) {
 	ForwardInput(glfwWindow, app.Input)
 	follower := followResizing(glfwWindow, app, window.NewClock(1), func() error { return nil })
 	allocations := testing.AllocsPerRun(20, func() {
-		if _, err := follower.advance(); err != nil {
+		if _, _, err := follower.frame(window.Surface{}, func() error { return nil }); err != nil {
 			test.Fatal(err)
 		}
 	})

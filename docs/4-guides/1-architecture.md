@@ -21,7 +21,7 @@ scene, and it shows the result.
 | Package | Role |
 |---|---|
 | `graphics` | Vectors, matrices, coordinate spaces and transformations |
-| `window` | A program in a window: what the window is (`Options`), what runs every frame (`Callbacks`: a fixed-step `Update`, `Draw`) and what both share (`Application`); and what the desktop, browser and Android loops share: the fixed-step clock and update step, `SettleForCapture` for a capture at rest, `PaintWanted`, which tells whether a frame is painted, and `FollowedAtOnce`, whether the next one comes at once |
+| `window` | A program in a window: what the window is (`Options`), what runs every frame (`Callbacks`: a fixed-step `Update`, `Draw`) and what both share (`Application`); and what the desktop, browser and Android loops share: the fixed-step clock and update step, `SettleForCapture` for a capture at rest, `Clock.Frame`, which runs a frame (its steps, then its painting when one is wanted), and `FollowedAtOnce`, whether the next one comes at once |
 | `immediate` | The hand-written immediate-mode contract: `Renderer`, `Mesh`, `Model` |
 | `backend/opengl`, `backend/metal` | Backends behind the contract (`opengl.Window` and `opengl.Renderer`); OpenGL is the complete one. `metal` also has `FlatWindow` and `FlatRenderer` for a flat interface, and `SceneWindow` and `SceneRenderer` for a scene, through Metal on macOS ([how](7-metal.md)) |
 | `backend/software`, `backend/vulkan`, `backend/webgpu` | Placeholders that draw nothing yet. Each one's `Window` and `Renderer` are one `window.Unbuilt` value holding its package's code, so every method returns its `NotImplemented` (`software.not-implemented`, `vulkan.not-implemented`, `webgpu.not-implemented`, checked with `errors.Is`), and `SetMatrices` does nothing. To draw, use `opengl` or `metal` |
@@ -158,8 +158,8 @@ event for pads (see [pads and keys](11-pads-keys-and-the-whole-screen.md)). `App
 the last one shown (Go UI compares `draw2d.List.Fingerprint`), and the loop then neither draws nor
 presents it.
 
-Every loop (the desktop's, the browser's and Android's) steps the program with
-`window.StepFrame`, so its pace follows the clock and not the frame rate: a frame runs as many
+Every loop (the desktop's, the browser's and Android's) runs each frame with
+`window.Clock.Frame`, so its pace follows the clock and not the frame rate: a frame runs as many
 fixed steps as the time since the last one requires, at most a quarter of a second's worth after a
 stall. In the default, continuous mode a frame is drawn only after an update step, so a display
 faster than the updates does not draw the same picture twice. Two kinds of frame borrow a step from

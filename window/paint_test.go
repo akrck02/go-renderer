@@ -23,25 +23,41 @@ func TestAFrameIsFollowedAtOnceWhenContinuousOrAfterInput(test *testing.T) {
 
 // A new surface (back from the background) is empty, and one behind its window's new size takes
 // that size only once a frame is shown: each is painted even when the frame repeats the last one,
-// or ran no step. Otherwise a frame is painted only when it stepped and its picture changed.
+// or ran no step. A surface the system asked to see again is painted without a step, unless the
+// frame repeats. Otherwise a frame is painted only when it stepped and its picture changed.
 func TestAFreshOrResizedSurfaceIsPaintedEvenWhenTheFrameRepeats(test *testing.T) {
 	repeats := &Application{Unchanged: func(*Application) bool { return true }}
 	changes := &Application{}
 	for _, each := range []struct {
-		name                   string
-		app                    *Application
-		fresh, behind, stepped bool
-		want                   bool
+		name    string
+		app     *Application
+		surface Surface
+		stepped bool
+		want    bool
 	}{
-		{"a fresh surface, the frame repeated", repeats, true, false, true, true},
-		{"a fresh surface, no step", changes, true, false, false, true},
-		{"a surface behind its window, the frame repeated", repeats, false, true, true, true},
-		{"a step whose frame repeats", repeats, false, false, true, false},
-		{"a step whose frame changed", changes, false, false, true, true},
-		{"no step", changes, false, false, false, false},
+		{"a fresh surface, the frame repeated", repeats, Surface{Fresh: true}, true, true},
+		{"a fresh surface, no step", changes, Surface{Fresh: true}, false, true},
+		{"a surface behind its window, the frame repeated", repeats, Surface{Behind: true}, true, true},
+		{"an exposed surface, no step", changes, Surface{Exposed: true}, false, true},
+		{"an exposed surface, the frame repeated", repeats, Surface{Exposed: true}, false, false},
+		{"a step whose frame repeats", repeats, Surface{}, true, false},
+		{"a step whose frame changed", changes, Surface{}, true, true},
+		{"no step", changes, Surface{}, false, false},
 	} {
-		if got := PaintWanted(each.app, each.fresh, each.behind, each.stepped); got != each.want {
+		if got := paintWanted(each.app, each.surface, each.stepped); got != each.want {
 			test.Errorf("%s: painted %v, want %v", each.name, got, each.want)
 		}
+	}
+}
+
+// A frame that steps but would repeat the last is not painted, and still says it stepped: the
+// desktop's loop applies the program's requests after every step, painted or not.
+func TestAFrameSaysItSteppedEvenWhenItsPictureRepeats(test *testing.T) {
+	app := &Application{Unchanged: func(*Application) bool { return true }}
+	clock := NewClock(1.0 / 60)
+	painted := 0
+	stepped, wasPainted, err := clock.Frame(app, Surface{Resized: true}, func() error { painted++; return nil })
+	if err != nil || !stepped || wasPainted || painted != 0 {
+		test.Errorf("a resized frame that repeats: stepped %v, painted %v (%d times), error %v; want a step and no paint", stepped, wasPainted, painted, err)
 	}
 }

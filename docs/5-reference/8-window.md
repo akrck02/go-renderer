@@ -13,20 +13,18 @@ the application.
 It also holds the parts of every window's main loop that do not depend on a
 window system: the fixed-step update clock (Clock), the update step itself,
 SettleForCapture, the frames drawn before a capture until the picture stops
-moving, and PaintWanted, which tells whether a frame is painted. The desktop's
-loop (window/desktop, over GLFW), the browser's (over a canvas) and Android's
-share them, so an application advances the same way everywhere.
+moving, and Clock.Frame, which runs a frame: its steps, then its painting when
+one is wanted. The desktop's loop (window/desktop, over GLFW), the browser's
+(over a canvas) and Android's share them, so an application advances the same
+way everywhere.
 
 ### Functions
 
 | Function | |
 |---|---|
 | `func FollowedAtOnce(drawsOnDemand, hadInput bool) bool` | FollowedAtOnce tells whether a frame is followed by another at once, whatever the program asked for: every frame of a program that draws continuously, and a frame that had input in one that draws on demand, so what depends on where things were just laid out (the look of the control under the pointer) catches up. |
-| `func NoteFrameRequest(clock *Clock, app *Application)` | NoteFrameRequest looks at the program's request for another frame (input.State.RequestFrame), leaving it for the loop to take, and tells the clock whether the next frame continues an animation, owed the time until it, or only answers input or a wait, owed none. |
-| `func PaintWanted(app *Application, fresh, behind, stepped bool) bool` | PaintWanted tells whether a frame is painted. |
 | `func RunUpdateStep(app *Application, step float64) error` | RunUpdateStep calls the application update once and clears the per-step input deltas. |
 | `func SettleForCapture(app *Application, drawFrame func() error) error` | SettleForCapture draws the frames a Headless application shows before its capture: settlingFrames of them, then more while the program still moves (settle). |
-| `func StepFrame(clock *Clock, app *Application, resized bool) (bool, error)` | StepFrame runs a frame's update steps by a Clock and tells whether any ran: as many as the time since the last frame requires, so a program's pace follows the clock and not the frame rate. |
 
 ### Constants and variables
 
@@ -95,7 +93,7 @@ type Callbacks struct {
 
 ### Clock
 
-Clock runs Application.Update at a fixed time step, independent of the frame rate, so that simulations advance the same way on fast and slow machines. A loop runs it through StepFrame and NoteFrameRequest, which keep its rules for frames on demand, drags and resizes in one place; Step and SleepUntilNextStep are all a loop reads of it.
+Clock runs Application.Update at a fixed time step, independent of the frame rate, so that simulations advance the same way on fast and slow machines. A loop runs each frame through Frame, which keeps its rules for frames on demand, drags and resizes in one place; Step and SleepUntilNextStep are all a loop reads of it.
 
 ```go
 type Clock struct {
@@ -106,6 +104,7 @@ type Clock struct {
 | Function or method | |
 |---|---|
 | `func NewClock(step float64) *Clock` | NewClock makes a clock of step seconds (1/60 when it is 0 or less, or not a finite number). |
+| `func (clock *Clock) Frame(app *Application, surface Surface, paint func() error) (stepped, painted bool, err error)` | Frame runs one frame of a loop by the clock: the update steps due, then paint when the frame is wanted, and a look at what the drawing asked for, so a frame asked for from Draw counts as one asked for from Update. |
 | `func (clock *Clock) SleepUntilNextStep()` | SleepUntilNextStep waits until the next update step is due. |
 | `func (clock *Clock) Step() float64` | Step is the clock's time step in seconds. |
 
@@ -175,6 +174,21 @@ type Options struct {
 | Function or method | |
 |---|---|
 | `func (options Options) CapturePathOrDefault() string` | CapturePathOrDefault returns where a Headless application saves its frame. |
+
+### Surface
+
+Surface is what a platform knows of the surface a frame is painted on.
+
+```go
+type Surface struct {
+	Resized bool // its size changed since the last frame: a step runs now, so the frame fits it
+	Fresh   bool // new (back from the background) and empty: painted even if the frame repeats
+	Behind  bool // behind its window's new size (a rotation), which it takes once a frame is shown
+	// Exposed: the system asked to see it again (a desktop window's refresh while it is resized),
+	// so it is painted even when no step ran, unless the picture repeats the last
+	Exposed bool
+}
+```
 
 ### Unbuilt
 

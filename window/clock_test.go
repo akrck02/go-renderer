@@ -85,7 +85,7 @@ func TestAStepThatIsNotANumberRunsAtTheDefaultStep(test *testing.T) {
 	}
 }
 
-// The pace tests run a Clock on a time they move; this one runs StepFrame on the real time, so a
+// The pace tests run a Clock on a time they move; this one runs stepFrame on the real time, so a
 // change that broke the pace on a phone still fails here. A resized first frame borrows a step; a
 // frame 100 milliseconds later runs the 6 steps of 1/60 of a second that time holds, less the borrowed one (a loaded machine only makes
 // it later, and never more than the clock's quarter of a second).
@@ -94,7 +94,7 @@ func TestTheRealClockRunsAsManyStepsAsALateFrameHolds(test *testing.T) {
 	app := &Application{Input: input.NewState()}
 	app.Update = func(*Application, float64) error { updates++; return nil }
 	clock := NewClock(1.0 / 60)
-	if _, err := StepFrame(clock, app, true); err != nil {
+	if _, err := clock.stepFrame(app, true); err != nil {
 		test.Fatal(err)
 	}
 	if updates < 1 {
@@ -103,7 +103,7 @@ func TestTheRealClockRunsAsManyStepsAsALateFrameHolds(test *testing.T) {
 	const late = 100 * time.Millisecond
 	time.Sleep(late)
 	before := updates
-	if _, err := StepFrame(clock, app, false); err != nil {
+	if _, err := clock.stepFrame(app, false); err != nil {
 		test.Fatal(err)
 	}
 	if steps := updates - before; steps < 5 || steps > 16 {
@@ -124,7 +124,7 @@ func runFrames(test *testing.T, framesPerSecond int, onDemand bool, length time.
 	interval := time.Second / time.Duration(framesPerSecond)
 	for ; now.Sub(start) < length; now = now.Add(interval) {
 		frames++
-		if _, err := StepFrame(clock, app, false); err != nil {
+		if _, err := clock.stepFrame(app, false); err != nil {
 			test.Fatal(err)
 		}
 	}
@@ -163,13 +163,13 @@ func TestAFrameOfTheClockAllocatesNothing(test *testing.T) {
 	app.DrawOnDemand = true
 	frame := func() {
 		at = at.Add(time.Second / 60)
-		_, _ = StepFrame(clock, app, false)
+		_, _ = clock.stepFrame(app, false)
 		at = at.Add(time.Second / 240)
-		_, _ = StepFrame(clock, app, true)
+		_, _ = clock.stepFrame(app, true)
 		app.Input.RequestFrame(time.Millisecond)
-		NoteFrameRequest(clock, app)
+		clock.noteFrameRequest(app)
 		_ = clock.untilNextStep()
-		_ = PaintWanted(app, true, false, true)
+		_ = paintWanted(app, Surface{Fresh: true}, true)
 	}
 	frame()
 	if allocations := testing.AllocsPerRun(100, frame); allocations != 0 {
@@ -260,7 +260,7 @@ func TestADragRunsAtMostAQuarterOfASecondAhead(test *testing.T) {
 	for index := range 240 {
 		clock.previous = clock.previous.Add(-frame)
 		resized := index < 120 // the first second is a drag
-		stepped, err := StepFrame(clock, app, resized)
+		stepped, err := clock.stepFrame(app, resized)
 		if err != nil {
 			test.Fatal(err)
 		}
@@ -291,7 +291,7 @@ func aheadAfterFrames(test *testing.T, frames int, resized func(frame int) bool)
 	clock.previous = clock.now()
 	for index := range frames {
 		clock.previous = clock.previous.Add(-frame)
-		if _, err := StepFrame(clock, app, resized(index)); err != nil {
+		if _, err := clock.stepFrame(app, resized(index)); err != nil {
 			test.Fatal(err)
 		}
 	}
@@ -332,7 +332,7 @@ func longestStillAfterDrag(test *testing.T, onDemand bool) int {
 	for index := range 240 {
 		clock.previous = clock.previous.Add(-frame)
 		dragging := index < 120
-		stepped, err := StepFrame(clock, app, dragging)
+		stepped, err := clock.stepFrame(app, dragging)
 		if err != nil {
 			test.Fatal(err)
 		}
@@ -386,11 +386,11 @@ func staleFrames(test *testing.T, framesPerSecond, firstChange int, sizes []size
 		}
 		before := size{app.Input.FramebufferWidth, app.Input.FramebufferHeight}
 		app.Input.FramebufferWidth, app.Input.FramebufferHeight = surface.width, surface.height
-		stepped, err := StepFrame(clock, app, surface != before)
+		stepped, err := clock.stepFrame(app, surface != before)
 		if err != nil {
 			test.Fatal(err)
 		}
-		if !PaintWanted(app, frame == 0, surface != window, stepped) {
+		if !paintWanted(app, Surface{Fresh: frame == 0, Behind: surface != window}, stepped) {
 			continue
 		}
 		if laidOut != surface {
@@ -432,20 +432,20 @@ func TestEveryFramePaintedAfterAResizeIsLaidOutForItsSize(test *testing.T) {
 const framesTwentyASecond = 50 * time.Millisecond
 
 // onDemandFrame runs one frame of a program on demand the way the backends do (window/desktop,
-// browser, android): the steps (StepFrame), then the drawing, a look at what it asked for
-// (NoteFrameRequest), then the loop takes the program's frame request. waited is the time since the last frame, without sleeping through it. It returns
+// browser, android): the steps (stepFrame), then the drawing, a look at what it asked for
+// (noteFrameRequest), then the loop takes the program's frame request. waited is the time since the last frame, without sleeping through it. It returns
 // whether the program asked for another frame.
 func onDemandFrame(test *testing.T, clock *Clock, app *Application, waited time.Duration) bool {
 	test.Helper()
 	clock.previous = clock.previous.Add(-waited)
-	if _, err := StepFrame(clock, app, false); err != nil {
+	if _, err := clock.stepFrame(app, false); err != nil {
 		test.Fatal(err)
 	}
 	if app.Draw != nil {
 		if err := app.Draw(app); err != nil {
 			test.Fatal(err)
 		}
-		NoteFrameRequest(clock, app)
+		clock.noteFrameRequest(app)
 	}
 	_, asked := app.Input.Feed().TakeFrameRequest()
 	return asked
@@ -623,12 +623,12 @@ func TestTheFirstFrameAfterAnIdleOnDemandRunsOneStep(test *testing.T) {
 	app := countingApplication(&updates)
 	app.DrawOnDemand = true
 	clock := stoppedClock(1.0 / 60)
-	if _, err := StepFrame(clock, app, false); err != nil {
+	if _, err := clock.stepFrame(app, false); err != nil {
 		test.Fatal(err)
 	}
 	clock.previous = clock.previous.Add(-idle) // the wait, without sleeping through it
 	updates = 0
-	if _, err := StepFrame(clock, app, false); err != nil {
+	if _, err := clock.stepFrame(app, false); err != nil {
 		test.Fatal(err)
 	}
 	if updates != 1 {
@@ -648,12 +648,12 @@ func TestAFrameOnDemandThatWasAskedForIsOwedTheTimeThatPassed(test *testing.T) {
 		return nil
 	}
 	clock := stoppedClock(1.0 / 60)
-	if _, err := StepFrame(clock, app, false); err != nil {
+	if _, err := clock.stepFrame(app, false); err != nil {
 		test.Fatal(err)
 	}
 	clock.previous = clock.previous.Add(-100 * time.Millisecond)
 	updates = 0
-	if _, err := StepFrame(clock, app, false); err != nil {
+	if _, err := clock.stepFrame(app, false); err != nil {
 		test.Fatal(err)
 	}
 	if updates < 5 {
@@ -796,10 +796,10 @@ func TestFramesOnDemandFasterThanStepsWaitForTheNextStep(test *testing.T) {
 	app := countingApplication(&updates)
 	app.DrawOnDemand = true
 	clock := stoppedClock(1) // one step a second: none is due during the test
-	if stepped, err := StepFrame(clock, app, false); err != nil || !stepped || updates != 1 {
+	if stepped, err := clock.stepFrame(app, false); err != nil || !stepped || updates != 1 {
 		test.Fatalf("the first frame ran %d steps (stepped %v, %v), want one borrowed", updates, stepped, err)
 	}
-	if stepped, err := StepFrame(clock, app, false); err != nil || stepped || updates != 1 {
+	if stepped, err := clock.stepFrame(app, false); err != nil || stepped || updates != 1 {
 		test.Fatalf("a frame while the borrowed step is owed ran %d steps in all (stepped %v, %v), want still one", updates, stepped, err)
 	}
 	delay, wanted := app.Input.Feed().TakeFrameRequest()

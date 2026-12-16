@@ -37,17 +37,12 @@ func (current *activityWindow) paintWhenDue() error {
 	current.updateSizes()
 	resized := state.FramebufferWidth != width || state.FramebufferHeight != height
 	hadInput := state.Feed().HasInput()
-	stepped, err := window.StepFrame(current.clock, current.app, resized)
-	if err != nil {
+	behind := C.surface_behind(&current.surface) != 0
+	if _, _, err := current.clock.Frame(current.app, window.Surface{Resized: resized, Fresh: current.fresh, Behind: behind}, current.paint); err != nil {
 		return err
 	}
 	if state.Feed().BackUnanswered() {
 		C.leave_program() // nothing in the program went back: it leaves, as phones' own do
-	}
-	behind := C.surface_behind(&current.surface) != 0
-	if window.PaintWanted(current.app, current.fresh, behind, stepped) {
-		current.paint()
-		window.NoteFrameRequest(current.clock, current.app) // a frame asked for from Draw
 	}
 	// one drawn at the size before a rotation is drawn again, now the surface has the new one
 	current.next.Asked = window.FollowedAtOnce(current.app.DrawOnDemand, hadInput) || behind
@@ -59,7 +54,7 @@ func (current *activityWindow) paintWhenDue() error {
 
 // paint draws a frame and shows it. A draw that fails leaves the window empty, and Graphics says
 // why.
-func (current *activityWindow) paint() {
+func (current *activityWindow) paint() error {
 	if current.fresh && Graphics() == "" {
 		text := description() + " · ES " + string(rune('0'+current.surface.version))
 		graphics.Store(&text)
@@ -67,10 +62,11 @@ func (current *activityWindow) paint() {
 	if err := current.draw(GL{}, current.fresh); err != nil {
 		failure := "could not draw: " + err.Error()
 		graphics.Store(&failure)
-		return
+		return nil // the window stays empty, and Graphics says why
 	}
 	current.fresh = false
 	current.present()
+	return nil
 }
 
 // contextLost is what surface_present answers when the GPU lost the graphics context, and

@@ -139,19 +139,14 @@ func (loop *frameLoop) frame() {
 	defer loop.endFrame()
 	defer loop.finishOnPanic()
 	hadInput := loop.app.Input.Feed().HasInput()
-	stepped, err := loop.step()
+	// a canvas is never fresh nor behind its size: the browser keeps its picture and resizes it
+	_, painted, err := loop.clock.Frame(loop.app, window.Surface{}, loop.drawFrame)
 	if err != nil {
 		loop.finish(err)
 		return
 	}
-	// a canvas is never fresh nor behind its size: the browser keeps its picture and resizes it
-	if window.PaintWanted(loop.app, false, false, stepped) {
-		if err := loop.drawFrame(); err != nil {
-			loop.finish(err)
-			return
-		}
+	if painted {
 		loop.drew = true
-		window.NoteFrameRequest(loop.clock, loop.app) // a frame asked for from Draw
 	}
 	loop.canvas.window.showCursor(loop.canvas.element, loop.canvas.asked())
 	loop.canvas.answerRequests(false)
@@ -167,11 +162,6 @@ func (loop *frameLoop) endFrame() {
 	loop.mutex.Lock()
 	loop.framing = false
 	loop.mutex.Unlock()
-}
-
-// step runs the update steps the elapsed time requires, and tells whether any ran.
-func (loop *frameLoop) step() (bool, error) {
-	return window.StepFrame(loop.clock, loop.app, false)
 }
 
 // scheduleNext decides when the next frame comes: at the next animation frame when

@@ -72,7 +72,7 @@ func (running *loop) frame() error {
 	if !woken {
 		return nil // drawing on demand, a look at the pad found nothing to draw
 	}
-	stepped, err := running.resize.advance()
+	stepped, _, err := running.resize.frame(window.Surface{}, running.drawFrame)
 	if err != nil {
 		return err
 	}
@@ -83,10 +83,6 @@ func (running *loop) frame() error {
 		running.clock.SleepUntilNextStep()
 		return nil
 	}
-	if err := running.drawFrame(); err != nil {
-		return err
-	}
-	window.NoteFrameRequest(running.clock, running.app) // a frame asked for from Draw
 	running.applyRequests()
 	running.updateTitle()
 	return nil

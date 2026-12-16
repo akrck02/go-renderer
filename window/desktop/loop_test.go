@@ -34,20 +34,20 @@ func TestAWindowThatChangedSizeIsUpdatedBeforeItsStepIsDue(test *testing.T) {
 	follower := followerOf(countingApplication(&updates), &size)
 	follower.width, follower.height = size[0], size[1] // a window that has drawn at its size, owing no step
 	size = [2]int{1024, 600}
-	if _, err := follower.advance(); err != nil {
+	if _, _, err := follower.frame(window.Surface{}, func() error { return nil }); err != nil {
 		test.Fatal(err)
 	}
 	if updates != 1 {
 		test.Fatalf("a new size ran %d update steps, want one borrowed step", updates)
 	}
-	if _, err := follower.advance(); err != nil {
+	if _, _, err := follower.frame(window.Surface{}, func() error { return nil }); err != nil {
 		test.Fatal(err)
 	}
 	if updates != 1 {
 		test.Fatalf("the same size ran another step before one was due")
 	}
 	size = [2]int{1280, 600}
-	if _, err := follower.advance(); err != nil {
+	if _, _, err := follower.frame(window.Surface{}, func() error { return nil }); err != nil {
 		test.Fatal(err)
 	}
 	if updates != 1 {
@@ -62,15 +62,15 @@ func TestTheFollowerTellsWhetherAStepRan(test *testing.T) {
 	size := [2]int{800, 600}
 	follower := followerOf(countingApplication(&updates), &size)
 	follower.width, follower.height = size[0], size[1]
-	if stepped, _ := follower.advance(); stepped {
+	if stepped, _, _ := follower.frame(window.Surface{}, func() error { return nil }); stepped {
 		test.Error("no step was due at the same size, yet the follower says one ran")
 	}
 	size = [2]int{1024, 600}
-	if stepped, _ := follower.advance(); !stepped {
+	if stepped, _, _ := follower.frame(window.Surface{}, func() error { return nil }); !stepped {
 		test.Error("a borrowed step at a new size ran, yet the follower says none did")
 	}
 	size = [2]int{1280, 600}
-	if stepped, _ := follower.advance(); stepped {
+	if stepped, _, _ := follower.frame(window.Surface{}, func() error { return nil }); stepped {
 		test.Error("a second size while the borrowed step is owed ran no step, yet the follower says one did")
 	}
 }

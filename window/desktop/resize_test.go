@@ -60,7 +60,7 @@ func TestAnAnimatingProgramOnDemandGetsTheTimeThatPassed(test *testing.T) {
 	for range frames {
 		app.Input.RequestFrame(0) // the lesson's lamp asks for the next frame at every step
 		time.Sleep(slowFrame)
-		if _, err := follower.advance(); err != nil {
+		if _, _, err := follower.frame(window.Surface{}, func() error { return nil }); err != nil {
 			test.Fatal(err)
 		}
 	}

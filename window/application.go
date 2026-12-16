@@ -5,9 +5,10 @@
 //
 // It also holds the parts of every window's main loop that do not depend on a window system: the
 // fixed-step update clock (Clock), the update step itself, SettleForCapture, the frames drawn
-// before a capture until the picture stops moving, and PaintWanted, which tells whether a frame is painted. The
-// desktop's loop (window/desktop, over GLFW), the browser's (over a canvas) and Android's share
-// them, so an application advances the same way everywhere.
+// before a capture until the picture stops moving, and Clock.Frame, which runs a frame: its
+// steps, then its painting when one is wanted. The desktop's loop (window/desktop, over GLFW), the
+// browser's (over a canvas) and Android's share them, so an application advances the same way
+// everywhere.
 package window
 
 import (
