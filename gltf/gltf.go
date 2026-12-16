@@ -117,8 +117,8 @@ type gltfFile struct {
 
 // gltfContent is what a glTF file holds, read but not yet built into anything: its document, its
 // binary buffers, the files and data URIs they name, and the accessors, buffer views and images
-// read out of them, within what reading the file may allocate. The scene and the immediate model
-// are both built from it.
+// read out of them, within what reading the file may allocate. gltfFile builds the scene and the
+// immediate model from it, with the textures they share.
 type gltfContent struct {
 	directory string // folder of the file, for external buffers and pictures; "" when it has none (ReadScene)
 	document  gltfDocument
