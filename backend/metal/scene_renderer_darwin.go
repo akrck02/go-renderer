@@ -689,7 +689,6 @@ func (batches metalBatches) FillBatch(handle any, mesh *scene.Mesh, packed []flo
 	return batch
 }
 
-// RewriteInstances replaces some instances of a batch in place.
 // ForgetBatch lets go of the buffer of a batch the planner will not draw again. The frame that
 // drew it last is finished: Draw waits for it before planning.
 func (metalBatches) ForgetBatch(handle any) {
@@ -698,6 +697,7 @@ func (metalBatches) ForgetBatch(handle any) {
 	}
 }
 
+// RewriteInstances replaces some instances of a batch in place.
 func (batches metalBatches) RewriteInstances(handle any, position int, packed []float32) {
 	batch := handle.(*metalBatch)
 	offset := position * sceneplan.FloatsPerInstance * 4
