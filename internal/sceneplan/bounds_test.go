@@ -122,7 +122,7 @@ func TestAMeshDrawnEveryOtherFrameKeepsItsBox(test *testing.T) {
 }
 
 // A mesh changed and marked Dirty is measured again by both renderers' planners: the first
-// renderer uploads it and clears the mark before the second plans, which must not cull it with the
+// renderer plans and uploads it, taking the mark, before the second plans, which must not cull it with the
 // box it had.
 func TestAMeshMarkedDirtyIsMeasuredAgainByBothRenderersPlans(test *testing.T) {
 	mesh := &scene.Mesh{Positions: []float32{0, 0, 0, 1, 0, 0, 0, 1, 0}, Indices: []uint32{0, 1, 2}}
@@ -131,7 +131,7 @@ func TestAMeshMarkedDirtyIsMeasuredAgainByBothRenderersPlans(test *testing.T) {
 	second.meshBoxes.of(mesh)
 	mesh.Positions[3], mesh.Dirty = 300, true // the program stretches the mesh
 	first.meshBoxes.of(mesh)                  // the first renderer plans
-	mesh.ClearDirty()                         // and uploads it, as gles, opengl and the 3DS do
+	mesh.TakeChanges()                        // and uploads it, as gles, opengl and the 3DS do
 	if grown := second.meshBoxes.of(mesh); grown.maximum[0] != 300 {
 		test.Errorf("the second planner's box reaches x = %v, want 300", grown.maximum[0])
 	}

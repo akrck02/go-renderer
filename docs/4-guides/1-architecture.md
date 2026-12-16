@@ -47,7 +47,7 @@ scene, and it shows the result.
 | `platform/android/callmain` | Starts a program's `main` inside the shared library Android loads, which Go does not do there by itself; a package of its own because it holds Go assembly, which a package using cgo cannot |
 | `platform/android/java` | The little Java an Android program carries, as source for the tool that packages it: what Android only offers to Java (a screen reader's view of the window, the view the on-screen keyboard types in, the phone's own emoji) |
 | `window/desktop` | The desktop's window, through GLFW, and its loop, which both OpenGL and Metal use: GLFW events and input, drawing on demand, the fixed-step clock, redrawing while resizing, the pointer's shape and lock |
-| `scene` | The retained, backend-independent scene, with its overlay (labels, header, notices). A program tells the renderers what it changed through change marks (`Mesh.Version`, `Instances.Dirty` and `Changed`, taken with `TakeChanges`), which every renderer reads (`scene/changes.go` says who sets and who takes each) |
+| `scene` | The retained, backend-independent scene, with its overlay (labels, header, notices). A program tells the renderers what it changed through change marks (`Dirty`, `Instances.MarkChanged`), which every renderer reads with `TakeChanges` (`scene/changes.go` says who sets and who takes each) |
 | `gltf` | glTF 2.0 loading, including the renderer's extras |
 | `overlay` | Lays out the overlay as rectangles of one atlas of glyphs, icons and rounded corners (no graphics context needed) |
 | `overlay/lucide` | The Lucide icon font and its table from icon names ("anchor", "clock"…) to characters, embedded so the overlay draws icons by name |
@@ -205,14 +205,13 @@ nothing. A program that sets one of those callbacks itself should call the one i
 Meshes and instances can be marked `Dirty` so a simulation changes them and the backend uploads
 them again; `Instances.MarkChanged(indices...)` uploads only the instances that changed.
 One scene may be drawn by several renderers (two windows, a view and a small map), so the marks
-are counted rather than cleared away: a backend clears a mesh's mark with `ClearDirty`, which
-counts it in `Mesh.Version`, and `Instances.TakeChanges` moves the instances' marks into a record
-each planner reads from the version it last applied (`ChangedSince`). A water level variation
-counts its mark the same way (`LevelVariation.ClearDirty`). Each renderer's GPU handles keep the
-version they were filled at, so the second window uploads again what the first cleared the mark
-of. gles and opengl keep it through `internal/handles`, the 3DS in its own records; Metal still
-sets `Dirty` to false by hand, which is right for one renderer but would hide a change from a
-second. A thing copied by value (`variant := *mesh`, `night := *day`, given a shape or a picture
+are counted rather than cleared away. Every reader of a mark, a backend or a planner, calls
+`TakeChanges` on the mesh, instances or water level variation: it counts any pending mark into a
+version and returns it, and a version other than the one the reader kept is a change. Instances
+also keep the indices marked, which each planner reads from the version it last applied
+(`ChangedSince`). Each renderer's GPU handles keep the version they were filled at, so the second
+window uploads again what the first took the mark of. gles and opengl keep it through
+`internal/handles`, the 3DS and Metal in their own records. A thing copied by value (`variant := *mesh`, `night := *day`, given a shape or a picture
 of its own) carries the original's handles in its `GPU` field. `internal/handles` keeps each list
 with the field it was made in, so a copy's field, at another address, is given a list of its own
 and the copy is uploaded as new, for meshes, instances, water variations and sky images alike.

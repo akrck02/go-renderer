@@ -209,16 +209,12 @@ func sameLevels(kept []levelEdit, mesh *scene.Mesh) bool {
 	return true
 }
 
-// editOf is which edit of a mesh it is: its version, counting a Dirty mark not yet cleared as the
-// version clearing it gives, as the seabed counts it (fittedFor).
+// editOf is which edit of a mesh it is: its version (TakeChanges).
 func editOf(mesh *scene.Mesh) uint64 {
 	if mesh == nil {
 		return 0 // a simpler version left empty, drawn as nothing
 	}
-	if mesh.Dirty {
-		return mesh.Version() + 1
-	}
-	return mesh.Version()
+	return mesh.TakeChanges()
 }
 
 // applyChanges updates the instances a simulation marked as changed, in the grid and in the

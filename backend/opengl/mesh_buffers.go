@@ -50,16 +50,15 @@ func drawInstanced(program *shaderProgram, batch *instanceBatch, count int) {
 }
 
 // uploadMesh returns a mesh's GPU buffers in the owner's context, creating them the first time and
-// filling them again when the mesh changed: Dirty, or a version other than the one they hold
-// (another window's renderer cleared the mark).
+// filling them again when the mesh changed: a version other than the one they hold.
 func uploadMesh(owner contextOwner, mesh *scene.Mesh) *meshBuffers {
-	mesh.ClearDirty() // counted in its version, which each context's buffers are compared with
+	current := mesh.TakeChanges()
 	contexts := handles.In[SceneRenderer, *meshBuffers](&mesh.GPU)
 	if len(*contexts) > 1 {
 		contexts.DropGone() // a renderer replaced before a collection leaves its buffers here
 	}
 	buffers, version, found := contexts.Of(owner)
-	if found && version == mesh.Version() {
+	if found && version == current {
 		return buffers
 	}
 	if !found {
@@ -69,7 +68,7 @@ func uploadMesh(owner contextOwner, mesh *scene.Mesh) *meshBuffers {
 			renderer.made.meshes[buffers] = struct{}{}
 		}
 	}
-	contexts.Set(owner, buffers, mesh.Version())
+	contexts.Set(owner, buffers, current)
 	gl.BindVertexArray(buffers.vertexArray)
 	fillVertexBuffer(buffers.vertexBuffer, interleavedVertices(owner, mesh))
 	describeVertexLayout()

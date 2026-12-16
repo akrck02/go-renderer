@@ -116,7 +116,7 @@ type bakedMesh struct {
 func (meshes *meshesOnGPU) bakedFor(mesh *scene.Mesh, key bakeKey, material *scene.Material) *meshOnGPU {
 	baked := meshes.baked[mesh]
 	if baked == nil {
-		baked = &bakedMesh{version: mesh.Version()}
+		baked = &bakedMesh{version: mesh.TakeChanges()}
 		meshes.baked[mesh] = baked
 	}
 	baked.lastDrawn = meshes.frames
@@ -169,7 +169,7 @@ type shadedMesh struct {
 }
 
 // uploadShaded copies a mesh, with its normals, to linear memory for the full shader the first
-// time it is drawn, and again when it is Dirty.
+// time it is drawn, and again when it changed.
 func (meshes *meshesOnGPU) uploadShaded(mesh *scene.Mesh) *meshOnGPU {
 	meshes.forgetChanged(mesh)
 	shaded := meshes.shaded[mesh]
@@ -177,17 +177,16 @@ func (meshes *meshesOnGPU) uploadShaded(mesh *scene.Mesh) *meshOnGPU {
 		shaded.lastDrawn = meshes.frames
 		return shaded.onGPU
 	}
-	shaded = &shadedMesh{onGPU: uploadPieces(sceneplan.InterleaveVertices(mesh), mesh.Indices, sceneplan.FloatsPerVertex, &meshes.indexScratch), lastDrawn: meshes.frames, version: mesh.Version()}
+	shaded = &shadedMesh{onGPU: uploadPieces(sceneplan.InterleaveVertices(mesh), mesh.Indices, sceneplan.FloatsPerVertex, &meshes.indexScratch), lastDrawn: meshes.frames, version: mesh.TakeChanges()}
 	meshes.shaded[mesh] = shaded
 	return shaded.onGPU
 }
 
-// forgetChanged lets go of every copy of a mesh that changed, baked and shaded: marked Dirty, or
-// at another version, when another renderer took the mark first. Forgetting one copy alone left
+// forgetChanged lets go of every copy of a mesh that changed, baked and shaded: made at another
+// version than the one it is at. Forgetting one copy alone left
 // the other drawn as it was: a mesh shared by a still node (baked) and a moving one or water (shaded).
 func (meshes *meshesOnGPU) forgetChanged(mesh *scene.Mesh) {
-	mesh.ClearDirty()
-	version := mesh.Version()
+	version := mesh.TakeChanges()
 	if baked := meshes.baked[mesh]; baked != nil && baked.version != version {
 		for _, variant := range baked.variants {
 			released.retire(variant.onGPU)

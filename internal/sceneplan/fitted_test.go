@@ -66,7 +66,7 @@ func TestTheSeabedKeptThroughManyFramesOfChurnIsFittedAsAFreshOne(test *testing.
 		}
 		previous = want.Region
 		for _, node := range world.Nodes {
-			node.Mesh.ClearDirty() // the backend uploads what changed
+			node.Mesh.TakeChanges() // the backend uploads what changed
 			if node.Instances != nil {
 				node.Instances.TakeChanges()
 			}
@@ -156,7 +156,7 @@ func randomPlace(random *rand.Rand) graphics.Matrix {
 	return matrix
 }
 
-// A mesh changed and already uploaded by another renderer (which cleared its Dirty mark) is told
+// A mesh changed and already uploaded by another renderer (which took its Dirty mark) is told
 // by its version: the caster fitted for the old version no longer holds, and the seabed map is
 // fitted again around the new one.
 func TestACasterFittedBeforeItsMeshChangedNoLongerHolds(test *testing.T) {
@@ -167,7 +167,7 @@ func TestACasterFittedBeforeItsMeshChangedNoLongerHolds(test *testing.T) {
 		test.Fatal("a caster just fitted does not hold for its command")
 	}
 	command.Node.Mesh.Dirty = true
-	command.Node.Mesh.ClearDirty() // another renderer uploaded the change
+	command.Node.Mesh.TakeChanges() // another renderer uploaded the change
 	if caster.holds(command) {
 		test.Error("a caster fitted for its mesh's earlier version still holds")
 	}

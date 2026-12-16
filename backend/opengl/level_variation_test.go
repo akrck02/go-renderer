@@ -40,7 +40,7 @@ func firstTexel(texture uint32) float32 {
 }
 
 // A water level variation changed while two windows draw it is uploaded again in both: the first
-// renderer takes Dirty with ClearDirty, and the second tells the change by its texture's version.
+// renderer takes Dirty with TakeChanges, and the second tells the change by its texture's version.
 // Each window must hold the new grid, not only the same as the other: a renderer that set Dirty
 // to false without counting it (scene's change-mark contract) would leave the second window with
 // the old one.

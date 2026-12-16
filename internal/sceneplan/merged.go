@@ -39,9 +39,7 @@ func (batch *MergedBatch) MergedFor(mesh *scene.Mesh, count int) []*scene.Mesh {
 		MergeInstances(merged, mesh, batch.packed[first*FloatsPerInstance:], min(copiesPerMesh, count-first))
 		merged.Dirty = true // upload it again, into the same buffers
 	}
-	// the copies took the mesh's edit, as uploading it would: counted in its version, so the next
-	// Dirty mark is a new edit (editOf), though no backend uploads the mesh itself
-	mesh.ClearDirty()
+	mesh.TakeChanges() // the copies took the mesh's edit, though no backend uploads the mesh itself
 	batch.stale, batch.mesh, batch.count = false, mesh, count
 	return batch.merged
 }

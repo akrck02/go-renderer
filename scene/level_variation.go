@@ -14,9 +14,9 @@ type LevelVariation struct {
 	InPhase            []float32 // Rows×Columns, row by row from MinimumZ; heights in world units
 	InQuadrature       []float32
 	Angle              float32 // radians
-	Dirty              bool    // the grids changed: backends upload them again (ClearDirty)
+	Dirty              bool    // the grids changed: backends upload them again (TakeChanges)
 	GPU                any
-	version            uint64 // the Dirty marks cleared so far (Version)
+	version            uint64 // the Dirty marks taken so far (TakeChanges)
 }
 
 // OffsetAt returns the height of the surface above the water level at a point.

@@ -219,16 +219,15 @@ func (store *meshStore) deletePiece(piece meshPiece) {
 }
 
 // upload sends a mesh to the GPU the first time it is drawn in the store's context, and again when
-// it changed (Dirty, or a version other than the one its buffers hold: another context's store
-// cleared the mark); its UVs go too when it has them or is drawn with a texture.
+// it changed (a version other than the one its buffers hold); its UVs go too when it has them or is drawn with a texture.
 func (store *meshStore) upload(mesh *scene.Mesh, material *scene.Material) *meshBuffers {
-	mesh.ClearDirty() // counted in its version, which each context's buffers are compared with
+	current := mesh.TakeChanges()
 	contexts := handles.In[meshStore, *meshBuffers](&mesh.GPU)
 	if len(*contexts) > 1 {
 		contexts.DropGone() // a renderer replaced before a collection leaves its buffers here
 	}
 	buffers, version, found := contexts.Of(store.self)
-	if found && version == mesh.Version() {
+	if found && version == current {
 		if !buffers.hasUVs && sceneplan.IsTextured(material) {
 			store.unbindArray()
 			store.uploadUVs(buffers, sceneplan.UVsToDraw(mesh, material))
@@ -241,7 +240,7 @@ func (store *meshStore) upload(mesh *scene.Mesh, material *scene.Material) *mesh
 		handles.ReleaseWhenCollected(mesh, weak.Make(store.released), buffers)
 	}
 	store.unbindArray() // filling binds index buffers, which a bound vertex array object would keep
-	contexts.Set(store.self, buffers, mesh.Version())
+	contexts.Set(store.self, buffers, current)
 	buffers.indexed = len(mesh.Indices) > 0
 	store.uploadPieces(buffers, mesh, store.fitIndices(mesh, material))
 	uvs := sceneplan.UVsToDraw(mesh, material)

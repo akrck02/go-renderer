@@ -72,19 +72,43 @@ func TestTheRecordKeepsNoMoreChangesThanInstances(test *testing.T) {
 	}
 }
 
-// Clearing a mesh's Dirty mark counts it, so a renderer that did not see the mark still finds the
-// mesh changed; a mesh not marked keeps its version.
-func TestClearingAMeshsMarkCountsItsChange(test *testing.T) {
-	mesh := &Mesh{}
-	seen := mesh.Version()
-	mesh.ClearDirty()
-	if mesh.Version() != seen {
-		test.Fatal("clearing a mesh not marked changed its version")
+// markedThing is anything that carries a change mark: a way to mark it, and its TakeChanges.
+type markedThing struct {
+	name string
+	mark func()
+	take func() uint64
+}
+
+// markedThings is one of each kind of mark: a mesh, a level variation, and instances marked
+// Dirty or by MarkChanged.
+func markedThings() []markedThing {
+	mesh, variation, whole, some := &Mesh{}, &LevelVariation{}, tenInstances(), tenInstances()
+	return []markedThing{
+		{"mesh", func() { mesh.Dirty = true }, mesh.TakeChanges},
+		{"level variation", func() { variation.Dirty = true }, variation.TakeChanges},
+		{"instances marked Dirty", func() { whole.Dirty = true }, whole.TakeChanges},
+		{"instances marked changed", func() { some.MarkChanged(4) }, some.TakeChanges},
 	}
-	mesh.Dirty = true
-	mesh.ClearDirty()
-	if mesh.Dirty || mesh.Version() == seen {
-		test.Errorf("after clearing: Dirty %v, version %d, want false and not %d", mesh.Dirty, mesh.Version(), seen)
+}
+
+// Two readers of one thing (two renderers, or a planner and a backend) each see an edit marked
+// twice before either looked, whichever takes the mark first, and see nothing new after it.
+func TestEveryReaderSeesEachEditWhicheverTakesFirst(test *testing.T) {
+	for _, thing := range markedThings() {
+		first, second := thing.take(), thing.take()
+		thing.mark()
+		thing.mark()
+		if taken := thing.take(); taken == first {
+			test.Errorf("%s: the first reader does not see the edit", thing.name)
+		} else {
+			first = taken
+		}
+		if taken := thing.take(); taken == second || taken != first {
+			test.Errorf("%s: the second reader reaches %d, want %d as the first did, not %d", thing.name, taken, first, second)
+		}
+		if again := thing.take(); again != first {
+			test.Errorf("%s: with no new edit, a reader sees version %d move to %d", thing.name, first, again)
+		}
 	}
 }
 
@@ -104,34 +128,12 @@ func TestTakingChangesEveryFrameAllocatesNothing(test *testing.T) {
 	}
 }
 
-// Version tells the version TakeChanges is about to reach, without taking the marks: after some
-// instances changed, and after a Dirty mark.
-func TestVersionForetellsTakeChangesWithoutTakingTheMarks(test *testing.T) {
-	instances := tenInstances()
-	instances.MarkChanged(1, 2)
-	expectForetold(test, instances)
-	instances.Dirty = true
-	instances.MarkChanged(3)
-	expectForetold(test, instances)
-}
-
-// expectForetold checks that Version leaves the marks and tells what TakeChanges then reaches.
-func expectForetold(test *testing.T, instances *Instances) {
-	test.Helper()
-	foretold := instances.Version()
-	if !instances.Dirty && len(instances.Changed) == 0 {
-		test.Fatal("Version took the marks")
-	}
-	if taken := instances.TakeChanges(); taken != foretold {
-		test.Errorf("Version foretold %d, TakeChanges reached %d", foretold, taken)
-	}
-}
-
 // UntakenMarks is how a renderer's tests learn that it forgot a mark: it names each one left, and
-// none once each was taken as the contract says (ClearDirty, TakeChanges).
+// none once each was taken with TakeChanges.
 func TestUntakenMarksNamesEachMarkUntilARendererTakesIt(test *testing.T) {
 	mesh := &Mesh{Positions: []float32{0, 0, 0, 1, 0, 0, 0, 1, 0}, Dirty: true}
-	instances := &Instances{Transforms: []graphics.Matrix{graphics.Identity()}, Changed: []int{0}}
+	instances := &Instances{Transforms: []graphics.Matrix{graphics.Identity()}}
+	instances.MarkChanged(0)
 	variation := &LevelVariation{Dirty: true}
 	world := New()
 	world.Nodes = []*Node{{Name: "rock", Mesh: mesh}, {Name: "trees", Mesh: mesh, Instances: instances},
@@ -140,9 +142,9 @@ func TestUntakenMarksNamesEachMarkUntilARendererTakesIt(test *testing.T) {
 	if untaken := world.UntakenMarks(); len(untaken) != 4 {
 		test.Fatalf("untaken marks %q, want the rock's and the trees' mesh, the trees' instances and the water's", untaken)
 	}
-	mesh.ClearDirty()
+	mesh.TakeChanges()
 	instances.TakeChanges()
-	variation.ClearDirty()
+	variation.TakeChanges()
 	if untaken := world.UntakenMarks(); len(untaken) != 0 {
 		test.Errorf("marks taken as the contract says are still listed: %q", untaken)
 	}

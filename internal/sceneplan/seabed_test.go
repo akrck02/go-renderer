@@ -141,23 +141,21 @@ func TestMovedInstancesRedrawTheSeabedOnceAroundTheirNewPlace(test *testing.T) {
 	}
 }
 
-// Instances marked Dirty that no pass takes yet (planned frames with no main pass drawn) redraw
-// the seabed in every frame until a pass takes the mark: their version does not move with a second edit, so
-// only the pending mark tells the map they may have changed again. A backend may then refill its
-// copy of them whenever the mark is pending: it does so only in frames that redraw the map anyway.
-func TestInstancesLeftDirtyRedrawTheSeabedEveryFrameUntilAPassTakesThem(test *testing.T) {
+// Instances marked Dirty in frames with no main pass drawn (planned only) redraw the seabed once
+// for each edit: the plan takes the mark, so a second edit moves the version again, and a frame
+// with no edit leaves the map as it is.
+func TestInstancesMarkedDirtyRedrawTheSeabedOnceForEachEditWithNoMainPass(test *testing.T) {
 	world, node := instancedGroundOverWater()
 	planner := NewPlanner(MergingStore{})
 	planAndDrawMainPass(planner, world, node)
-	node.Instances.Dirty = true
-	for frame := range 2 {
+	for edit := range 2 {
+		node.Instances.Dirty = true
 		if plan := planner.Plan(world, lookingDownMinusZ, 800, 600, ShadowSettings{}).Seabed; !plan.Redraw {
-			test.Fatalf("frame %d with the mark pending: the seabed was not drawn again", frame)
+			test.Fatalf("edit %d: the seabed was not drawn again", edit)
 		}
-	}
-	planAndDrawMainPass(planner, world, node)
-	if plan := planAndDrawMainPass(planner, world, node); plan.Redraw {
-		test.Error("the seabed was drawn again after the main pass took the mark")
+		if plan := planner.Plan(world, lookingDownMinusZ, 800, 600, ShadowSettings{}).Seabed; plan.Redraw {
+			test.Errorf("edit %d: the frame after it, with no new edit, drew the seabed again", edit)
+		}
 	}
 }
 
@@ -211,8 +209,7 @@ func seabedWorld() (*scene.Scene, viewpoint.Lens) {
 }
 
 // A mesh changed once redraws the seabed map once: the frame that sees it Dirty fits the map,
-// and the backend's ClearDirty, which counts the mark in the mesh's version after the plan, must
-// not make the next frame fit it again.
+// and the backend's TakeChanges after the plan must not make the next frame fit it again.
 func TestAMeshChangedOnceRedrawsTheSeabedOnce(test *testing.T) {
 	world, lens := seabedWorld()
 	planner := NewPlanner(MergingStore{})
@@ -222,7 +219,7 @@ func TestAMeshChangedOnceRedrawsTheSeabedOnce(test *testing.T) {
 	if plan := planner.Plan(world, lens, 400, 240, ShadowSettings{}).Seabed; !plan.Redraw {
 		test.Fatal("the frame that saw the change did not redraw the seabed map")
 	}
-	mesh.ClearDirty() // the backend uploads the mesh again
+	mesh.TakeChanges() // the backend uploads the mesh again
 	if plan := planner.Plan(world, lens, 400, 240, ShadowSettings{}).Seabed; plan.Redraw {
 		test.Error("the frame after the change redraws the seabed map again")
 	}

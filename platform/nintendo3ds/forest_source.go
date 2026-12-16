@@ -10,12 +10,10 @@ type forestSource struct {
 	meshVersion, instancesVersion uint64
 }
 
-// forestSourceOf is what a node's merged instances are made from now. It takes the mesh's Dirty
-// mark into its version, as a backend does once it has the mesh's new shape: the forest is the
-// only copy of the mesh this renderer draws, and other renderers still see the version change.
+// forestSourceOf is what a node's merged instances are made from now, at the versions
+// TakeChanges gives.
 func forestSourceOf(node *scene.Node) forestSource {
-	node.Mesh.ClearDirty()
-	return forestSource{mesh: node.Mesh, meshVersion: node.Mesh.Version(), instancesVersion: node.Instances.TakeChanges()}
+	return forestSource{mesh: node.Mesh, meshVersion: node.Mesh.TakeChanges(), instancesVersion: node.Instances.TakeChanges()}
 }
 
 // forestKey names a merged forest by its instances and its mesh: a glTF mesh of several

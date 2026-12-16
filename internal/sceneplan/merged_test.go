@@ -271,13 +271,13 @@ func paintMesh(mesh *scene.Mesh, red, green, blue float32) {
 type mergedCopyEdit func(node *scene.Node)
 
 // grow moves every vertex of the node's mesh twice as far out and marks it Dirty, and another
-// renderer takes the mark (ClearDirty) before this planner sees it: only the version tells.
+// renderer takes the mark (TakeChanges) before this planner sees it: only the version tells.
 func grow(node *scene.Node) {
 	for index := range node.Mesh.Positions {
 		node.Mesh.Positions[index] *= 2
 	}
 	node.Mesh.Dirty = true
-	node.Mesh.ClearDirty()
+	node.Mesh.TakeChanges()
 }
 
 // repaint recolours the mesh drawn (the simpler version, when there is one) and marks it Dirty.

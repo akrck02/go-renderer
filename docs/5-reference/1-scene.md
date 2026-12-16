@@ -167,8 +167,8 @@ type Instances struct {
 	Transforms []graphics.Matrix
 	Colors     []graphics.Vector
 	Dirty      bool
-	Changed    []int // indices changed since the last draw
 	GPU        any
+
 	// Has unexported fields.
 }
 ```
@@ -177,8 +177,7 @@ type Instances struct {
 |---|---|
 | `func (instances *Instances) ChangedSince(version uint64) (indices []int, whole bool)` | ChangedSince returns the instances changed after a version that TakeChanges returned, or whole true when every instance must be prepared again. |
 | `func (instances *Instances) MarkChanged(indices ...int)` | MarkChanged records that these instances changed their transform or color. |
-| `func (instances *Instances) TakeChanges() uint64` | TakeChanges moves the Dirty mark and the Changed list into the instances' record, which every renderer reads (ChangedSince), and returns the version they reach. |
-| `func (instances *Instances) Version() uint64` | Version is the version TakeChanges would return now, without taking the marks: a reader that only needs to know whether the instances changed leaves them for the backends that read them. |
+| `func (instances *Instances) TakeChanges() uint64` | TakeChanges moves the Dirty mark and the instances marked changed into the instances' record, which every renderer reads (ChangedSince), and returns the version they reach. |
 
 ### Label
 
@@ -221,7 +220,7 @@ type LevelVariation struct {
 	InPhase            []float32 // Rows×Columns, row by row from MinimumZ; heights in world units
 	InQuadrature       []float32
 	Angle              float32 // radians
-	Dirty              bool    // the grids changed: backends upload them again (ClearDirty)
+	Dirty              bool    // the grids changed: backends upload them again (TakeChanges)
 	GPU                any
 	// Has unexported fields.
 }
@@ -230,9 +229,8 @@ type LevelVariation struct {
 | Function or method | |
 |---|---|
 | `func (variation *LevelVariation) Cells() (int, bool)` | Cells is how many cells the grids have, Columns × Rows, and whether they can be read: false when a side is not positive, or either grid holds fewer heights than that. |
-| `func (variation *LevelVariation) ClearDirty()` | ClearDirty takes the variation's Dirty mark and counts it in Version, as Mesh.ClearDirty does: a backend that draws in several windows uploads the grids again in each, by the version. |
 | `func (variation *LevelVariation) OffsetAt(x, z float32) float32` | OffsetAt returns the height of the surface above the water level at a point. |
-| `func (variation *LevelVariation) Version() uint64` | Version counts the Dirty marks cleared with ClearDirty. |
+| `func (variation *LevelVariation) TakeChanges() uint64` | TakeChanges counts the variation's Dirty mark into its version and returns the version, as Mesh.TakeChanges does. |
 
 ### Material
 
@@ -302,7 +300,7 @@ type Mesh struct {
 	Material  *Material
 	Details   []DetailLevel // simpler versions for when the mesh looks small, from finer to coarser
 	Ground    bool          // walkable wherever it is shown (GroundHeight); a node alone can be too (Node.Ground)
-	Dirty     bool          // geometry changed: backends upload it again (ClearDirty)
+	Dirty     bool          // geometry changed: backends upload it again (TakeChanges)
 	GPU       any           // backend handles; a copy made by value is given its own
 	// Has unexported fields.
 }
@@ -311,7 +309,6 @@ type Mesh struct {
 | Function or method | |
 |---|---|
 | `func (mesh *Mesh) Bounds() (minimum, maximum graphics.Vector)` | Bounds returns the box around the mesh positions in its own coordinates. |
-| `func (mesh *Mesh) ClearDirty()` | ClearDirty takes the mesh's Dirty mark and counts it in Version. |
 | `func (mesh *Mesh) ComputeNormals()` | ComputeNormals fills smooth vertex normals from the triangles (weighted by triangle area). |
 | `func (mesh *Mesh) ForEachTriangle(visit func(first, second, third uint32))` | ForEachTriangle calls visit with the vertex indices of every triangle. |
 | `func (mesh *Mesh) HasUVs() bool` | HasUVs tells whether the mesh carries its own UVs, two for each vertex. |
@@ -319,8 +316,8 @@ type Mesh struct {
 | `func (mesh *Mesh) LevelCount() int` | LevelCount returns how many versions the mesh has, itself included. |
 | `func (mesh *Mesh) LevelForScreenSize(screenSize float32) int` | LevelForScreenSize returns the index of the version to draw for a model of this apparent size: the coarsest level whose ScreenSize is still larger than it. |
 | `func (mesh *Mesh) SurfaceUVs() []float32` | SurfaceUVs returns the mesh's UVs, or, when it has none, UVs projected from where its vertices are, one unit of the model a repeat: x and z on what faces up or down, along the wall and up on what faces sideways (its facing taken from its normals; up when it has none). |
+| `func (mesh *Mesh) TakeChanges() uint64` | TakeChanges counts the mesh's Dirty mark into its version and returns the version: the mesh changed since a reader last looked when it is not the version that reader kept. |
 | `func (mesh *Mesh) Top() float32` | Top returns the highest y of the mesh's vertices (0 for an empty mesh), to lift a label above it. |
-| `func (mesh *Mesh) Version() uint64` | Version counts the Dirty marks cleared with ClearDirty. |
 | `func (mesh *Mesh) Vertex(index uint32) graphics.Vector` | Vertex returns the position of a vertex. |
 | `func (mesh *Mesh) VertexCount() int` | VertexCount returns the number of vertices. |
 
@@ -448,7 +445,7 @@ type Scene struct {
 | `func (scene *Scene) GroundHeight(x, z float32) (float32, bool)` | GroundHeight returns the highest walkable surface at (x, z), before vertical scaling. |
 | `func (scene *Scene) GroundHeights() (lowest, highest float32, found bool)` | GroundHeights returns the lowest and highest walkable surface anywhere, before vertical scaling, as the ground is now: a search along a ray for the ground (viewpoint.Ray.PointOnGround) covers only those heights, and a program that edits its ground moves them. |
 | `func (scene *Scene) InvalidateGround()` | InvalidateGround drops the ground index; call it after changing walkable meshes' vertices. |
-| `func (scene *Scene) UntakenMarks() []string` | UntakenMarks lists the change marks a renderer has left on the scene's visible nodes and its water: a mesh still Dirty, instances still Dirty or with Changed, a level variation still Dirty. |
+| `func (scene *Scene) UntakenMarks() []string` | UntakenMarks lists the change marks a renderer has left on the scene's visible nodes and its water: a mesh still Dirty, instances still Dirty or marked changed, a level variation still Dirty. |
 | `func (scene *Scene) Walk(visit func(node *Node, world graphics.Matrix))` | Walk visits every visible node with its world transform, each before its children. |
 | `func (scene *Scene) WorldTransforms(wanted map[*Node]bool) map[*Node]graphics.Matrix` | WorldTransforms returns the world transform of every visible node, for anchoring labels. |
 

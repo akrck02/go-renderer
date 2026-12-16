@@ -497,9 +497,9 @@ func (renderer *SceneRenderer) levelVariationTexture(water *scene.Water) (unsafe
 	if variation == nil {
 		return renderer.placeholders.levelVariation, false
 	}
-	variation.ClearDirty() // counted in its version, which the texture is compared with
+	current := variation.TakeChanges()
 	texture := copyIn[*metalVariation](renderer.collected, &variation.GPU)
-	if !texture.outdated(variation) {
+	if !texture.outdated(current) {
 		return texture.handle, true
 	}
 	if texture == nil {
@@ -508,7 +508,7 @@ func (renderer *SceneRenderer) levelVariationTexture(water *scene.Water) (unsafe
 	}
 	C.sceneRelease(texture.handle)
 	data := sceneplan.InterleaveHarmonics(variation)
-	*texture = metalVariation{handle: renderer.newTexture(C.sceneFormatRG32Float, variation.Columns, variation.Rows, false, false), version: variation.Version()}
+	*texture = metalVariation{handle: renderer.newTexture(C.sceneFormatRG32Float, variation.Columns, variation.Rows, false, false), version: current}
 	if len(data) > 0 {
 		C.sceneTextureWrite(texture.handle, 0, C.int(variation.Columns), C.int(variation.Rows), unsafe.Pointer(&data[0]), C.long(variation.Columns*8))
 	}
@@ -627,9 +627,9 @@ func (renderer *SceneRenderer) constellationBufferFor(sky *scene.Sky) *constella
 // waits for the previous one to finish, so replacing buffers here never pulls them from under it.
 // They are refilled in place: the copy handed to keepCopy stays the mesh's.
 func (renderer *SceneRenderer) uploadMesh(mesh *scene.Mesh) *metalMesh {
-	mesh.ClearDirty() // counted in its version, which the buffers are compared with
+	current := mesh.TakeChanges()
 	buffers := copyIn[*metalMesh](renderer.collected, &mesh.GPU)
-	if !buffers.outdated(mesh) {
+	if !buffers.outdated(current) {
 		return buffers
 	}
 	if buffers == nil {
@@ -639,7 +639,7 @@ func (renderer *SceneRenderer) uploadMesh(mesh *scene.Mesh) *metalMesh {
 	C.sceneRelease(buffers.vertices)
 	C.sceneRelease(buffers.indices)
 	C.sceneRelease(buffers.uvs)
-	*buffers = metalMesh{vertices: renderer.newBuffer(sceneplan.InterleaveVertices(mesh)), count: sceneplan.ElementCount(mesh), version: mesh.Version()}
+	*buffers = metalMesh{vertices: renderer.newBuffer(sceneplan.InterleaveVertices(mesh)), count: sceneplan.ElementCount(mesh), version: current}
 	if len(mesh.Indices) > 0 {
 		buffers.indices = C.sceneBufferCreate(renderer.device, unsafe.Pointer(&mesh.Indices[0]), C.long(len(mesh.Indices)*4))
 	}
@@ -649,8 +649,9 @@ func (renderer *SceneRenderer) uploadMesh(mesh *scene.Mesh) *metalMesh {
 // uploadInstances returns the GPU buffer of every instance of a node, filling it again when the
 // instances changed.
 func (renderer *SceneRenderer) uploadInstances(instances *scene.Instances) unsafe.Pointer {
+	current := instances.TakeChanges()
 	buffers := copyIn[*metalInstances](renderer.collected, &instances.GPU)
-	if !buffers.outdated(instances) {
+	if !buffers.outdated(current) {
 		return buffers.buffer
 	}
 	if buffers == nil {
@@ -658,7 +659,7 @@ func (renderer *SceneRenderer) uploadInstances(instances *scene.Instances) unsaf
 		keepCopy(renderer.collected, instances, &instances.GPU, buffers)
 	}
 	C.sceneRelease(buffers.buffer)
-	*buffers = metalInstances{buffer: renderer.newBuffer(sceneplan.PackInstances(instances)), version: instances.Version()}
+	*buffers = metalInstances{buffer: renderer.newBuffer(sceneplan.PackInstances(instances)), version: current}
 	return buffers.buffer
 }
 

@@ -302,7 +302,7 @@ func TestAFrameTakesEveryMarkOfWhatItDraws(test *testing.T) {
 	world.Nodes = append(world.Nodes, &scene.Node{Name: "posts", Mesh: post, Instances: posts})
 	renderer.Draw(world, lens, lightTestSide, lightTestSide, 0)
 	world.Nodes[0].Mesh.Dirty = true
-	posts.Changed = append(posts.Changed, 1)
+	posts.MarkChanged(1)
 	renderer.Draw(world, lens, lightTestSide, lightTestSide, 0)
 	if untaken := world.UntakenMarks(); len(untaken) != 0 {
 		test.Errorf("after a frame that drew them: %q", untaken)

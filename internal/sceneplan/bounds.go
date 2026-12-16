@@ -191,17 +191,18 @@ type seenBox struct {
 	seen    uint32
 }
 
-// of returns a mesh's box, measured the first time and again whenever the mesh changed: Dirty, or
-// at another version, when another renderer's backend took the mark first.
+// of returns a mesh's box, measured the first time and again whenever the mesh is at another
+// version.
 func (boxes *meshBoxes) of(mesh *scene.Mesh) box {
 	entry, found := boxes.boxes[mesh]
-	changed := !found || mesh.Dirty || entry.version != mesh.Version()
+	version := mesh.TakeChanges()
+	changed := !found || entry.version != version
 	if !changed && entry.seen == boxes.generation {
 		return entry.bounds
 	}
 	if changed {
 		minimum, maximum := mesh.Bounds()
-		entry.bounds, entry.version = box{minimum, maximum}, mesh.Version()
+		entry.bounds, entry.version = box{minimum, maximum}, version
 	}
 	entry.seen = boxes.generation
 	boxes.boxes[mesh] = entry

@@ -37,14 +37,14 @@ type Instances struct {
 	Transforms []graphics.Matrix
 	Colors     []graphics.Vector
 	Dirty      bool
-	Changed    []int // indices changed since the last draw
 	GPU        any
+	changed    []int        // the indices marked changed and not taken yet (MarkChanged)
 	changes    changeRecord // the marks taken so far (TakeChanges)
 }
 
 // MarkChanged records that these instances changed their transform or color.
 func (instances *Instances) MarkChanged(indices ...int) {
-	instances.Changed = append(instances.Changed, indices...)
+	instances.changed = append(instances.changed, indices...)
 }
 
 // Node places a mesh (optionally instanced) in the world; children inherit the transform.

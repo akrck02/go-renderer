@@ -8,9 +8,8 @@ import (
 )
 
 // fittedCaster is a caster the seabed map was fitted to: its mesh and instances, at the versions
-// they have once their marks are taken, where its node put it, and its world box then. A mesh
-// still Dirty counts as the version its ClearDirty, after the plan, gives it: that frame's map
-// already holds the change. A node's transform carries no mark, so the world matrix itself is kept.
+// they were at (TakeChanges), where its node put it, and its world box then. A node's transform
+// carries no mark, so the world matrix itself is kept.
 type fittedCaster struct {
 	node                          *scene.Node // which caster it is, wherever it is in the list
 	mesh                          *scene.Mesh
@@ -23,33 +22,20 @@ type fittedCaster struct {
 // fittedFor is a command as the seabed map compares it, its box not measured yet.
 func fittedFor(command Command) fittedCaster {
 	mesh, instances := command.Node.Mesh, command.Node.Instances
-	caster := fittedCaster{node: command.Node, mesh: mesh, instances: instances, meshVersion: mesh.Version(), world: command.World}
-	if mesh.Dirty {
-		caster.meshVersion++
-	}
+	caster := fittedCaster{node: command.Node, mesh: mesh, instances: instances, meshVersion: mesh.TakeChanges(), world: command.World}
 	if instances != nil {
-		caster.instancesVersion = instances.Version()
+		caster.instancesVersion = instances.TakeChanges()
 	}
 	return caster
 }
 
 // holds tells whether a fitted caster is still the command's: the same mesh and instances at the
-// same versions, with no mark pending, and in the same place. The world matrices are compared bit
+// same versions, and in the same place. The world matrices are compared bit
 // for bit: a NaN, never equal to itself under ==, is the same NaN it was, and must not fit the
 // map again every frame.
 func (caster *fittedCaster) holds(command Command) bool {
-	mesh, instances := command.Node.Mesh, command.Node.Instances
-	if mesh.Dirty || caster.mesh != mesh || caster.meshVersion != mesh.Version() || caster.instances != instances {
-		return false
-	}
-	instancesVersion := uint64(0) // what fittedFor keeps for a node without instances
-	if instances != nil {
-		if instances.Dirty {
-			return false
-		}
-		instancesVersion = instances.Version()
-	}
-	if caster.instancesVersion != instancesVersion {
+	now := fittedFor(command)
+	if caster.mesh != now.mesh || caster.instances != now.instances || caster.meshVersion != now.meshVersion || caster.instancesVersion != now.instancesVersion {
 		return false
 	}
 	for index := range caster.world {

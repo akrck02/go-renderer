@@ -234,3 +234,14 @@ package's new path:
 | `platform/android` | `YUVPlanes` |
 | `platform/browser` | `Canvas.Attach` |
 | `platform/nintendo3ds` | `EyeCamera`, `Orthographic` |
+
+The change marks of `scene` went from three ways of reading to one. A program that sets `Dirty`
+or calls `MarkChanged` changes nothing; one that reads the marks, as a renderer does, moves so:
+
+| Gone from `scene` | What replaces it |
+|---|---|
+| `Mesh.ClearDirty()` then `Mesh.Version()` | `Mesh.TakeChanges()`, which returns the version |
+| `Mesh.Version()` (with `Dirty` checked beside it) | `Mesh.TakeChanges()` |
+| `LevelVariation.ClearDirty()`, `LevelVariation.Version()` | `LevelVariation.TakeChanges()` |
+| `Instances.Version()` | `Instances.TakeChanges()` |
+| `Instances.Changed` (the field) | `Instances.MarkChanged(indices...)` to write it; readers use `TakeChanges` and `ChangedSince` |

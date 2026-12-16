@@ -99,8 +99,8 @@ func drawWholeMesh(owner contextOwner, program *shaderProgram, command sceneplan
 
 // wholeInstances is every instance of a set in one batch, kept in Instances.GPU for the owner's
 // context and filled again on every call: the map is drawn again only when its ground changed.
-// The batch is deleted once the set is collected, as a mesh's buffers are. It leaves
-// Instances.Dirty to the planner, whose grid of the instances must see the change too.
+// The batch is deleted once the set is collected, as a mesh's buffers are. It reads no mark: the
+// planner takes them, and redraws the map when they change.
 func wholeInstances(owner contextOwner, instances *scene.Instances, mesh *meshBuffers) *instanceBatch {
 	contexts := handles.In[SceneRenderer, *instanceBatch](&instances.GPU)
 	batch, _, _ := contexts.Of(owner)

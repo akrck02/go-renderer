@@ -5,13 +5,11 @@ import (
 	"weak"
 
 	"github.com/akrck02/go-renderer/internal/handles"
-	"github.com/akrck02/go-renderer/scene"
 )
 
 // Each scene object Metal uploads keeps the version it was made from, and is made again when the
-// object's version moves on (scene/changes.go). The uploader takes a mesh's or a variation's Dirty
-// mark with ClearDirty, never by setting it to false, and only reads the instances' marks: their
-// planner, and other renderers drawing the same scene, must still see the change.
+// object's version moves on: the version TakeChanges returns (scene/changes.go), which the
+// planner and other renderers drawing the same scene see move on too.
 
 // metalMesh is a mesh's buffers on the GPU, kept in Mesh.GPU for each renderer (keepCopy).
 type metalMesh struct {
@@ -21,10 +19,10 @@ type metalMesh struct {
 	version           uint64         // the mesh's version they were filled from
 }
 
-// outdated tells whether the buffers, nil when there are none yet, no longer match the mesh: it
-// is marked Dirty, or another renderer took a mark since they were filled.
-func (buffers *metalMesh) outdated(mesh *scene.Mesh) bool {
-	return buffers == nil || mesh.Dirty || buffers.version != mesh.Version()
+// outdated tells whether the buffers, nil when there are none yet, were filled from another
+// version of the mesh than the one it is at.
+func (buffers *metalMesh) outdated(version uint64) bool {
+	return buffers == nil || buffers.version != version
 }
 
 // metalInstances is every instance of a node on the GPU, kept in Instances.GPU: the seabed map
@@ -34,12 +32,10 @@ type metalInstances struct {
 	version uint64 // the instances' version it was filled from
 }
 
-// outdated tells whether the buffer, nil when there is none yet, no longer matches the
-// instances: some were added, removed or moved. It leaves their marks to the planner. While
-// Dirty is pending the version stays where it is through every further edit, so the buffer is
-// outdated then too; the planner redraws the seabed map in those frames anyway.
-func (buffers *metalInstances) outdated(instances *scene.Instances) bool {
-	return buffers == nil || instances.Dirty || buffers.version != instances.Version()
+// outdated tells whether the buffer, nil when there is none yet, was filled from another version
+// of the instances than the one they are at: some were added, removed or moved since.
+func (buffers *metalInstances) outdated(version uint64) bool {
+	return buffers == nil || buffers.version != version
 }
 
 // metalVariation is a level variation's grids in a texture, kept in LevelVariation.GPU.
@@ -48,10 +44,10 @@ type metalVariation struct {
 	version uint64 // the variation's version it was filled from
 }
 
-// outdated tells whether the texture, nil when there is none yet, no longer matches the
-// variation, as metalMesh.outdated does for a mesh.
-func (texture *metalVariation) outdated(variation *scene.LevelVariation) bool {
-	return texture == nil || variation.Dirty || texture.version != variation.Version()
+// outdated tells whether the texture, nil when there is none yet, was filled from another version
+// of the variation than the one it is at.
+func (texture *metalVariation) outdated(version uint64) bool {
+	return texture == nil || texture.version != version
 }
 
 // metalTexture is a sky image's texture, kept in SkyImage.GPU.

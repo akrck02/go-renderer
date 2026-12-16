@@ -8,8 +8,8 @@
 // with its owner, held weakly, so the handles of a renderer that is gone (a phone's context lost
 // in the background) are dropped instead of keeping the renderer alive.
 //
-// Each handle also keeps the version of the thing it holds (a mesh's Version): the first renderer
-// to upload a changed thing clears its Dirty mark, so the others tell the change by the version.
+// Each handle also keeps the version of the thing it holds (what the mesh's TakeChanges returns):
+// a renderer that finds another version uploads the thing again, whichever took its mark first.
 //
 // Textures is the account one renderer keeps of its textures of the scene's pictures, by
 // picture and sampling, which every backend drawing pictures keeps alike.
