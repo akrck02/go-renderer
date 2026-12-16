@@ -27,6 +27,7 @@ type frameUniforms struct {
 	snowColor            graphics.Vector
 	waterShallowColor    graphics.Vector
 	levelVariationArea   graphics.Vector
+	depthBiasAxis        graphics.Vector // sceneplan.DepthBiasAxis: what a depth bias pulls a surface along
 	windDirection        [2]float32
 	fogRange             [2]float32
 	seabedHeightRange    [2]float32
@@ -133,6 +134,7 @@ func frameUniformsFor(environment scene.Environment, frame sceneplan.Frame, came
 		sunDirection: light.LightDirection, sunColor: light.LightColor, skyColor: light.SkyLight,
 		horizonColor: light.Horizon, groundColor: light.GroundLight, fogColor: light.Fog,
 		cameraPosition: camera.Position, foliageTint: environment.FoliageTint,
+		depthBiasAxis: sceneplan.DepthBiasAxis(frame.Matrices.View, frame.Matrices.Projection),
 		fogRange:      [2]float32{environment.FogNear, environment.FogFar},
 		verticalScale: environment.EffectiveVerticalScale(), windStrength: environment.Wind.Strength,
 		ambient: environment.Ambient, brightness: light.Brightness, time: float32(seconds),
@@ -168,6 +170,13 @@ func shadowPassUniforms(environment scene.Environment, region sceneplan.ShadowRe
 		verticalScale: environment.EffectiveVerticalScale(), time: float32(seconds), windStrength: environment.Wind.Strength}
 	uniforms.windDirection[0], uniforms.windDirection[1] = sceneplan.WindDirection(environment.Wind)
 	return uniforms
+}
+
+// shadowCasterUniforms are a shadow caster's: where it is and how it sways, with no depth bias.
+// The bias pulls a surface towards the camera in the main pass; the sun's view has no camera, as
+// OpenGL's passBias says.
+func shadowCasterUniforms(command sceneplan.Command) drawUniforms {
+	return drawUniforms{model: command.World, sway: command.Material.Sway}
 }
 
 // seabedPassUniforms look straight down on the ground, without vertical exaggeration.

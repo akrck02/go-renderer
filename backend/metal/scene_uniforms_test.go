@@ -14,7 +14,7 @@ import (
 // The shader's static_asserts check its side; these check the Go side against the same numbers.
 func TestUniformBlocksHaveTheShadersSizes(test *testing.T) {
 	sizes := map[string][2]uintptr{
-		"FrameUniforms":         {unsafe.Sizeof(frameUniforms{}), 528},
+		"FrameUniforms":         {unsafe.Sizeof(frameUniforms{}), 544},
 		"DrawUniforms":          {unsafe.Sizeof(drawUniforms{}), 272},
 		"SkyUniforms":           {unsafe.Sizeof(skyUniforms{}), 352},
 		"ConstellationUniforms": {unsafe.Sizeof(constellationUniforms{}), 176},
@@ -37,9 +37,9 @@ func TestUniformFieldsSitWhereTheShaderReadsThem(test *testing.T) {
 		"draw.lightPositions":   {unsafe.Offsetof(draw.lightPositions), 128},
 		"draw.lightColors":      {unsafe.Offsetof(draw.lightColors), 128 + 4*16},
 		"draw.texturePlacement": {unsafe.Offsetof(draw.texturePlacement), 128 + 8*16},
-		"frame.windDirection":   {unsafe.Offsetof(frame.windDirection), 4*64 + 11*16},
-		"frame.verticalScale":   {unsafe.Offsetof(frame.verticalScale), 4*64 + 11*16 + 4*8},
-		"frame.shadowsEnabled":  {unsafe.Offsetof(frame.shadowsEnabled), 4*64 + 11*16 + 4*8 + 13*4},
+		"frame.windDirection":   {unsafe.Offsetof(frame.windDirection), 4*64 + 12*16},
+		"frame.verticalScale":   {unsafe.Offsetof(frame.verticalScale), 4*64 + 12*16 + 4*8},
+		"frame.shadowsEnabled":  {unsafe.Offsetof(frame.shadowsEnabled), 4*64 + 12*16 + 4*8 + 13*4},
 		"sky.cloudOffset":       {unsafe.Offsetof(sky.cloudOffset), 2*64 + 9*16},
 		"sky.moonEnabled":       {unsafe.Offsetof(sky.moonEnabled), 2*64 + 9*16 + 2*8 + 13*4},
 	}
@@ -112,5 +112,29 @@ func TestAnExactLightKeepsItsZerosAndItsValuesOnMetal(test *testing.T) {
 	}
 	if sky := skyUniformsFor(partial, scene.Daylight{}, viewpoint.Lens{}, graphics.Identity(), 0); sky.sunColor != scene.DefaultEnvironment().SunColor {
 		test.Errorf("an environment that sets only its ambient has a sun of %v, want the default one", sky.sunColor)
+	}
+}
+
+// A river on an orthographic map is drawn with a depth bias so the ground's simpler far versions
+// do not hide it. Pulled towards the camera's position, as Metal did, it slid towards the middle
+// of the map and shrank; pulled along the camera's axis, as OpenGL and gles pull it, it keeps its
+// place and width. The shader reads that axis from the frame (sceneplan.DepthBiasAxis).
+func TestAnOrthographicFrameBiasesDepthAlongTheCamerasAxis(test *testing.T) {
+	view := graphics.LookAt(graphics.Vector{0, 10, 0, 1}, graphics.Vector{0, 0, 0, 1}, graphics.Vector{0, 0, -1, 0})
+	matrices := sceneplan.CameraMatrices{View: view, Projection: graphics.OrthographicOpenGL(-10, 10, -10, 10, 1, 100)}
+	frame := frameUniformsFor(scene.Environment{}, sceneplan.Frame{Matrices: matrices}, viewpoint.Lens{}, 0, false)
+	if axis := frame.depthBiasAxis; axis != (graphics.Vector{0, -1, 0, 1}) {
+		test.Errorf("a map seen from above biases depth along %v, want straight down and orthographic (0, -1, 0, 1)", axis)
+	}
+}
+
+// The sun's shadow map sees the world from elsewhere and is given no camera position, so a
+// biased caster pulled towards the camera there would be pulled towards the world's origin and
+// cast its shadow out of place. OpenGL draws no bias in its depth-only passes (passBias).
+func TestAShadowCasterIsDrawnWithoutItsDepthBias(test *testing.T) {
+	command := sceneplan.Command{World: graphics.Identity(), Material: &scene.Material{DepthBias: 0.01, Sway: 0.5}}
+	caster := shadowCasterUniforms(command)
+	if caster.depthBias != 0 || caster.sway != 0.5 || caster.model != command.World {
+		test.Errorf("a caster is drawn with %+v, want its model and sway and no depth bias", caster)
 	}
 }

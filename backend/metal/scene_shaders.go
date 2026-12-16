@@ -59,6 +59,7 @@ struct FrameUniforms {
     float4 snowColor;
     float4 waterShallowColor;
     float4 levelVariationArea;      // minimum x, minimum z, maximum x, maximum z
+    float4 depthBiasAxis;           // the way the camera looks, and 1 for an orthographic one (sceneplan.DepthBiasAxis)
     float2 windDirection;           // horizontal (x, z)
     float2 fogRange;
     float2 seabedHeightRange;       // heights at depth 0 and depth 1 of the seabed map
@@ -80,7 +81,7 @@ struct FrameUniforms {
     int seabedEnabled;
     int snowEnabled;
 };
-static_assert(sizeof(FrameUniforms) == 528, "FrameUniforms must be 528 bytes, as the Go side writes it");
+static_assert(sizeof(FrameUniforms) == 544, "FrameUniforms must be 544 bytes, as the Go side writes it");
 
 struct DrawUniforms {
     float4x4 model;
@@ -262,6 +263,14 @@ float2 windBend(float4x4 modelMatrix, float3 vertexPosition, constant FrameUnifo
 // levelOffset is how far a varying water surface (tides) is above its level at a point. The
 // texture holds the harmonic in phase (r) and in quadrature (g), in world units. A vertex function
 // has no derivatives to pick a mipmap level, so the base level is named, as GLSL does implicitly.
+// biasRay is the line a depth bias pulls a surface along, given the way to the eye: that way for
+// a perspective camera, which sees along it; its share along the camera's axis for an
+// orthographic one, which sees along parallel lines (sceneplan.DepthBiasAxis), as in OpenGL.
+float3 biasRay(float3 towardsEye, constant FrameUniforms &frame) {
+    float3 axis = frame.depthBiasAxis.xyz;
+    return mix(towardsEye, axis * dot(towardsEye, axis), frame.depthBiasAxis.w);
+}
+
 float levelOffset(float2 position, constant FrameUniforms &frame, texture2d<float> levelVariation) {
     float2 coordinates = (position - frame.levelVariationArea.xy) / (frame.levelVariationArea.zw - frame.levelVariationArea.xy);
     float2 harmonic = levelVariation.sample(levelVariationSampler, coordinates, level(0.0)).rg;
@@ -305,7 +314,7 @@ vertex SceneVaryings sceneVertex(uint vertexIndex [[vertex_id]],
     float2 uv = draw.textured == 1 ? float2(uvs[vertexIndex]) : float2(0.0);
     output.surfaceUV = uv * draw.texturePlacement.xy + draw.texturePlacement.zw;
     // thin surfaces on the terrain (rivers) are drawn a little closer, so its simpler far versions do not hide them
-    if (draw.depthBias > 0.0) world.xyz += (frame.cameraPosition.xyz - world.xyz) * draw.depthBias;
+    if (draw.depthBias > 0.0) world.xyz += biasRay(frame.cameraPosition.xyz - world.xyz, frame) * draw.depthBias;
     output.position = frame.projection * frame.view * world;
     return output;
 }

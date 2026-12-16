@@ -33,3 +33,12 @@ func TestAMirroredModelsFrontIsNotTakenForItsBack(test *testing.T) {
 		test.Error("the scene shader still shades by front_facing alone")
 	}
 }
+
+// The scene shader pulls a biased surface along the frame's depthBiasAxis, as OpenGL's biasRay
+// does, not straight towards the camera's position.
+func TestTheSceneShaderPullsADepthBiasAlongTheFramesAxis(test *testing.T) {
+	const pulled = "world.xyz += biasRay(frame.cameraPosition.xyz - world.xyz, frame) * draw.depthBias;"
+	if !strings.Contains(sceneShaderSource, pulled) || !strings.Contains(sceneShaderSource, "frame.depthBiasAxis.w") {
+		test.Error("the scene shader does not pull a depth bias along frame.depthBiasAxis")
+	}
+}

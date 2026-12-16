@@ -381,8 +381,7 @@ func (renderer *SceneRenderer) drawShadows(frame unsafe.Pointer, environment sce
 		if !sceneplan.CastsShadow(command) {
 			continue
 		}
-		caster := drawUniforms{model: command.World, sway: command.Material.Sway, depthBias: command.Material.DepthBias}
-		renderer.drawGeometry(encoder, command, plan.Shadow.View, sceneplan.ShadowPass, caster)
+		renderer.drawGeometry(encoder, command, plan.Shadow.View, sceneplan.ShadowPass, shadowCasterUniforms(command))
 	}
 	C.sceneEncoderEnd(encoder)
 	return true
