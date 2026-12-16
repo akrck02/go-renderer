@@ -609,8 +609,12 @@ type metalBatch struct {
 	capacity int // floats the buffer holds
 }
 
-// metalBatches keeps the planner's instance batches in Metal buffers.
+// metalBatches keeps the planner's instance batches in Metal buffers. It is a BatchForgetter, an
+// optional interface the planner looks for: without ForgetBatch, the batches of groups and levels
+// the planner drops would never be let go of.
 type metalBatches struct{ renderer *SceneRenderer }
+
+var _ sceneplan.BatchForgetter = metalBatches{}
 
 // FillBatch writes a batch's instances, in its buffer when they fit, else in a larger one.
 func (batches metalBatches) FillBatch(handle any, mesh *scene.Mesh, packed []float32) any {
@@ -629,6 +633,14 @@ func (batches metalBatches) FillBatch(handle any, mesh *scene.Mesh, packed []flo
 }
 
 // RewriteInstances replaces some instances of a batch in place.
+// ForgetBatch lets go of the buffer of a batch the planner will not draw again. The frame that
+// drew it last is finished: Draw waits for it before planning.
+func (metalBatches) ForgetBatch(handle any) {
+	if batch, _ := handle.(*metalBatch); batch != nil {
+		C.sceneRelease(batch.buffer)
+	}
+}
+
 func (batches metalBatches) RewriteInstances(handle any, position int, packed []float32) {
 	batch := handle.(*metalBatch)
 	offset := position * sceneplan.FloatsPerInstance * 4
