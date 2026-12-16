@@ -2,12 +2,10 @@ package software
 
 import "github.com/akrck02/go-renderer/window"
 
-// Window will open a window drawn with the software immediate-mode renderer. Until it is built,
-// every method returns NotImplemented.
-type Window struct{}
-
-// Run returns NotImplemented.
-func (*Window) Run(app *window.Application) error { return NotImplemented }
-
-// Draw returns NotImplemented.
-func (*Window) Draw(app *window.Application) error { return NotImplemented }
+// Window will open a window drawn with the software immediate-mode renderer, and Renderer will draw
+// its shapes (immediate.Renderer). Until they are built, every method of both returns
+// NotImplemented.
+var (
+	Window   = window.Unbuilt{NotImplemented: NotImplemented}
+	Renderer = Window
+)

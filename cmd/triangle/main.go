@@ -58,13 +58,13 @@ func backendNamed(name string) (window.Backend, immediate.Renderer, bool) {
 	case "opengl":
 		return &opengl.Window{}, &opengl.Renderer{}, true
 	case "software":
-		return &software.Window{}, software.Renderer{}, true
+		return software.Window, software.Renderer, true
 	case "vulkan":
-		return &vulkan.Window{}, vulkan.Renderer{}, true
+		return vulkan.Window, vulkan.Renderer, true
 	case "metal":
-		return &metal.Window{}, metal.Renderer{}, true
+		return metal.Window, metal.Renderer, true
 	case "webgpu":
-		return &webgpu.Window{}, webgpu.Renderer{}, true
+		return webgpu.Window, webgpu.Renderer, true
 	}
 	return nil, nil, false
 }

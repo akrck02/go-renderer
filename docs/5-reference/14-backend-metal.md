@@ -28,6 +28,15 @@ var (
 
 Codes of the errors the Metal renderers return.
 
+```go
+var (
+	Window   = window.Unbuilt{NotImplemented: NotImplemented}
+	Renderer = Window
+)
+```
+
+Window will open a window drawn with the Metal immediate-mode renderer, and Renderer will draw its shapes (immediate.Renderer).
+
 ### FlatRenderer
 
 FlatRenderer draws a 2D draw list on a plain background through Metal: the window of an application that is only an interface. It shares the OpenGL path's painter, so both draw the same quads of the same atlas; here each quad is one 52-byte instance and a frame is one draw call, or one more around each snapshot of a frosted layer. Create and use it on the main thread.
@@ -77,24 +86,6 @@ PassTimes are the GPU's time on each pass of a frame, measured when Profiling is
 ```go
 type PassTimes = sceneplan.PassTimes
 ```
-
-### Renderer
-
-Renderer will draw the immediate-mode shapes (immediate.Renderer) with Metal. Until it is built, every method returns NotImplemented.
-
-```go
-type Renderer struct{}
-```
-
-| Function or method | |
-|---|---|
-| `func (Renderer) RenderImage(space graphics.CoordinateSpace, bytes []byte, centre graphics.Vector, width float32, height float32, shader *string) error` | RenderImage returns NotImplemented. |
-| `func (Renderer) RenderModel(space graphics.CoordinateSpace, model *immediate.Model, shader *string) error` | RenderModel returns NotImplemented. |
-| `func (Renderer) RenderObject(space graphics.CoordinateSpace, vertices []graphics.Vector, shader *string) error` | RenderObject returns NotImplemented. |
-| `func (Renderer) RenderPolygon(space graphics.CoordinateSpace, coordinates []graphics.Vector, shader *string, fill bool) error` | RenderPolygon returns NotImplemented. |
-| `func (Renderer) RenderRectangle(space graphics.CoordinateSpace, centre graphics.Vector, width float32, height float32, shader *string, fill bool) error` | RenderRectangle returns NotImplemented. |
-| `func (Renderer) RenderTriangle(space graphics.CoordinateSpace, coordinates []graphics.Vector, shader *string, fill bool) error` | RenderTriangle returns NotImplemented. |
-| `func (Renderer) SetMatrices(projection, view, model graphics.Matrix)` | SetMatrices does nothing yet: it has no error to return. |
 
 ### SceneRenderer
 
@@ -148,19 +139,6 @@ type ShadowSettings = sceneplan.ShadowSettings
 | Function or method | |
 |---|---|
 | `func DefaultShadowSettings() ShadowSettings` | DefaultShadowSettings turns shadows on, with a map of 4096 texels per side. |
-
-### Window
-
-Window will open a window drawn with the Metal immediate-mode renderer. Until it is built, every method returns NotImplemented.
-
-```go
-type Window struct{}
-```
-
-| Function or method | |
-|---|---|
-| `func (*Window) Draw(app *window.Application) error` | Draw returns NotImplemented. |
-| `func (*Window) Run(app *window.Application) error` | Run returns NotImplemented. |
 
 ---
 

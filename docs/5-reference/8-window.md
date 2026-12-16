@@ -63,7 +63,7 @@ type Application struct {
 
 ### Backend
 
-Backend opens a window (or a hidden one, for a Headless application) and drives an Application in it: opengl.Window, metal.Window and the software, Vulkan and WebGPU stubs.
+Backend opens a window (or a hidden one, for a Headless application) and drives an Application in it: opengl.Window, and the backends not built yet (Unbuilt).
 
 ```go
 type Backend interface {
@@ -175,6 +175,28 @@ type Options struct {
 | Function or method | |
 |---|---|
 | `func (options Options) CapturePathOrDefault() string` | CapturePathOrDefault returns where a Headless application saves its frame. |
+
+### Unbuilt
+
+Unbuilt is a backend not built yet: its window (Backend) and its immediate-mode renderer (immediate.Renderer) in one value, every method returning the backend's NotImplemented code, and SetMatrices doing nothing. The software, Vulkan and WebGPU backends are Unbuilt, and so is Metal's immediate-mode window, so a program can name them before they draw: var Window = window.Unbuilt{NotImplemented: NotImplemented}
+
+```go
+type Unbuilt struct {
+	NotImplemented error // the backend's code, which errors.Is finds
+}
+```
+
+| Function or method | |
+|---|---|
+| `func (backend Unbuilt) Draw(app *Application) error` | Draw returns NotImplemented. |
+| `func (backend Unbuilt) RenderImage(space graphics.CoordinateSpace, bytes []byte, centre graphics.Vector, width float32, height float32, shader *string) error` | RenderImage returns NotImplemented. |
+| `func (backend Unbuilt) RenderModel(space graphics.CoordinateSpace, model *immediate.Model, shader *string) error` | RenderModel returns NotImplemented. |
+| `func (backend Unbuilt) RenderObject(space graphics.CoordinateSpace, vertices []graphics.Vector, shader *string) error` | RenderObject returns NotImplemented. |
+| `func (backend Unbuilt) RenderPolygon(space graphics.CoordinateSpace, coordinates []graphics.Vector, shader *string, fill bool) error` | RenderPolygon returns NotImplemented. |
+| `func (backend Unbuilt) RenderRectangle(space graphics.CoordinateSpace, centre graphics.Vector, width float32, height float32, shader *string, fill bool) error` | RenderRectangle returns NotImplemented. |
+| `func (backend Unbuilt) RenderTriangle(space graphics.CoordinateSpace, coordinates []graphics.Vector, shader *string, fill bool) error` | RenderTriangle returns NotImplemented. |
+| `func (backend Unbuilt) Run(app *Application) error` | Run returns NotImplemented. |
+| `func (Unbuilt) SetMatrices(projection, view, model graphics.Matrix)` | SetMatrices does nothing yet: it has no error to return. |
 
 ---
 
