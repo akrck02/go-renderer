@@ -20,9 +20,10 @@ var copiedFormulas = map[string]string{
 }
 
 // shaderDialect is what differs between the copies only by language or by where a value lives:
-// metal reads the frame's values from structs and names vectors by size.
+// metal reads the frame's values from structs, names vectors by size and hands shadeLit what
+// GLSL reads as globals (the side seen, the uniforms, the shadow map).
 var shaderDialect = strings.NewReplacer("frame.", "", "draw.", "", ".xyz", "", "float3", "vec3", "float4", "vec4",
-	"float(kind)", "kind", "float(draw.kind)", "kind", ", input, frontFacing, frame, draw, shadowMap", "")
+	"float(kind)", "kind", "float(draw.kind)", "kind", ", input, front, frame, draw, shadowMap", "")
 
 var spaces = regexp.MustCompile(`\s+`)
 
