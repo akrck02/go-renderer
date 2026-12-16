@@ -19,7 +19,7 @@ func TestAnOwnFontsBuildStillDrawsTheBuiltInIcons(test *testing.T) {
 	}
 	overlay := &scene.Overlay{}
 	overlay.AddLabel(&scene.Label{Icon: "anchor", Point: graphics.Vector{0, 0, 0, 1}})
-	if quads := painter.Paint(overlay, nil, testFrame()); len(quads) == 0 {
+	if quads := painter.paint(overlay, nil, testFrame()); len(quads) == 0 {
 		test.Error("an icon of the built-in Lucide drew nothing")
 	}
 }

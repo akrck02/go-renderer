@@ -75,7 +75,7 @@ func TestALargeBorderIsACrispLineOnItsCircle(test *testing.T) {
 			circle := &draw2d.List{}
 			circle.Rectangle(draw2d.Rectangle{X: float32(centreX - radius), Y: float32(centreY - radius), Width: 2 * radius, Height: 2 * radius},
 				radius, draw2d.Color{}, draw2d.Color{0, 0, 0, 1}, float32(width))
-			quads := painter.Paint(&scene.Overlay{Drawing: circle}, nil, Frame{Width: 800, Height: 600, Scale: 1})
+			quads := painter.paint(&scene.Overlay{Drawing: circle}, nil, Frame{Width: 800, Height: 600, Scale: 1})
 			at := func(distance float64) (float64, int) {
 				return coverageAt(quads, painter.atlas, float32(centreX+distance*math.Cos(angle)), float32(centreY+distance*math.Sin(angle)))
 			}
@@ -103,7 +103,7 @@ func TestALargeBorderDrawsOnlyWhatTheFrameShows(test *testing.T) {
 	circle := &draw2d.List{}
 	circle.Rectangle(draw2d.Rectangle{X: -side + 400, Y: 300 - side/2, Width: side, Height: side}, side/2,
 		draw2d.Color{}, draw2d.Color{0, 0, 0, 1}, 2)
-	if quads := painter.Paint(&scene.Overlay{Drawing: circle}, nil, Frame{Width: 800, Height: 600, Scale: 1}); len(quads) > 200 {
+	if quads := painter.paint(&scene.Overlay{Drawing: circle}, nil, Frame{Width: 800, Height: 600, Scale: 1}); len(quads) > 200 {
 		test.Errorf("one large border drew %d quads", len(quads))
 	}
 }
@@ -118,7 +118,7 @@ func TestAZoomThroughAThickeningBorderKeepsFewPictures(test *testing.T) {
 		marker := &draw2d.List{}
 		marker.Rectangle(draw2d.Rectangle{X: 400 - side/2, Y: 300 - side/4, Width: side, Height: side}, side/2,
 			draw2d.Color{}, draw2d.Color{0, 0, 0, 1}, side/20)
-		painter.Paint(&scene.Overlay{Drawing: marker}, nil, Frame{Width: 800, Height: 600, Scale: 1})
+		painter.paint(&scene.Overlay{Drawing: marker}, nil, Frame{Width: 800, Height: 600, Scale: 1})
 	}
 	if pictures := len(painter.atlas.entries); pictures > mostPictures {
 		test.Errorf("one border thickened through a zoom keeps %d pictures", pictures)
@@ -145,7 +145,7 @@ func TestALargeThinBorderKeepsItsStrengthWhereItsStripsMeet(test *testing.T) {
 			circle := &draw2d.List{}
 			circle.Rectangle(draw2d.Rectangle{X: float32(centreX - radius), Y: float32(centreY - radius), Width: 2 * radius, Height: 2 * radius},
 				radius, draw2d.Color{}, draw2d.Color{0, 0, 0, 1}, width)
-			quads := painter.Paint(&scene.Overlay{Drawing: circle}, nil, Frame{Width: 800, Height: 600, Scale: 1})
+			quads := painter.paint(&scene.Overlay{Drawing: circle}, nil, Frame{Width: 800, Height: 600, Scale: 1})
 			// read as the screen shows it (strongestNear); read along the line's normal alone, at
 			// any point, a one-pixel line on a circle of 200 pixels falls under half at 64 angles in 180
 			strongest := strongestNear(quads, painter.atlas, centreX+middle*math.Cos(angle), centreY+middle*math.Sin(angle))
@@ -178,7 +178,7 @@ func TestALargeCornerStretchesTheDiscsQuarter(test *testing.T) {
 	const side = 8 * largestDiscRadius
 	marker := &draw2d.List{}
 	marker.Rectangle(draw2d.Rectangle{Width: side, Height: side}, side/2, draw2d.Color{1, 0, 0, 1}, draw2d.Color{}, 0)
-	quads := painter.Paint(&scene.Overlay{Drawing: marker}, nil, Frame{Width: side, Height: side, Scale: 1})
+	quads := painter.paint(&scene.Overlay{Drawing: marker}, nil, Frame{Width: side, Height: side, Scale: 1})
 	disc := painter.atlas.disc(largestDiscRadius).Bounds
 	corner := quads[0]
 	wantScreen := [4]float32{0, 0, side / 2, side / 2}
@@ -239,7 +239,7 @@ func TestAZoomThroughABorderOfOneWidthKeepsFewPictures(test *testing.T) {
 		marker := &draw2d.List{}
 		marker.Rectangle(draw2d.Rectangle{X: 400 - side/2, Y: 300 - side/2, Width: side, Height: side}, side/2,
 			draw2d.Color{}, draw2d.Color{0, 0, 0, 1}, 24)
-		painter.Paint(&scene.Overlay{Drawing: marker}, nil, Frame{Width: 800, Height: 600, Scale: 1})
+		painter.paint(&scene.Overlay{Drawing: marker}, nil, Frame{Width: 800, Height: 600, Scale: 1})
 	}
 	if pictures := len(painter.atlas.entries); pictures > mostPictures {
 		test.Errorf("one border zoomed keeps %d pictures in an atlas of %v", pictures, painter.atlas.Image.Rect)
@@ -274,7 +274,7 @@ func paintedCost(test *testing.T, list *draw2d.List) (uint64, time.Duration) {
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
 	started := time.Now()
-	painter.Paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600, Scale: 1})
+	painter.paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600, Scale: 1})
 	took := time.Since(started)
 	runtime.ReadMemStats(&after)
 	return after.TotalAlloc - before.TotalAlloc, took

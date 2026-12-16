@@ -33,9 +33,7 @@ func (renderer *SceneRenderer) drawOverlay(encoder unsafe.Pointer, world *scene.
 		return
 	}
 	layer := &renderer.overlay
-	frame := overlay.Frame{ViewProjection: matrices.ViewProjection, Width: width, Height: height,
-		Scale: renderer.OverlayScale, VerticalScale: world.Environment.EffectiveVerticalScale()}
-	quads := layer.painter.Paint(&world.Overlay, world.WorldTransforms(anchoredNodes(world.Overlay.Labels)), frame)
+	quads := layer.painter.PaintScene(world, matrices.ViewProjection, width, height, renderer.OverlayScale)
 	if len(quads) == 0 {
 		return
 	}
@@ -109,15 +107,4 @@ func (renderer *SceneRenderer) uploadOverlayInstances() {
 		layer.buffer = C.sceneBufferCreate(renderer.device, nil, C.long(layer.capacity*int(unsafe.Sizeof(instance{}))))
 	}
 	C.sceneBufferWrite(layer.buffer, 0, unsafe.Pointer(&layer.instances[0]), C.long(bytes))
-}
-
-// anchoredNodes lists the nodes labels follow, so only their transforms are worked out.
-func anchoredNodes(labels []*scene.Label) map[*scene.Node]bool {
-	nodes := map[*scene.Node]bool{}
-	for _, label := range labels {
-		if label != nil && label.Node != nil && !label.Hidden {
-			nodes[label.Node] = true
-		}
-	}
-	return nodes
 }

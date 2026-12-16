@@ -268,7 +268,7 @@ func TestEveryFreeInsideAFrameIsOfMemoryNoDrawOfTheFrameReads(test *testing.T) {
 // copy of the package whose PaintOver frees its renderer's shader must show a path to a free.
 func TestTheSearchForFreesInsideAFrameSeesAShaderFreedInAPaint(test *testing.T) {
 	folder := test.TempDir()
-	copyPackageWith(test, folder, "flat.go", "\trenderer.layer.Drawing = list\n", "\trenderer.layer.Drawing = list\n\trenderer.shader.Free()\n")
+	copyPackageWith(test, folder, "flat.go", "\twidth, height := surface.size()\n", "\twidth, height := surface.size()\n\trenderer.shader.Free()\n")
 	checkAPathPasses(test, folder, "PaintOver")
 }
 
@@ -278,7 +278,7 @@ func TestTheSearchForFreesInsideAFrameSeesAShaderFreedInAPaint(test *testing.T) 
 func TestTheSearchForFreesFollowsAFunctionKeptInAField(test *testing.T) {
 	folder := test.TempDir()
 	copyPackageWith(test, folder, "flat.go", "\tlights lightPass", "\tletGo func(*C.C3D_Tex)\n\tlights lightPass")
-	replaceInCopy(test, folder, "flat.go", "\trenderer.layer.Drawing = list\n", "\trenderer.layer.Drawing = list\n\trenderer.letGo(renderer.texture)\n")
+	replaceInCopy(test, folder, "flat.go", "\twidth, height := surface.size()\n", "\twidth, height := surface.size()\n\trenderer.letGo(renderer.texture)\n")
 	replaceInCopy(test, folder, "flat_textures.go", "\nfunc freeTexture(", "\nfunc (renderer *FlatRenderer) keep() { renderer.letGo = freeTexture }\n\nfunc freeTexture(")
 	checkAPathPasses(test, folder, "field letGo")
 }
@@ -593,8 +593,8 @@ func freesInC(call *ast.CallExpr) bool {
 // drawBaked or drawShaded in a local, draw, so a free in drawBaked must be found as well. Each
 // change is a file of the copy, what it says, and what it says instead.
 var freesThroughALocal = map[string][3]string{
-	"a function in a local": {"flat.go", "\trenderer.layer.Drawing = list\n", "\trenderer.layer.Drawing = list\n\tletGo := freeTexture\n\tletGo(renderer.texture)\n"},
-	"a method value":        {"flat.go", "\trenderer.layer.Drawing = list\n", "\trenderer.layer.Drawing = list\n\tletGo := renderer.shader.Free\n\tletGo()\n"},
+	"a function in a local": {"flat.go", "\twidth, height := surface.size()\n", "\twidth, height := surface.size()\n\tletGo := freeTexture\n\tletGo(renderer.texture)\n"},
+	"a method value":        {"flat.go", "\twidth, height := surface.size()\n", "\twidth, height := surface.size()\n\tletGo := renderer.shader.Free\n\tletGo()\n"},
 	"drawCommand's draw":    {"scene_commands.go", "\tkey := bakeKey{\n", "\tC.freeTexture(nil)\n\tkey := bakeKey{\n"},
 }
 

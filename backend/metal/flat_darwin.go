@@ -17,7 +17,6 @@ import (
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/overlay"
-	"github.com/akrck02/go-renderer/scene"
 )
 
 // FlatRenderer draws a 2D draw list on a plain background through Metal: the window of an
@@ -27,7 +26,6 @@ import (
 type FlatRenderer struct {
 	handle       unsafe.Pointer
 	painter      *overlay.Painter
-	layer        scene.Overlay
 	atlasVersion int
 	instances    []instance
 	snapshots    []snapshot // where the frame is blurred for the backdrops after it
@@ -62,8 +60,7 @@ func (renderer *FlatRenderer) Draw(list *draw2d.List, background draw2d.Color, w
 	if width <= 0 || height <= 0 {
 		return
 	}
-	renderer.layer.Drawing = list
-	quads := renderer.painter.Paint(&renderer.layer, nil, overlay.Frame{Width: width, Height: height, Scale: scale})
+	quads := renderer.painter.PaintList(list, width, height, scale)
 	renderer.uploadAtlas()
 	renderer.uploadPictures()
 	renderer.instances = packInstances(quads, renderer.instances, true)

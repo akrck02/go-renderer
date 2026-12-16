@@ -73,7 +73,7 @@ func TestTextOnTheDrawingShowsItsEmojiInColour(test *testing.T) {
 	painter := emojiPainter(test)
 	var list draw2d.List
 	list.Text("Sea 🌊", 10, 30, 16, draw2d.Regular, draw2d.MustHex("#ffffff"))
-	if count := picturedQuads(painter.Paint(&scene.Overlay{Drawing: &list}, nil, testFrame())); count != 1 {
+	if count := picturedQuads(painter.paint(&scene.Overlay{Drawing: &list}, nil, testFrame())); count != 1 {
 		test.Fatalf("the wave drew %d pictures, wanted 1", count)
 	}
 }
@@ -91,7 +91,7 @@ func measuredAndPainted(test *testing.T, text string) (width float32, quads int)
 	}
 	var list draw2d.List
 	list.Text(text, 10, 40, 16, draw2d.Regular, draw2d.Color{1, 1, 1, 1})
-	return measurer.MeasureText(text, 16, draw2d.Regular, 1).Width, len(painter.Paint(&scene.Overlay{Drawing: &list}, nil, testFrame()))
+	return measurer.MeasureText(text, 16, draw2d.Regular, 1).Width, len(painter.paint(&scene.Overlay{Drawing: &list}, nil, testFrame()))
 }
 
 // A tab or a line break inside a line (a log line, a pasted cell) is a space between the words,

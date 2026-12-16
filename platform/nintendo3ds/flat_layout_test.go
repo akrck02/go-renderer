@@ -7,7 +7,6 @@ import (
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/overlay"
-	"github.com/akrck02/go-renderer/scene"
 )
 
 // newTestFlatPainter is a FlatRenderer's painter with the default fonts.
@@ -22,7 +21,7 @@ func newTestFlatPainter(test *testing.T) *overlay.Painter {
 
 // paintList lays a list out on the bottom screen, as FlatRenderer.paintList does.
 func paintList(painter *overlay.Painter, list *draw2d.List) {
-	painter.Paint(&scene.Overlay{Drawing: list}, nil, overlay.Frame{Width: 320, Height: 240, Scale: 1})
+	painter.PaintList(list, 320, 240, 1)
 }
 
 // The painter of the 3DS's screens keeps its atlas and pictures within the PICA200's largest

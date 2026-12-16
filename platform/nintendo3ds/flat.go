@@ -102,7 +102,6 @@ import (
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/overlay"
-	"github.com/akrck02/go-renderer/scene"
 )
 
 //go:embed shaders/quad.shbin
@@ -116,7 +115,6 @@ type FlatRenderer struct {
 	shader     *Shader
 	projection int
 	painter    *overlay.Painter
-	layer      scene.Overlay
 
 	texture      *C.C3D_Tex
 	textureSize  int
@@ -202,15 +200,14 @@ func (renderer *FlatRenderer) PaintOn(surface Surface, list *draw2d.List, backgr
 // the picture drawn now (for 3D, call it after DrawOn for each eye).
 func (renderer *FlatRenderer) PaintOver(surface Surface, list *draw2d.List) {
 	width, height := surface.size()
-	renderer.layer.Drawing = list
-	if renderer.layer.IsEmpty() {
+	if list.IsEmpty() {
 		return
 	}
 	painted := renderer.nextPaintedList()
 	fingerprint := quickFingerprint(list)
 	same := painted.vertices.data != nil && painted.made == layoutOf(fingerprint, width, height, renderer.painter, renderer.picturesSize)
 	if !same {
-		if !renderer.paintList(painted, width, height) {
+		if !renderer.paintList(painted, list, width, height) {
 			return
 		}
 		painted.made = layoutOf(fingerprint, width, height, renderer.painter, renderer.picturesSize) // after the glyphs it added
@@ -274,9 +271,9 @@ func indicesFrom(first int) unsafe.Pointer { return unsafe.Pointer(C.indicesFrom
 // own linear memory, which the GPU has finished reading: a frame begins once it is done with the
 // one before. False when there is nothing to paint, or no room in the GPU's memory for it, which
 // is told once (FlatUnpainted).
-func (renderer *FlatRenderer) paintList(painted *paintedList, width, height int) bool {
+func (renderer *FlatRenderer) paintList(painted *paintedList, list *draw2d.List, width, height int) bool {
 	painted.vertices.data, painted.runs, painted.quadCount = nil, painted.runs[:0], 0
-	quads := renderer.painter.Paint(&renderer.layer, nil, overlay.Frame{Width: width, Height: height, Scale: 1})
+	quads := renderer.painter.PaintList(list, width, height, 1)
 	if !renderer.uploadAtlas() {
 		return renderer.noRoom()
 	}

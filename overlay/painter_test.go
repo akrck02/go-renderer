@@ -28,7 +28,7 @@ func paintOnASmallDevice(test *testing.T, list *draw2d.List, frames int) (*Paint
 	painter.Warn = func(message string) { warnings = append(warnings, message) }
 	painter.SetLargestTextureSide(smallDeviceSide)
 	for range frames {
-		painter.Paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600})
+		painter.paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600})
 	}
 	return painter, warnings
 }
@@ -88,7 +88,7 @@ func TestAGlyphTooLargeIsReportedOnceWithItsCode(test *testing.T) {
 	var list draw2d.List
 	list.Text("a", 0, 100, 16, draw2d.Regular, white)
 	for range 3 {
-		painter.Paint(&scene.Overlay{Drawing: &list}, nil, Frame{Width: 800, Height: 600})
+		painter.paint(&scene.Overlay{Drawing: &list}, nil, Frame{Width: 800, Height: 600})
 	}
 	if len(warnings) != 1 || !strings.HasPrefix(warnings[0], glyphTooLarge.Name()) {
 		test.Fatalf("three frames with the huge a warned %q; want one warning starting %s", warnings, glyphTooLarge.Name())
@@ -124,7 +124,7 @@ func TestANegativeSideHoldsNothing(test *testing.T) {
 	var warnings []string
 	painter.Warn = func(message string) { warnings = append(warnings, message) }
 	painter.SetLargestTextureSide(-64)
-	painter.Paint(&scene.Overlay{Drawing: &list}, nil, Frame{Width: 800, Height: 600})
+	painter.paint(&scene.Overlay{Drawing: &list}, nil, Frame{Width: 800, Height: 600})
 	if side := painter.Atlas().Size(); side != 0 || len(warnings) != 1 {
 		test.Errorf("a side of -64 gave an atlas of %d and warned %q", side, warnings)
 	}
@@ -157,7 +157,7 @@ func TestPaintingASceneAgainAllocatesNothingAndForgetsRemovedNodes(test *testing
 // whether each reads inside it.
 func textQuads(test *testing.T, painter *Painter, list *draw2d.List) int {
 	test.Helper()
-	quads := painter.Paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600})
+	quads := painter.paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600})
 	count := 0
 	side := float32(painter.Atlas().Size())
 	for _, quad := range quads {
@@ -205,7 +205,7 @@ func TestASideSmallerThanAGlyphOrAPictureWarnsOnceAndGoesOn(test *testing.T) {
 		list.Text("Harbour", 0, 40, 20, draw2d.Regular, white)
 		list.Image(stripes(32, 32), draw2d.Rectangle{X: 100, Width: 32, Height: 32}, 0, white)
 		for range 3 {
-			painter.Paint(&scene.Overlay{Drawing: &list}, nil, Frame{Width: 800, Height: 600})
+			painter.paint(&scene.Overlay{Drawing: &list}, nil, Frame{Width: 800, Height: 600})
 		}
 		if painter.Atlas().Size() > side || painter.Pictures().Size() > side || len(warnings) != 1 {
 			test.Errorf("side %d: atlas %d, pictures %d, warned %q", side, painter.Atlas().Size(), painter.Pictures().Size(), warnings)
@@ -222,7 +222,7 @@ func TestASideOfZeroDoesNotHangThePainter(test *testing.T) {
 	list.Text("Harbour", 0, 40, 20, draw2d.Regular, white)
 	done := make(chan bool)
 	go func() {
-		painter.Paint(&scene.Overlay{Drawing: &list}, nil, Frame{Width: 800, Height: 600})
+		painter.paint(&scene.Overlay{Drawing: &list}, nil, Frame{Width: 800, Height: 600})
 		close(done)
 	}()
 	select {
@@ -276,7 +276,7 @@ func TestUnknownIconsWarnOnceAndDrawNothing(test *testing.T) {
 	overlay.AddLabel(&scene.Label{Icon: "sea-serpent", Point: graphics.Vector{0, 0, 0, 1}})
 	frame := testFrame()
 	for range 3 {
-		if quads := painter.Paint(overlay, nil, frame); len(quads) != 0 {
+		if quads := painter.paint(overlay, nil, frame); len(quads) != 0 {
 			test.Fatalf("an unknown icon alone draws nothing, got %d quads", len(quads))
 		}
 	}
@@ -293,7 +293,7 @@ func TestTheIconsAFrameCouldNotDrawAreForgottenOnceTold(test *testing.T) {
 	overlay := &scene.Overlay{}
 	overlay.AddLabel(&scene.Label{Icon: "sea-serpent", Point: graphics.Vector{0, 0, 0, 1}})
 	for range 3 {
-		painter.Paint(overlay, nil, testFrame())
+		painter.paint(overlay, nil, testFrame())
 		if held := len(painter.missingIcons); held != 0 {
 			test.Fatalf("after a frame the painter still holds %d missing icons, want none", held)
 		}
@@ -357,7 +357,7 @@ func paintedIcon(test *testing.T, iconFont, icon string) (quads int, warnings []
 	painter.Warn = func(message string) { warnings = append(warnings, message) }
 	overlay := &scene.Overlay{}
 	overlay.AddLabel(&scene.Label{Icon: icon, Point: graphics.Vector{0, 0, 0, 1}})
-	return len(painter.Paint(overlay, nil, testFrame())), warnings
+	return len(painter.paint(overlay, nil, testFrame())), warnings
 }
 
 // An icon the given font lacks draws nothing, as an unknown name does, and so it is reported once,
@@ -463,9 +463,9 @@ func TestARepeatedFrameLeavesTheAtlasAlone(test *testing.T) {
 	busyEditorList(&list, 8, 100)
 	painter := newTestPainter(test)
 	layer := &scene.Overlay{Drawing: &list}
-	painter.Paint(layer, nil, busyFrame()) // warm the atlas
+	painter.paint(layer, nil, busyFrame()) // warm the atlas
 	versionAfterWarm := painter.atlas.Version
-	quads := painter.Paint(layer, nil, busyFrame())
+	quads := painter.paint(layer, nil, busyFrame())
 	if painter.atlas.Version != versionAfterWarm {
 		test.Fatalf("a repeated frame changed the atlas")
 	}
@@ -484,7 +484,7 @@ func TestARepeatedFrameLeavesTheAtlasAlone(test *testing.T) {
 	// a move to a screen of another density (or the window dragged between displays) asks for new
 	// sizes: every glyph, corner and shadow is drawn again into the same, growing atlas
 	before, entries := painter.atlas.Version, len(painter.atlas.entries)
-	painter.Paint(layer, nil, Frame{Width: busyWidth / 2, Height: busyHeight / 2, Scale: 1})
+	painter.paint(layer, nil, Frame{Width: busyWidth / 2, Height: busyHeight / 2, Scale: 1})
 	test.Logf("scale 2 -> 1: +%d entries, %d atlas version bumps (=> one full TexImage2D of %d KiB on the next drawQuads), atlas now %d",
 		len(painter.atlas.entries)-entries, painter.atlas.Version-before, painter.atlas.Size()*painter.atlas.Size()/1024, painter.atlas.Size())
 }
@@ -496,13 +496,13 @@ func BenchmarkPaintingTwoThousandCommands(benchmark *testing.B) {
 	busyEditorList(&list, 8, 100)
 	painter := newTestPainter(benchmark)
 	layer := &scene.Overlay{Drawing: &list}
-	quads := painter.Paint(layer, nil, busyFrame())
+	quads := painter.paint(layer, nil, busyFrame())
 	benchmark.ReportMetric(float64(len(list.Commands)), "commands")
 	benchmark.ReportMetric(float64(len(quads)), "quads")
 	benchmark.ReportAllocs()
 	benchmark.ResetTimer()
 	for range benchmark.N {
-		painter.Paint(layer, nil, busyFrame())
+		painter.paint(layer, nil, busyFrame())
 	}
 }
 
@@ -543,8 +543,8 @@ func TestPaintingAFrameAfterTheFirstAllocatesNothing(test *testing.T) {
 		{Text: "Near boat", Icon: "sailboat", Badge: "2", Point: graphics.Vector{0, 0, 2, 1}},
 		{Text: "Far boat", Point: graphics.Vector{3, 0, -2, 1}},
 	}}
-	painter.Paint(layer, nil, busyFrame()) // the first frame fills the atlas
-	allocations := testing.AllocsPerRun(20, func() { painter.Paint(layer, nil, busyFrame()) })
+	painter.paint(layer, nil, busyFrame()) // the first frame fills the atlas
+	allocations := testing.AllocsPerRun(20, func() { painter.paint(layer, nil, busyFrame()) })
 	if allocations != 0 {
 		test.Fatalf("a frame allocates %v times", allocations)
 	}
@@ -613,11 +613,11 @@ func BenchmarkPaintingAnApplicationFrame(benchmark *testing.B) {
 			list := applicationList(hiddenRows)
 			layer := &scene.Overlay{Drawing: list}
 			frame := Frame{Width: 2560, Height: 1440, Scale: 2}
-			quads := painter.Paint(layer, nil, frame)
+			quads := painter.paint(layer, nil, frame)
 			benchmark.ReportAllocs()
 			benchmark.ResetTimer()
 			for range benchmark.N {
-				quads = painter.Paint(layer, nil, frame)
+				quads = painter.paint(layer, nil, frame)
 			}
 			benchmark.StopTimer()
 			benchmark.ReportMetric(float64(len(list.Commands)), "commands/frame")
@@ -645,7 +645,7 @@ func TestADrawListFilledAnewEveryFrameAllocatesNothing(test *testing.T) {
 		list.Lighting(draw2d.Color{0.5, 0.5, 0.5, 1})
 		list.Text("Score", float32(step%30), 40, 13, draw2d.Regular, draw2d.MustHex("#000000"))
 		step++
-		painter.Paint(&scene.Overlay{Drawing: &list}, nil, testFrame())
+		painter.paint(&scene.Overlay{Drawing: &list}, nil, testFrame())
 	}
 	frame()
 	frame()
@@ -689,10 +689,10 @@ func paintListIn(test *testing.T, fonts Fonts, list *draw2d.List, scale float32)
 	if err != nil {
 		test.Fatal(err)
 	}
-	return painter.Paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600, Scale: scale})
+	return painter.paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600, Scale: scale})
 }
 
 // paintFrame paints a list with a painter on an 800 × 600 frame at scale 1.
 func paintFrame(painter *Painter, list *draw2d.List) []Quad {
-	return painter.Paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600, Scale: 1})
+	return painter.paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600, Scale: 1})
 }

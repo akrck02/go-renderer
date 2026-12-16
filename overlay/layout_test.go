@@ -40,14 +40,14 @@ func TestLabelsSitOverTheirAnchor(test *testing.T) {
 	overlay := &scene.Overlay{}
 	overlay.AddLabel(&scene.Label{Node: boat, Text: "Boat", Icon: "sailboat"})
 	anchors := map[*scene.Node]graphics.Matrix{boat: graphics.Translate(graphics.Vector{0, 0, 0, 0})}
-	area := boundsOf(painter.Paint(overlay, anchors, testFrame()))
+	area := boundsOf(painter.paint(overlay, anchors, testFrame()))
 	if abs((area[0]+area[2])/2-400) > 2 {
 		test.Fatalf("the label is centred on its anchor: %v", area)
 	}
 	if area[3] > 300 || area[3] < 300-labelGap-shadowBlur-shadowDrop-1 {
 		test.Fatalf("the label stands just above its anchor: %v", area)
 	}
-	if quads := painter.Paint(overlay, nil, testFrame()); len(quads) != 0 {
+	if quads := painter.paint(overlay, nil, testFrame()); len(quads) != 0 {
 		test.Fatalf("a label whose node is not in the scene is not drawn")
 	}
 }
@@ -56,13 +56,13 @@ func TestLabelsKeepTheirSizeOnScreen(test *testing.T) {
 	painter := newTestPainter(test)
 	near := &scene.Overlay{Labels: []*scene.Label{{Text: "Quay", Point: graphics.Vector{0, 0, 5, 1}}}}
 	far := &scene.Overlay{Labels: []*scene.Label{{Text: "Quay", Point: graphics.Vector{0, 0, -50, 1}}}}
-	nearArea, farArea := boundsOf(painter.Paint(near, nil, testFrame())), boundsOf(painter.Paint(far, nil, testFrame()))
+	nearArea, farArea := boundsOf(painter.paint(near, nil, testFrame())), boundsOf(painter.paint(far, nil, testFrame()))
 	if nearArea[2]-nearArea[0] != farArea[2]-farArea[0] || nearArea[3]-nearArea[1] != farArea[3]-farArea[1] {
 		test.Fatalf("near %v and far %v should be the same size", nearArea, farArea)
 	}
 	frame := testFrame()
 	frame.Scale = 2
-	doubled := boundsOf(painter.Paint(near, nil, frame))
+	doubled := boundsOf(painter.paint(near, nil, frame))
 	if width, doubledWidth := nearArea[2]-nearArea[0], doubled[2]-doubled[0]; abs(doubledWidth-2*width) > 6 {
 		test.Fatalf("at scale 2 the label is twice as wide: %v then %v", width, doubledWidth)
 	}
@@ -97,12 +97,12 @@ func TestOverlappingLabelsGiveWayToTheNearest(test *testing.T) {
 	near := &scene.Label{Text: "Near boat", Point: graphics.Vector{0, 0, 2, 1}}
 	far := &scene.Label{Text: "Far boat", Point: graphics.Vector{0.01, 0, -2, 1}}
 	overlay := &scene.Overlay{Labels: []*scene.Label{far, near}}
-	painter.Paint(overlay, nil, testFrame())
+	painter.paint(overlay, nil, testFrame())
 	if len(painter.occupied) != 1 {
 		test.Fatalf("only one of two overlapping labels is drawn, got %d", len(painter.occupied))
 	}
 	alone := &scene.Overlay{Labels: []*scene.Label{near}}
-	if count, aloneCount := len(painter.Paint(overlay, nil, testFrame())), len(painter.Paint(alone, nil, testFrame())); count != aloneCount {
+	if count, aloneCount := len(painter.paint(overlay, nil, testFrame())), len(painter.paint(alone, nil, testFrame())); count != aloneCount {
 		test.Fatalf("the nearer label is the one kept")
 	}
 }
@@ -111,7 +111,7 @@ func TestHeaderAndNoticesStackInTheCorner(test *testing.T) {
 	painter := newTestPainter(test)
 	overlay := &scene.Overlay{Header: []scene.HeaderLine{{Icon: "clock", Text: "12:00"}, {Text: "10 boats"}}}
 	overlay.AddNotice("anchor", "A boat came in", graphics.Vector{})
-	painter.Paint(overlay, nil, testFrame())
+	painter.paint(overlay, nil, testFrame())
 	if len(painter.occupied) != 2 {
 		test.Fatalf("a header card and a notice, got %d areas", len(painter.occupied))
 	}
@@ -129,7 +129,7 @@ func TestFadingNoticesAreTranslucent(test *testing.T) {
 	overlay := &scene.Overlay{NoticeDuration: 2}
 	overlay.AddNotice("", "A boat came in", graphics.Vector{})
 	overlay.Advance(1.5)
-	for _, quad := range painter.Paint(overlay, nil, testFrame()) {
+	for _, quad := range painter.paint(overlay, nil, testFrame()) {
 		if quad.Color[3] > 0.5 {
 			test.Fatalf("half faded, alpha %v", quad.Color[3])
 		}
@@ -191,11 +191,11 @@ func TestFittedTextsStayRightWhenTheirSliceGrowsInAFrame(test *testing.T) {
 	growing, roomy := newTestPainter(test), newTestPainter(test)
 	roomy.fittedTexts = make([]rune, 0, 1<<16)
 	overlay := crowdedOverlay("Brightwater")
-	first := slices.Clone(growing.Paint(overlay, nil, testFrame()))
+	first := slices.Clone(growing.paint(overlay, nil, testFrame()))
 	if cap(growing.fittedTexts) >= 1<<16 {
 		test.Fatal("the growing painter's slice did not stay small: the test proves nothing")
 	}
-	if second := roomy.Paint(overlay, nil, testFrame()); !reflect.DeepEqual(first, second) {
+	if second := roomy.paint(overlay, nil, testFrame()); !reflect.DeepEqual(first, second) {
 		test.Errorf("a frame whose fitted texts grew their slice paints %d quads, one that had room %d, not the same", len(first), len(second))
 	}
 }
@@ -205,10 +205,10 @@ func TestFittedTextsStayRightWhenTheirSliceGrowsInAFrame(test *testing.T) {
 func TestTwoPaintersInOneFramePaintWhatEachPaintsAlone(test *testing.T) {
 	alone, first, second := newTestPainter(test), newTestPainter(test), newTestPainter(test)
 	north, south := crowdedOverlay("North"), crowdedOverlay("South")
-	want := slices.Clone(alone.Paint(north, nil, testFrame()))
+	want := slices.Clone(alone.paint(north, nil, testFrame()))
 	for frame := range 2 {
-		got := slices.Clone(first.Paint(north, nil, testFrame()))
-		second.Paint(south, nil, testFrame())
+		got := slices.Clone(first.paint(north, nil, testFrame()))
+		second.paint(south, nil, testFrame())
 		if !reflect.DeepEqual(got, want) {
 			test.Errorf("frame %d: a painter beside another paints %d quads, alone %d, not the same", frame, len(got), len(want))
 		}
@@ -237,12 +237,12 @@ func TestALabelAndANoticeShowTheirEmojiInColourAsTheGuidesSay(test *testing.T) {
 	painter := emojiPainter(test)
 	sea := &scene.Node{Name: "sea"}
 	labelled := &scene.Overlay{Labels: []*scene.Label{{Node: sea, Text: "Sea 🌊"}}}
-	if count := picturedQuads(painter.Paint(labelled, map[*scene.Node]graphics.Matrix{sea: graphics.Identity()}, testFrame())); count != 1 {
+	if count := picturedQuads(painter.paint(labelled, map[*scene.Node]graphics.Matrix{sea: graphics.Identity()}, testFrame())); count != 1 {
 		test.Errorf("the label's wave drew %d pictures, wanted 1", count)
 	}
 	noticed := &scene.Overlay{}
 	noticed.AddNotice("", "Sea 🌊", graphics.Vector{})
-	if count := picturedQuads(painter.Paint(noticed, nil, testFrame())); count != 1 {
+	if count := picturedQuads(painter.paint(noticed, nil, testFrame())); count != 1 {
 		test.Errorf("the notice's wave drew %d pictures, wanted 1", count)
 	}
 }
@@ -321,11 +321,11 @@ func BenchmarkPaintingLabels(benchmark *testing.B) {
 					Point: graphics.Vector{float32(index%10) - 5, 0, float32(index/10) - 5, 1}})
 			}
 			frame := testFrame()
-			painter.Paint(overlay, nil, frame)
+			painter.paint(overlay, nil, frame)
 			benchmark.ReportAllocs()
 			benchmark.ResetTimer()
 			for range benchmark.N {
-				painter.Paint(overlay, nil, frame)
+				painter.paint(overlay, nil, frame)
 			}
 		})
 	}
@@ -342,8 +342,8 @@ func TestPaintingTheSameOverlayAgainAllocatesNothing(test *testing.T) {
 	}
 	overlay.AddNotice("anchor", "A boat came in", graphics.Vector{})
 	frame := testFrame()
-	painter.Paint(overlay, nil, frame)
-	if allocations := testing.AllocsPerRun(10, func() { painter.Paint(overlay, nil, frame) }); allocations != 0 {
+	painter.paint(overlay, nil, frame)
+	if allocations := testing.AllocsPerRun(10, func() { painter.paint(overlay, nil, frame) }); allocations != 0 {
 		test.Fatalf("painting the overlay again allocated %v times a frame", allocations)
 	}
 }

@@ -142,7 +142,7 @@ func BenchmarkFillingTheVerticesOfAFrame(benchmark *testing.B) {
 	var list draw2d.List
 	busyEditorList(&list, 8, 100)
 	painter := newTestPainter(benchmark)
-	quads := painter.Paint(&scene.Overlay{Drawing: &list}, nil, busyFrame())
+	quads := painter.paint(&scene.Overlay{Drawing: &list}, nil, busyFrame())
 	vertices := AppendQuadVertices(nil, quads)
 	benchmark.SetBytes(int64(len(vertices) * 4))
 	benchmark.ReportAllocs()
@@ -157,7 +157,7 @@ func BenchmarkFillingPackedInstances(benchmark *testing.B) {
 	var list draw2d.List
 	busyEditorList(&list, 8, 100)
 	painter := newTestPainter(benchmark)
-	quads := painter.Paint(&scene.Overlay{Drawing: &list}, nil, busyFrame())
+	quads := painter.paint(&scene.Overlay{Drawing: &list}, nil, busyFrame())
 	instances := fillPacked(nil, quads)
 	benchmark.SetBytes(int64(len(instances)) * int64(unsafe.Sizeof(packedInstance{})))
 	benchmark.ReportAllocs()

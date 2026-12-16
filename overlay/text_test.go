@@ -113,7 +113,7 @@ func TestHugeTextIsDrawnFullSizeFromAGlyphOfBoundedSize(test *testing.T) {
 	firstSide := painter.atlas.Image.Rect.Dx()
 	list := &draw2d.List{}
 	list.Text("H", 0, size, size, draw2d.Regular, white)
-	quads := painter.Paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600, Scale: 1})
+	quads := painter.paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600, Scale: 1})
 	if len(quads) != 1 {
 		test.Fatalf("one letter drew %d quads", len(quads))
 	}
@@ -161,7 +161,7 @@ func paintedHeadline(test *testing.T, text string, size float32) []Quad {
 func paintAt(painter *Painter, text string, size float32) []Quad {
 	list := &draw2d.List{}
 	list.Text(text, 10, 1100, size, draw2d.Regular, white)
-	return painter.Paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 3000, Height: 1400, Scale: 1})
+	return painter.paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 3000, Height: 1400, Scale: 1})
 }
 
 // An emoji in a headline above 256 pixels is drawn, stretched as the letters are, as wide as it is
@@ -288,7 +288,7 @@ func TestALineFarPastTheFrameOnlyPaintsWhatTheFrameShows(test *testing.T) {
 	drawing := &draw2d.List{}
 	drawing.Text(strings.Repeat("harbour ", letters/8), 10, 300, 20, draw2d.Regular, draw2d.MustHex("#ffffff"))
 	painter := newTestPainter(test)
-	if quads := painter.Paint(&scene.Overlay{Drawing: drawing}, nil, testFrame()); len(quads) > mostQuadsOnALine {
+	if quads := painter.paint(&scene.Overlay{Drawing: drawing}, nil, testFrame()); len(quads) > mostQuadsOnALine {
 		test.Errorf("a line of %d letters in an 800-pixel frame paints %d quads, want at most %d", letters, len(quads), mostQuadsOnALine)
 	}
 }
@@ -312,7 +312,7 @@ func TestOnlyTextThatReachesTheFramePaints(test *testing.T) {
 	for _, line := range cases {
 		drawing := &draw2d.List{}
 		drawing.Text("harbour", line.left, line.baseline, line.size, draw2d.Regular, draw2d.MustHex("#ffffff"))
-		quads := painter.Paint(&scene.Overlay{Drawing: drawing}, nil, testFrame())
+		quads := painter.paint(&scene.Overlay{Drawing: drawing}, nil, testFrame())
 		if (len(quads) > 0) != line.visible {
 			test.Errorf("a line %s the frame paints %d quads, want visible %t", line.name, len(quads), line.visible)
 		}
@@ -373,7 +373,7 @@ func TestAnEmptyTextDrawsNothing(test *testing.T) {
 		test.Fatalf("an empty text drew %d quads", len(quads))
 	}
 	notice := &scene.Overlay{Notices: []scene.Notice{{}}}
-	if quads := painter.Paint(notice, nil, Frame{Width: 800, Height: 600, Scale: 1}); len(quads) != 0 {
+	if quads := painter.paint(notice, nil, Frame{Width: 800, Height: 600, Scale: 1}); len(quads) != 0 {
 		test.Fatalf("an empty notice drew %d quads", len(quads))
 	}
 }

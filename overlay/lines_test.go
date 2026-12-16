@@ -162,9 +162,9 @@ func TestALongNoticeIsCutWithoutAGarbageOfShorterCopies(test *testing.T) {
 	painter := newTestPainter(test)
 	long := &scene.Overlay{Notices: []scene.Notice{{Text: strings.Repeat("abcdefghij ", 100)}}}
 	frame := Frame{Width: 800, Height: 600, Scale: 1}
-	painter.Paint(long, nil, frame)
+	painter.paint(long, nil, frame)
 	const fewAllocations = 10
-	if allocations := testing.AllocsPerRun(2, func() { painter.Paint(long, nil, frame) }); allocations > fewAllocations {
+	if allocations := testing.AllocsPerRun(2, func() { painter.paint(long, nil, frame) }); allocations > fewAllocations {
 		test.Fatalf("a frame with a long notice allocates %v times", allocations)
 	}
 }
@@ -377,8 +377,8 @@ func TestATextCutToFitJoinsAnAccentToItsLetterAsPaintedTextDoes(test *testing.T)
 		test.Fatal(err)
 	}
 	frame := Frame{Width: 800, Height: 600, Scale: 1}
-	apart := slices.Clone(painter.Paint(&scene.Overlay{Notices: []scene.Notice{{Text: "Café"}}}, nil, frame))
-	whole := painter.Paint(&scene.Overlay{Notices: []scene.Notice{{Text: "Café"}}}, nil, frame)
+	apart := slices.Clone(painter.paint(&scene.Overlay{Notices: []scene.Notice{{Text: "Café"}}}, nil, frame))
+	whole := painter.paint(&scene.Overlay{Notices: []scene.Notice{{Text: "Café"}}}, nil, frame)
 	if !slices.Equal(apart, whole) {
 		test.Errorf("a notice written \"Cafe\\u0301\" is drawn in %d quads unlike \"Café\" in %d: its accent is not joined to its letter",
 			len(apart), len(whole))

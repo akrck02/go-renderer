@@ -27,7 +27,7 @@ func TestAnOwnIconsBuildDrawsIconsOnlyFromTheFontItIsGiven(test *testing.T) {
 	overlay.AddLabel(&scene.Label{Icon: "anchor", Point: graphics.Vector{0, 0, 0, 1}})
 	overlay.AddLabel(&scene.Label{Icon: "clock", Point: graphics.Vector{0, 0, 0, 1}})
 	for range 3 {
-		if quads := painter.Paint(overlay, nil, testFrame()); len(quads) != 0 {
+		if quads := painter.paint(overlay, nil, testFrame()); len(quads) != 0 {
 			test.Fatalf("icons with no icon font draw nothing, got %d quads", len(quads))
 		}
 	}
@@ -38,7 +38,7 @@ func TestAnOwnIconsBuildDrawsIconsOnlyFromTheFontItIsGiven(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	if quads := given.Paint(overlay, nil, testFrame()); len(quads) == 0 {
+	if quads := given.paint(overlay, nil, testFrame()); len(quads) == 0 {
 		test.Error("icons given in Fonts.Icons drew nothing")
 	}
 }

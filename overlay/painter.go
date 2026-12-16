@@ -81,6 +81,7 @@ type Painter struct {
 	shown    []*draw2d.Image                 // the pictures the frame shows, reused
 	anchored map[*scene.Node]bool            // the nodes PaintScene's labels follow, reused
 	anchors  map[*scene.Node]graphics.Matrix // their world transforms, reused
+	list     scene.Overlay                   // the overlay PaintList paints: its list alone
 }
 
 // NewPainter reads the fonts (Fonts{} for the default ones) and prepares an empty atlas.
@@ -133,10 +134,17 @@ func (painter *Painter) Atlas() *Atlas { return painter.atlas }
 // Pictures returns the image pictured quads read their colours from.
 func (painter *Painter) Pictures() *Pictures { return painter.pictures }
 
-// Paint lays out the whole overlay for a frame. anchors holds the world transform of the nodes
-// labels are anchored to (scene.WorldTransforms); labels whose node is missing are not drawn.
-// The returned slice is reused by the next call.
-func (painter *Painter) Paint(overlay *scene.Overlay, anchors map[*scene.Node]graphics.Matrix, frame Frame) []Quad {
+// PaintList lays out a draw list for a frame of width × height pixels with nothing in a world to
+// anchor labels to: a flat interface. scale is framebuffer pixels per layout pixel. The returned
+// slice is reused by the next call.
+func (painter *Painter) PaintList(list *draw2d.List, width, height int, scale float32) []Quad {
+	painter.list.Drawing = list
+	return painter.paint(&painter.list, nil, Frame{Width: width, Height: height, Scale: scale})
+}
+
+// paint lays out the whole overlay for a frame. anchors holds the world transform of the nodes
+// labels are anchored to; labels whose node is missing are not drawn.
+func (painter *Painter) paint(overlay *scene.Overlay, anchors map[*scene.Node]graphics.Matrix, frame Frame) []Quad {
 	painter.atlas.beginFrame()
 	painter.paintFrame(overlay, anchors, frame)
 	if painter.atlas.restarted { // what the frame placed before the atlas started again is gone
@@ -178,7 +186,7 @@ func (painter *Painter) PaintScene(world *scene.Scene, viewProjection graphics.M
 	}
 	frame := Frame{ViewProjection: viewProjection, Width: width, Height: height, Scale: scale,
 		VerticalScale: world.Environment.EffectiveVerticalScale()}
-	return painter.Paint(&world.Overlay, painter.anchorsIn(world), frame)
+	return painter.paint(&world.Overlay, painter.anchorsIn(world), frame)
 }
 
 // anchorsIn is the world transform of every node a label follows, in a map reused every frame,

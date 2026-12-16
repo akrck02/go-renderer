@@ -221,7 +221,7 @@ func TestANewTextSizeDrawsOnlyTheCharactersItWrites(test *testing.T) {
 	painter := newTestPainter(test)
 	var list draw2d.List
 	list.Text("Quay", 10, 40, 17, draw2d.Regular, draw2d.Color{1, 1, 1, 1})
-	painter.Paint(&scene.Overlay{Drawing: &list}, nil, testFrame())
+	painter.paint(&scene.Overlay{Drawing: &list}, nil, testFrame())
 	if drawn := glyphsDrawn(painter.atlas, regularFace, 17); drawn != len("Quay") {
 		test.Errorf("a text of four letters drew %d glyphs at its size, want 4", drawn)
 	}
@@ -244,7 +244,7 @@ func TestAZoomKeepsOnlyTheSizesItShowsInTheAtlas(test *testing.T) {
 	overlay, frame := zoomedOverlay(), testFrame()
 	for step := 0; step <= 200; step++ {
 		frame.Scale = 1 + float32(step)/100
-		painter.Paint(overlay, nil, frame)
+		painter.paint(overlay, nil, frame)
 	}
 	if side := painter.atlas.Size(); side > 512 {
 		test.Errorf("after a zoom from 1x to 3x the atlas is %d pixels a side, want at most 512", side)
@@ -257,11 +257,11 @@ func TestAFrameAfterTheAtlasStartsAgainLooksAsOnAFreshAtlas(test *testing.T) {
 	zoomed, overlay, frame := newTestPainter(test), zoomedOverlay(), testFrame()
 	for step := 0; step <= 200; step++ {
 		frame.Scale = 1 + float32(step)/100
-		zoomed.Paint(overlay, nil, frame)
+		zoomed.paint(overlay, nil, frame)
 	}
 	fresh := newTestPainter(test)
-	want := drawnQuads(fresh, fresh.Paint(overlay, nil, frame))
-	if got := drawnQuads(zoomed, zoomed.Paint(overlay, nil, frame)); !slices.Equal(got, want) {
+	want := drawnQuads(fresh, fresh.paint(overlay, nil, frame))
+	if got := drawnQuads(zoomed, zoomed.paint(overlay, nil, frame)); !slices.Equal(got, want) {
 		test.Errorf("after the zoom the frame draws %d quads differently from a fresh atlas's %d", len(got), len(want))
 	}
 }
@@ -297,7 +297,7 @@ func TestAnAtlasThatStartsAgainHoldsNothingOutsideItsPictures(test *testing.T) {
 	overlay, frame := zoomedOverlay(), testFrame()
 	for step := 0; step <= 200; step++ {
 		frame.Scale = 1 + float32(step)/100
-		painter.Paint(overlay, nil, frame)
+		painter.paint(overlay, nil, frame)
 	}
 	inside := image.NewAlpha(painter.atlas.Image.Bounds())
 	for _, entry := range painter.atlas.entries {
@@ -333,13 +333,13 @@ func alternatingUploads(test *testing.T, overlay *scene.Overlay, scales [2]float
 	frame := testFrame()
 	for step := range 8 {
 		frame.Scale = scales[step%2]
-		painter.Paint(overlay, nil, frame)
+		painter.paint(overlay, nil, frame)
 	}
 	uploads, started := 0, time.Now()
 	for step := range frames {
 		frame.Scale = scales[step%2]
 		before := painter.atlas.Version
-		painter.Paint(overlay, nil, frame)
+		painter.paint(overlay, nil, frame)
 		if painter.atlas.Version != before {
 			uploads++
 		}

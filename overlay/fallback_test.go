@@ -213,7 +213,7 @@ func TestTextFromAMappedFallbackFontDrawnAgainAllocatesNothing(test *testing.T) 
 	overlay, frame := &scene.Overlay{Drawing: &list}, testFrame()
 	frameWithBolt := func() {
 		measurer.MeasureText("Storm ⚡ ahead", 16, draw2d.Regular, 1)
-		painter.Paint(overlay, nil, frame)
+		painter.paint(overlay, nil, frame)
 	}
 	frameWithBolt()
 	if width := measurer.MeasureText(string(bolt), 16, draw2d.Regular, 1).Width; width <= 0 {

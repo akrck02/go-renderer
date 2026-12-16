@@ -28,9 +28,9 @@ func TestAGlyphThatCannotFitIsTriedOnceAndRemembered(test *testing.T) {
 	var list draw2d.List
 	list.Text("W", 0, 150, 120, draw2d.Bold, white)
 	overlay, frame := &scene.Overlay{Drawing: &list}, Frame{Width: 800, Height: 600}
-	painter.Paint(overlay, nil, frame)
-	painter.Paint(overlay, nil, frame)
-	if allocations := testing.AllocsPerRun(10, func() { painter.Paint(overlay, nil, frame) }); allocations != 0 {
+	painter.paint(overlay, nil, frame)
+	painter.paint(overlay, nil, frame)
+	if allocations := testing.AllocsPerRun(10, func() { painter.paint(overlay, nil, frame) }); allocations != 0 {
 		test.Errorf("a frame with a glyph that never fits allocated %v times", allocations)
 	}
 	if len(warnings) != 1 || textQuads(test, painter, &list) != 0 {

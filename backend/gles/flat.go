@@ -22,7 +22,6 @@ type FlatRenderer struct {
 
 	functions Functions
 	quads     *quadPass
-	layer     scene.Overlay
 }
 
 // NewFlatRenderer compiles the shaders and prepares the atlas; text is drawn in fonts
@@ -51,8 +50,7 @@ func (renderer *FlatRenderer) Draw(list *draw2d.List, background draw2d.Color, w
 	alpha := background[3]
 	renderer.functions.SetClearColor(background[0]*alpha, background[1]*alpha, background[2]*alpha, alpha)
 	renderer.functions.Clear(ColorBufferBit)
-	renderer.layer.Drawing = list
-	renderer.quads.paintFlat(&renderer.layer, width, height, scale)
+	renderer.quads.paintFlat(list, width, height, scale)
 }
 
 // DrawOverlay paints a scene's overlay (its labels, which follow their nodes through

@@ -4,6 +4,7 @@ import (
 	"image"
 	"strings"
 
+	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/shading"
 	"github.com/akrck02/go-renderer/overlay"
@@ -115,13 +116,12 @@ func switchAttributesOn(functions Functions) {
 	}
 }
 
-// paintFlat paints an overlay with nothing in the world to anchor labels to: a flat interface.
-func (pass *quadPass) paintFlat(layer *scene.Overlay, width, height int, scale float32) {
-	if layer.IsEmpty() {
+// paintFlat paints a draw list with nothing in the world to anchor labels to: a flat interface.
+func (pass *quadPass) paintFlat(list *draw2d.List, width, height int, scale float32) {
+	if list.IsEmpty() {
 		return
 	}
-	quads := pass.painter.Paint(layer, nil, overlay.Frame{Width: width, Height: height, Scale: scale})
-	pass.drawQuads(quads, width, height)
+	pass.drawQuads(pass.painter.PaintList(list, width, height, scale), width, height)
 }
 
 // paintScene paints a scene's overlay, its labels following their nodes.

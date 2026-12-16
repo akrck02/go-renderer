@@ -61,7 +61,7 @@ func TestIconsAreDrawnByName(test *testing.T) {
 func paintWithSnapshots(test *testing.T, list *draw2d.List, scale float32) ([]Quad, []Snapshot) {
 	test.Helper()
 	painter := newTestPainter(test)
-	quads := painter.Paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600, Scale: scale})
+	quads := painter.paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600, Scale: scale})
 	return quads, painter.Snapshots()
 }
 
@@ -135,7 +135,7 @@ func TestEachLayerWithBackdropsTakesItsOwnSnapshot(test *testing.T) {
 func paintWithLights(test *testing.T, list *draw2d.List, scale float32) ([]Quad, []LightQuad, []Lighting) {
 	test.Helper()
 	painter := newTestPainter(test)
-	quads := painter.Paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600, Scale: scale})
+	quads := painter.paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600, Scale: scale})
 	return quads, painter.Lights(), painter.Lightings()
 }
 
@@ -347,8 +347,8 @@ func TestAnUnknownIconInADrawListWarnsOnce(test *testing.T) {
 	list.Icon("sea-serpent", 10, 10, 16, draw2d.Color{1, 1, 1, 1})
 	overlay := &scene.Overlay{Drawing: &list}
 	frame := testFrame()
-	painter.Paint(overlay, nil, frame)
-	if allocations := testing.AllocsPerRun(3, func() { painter.Paint(overlay, nil, frame) }); allocations != 0 {
+	painter.paint(overlay, nil, frame)
+	if allocations := testing.AllocsPerRun(3, func() { painter.paint(overlay, nil, frame) }); allocations != 0 {
 		test.Errorf("painting the unknown icon again allocates %v times", allocations)
 	}
 	if len(warnings) != 1 || !strings.Contains(warnings[0], "sea-serpent") {
@@ -367,8 +367,8 @@ func TestSortingALayeredListAgainAllocatesNothing(test *testing.T) {
 	list.SetLayer(0)
 	list.Rectangle(draw2d.Rectangle{Width: 200, Height: 100}, 0, draw2d.Color{0, 0, 0, 1}, draw2d.Transparent, 0)
 	overlay := &scene.Overlay{Drawing: &list}
-	painter.Paint(overlay, nil, testFrame())
-	if allocations := testing.AllocsPerRun(10, func() { painter.Paint(overlay, nil, testFrame()) }); allocations != 0 {
+	painter.paint(overlay, nil, testFrame())
+	if allocations := testing.AllocsPerRun(10, func() { painter.paint(overlay, nil, testFrame()) }); allocations != 0 {
 		test.Errorf("painting a list whose layers are out of order allocated %v times a frame", allocations)
 	}
 }

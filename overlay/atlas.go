@@ -17,9 +17,9 @@ import (
 // call paint the whole overlay.
 //
 // Pictures are added when first needed and never move. When the image is full during a frame
-// (Painter.Paint), it first starts again, empty, and the frame is painted again: what earlier
-// frames needed (text at the sizes of a zoom passed through) is dropped, and only what this frame
-// needs is drawn again. It doubles in size, keeping what it had in the same place, only when one
+// (PaintList, PaintScene), it first starts again, empty, and the frame is painted again: what
+// earlier frames needed (text at the sizes of a zoom passed through) is dropped, and only what
+// this frame needs is drawn again. It doubles in size, keeping what it had in the same place, only when one
 // frame's pictures do not fit it empty, or when the same picture keeps coming back after being
 // dropped (two text sizes in turn), so it does not empty itself every frame. Version changes whenever pixels change, so the backend knows to upload the
 // image again.
