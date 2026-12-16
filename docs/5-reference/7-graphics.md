@@ -95,7 +95,7 @@ type Quaternion struct{ X, Y, Z, W float32 }
 | `func IdentityQuaternion() Quaternion` | IdentityQuaternion is the rotation that turns nothing. |
 | `func QuaternionAroundY(radians float64) Quaternion` | QuaternionAroundY returns the rotation around the y axis (up) by radians, counter-clockwise seen from above, as RotateY. |
 | `func (rotation Quaternion) Conjugate() Quaternion` | Conjugate returns the rotation that undoes this one (for a quaternion of length 1). |
-| `func (rotation Quaternion) Matrix() Matrix` | Matrix returns the matrix that turns points as the quaternion does. |
+| `func (rotation Quaternion) Matrix() Matrix` | Matrix returns the matrix that turns points as the quaternion does: a node's matrix that neither scales nor moves. |
 | `func (rotation Quaternion) Multiply(other Quaternion) Quaternion` | Multiply returns rotation × other: the rotation that turns by other first, then by rotation. |
 | `func (rotation Quaternion) Rotate(vector Vector) Vector` | Rotate returns vector turned by the quaternion; its w is kept, so points stay points. |
 
