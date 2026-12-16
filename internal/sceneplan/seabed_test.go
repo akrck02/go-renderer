@@ -141,6 +141,26 @@ func TestMovedInstancesRedrawTheSeabedOnceAroundTheirNewPlace(test *testing.T) {
 	}
 }
 
+// Instances marked Dirty that no pass takes, as when they are out of view, redraw the seabed in
+// every frame until a pass takes the mark: their version does not move with a second edit, so
+// only the pending mark tells the map they may have changed again. A backend may then refill its
+// copy of them whenever the mark is pending: it does so only in frames that redraw the map anyway.
+func TestInstancesLeftDirtyRedrawTheSeabedEveryFrameUntilAPassTakesThem(test *testing.T) {
+	world, node := instancedGroundOverWater()
+	planner := NewPlanner(MergingStore{})
+	planAndDrawMainPass(planner, world, node)
+	node.Instances.Dirty = true
+	for frame := range 2 {
+		if plan := planner.Plan(world, lookingDownMinusZ, 800, 600, ShadowSettings{}).Seabed; !plan.Redraw {
+			test.Fatalf("frame %d with the mark pending: the seabed was not drawn again", frame)
+		}
+	}
+	planAndDrawMainPass(planner, world, node)
+	if plan := planAndDrawMainPass(planner, world, node); plan.Redraw {
+		test.Error("the seabed was drawn again after the main pass took the mark")
+	}
+}
+
 // seabedWorld is a scene with water over two lit triangles, one moved aside, and a camera on it.
 func seabedWorld() (*scene.Scene, viewpoint.Lens) {
 	world := scene.New()

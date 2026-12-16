@@ -33,9 +33,11 @@ type metalInstances struct {
 }
 
 // outdated tells whether the buffer, nil when there is none yet, no longer matches the
-// instances: some were added, removed or moved. It leaves their marks to the planner.
+// instances: some were added, removed or moved. It leaves their marks to the planner. While
+// Dirty is pending the version stays where it is through every further edit, so the buffer is
+// outdated then too; the planner redraws the seabed map in those frames anyway.
 func (buffers *metalInstances) outdated(instances *scene.Instances) bool {
-	return buffers == nil || buffers.version != instances.Version()
+	return buffers == nil || instances.Dirty || buffers.version != instances.Version()
 }
 
 // metalVariation is a level variation's grids in a texture, kept in LevelVariation.GPU.

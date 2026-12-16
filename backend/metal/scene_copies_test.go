@@ -75,7 +75,6 @@ func TestALevelVariationChangedIsOutdatedUntilUploadedAtItsVersion(test *testing
 // keeps the old instances and draws more of them than its buffer holds. sceneplan's own seabed
 // check (fittedCaster.holds) redraws whenever Dirty is pending, for that reason.
 func TestTheSeabedCopyFollowsInstancesAddedAgainBeforeThePlannerTookTheFirstChange(test *testing.T) {
-	test.Skip("hunter: a seabed copy made while Dirty is pending matches every later edit until the planner takes it (round 283)")
 	instances := &scene.Instances{Transforms: []graphics.Matrix{graphics.Identity()}, Dirty: true}
 	copied := &metalInstances{version: instances.Version()} // the first frame's seabed
 	instances.Transforms = append(instances.Transforms, graphics.Identity())
