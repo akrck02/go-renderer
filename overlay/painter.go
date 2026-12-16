@@ -60,8 +60,8 @@ type Lighting struct {
 	Area [4]float32
 }
 
-// Frame is what the layout needs to know about the frame being drawn.
-type Frame struct {
+// layoutFrame is what the layout needs to know about the frame being drawn.
+type layoutFrame struct {
 	ViewProjection graphics.Matrix // the camera's projection times its view
 	Width, Height  int             // framebuffer size in pixels
 	Scale          float32         // framebuffer pixels per layout pixel: 2 on a high-density screen; 0 = 1
@@ -139,12 +139,12 @@ func (painter *Painter) Pictures() *Pictures { return painter.pictures }
 // slice is reused by the next call.
 func (painter *Painter) PaintList(list *draw2d.List, width, height int, scale float32) []Quad {
 	painter.list.Drawing = list
-	return painter.paint(&painter.list, nil, Frame{Width: width, Height: height, Scale: scale})
+	return painter.paint(&painter.list, nil, layoutFrame{Width: width, Height: height, Scale: scale})
 }
 
 // paint lays out the whole overlay for a frame. anchors holds the world transform of the nodes
 // labels are anchored to; labels whose node is missing are not drawn.
-func (painter *Painter) paint(overlay *scene.Overlay, anchors map[*scene.Node]graphics.Matrix, frame Frame) []Quad {
+func (painter *Painter) paint(overlay *scene.Overlay, anchors map[*scene.Node]graphics.Matrix, frame layoutFrame) []Quad {
 	painter.atlas.beginFrame()
 	painter.paintFrame(overlay, anchors, frame)
 	if painter.atlas.restarted { // what the frame placed before the atlas started again is gone
@@ -157,7 +157,7 @@ func (painter *Painter) paint(overlay *scene.Overlay, anchors map[*scene.Node]gr
 }
 
 // paintFrame lays out the whole overlay for a frame into the painter's quads.
-func (painter *Painter) paintFrame(overlay *scene.Overlay, anchors map[*scene.Node]graphics.Matrix, frame Frame) {
+func (painter *Painter) paintFrame(overlay *scene.Overlay, anchors map[*scene.Node]graphics.Matrix, frame layoutFrame) {
 	painter.quads, painter.occupied, painter.fittedTexts = painter.quads[:0], painter.occupied[:0], painter.fittedTexts[:0]
 	painter.snapshots.reset()
 	painter.lights.reset(frame.Width, frame.Height)
@@ -184,7 +184,7 @@ func (painter *Painter) PaintScene(world *scene.Scene, viewProjection graphics.M
 			painter.anchored[label.Node] = true
 		}
 	}
-	frame := Frame{ViewProjection: viewProjection, Width: width, Height: height, Scale: scale,
+	frame := layoutFrame{ViewProjection: viewProjection, Width: width, Height: height, Scale: scale,
 		VerticalScale: world.Environment.Effective().VerticalScale}
 	return painter.paint(&world.Overlay, painter.anchorsIn(world), frame)
 }
@@ -205,25 +205,26 @@ func (painter *Painter) anchorsIn(world *scene.Scene) map[*scene.Node]graphics.M
 	return painter.anchors
 }
 
-// Snapshots lists where, in the quads Paint just gave, the backend takes and blurs a picture of the
-// frame so far; empty when nothing on screen is frosted, which then costs nothing.
+// Snapshots lists where, in the quads PaintList or PaintScene just gave, the backend takes and
+// blurs a picture of the frame so far; empty when nothing on screen is frosted, which then costs
+// nothing.
 func (painter *Painter) Snapshots() []Snapshot { return painter.snapshots.taken }
 
-// Lights are the lights Paint laid out, which the Lightings take in turn.
+// Lights are the lights PaintList or PaintScene laid out, which the Lightings take in turn.
 func (painter *Painter) Lights() []LightQuad { return painter.lights.quads }
 
-// Lightings list where, in the quads Paint just gave, the backend lights what it drew so far;
-// empty when nothing is lit, which then costs nothing.
+// Lightings list where, in the quads PaintList or PaintScene just gave, the backend lights what
+// it drew so far; empty when nothing is lit, which then costs nothing.
 func (painter *Painter) Lightings() []Lighting { return painter.lights.lightings }
 
-func (frame Frame) scale() float32 {
+func (frame layoutFrame) scale() float32 {
 	if frame.Scale <= 0 {
 		return 1
 	}
 	return frame.Scale
 }
 
-func (frame Frame) verticalScale() float32 {
+func (frame layoutFrame) verticalScale() float32 {
 	if frame.VerticalScale <= 0 {
 		return 1
 	}

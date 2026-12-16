@@ -113,7 +113,7 @@ func TestHugeTextIsDrawnFullSizeFromAGlyphOfBoundedSize(test *testing.T) {
 	firstSide := painter.atlas.Image.Rect.Dx()
 	list := &draw2d.List{}
 	list.Text("H", 0, size, size, draw2d.Regular, white)
-	quads := painter.paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600, Scale: 1})
+	quads := painter.paint(&scene.Overlay{Drawing: list}, nil, layoutFrame{Width: 800, Height: 600, Scale: 1})
 	if len(quads) != 1 {
 		test.Fatalf("one letter drew %d quads", len(quads))
 	}
@@ -161,7 +161,7 @@ func paintedHeadline(test *testing.T, text string, size float32) []Quad {
 func paintAt(painter *Painter, text string, size float32) []Quad {
 	list := &draw2d.List{}
 	list.Text(text, 10, 1100, size, draw2d.Regular, white)
-	return painter.paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 3000, Height: 1400, Scale: 1})
+	return painter.paint(&scene.Overlay{Drawing: list}, nil, layoutFrame{Width: 3000, Height: 1400, Scale: 1})
 }
 
 // An emoji in a headline above 256 pixels is drawn, stretched as the letters are, as wide as it is
@@ -373,7 +373,7 @@ func TestAnEmptyTextDrawsNothing(test *testing.T) {
 		test.Fatalf("an empty text drew %d quads", len(quads))
 	}
 	notice := &scene.Overlay{Notices: []scene.Notice{{}}}
-	if quads := painter.paint(notice, nil, Frame{Width: 800, Height: 600, Scale: 1}); len(quads) != 0 {
+	if quads := painter.paint(notice, nil, layoutFrame{Width: 800, Height: 600, Scale: 1}); len(quads) != 0 {
 		test.Fatalf("an empty notice drew %d quads", len(quads))
 	}
 }

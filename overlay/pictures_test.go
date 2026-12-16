@@ -71,7 +71,9 @@ func TestAChangedPictureIsCopiedAgainInPlace(test *testing.T) {
 	picture := stripes(8, 8)
 	var list draw2d.List
 	list.Image(picture, draw2d.Rectangle{Width: 80, Height: 80}, 0, white)
-	paint := func() { painter.paint(&scene.Overlay{Drawing: &list}, nil, Frame{Width: 800, Height: 600, Scale: 1}) }
+	paint := func() {
+		painter.paint(&scene.Overlay{Drawing: &list}, nil, layoutFrame{Width: 800, Height: 600, Scale: 1})
+	}
 	paint()
 	pictures := painter.Pictures()
 	if whole, _ := pictures.Pending(); !whole {

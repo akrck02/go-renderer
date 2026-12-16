@@ -220,6 +220,8 @@ Six changes are not a removed name, so the table below cannot show them:
   with `PaintScene` as before. `Paint(overlay, anchors, frame)` is gone. A call that wrapped a list
   in an overlay, `painter.Paint(&scene.Overlay{Drawing: list}, nil, overlay.Frame{Width: width,
   Height: height, Scale: scale})`, becomes `painter.PaintList(list, width, height, scale)`.
+  `Frame`, which only `Paint` took, is gone with it, and so are `Project` and `Projection`, which
+  placed a world point on screen for the labels and had no caller outside the overlay.
 
 ## Names gone since v0.4.0 for other reasons
 

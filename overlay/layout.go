@@ -46,24 +46,24 @@ func (area rectangle) moved(x, y int) rectangle {
 	return rectangle{area.left + x, area.top + y, area.right + x, area.bottom + y}
 }
 
-// Projection is where a point of the world falls on screen.
-type Projection struct {
+// screenPoint is where a point of the world falls on screen.
+type screenPoint struct {
 	X, Y    float32 // pixels from the top-left corner
 	Depth   float32 // -1 at the near plane, 1 at the far plane: smaller is nearer
 	Visible bool    // in front of the camera and inside the screen
 }
 
-// Project places a world point on screen, applying the vertical exaggeration as the scene
+// project places a world point on screen, applying the vertical exaggeration as the scene
 // shaders do.
-func Project(point graphics.Vector, frame Frame) Projection {
+func project(point graphics.Vector, frame layoutFrame) screenPoint {
 	point[1] *= frame.verticalScale()
 	point[3] = 1
 	clip := frame.ViewProjection.Apply(point)
 	if clip[3] <= 1e-6 {
-		return Projection{}
+		return screenPoint{}
 	}
 	x, y, depth := clip[0]/clip[3], clip[1]/clip[3], clip[2]/clip[3]
-	projection := Projection{
+	projection := screenPoint{
 		X:     (x + 1) / 2 * float32(frame.Width),
 		Y:     (1 - y) / 2 * float32(frame.Height),
 		Depth: depth,
@@ -90,12 +90,12 @@ func anchorPoint(label *scene.Label, anchors map[*scene.Node]graphics.Matrix) (g
 // placedLabel is a label that is on screen this frame.
 type placedLabel struct {
 	label      *scene.Label
-	projection Projection
+	projection screenPoint
 }
 
 // paintLabels draws the labels nearest first, skipping any that would cover one already drawn
 // (or the header and the notices), so a crowded view stays readable.
-func (painter *labelPainter) paintLabels(labels []*scene.Label, anchors map[*scene.Node]graphics.Matrix, frame Frame) {
+func (painter *labelPainter) paintLabels(labels []*scene.Label, anchors map[*scene.Node]graphics.Matrix, frame layoutFrame) {
 	placed := painter.placedLabels[:0]
 	for _, label := range labels {
 		if label == nil || label.Hidden || label.IsEmpty() {
@@ -105,7 +105,7 @@ func (painter *labelPainter) paintLabels(labels []*scene.Label, anchors map[*sce
 		if !found {
 			continue
 		}
-		projection := Project(point, frame)
+		projection := project(point, frame)
 		if projection.Visible {
 			placed = append(placed, placedLabel{label, projection})
 		}

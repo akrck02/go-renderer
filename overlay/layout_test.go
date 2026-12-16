@@ -14,22 +14,22 @@ import (
 
 func TestAPointIsProjectedOntoTheScreen(test *testing.T) {
 	frame := testFrame()
-	centre := Project(graphics.Vector{0, 0, 0, 1}, frame)
+	centre := project(graphics.Vector{0, 0, 0, 1}, frame)
 	if !centre.Visible || abs(centre.X-400) > 0.5 || abs(centre.Y-300) > 0.5 {
 		test.Fatalf("the target falls in the middle of the screen: %+v", centre)
 	}
-	above := Project(graphics.Vector{0, 1, 0, 1}, frame)
+	above := project(graphics.Vector{0, 1, 0, 1}, frame)
 	if above.Y >= centre.Y {
 		test.Fatalf("up in the world is up on screen")
 	}
-	if behind := Project(graphics.Vector{0, 0, 20, 1}, frame); behind.Visible {
+	if behind := project(graphics.Vector{0, 0, 20, 1}, frame); behind.Visible {
 		test.Fatalf("points behind the camera are hidden")
 	}
-	if aside := Project(graphics.Vector{100, 0, 0, 1}, frame); aside.Visible {
+	if aside := project(graphics.Vector{100, 0, 0, 1}, frame); aside.Visible {
 		test.Fatalf("points off screen are hidden")
 	}
 	frame.VerticalScale = 2
-	if exaggerated := Project(graphics.Vector{0, 1, 0, 1}, frame); exaggerated.Y >= above.Y {
+	if exaggerated := project(graphics.Vector{0, 1, 0, 1}, frame); exaggerated.Y >= above.Y {
 		test.Fatalf("the vertical exaggeration lifts the point")
 	}
 }

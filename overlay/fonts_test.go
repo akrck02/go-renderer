@@ -27,7 +27,7 @@ func TestAGlyphThatCannotFitIsTriedOnceAndRemembered(test *testing.T) {
 	painter.SetLargestTextureSide(64)
 	var list draw2d.List
 	list.Text("W", 0, 150, 120, draw2d.Bold, white)
-	overlay, frame := &scene.Overlay{Drawing: &list}, Frame{Width: 800, Height: 600}
+	overlay, frame := &scene.Overlay{Drawing: &list}, layoutFrame{Width: 800, Height: 600}
 	painter.paint(overlay, nil, frame)
 	painter.paint(overlay, nil, frame)
 	if allocations := testing.AllocsPerRun(10, func() { painter.paint(overlay, nil, frame) }); allocations != 0 {

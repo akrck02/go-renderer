@@ -112,19 +112,6 @@ type Fonts struct {
 |---|---|
 | `func SystemFonts() (Fonts, error)` | SystemFonts are the fonts the system draws its own interface with, so a program reads like the rest of the device and like a web page using system-ui on it, and the one it reads code in (Mono). |
 
-### Frame
-
-Frame is what the layout needs to know about the frame being drawn.
-
-```go
-type Frame struct {
-	ViewProjection graphics.Matrix // the camera's projection times its view
-	Width, Height  int             // framebuffer size in pixels
-	Scale          float32         // framebuffer pixels per layout pixel: 2 on a high-density screen; 0 = 1
-	VerticalScale  float32         // the scene's vertical exaggeration; 0 = 1
-}
-```
-
 ### LightQuad
 
 LightQuad is a light laid out: a square of the screen it shines on, its colour (alpha: its intensity) and either a picture it shines through (Pictured), or a disc that is full inside Inner (a share of the square's half side) and fades to nothing at its edge. A light added inside a draw2d clip shines only inside it (Clip, when Clipped): its square stays whole, so its disc or picture keeps its shape, and the backend draws only the part of it within the clip (AppendLightVertices does).
@@ -195,14 +182,14 @@ type Painter struct {
 |---|---|
 | `func NewPainter(chosen Fonts) (*Painter, error)` | NewPainter reads the fonts (Fonts{} for the default ones) and prepares an empty atlas. |
 | `func (painter *Painter) Atlas() *Atlas` | Atlas returns the image the quads point into. |
-| `func (painter *Painter) Lightings() []Lighting` | Lightings list where, in the quads Paint just gave, the backend lights what it drew so far; empty when nothing is lit, which then costs nothing. |
-| `func (painter *Painter) Lights() []LightQuad` | Lights are the lights Paint laid out, which the Lightings take in turn. |
+| `func (painter *Painter) Lightings() []Lighting` | Lightings list where, in the quads PaintList or PaintScene just gave, the backend lights what it drew so far; empty when nothing is lit, which then costs nothing. |
+| `func (painter *Painter) Lights() []LightQuad` | Lights are the lights PaintList or PaintScene laid out, which the Lightings take in turn. |
 | `func (painter *Painter) PaintList(list *draw2d.List, width, height int, scale float32) []Quad` | PaintList lays out a draw list for a frame of width × height pixels with nothing in a world to anchor labels to: a flat interface. |
 | `func (painter *Painter) PaintScene(world *scene.Scene, viewProjection graphics.Matrix, width, height int, scale float32) []Quad` | PaintScene lays out a scene's overlay for a frame of width × height pixels seen through viewProjection, its labels following their nodes: only the transforms of those nodes are worked out. |
 | `func (painter *Painter) Pictures() *Pictures` | Pictures returns the image pictured quads read their colours from. |
 | `func (painter *Painter) Report(message string)` | Report tells the program of a problem a frame works around: through Warn when the program set it, otherwise through warnByDefault (the default slog logger; a line on the console on the Nintendo 3DS, where slog would cost about 42 KB of every program). |
 | `func (painter *Painter) SetLargestTextureSide(side int)` | SetLargestTextureSide keeps the atlas and the pictures image within side pixels a side: the largest texture the device takes (gles.Limits). |
-| `func (painter *Painter) Snapshots() []Snapshot` | Snapshots lists where, in the quads Paint just gave, the backend takes and blurs a picture of the frame so far; empty when nothing on screen is frosted, which then costs nothing. |
+| `func (painter *Painter) Snapshots() []Snapshot` | Snapshots lists where, in the quads PaintList or PaintScene just gave, the backend takes and blurs a picture of the frame so far; empty when nothing on screen is frosted, which then costs nothing. |
 
 ### Pictures
 
@@ -221,22 +208,6 @@ type Pictures struct {
 | `func (pictures *Pictures) Pending() (whole bool, areas []image.Rectangle)` | Pending tells what to upload: the whole image, or only some areas of it (none when nothing changed). |
 | `func (pictures *Pictures) Size() int` | Size returns the side of the square image, in pixels: 0 before the first picture. |
 | `func (pictures *Pictures) Uploaded()` | Uploaded forgets what Pending told. |
-
-### Projection
-
-Projection is where a point of the world falls on screen.
-
-```go
-type Projection struct {
-	X, Y    float32 // pixels from the top-left corner
-	Depth   float32 // -1 at the near plane, 1 at the far plane: smaller is nearer
-	Visible bool    // in front of the camera and inside the screen
-}
-```
-
-| Function or method | |
-|---|---|
-| `func Project(point graphics.Vector, frame Frame) Projection` | Project places a world point on screen, applying the vertical exaggeration as the scene shaders do. |
 
 ### Quad
 

@@ -61,7 +61,7 @@ func TestIconsAreDrawnByName(test *testing.T) {
 func paintWithSnapshots(test *testing.T, list *draw2d.List, scale float32) ([]Quad, []Snapshot) {
 	test.Helper()
 	painter := newTestPainter(test)
-	quads := painter.paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600, Scale: scale})
+	quads := painter.paint(&scene.Overlay{Drawing: list}, nil, layoutFrame{Width: 800, Height: 600, Scale: scale})
 	return quads, painter.Snapshots()
 }
 
@@ -135,7 +135,7 @@ func TestEachLayerWithBackdropsTakesItsOwnSnapshot(test *testing.T) {
 func paintWithLights(test *testing.T, list *draw2d.List, scale float32) ([]Quad, []LightQuad, []Lighting) {
 	test.Helper()
 	painter := newTestPainter(test)
-	quads := painter.paint(&scene.Overlay{Drawing: list}, nil, Frame{Width: 800, Height: 600, Scale: scale})
+	quads := painter.paint(&scene.Overlay{Drawing: list}, nil, layoutFrame{Width: 800, Height: 600, Scale: scale})
 	return quads, painter.Lights(), painter.Lightings()
 }
 

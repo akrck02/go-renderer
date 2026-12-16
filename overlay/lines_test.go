@@ -161,7 +161,7 @@ func TestFittingATextNeverCutsAFlagInHalf(test *testing.T) {
 func TestALongNoticeIsCutWithoutAGarbageOfShorterCopies(test *testing.T) {
 	painter := newTestPainter(test)
 	long := &scene.Overlay{Notices: []scene.Notice{{Text: strings.Repeat("abcdefghij ", 100)}}}
-	frame := Frame{Width: 800, Height: 600, Scale: 1}
+	frame := layoutFrame{Width: 800, Height: 600, Scale: 1}
 	painter.paint(long, nil, frame)
 	const fewAllocations = 10
 	if allocations := testing.AllocsPerRun(2, func() { painter.paint(long, nil, frame) }); allocations > fewAllocations {
@@ -376,7 +376,7 @@ func TestATextCutToFitJoinsAnAccentToItsLetterAsPaintedTextDoes(test *testing.T)
 	if err != nil {
 		test.Fatal(err)
 	}
-	frame := Frame{Width: 800, Height: 600, Scale: 1}
+	frame := layoutFrame{Width: 800, Height: 600, Scale: 1}
 	apart := slices.Clone(painter.paint(&scene.Overlay{Notices: []scene.Notice{{Text: "Café"}}}, nil, frame))
 	whole := painter.paint(&scene.Overlay{Notices: []scene.Notice{{Text: "Café"}}}, nil, frame)
 	if !slices.Equal(apart, whole) {
