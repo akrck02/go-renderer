@@ -93,3 +93,24 @@ func TestAZeroEnvironmentIsLitAndItsSkyShowsTheSunAsTheDefaultOne(test *testing.
 			sky.sunDirection, sky.sunColor, defaults.SunDirection.Normalize(), defaults.SunColor)
 	}
 }
+
+// With ExactLight a program's zeros mean none (a cave with no ambient, a night with no sun), as
+// on OpenGL: Metal must not fill them with the default light, and a field set keeps its value.
+func TestAnExactLightKeepsItsZerosAndItsValuesOnMetal(test *testing.T) {
+	exact := scene.Environment{ExactLight: true, SunColor: graphics.Vector{0.5, 0.5, 0.5, 1}}
+	frame := frameUniformsFor(exact, sceneplan.Frame{}, viewpoint.Lens{}, 0, false)
+	if frame.ambient != 0 {
+		test.Errorf("an exact light with no ambient is lit with ambient %v", frame.ambient)
+	}
+	sky := skyUniformsFor(exact, scene.Daylight{}, viewpoint.Lens{}, graphics.Identity(), 0)
+	if sky.sunDirection != (graphics.Vector{}) || sky.sunColor != exact.SunColor {
+		test.Errorf("an exact light's sky has the sun at %v in %v, want none at all in %v", sky.sunDirection, sky.sunColor, exact.SunColor)
+	}
+	partial := scene.Environment{Ambient: 0.2}
+	if frame := frameUniformsFor(partial, sceneplan.Frame{}, viewpoint.Lens{}, 0, false); frame.ambient != 0.2 {
+		test.Errorf("an ambient set to 0.2 is drawn as %v", frame.ambient)
+	}
+	if sky := skyUniformsFor(partial, scene.Daylight{}, viewpoint.Lens{}, graphics.Identity(), 0); sky.sunColor != scene.DefaultEnvironment().SunColor {
+		test.Errorf("an environment that sets only its ambient has a sun of %v, want the default one", sky.sunColor)
+	}
+}
