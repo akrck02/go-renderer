@@ -23,8 +23,6 @@ type Window struct {
 	// capturing keeps the last frame in the back buffer (no swap) so it can be read: after a swap
 	// the front buffer is undefined on some platforms (Wayland), and reading it gives an empty image
 	capturing bool
-	// unchangedFrames counts frames skipped because they would repeat the last one shown.
-	unchangedFrames int
 }
 
 // Run opens the window and runs the application until it closes or sets Stop; a Headless
@@ -88,13 +86,9 @@ func (opengl *Window) start(app *window.Application) error {
 }
 
 // Draw draws a frame: the immediate-mode matrices from the application's camera, a clear to its
-// background, then its Draw callback. A frame the application says is Unchanged is skipped.
+// background, then its Draw callback.
 func (opengl *Window) Draw(app *window.Application) error {
 	presenting := opengl.window != nil && !opengl.capturing
-	if presenting && app.Unchanged != nil && app.Unchanged(app) {
-		opengl.unchangedFrames++
-		return nil // the window already shows this picture
-	}
 	if app.FlatOnly {
 		return opengl.drawFlat(app, presenting)
 	}

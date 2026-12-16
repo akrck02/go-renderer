@@ -73,8 +73,6 @@ func (renderer *SceneRenderer) capturedPicture() *image.NRGBA { return renderer.
 // metalWindow is a GLFW window with no OpenGL context, run by the shared window loop.
 type metalWindow struct {
 	window *glfw.Window
-	// unchangedFrames counts frames skipped because they would repeat the last one shown.
-	unchangedFrames int
 }
 
 // run opens the window, makes its renderer and runs the loop, or captures one frame.
@@ -105,7 +103,7 @@ func (metal *metalWindow) run(app *window.Application, makeRenderer func(*glfw.W
 	if app.Kind == window.Headless {
 		return metal.capture(app, clock, renderer)
 	}
-	return desktop.Run(glfwWindow, app, clock, func() error { return metal.drawFrame(app) })
+	return desktop.Run(glfwWindow, app, clock, func() error { return drawApplication(app) })
 }
 
 // openWindow makes a window with no OpenGL context, for a Metal layer.
@@ -125,15 +123,6 @@ func openWindow(app *window.Application) (*glfw.Window, error) {
 		glfwWindow.SetSizeLimits(max(app.MinWidth, glfw.DontCare), max(app.MinHeight, glfw.DontCare), glfw.DontCare, glfw.DontCare)
 	}
 	return glfwWindow, nil
-}
-
-// drawFrame draws and shows a frame, unless the application says it would look like the last one.
-func (metal *metalWindow) drawFrame(app *window.Application) error {
-	if app.Unchanged != nil && app.Unchanged(app) {
-		metal.unchangedFrames++
-		return nil
-	}
-	return drawApplication(app)
 }
 
 // drawApplication calls the application's Draw callback, if it has one.

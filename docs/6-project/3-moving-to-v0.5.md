@@ -208,6 +208,14 @@ Six changes are not a removed name, so the table below cannot show them:
   switch or assertion on `*software.Window` no longer compiles and cannot tell them apart: compare
   the value (`backend == software.Window`), or the error its methods return (`errors.Is(err,
   software.NotImplemented)`).
+- A window loop runs a frame with one call, `clock.Frame(app, window.Surface{Resized: resized},
+  paint)`, which gives back whether a step ran and whether the frame was painted. It replaces the
+  three calls `window` gave a loop, made in order: `StepFrame(clock, app, resized)`, then
+  `PaintWanted(app, fresh, behind, stepped)`, then `NoteFrameRequest(clock, app)` after painting.
+  All three are gone. `Surface`'s `Fresh` and `Behind` stand for `PaintWanted`'s
+  two flags, and `Exposed` for a repaint the system asked for. The desktop's `opengl.Window.Draw`
+  no longer skips a frame that `Application.Unchanged` says repeats, because the loop already
+  checks before it draws. A program that calls `Draw` itself checks `Unchanged` first.
 
 ## Names gone since v0.4.0 for other reasons
 
