@@ -181,3 +181,20 @@ func TestABatchsLevelMaterialReplacesTheFinerOnesInTheUniforms(test *testing.T) 
 		test.Errorf("a coarser batch casts with %+v, want %+v", cast, want)
 	}
 }
+
+// glTF's default is single-sided: a material not DoubleSided hides its back faces, as OpenGL and
+// gles hide them since a83. The shadow and seabed passes draw both sides, as OpenGL's depth
+// programs do, so a single-sided wall still casts its shadow when the sun is behind it.
+func TestOnlyASingleSidedMaterialHidesItsBackAndOnlyInTheMainPass(test *testing.T) {
+	command := sceneplan.Command{World: graphics.Identity(), Material: &scene.Material{}}
+	if drawn := drawUniformsFor(command, false, nil); drawn.singleSided != 1 {
+		test.Error("a single-sided material shows its back")
+	}
+	if cast := casterUniforms(command); cast.singleSided != 0 {
+		test.Error("a single-sided caster casts only from its front")
+	}
+	command.Material = &scene.Material{DoubleSided: true}
+	if drawn := drawUniformsFor(command, false, nil); drawn.singleSided != 0 {
+		test.Error("a double-sided material hides its back")
+	}
+}

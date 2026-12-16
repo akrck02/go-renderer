@@ -97,7 +97,7 @@ struct DrawUniforms {
     int seaSurface;                 // 1 for the environment's sea; rivers and lakes keep their own colour
     int lightCount;                 // the point lights this draw takes, up to four (sceneplan.MaxLightsPerDraw)
     float alphaCutoff;              // under it the surface is cut away (scene.Material.AlphaCutoff)
-    int unused2;
+    int singleSided;                // 1: the surface's back is not drawn (scene.Material.DoubleSided false)
     float4 lightPositions[4];       // xyz: where, w: the outer radius
     float4 lightColors[4];          // rgb: linear colour times intensity, w: the inner radius
     float4 texturePlacement;        // scale along u and v, then offset along u and v
@@ -477,6 +477,7 @@ fragment float4 sceneFragment(SceneVaryings input [[stage_in]],
                               texture2d<float> surfaceTexture [[texture(2)]]) {
     // a mirrored model's triangles are wound clockwise, so Metal takes its front for its back
     bool front = frontFacing != (input.handedness < 0.0);
+    if (draw.singleSided == 1 && !front) discard_fragment(); // glTF's back-face culling, mirrored models included
     float4 color = input.surfaceColor * draw.baseColor;
     if (draw.textured == 1) color *= sampleSurface(surfaceTexture, input.surfaceUV, draw.textureSampling);
     if (draw.alphaCutoff > 0.0) {

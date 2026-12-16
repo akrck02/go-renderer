@@ -62,9 +62,9 @@ type drawUniforms struct {
 	foliage               int32
 	levelVariationEnabled int32
 	seaSurface            int32
-	lightCount            int32   // the point lights this draw takes, up to sceneplan.MaxLightsPerDraw
-	alphaCutoff           float32 // under it the surface is cut away (scene.Material.AlphaCutoff)
-	unused                int32
+	lightCount            int32                                       // the point lights this draw takes, up to sceneplan.MaxLightsPerDraw
+	alphaCutoff           float32                                     // under it the surface is cut away (scene.Material.AlphaCutoff)
+	singleSided           int32                                       // 1: the surface's back is not drawn (scene.Material.DoubleSided false)
 	lightPositions        [sceneplan.MaxLightsPerDraw]graphics.Vector // xyz: where, w: the outer radius
 	lightColors           [sceneplan.MaxLightsPerDraw]graphics.Vector // rgb: linear colour times intensity, w: the inner radius
 	texturePlacement      [4]float32                                  // scale along u and v, then offset along u and v
@@ -189,7 +189,7 @@ func casterUniforms(command sceneplan.Command) drawUniforms {
 // the material is masked, as casterUniforms says.
 func (uniforms *drawUniforms) setMaterial(material *scene.Material, main bool) {
 	uniforms.sway, uniforms.baseColor, uniforms.alphaCutoff = material.Sway, graphics.Vector{}, 0
-	uniforms.depthBias, uniforms.kind, uniforms.foliage = 0, 0, 0
+	uniforms.depthBias, uniforms.kind, uniforms.foliage, uniforms.singleSided = 0, 0, 0, 0
 	uniforms.textured, uniforms.textureSampling, uniforms.texturePlacement = 0, 0, [4]float32{}
 	if !main && !isMasked(material) {
 		return
@@ -201,6 +201,7 @@ func (uniforms *drawUniforms) setMaterial(material *scene.Material, main bool) {
 	}
 	if main {
 		uniforms.depthBias, uniforms.kind, uniforms.foliage = material.DepthBias, int32(material.Kind), boolean(material.Foliage)
+		uniforms.singleSided = boolean(!material.DoubleSided)
 	}
 }
 

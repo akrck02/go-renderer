@@ -292,7 +292,7 @@ honours only the fields they stand for (`BlendingOf(command) == BlendAdditive` s
 | `Name` | nothing: it names the material for people and files | — | — | — | — | — |
 | `Kind` | a shading model: lit, unlit, water, a waterfall or a glow | each renderer | yes | yes | yes | yes |
 | `BaseColor` | a colour multiplied with the vertex colours | `sceneplan.BaseColorOf` | yes | yes | yes | yes |
-| `DoubleSided` | both faces drawn; when false, the back is left out | each renderer | yes | yes | no | no |
+| `DoubleSided` | both faces drawn; when false, the back is left out | each renderer | yes | yes | yes | no |
 | `Transparent` | blending over what is behind, drawn after what is opaque | `sceneplan.BlendingOf` | yes | yes | no | yes |
 | `AlphaCutoff` | nothing drawn where the opacity is under it | each renderer | yes | yes | yes | yes |
 | `Additive` | its light added to what is behind | `sceneplan.BlendingOf` | yes | yes | yes | yes |

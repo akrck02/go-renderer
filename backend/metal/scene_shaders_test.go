@@ -59,3 +59,13 @@ func TestTheSceneShadersCutAMaskedMaterial(test *testing.T) {
 		}
 	}
 }
+
+// A single-sided surface's back is cut in the fragment, by the side seen once the model's
+// handedness has turned it round (as OpenGL's seenFromBehind), not by the encoder's cull mode:
+// the instances of one draw can mirror differently, and a mirrored one's front is wound clockwise.
+func TestASingleSidedSurfacesBackIsCutByTheSideSeen(test *testing.T) {
+	const cut = "if (draw.singleSided == 1 && !front) discard_fragment();"
+	if !strings.Contains(sceneShaderSource, cut) {
+		test.Errorf("the scene shader lacks %q", cut)
+	}
+}
