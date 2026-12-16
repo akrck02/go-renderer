@@ -62,3 +62,21 @@ func TestTheLightShaderPlacesItsDiscFromTheLightsDisc(test *testing.T) {
 		test.Error("flat_darwin.m's light shader does not read the disc lights.go writes")
 	}
 }
+
+// flat_darwin.h and the shader's Light read screen, colour, picture and disc as four 16-byte
+// vectors in that order, then inner: a field moved on the Go side would shift every one after it.
+func TestALightsFieldsSitWhereTheShaderReadsThem(test *testing.T) {
+	var each light
+	offsets := map[string][2]uintptr{
+		"screen":  {unsafe.Offsetof(each.screen), 0},
+		"color":   {unsafe.Offsetof(each.color), 16},
+		"picture": {unsafe.Offsetof(each.picture), 32},
+		"disc":    {unsafe.Offsetof(each.disc), 48},
+		"inner":   {unsafe.Offsetof(each.inner), 64},
+	}
+	for name, offset := range offsets {
+		if offset[0] != offset[1] {
+			test.Errorf("a light's %s is at byte %d; the shader reads it at %d", name, offset[0], offset[1])
+		}
+	}
+}

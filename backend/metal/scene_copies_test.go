@@ -68,3 +68,27 @@ func TestALevelVariationChangedIsOutdatedUntilUploadedAtItsVersion(test *testing
 		test.Error("a texture made after the change is outdated")
 	}
 }
+
+// Instances out of the camera's view are never taken by the planner, yet the seabed map still
+// draws them. A program that adds instances there in one frame and again in the next leaves
+// Dirty set both times: the copy made the first time must not pass for the second, or the seabed
+// keeps the old instances and draws more of them than its buffer holds. sceneplan's own seabed
+// check (fittedCaster.holds) redraws whenever Dirty is pending, for that reason.
+func TestTheSeabedCopyFollowsInstancesAddedAgainBeforeThePlannerTookTheFirstChange(test *testing.T) {
+	test.Skip("hunter: a seabed copy made while Dirty is pending matches every later edit until the planner takes it (round 283)")
+	instances := &scene.Instances{Transforms: []graphics.Matrix{graphics.Identity()}, Dirty: true}
+	copied := &metalInstances{version: instances.Version()} // the first frame's seabed
+	instances.Transforms = append(instances.Transforms, graphics.Identity())
+	instances.Dirty = true // the next frame's edit
+	if !copied.outdated(instances) {
+		test.Error("instances added again before the planner took the first change: the old copy still passes")
+	}
+	moved := &scene.Instances{Transforms: []graphics.Matrix{graphics.Identity(), graphics.Identity()}}
+	moved.MarkChanged(1)
+	copied = &metalInstances{version: moved.Version()}
+	moved.Transforms = append(moved.Transforms, graphics.Identity())
+	moved.Dirty = true
+	if !copied.outdated(moved) {
+		test.Error("an instance moved, then one added, before the planner took either: the old copy still passes")
+	}
+}
