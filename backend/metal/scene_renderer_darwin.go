@@ -47,6 +47,7 @@ type SceneRenderer struct {
 	shadowMap        unsafe.Pointer
 	shadowResolution int32
 	seabedMap        unsafe.Pointer
+	maskedDepthInUse bool // the masked depth pipeline is in use in the depth-only pass being drawn
 	placeholders     struct{ panorama, cube, levelVariation, instances, uvs unsafe.Pointer }
 	textures         *textureStore
 	constellations   *constellationBuffer
@@ -316,16 +317,26 @@ func (renderer *SceneRenderer) drawCommands(encoder unsafe.Pointer, commands []s
 // drawGeometry draws a command's mesh as seen from a viewpoint, culled and at the level of detail
 // sceneplan chooses, with these uniforms (their instanced flag is set here).
 func (renderer *SceneRenderer) drawGeometry(encoder unsafe.Pointer, command sceneplan.Command, view sceneplan.Viewpoint, which sceneplan.Pass, uniforms drawUniforms) {
-	readsTexture := which == sceneplan.MainPass || isMasked(command.Material)
+	main := which == sceneplan.MainPass
 	if command.Node.Instances != nil {
 		uniforms.instanced = 1
+		drawn := command.Material // the material the uniforms were made for
 		for _, batch := range renderer.planner.InstanceBatches(command, view, which) {
 			instances, _ := batch.Handle.(*metalBatch)
 			if instances == nil || batch.Count == 0 {
 				continue
 			}
+			// each level in its own material: in the shadow pass too, so a level cut out as a card
+			// casts the shadow of its picture, not of the finer version's
+			if material := sceneplan.LevelMaterial(batch.Mesh, command.Material); material != drawn {
+				drawn = material
+				uniforms.setMaterial(material, main)
+				if !main {
+					renderer.setDepthPipeline(encoder, material)
+				}
+			}
 			buffers := renderer.uploadMesh(batch.Mesh)
-			renderer.bindSurface(encoder, batch.Mesh, buffers, command.Material, readsTexture)
+			renderer.bindSurface(encoder, batch.Mesh, buffers, drawn, main || isMasked(drawn))
 			renderer.drawMesh(encoder, buffers, instances.buffer, batch.Count, &uniforms)
 			renderer.planner.Count(which, batch.Mesh, batch.Count)
 		}
@@ -336,7 +347,7 @@ func (renderer *SceneRenderer) drawGeometry(encoder unsafe.Pointer, command scen
 		return
 	}
 	buffers := renderer.uploadMesh(mesh)
-	renderer.bindSurface(encoder, mesh, buffers, command.Material, readsTexture)
+	renderer.bindSurface(encoder, mesh, buffers, command.Material, main || isMasked(command.Material))
 	renderer.drawMesh(encoder, buffers, renderer.placeholders.instances, 0, &uniforms)
 	renderer.planner.Count(which, mesh, 0)
 }
@@ -378,19 +389,18 @@ func (renderer *SceneRenderer) drawShadows(frame unsafe.Pointer, environment sce
 	}
 	renderer.matchShadowResolution()
 	encoder := C.scenePassBeginDepth(frame, renderer.shadowMap)
-	C.sceneEncoderSetPipeline(encoder, renderer.pipelines.depthOnly)
+	renderer.beginDepthPass(encoder)
 	C.sceneEncoderSetDepthState(encoder, renderer.depthStates.shadow)
 	// the OpenGL renderer's PolygonOffset(2, 4): pushes casters back so lit surfaces do not shadow themselves
 	C.sceneEncoderSetDepthBias(encoder, 4, 2)
 	uniforms := shadowPassUniforms(environment, plan.Shadow.Region, seconds)
 	C.sceneEncoderSetVertexBytes(encoder, unsafe.Pointer(&uniforms), C.long(unsafe.Sizeof(uniforms)), 2)
 	C.sceneEncoderSetVertexTexture(encoder, renderer.placeholders.levelVariation, 0)
-	masked := false
 	for _, command := range plan.Commands {
 		if !sceneplan.CastsShadow(command) {
 			continue
 		}
-		masked = renderer.setDepthPipeline(encoder, command.Material, masked)
+		renderer.setDepthPipeline(encoder, command.Material)
 		renderer.drawGeometry(encoder, command, plan.Shadow.View, sceneplan.ShadowPass, casterUniforms(command))
 	}
 	C.sceneEncoderEnd(encoder)
@@ -417,20 +427,26 @@ func (renderer *SceneRenderer) shadowMapOrPlaceholder() unsafe.Pointer {
 	return renderer.seabedMap
 }
 
-// setDepthPipeline puts in use the depth-only pipeline a caster in a material needs, when it
-// differs from the one in use (masked tells which that is): the masked one, which cuts the caster
-// under its AlphaCutoff, or the plain one. It gives back which is now in use.
-func (renderer *SceneRenderer) setDepthPipeline(encoder unsafe.Pointer, material *scene.Material, masked bool) bool {
+// setDepthPipeline puts in use, in a depth-only pass, the pipeline a caster in a material needs,
+// when it differs from the one in use: the masked one, which cuts the caster under its
+// AlphaCutoff, or the plain one.
+func (renderer *SceneRenderer) setDepthPipeline(encoder unsafe.Pointer, material *scene.Material) {
 	wanted := isMasked(material)
-	if wanted == masked {
-		return masked
+	if wanted == renderer.maskedDepthInUse {
+		return
 	}
 	pipeline := renderer.pipelines.depthOnly
 	if wanted {
 		pipeline = renderer.pipelines.depthMasked
 	}
 	C.sceneEncoderSetPipeline(encoder, pipeline)
-	return wanted
+	renderer.maskedDepthInUse = wanted
+}
+
+// beginDepthPass puts the plain depth-only pipeline in use for a pass just begun.
+func (renderer *SceneRenderer) beginDepthPass(encoder unsafe.Pointer) {
+	C.sceneEncoderSetPipeline(encoder, renderer.pipelines.depthOnly)
+	renderer.maskedDepthInUse = false
 }
 
 // drawSeabed draws the depth of the ground seen from above when the plan says it changed.
@@ -439,15 +455,14 @@ func (renderer *SceneRenderer) drawSeabed(frame unsafe.Pointer, plan sceneplan.S
 		return
 	}
 	encoder := C.scenePassBeginDepth(frame, renderer.seabedMap)
-	C.sceneEncoderSetPipeline(encoder, renderer.pipelines.depthOnly)
+	renderer.beginDepthPass(encoder)
 	C.sceneEncoderSetDepthState(encoder, renderer.depthStates.shadow)
 	uniforms := seabedPassUniforms(plan.Region)
 	C.sceneEncoderSetVertexBytes(encoder, unsafe.Pointer(&uniforms), C.long(unsafe.Sizeof(uniforms)), 2)
 	C.sceneEncoderSetVertexTexture(encoder, renderer.placeholders.levelVariation, 0)
-	masked := false
 	for _, command := range plan.Casters {
 		// the whole mesh, without culling or levels of detail
-		masked = renderer.setDepthPipeline(encoder, command.Material, masked)
+		renderer.setDepthPipeline(encoder, command.Material)
 		ground := casterUniforms(command)
 		mesh := renderer.uploadMesh(command.Node.Mesh)
 		renderer.bindSurface(encoder, command.Node.Mesh, mesh, command.Material, isMasked(command.Material))

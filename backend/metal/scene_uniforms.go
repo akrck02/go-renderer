@@ -178,17 +178,30 @@ func shadowPassUniforms(environment scene.Environment, region sceneplan.ShadowRe
 // colour, cutoff and texture), as OpenGL's depth programs set them. The bias pulls a surface
 // towards the camera in the main pass; those passes have no camera, as OpenGL's passBias says.
 func casterUniforms(command sceneplan.Command) drawUniforms {
-	material := command.Material
-	uniforms := drawUniforms{model: command.World, sway: material.Sway}
-	if !isMasked(material) {
-		return uniforms
+	uniforms := drawUniforms{model: command.World}
+	uniforms.setMaterial(command.Material, false)
+	return uniforms
+}
+
+// setMaterial writes what a draw reads of its material, in place of any written before: an
+// instanced node's batches each take their level's material (sceneplan.LevelMaterial). The main
+// pass reads all of it; a depth-only pass (main false) reads the sway, and what the cut reads when
+// the material is masked, as casterUniforms says.
+func (uniforms *drawUniforms) setMaterial(material *scene.Material, main bool) {
+	uniforms.sway, uniforms.baseColor, uniforms.alphaCutoff = material.Sway, graphics.Vector{}, 0
+	uniforms.depthBias, uniforms.kind, uniforms.foliage = 0, 0, 0
+	uniforms.textured, uniforms.textureSampling, uniforms.texturePlacement = 0, 0, [4]float32{}
+	if !main && !isMasked(material) {
+		return
 	}
 	uniforms.baseColor, uniforms.alphaCutoff = sceneplan.BaseColorOf(material), material.AlphaCutoff
 	if sceneplan.IsTextured(material) {
 		uniforms.textured, uniforms.textureSampling = 1, textureSamplingOf(material.Texture)
 		uniforms.texturePlacement = sceneplan.TexturePlacement(material)
 	}
-	return uniforms
+	if main {
+		uniforms.depthBias, uniforms.kind, uniforms.foliage = material.DepthBias, int32(material.Kind), boolean(material.Foliage)
+	}
 }
 
 // isMasked tells whether a material is cut under its AlphaCutoff (a leaf or fence card): its
@@ -204,15 +217,9 @@ func seabedPassUniforms(region sceneplan.SeabedRegion) frameUniforms {
 
 // drawUniformsFor fills a draw of a command's material, as the OpenGL renderer's drawNode does.
 func drawUniformsFor(command sceneplan.Command, levelVariationActive bool, frameLights []sceneplan.FrameLight) drawUniforms {
-	material := command.Material
-	uniforms := drawUniforms{model: command.World, baseColor: sceneplan.BaseColorOf(material),
-		sway: material.Sway, depthBias: material.DepthBias, alphaCutoff: material.AlphaCutoff,
-		kind: int32(material.Kind), foliage: boolean(material.Foliage),
+	uniforms := drawUniforms{model: command.World,
 		levelVariationEnabled: boolean(command.SeaSurface && levelVariationActive), seaSurface: boolean(command.SeaSurface)}
-	if sceneplan.IsTextured(material) {
-		uniforms.textured, uniforms.textureSampling = 1, textureSamplingOf(material.Texture)
-		uniforms.texturePlacement = sceneplan.TexturePlacement(material)
-	}
+	uniforms.setMaterial(command.Material, true)
 	uniforms.lightCount = int32(command.Lights.Count)
 	for slot, index := range command.Lights.Indices[:command.Lights.Count] {
 		light := &frameLights[index]

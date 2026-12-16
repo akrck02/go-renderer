@@ -158,3 +158,26 @@ func TestAMaskedMaterialIsCutInEveryPass(test *testing.T) {
 		test.Errorf("a plain caster reads %+v, want no cut and no texture", plain)
 	}
 }
+
+// An instanced node's simpler versions may have materials of their own (a far tree drawn as a cut
+// card), and each batch is shaded in its level's (sceneplan.LevelMaterial), as on OpenGL. So the
+// uniforms made for the finer material, given the coarser one, must be the coarser's in every
+// field, in the main pass and as a caster: nothing of the finer material may be left behind.
+func TestABatchsLevelMaterialReplacesTheFinerOnesInTheUniforms(test *testing.T) {
+	finer := &scene.Material{BaseColor: graphics.Vector{0.2, 0.6, 0.2, 1}, Sway: 0.5, DepthBias: 0.01, Foliage: true,
+		Kind: scene.GlowKind, AlphaCutoff: 0.4, Texture: &scene.Texture{Picture: draw2d.NewBlankImage(1, 1), Sharp: true}}
+	coarser := &scene.Material{BaseColor: graphics.Vector{0.4, 0.4, 0.4, 1}}
+	command := sceneplan.Command{World: graphics.Identity(), Material: finer}
+	coarse := command
+	coarse.Material = coarser
+	drawn := drawUniformsFor(command, false, nil)
+	drawn.setMaterial(coarser, true)
+	if want := drawUniformsFor(coarse, false, nil); drawn != want {
+		test.Errorf("a coarser batch is shaded with %+v, want %+v", drawn, want)
+	}
+	cast := casterUniforms(command)
+	cast.setMaterial(coarser, false)
+	if want := casterUniforms(coarse); cast != want {
+		test.Errorf("a coarser batch casts with %+v, want %+v", cast, want)
+	}
+}
