@@ -136,6 +136,8 @@ void *scenePipelineCreate(void *handle, void *libraryHandle, const char *vertexN
 		descriptor.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
 		if (fragmentName != NULL) {
 			descriptor.fragmentFunction = [library newFunctionWithName:[NSString stringWithUTF8String:fragmentName]];
+		}
+		if (fragmentName != NULL && blending != sceneBlendNoColour) {
 			descriptor.colorAttachments[0].pixelFormat = MTLPixelFormatBGRA8Unorm;
 			applyBlending(descriptor.colorAttachments[0], blending);
 		}

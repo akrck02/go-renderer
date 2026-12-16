@@ -10,7 +10,7 @@ import (
 // the source, so a layout that drifts from the Go side fails here too.
 func TestTheSceneShadersCompile(test *testing.T) {
 	functions := []string{
-		"sceneVertex", "sceneFragment",
+		"sceneVertex", "sceneFragment", "maskedDepthFragment",
 		"skyVertex", "skyFragment",
 		"constellationVertex", "constellationLineFragment", "constellationPointFragment",
 		"overlayVertex", "overlayFragment",

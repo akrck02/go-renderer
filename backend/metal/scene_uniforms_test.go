@@ -133,8 +133,28 @@ func TestAnOrthographicFrameBiasesDepthAlongTheCamerasAxis(test *testing.T) {
 // cast its shadow out of place. OpenGL draws no bias in its depth-only passes (passBias).
 func TestAShadowCasterIsDrawnWithoutItsDepthBias(test *testing.T) {
 	command := sceneplan.Command{World: graphics.Identity(), Material: &scene.Material{DepthBias: 0.01, Sway: 0.5}}
-	caster := shadowCasterUniforms(command)
+	caster := casterUniforms(command)
 	if caster.depthBias != 0 || caster.sway != 0.5 || caster.model != command.World {
 		test.Errorf("a caster is drawn with %+v, want its model and sway and no depth bias", caster)
+	}
+}
+
+// A leaf card is a square whose picture is cut under its AlphaCutoff. Drawn whole, it shows and
+// casts a square; so its main draw carries the cutoff, and its casters in the shadow and seabed
+// passes carry what the cut reads (colour, cutoff, texture), as OpenGL's depth programs set them.
+// A caster that is not masked carries none of it and reads no texture.
+func TestAMaskedMaterialIsCutInEveryPass(test *testing.T) {
+	leaf := &scene.Material{AlphaCutoff: 0.5, BaseColor: graphics.Vector{1, 1, 1, 0.8},
+		Texture: &scene.Texture{Picture: draw2d.NewBlankImage(1, 1)}}
+	command := sceneplan.Command{World: graphics.Identity(), Material: leaf}
+	if drawn := drawUniformsFor(command, false, nil); drawn.alphaCutoff != 0.5 {
+		test.Errorf("a leaf is drawn with a cutoff of %v, want 0.5", drawn.alphaCutoff)
+	}
+	caster := casterUniforms(command)
+	if caster.alphaCutoff != 0.5 || caster.textured != 1 || caster.baseColor != sceneplan.BaseColorOf(leaf) {
+		test.Errorf("a leaf casts with %+v, want its cutoff, colour and texture", caster)
+	}
+	if plain := casterUniforms(sceneplan.Command{Material: &scene.Material{Texture: leaf.Texture}}); plain.alphaCutoff != 0 || plain.textured != 0 {
+		test.Errorf("a plain caster reads %+v, want no cut and no texture", plain)
 	}
 }

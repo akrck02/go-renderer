@@ -96,7 +96,7 @@ struct DrawUniforms {
     int levelVariationEnabled;
     int seaSurface;                 // 1 for the environment's sea; rivers and lakes keep their own colour
     int lightCount;                 // the point lights this draw takes, up to four (sceneplan.MaxLightsPerDraw)
-    int unused1;
+    float alphaCutoff;              // under it the surface is cut away (scene.Material.AlphaCutoff)
     int unused2;
     float4 lightPositions[4];       // xyz: where, w: the outer radius
     float4 lightColors[4];          // rgb: linear colour times intensity, w: the inner radius
@@ -455,6 +455,18 @@ float4 sampleSurface(texture2d<float> surface, float2 uv, int sampling) {
     return surface.sample(repeatSmooth, uv);
 }
 
+// maskedDepthFragment writes only depth, and none where a masked material is cut (see
+// scene.Material.AlphaCutoff): its opacity is reckoned as sceneFragment reckons it, so a leaf card
+// casts the shadow of its picture, not of its square. The shadow and seabed passes draw a masked
+// caster with it; the others need no fragment function.
+fragment void maskedDepthFragment(SceneVaryings input [[stage_in]],
+                                  constant DrawUniforms &draw [[buffer(1)]],
+                                  texture2d<float> surfaceTexture [[texture(2)]]) {
+    float opacity = input.surfaceColor.a * draw.baseColor.a;
+    if (draw.textured == 1) opacity *= sampleSurface(surfaceTexture, input.surfaceUV, draw.textureSampling).a;
+    if (opacity < draw.alphaCutoff) discard_fragment();
+}
+
 // sceneFragment shades by material kind: 0 lit, 1 unlit, 2 water, 3 waterfall, 4 glow.
 fragment float4 sceneFragment(SceneVaryings input [[stage_in]],
                               bool frontFacing [[front_facing]],
@@ -467,6 +479,10 @@ fragment float4 sceneFragment(SceneVaryings input [[stage_in]],
     bool front = frontFacing != (input.handedness < 0.0);
     float4 color = input.surfaceColor * draw.baseColor;
     if (draw.textured == 1) color *= sampleSurface(surfaceTexture, input.surfaceUV, draw.textureSampling);
+    if (draw.alphaCutoff > 0.0) {
+        if (color.a < draw.alphaCutoff) discard_fragment(); // a leaf or fence card: only its picture is drawn
+        color.a = 1.0;                                      // and what is drawn of it is opaque
+    }
     float3 worldPosition = input.worldPosition;
     float3 towardsCamera = normalize(frame.cameraPosition.xyz - worldPosition);
     if (draw.kind == 0 || draw.kind == 4) {

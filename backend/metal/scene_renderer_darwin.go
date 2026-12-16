@@ -39,7 +39,7 @@ type SceneRenderer struct {
 	device    unsafe.Pointer
 	planner   *sceneplan.Planner
 	pipelines struct {
-		scene, sceneBlended, sceneAdditive, depthOnly, sky, constellationLines, constellationPoints, overlay unsafe.Pointer
+		scene, sceneBlended, sceneAdditive, depthOnly, depthMasked, sky, constellationLines, constellationPoints, overlay unsafe.Pointer
 	}
 	depthStates struct {
 		drawing, blended, shadow, overlay unsafe.Pointer
@@ -109,6 +109,7 @@ func (renderer *SceneRenderer) preparePipelines() error {
 		{&pipelines.sceneBlended, "sceneVertex", "sceneFragment", C.sceneBlendAlpha},
 		{&pipelines.sceneAdditive, "sceneVertex", "sceneFragment", C.sceneBlendAdditive},
 		{&pipelines.depthOnly, "sceneVertex", "", C.sceneBlendNone},
+		{&pipelines.depthMasked, "sceneVertex", "maskedDepthFragment", C.sceneBlendNoColour},
 		{&pipelines.sky, "skyVertex", "skyFragment", C.sceneBlendNone},
 		{&pipelines.constellationLines, "constellationVertex", "constellationLineFragment", C.sceneBlendAlpha},
 		{&pipelines.constellationPoints, "constellationVertex", "constellationPointFragment", C.sceneBlendAlpha},
@@ -182,7 +183,7 @@ func (renderer *SceneRenderer) newBuffer(values []float32) unsafe.Pointer {
 // TODO(akrck02): let go of those too when the renderer closes.
 func (renderer *SceneRenderer) Close() {
 	for _, object := range []unsafe.Pointer{
-		renderer.pipelines.scene, renderer.pipelines.sceneBlended, renderer.pipelines.sceneAdditive, renderer.pipelines.depthOnly, renderer.pipelines.sky,
+		renderer.pipelines.scene, renderer.pipelines.sceneBlended, renderer.pipelines.sceneAdditive, renderer.pipelines.depthOnly, renderer.pipelines.depthMasked, renderer.pipelines.sky,
 		renderer.pipelines.constellationLines, renderer.pipelines.constellationPoints, renderer.pipelines.overlay,
 		renderer.depthStates.drawing, renderer.depthStates.blended, renderer.depthStates.shadow, renderer.depthStates.overlay,
 		renderer.shadowMap, renderer.seabedMap, renderer.placeholders.panorama, renderer.placeholders.cube,
@@ -315,6 +316,7 @@ func (renderer *SceneRenderer) drawCommands(encoder unsafe.Pointer, commands []s
 // drawGeometry draws a command's mesh as seen from a viewpoint, culled and at the level of detail
 // sceneplan chooses, with these uniforms (their instanced flag is set here).
 func (renderer *SceneRenderer) drawGeometry(encoder unsafe.Pointer, command sceneplan.Command, view sceneplan.Viewpoint, which sceneplan.Pass, uniforms drawUniforms) {
+	readsTexture := which == sceneplan.MainPass || isMasked(command.Material)
 	if command.Node.Instances != nil {
 		uniforms.instanced = 1
 		for _, batch := range renderer.planner.InstanceBatches(command, view, which) {
@@ -323,7 +325,7 @@ func (renderer *SceneRenderer) drawGeometry(encoder unsafe.Pointer, command scen
 				continue
 			}
 			buffers := renderer.uploadMesh(batch.Mesh)
-			renderer.bindSurface(encoder, batch.Mesh, buffers, command.Material, which)
+			renderer.bindSurface(encoder, batch.Mesh, buffers, command.Material, readsTexture)
 			renderer.drawMesh(encoder, buffers, instances.buffer, batch.Count, &uniforms)
 			renderer.planner.Count(which, batch.Mesh, batch.Count)
 		}
@@ -334,15 +336,16 @@ func (renderer *SceneRenderer) drawGeometry(encoder unsafe.Pointer, command scen
 		return
 	}
 	buffers := renderer.uploadMesh(mesh)
-	renderer.bindSurface(encoder, mesh, buffers, command.Material, which)
+	renderer.bindSurface(encoder, mesh, buffers, command.Material, readsTexture)
 	renderer.drawMesh(encoder, buffers, renderer.placeholders.instances, 0, &uniforms)
 	renderer.planner.Count(which, mesh, 0)
 }
 
-// bindSurface binds what a draw reads of its texture: the mesh's UVs, and in the main pass the
-// texture itself (the depth-only passes have no fragment function to read one).
-func (renderer *SceneRenderer) bindSurface(encoder unsafe.Pointer, mesh *scene.Mesh, buffers *metalMesh, material *scene.Material, which sceneplan.Pass) {
-	if which != sceneplan.MainPass {
+// bindSurface binds what a draw reads of its texture when its fragment function reads one (the
+// main pass, and a masked caster's cut): the mesh's UVs and the texture. A plain caster of a
+// depth-only pass has no fragment function, so it binds the placeholder UVs alone.
+func (renderer *SceneRenderer) bindSurface(encoder unsafe.Pointer, mesh *scene.Mesh, buffers *metalMesh, material *scene.Material, readsTexture bool) {
+	if !readsTexture {
 		C.sceneEncoderSetVertexBuffer(encoder, renderer.placeholders.uvs, uvBufferIndex)
 		return
 	}
@@ -382,11 +385,13 @@ func (renderer *SceneRenderer) drawShadows(frame unsafe.Pointer, environment sce
 	uniforms := shadowPassUniforms(environment, plan.Shadow.Region, seconds)
 	C.sceneEncoderSetVertexBytes(encoder, unsafe.Pointer(&uniforms), C.long(unsafe.Sizeof(uniforms)), 2)
 	C.sceneEncoderSetVertexTexture(encoder, renderer.placeholders.levelVariation, 0)
+	masked := false
 	for _, command := range plan.Commands {
 		if !sceneplan.CastsShadow(command) {
 			continue
 		}
-		renderer.drawGeometry(encoder, command, plan.Shadow.View, sceneplan.ShadowPass, shadowCasterUniforms(command))
+		masked = renderer.setDepthPipeline(encoder, command.Material, masked)
+		renderer.drawGeometry(encoder, command, plan.Shadow.View, sceneplan.ShadowPass, casterUniforms(command))
 	}
 	C.sceneEncoderEnd(encoder)
 	return true
@@ -412,6 +417,22 @@ func (renderer *SceneRenderer) shadowMapOrPlaceholder() unsafe.Pointer {
 	return renderer.seabedMap
 }
 
+// setDepthPipeline puts in use the depth-only pipeline a caster in a material needs, when it
+// differs from the one in use (masked tells which that is): the masked one, which cuts the caster
+// under its AlphaCutoff, or the plain one. It gives back which is now in use.
+func (renderer *SceneRenderer) setDepthPipeline(encoder unsafe.Pointer, material *scene.Material, masked bool) bool {
+	wanted := isMasked(material)
+	if wanted == masked {
+		return masked
+	}
+	pipeline := renderer.pipelines.depthOnly
+	if wanted {
+		pipeline = renderer.pipelines.depthMasked
+	}
+	C.sceneEncoderSetPipeline(encoder, pipeline)
+	return wanted
+}
+
 // drawSeabed draws the depth of the ground seen from above when the plan says it changed.
 func (renderer *SceneRenderer) drawSeabed(frame unsafe.Pointer, plan sceneplan.SeabedPlan) {
 	if !plan.Redraw || !plan.Available {
@@ -423,11 +444,13 @@ func (renderer *SceneRenderer) drawSeabed(frame unsafe.Pointer, plan sceneplan.S
 	uniforms := seabedPassUniforms(plan.Region)
 	C.sceneEncoderSetVertexBytes(encoder, unsafe.Pointer(&uniforms), C.long(unsafe.Sizeof(uniforms)), 2)
 	C.sceneEncoderSetVertexTexture(encoder, renderer.placeholders.levelVariation, 0)
-	C.sceneEncoderSetVertexBuffer(encoder, renderer.placeholders.uvs, uvBufferIndex) // read by textured draws only
+	masked := false
 	for _, command := range plan.Casters {
 		// the whole mesh, without culling or levels of detail
-		ground := drawUniforms{model: command.World, sway: command.Material.Sway}
+		masked = renderer.setDepthPipeline(encoder, command.Material, masked)
+		ground := casterUniforms(command)
 		mesh := renderer.uploadMesh(command.Node.Mesh)
+		renderer.bindSurface(encoder, command.Node.Mesh, mesh, command.Material, isMasked(command.Material))
 		if command.Node.Instances != nil {
 			ground.instanced = 1
 			renderer.drawMesh(encoder, mesh, renderer.uploadInstances(command.Node.Instances), len(command.Node.Instances.Transforms), &ground)

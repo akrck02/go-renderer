@@ -62,8 +62,9 @@ type drawUniforms struct {
 	foliage               int32
 	levelVariationEnabled int32
 	seaSurface            int32
-	lightCount            int32 // the point lights this draw takes, up to sceneplan.MaxLightsPerDraw
-	unused                [2]int32
+	lightCount            int32   // the point lights this draw takes, up to sceneplan.MaxLightsPerDraw
+	alphaCutoff           float32 // under it the surface is cut away (scene.Material.AlphaCutoff)
+	unused                int32
 	lightPositions        [sceneplan.MaxLightsPerDraw]graphics.Vector // xyz: where, w: the outer radius
 	lightColors           [sceneplan.MaxLightsPerDraw]graphics.Vector // rgb: linear colour times intensity, w: the inner radius
 	texturePlacement      [4]float32                                  // scale along u and v, then offset along u and v
@@ -172,11 +173,28 @@ func shadowPassUniforms(environment scene.Environment, region sceneplan.ShadowRe
 	return uniforms
 }
 
-// shadowCasterUniforms are a shadow caster's: where it is and how it sways, with no depth bias.
-// The bias pulls a surface towards the camera in the main pass; the sun's view has no camera, as
-// OpenGL's passBias says.
-func shadowCasterUniforms(command sceneplan.Command) drawUniforms {
-	return drawUniforms{model: command.World, sway: command.Material.Sway}
+// casterUniforms are a caster's in the depth-only passes (the sun's shadow map, the seabed): where
+// it is and how it sways, with no depth bias, and for a masked material what its cut reads (its
+// colour, cutoff and texture), as OpenGL's depth programs set them. The bias pulls a surface
+// towards the camera in the main pass; those passes have no camera, as OpenGL's passBias says.
+func casterUniforms(command sceneplan.Command) drawUniforms {
+	material := command.Material
+	uniforms := drawUniforms{model: command.World, sway: material.Sway}
+	if !isMasked(material) {
+		return uniforms
+	}
+	uniforms.baseColor, uniforms.alphaCutoff = sceneplan.BaseColorOf(material), material.AlphaCutoff
+	if sceneplan.IsTextured(material) {
+		uniforms.textured, uniforms.textureSampling = 1, textureSamplingOf(material.Texture)
+		uniforms.texturePlacement = sceneplan.TexturePlacement(material)
+	}
+	return uniforms
+}
+
+// isMasked tells whether a material is cut under its AlphaCutoff (a leaf or fence card): its
+// casters are drawn with the masked depth pipeline, which reads its texture.
+func isMasked(material *scene.Material) bool {
+	return material.AlphaCutoff > 0
 }
 
 // seabedPassUniforms look straight down on the ground, without vertical exaggeration.
@@ -188,7 +206,7 @@ func seabedPassUniforms(region sceneplan.SeabedRegion) frameUniforms {
 func drawUniformsFor(command sceneplan.Command, levelVariationActive bool, frameLights []sceneplan.FrameLight) drawUniforms {
 	material := command.Material
 	uniforms := drawUniforms{model: command.World, baseColor: sceneplan.BaseColorOf(material),
-		sway: material.Sway, depthBias: material.DepthBias,
+		sway: material.Sway, depthBias: material.DepthBias, alphaCutoff: material.AlphaCutoff,
 		kind: int32(material.Kind), foliage: boolean(material.Foliage),
 		levelVariationEnabled: boolean(command.SeaSurface && levelVariationActive), seaSurface: boolean(command.SeaSurface)}
 	if sceneplan.IsTextured(material) {

@@ -20,6 +20,7 @@ enum {
 	sceneBlendAlpha = 1,   // source alpha over the destination, for colour and alpha alike
 	sceneBlendOverlay = 2, // colour by source alpha; alpha by one (the overlay's BlendFuncSeparate)
 	sceneBlendAdditive = 3, // colour by source alpha added to the destination: light that only adds
+	sceneBlendNoColour = 4, // no colour target: a fragment function that only cuts a depth-only pass
 };
 
 // Depth comparisons.

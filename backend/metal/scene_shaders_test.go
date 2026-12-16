@@ -42,3 +42,20 @@ func TestTheSceneShaderPullsADepthBiasAlongTheFramesAxis(test *testing.T) {
 		test.Error("the scene shader does not pull a depth bias along frame.depthBiasAxis")
 	}
 }
+
+// A masked material is cut as OpenGL cuts it: in the scene's fragment shader, under the cutoff,
+// what is left made opaque; and in the depth-only passes by a fragment of its own that reckons
+// the opacity the same way, so a leaf casts the shadow of its picture.
+func TestTheSceneShadersCutAMaskedMaterial(test *testing.T) {
+	for _, wanted := range []string{
+		"if (color.a < draw.alphaCutoff) discard_fragment();",
+		"fragment void maskedDepthFragment(",
+		"float opacity = input.surfaceColor.a * draw.baseColor.a;",
+		"opacity *= sampleSurface(surfaceTexture, input.surfaceUV, draw.textureSampling).a;",
+		"if (opacity < draw.alphaCutoff) discard_fragment();",
+	} {
+		if !strings.Contains(sceneShaderSource, wanted) {
+			test.Errorf("the scene shaders lack %q", wanted)
+		}
+	}
+}
