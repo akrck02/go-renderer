@@ -89,3 +89,18 @@ func TestTheViewerKeepsALiteralScenesDaylight(test *testing.T) {
 	}
 }
 
+// A scene.Scene literal leaves its sun's direction zero, which means the default sun
+// (Environment.Effective). The viewer's sun control starts from the sun the scene is lit by, so
+// a literal scene opens with the default sun where it was, not one moved to wherever a zero
+// direction points.
+func TestTheViewerStartsALiteralScenesSunWhereTheDefaultOneIs(test *testing.T) {
+	world := &scene.Scene{}
+	session := newViewer(world)
+	session.start(DefaultOptions().Start)
+	got, want := world.Environment.Effective().SunDirection, scene.DefaultEnvironment().SunDirection
+	for axis := range 3 {
+		if math.Abs(float64(got[axis]-want[axis])) > 1e-5 {
+			test.Fatalf("a literal scene opened in the viewer has its sun towards %v; the default sun is towards %v", got, want)
+		}
+	}
+}

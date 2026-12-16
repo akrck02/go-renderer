@@ -28,9 +28,10 @@ type sunControl struct {
 	dayElevation float64 // elevation to return to when leaving the night
 }
 
-// newSunControl starts from the scene's sun.
+// newSunControl starts from the sun the scene is lit by: a direction left zero is the default
+// sun's (Environment.Effective).
 func newSunControl(environment *scene.Environment) sunControl {
-	azimuth, elevation := sunAnglesFromDirection(environment.SunDirection)
+	azimuth, elevation := sunAnglesFromDirection(environment.Effective().SunDirection)
 	return sunControl{azimuth: azimuth, elevation: elevation, dayElevation: math.Max(elevation, lowestDayElevation)}
 }
 
@@ -38,7 +39,7 @@ func newSunControl(environment *scene.Environment) sunControl {
 // scene's sun, which the program's update may be changing.
 func (control *sunControl) steer(environment *scene.Environment, state *input.State, seconds float64) {
 	if !anyDown(state, input.KeyJ, input.KeyL, input.KeyI, input.KeyK) {
-		control.azimuth, control.elevation = sunAnglesFromDirection(environment.SunDirection)
+		control.azimuth, control.elevation = sunAnglesFromDirection(environment.Effective().SunDirection)
 		return
 	}
 	step := sunRadiansPerSecond * seconds
