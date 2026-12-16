@@ -21,7 +21,7 @@ scene, and it shows the result.
 | Package | Role |
 |---|---|
 | `graphics` | Vectors, matrices, coordinate spaces and transformations |
-| `window` | A program in a window: what the window is (`Options`), what runs every frame (`Callbacks`: a fixed-step `Update`, `Draw`) and what both share (`Application`); and what the desktop, browser and Android loops share: the fixed-step clock and update step, `Settle` for a capture at rest, `PaintWanted`, which tells whether a frame is painted, and `FollowedAtOnce`, whether the next one comes at once |
+| `window` | A program in a window: what the window is (`Options`), what runs every frame (`Callbacks`: a fixed-step `Update`, `Draw`) and what both share (`Application`); and what the desktop, browser and Android loops share: the fixed-step clock and update step, `SettleForCapture` for a capture at rest, `PaintWanted`, which tells whether a frame is painted, and `FollowedAtOnce`, whether the next one comes at once |
 | `immediate` | The hand-written immediate-mode contract: `Renderer`, `Mesh`, `Model` |
 | `backend/opengl`, `backend/metal` | Backends behind the contract (`opengl.Window` and `opengl.Renderer`); OpenGL is the complete one. `metal` also has `FlatWindow` and `FlatRenderer` for a flat interface, and `SceneWindow` and `SceneRenderer` for a scene, through Metal on macOS ([how](7-metal.md)) |
 | `backend/software`, `backend/vulkan`, `backend/webgpu` | Placeholders that draw nothing yet. Each holds the same empty `Renderer` and `Window`: every method returns its package's `NotImplemented` code (`software.not-implemented`, `vulkan.not-implemented`, `webgpu.not-implemented`, checked with `errors.Is`), and `SetMatrices` does nothing. To draw, use `opengl` or `metal` |

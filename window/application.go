@@ -4,8 +4,8 @@
 // opens the window and drives the application.
 //
 // It also holds the parts of every window's main loop that do not depend on a window system: the
-// fixed-step update clock (Clock), the update step itself, Settle, which lets a capture wait for
-// the picture to stop moving, and PaintWanted, which tells whether a frame is painted. The
+// fixed-step update clock (Clock), the update step itself, SettleForCapture, the frames drawn
+// before a capture until the picture stops moving, and PaintWanted, which tells whether a frame is painted. The
 // desktop's loop (window/desktop, over GLFW), the browser's (over a canvas) and Android's share
 // them, so an application advances the same way everywhere.
 package window

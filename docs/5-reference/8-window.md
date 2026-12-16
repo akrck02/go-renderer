@@ -12,10 +12,10 @@ the application.
 
 It also holds the parts of every window's main loop that do not depend on a
 window system: the fixed-step update clock (Clock), the update step itself,
-Settle, which lets a capture wait for the picture to stop moving,
-and PaintWanted, which tells whether a frame is painted. The desktop's loop
-(window/desktop, over GLFW), the browser's (over a canvas) and Android's share
-them, so an application advances the same way everywhere.
+SettleForCapture, the frames drawn before a capture until the picture stops
+moving, and PaintWanted, which tells whether a frame is painted. The desktop's
+loop (window/desktop, over GLFW), the browser's (over a canvas) and Android's
+share them, so an application advances the same way everywhere.
 
 ### Functions
 
@@ -25,7 +25,7 @@ them, so an application advances the same way everywhere.
 | `func NoteFrameRequest(clock *Clock, app *Application)` | NoteFrameRequest looks at the program's request for another frame (input.State.RequestFrame), leaving it for the loop to take, and tells the clock whether the next frame continues an animation, owed the time until it, or only answers input or a wait, owed none. |
 | `func PaintWanted(app *Application, fresh, behind, stepped bool) bool` | PaintWanted tells whether a frame is painted. |
 | `func RunUpdateStep(app *Application, step float64) error` | RunUpdateStep calls the application update once and clears the per-step input deltas. |
-| `func Settle(feed input.Feed, drawFrame func() error, sleep func(time.Duration)) error` | Settle draws frames while the program asks the feed for the next one soon, so a capture shows the interface at rest rather than half way through a motion. |
+| `func SettleForCapture(app *Application, drawFrame func() error) error` | SettleForCapture draws the frames a Headless application shows before its capture: settlingFrames of them, then more while the program still moves (settle). |
 | `func StepFrame(clock *Clock, app *Application, resized bool) (bool, error)` | StepFrame runs a frame's update steps by a Clock and tells whether any ran: as many as the time since the last frame requires, so a program's pace follows the clock and not the frame rate. |
 
 ### Constants and variables

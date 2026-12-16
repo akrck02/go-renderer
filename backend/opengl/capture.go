@@ -4,7 +4,6 @@ import (
 	"image"
 	"image/png"
 	"os"
-	"time"
 
 	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/window"
@@ -24,15 +23,8 @@ func (opengl *Window) capture(app *window.Application, clock *window.Clock) erro
 		}
 		return opengl.Draw(app)
 	}
-	for range settlingFrames {
-		if err := drawFrame(); err != nil {
-			return err
-		}
-	}
-	if app.Input != nil {
-		if err := window.Settle(app.Input.Feed(), drawFrame, time.Sleep); err != nil {
-			return err
-		}
+	if err := window.SettleForCapture(app, drawFrame); err != nil {
+		return err
 	}
 	opengl.capturing = true
 	if err := opengl.Draw(app); err != nil {

@@ -15,10 +15,6 @@ import (
 	"github.com/go-gl/glfw/v3.4/glfw"
 )
 
-// settlingFrames is how many frames a Headless application draws before the one it saves: enough
-// for every buffer to be uploaded and the camera to settle.
-const settlingFrames = 3
-
 // Window runs a window.Application in an OpenGL 4.1 window. Its zero value is ready to use.
 type Window struct {
 	window *glfw.Window

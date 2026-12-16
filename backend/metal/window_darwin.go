@@ -3,7 +3,6 @@ package metal
 import (
 	"fmt"
 	"image"
-	"time"
 
 	"github.com/go-gl/glfw/v3.4/glfw"
 
@@ -149,7 +148,7 @@ func drawApplication(app *window.Application) error {
 // saves the last as a PNG.
 func (metal *metalWindow) capture(app *window.Application, clock *window.Clock, renderer capturer) error {
 	renderer.startCapturing()
-	for frame := 0; frame < 3; frame++ {
+	drawFrame := func() error {
 		glfw.PollEvents()
 		if app.Input != nil {
 			desktop.UpdateSizes(metal.window, app.Input)
@@ -157,21 +156,10 @@ func (metal *metalWindow) capture(app *window.Application, clock *window.Clock, 
 		if err := window.RunUpdateStep(app, clock.Step()); err != nil {
 			return err
 		}
-		if err := drawApplication(app); err != nil {
-			return err
-		}
+		return drawApplication(app)
 	}
-	if app.Input != nil {
-		drawFrame := func() error {
-			glfw.PollEvents()
-			if err := window.RunUpdateStep(app, clock.Step()); err != nil {
-				return err
-			}
-			return drawApplication(app)
-		}
-		if err := window.Settle(app.Input.Feed(), drawFrame, time.Sleep); err != nil {
-			return err
-		}
+	if err := window.SettleForCapture(app, drawFrame); err != nil {
+		return err
 	}
 	picture := renderer.capturedPicture()
 	if picture == nil {

@@ -46,7 +46,7 @@ func TestACaptureWaitsWhileTheProgramMovesButNotForALaterFrame(test *testing.T) 
 	}
 	for _, each := range cases {
 		state, drawn := stillInput(), 0
-		err := Settle(state.Feed(), askingInTurn(state, each.requests, &drawn), func(time.Duration) {})
+		err := settle(state.Feed(), askingInTurn(state, each.requests, &drawn), func(time.Duration) {})
 		if err != nil || drawn != each.drawn {
 			test.Errorf("%s: drew %d frames (err %v), not %d", each.name, drawn, err, each.drawn)
 		}
@@ -57,7 +57,7 @@ func TestACaptureStopsWaitingForAMotionThatNeverEnds(test *testing.T) {
 	state, drawn := stillInput(), 0
 	state.RequestFrame(16 * time.Millisecond)
 	forever := func() error { drawn++; state.RequestFrame(16 * time.Millisecond); return nil }
-	if err := Settle(state.Feed(), forever, func(time.Duration) {}); err != nil {
+	if err := settle(state.Feed(), forever, func(time.Duration) {}); err != nil {
 		test.Fatal(err)
 	}
 	if limit := int(settleLimit / (16 * time.Millisecond)); drawn != limit {
@@ -73,7 +73,7 @@ func TestFramesAskedForAtOnceStopAtTheLimitInRealTime(test *testing.T) {
 	state.RequestFrame(0)
 	atOnce := func() error { time.Sleep(drawing); state.RequestFrame(0); return nil }
 	started := time.Now()
-	if err := Settle(state.Feed(), atOnce, func(time.Duration) {}); err != nil {
+	if err := settle(state.Feed(), atOnce, func(time.Duration) {}); err != nil {
 		test.Fatal(err)
 	}
 	if took := time.Since(started); took > settleLimit+time.Second {
@@ -102,7 +102,7 @@ func TestACaptureDoesNotWaitForAFrameAskedJustOverAMotionsAhead(test *testing.T)
 	}
 	state.RequestFrame(asked) // in the last frame before the capture settles,
 	state.Now()               // which goes on drawing after it asked
-	if err := Settle(state.Feed(), drawFrame, func(time.Duration) {}); err != nil {
+	if err := settle(state.Feed(), drawFrame, func(time.Duration) {}); err != nil {
 		test.Fatal(err)
 	}
 	if drawn != 0 {
@@ -117,10 +117,32 @@ func TestFramesAskedForAtOnceCountAMillisecondEach(test *testing.T) {
 	state.RequestFrame(0)
 	drawn := 0
 	atOnce := func() error { drawn++; state.RequestFrame(0); return nil }
-	if err := Settle(state.Feed(), atOnce, func(time.Duration) {}); err != nil {
+	if err := settle(state.Feed(), atOnce, func(time.Duration) {}); err != nil {
 		test.Fatal(err)
 	}
 	if most := int(settleLimit / time.Millisecond); drawn > most {
 		test.Errorf("%d frames asked at once were drawn, want at most %d", drawn, most)
+	}
+}
+
+// Every desktop backend draws its capture the same way: a few frames for the buffers and the
+// camera to settle, then more while the program moves; an application without input asks for no
+// frames, so it draws the first few only.
+func TestACaptureDrawsItsSettlingFramesThenWaitsForRest(test *testing.T) {
+	state := stillInput()
+	drawn := 0
+	moving := &Application{Input: state}
+	if err := SettleForCapture(moving, askingInTurn(state, []time.Duration{0, 0, 0, 10 * time.Millisecond}, &drawn)); err != nil {
+		test.Fatal(err)
+	}
+	if want := settlingFrames + 1; drawn != want {
+		test.Errorf("a program moving one frame past the settling ones drew %d frames, want %d", drawn, want)
+	}
+	drawn = 0
+	if err := SettleForCapture(&Application{}, func() error { drawn++; return nil }); err != nil {
+		test.Fatal(err)
+	}
+	if drawn != settlingFrames {
+		test.Errorf("a program without input drew %d frames, want %d", drawn, settlingFrames)
 	}
 }

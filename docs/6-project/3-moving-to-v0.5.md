@@ -65,7 +65,7 @@ Three packages took a new name, so their qualifier changes. Nothing inside them 
 | Old name | New name |
 |---|---|
 | `loaders.LoadScene`, `loaders.ReadScene`, `loaders.InvalidGLTF`, and the rest | `gltf.LoadScene`, `gltf.ReadScene`, `gltf.InvalidGLTF`, and so on |
-| `frameloop.Clock`, `frameloop.NewClock`, `frameloop.RunUpdateStep`, `frameloop.Settle`, and the rest | `window.Clock`, `window.NewClock`, `window.RunUpdateStep`, `window.Settle`, and so on |
+| `frameloop.Clock`, `frameloop.NewClock`, `frameloop.RunUpdateStep`, `frameloop.Settle`, and the rest | `window.Clock`, `window.NewClock`, `window.RunUpdateStep`, `window.SettleForCapture`, and so on |
 | `windowloop.Run`, `windowloop.ForwardInput`, `windowloop.OnMainThread`, and the rest | `desktop.Run`, `desktop.ForwardInput`, `desktop.OnMainThread`, and so on |
 
 `camera` kept its name, and its controllers are written as before (`camera.Orbit`,
@@ -197,9 +197,10 @@ Five changes are not a removed name, so the table below cannot show them:
 - `window.Clock` (was `frameloop.Clock`) and `overlay.Measurer` now hold a function and a slice,
   so two of them no longer compare with `==` and cannot be a map key. `NewClock` and
   `NewMeasurer` give pointers: compare those, which tells one clock or measurer from another.
-- `window.Settle` (was `frameloop.Settle`) takes the `input.Feed` itself, instead of a function
-  giving the next request: `window.Settle(app.Input.Feed(), drawFrame, time.Sleep)`. Given
-  `Feed.TakeFrameRequest`, it judged a frame's time left, not the delay asked, and kept drawing.
+- `frameloop.Settle` is now `window.SettleForCapture(app, drawFrame)`: it draws the few frames
+  before a capture as well as those while the program moves, and reads the application's feed
+  itself. Given `Feed.TakeFrameRequest`, the old one judged a frame's time left, not the delay
+  asked, and kept drawing.
 
 ## Names gone since v0.4.0 for other reasons
 
