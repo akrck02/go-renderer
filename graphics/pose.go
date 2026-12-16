@@ -16,15 +16,10 @@ func QuaternionAroundY(radians float64) Quaternion {
 	return Quaternion{Y: float32(math.Sin(half)), W: float32(math.Cos(half))}
 }
 
-// Matrix returns the matrix that turns points as the quaternion does.
+// Matrix returns the matrix that turns points as the quaternion does: a node's matrix that
+// neither scales nor moves.
 func (rotation Quaternion) Matrix() Matrix {
-	x, y, z, w := rotation.X, rotation.Y, rotation.Z, rotation.W
-	return Matrix{
-		1 - 2*(y*y+z*z), 2 * (x*y + z*w), 2 * (x*z - y*w), 0,
-		2 * (x*y - z*w), 1 - 2*(x*x+z*z), 2 * (y*z + x*w), 0,
-		2 * (x*z + y*w), 2 * (y*z - x*w), 1 - 2*(x*x+y*y), 0,
-		0, 0, 0, 1,
-	}
+	return FromTranslationRotationScale(Vector{}, Vector{rotation.X, rotation.Y, rotation.Z, rotation.W}, Vector{1, 1, 1, 1})
 }
 
 // Rotate returns vector turned by the quaternion; its w is kept, so points stay points.

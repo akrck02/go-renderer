@@ -274,11 +274,11 @@ func cofactors(matrix Matrix) Matrix {
 // FromTranslationRotationScale returns the matrix that scales, then rotates by the quaternion
 // rotation (x, y, z, w), then moves by translation: the order glTF nodes use.
 func FromTranslationRotationScale(translation Vector, rotation Vector, scale Vector) Matrix {
-	turn := Quaternion{rotation[0], rotation[1], rotation[2], rotation[3]}.Matrix()
+	x, y, z, w := rotation[0], rotation[1], rotation[2], rotation[3]
 	return Matrix{
-		turn[0] * scale[0], turn[1] * scale[0], turn[2] * scale[0], 0,
-		turn[4] * scale[1], turn[5] * scale[1], turn[6] * scale[1], 0,
-		turn[8] * scale[2], turn[9] * scale[2], turn[10] * scale[2], 0,
+		(1 - 2*(y*y+z*z)) * scale[0], 2 * (x*y + z*w) * scale[0], 2 * (x*z - y*w) * scale[0], 0,
+		2 * (x*y - z*w) * scale[1], (1 - 2*(x*x+z*z)) * scale[1], 2 * (y*z + x*w) * scale[1], 0,
+		2 * (x*z + y*w) * scale[2], 2 * (y*z - x*w) * scale[2], (1 - 2*(x*x+y*y)) * scale[2], 0,
 		translation[0], translation[1], translation[2], 1,
 	}
 }
