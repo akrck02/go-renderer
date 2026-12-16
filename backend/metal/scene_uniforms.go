@@ -178,17 +178,18 @@ func shadowPassUniforms(environment scene.Environment, region sceneplan.ShadowRe
 // colour, cutoff and texture), as OpenGL's depth programs set them. The bias pulls a surface
 // towards the camera in the main pass; those passes have no camera, as OpenGL's passBias says.
 func casterUniforms(command sceneplan.Command) drawUniforms {
-	uniforms := drawUniforms{model: command.World}
+	uniforms := drawUniforms{model: command.World, sway: command.Material.Sway}
 	uniforms.setMaterial(command.Material, false)
 	return uniforms
 }
 
-// setMaterial writes what a draw reads of its material, in place of any written before: an
+// setMaterial writes how a draw shades its material, in place of any written before: an
 // instanced node's batches each take their level's material (sceneplan.LevelMaterial). The main
-// pass reads all of it; a depth-only pass (main false) reads the sway, and what the cut reads when
-// the material is masked, as casterUniforms says.
+// pass reads all of it; a depth-only pass (main false) only what the cut reads when the material
+// is masked, as casterUniforms says. The sway is not the level's: every level of a command bends
+// by the command's material, as on OpenGL, so a far card keeps swaying at the level switch.
 func (uniforms *drawUniforms) setMaterial(material *scene.Material, main bool) {
-	uniforms.sway, uniforms.baseColor, uniforms.alphaCutoff = material.Sway, graphics.Vector{}, 0
+	uniforms.baseColor, uniforms.alphaCutoff = graphics.Vector{}, 0
 	uniforms.depthBias, uniforms.kind, uniforms.foliage, uniforms.singleSided = 0, 0, 0, 0
 	uniforms.textured, uniforms.textureSampling, uniforms.texturePlacement = 0, 0, [4]float32{}
 	if !main && !isMasked(material) {
@@ -218,7 +219,7 @@ func seabedPassUniforms(region sceneplan.SeabedRegion) frameUniforms {
 
 // drawUniformsFor fills a draw of a command's material, as the OpenGL renderer's drawNode does.
 func drawUniformsFor(command sceneplan.Command, levelVariationActive bool, frameLights []sceneplan.FrameLight) drawUniforms {
-	uniforms := drawUniforms{model: command.World,
+	uniforms := drawUniforms{model: command.World, sway: command.Material.Sway,
 		levelVariationEnabled: boolean(command.SeaSurface && levelVariationActive), seaSurface: boolean(command.SeaSurface)}
 	uniforms.setMaterial(command.Material, true)
 	uniforms.lightCount = int32(command.Lights.Count)

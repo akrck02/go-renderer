@@ -161,12 +161,14 @@ func TestAMaskedMaterialIsCutInEveryPass(test *testing.T) {
 
 // An instanced node's simpler versions may have materials of their own (a far tree drawn as a cut
 // card), and each batch is shaded in its level's (sceneplan.LevelMaterial), as on OpenGL. So the
-// uniforms made for the finer material, given the coarser one, must be the coarser's in every
-// field, in the main pass and as a caster: nothing of the finer material may be left behind.
+// uniforms made for the finer material, given the coarser one, must shade as the coarser's in
+// every field, in the main pass and as a caster: nothing of how the finer material looks may be
+// left behind. Only the sway stays the command's, since every level bends alike, as on OpenGL
+// (TestASimplerLevelInItsOwnMaterialSwaysAsTheCommandsMaterialSaysAsOnOpenGL).
 func TestABatchsLevelMaterialReplacesTheFinerOnesInTheUniforms(test *testing.T) {
 	finer := &scene.Material{BaseColor: graphics.Vector{0.2, 0.6, 0.2, 1}, Sway: 0.5, DepthBias: 0.01, Foliage: true,
 		Kind: scene.GlowKind, AlphaCutoff: 0.4, Texture: &scene.Texture{Picture: draw2d.NewBlankImage(1, 1), Sharp: true}}
-	coarser := &scene.Material{BaseColor: graphics.Vector{0.4, 0.4, 0.4, 1}}
+	coarser := &scene.Material{BaseColor: graphics.Vector{0.4, 0.4, 0.4, 1}, Sway: finer.Sway}
 	command := sceneplan.Command{World: graphics.Identity(), Material: finer}
 	coarse := command
 	coarse.Material = coarser
@@ -205,7 +207,6 @@ func TestOnlyASingleSidedMaterialHidesItsBackAndOnlyInTheMainPass(test *testing.
 // version has a material of its own, with no sway, still sways as its near one does, and does
 // not stop at the level switch. Metal must draw it the same.
 func TestASimplerLevelInItsOwnMaterialSwaysAsTheCommandsMaterialSaysAsOnOpenGL(test *testing.T) {
-	test.Skip("hunter: Metal's setMaterial takes the level's sway, where OpenGL keeps the command's (round 287)")
 	near := &scene.Material{Sway: 0.5}
 	far := &scene.Material{BaseColor: graphics.Vector{0.2, 0.4, 0.2, 1}}
 	main := drawUniformsFor(sceneplan.Command{Material: near}, false, nil)
