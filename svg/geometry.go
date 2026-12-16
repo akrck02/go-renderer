@@ -3,11 +3,8 @@ package svg
 import "math"
 
 // runsOf cuts an outline into its runs of straight pieces: curves cut within a tolerance, in the
-// outline's units, and a point repeated in a row kept once. Each piece is stroked by a polygon of
-// its own: one for each step read, which reading bounds, and the pieces a curve is cut into past its
-// first take pieceBytes each from the picture's allowance, so as it runs short curves are cut into
-// fewer pieces, down to straight lines.
-func runsOf(steps []step, tolerance float64, memory *allowance) []run {
+// outline's units, as the budget still pays for, and a point repeated in a row kept once.
+func runsOf(steps []step, tolerance float64, left *budget) []run {
 	var runs []run
 	var current run
 	var cut []edge // a curve's pieces, used again by each curve
@@ -26,7 +23,8 @@ func runsOf(steps []step, tolerance float64, memory *allowance) []run {
 			current.points = []point{piece.points[0]}
 		case curveStep:
 			drew = true
-			cut = appendCurve(cut[:0], reached, piece.points, tolerance, memory, pieceBytes)
+			pieces := 1 + left.takeEdges(curvePieces(reached, piece.points, tolerance)-1, pieceCorners)
+			cut = appendCurve(cut[:0], reached, piece.points, pieces)
 			for _, each := range cut {
 				current.points = appendPoint(current.points, each.to)
 			}

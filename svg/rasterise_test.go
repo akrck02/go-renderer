@@ -93,7 +93,7 @@ var curvesBentFarPastThePicture = "M0 5" + strings.Repeat("C0 1e3 10 -1e3 10 5C1
 // A path of a thousand such curves, used a thousand times, a million steps that the reader keeps,
 // is drawn within bounded time: each use cut its curves into 256 pieces, a quarter of a thousand
 // million edges in all, and took minutes. The pieces past each curve's first are taken from the
-// picture's one allowance, and past it the curves are straight lines.
+// picture's one budget, and past it the curves are straight lines.
 func TestManyCurvesBentFarPastThePictureAreDrawnWithinBoundedTime(test *testing.T) {
 	path := `<defs><path id="bent" stroke="#000" stroke-linejoin="round" d="` + curvesBentFarPastThePicture + `"/></defs>`
 	readsAndDrawsInAChild(test, tenUnits(path+strings.Repeat(`<use href="#bent"/>`, 1000)))
@@ -114,7 +114,7 @@ const largePictureSide = 1024
 // unit used 50,000 times, a file of 800 KB, takes about 80 seconds at 1,024 pixels a side and half
 // an hour at 2,048, where the guide promises nothing in a document may stop or slow the program.
 // A shape that covers a few pixels should cost a few pixels: it is now filled over the area its
-// edges reach alone, and the work of all of them is bounded by the picture's work allowance.
+// edges reach alone, and the work of all of them is bounded by the picture's budget of work.
 func TestManySmallShapesAreDrawnLargeWithinBoundedTime(test *testing.T) {
 	square := `<rect id="square" width="1" height="1"/>`
 	readsAndDrawsInAChildAtSide(test, tenUnits(square+strings.Repeat(`<use href="#square"/>`, 50000)), largePictureSide)
@@ -123,7 +123,7 @@ func TestManySmallShapesAreDrawnLargeWithinBoundedTime(test *testing.T) {
 // Hunter q, round 276: every row of samples sorts the crossings of all the edges across it, so a
 // path of 200,000 lines running down the whole picture, a file of 1.4 MB, sorts 400,000 crossings
 // sixteen times a row: about 80 seconds at 1,024 pixels a side and minutes more at 2,048, where the
-// guide promises nothing in a document may stop or slow the program. The picture's work allowance
+// guide promises nothing in a document may stop or slow the program. The picture's budget of work
 // now bounds the crossings of all its shapes' rows.
 func TestManyLinesDownThePictureAreDrawnLargeWithinBoundedTime(test *testing.T) {
 	lines := `<path fill="none" stroke="#000" stroke-width="0.01" d="` + strings.Repeat("M5 0V10", 200000) + `"/>`

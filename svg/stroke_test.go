@@ -151,10 +151,10 @@ func TestAStrokeIsStretchedAndSkewedWithItsShape(test *testing.T) {
 	}
 }
 
-// A round or square cap past the picture's allowance is drawn as a butt, which leaves a dot of no
-// length unpainted, and one within it as the polygon it is: the allowance bounds how many polygons
+// A round or square cap past the picture's budget is drawn as a butt, which leaves a dot of no
+// length unpainted, and one within it as the polygon it is: the budget bounds how many polygons
 // a document of many dots, or of many dashes, can ask for.
-func TestACapPastThePicturesAllowanceIsDrawnAsAButt(test *testing.T) {
+func TestACapPastThePicturesBudgetIsDrawnAsAButt(test *testing.T) {
 	steps, err := readPathData("M5 5h0")
 	if err != nil {
 		test.Fatal(err)
@@ -163,11 +163,11 @@ func TestACapPastThePicturesAllowanceIsDrawnAsAButt(test *testing.T) {
 		cap              lineCap
 		worth, wantEdges int // a polygon's edges: one for each side
 	}{{roundCap, roundSides, roundSides}, {squareCap, pieceCorners, 4}} {
-		needed := each.worth * edgeBytes // the cap: the line of no length is read, so free
+		needed := each.worth // the cap's edges: the line of no length is read, so free
 		for left, want := range map[int]int{needed - 1: 0, needed: each.wantEdges} {
-			drawn := pen{half: 1, cap: each.cap, pixelsPerUnit: 1, memory: &allowance{left: left}, placement: identity}
+			drawn := pen{half: 1, cap: each.cap, pixelsPerUnit: 1, left: &budget{edges: left}, placement: identity}
 			if got := len(strokeEdges(steps, drawn, nil)); got != want {
-				test.Errorf("cap %v with %d points left: the dot's outline holds %d edges, want %d", each.cap, left, got, want)
+				test.Errorf("cap %v with %d edges left: the dot's outline holds %d edges, want %d", each.cap, left, got, want)
 			}
 		}
 	}
@@ -244,7 +244,7 @@ func TestADetailedDrawingOfFortyThousandStrokedLinesIsDrawnWhole(test *testing.T
 
 func TestALongWavyOutlineIsStrokedToItsEnd(test *testing.T) {
 	// One outline of 390 waves, a signature or a coastline, then a line across the picture. At 512 pixels each wave is cut into about 48 pieces, 18,000 in all: within the
-	// picture's allowance, so the whole outline is drawn, its curves at worst as straight lines.
+	// picture's budget, so the whole outline is drawn, its curves at worst as straight lines.
 	wave := strings.Repeat("c1 -2 2 2 3 0", 30) + "l-90 3"
 	source := `<svg viewBox="0 0 100 100"><path fill="none" stroke="#000" stroke-width="2" d="M5 5` +
 		strings.Repeat(wave, 13) + `L95 95"/></svg>`

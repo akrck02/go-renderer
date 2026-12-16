@@ -80,7 +80,7 @@ more plainly:
   cut short. Beyond the picture's pixels, drawing allocates at most about four times the edges it
   makes.
 - **Work.** Each shape is filled only over the pixels its edges reach, and the work of filling it,
-  the rows its edges cross and the pixels it spans, comes from an allowance that grows with the
+  the rows its edges cross and the pixels it spans, comes from a budget that grows with the
   picture's pixels: a second or two at 1,024 pixels a side, where an icon uses a fraction of it.
   A shape that would take more than is left is filled with one row of samples to each row of
   pixels instead of sixteen, so its edges are not smoothed from top to bottom; one that would take

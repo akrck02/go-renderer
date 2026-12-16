@@ -18,14 +18,9 @@ const roundJoinTolerance = 0.01
 // shorter ones blur into the whole line, which is drawn instead of thousands of specks.
 const minimumDashPattern = 0.5
 
-// pieceCorners is how many corners the polygon a straight piece of a stroke paints has at the
-// most: its four, and three for the join at its end. pieceBytes is what its edges, one for each
-// corner, take from the picture's allowance when the piece is not one read but added: a curve's
-// piece past its first, or a dash.
-const (
-	pieceCorners = 7
-	pieceBytes   = pieceCorners * edgeBytes
-)
+// pieceCorners is how many corners, and so edges, the polygon a straight piece of a stroke paints
+// has at the most: its four, and three for the join at its end.
+const pieceCorners = 7
 
 // pen is how a stroke is drawn, in the units of the shape it strokes: half its width, its caps
 // and joins, how many pixels a unit becomes at the most, for the tolerances in pixels, and where
@@ -38,7 +33,7 @@ type pen struct {
 	dashes        []float64 // a dashed stroke's dashes and gaps; none for a whole one
 	dashOffset    float64
 	pixelsPerUnit float64
-	memory        *allowance // the bytes of edges the picture may still make
+	left          *budget // what the picture may still make
 	placement     transform
 }
 
@@ -52,11 +47,11 @@ type run struct {
 // strokeEdges adds to edges the area a stroke paints, placed in pixels, to fill by the non-zero
 // rule: a polygon along each straight piece, holding the join at its end, a polygon for each cap
 // and each round join. Each is turned the same way round, so where they overlap they add up
-// instead of cancelling out. What it adds to the pieces read is taken from the pen's allowance.
+// instead of cancelling out. What it adds to the pieces read is paid from the pen's budget.
 func strokeEdges(steps []step, drawn pen, edges []edge) []edge {
-	runs := runsOf(steps, curveTolerance/drawn.pixelsPerUnit, drawn.memory)
+	runs := runsOf(steps, curveTolerance/drawn.pixelsPerUnit, drawn.left)
 	if drawn.dashes != nil && patternLength(drawn.dashes)*drawn.pixelsPerUnit >= minimumDashPattern {
-		runs = dashed(runs, drawn.dashes, drawn.dashOffset, drawn.memory)
+		runs = dashed(runs, drawn.dashes, drawn.dashOffset, drawn.left)
 	}
 	edges = grown(edges, drawn.room(runs))
 	for _, each := range runs {
@@ -66,7 +61,7 @@ func strokeEdges(steps []step, drawn pen, edges []edge) []edge {
 }
 
 // room is how many edges stroking runs makes at the most: a polygon of up to pieceCorners corners
-// for each straight piece, and the caps and round joins the allowance still gives. A stroke makes
+// for each straight piece, and the caps and round joins the budget still pays for. A stroke makes
 // its room once, where growing a list of millions of edges would copy it.
 func (drawn pen) room(runs []run) int {
 	corners, extra := 0, 0
@@ -83,7 +78,7 @@ func (drawn pen) room(runs []run) int {
 		}
 		extra += roundSides * drawn.roundJoins(stretched)
 	}
-	return corners + min(extra, drawn.memory.left/edgeBytes)
+	return corners + min(extra, drawn.left.edges)
 }
 
 // capCorners is how many corners the polygon of one of the pen's caps has.
@@ -174,9 +169,9 @@ func (drawn pen) corner(polygon []point, before, at, after point) ([]point, bool
 	return append(polygon, second, at), false
 }
 
-// allowed says whether the picture's allowance still gives the edges of a polygon of some corners,
-// a round join or a cap, and takes them; once it is spent, joins are bevels and caps are butts.
-func (drawn pen) allowed(corners int) bool { return drawn.memory.take(1, corners*edgeBytes) == 1 }
+// allowed says whether the budget still pays for the edges of a polygon of some corners, a round
+// join or a cap, and takes them.
+func (drawn pen) allowed(corners int) bool { return drawn.left.takeEdges(1, corners) == 1 }
 
 // roundJoin adds the circle a round join paints.
 func (drawn pen) roundJoin(edges []edge, at point) []edge {
@@ -240,5 +235,5 @@ func (drawn pen) appendPolygon(edges []edge, polygon []point) []edge {
 		outline = append(outline, step{kind: lineStep, points: [3]point{at}})
 	}
 	outline = append(outline, step{kind: closeStep, points: [3]point{polygon[0]}})
-	return appendEdges(edges, drawn.placement.placed(outline), drawn.memory)
+	return appendEdges(edges, drawn.placement.placed(outline), drawn.left)
 }

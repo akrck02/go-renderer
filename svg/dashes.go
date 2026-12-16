@@ -3,18 +3,17 @@ package svg
 import "math"
 
 // dashed cuts runs into their dashes: open runs for the dashes, nothing for the gaps. Each run
-// starts the dashes again, at the offset, as SVG starts them again on each part of a path. Each cut
-// starts a dash, stroked by a polygon of its own, so it takes pieceBytes from the picture's
-// allowance: no picture shows millions of dashes, but lines far longer than the picture would ask
-// for them. Once it is spent, the rest of a run stays as it falls, all dash or all gap.
-func dashed(runs []run, dashes []float64, offset float64, memory *allowance) []run {
+// starts the dashes again, at the offset, as SVG starts them again on each part of a path. Each
+// cut is paid from the budget: no picture shows millions of dashes, but lines far longer than the
+// picture would ask for them.
+func dashed(runs []run, dashes []float64, offset float64, left *budget) []run {
 	var pieces []run
 	for _, each := range runs {
 		along := each.points
 		if each.closed {
 			along = append(along[:len(along):len(along)], along[0])
 		}
-		pieces = appendDashes(pieces, along, newDashWalk(dashes, offset), memory)
+		pieces = appendDashes(pieces, along, newDashWalk(dashes, offset), left)
 	}
 	return pieces
 }
@@ -53,8 +52,8 @@ func (walk *dashWalk) next() {
 }
 
 // appendDashes walks a line of points, adding its dashes to pieces as runs of their own, as long as
-// the allowance gives for each cut.
-func appendDashes(pieces []run, points []point, walk dashWalk, cuts *allowance) []run {
+// the budget pays for each cut.
+func appendDashes(pieces []run, points []point, walk dashWalk, left *budget) []run {
 	var current []point
 	if walk.on {
 		current = []point{points[0]}
@@ -62,7 +61,7 @@ func appendDashes(pieces []run, points []point, walk dashWalk, cuts *allowance) 
 	for index := 1; index < len(points); index++ {
 		from, to := points[index-1], points[index]
 		length, done := distance(from, to), 0.0
-		for length-done > walk.left && cuts.take(1, pieceBytes) == 1 {
+		for length-done > walk.left && left.takeEdges(1, pieceCorners) == 1 {
 			done += walk.left
 			at := add(from, scaled(direction(from, to), done))
 			if walk.on {

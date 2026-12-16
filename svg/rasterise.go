@@ -17,8 +17,7 @@ const subRows = 16
 // tolerance over its radius: at a hundredth of a pixel, a dot a pixel across keeps 98% of it.
 const curveTolerance = 0.01
 
-// mostCurvePieces is how many straight pieces a curve is cut into at the most; each past the first
-// is taken from the picture's allowance.
+// mostCurvePieces is how many straight pieces a curve is cut into at the most.
 const mostCurvePieces = 256
 
 // edge is a straight piece of an outline, in pixels.
@@ -222,7 +221,7 @@ func (line span) add(start, end float64) {
 // next point that is one: a curve with such a control point is a line to its end. A run starts at
 // its first such point. No edge then holds one, so the rows that sort edges by their top see them
 // all.
-func appendEdges(edges []edge, steps []step, memory *allowance) []edge {
+func appendEdges(edges []edge, steps []step, left *budget) []edge {
 	var reached, runStart point
 	started := false // whether the run has reached a point that is a number
 	for _, piece := range steps {
@@ -234,7 +233,8 @@ func appendEdges(edges []edge, steps []step, memory *allowance) []edge {
 		case !started:
 			reached, runStart, started = piece.end(), piece.end(), true
 		case piece.kind == curveStep && isNumber(piece.points[0]) && isNumber(piece.points[1]):
-			edges = appendCurve(edges, reached, piece.points, curveTolerance, memory, edgeBytes)
+			pieces := 1 + left.takeEdges(curvePieces(reached, piece.points, curveTolerance)-1, 1)
+			edges = appendCurve(edges, reached, piece.points, pieces)
 			reached = piece.points[2]
 		case piece.kind != moveStep: // a line, a close back to the run's start, or a curve to its end
 			edges = append(edges, edge{reached, piece.end()})
@@ -265,17 +265,20 @@ func closeRun(edges []edge, reached, runStart point) []edge {
 	return append(edges, edge{reached, runStart})
 }
 
-// appendCurve cuts a cubic curve from where the outline has reached into straight edges that stray
-// from it by a tolerance at the most, and adds them to edges. How many it takes follows from how
-// much the curve bends, its control points' second differences, as Wang's formula gives it for a
-// cubic: √(3·2/8 · bend / tolerance). Pieces past the first are taken from the picture's allowance, each
-// worth the bytes it adds: once it is spent, a curve is one straight edge.
-func appendCurve(edges []edge, from point, controls [3]point, tolerance float64, memory *allowance, eachBytes int) []edge {
+// curvePieces is how many straight pieces a cubic curve from where the outline has reached must be
+// cut into to stray from it by a tolerance at the most. It follows from how much the curve bends,
+// its control points' second differences, as Wang's formula gives it for a cubic:
+// √(3·2/8 · bend / tolerance).
+func curvePieces(from point, controls [3]point, tolerance float64) int {
 	bend := max(distance(subtract(add(from, controls[1]), controls[0]), controls[0]),
 		distance(subtract(add(controls[0], controls[2]), controls[1]), controls[1]))
 	// in floats: a bend past the largest number is infinite, which machines turn to ints differently
-	wanted := int(min(max(math.Ceil(math.Sqrt(0.75*bend/tolerance)), 1), mostCurvePieces))
-	pieces := 1 + memory.take(wanted-1, eachBytes)
+	return int(min(max(math.Ceil(math.Sqrt(0.75*bend/tolerance)), 1), mostCurvePieces))
+}
+
+// appendCurve cuts a cubic curve from where the outline has reached into a number of straight
+// edges, and adds them to edges.
+func appendCurve(edges []edge, from point, controls [3]point, pieces int) []edge {
 	edges = grown(edges, pieces)
 	previous := from
 	for piece := 1; piece <= pieces; piece++ {

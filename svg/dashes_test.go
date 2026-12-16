@@ -28,7 +28,7 @@ const longDashedLines = 2_000
 // counted them run by run, so a path of many short moves, each to a line far past the picture,
 // was cut into 4,096 dashes a line, and stroked with a polygon for each. A document of 20 KB,
 // 2,000 such lines in one path, asked for 8 million dashes in one outline: gigabytes, and minutes
-// to fill. Every cut is now taken from the picture's one allowance, mostEdgeBytes.
+// to fill. Every cut is now paid from the picture's one budget of edges, mostEdges.
 func TestManyLongDashedLinesAreDrawnWithinBoundedMemory(test *testing.T) {
 	readsAndDrawsInAChild(test, stroked(strings.Repeat("M0 5H1e9", longDashedLines), `stroke-dasharray="1"`))
 }
@@ -38,7 +38,7 @@ func TestManyLongDashedLinesAreDrawnWithinBoundedMemory(test *testing.T) {
 // cut a run into 4,096 dashes and the line took 10 MiB; the picture's allowance, then mostAddedPoints,
 // gives one line 262,144 cuts, each kept as a run and stroked with a polygon of its own, about
 // 1.5 KB a cut, so it takes 402 MiB and seconds. The fuzzer found it in under a minute. A cut now
-// takes the corners of its polygon from the allowance, pieceCorners, and the allowance is half.
+// takes the corners of its polygon from the budget, pieceCorners, and the budget is half.
 func TestALongDashedLineIsDrawnWithinTheFuzzersShareOfMemory(test *testing.T) {
 	source := `<svg viewBox="0 0 1 1"><path d="M0 0H1e9" stroke="#000" stroke-dasharray="1"/></svg>`
 	var before, after runtime.MemStats

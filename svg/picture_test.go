@@ -243,19 +243,19 @@ func mixOverGrey(colour color.Color) color.Color {
 	return color.RGBA{over(red), over(green), over(blue), 255}
 }
 
-// A shape is filled with sixteen rows of samples to each row of pixels while the picture's work
-// allowance pays for them, with one while it pays for that, and is left out past it: so no
+// A shape is filled with sixteen rows of samples to each row of pixels while the picture's budget
+// of work pays for them, with one while it pays for that, and is left out past it: so no
 // document takes longer than a fixed time for each pixel, while an icon, which takes a fraction
-// of the allowance, is smoothed. The square's top edge falls a quarter down a row of pixels,
+// of the budget, is smoothed. The square's top edge falls a quarter down a row of pixels,
 // which sixteen samples cover by three quarters and one sample, at the row's middle, wholly.
-func TestAShapeIsFilledAsFinelyAsTheWorkAllowanceStillPaysFor(test *testing.T) {
+func TestAShapeIsFilledAsFinelyAsTheBudgetsWorkStillPaysFor(test *testing.T) {
 	square := []edge{{point{1, 1.25}, point{3, 1.25}}, {point{3, 1.25}, point{3, 3}}, {point{3, 3}, point{1, 3}}, {point{1, 3}, point{1, 1.25}}}
 	box := reach(square, 4, 4)
 	across := acrossEachRow(square, box, nil)
 	smooth, plain := work(across, box, subRows, math.MaxInt32), work(across, box, 1, math.MaxInt32)
 	for _, each := range []struct{ left, want int }{{smooth, 191}, {plain, 255}, {plain - 1, 0}} {
 		painted := newCanvas(4, 4)
-		painted.paint(slices.Clone(square), false, draw2d.Color{0, 0, 0, 1}, &allowance{left: each.left})
+		painted.paint(slices.Clone(square), false, draw2d.Color{0, 0, 0, 1}, &budget{work: each.left})
 		if got := painted.straight().NRGBAAt(2, 1).A; int(got) != each.want {
 			test.Errorf("with %d of work left (%d smooth, %d plain), the top row has opacity %d, want %d", each.left, smooth, plain, got, each.want)
 		}
@@ -263,7 +263,7 @@ func TestAShapeIsFilledAsFinelyAsTheWorkAllowanceStillPaysFor(test *testing.T) {
 }
 
 func TestDrawingAllocatesAtMostAboutFourTimesTheEdgesItMakes(test *testing.T) {
-	// Each makes about mostEdgeBytes of edges: a fill of 4,000 curves, the first thousand cut into
+	// Each makes about mostEdges edges: a fill of 4,000 curves, the first thousand cut into
 	// the most pieces, and one stroke of 38,000 mitred pieces. Guide 13 promises that drawing either
 	// one allocates at most about four times that, beyond the picture's pixels, so the edges a
 	// document makes bound what it costs.
@@ -279,8 +279,8 @@ func TestDrawingAllocatesAtMostAboutFourTimesTheEdgesItMakes(test *testing.T) {
 		runtime.ReadMemStats(&before)
 		drawing.Picture(fuzzPictureSide, fuzzPictureSide)
 		runtime.ReadMemStats(&after)
-		if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 4*mostEdgeBytes {
-			test.Errorf("drawing %s allocated %d MiB for %d MiB of edges", name, allocated>>20, mostEdgeBytes>>20)
+		if allocated := after.TotalAlloc - before.TotalAlloc; allocated > uint64(4*mostEdges*edgeBytes) {
+			test.Errorf("drawing %s allocated %d MiB for %d MiB of edges", name, allocated>>20, mostEdges*edgeBytes>>20)
 		}
 	}
 }
