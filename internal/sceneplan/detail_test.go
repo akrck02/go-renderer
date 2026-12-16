@@ -317,3 +317,22 @@ func TestABatchHandedOutInAFrameIsNotFilledAgainInIt(test *testing.T) {
 		}
 	}
 }
+
+// A frame takes the marks of every level of an instanced node's mesh when it asks for its
+// batches, before a backend merges any of them (MergedFor): a mark left there would make the next
+// frame see an edit that was drawn already.
+func TestInstanceBatchesTakeTheMarksOfEveryLevel(test *testing.T) {
+	mesh := cube(2)
+	simpler := litTriangle()
+	mesh.Details = []scene.DetailLevel{{Mesh: simpler, ScreenSize: 0.5}}
+	world := scene.New()
+	world.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: mesh, Instances: inFrontOfTheCamera()}}
+	planner := NewPlanner(MergingStore{})
+	for frame := range 3 {
+		mesh.Dirty, simpler.Dirty = true, true
+		planAndDraw(planner, world)
+		if mesh.Dirty || simpler.Dirty {
+			test.Fatalf("frame %d left the mesh Dirty %v and its simpler version Dirty %v", frame, mesh.Dirty, simpler.Dirty)
+		}
+	}
+}

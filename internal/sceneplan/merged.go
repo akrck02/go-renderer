@@ -26,8 +26,8 @@ type MergedBatch struct {
 const largestMergedVertices = math.MaxUint16
 
 // MergedFor returns the batch's first count instances of mesh as meshes of whole copies, each of
-// largestMergedVertices vertices at most, making them when needed, and then takes the mesh's
-// Dirty mark.
+// largestMergedVertices vertices at most, making them when needed. The mesh's Dirty mark is taken
+// already: InstanceBatches takes every level's.
 func (batch *MergedBatch) MergedFor(mesh *scene.Mesh, count int) []*scene.Mesh {
 	if len(batch.merged) > 0 && !batch.stale && batch.mesh == mesh && batch.count == count {
 		return batch.merged
@@ -39,7 +39,6 @@ func (batch *MergedBatch) MergedFor(mesh *scene.Mesh, count int) []*scene.Mesh {
 		MergeInstances(merged, mesh, batch.packed[first*FloatsPerInstance:], min(copiesPerMesh, count-first))
 		merged.Dirty = true // upload it again, into the same buffers
 	}
-	mesh.TakeChanges() // the copies took the mesh's edit, though no backend uploads the mesh itself
 	batch.stale, batch.mesh, batch.count = false, mesh, count
 	return batch.merged
 }
