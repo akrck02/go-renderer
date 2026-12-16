@@ -1,6 +1,7 @@
 package gltf
 
 import (
+	"bytes"
 	"io"
 	"math"
 	"os"
@@ -46,7 +47,7 @@ func readWholeFile(path, what string) ([]byte, error) {
 // content comes, so a Len that lies costs no more than trustedLengthBytes, and one below zero is
 // refused (FileNotRead).
 func readAllOf(reader io.Reader, what string) ([]byte, error) {
-	firstGuess := unknownLengthGuess
+	firstGuess := 0 // for a reader that does not say its length
 	if sized, known := reader.(interface{ Len() int }); known {
 		length := sized.Len()
 		switch {
@@ -57,43 +58,23 @@ func readAllOf(reader io.Reader, what string) ([]byte, error) {
 		}
 		firstGuess = min(length, trustedLengthBytes)
 	}
-	// one more byte than the guess, so the read that finds the end needs no larger list
-	content, err := readGrowing(io.LimitReader(reader, largestFileBytes+1), make([]byte, 0, firstGuess+1))
-	if err != nil {
+	// bytes.MinRead more than the guess, the room ReadFrom wants free before each read, so the read
+	// that finds the end needs no larger list
+	content := bytes.NewBuffer(make([]byte, 0, firstGuess+bytes.MinRead))
+	if _, err := content.ReadFrom(io.LimitReader(reader, largestFileBytes+1)); err != nil {
 		return nil, wrap(FileNotRead, what, err)
 	}
-	if len(content) > largestFileBytes {
+	if content.Len() > largestFileBytes {
 		return nil, wrap(FileTooLarge, what+" (more than "+strconv.Itoa(largestFileBytes)+" bytes)", nil)
 	}
-	return content, nil
+	return content.Bytes(), nil
 }
 
 const (
 	// trustedLengthBytes is the most a reader's Len makes the loader set aside before its bytes
 	// come: larger content still loads, its list growing as it comes.
 	trustedLengthBytes = 64 << 20
-	// unknownLengthGuess is the list a reader that does not say its length is first read into,
-	// as io.ReadAll starts with.
-	unknownLengthGuess = 512
 )
-
-// readGrowing appends what reader gives to content until it ends, growing the list only when it
-// is full, as io.ReadAll does.
-func readGrowing(reader io.Reader, content []byte) ([]byte, error) {
-	for {
-		if len(content) == cap(content) {
-			content = append(content, 0)[:len(content)]
-		}
-		count, err := reader.Read(content[len(content):cap(content)])
-		content = content[:len(content)+count]
-		if err == io.EOF {
-			return content, nil
-		}
-		if err != nil {
-			return nil, err
-		}
-	}
-}
 
 // checkRegularFile refuses what a stat of a file named what found, unless it is a regular file
 // the loader may read.
