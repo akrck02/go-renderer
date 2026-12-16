@@ -8,6 +8,7 @@ import (
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // The shader's static_asserts check its side; these check the Go side against the same numbers.
@@ -74,5 +75,22 @@ func TestATexturedDrawTellsTheShaderHowToReadItsTexture(test *testing.T) {
 	}
 	if plain := drawUniformsFor(sceneplan.Command{Material: &scene.Material{}}, false, nil); plain.textured != 0 {
 		test.Error("a plain material is drawn textured")
+	}
+}
+
+// A program may write scene.Scene{} and leave its light unset: OpenGL and gles light it as the
+// default environment (Environment.EffectiveLight), its ambient and the sky's sun too. Metal must
+// show the same frame, so its uniforms are filled from the effective light, not the zeros.
+func TestAZeroEnvironmentIsLitAndItsSkyShowsTheSunAsTheDefaultOne(test *testing.T) {
+	test.Skip("hunter: Metal lights a zero environment with no ambient and draws its sky without a sun, where OpenGL uses EffectiveLight (round 282)")
+	defaults := scene.DefaultEnvironment()
+	frame := frameUniformsFor(scene.Environment{}, sceneplan.Frame{}, viewpoint.Lens{}, 0, false)
+	if frame.ambient != defaults.Ambient {
+		test.Errorf("a zero environment's ambient is %v; the default one's is %v", frame.ambient, defaults.Ambient)
+	}
+	sky := skyUniformsFor(scene.Environment{}, scene.Daylight{}, viewpoint.Lens{}, graphics.Identity(), 0)
+	if sky.sunDirection != defaults.SunDirection.Normalize() || sky.sunColor != defaults.SunColor {
+		test.Errorf("a zero environment's sky has the sun at %v in %v; the default one's is at %v in %v",
+			sky.sunDirection, sky.sunColor, defaults.SunDirection.Normalize(), defaults.SunColor)
 	}
 }
