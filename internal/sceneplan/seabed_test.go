@@ -141,8 +141,8 @@ func TestMovedInstancesRedrawTheSeabedOnceAroundTheirNewPlace(test *testing.T) {
 	}
 }
 
-// Instances marked Dirty that no pass takes, as when they are out of view, redraw the seabed in
-// every frame until a pass takes the mark: their version does not move with a second edit, so
+// Instances marked Dirty that no pass takes yet (planned frames with no main pass drawn) redraw
+// the seabed in every frame until a pass takes the mark: their version does not move with a second edit, so
 // only the pending mark tells the map they may have changed again. A backend may then refill its
 // copy of them whenever the mark is pending: it does so only in frames that redraw the map anyway.
 func TestInstancesLeftDirtyRedrawTheSeabedEveryFrameUntilAPassTakesThem(test *testing.T) {
@@ -158,6 +158,42 @@ func TestInstancesLeftDirtyRedrawTheSeabedEveryFrameUntilAPassTakesThem(test *te
 	planAndDrawMainPass(planner, world, node)
 	if plan := planAndDrawMainPass(planner, world, node); plan.Redraw {
 		test.Error("the seabed was drawn again after the main pass took the mark")
+	}
+}
+
+// An instanced caster the camera never sees still has its marks taken in the frame they come,
+// as every backend asks InstanceBatches for each command, in view or not, and that takes them:
+// the seabed is drawn again once for the change, not in every frame after it (q285).
+func TestAnInstancedCasterOutOfViewRedrawsTheSeabedOnceForAChange(test *testing.T) {
+	world, node := instancedGroundOverWater() // the tiles lie towards -z
+	lookingAway := lookingDownMinusZ
+	lookingAway.Target = graphics.Vector{0, 0, 1, 1}
+	planner := NewPlanner(MergingStore{})
+	frame := func() (SeabedPlan, int) {
+		plan := planner.Plan(world, lookingAway, 800, 600, ShadowSettings{})
+		drawn := 0
+		for _, command := range plan.Commands { // what each backend's main pass does
+			if command.Node.Instances != nil {
+				for _, batch := range planner.InstanceBatches(command, plan.View, MainPass) {
+					drawn += batch.Count
+				}
+			}
+		}
+		return plan.Seabed, drawn
+	}
+	frame()
+	node.Instances.Transforms = append(node.Instances.Transforms, graphics.Translate(graphics.Vector{20, 0, -10, 0}))
+	node.Instances.Dirty = true
+	if seabed, drawn := frame(); !seabed.Redraw || drawn != 0 {
+		test.Fatalf("the frame of the change: seabed %+v, %d instances drawn; want it redrawn, none in view", seabed, drawn)
+	}
+	if node.Instances.Dirty {
+		test.Fatal("the mark of instances out of view was left pending")
+	}
+	for later := range 3 {
+		if seabed, _ := frame(); seabed.Redraw {
+			test.Fatalf("frame %d after the change redrew the seabed", later+1)
+		}
 	}
 }
 

@@ -73,9 +73,9 @@ func TestALevelVariationChangedIsOutdatedUntilUploadedAtItsVersion(test *testing
 	}
 }
 
-// Instances out of the camera's view are never taken by the planner, yet the seabed map still
-// draws them. A program that adds instances there in one frame and again in the next leaves
-// Dirty set both times: the copy made the first time must not pass for the second, or the seabed
+// The seabed map draws every instance, and is drawn before the main pass takes the instances'
+// marks. A program that adds instances in one frame and again in the next, with no main pass
+// taking the first mark in between, leaves Dirty set both times: the copy made the first time must not pass for the second, or the seabed
 // keeps the old instances and draws more of them than its buffer holds. sceneplan's own seabed
 // check (fittedCaster.holds) redraws whenever Dirty is pending, for that reason.
 func TestTheSeabedCopyFollowsInstancesAddedAgainBeforeThePlannerTookTheFirstChange(test *testing.T) {
