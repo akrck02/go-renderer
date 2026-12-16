@@ -95,9 +95,7 @@ func (functions *desktopFunctions) CreateShader(stage gles.Enum) gles.Shader {
 }
 
 func (functions *desktopFunctions) SetShaderSource(shader gles.Shader, source string) {
-	text, free := gl.Strs(desktopShaderSource(source, functions.stages[shader]) + "\x00")
-	defer free()
-	gl.ShaderSource(uint32(shader), 1, text, nil)
+	setShaderSource(uint32(shader), desktopShaderSource(source, functions.stages[shader]))
 }
 
 func (functions *desktopFunctions) CompileShader(shader gles.Shader) {
@@ -105,15 +103,7 @@ func (functions *desktopFunctions) CompileShader(shader gles.Shader) {
 }
 
 func (functions *desktopFunctions) ShaderCompiled(shader gles.Shader) (bool, string) {
-	var status, length int32
-	gl.GetShaderiv(uint32(shader), gl.COMPILE_STATUS, &status)
-	if status == gl.TRUE {
-		return true, ""
-	}
-	gl.GetShaderiv(uint32(shader), gl.INFO_LOG_LENGTH, &length)
-	log := make([]byte, length+1)
-	gl.GetShaderInfoLog(uint32(shader), length, nil, &log[0])
-	return false, gl.GoStr(&log[0])
+	return shaderCompiled(uint32(shader))
 }
 
 func (functions *desktopFunctions) DeleteShader(shader gles.Shader) {
@@ -138,15 +128,7 @@ func (functions *desktopFunctions) LinkProgram(program gles.Program) {
 }
 
 func (functions *desktopFunctions) ProgramLinked(program gles.Program) (bool, string) {
-	var status, length int32
-	gl.GetProgramiv(uint32(program), gl.LINK_STATUS, &status)
-	if status == gl.TRUE {
-		return true, ""
-	}
-	gl.GetProgramiv(uint32(program), gl.INFO_LOG_LENGTH, &length)
-	log := make([]byte, length+1)
-	gl.GetProgramInfoLog(uint32(program), length, nil, &log[0])
-	return false, gl.GoStr(&log[0])
+	return programLinked(uint32(program))
 }
 
 func (functions *desktopFunctions) BindAttributeLocation(program gles.Program, index uint32, name string) {
