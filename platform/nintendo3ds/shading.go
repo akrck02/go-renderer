@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/internal/shading"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/viewpoint"
 )
@@ -74,28 +75,16 @@ func minimumAlpha(kind scene.MaterialKind) float32 {
 	return 0
 }
 
-// screenGamma is the gamma of the 3DS's screens: colours are worked out in linear light and
-// turned into it at the end, by gammaOf.
-const screenGamma = 2.2
-
-// gammaOf is a linear channel in the screen's gamma; nothing below 0.
-func gammaOf(value float32) float64 {
-	if value <= 0 {
-		return 0
-	}
-	return math.Pow(float64(value), 1/screenGamma)
-}
-
 // screenColour turns a linear colour into the screen's gamma and packs it as 0xRRGGBBAA, for
 // clearing the screen to the horizon the fog fades into.
 func screenColour(colour graphics.Vector) uint32 {
-	channel := func(value float32) uint32 { return uint32(math.Round(gammaOf(min(value, 1)) * 255)) }
+	channel := func(value float32) uint32 { return uint32(math.Round(shading.GammaOf(min(value, 1)) * 255)) }
 	return channel(colour[0])<<24 | channel(colour[1])<<16 | channel(colour[2])<<8 | 0xFF
 }
 
 // inScreenGamma turns a linear colour into the screen's gamma, keeping it as floats.
 func inScreenGamma(colour graphics.Vector) graphics.Vector {
-	return graphics.Vector{float32(gammaOf(colour[0])), float32(gammaOf(colour[1])), float32(gammaOf(colour[2])), colour[3]}
+	return graphics.Vector{float32(shading.GammaOf(colour[0])), float32(shading.GammaOf(colour[1])), float32(shading.GammaOf(colour[2])), colour[3]}
 }
 
 func scaled(vector graphics.Vector, factor float32) graphics.Vector {

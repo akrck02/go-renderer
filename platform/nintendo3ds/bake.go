@@ -5,6 +5,7 @@ import (
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
+	"github.com/akrck02/go-renderer/internal/shading"
 	"github.com/akrck02/go-renderer/scene"
 )
 
@@ -254,7 +255,7 @@ const gammaSteps = 4096
 var gammaTable = func() [gammaSteps + 1]uint8 {
 	var table [gammaSteps + 1]uint8
 	for step := range table {
-		table[step] = uint8(math.Round(gammaOf(float32(step)/gammaSteps) * 255))
+		table[step] = uint8(math.Round(shading.GammaOf(float32(step)/gammaSteps) * 255))
 	}
 	return table
 }()

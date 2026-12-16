@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/internal/shading"
 	"github.com/akrck02/go-renderer/overlay"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -316,7 +317,7 @@ func (pass *quadPass) drawVertices(first, last, width, height int) {
 	shaders.setInteger("blurred", blurredTextureUnit)
 	shaders.setVector2("frameSize", float32(width), float32(height))
 	if pass.linearOutput {
-		shaders.setFloat("colorExponent", screenGamma)
+		shaders.setFloat("colorExponent", shading.ScreenGamma)
 	}
 	shaders.setFloat("blurShown", float32(boolToInteger(pass.blurShown)))
 	functions.Disable(DepthTest)

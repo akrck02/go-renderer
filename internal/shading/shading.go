@@ -1,6 +1,6 @@
 // Package shading holds what the backends' shaders agree on, whatever their language (GLSL in
 // opengl and gles, MSL in metal, the PICA200's in nintendo3ds): how a quad asks for a sharp picture, how
-// ambient light is kept, and the backdrop blur's weights. The shader sources themselves live in
+// ambient light is kept, the backdrop blur's weights, and the screen's gamma. The shader sources themselves live in
 // the backend that compiles them.
 package shading
 
@@ -56,4 +56,17 @@ func BackdropHalvings(deviation float32) int {
 		halvings++
 	}
 	return halvings
+}
+
+// ScreenGamma is the gamma of a screen that does not encode sRGB itself (a desktop's, a phone's,
+// the 3DS's): colours are worked out in linear light and turned into it at the end.
+const ScreenGamma = 2.2
+
+// GammaOf is a linear channel in the screen's gamma; nothing below 0. It gives a float64, so a
+// caller that rounds it to a byte rounds the exact value.
+func GammaOf(channel float32) float64 {
+	if channel <= 0 {
+		return 0
+	}
+	return math.Pow(float64(channel), 1/ScreenGamma)
 }

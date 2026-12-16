@@ -5,24 +5,17 @@ import (
 
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/internal/shading"
 )
 
-// screenGamma is the gamma of a screen that does not encode sRGB itself: colours are worked out
-// in linear light and turned into it at the end, as the scene shader does.
-const screenGamma = 2.2
-
-// linearToScreen turns a linear colour into the screen's gamma, as the scene shader does.
+// linearToScreen turns a linear colour into the screen's gamma (shading.ScreenGamma), as the scene
+// shader does.
 func linearToScreen(color graphics.Vector) graphics.Vector {
 	return graphics.Vector{gammaOf(color[0]), gammaOf(color[1]), gammaOf(color[2]), color[3]}
 }
 
-// gammaOf is a linear channel in the screen's gamma; nothing below 0.
-func gammaOf(channel float32) float32 {
-	if channel <= 0 {
-		return 0
-	}
-	return float32(math.Pow(float64(channel), 1/screenGamma))
-}
+// gammaOf is shading.GammaOf as a float32 channel.
+func gammaOf(channel float32) float32 { return float32(shading.GammaOf(channel)) }
 
 // screenToLinear turns a colour in the screen's gamma (an interface's) into linear colour.
 func screenToLinear(color draw2d.Color) draw2d.Color {
@@ -34,5 +27,5 @@ func linearOf(channel float32) float32 {
 	if channel <= 0 {
 		return 0
 	}
-	return float32(math.Pow(float64(channel), screenGamma))
+	return float32(math.Pow(float64(channel), shading.ScreenGamma))
 }

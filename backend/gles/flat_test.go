@@ -219,8 +219,8 @@ func TestALinearFlatRendererUndoesTheScreensGamma(test *testing.T) {
 	}
 	renderer.LinearOutput = true
 	renderer.Draw(card(), draw2d.MustHex("#eef1f5"), 640, 480, 1)
-	if exponent := fake.uniforms["colorExponent"]; fake.floats[exponent] != screenGamma {
-		test.Fatalf("a linear target's colours are raised to %v, want the gamma %v", fake.floats[exponent], screenGamma)
+	if exponent := fake.uniforms["colorExponent"]; fake.floats[exponent] != shading.ScreenGamma {
+		test.Fatalf("a linear target's colours are raised to %v, want the gamma %v", fake.floats[exponent], shading.ScreenGamma)
 	}
 	if grey := screenToLinear(draw2d.Color{0.5, 0.5, 0.5, 1}); math.Abs(float64(grey[0])-0.2176) > 1e-3 || grey[3] != 1 {
 		test.Fatalf("the screen's middle grey is %v linear, want about 0.218 with its alpha kept", grey)

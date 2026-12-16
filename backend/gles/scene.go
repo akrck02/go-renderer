@@ -5,6 +5,7 @@ import (
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
+	"github.com/akrck02/go-renderer/internal/shading"
 	"github.com/akrck02/go-renderer/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/viewpoint"
@@ -181,7 +182,7 @@ func (renderer *SceneRenderer) outputExponent() float32 {
 	if renderer.LinearOutput {
 		return 1
 	}
-	return 1 / screenGamma
+	return 1 / shading.ScreenGamma
 }
 
 func (renderer *SceneRenderer) setFrameUniforms(environment scene.Environment, light scene.Daylight, eye graphics.Vector, matrices sceneplan.CameraMatrices) {
