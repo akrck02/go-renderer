@@ -40,6 +40,8 @@ type Material struct {
 	Texture       *Texture
 	TextureScale  [2]float32 // repeats of the texture for each unit of UV, along u and v; 0 = 1
 	TextureOffset [2]float32 // moves the texture along u and v, in repeats
+	// Shading is the material's own shading on the GPU (nil = the core's, by Kind): see Shading.
+	Shading *Shading
 }
 
 // Mesh is triangle geometry. Positions and normals are xyz triples, colors rgba quads (linear),

@@ -8,12 +8,12 @@ import (
 	"github.com/akrck02/go-renderer/scene"
 )
 
-// After each change to the casters, the seabed map a planner keeps from frame to frame is fitted
+// After each change to the casters, the ground depth map a planner keeps from frame to frame is fitted
 // around what a planner seeing the scene for the first time fits it around: the boxes it keeps are
 // the boxes of the casters now at their places, whether two swapped, one went and another came in
 // the same frame, or a node's instances grew in number.
-func TestTheSeabedKeptFrameToFrameIsFittedAsAFreshOne(test *testing.T) {
-	world, lens := seabedWorld()
+func TestTheGroundDepthMapKeptFrameToFrameIsFittedAsAFreshOne(test *testing.T) {
+	world, lens := groundDepthWorld()
 	far := graphics.Identity()
 	far[14] = -70
 	changes := []struct {
@@ -36,8 +36,8 @@ func TestTheSeabedKeptFrameToFrameIsFittedAsAFreshOne(test *testing.T) {
 	kept.Plan(world, lens, 400, 240, ShadowSettings{})
 	for _, step := range changes {
 		step.change()
-		got := kept.Plan(world, lens, 400, 240, ShadowSettings{}).Seabed
-		want := NewPlanner(MergingStore{}).Plan(world, lens, 400, 240, ShadowSettings{}).Seabed
+		got := kept.Plan(world, lens, 400, 240, ShadowSettings{}).GroundDepth
+		want := NewPlanner(MergingStore{}).Plan(world, lens, 400, 240, ShadowSettings{}).GroundDepth
 		if got.Region != want.Region {
 			test.Errorf("after %s the kept map is fitted around %v; a fresh one around %v", step.name, got.Region, want.Region)
 		}
@@ -48,16 +48,16 @@ func TestTheSeabedKeptFrameToFrameIsFittedAsAFreshOne(test *testing.T) {
 // looks for each among the next eight: round 64), moving, swapping, changing their meshes or their
 // nodes taking another, the map a planner keeps is fitted where a fresh planner fits it, and
 // redrawn whenever that moved: no box kept from an earlier frame outlives the caster it measured.
-func TestTheSeabedKeptThroughManyFramesOfChurnIsFittedAsAFreshOne(test *testing.T) {
+func TestTheGroundDepthMapKeptThroughManyFramesOfChurnIsFittedAsAFreshOne(test *testing.T) {
 	const frames = 400
-	world, lens := seabedWorld()
+	world, lens := groundDepthWorld()
 	random := rand.New(rand.NewPCG(1, 2))
 	kept := NewPlanner(MergingStore{})
-	previous := kept.Plan(world, lens, 400, 240, ShadowSettings{}).Seabed.Region
+	previous := kept.Plan(world, lens, 400, 240, ShadowSettings{}).GroundDepth.Region
 	for frame := range frames {
 		churn(world, random)
-		got := kept.Plan(world, lens, 400, 240, ShadowSettings{}).Seabed
-		want := NewPlanner(MergingStore{}).Plan(world, lens, 400, 240, ShadowSettings{}).Seabed
+		got := kept.Plan(world, lens, 400, 240, ShadowSettings{}).GroundDepth
+		want := NewPlanner(MergingStore{}).Plan(world, lens, 400, 240, ShadowSettings{}).GroundDepth
 		if got.Region != want.Region {
 			test.Fatalf("frame %d: the kept map is fitted around %v; a fresh one around %v", frame, got.Region, want.Region)
 		}
@@ -157,7 +157,7 @@ func randomPlace(random *rand.Rand) graphics.Matrix {
 }
 
 // A mesh changed and already uploaded by another renderer (which took its Dirty mark) is told
-// by its version: the caster fitted for the old version no longer holds, and the seabed map is
+// by its version: the caster fitted for the old version no longer holds, and the ground depth map is
 // fitted again around the new one.
 func TestACasterFittedBeforeItsMeshChangedNoLongerHolds(test *testing.T) {
 	command := Command{Node: placedAt(cube(2), 0, 0, 0)}

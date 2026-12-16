@@ -107,6 +107,10 @@ type Options struct {
 	Measure       Measure
 	// Backend is what draws: Automatic (Metal on macOS, OpenGL elsewhere), Metal or OpenGL.
 	Backend Backend
+	// Blocked tells where the walker cannot go (x and z in scene units): a program's sea, walls or
+	// fences. The walker is also stopped wherever there is no ground. Nil keeps the default: no
+	// ground, or ground under the environment's water.
+	Blocked func(x, z float32) bool
 }
 ```
 

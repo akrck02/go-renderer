@@ -27,7 +27,7 @@ scene, and it shows the result.
 | `backend/software`, `backend/vulkan`, `backend/webgpu` | Placeholders that draw nothing yet. Each one's `Window` and `Renderer` are one `window.Unbuilt` value holding its package's code, so every method returns its `NotImplemented` (`software.not-implemented`, `vulkan.not-implemented`, `webgpu.not-implemented`, checked with `errors.Is`), and `SetMatrices` does nothing. To draw, use `opengl` or `metal` |
 | `failure` | Error codes: `failure.Define` declares one, `failure.Wrap` adds details; check them with `errors.Is` |
 | `internal/shading` | What the backends' shaders agree on (a sharp picture's offset, ambient light, the backdrop blur's weights); each backend keeps its own shader sources (OpenGL's 3D scene in `backend/opengl/*_shaders.go`; the overlay's, for OpenGL and OpenGL ES alike, in `backend/gles/shaders.go`) |
-| `internal/sceneplan` | Decides what a frame of a scene draws, for any backend: the draw commands in order, culling and levels of detail, instance batches, where the shadow and seabed maps look |
+| `internal/sceneplan` | Decides what a frame of a scene draws, for any backend: the draw commands in order, culling and levels of detail, instance batches, where the shadow and ground depth maps look |
 | `internal/handles` | What a backend made on the GPU for a scene's thing (a mesh's buffers, a sky image's texture), kept in its `GPU` field once for each renderer that draws it: two windows each have their own graphics context, and each draws with its own names. gles and opengl use it; Metal keeps one handle per thing, and the 3DS its own records |
 | `overlay/internal/colourfont`, `overlay/internal/colourfont/colourfonttest` | Reads colour emoji fonts whose emoji are PNG pictures (CBDT and CBLC tables), which `x/image` does not: the overlay draws its emoji with it. `colourfonttest` makes small such fonts for tests |
 | `platform/android/internal/deadkeys` | What a keyboard's dead keys type: the accent goes on the next character, as Unicode composes them (´ then e is é, through `internal/grapheme`). Plain Go, so Android's keys are tested on any computer |
@@ -188,11 +188,16 @@ nothing. A program that sets one of those callbacks itself should call the one i
 
 `scene.Scene` is a description of a 3D scene that does not depend on any backend:
 
-- **Nodes** with transforms, children, names and tags (the glTF extras), drawing meshes.
+- **Nodes** with transforms, children, names and tags (the glTF extras), drawing meshes. A node
+  that `FollowsCamera` is moved under the camera in every frame, for a surface that is everywhere
+  (an endless ground, a sky dome): it is never culled, casts no shadow and is drawn last of its
+  kind.
 - **Meshes** with positions, per-vertex normals, colours and UVs, indices and a **material**:
   `lit`, `unlit`, `water` or `waterfall`, with an optional texture (a picture of the program's, or
   a built-in one: cobbles, masonry, planks, panels, grid…), a glow, a sway (how much the wind
-  bends it) and a depth bias.
+  bends it) and a depth bias. A material may also carry its own `Shading`: sources for each
+  shading language, a simple look for chips without fragment shaders, up to eight parameters and
+  two `DataTexture` grids, and whether it reads the ground's depth below it.
 - **Instances**: one mesh drawn many times (GPU instancing), each copy with its transform and tint.
 - **Levels of detail**: simpler versions of a mesh for when it looks small on screen.
 - **The environment**: sun, sky, fog, water plane, wind, snow and foliage tint, and the vertical
@@ -206,7 +211,7 @@ Meshes and instances can be marked `Dirty` so a simulation changes them and the 
 them again; `Instances.MarkChanged(indices...)` uploads only the instances that changed.
 One scene may be drawn by several renderers (two windows, a view and a small map), so the marks
 are counted rather than cleared away. Every reader of a mark, a backend or a planner, calls
-`TakeChanges` on the mesh, instances or water level variation: it counts any pending mark into a
+`TakeChanges` on the mesh, instances, data texture or water level variation: it counts any pending mark into a
 version and returns it, and a version other than the one the reader kept is a change. Instances
 also keep the indices marked, which each planner reads from the version it last applied
 (`ChangedSince`). Each renderer's GPU handles keep the version they were filled at, so the second
@@ -268,9 +273,10 @@ forest of a hundred thousand trees costs a few draw calls. Every frame goes thro
    gradient, twilight glow, stars that turn around the celestial pole, a moon with phases that
    lights the night, clouds that drift with the wind, constellations, or skybox images
    (equirectangular panoramas or six cube faces, one for the day and one for the night).
-5. **Water** and the other see-through surfaces. Water is coloured by its depth, read from a
-   top-down depth map of the ground drawn before the shadows, once per scene and again when a
-   ground mesh or its instances change (still marked `Dirty`, or at a version the map was not
+5. **Water** and the other see-through surfaces. Water is coloured by its depth, read from the
+   ground depth map: a top-down depth map of the ground, drawn before the shadows only when a
+   surface in the frame reads it, once per scene and again when a ground mesh or its instances
+   change (still marked `Dirty`, or at a version the map was not
    drawn from); waves, foam on the shore, tides that
    rise and fall differently from place to place, and waterfalls.
 6. **Overlay.** Labels over things in the world, a header and fading notices, and on top of them
@@ -306,6 +312,7 @@ honours only the fields they stand for (`BlendingOf(command) == BlendAdditive` s
 | `Texture` | a picture laid over the surface | `sceneplan.IsTextured` | yes | yes | yes | yes |
 | `TextureScale` | the texture repeated so many times for each unit of UV | `sceneplan.TexturePlacement` | yes | yes | yes | yes |
 | `TextureOffset` | the texture moved along u and v | `sceneplan.TexturePlacement` | yes | yes | yes | yes |
+| `Shading` | the surface drawn by its own shading, with the ground depth map when it asks | each renderer | no | no | no | no |
 
 ## Input, cameras and the viewer
 

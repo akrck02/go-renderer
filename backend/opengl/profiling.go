@@ -49,8 +49,8 @@ func (profiler *passProfiler) collect() PassTimes {
 
 func passField(times *PassTimes, pass string) *time.Duration {
 	switch pass {
-	case "seabed":
-		return &times.Seabed
+	case "ground depth":
+		return &times.GroundDepth
 	case "shadows":
 		return &times.Shadows
 	case "sky":

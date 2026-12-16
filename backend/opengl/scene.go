@@ -164,7 +164,7 @@ func (renderer *SceneRenderer) drawArea(world *scene.Scene, camera viewpoint.Len
 	renderer.deleteReleasedBatches()
 	frame := renderer.planner.Plan(world, camera, area.Width, area.Height, renderer.Shadows)
 	renderer.rememberFramebuffers()
-	renderer.measurePass("seabed", func() { renderer.seabed.update(frame.Seabed, renderer.textures) })
+	renderer.measurePass("ground depth", func() { renderer.seabed.update(frame.GroundDepth, renderer.textures) })
 	var err error
 	renderer.measurePass("shadows", func() { err = renderer.renderShadows(world, frame, seconds) })
 	renderer.restoreFramebuffers() // the map passes drew into their own

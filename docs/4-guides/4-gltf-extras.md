@@ -31,6 +31,31 @@ our own would make those viewers refuse it.
 * mesh, primitive or node `extras.ground: true`: walkable surface (on a node, only that node: other nodes showing the same mesh stay as they are)
 * node `extras.label`, `icon`, `badge`, `label_color`, `pinned`: the [overlay](3-overlay.md). A node with a `label` (text), an `icon` (a [Lucide](https://lucide.dev/icons) name) or a `badge` (a short text) gets a label above it, as high as its mesh; `label_color` (`"#rrggbb"`) tints the icon and the badge. With `pinned` (a number) it becomes that line of the header instead: `{"label": "12:00", "icon": "clock", "pinned": 1}`
 
+## 🧩 Extras of your own
+
+A program can keep its own things in a file's extras too, and read them with an **extension** it
+passes to the loader. The loader calls the extension's `Material` function for each material it
+built, and its `Scene` function once the scene is built, with the extras and the file, whose
+accessors it may read. Nothing is registered anywhere: a scene loaded without the extension
+simply ignores those extras.
+
+```go
+lava := gltf.Extension{
+	Name: "lava",
+	Material: func(material *scene.Material, extras map[string]any, _ gltf.File) error {
+		if extras["kind"] == "lava" {
+			material.Shading = lavaShading // a *scene.Shading the program made
+		}
+		return nil
+	},
+}
+world, err := gltf.LoadScene("volcano.glb", lava)
+```
+
+Every lava material in `volcano.glb` now draws with the program's shading. An error the
+extension returns stops the loading, with its own code; an accessor its extras name badly
+(`file.AccessorNamed(extras, "heights")`) is `loaders.invalid-gltf`.
+
 ## 🧱 What a file may hold
 
 The loader reads glTF 2.0 and refuses, with the error code `loaders.invalid-gltf`, a file that

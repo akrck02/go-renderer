@@ -73,7 +73,7 @@ func TestPlanningAFrameAfterTheFirstAllocatesNothing(test *testing.T) {
 }
 
 // BenchmarkPlanningAFrameWhereACasterMoves measures the island with nothing marked as ground, so
-// every opaque lit mesh casts into the seabed map, and one of them (the house, standing for a
+// every opaque lit mesh casts into the ground depth map, and one of them (the house, standing for a
 // boat) moving every frame: the planner fits the map again each time.
 func BenchmarkPlanningAFrameWhereACasterMoves(benchmark *testing.B) {
 	world, house := islandWithoutGround()
@@ -111,7 +111,7 @@ func islandWithoutGround() (*scene.Scene, *scene.Node) {
 
 // BenchmarkPlanningAFrameWhereACasterComesAndGoes measures the island with nothing marked as
 // ground and a small caster ahead of all the others, its forest among them, hidden and shown
-// again in turn every frame: one caster leaves the seabed map's list, or comes back to it.
+// again in turn every frame: one caster leaves the ground depth map's list, or comes back to it.
 func BenchmarkPlanningAFrameWhereACasterComesAndGoes(benchmark *testing.B) {
 	world, _ := islandWithoutGround()
 	comer := &scene.Node{Transform: graphics.Translate(graphics.Vector{10, 0, 10, 0}), Mesh: litTriangle()}

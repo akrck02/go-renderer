@@ -404,9 +404,9 @@ const moduleRoot = "../.."
 // allocation tests run with Go's own compiler, whose escape analysis keeps on the stack closures
 // TinyGo puts on the heap, so a closure that captures a variable (the planner's mesh boxes) would
 // make one object at every frame on the 3DS and none in AllocsPerRun. TinyGo says where it
-// allocates (-print-allocs): the seabed plan, run at every frame of a scene with water, is not
-// one of those places. It runs in the CI's nintendo3ds job, the one with TinyGo.
-func TestTheSeabedPlanOfASteadyFrameMakesNoGarbageUnderTinyGo(test *testing.T) {
+// allocates (-print-allocs): the ground depth plan, run at every frame of a scene with water, is
+// not one of those places. It runs in the CI's nintendo3ds job, the one with TinyGo.
+func TestTheGroundDepthPlanOfASteadyFrameMakesNoGarbageUnderTinyGo(test *testing.T) {
 	tinygo := tinyGoOrSkip(test)
 	command := exec.Command(tinygo, "build", "-target=nintendo3ds", "-print-allocs=internal/sceneplan",
 		"-o", filepath.Join(test.TempDir(), "island.3dsx"), "./cmd/island3ds")
@@ -415,11 +415,11 @@ func TestTheSeabedPlanOfASteadyFrameMakesNoGarbageUnderTinyGo(test *testing.T) {
 	if err != nil {
 		test.Fatalf("tinygo build: %v\n%s", err, output)
 	}
-	first, last := functionLines(test, "internal/sceneplan/seabed.go", "planFor")
-	reported := regexp.MustCompile(`sceneplan/seabed\.go:(\d+):\d+: (object allocated on the heap.*)`)
+	first, last := functionLines(test, "internal/sceneplan/ground_depth.go", "planFor")
+	reported := regexp.MustCompile(`sceneplan/ground_depth\.go:(\d+):\d+: (object allocated on the heap.*)`)
 	for _, found := range reported.FindAllStringSubmatch(string(output), -1) {
 		if line, _ := strconv.Atoi(found[1]); line >= first && line <= last {
-			test.Errorf("seabed.go:%s, in planFor: %s", found[1], found[2])
+			test.Errorf("ground_depth.go:%s, in planFor: %s", found[1], found[2])
 		}
 	}
 }

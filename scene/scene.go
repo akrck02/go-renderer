@@ -12,6 +12,8 @@
 //   - walk.go: walking the tree in order, without allocating
 //   - mesh.go and detail.go: a Mesh, its Material and normals, and its simpler versions
 //   - texture.go: pictures a material lays over its surfaces
+//   - shading.go and data_texture.go: a material's own shading on the GPU, and the grids of
+//     numbers it reads
 //   - builtin_textures.go, builtin_patterns.go and builtin_lattices.go: the textures the
 //     package draws itself, the patterns they show and the lattices those are made of
 //   - environment.go, sky.go, daylight.go and level_variation.go: the water, fog, snow and
@@ -62,7 +64,14 @@ type Node struct {
 	// vehicle. Backends that work a mesh's light out once for each way it is turned (nintendo3ds, on the
 	// 3DS) light a moving node on the GPU every frame instead.
 	Moving bool
-	Tags   map[string]any // free data from the file (glTF extras) for the application
+	// FollowsCamera keeps the node under the camera: each frame, a renderer moves it in x and z
+	// to where the camera stands, keeping its height, its turn and its scale, for a surface that
+	// is everywhere (an endless ground, a sky dome, a sea). It is never culled, casts no shadow,
+	// takes no point light, is not ground for a surface that reads the ground's depth, and is
+	// drawn after the other surfaces of its kind, opaque or transparent. It is meant for a single
+	// mesh: a node with Instances is drawn as any other.
+	FollowsCamera bool
+	Tags          map[string]any // free data from the file (glTF extras) for the application
 }
 
 // Walkable tells whether the node's mesh is walkable ground where the node shows it: the mesh is

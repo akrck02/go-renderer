@@ -33,4 +33,5 @@ var materialNeeds = []materialNeed{
 	{Field: "Texture", Asks: "a picture laid over the surface", AnsweredBy: "IsTextured"},
 	{Field: "TextureScale", Asks: "the texture repeated so many times for each unit of UV", AnsweredBy: "TexturePlacement"},
 	{Field: "TextureOffset", Asks: "the texture moved along u and v", AnsweredBy: "TexturePlacement"},
+	{Field: "Shading", Asks: "the surface drawn by its own shading, with the ground depth map when it asks"},
 }

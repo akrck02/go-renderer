@@ -79,13 +79,15 @@ type markedThing struct {
 	take func() uint64
 }
 
-// markedThings is one of each kind of mark: a mesh, a level variation, and instances marked
-// Dirty or by MarkChanged.
+// markedThings is one of each kind of mark: a mesh, a level variation, a data texture, and
+// instances marked Dirty or by MarkChanged.
 func markedThings() []markedThing {
 	mesh, variation, whole, some := &Mesh{}, &LevelVariation{}, tenInstances(), tenInstances()
+	data := &DataTexture{}
 	return []markedThing{
 		{"mesh", func() { mesh.Dirty = true }, mesh.TakeChanges},
 		{"level variation", func() { variation.Dirty = true }, variation.TakeChanges},
+		{"data texture", func() { data.Dirty = true }, data.TakeChanges},
 		{"instances marked Dirty", func() { whole.Dirty = true }, whole.TakeChanges},
 		{"instances marked changed", func() { some.MarkChanged(4) }, some.TakeChanges},
 	}
@@ -147,6 +149,25 @@ func TestUntakenMarksNamesEachMarkUntilARendererTakesIt(test *testing.T) {
 	variation.TakeChanges()
 	if untaken := world.UntakenMarks(); len(untaken) != 0 {
 		test.Errorf("marks taken as the contract says are still listed: %q", untaken)
+	}
+}
+
+// A shading's data texture is uploaded by the renderer that draws the material, so a mark left
+// on it would make every later frame upload it again: UntakenMarks lists it, through the
+// material of a visible node, until it is taken.
+func TestAShadingsDataTextureLeftDirtyIsListedAsUntaken(test *testing.T) {
+	data := &DataTexture{Columns: 1, Rows: 1, Channels: 1, Values: []float32{0}, Dirty: true}
+	shading := &Shading{Name: "lava"}
+	shading.DataTextures[1] = data
+	surface := &Mesh{Positions: []float32{0, 0, 0, 1, 0, 0, 0, 1, 0}, Material: &Material{Shading: shading}}
+	world := New()
+	world.Nodes = []*Node{{Name: "lava pool", Mesh: surface}}
+	if untaken := world.UntakenMarks(); len(untaken) != 1 {
+		test.Fatalf("untaken marks %q, want the lava's data texture", untaken)
+	}
+	data.TakeChanges()
+	if untaken := world.UntakenMarks(); len(untaken) != 0 {
+		test.Errorf("a data texture taken is still listed: %q", untaken)
 	}
 }
 

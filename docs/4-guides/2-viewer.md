@@ -101,6 +101,13 @@ at where the walker stands, the way it faced.
 | `Shift` | Run |
 | `[` `]` | Walk slower or faster (×1.5 per press) |
 
+The walker stays on the ground: it stops where there is none, and at the water's edge. A program
+that runs the viewer can say where else it cannot go, a wall or a fence, with `Options.Blocked`:
+
+```go
+options.Blocked = func(x, z float32) bool { return x > 100 } // a fence along x = 100
+```
+
 ## Map (`M` switches)
 
 `M` goes round three views: the orbit camera, a map seen from straight above, and an isometric

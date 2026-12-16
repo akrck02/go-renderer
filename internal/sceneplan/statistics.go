@@ -17,12 +17,12 @@ type FrameStatistics struct {
 
 // PassTimes are GPU durations of the passes of one frame.
 type PassTimes struct {
-	Seabed, Shadows, Sky, Scene time.Duration
+	GroundDepth, Shadows, Sky, Scene time.Duration
 }
 
 // Total returns the sum of the pass durations.
 func (times PassTimes) Total() time.Duration {
-	return times.Seabed + times.Shadows + times.Sky + times.Scene
+	return times.GroundDepth + times.Shadows + times.Sky + times.Scene
 }
 
 // Statistics returns the counts of the frame planned last, with the processor time it took.

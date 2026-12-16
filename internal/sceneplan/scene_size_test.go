@@ -9,7 +9,7 @@ import (
 
 // A point with any of x, y or z not finite (a node scaled by zero, a mesh's broken vertex) is left
 // out of a scene's size: it would stretch the box to infinity, or turn its corners into NaN, and
-// with them the seabed map fitted around it.
+// with them the ground depth map fitted around it.
 func TestAPointNotFiniteOnAnyAxisLeavesTheBoxAsItWas(test *testing.T) {
 	notANumber, infinity := float32(math.NaN()), float32(math.Inf(1))
 	for axis := range 3 {

@@ -52,7 +52,7 @@ func (measurement *benchmark) record(statistics sceneplan.FrameStatistics) bool 
 		measurement.untimedStarted = time.Now()
 	}
 	measurement.total.CPU += statistics.CPU
-	measurement.total.GPU.Seabed += statistics.GPU.Seabed
+	measurement.total.GPU.GroundDepth += statistics.GPU.GroundDepth
 	measurement.total.GPU.Shadows += statistics.GPU.Shadows
 	measurement.total.GPU.Sky += statistics.GPU.Sky
 	measurement.total.GPU.Scene += statistics.GPU.Scene
@@ -90,7 +90,7 @@ func (measurement *benchmark) report() {
 	fmt.Fprintf(output, "  GPU shadows  %s\n", measurement.average(gpu.Shadows))
 	fmt.Fprintf(output, "  GPU sky      %s\n", measurement.average(gpu.Sky))
 	fmt.Fprintf(output, "  GPU scene    %s\n", measurement.average(gpu.Scene))
-	fmt.Fprintf(output, "  GPU seabed   %s\n", measurement.average(gpu.Seabed))
+	fmt.Fprintf(output, "  GPU depth    %s (the ground depth map)\n", measurement.average(gpu.GroundDepth))
 	fmt.Fprintf(output, "  GPU total    %s\n", measurement.average(gpu.Total()))
 	last := measurement.last
 	fmt.Fprintf(output, "per frame: %d draw calls, %d triangles, %d instances; shadows: %d draw calls, %d triangles\n",

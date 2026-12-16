@@ -37,6 +37,9 @@ func (file *gltfFile) buildMaterials() ([]*scene.Material, error) {
 		if materials[materialNumber].Texture == nil {
 			applyBuiltInTexture(materials[materialNumber], definition.Extras)
 		}
+		if err := file.readMaterialExtensions(materials[materialNumber], definition.Extras); err != nil {
+			return nil, err
+		}
 	}
 	return materials, nil
 }

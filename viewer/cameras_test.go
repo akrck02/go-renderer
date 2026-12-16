@@ -136,3 +136,25 @@ func TestWalkingSpeedLimitsKeepTheSceneRange(test *testing.T) {
 		test.Errorf("got %v, want the scene's range [%g %g]", limits, size*0.00002, size*0.02)
 	}
 }
+
+// A program tells the walker where it cannot go (its sea, a wall, a fence) with Options.Blocked;
+// where there is no ground at all, past the floor's edge, it is stopped too, whatever the
+// program says.
+func TestTheWalkerIsStoppedWhereTheProgramSaysItIsBlocked(test *testing.T) {
+	session := newViewer(flatGround())
+	session.configure(Options{Blocked: func(x, z float32) bool { return x > 10 }})
+	cases := []struct {
+		name    string
+		x, z    float32
+		blocked bool
+	}{
+		{"on the floor", 0, 0, false},
+		{"where the program blocks it", 20, 0, true},
+		{"past the floor's edge", -80, 0, true},
+	}
+	for _, each := range cases {
+		if blocked := session.cameras.walk.Blocked(each.x, each.z); blocked != each.blocked {
+			test.Errorf("%s: blocked %v, want %v", each.name, blocked, each.blocked)
+		}
+	}
+}

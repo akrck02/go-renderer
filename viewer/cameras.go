@@ -51,7 +51,18 @@ func newWalkFor(world *scene.Scene, center graphics.Vector, size float32) *camer
 	return walk
 }
 
+// blockedWhereTheProgramSays stops the walker where a program's Blocked says, and wherever there
+// is no ground.
+func blockedWhereTheProgramSays(world *scene.Scene, blocked func(x, z float32) bool) func(x, z float32) bool {
+	return func(x, z float32) bool {
+		_, found := world.GroundHeight(x, z)
+		return !found || blocked(x, z)
+	}
+}
+
 // isUnderWater reports whether a point has no ground or lies below the water level.
+// TODO(akrck02): the default until the water package tells the viewer where the sea is through
+// Options.Blocked (proposal 7, T14); then the default is only "no ground".
 func isUnderWater(world *scene.Scene, x, z float32) bool {
 	height, found := world.GroundHeight(x, z)
 	if !found {

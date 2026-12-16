@@ -1,6 +1,6 @@
 # 7. Water outside the core
 
-> Status: proposed · Author's approval: proposal ☑ ("dale", 2026-12-16) plan ☐
+> Status: building · Author's approval: proposal ☑ ("dale", 2026-12-16) plan ☑ ("apruebo el plan", 2026-12-16; build without commits)
 
 ## Why
 
@@ -127,15 +127,15 @@ kinds.
 
 ## Tasks
 
-- [ ] T1. Measure the frame benchmarks, with water and without, before anything changes. Files:
+- [x] T1. Measure the frame benchmarks, with water and without, before anything changes. Files:
   Result. Serves R8.
-- [ ] T2. Add `Shading` and `DataTexture` to `scene`, with their change marks. Files:
+- [x] T2. Add `Shading` and `DataTexture` to `scene`, with their change marks. Files:
   `scene/shading.go`, `scene/data_texture.go`, `scene/changes.go`. Serves R3. Test: `a shading's
   data texture left dirty is listed as untaken`.
-- [ ] T3. Turn the seabed map into the ground depth map, asked for by a material. Files:
+- [x] T3. Turn the seabed map into the ground depth map, asked for by a material. Files:
   `internal/sceneplan/ground_depth.go`. Serves R3. Test: `a frame with no surface that reads the
   ground's depth plans no ground depth map`.
-- [ ] T4. Add `Node.FollowsCamera`. Files: `scene`, `internal/sceneplan/commands.go`. Serves R3
+- [x] T4. Add `Node.FollowsCamera`. Files: `scene`, `internal/sceneplan/commands.go`. Serves R3
   and R8. Test: `a node that follows the camera is drawn under it and casts no shadow`.
 - [ ] T5. Give OpenGL its shading hooks. Files: `backend/opengl/scene_shaders.go`,
   `backend/opengl/shading_programs.go`. Serves R3. Test: `a made-up lava shading draws through
@@ -146,9 +146,9 @@ kinds.
   darwin-check here, then the author on the Mac.
 - [ ] T8. Turn the 3DS' water path into the sky sheen. Files: `platform/nintendo3ds/shading.go`,
   `shaders/scene.v.pica`. Serves R5. Test: `a sheen material is shaded on the GPU`.
-- [ ] T9. Let `gltf` take extensions. Files: `gltf/gltf_extensions.go`. Serves R3. Test: `an
+- [x] T9. Let `gltf` take extensions. Files: `gltf/gltf_extensions.go`. Serves R3. Test: `an
   extension reads a material's extras and the scene's accessors`.
-- [ ] T10. Add `Options.Blocked` to the viewer. Files: `viewer/cameras.go`, `viewer/options.go`.
+- [x] T10. Add `Options.Blocked` to the viewer. Files: `viewer/cameras.go`, `viewer/options.go`.
   Serves R7. Test: `the walker is stopped where the program says it is blocked`.
 - [ ] T11. Write the water package: sea, river, waterfall, tides and errors. Files: `water/`.
   Serves R2 and R4. Tests: `a sea follows the camera and its floor lies below it`, `the tide
@@ -172,4 +172,17 @@ kinds.
 
 ## Result
 
-Not built yet.
+**Before** (2026-12-16, at `c1e4904`, before any task changed code). An AMD Ryzen 5 5600G with
+OpenGL through llvmpipe (software, under `xvfb-run`), so the GPU's share is the processor's too.
+Three runs of 100 frames each, `-count=3 -benchtime=100x`; every run allocated nothing.
+
+| Benchmark | Package | Per frame |
+|---|---|---|
+| `BenchmarkDrawingTheSampleIsland` (with water) | `backend/opengl` | 52.2–52.7 ms |
+| `BenchmarkDrawingTheSampleIslandWithoutWater` | `backend/opengl` | 39.3–39.5 ms |
+| `BenchmarkPlanningAFrameOfTheSampleIsland` (with water, planning only) | `internal/sceneplan` | 2.86 µs |
+
+`BenchmarkDrawingTheSampleIslandWithoutWater` was added for this measure: the island without its
+sea, river and waterfall. On llvmpipe, water is about a quarter of the frame.
+
+**After**: measured in T18.

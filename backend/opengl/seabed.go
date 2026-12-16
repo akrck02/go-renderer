@@ -17,7 +17,7 @@ type seabedMap struct {
 	framebuffer, depthTexture uint32
 	resolution                int32
 	programs                  *depthPrograms
-	plan                      sceneplan.SeabedPlan
+	plan                      sceneplan.GroundDepthPlan
 	owner                     contextOwner // the renderer whose context the ground is drawn in
 }
 
@@ -38,7 +38,7 @@ func newSeabedMap(resolution int32, owner contextOwner) (*seabedMap, error) {
 }
 
 // update renders the seabed map when the plan says the ground changed.
-func (seabed *seabedMap) update(plan sceneplan.SeabedPlan, textures *textureStore) {
+func (seabed *seabedMap) update(plan sceneplan.GroundDepthPlan, textures *textureStore) {
 	seabed.plan = plan
 	if plan.Redraw && plan.Available {
 		seabed.render(plan.Region, plan.Casters, textures)
@@ -47,7 +47,7 @@ func (seabed *seabedMap) update(plan sceneplan.SeabedPlan, textures *textureStor
 
 // render draws the ground depth from above, without vertical exaggeration. It leaves the seabed
 // map's framebuffer bound: the scene renderer binds the caller's again.
-func (seabed *seabedMap) render(region sceneplan.SeabedRegion, commands []sceneplan.Command, textures *textureStore) {
+func (seabed *seabedMap) render(region sceneplan.GroundDepthRegion, commands []sceneplan.Command, textures *textureStore) {
 	gl.BindFramebuffer(gl.FRAMEBUFFER, seabed.framebuffer)
 	gl.Viewport(0, 0, seabed.resolution, seabed.resolution)
 	gl.Clear(gl.DEPTH_BUFFER_BIT)

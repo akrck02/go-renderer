@@ -89,6 +89,9 @@ func (session *viewer) run(options Options, title string) error {
 // configure applies the options that do not need a window: where the view starts, how frames are
 // drawn, what is measured.
 func (session *viewer) configure(options Options) {
+	if options.Blocked != nil {
+		session.cameras.walk.Blocked = blockedWhereTheProgramSays(session.world, options.Blocked)
+	}
 	session.start(options.Start)
 	session.fixedTime = options.Rendering.FixedSeconds
 	session.shadowsEnabled = !options.Rendering.NoShadows

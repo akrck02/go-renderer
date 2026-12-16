@@ -20,6 +20,8 @@ Where each part is declared:
   - mesh.go and detail.go: a Mesh, its Material and normals, and its simpler
     versions
   - texture.go: pictures a material lays over its surfaces
+  - shading.go and data_texture.go: a material's own shading on the GPU, and the
+    grids of numbers it reads
   - builtin_textures.go, builtin_patterns.go and builtin_lattices.go: the
     textures the package draws itself, the patterns they show and the lattices
     those are made of
@@ -51,6 +53,24 @@ const DefaultNoticeSeconds = 6.0
 
 DefaultNoticeSeconds is how long a notice stays, in seconds, when the overlay does not say.
 
+```go
+const MaximumDataChannels = 4
+```
+
+MaximumDataChannels is how many numbers a cell of a DataTexture holds at most: a texel's red, green, blue and alpha.
+
+```go
+const MaximumDataTextures = 2
+```
+
+MaximumDataTextures is how many data textures a Shading reads at most.
+
+```go
+const MaximumShadingParameters = 8
+```
+
+MaximumShadingParameters is how many vectors Shading.Parameters holds.
+
 ### Clouds
 
 Clouds is a procedural cloud layer.
@@ -77,6 +97,26 @@ type Constellation struct {
 	Color graphics.Vector
 }
 ```
+
+### DataTexture
+
+DataTexture is a grid of numbers a shading reads on the GPU, as a picture of floats: heights, phases, amounts, anything a surface needs to know from place to place. Values holds Rows × Columns cells, row by row, each of Channels numbers (1 to 4, which the shader reads as r, g, b and a). Where the grid lies in the world is for the shading to say, through its parameters. A program that changes the values sets Dirty, and the backends upload them again (TakeChanges).
+
+```go
+type DataTexture struct {
+	Columns, Rows int
+	Channels      int // numbers in each cell, from 1 to MaximumDataChannels
+	Values        []float32
+	Dirty         bool // the values changed: backends upload them again (TakeChanges)
+	GPU           any  // backend handles
+	// Has unexported fields.
+}
+```
+
+| Function or method | |
+|---|---|
+| `func (texture *DataTexture) Readable() bool` | Readable tells whether the texture can be uploaded: its sides are positive, its channels from 1 to MaximumDataChannels, and Values holds every cell. |
+| `func (texture *DataTexture) TakeChanges() uint64` | TakeChanges counts the data texture's Dirty mark into its version and returns the version, as Mesh.TakeChanges does. |
 
 ### Daylight
 
@@ -258,12 +298,15 @@ type Material struct {
 	Texture       *Texture
 	TextureScale  [2]float32 // repeats of the texture for each unit of UV, along u and v; 0 = 1
 	TextureOffset [2]float32 // moves the texture along u and v, in repeats
+	// Shading is the material's own shading on the GPU (nil = the core's, by Kind): see Shading.
+	Shading *Shading
 }
 ```
 
 | Function or method | |
 |---|---|
 | `func (material *Material) EffectiveTextureScale() [2]float32` | EffectiveTextureScale is how many times the texture repeats for each unit of UV, along each side, with 0 meaning 1. |
+| `func (material *Material) ReadsGroundDepth() bool` | ReadsGroundDepth tells whether a material asks for the ground depth map: its Shading does (Shading.ReadsGroundDepth). |
 
 ### MaterialKind
 
@@ -352,7 +395,14 @@ type Node struct {
 	// vehicle. Backends that work a mesh's light out once for each way it is turned (nintendo3ds, on the
 	// 3DS) light a moving node on the GPU every frame instead.
 	Moving bool
-	Tags   map[string]any // free data from the file (glTF extras) for the application
+	// FollowsCamera keeps the node under the camera: each frame, a renderer moves it in x and z
+	// to where the camera stands, keeping its height, its turn and its scale, for a surface that
+	// is everywhere (an endless ground, a sky dome, a sea). It is never culled, casts no shadow,
+	// takes no point light, is not ground for a surface that reads the ground's depth, and is
+	// drawn after the other surfaces of its kind, opaque or transparent. It is meant for a single
+	// mesh: a node with Instances is drawn as any other.
+	FollowsCamera bool
+	Tags          map[string]any // free data from the file (glTF extras) for the application
 }
 ```
 
@@ -443,9 +493,76 @@ type Scene struct {
 | `func (scene *Scene) GroundHeight(x, z float32) (float32, bool)` | GroundHeight returns the highest walkable surface at (x, z), before vertical scaling. |
 | `func (scene *Scene) GroundHeights() (lowest, highest float32, found bool)` | GroundHeights returns the lowest and highest walkable surface anywhere, before vertical scaling, as the ground is now: a search along a ray for the ground (viewpoint.Ray.PointOnGround) covers only those heights, and a program that edits its ground moves them. |
 | `func (scene *Scene) InvalidateGround()` | InvalidateGround drops the ground index; call it after changing walkable meshes' vertices. |
-| `func (scene *Scene) UntakenMarks() []string` | UntakenMarks lists the change marks a renderer has left on the scene's visible nodes and its water: a mesh still Dirty, instances still Dirty or marked changed, a level variation still Dirty. |
+| `func (scene *Scene) UntakenMarks() []string` | UntakenMarks lists the change marks a renderer has left on the scene's visible nodes and its water: a mesh still Dirty, instances still Dirty or marked changed, a data texture of a mesh's shading still Dirty, a level variation still Dirty. |
 | `func (scene *Scene) Walk(visit func(node *Node, world graphics.Matrix))` | Walk visits every visible node with its world transform, each before its children. |
 | `func (scene *Scene) WorldTransforms(wanted map[*Node]bool) map[*Node]graphics.Matrix` | WorldTransforms returns the world transform of every visible node, for anchoring labels. |
+
+### Shading
+
+Shading is a material's own way of being shaded on the GPU: a surface that is not lit as the core lights others, such as lava, a force field or water. A material points to one (Material.Shading), and every material that points to the same Shading is drawn by the same program. A program makes one, keeps it, and changes its parameters at will: they are read every frame, so a change costs nothing more. Each backend's scene shader has three parts: a prelude of documented inputs (the light, the sun, the sky's colours, the night's brightness, the time, the ground's height below a point), a default surface shading function, and the main function. A source here replaces the surface shading function and, with MovesVertices, the function that moves each vertex too. Fog and gamma stay the core's. A chip without fragment shaders (the 3DS) reads Simple instead.
+
+```go
+type Shading struct {
+	Name    string // for errors and statistics
+	Sources ShadingSources
+	Simple  SimpleLook
+	// Parameters are the shading's numbers, which its sources read in the same order.
+	Parameters [MaximumShadingParameters]graphics.Vector
+	// DataTextures are grids of numbers its sources read, the first and the second; nil reads
+	// zeros.
+	DataTextures [MaximumDataTextures]*DataTexture
+	// ReadsGroundDepth asks for the ground depth map: how far below the surface the ground lies.
+	// A frame draws the map only when a material in it asks.
+	ReadsGroundDepth bool
+	// MovesVertices says the sources also move each vertex (waves).
+	MovesVertices bool
+	// OpaqueInFog makes the surface opaque where the fog is thick, so what lies behind it is not
+	// seen through the fog.
+	OpaqueInFog bool
+	GPU         any // backend handles: the programs built from the sources
+}
+```
+
+### ShadingSources
+
+ShadingSources are a shading's surface shading function in each shading language. OpenGL is GLSL 4.1, for backend/opengl; OpenGLES is GLSL ES 3.0, for backend/gles and the browser; Metal is the Metal Shading Language, for backend/metal. A backend whose language is left empty draws the material with the default shading.
+
+```go
+type ShadingSources struct {
+	OpenGL   string
+	OpenGLES string
+	Metal    string
+}
+```
+
+### SimpleLighting
+
+SimpleLighting is the way a vertex is lit in a SimpleLook.
+
+```go
+type SimpleLighting int
+```
+
+```go
+const (
+	SimpleLit      SimpleLighting = iota // lit by the sun and the sky, as the default shading
+	SimpleUnlit                          // its own colour, dimmed by the night
+	SimpleSkySheen                       // flat light that turns towards the sky's reflection at grazing angles
+)
+```
+
+The ways a SimpleLook lights a vertex.
+
+### SimpleLook
+
+SimpleLook is how a chip without fragment shaders draws a shading: one of a few ways of lighting each vertex, and how opaque the surface is at least. The 3DS reads it.
+
+```go
+type SimpleLook struct {
+	Lighting       SimpleLighting
+	MinimumOpacity float32 // 0 to 1: a translucent surface is never clearer than this
+}
+```
 
 ### Sky
 

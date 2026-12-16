@@ -71,9 +71,10 @@ func BlendingOf(command Command) Blending {
 	return BlendAlpha
 }
 
-// CastsShadow tells whether a command is drawn into the shadow map.
+// CastsShadow tells whether a command is drawn into the shadow map. A node that follows the
+// camera does not: it is everywhere, and would shade everything.
 func CastsShadow(command Command) bool {
-	return !command.Transparent && command.Material.Kind != scene.UnlitKind
+	return !command.Transparent && command.Material.Kind != scene.UnlitKind && !followsCamera(command)
 }
 
 // BaseColorOf returns a material's colour, white when it is unset, times its texture's gain when
@@ -107,16 +108,19 @@ func squaredHorizontalDistance(first, second graphics.Vector) float32 {
 	return deltaX*deltaX + deltaZ*deltaZ
 }
 
-// collectCommands lists every node with a mesh, and the sea and its floor when there is water,
-// in the planner's own list: it holds until the next call.
+// collectCommands lists every node with a mesh, then the nodes that follow the camera, then the
+// sea and its floor when there is water, in the planner's own list: it holds until the next call.
 func (planner *Planner) collectCommands(world *scene.Scene, camera viewpoint.Lens, view Viewpoint) []Command {
-	previousLength := len(planner.commands)
+	previousLength, previousFollowers := len(planner.commands), len(planner.followers)
 	planner.commands, planner.walkCamera, planner.walkView = planner.commands[:0], camera, view
+	planner.followers = planner.followers[:0]
 	if planner.collectOne == nil {
 		planner.collectOne = planner.collectNode
 	}
 	world.Walk(planner.collectOne)
 	planner.walked = len(planner.commands)
+	planner.addFollowers(camera)
+	clearTail(planner.followers, previousFollowers)
 	if world.Environment.Water != nil {
 		planner.commands = append(planner.commands, planner.waterFloorCommand(world.Environment.Water, camera))
 		planner.commands = append(planner.commands, planner.waterCommand(world.Environment.Water, camera))
@@ -138,6 +142,10 @@ func clearTail[Element any](list []Element, previousLength int) {
 // its transparent levels, drawn after the sky (InstanceBatches gives each only its own levels).
 func (planner *Planner) collectNode(node *scene.Node, transform graphics.Matrix) {
 	if node.Mesh == nil {
+		return
+	}
+	if node.FollowsCamera && node.Instances == nil {
+		planner.followers = append(planner.followers, followedNode{node: node, transform: transform})
 		return
 	}
 	if node.Instances != nil {
@@ -206,8 +214,9 @@ func levelMaterial(level *scene.Mesh, finer *scene.Material) *scene.Material {
 }
 
 // sortOpaqueBeforeTransparent draws opaque commands first, grouped by texture so each texture is
-// bound once (untextured ones first, each group in the order it came), and transparent ones
-// last, farthest first, so blending composes correctly. A transparent command whose distance is
+// bound once (untextured ones first, each group in the order it came, and those that follow the
+// camera after them all), and transparent ones last, farthest first, so blending composes
+// correctly. A transparent command whose distance is
 // not a number (a node moved by a NaN) is drawn after all the others, rather than compared equal
 // to each, which would let the sort leave a near pane before a far one.
 func sortOpaqueBeforeTransparent(commands []Command) {
@@ -221,6 +230,11 @@ func compareForDrawing(first, second Command) int {
 	switch {
 	case first.Transparent != second.Transparent:
 		if first.Transparent {
+			return 1
+		}
+		return -1
+	case !first.Transparent && followsCamera(first) != followsCamera(second):
+		if followsCamera(first) {
 			return 1
 		}
 		return -1

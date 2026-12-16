@@ -302,3 +302,21 @@ type gltfAccessorDefinition struct {
 	Type          string                `json:"type"`
 	Sparse        *gltfSparseDefinition `json:"sparse"`
 }
+
+// AccessorNamed reads the accessor whose number the extras give under a key, as the loader reads
+// a mesh's: its values, and how many make one element (1 for SCALAR, 3 for VEC3). A key that names
+// no accessor, or one that cannot be read, is InvalidGLTF.
+func (file File) AccessorNamed(extras map[string]any, key string) (values []float32, components int, err error) {
+	number, isNumber := extras[key].(float64)
+	if !isNumber {
+		return nil, 0, wrap(InvalidGLTF, key+" needs an accessor", nil)
+	}
+	accessorNumber, err := partNumber("accessor", number, len(file.content.document.Accessors))
+	if err != nil {
+		return nil, 0, wrap(InvalidGLTF, key, err)
+	}
+	if values, components, err = file.content.ownedAccessor(accessorNumber); err != nil {
+		return nil, 0, wrap(InvalidGLTF, key, err)
+	}
+	return values, components, nil
+}

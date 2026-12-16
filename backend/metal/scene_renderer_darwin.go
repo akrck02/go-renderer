@@ -214,7 +214,7 @@ func (renderer *SceneRenderer) Draw(world *scene.Scene, camera camera.Lens, widt
 	}
 	started := time.Now()
 	plan := renderer.planner.Plan(world, camera, width, height, renderer.Shadows)
-	renderer.drawSeabed(frame, plan.Seabed)
+	renderer.drawSeabed(frame, plan.GroundDepth)
 	shadowsReady := renderer.drawShadows(frame, world.Environment, plan, seconds)
 	horizon := plan.Light.Horizon
 	clear := [4]C.float{C.float(horizon[0]), C.float(horizon[1]), C.float(horizon[2]), 1}
@@ -464,7 +464,7 @@ func (renderer *SceneRenderer) beginDepthPass(encoder unsafe.Pointer) {
 }
 
 // drawSeabed draws the depth of the ground seen from above when the plan says it changed.
-func (renderer *SceneRenderer) drawSeabed(frame unsafe.Pointer, plan sceneplan.SeabedPlan) {
+func (renderer *SceneRenderer) drawSeabed(frame unsafe.Pointer, plan sceneplan.GroundDepthPlan) {
 	if !plan.Redraw || !plan.Available {
 		return
 	}

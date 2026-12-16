@@ -1,7 +1,7 @@
 // Package sceneplan decides what a frame of a scene.Scene draws, for any graphics backend: the
 // draw commands in order, what the camera and the sun see, the level of detail of every mesh and
-// group of instances, where the shadow map and the seabed map look. It makes no graphics calls; a
-// backend (OpenGL, Metal) draws the plan, so both draw the same thing.
+// group of instances, where the shadow map and the ground depth map look. It makes no graphics
+// calls; a backend (OpenGL, Metal) draws the plan, so both draw the same thing.
 package sceneplan
 
 import (
@@ -29,7 +29,7 @@ type Planner struct {
 	sceneMeasure   sceneMeasure
 	sceneSize      float32 // horizontal size of the measured scene
 	sceneHeight    float32 // vertical span of the measured scene (before vertical scaling)
-	seabed         seabedPlanner
+	groundDepth    groundDepthPlanner
 	framesToSweep  int    // frames left before the meshes and instances not met are forgotten
 	frameNumber    uint64 // counts the frames planned, to tell what a frame has asked for
 
@@ -39,7 +39,8 @@ type Planner struct {
 	lights     []FrameLight
 	walkCamera viewpoint.Lens
 	walkView   Viewpoint                                         // the frame's view, which chooses the version of a mesh the walk's commands draw
-	walked     int                                               // how many of the commands are the scene's nodes, ahead of the water's
+	walked     int                                               // how many of the commands are the scene's nodes, ahead of those that follow the camera and the water's
+	followers  []followedNode                                    // the nodes that follow the camera, met in the walk
 	collectOne func(node *scene.Node, transform graphics.Matrix) // made once: a closure made every frame is garbage
 }
 
@@ -59,7 +60,7 @@ type Frame struct {
 	Commands    []Command    // all of them, opaque first
 	Lights      []FrameLight // the scene's point lights; each command says which it takes
 	Shadow      ShadowPlan
-	Seabed      SeabedPlan
+	GroundDepth GroundDepthPlan
 }
 
 // ShadowPlan is where the shadow map looks this frame.
@@ -85,7 +86,7 @@ func (planner *Planner) Plan(world *scene.Scene, camera viewpoint.Lens, width, h
 	}
 	sortOpaqueBeforeTransparent(frame.Commands)
 	frame.Opaque, frame.Transparent = splitOpaqueAndTransparent(frame.Commands)
-	frame.Seabed = planner.seabed.planFor(world, frame.Commands, &planner.meshBoxes)
+	frame.GroundDepth = planner.groundDepth.planFor(world, frame.Commands, &planner.meshBoxes)
 	if shadows.Enabled {
 		frame.Shadow = planner.planShadows(world, camera, frame, shadows)
 	}

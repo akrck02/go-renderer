@@ -8,7 +8,8 @@ import (
 
 // The change marks are how a program tells the renderers what it changed, and this file is
 // their contract. A program sets a mark after an edit: Mesh.Dirty (the geometry changed),
-// LevelVariation.Dirty (the grids changed), Instances.Dirty (instances added or removed) or
+// LevelVariation.Dirty (the grids changed), DataTexture.Dirty (a shading's numbers changed),
+// Instances.Dirty (instances added or removed) or
 // Instances.MarkChanged (some moved).
 //
 // Every reader of a mark, whether a backend that uploads or a planner that only looks, calls
@@ -36,6 +37,16 @@ func (variation *LevelVariation) TakeChanges() uint64 {
 		variation.version++
 	}
 	return variation.version
+}
+
+// TakeChanges counts the data texture's Dirty mark into its version and returns the version, as
+// Mesh.TakeChanges does.
+func (texture *DataTexture) TakeChanges() uint64 {
+	if texture.Dirty {
+		texture.Dirty = false
+		texture.version++
+	}
+	return texture.version
 }
 
 // changeRecord is the changes taken from a set of instances: every changed instance and every
@@ -85,8 +96,8 @@ func (instances *Instances) ChangedSince(version uint64) (indices []int, whole b
 }
 
 // UntakenMarks lists the change marks a renderer has left on the scene's visible nodes and its
-// water: a mesh still Dirty, instances still Dirty or marked changed, a level variation still
-// Dirty. A renderer takes the marks of what it draws, so after it draws a scene every part of
+// water: a mesh still Dirty, instances still Dirty or marked changed, a data texture of a mesh's
+// shading still Dirty, a level variation still Dirty. A renderer takes the marks of what it draws, so after it draws a scene every part of
 // which is in view the list is empty; its tests check that, so a renderer that forgets a mark
 // fails a test, not a frame. A simpler version of a mesh (Mesh.Details) is left out: it is taken
 // only when it is drawn.
@@ -99,9 +110,23 @@ func (scene *Scene) UntakenMarks() []string {
 		if node.Instances != nil && (node.Instances.Dirty || len(node.Instances.changed) > 0) {
 			untaken = append(untaken, "instances of node "+strconv.Quote(node.Name)+" are still marked")
 		}
+		untaken = appendUntakenData(untaken, node)
 	})
 	if water := scene.Environment.Water; water != nil && water.Variation != nil && water.Variation.Dirty {
 		untaken = append(untaken, "the water's level variation is still Dirty")
+	}
+	return untaken
+}
+
+// appendUntakenData adds to untaken each data texture still Dirty of the shading of a node's mesh.
+func appendUntakenData(untaken []string, node *Node) []string {
+	if node.Mesh == nil || node.Mesh.Material == nil || node.Mesh.Material.Shading == nil {
+		return untaken
+	}
+	for index, texture := range node.Mesh.Material.Shading.DataTextures {
+		if texture != nil && texture.Dirty {
+			untaken = append(untaken, "data texture "+strconv.Itoa(index)+" of node "+strconv.Quote(node.Name)+"'s shading is still Dirty")
+		}
 	}
 	return untaken
 }

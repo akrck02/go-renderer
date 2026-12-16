@@ -1,6 +1,7 @@
 package opengl
 
 import (
+	"slices"
 	"testing"
 	"weak"
 
@@ -325,6 +326,24 @@ func BenchmarkDrawingTheSampleIslandWithoutTextures(benchmark *testing.B) {
 		}
 	})
 	measureSceneFrame(benchmark, world)
+}
+
+// BenchmarkDrawingTheSampleIslandWithoutWater measures the same frame with no sea, river or
+// waterfall: what water costs, the difference with BenchmarkDrawingTheSampleIsland.
+func BenchmarkDrawingTheSampleIslandWithoutWater(benchmark *testing.B) {
+	measureSceneFrame(benchmark, islandWithoutWater())
+}
+
+// islandWithoutWater is the sample island without its sea and without the nodes whose material
+// is water.
+func islandWithoutWater() *scene.Scene {
+	world := sample.Island()
+	world.Environment.Water = nil
+	world.Nodes = slices.DeleteFunc(world.Nodes, func(node *scene.Node) bool {
+		return node.Mesh != nil && node.Mesh.Material != nil &&
+			(node.Mesh.Material.Kind == scene.WaterKind || node.Mesh.Material.Kind == scene.WaterfallKind)
+	})
+	return world
 }
 
 // measureSceneFrame measures a frame of a scene seen by islandCamera, drawn again and again.

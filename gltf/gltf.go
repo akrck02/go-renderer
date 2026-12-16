@@ -18,6 +18,7 @@
 //   - gltf_environment.go, gltf_sky.go, gltf_level_variation.go and gltf_overlay.go: the
 //     renderer's extras (fog and water, the sky, the water's changing level, labels and header),
 //     with gltf_extras.go reading their numbers
+//   - gltf_extensions.go: the extensions a program passes in, to read extras of its own
 //   - model.go: LoadModel, for the immediate-mode contract
 //   - files.go and presized.go: reading a whole file safely, and lists made at their length
 //   - errors.go and quoted.go: the failure codes, and the one place errors are made, quoting at
@@ -113,6 +114,7 @@ type gltfFile struct {
 	textures gltfTextures
 	// toldNotFinite is true once the file was reported for a vertex that is not finite
 	toldNotFinite bool
+	extensions    []Extension // what the program passed to read its own extras
 }
 
 // gltfContent is what a glTF file holds, read but not yet built into anything: its document, its
@@ -144,19 +146,22 @@ type gltfTextures struct {
 // doubleSided, alphaMode and alphaCutoff; EXT_mesh_gpu_instancing (TRANSLATION, ROTATION, SCALE and a custom
 // _COLOR); KHR_mesh_quantization; KHR_texture_transform on the base colour texture. A file that requires any other extension is refused with
 // ExtensionRequired. The extras the renderer reads (sky, water, ground, labels…), and what makes a file
-// invalid-gltf, are in docs/4-guides/4-gltf-extras.md.
-func LoadScene(path string) (*scene.Scene, error) {
+// invalid-gltf, are in docs/4-guides/4-gltf-extras.md. Extras the loader does not know are read by
+// the extensions passed in, in their order (Extension).
+func LoadScene(path string, extensions ...Extension) (*scene.Scene, error) {
 	file, err := readGLTFFile(path)
 	if err != nil {
 		return nil, err
 	}
+	file.extensions = extensions
 	return file.buildScene()
 }
 
 // ReadScene reads a scene from a .glb file's content, as LoadScene does from its path: for
 // programs with no file system (a web page) or that carry their scene inside them. Its buffers
-// and pictures must be in the file, or in data URIs.
-func ReadScene(reader io.Reader) (*scene.Scene, error) {
+// and pictures must be in the file, or in data URIs. Extensions read the extras the loader does not
+// know, as LoadScene's do.
+func ReadScene(reader io.Reader, extensions ...Extension) (*scene.Scene, error) {
 	content, err := readAllOf(reader, "the .glb's content")
 	if err != nil {
 		return nil, err
@@ -164,7 +169,7 @@ func ReadScene(reader io.Reader) (*scene.Scene, error) {
 	if !isGLBContainer(content) {
 		return nil, wrap(InvalidGLTF, "not a .glb file", nil)
 	}
-	file := &gltfFile{content: gltfContent{memory: memoryAllowance{fileBytes: int64(len(content))}}}
+	file := &gltfFile{content: gltfContent{memory: memoryAllowance{fileBytes: int64(len(content))}}, extensions: extensions}
 	if err := file.content.parseGLBContainer(content); err != nil {
 		return nil, err
 	}
@@ -257,6 +262,9 @@ func (file *gltfFile) buildScene() (*scene.Scene, error) {
 	result.Tags = sceneExtras
 	readOverlay(result)
 	if err := file.applyEnvironmentExtras(&result.Environment, sceneExtras); err != nil {
+		return nil, err
+	}
+	if err := file.readSceneExtensions(result, sceneExtras); err != nil {
 		return nil, err
 	}
 	return result, nil

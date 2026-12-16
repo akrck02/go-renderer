@@ -7,7 +7,7 @@ import (
 	"github.com/akrck02/go-renderer/scene"
 )
 
-// fittedCaster is a caster the seabed map was fitted to: its mesh and instances, at the versions
+// fittedCaster is a caster the ground depth map was fitted to: its mesh and instances, at the versions
 // they were at (TakeChanges), where its node put it, and its world box then. A node's transform
 // carries no mark, so the world matrix itself is kept.
 type fittedCaster struct {
@@ -19,7 +19,7 @@ type fittedCaster struct {
 	bounds                        box
 }
 
-// fittedFor is a command as the seabed map compares it, its box not measured yet.
+// fittedFor is a command as the ground depth map compares it, its box not measured yet.
 func fittedFor(command Command) fittedCaster {
 	mesh, instances := command.Node.Mesh, command.Node.Instances
 	caster := fittedCaster{node: command.Node, mesh: mesh, instances: instances, meshVersion: mesh.TakeChanges(), world: command.World}
@@ -48,7 +48,7 @@ func (caster *fittedCaster) holds(command Command) bool {
 
 // fittedCasters is a list of commands' boxes kept from frame to frame, at the versions and places
 // they were measured at, so a frame measures again only the commands that changed or moved: the
-// seabed map's casters, and every node for the scene's size.
+// ground depth map's casters, and every node for the scene's size.
 type fittedCasters struct {
 	fitted  []fittedCaster // the commands measured, at their versions
 	earlier []fittedCaster // while refit rebuilds fitted, the ones it held from the first change on

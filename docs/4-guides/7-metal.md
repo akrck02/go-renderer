@@ -89,7 +89,7 @@ the author's decision.
 ## The 3D scene renderer
 
 - **One plan, two backends.** What a frame draws (commands in order, culling, levels of detail,
-  instance batches, the shadow and seabed regions) is decided in `internal/sceneplan`, which makes
+  instance batches, the shadow and ground depth regions) is decided in `internal/sceneplan`, which makes
   no graphics calls; `opengl.SceneRenderer` and `metal.SceneRenderer` draw the same plan.
 - **Shaders translated one to one** (`backend/metal/scene_shaders.go`), compiled at start with
   precise maths: the noise behind the stars and clouds takes sines of large numbers, and fast maths

@@ -30,6 +30,8 @@ Where each part of a file is read:
     gltf_overlay.go: the renderer's extras (fog and water, the sky, the water's
     changing level, labels and header), with gltf_extras.go reading their
     numbers
+  - gltf_extensions.go: the extensions a program passes in, to read extras of
+    its own
   - model.go: LoadModel, for the immediate-mode contract
   - files.go and presized.go: reading a whole file safely, and lists made at
     their length
@@ -41,8 +43,8 @@ Where each part of a file is read:
 | Function | |
 |---|---|
 | `func LoadModel(path string) (*immediate.Model, error)` | LoadModel reads the meshes of a glTF 2.0 file (.glb, or .gltf with its buffers beside it or in data URIs) into an immediate.Model, for the immediate-mode Renderer: each triangle primitive's positions and indices, in any of glTF's component types. |
-| `func LoadScene(path string) (*scene.Scene, error)` | LoadScene reads a glTF 2.0 file (.glb, or .gltf with its buffers beside it or in data URIs) into a scene.Scene. |
-| `func ReadScene(reader io.Reader) (*scene.Scene, error)` | ReadScene reads a scene from a .glb file's content, as LoadScene does from its path: for programs with no file system (a web page) or that carry their scene inside them. |
+| `func LoadScene(path string, extensions ...Extension) (*scene.Scene, error)` | LoadScene reads a glTF 2.0 file (.glb, or .gltf with its buffers beside it or in data URIs) into a scene.Scene. |
+| `func ReadScene(reader io.Reader, extensions ...Extension) (*scene.Scene, error)` | ReadScene reads a scene from a .glb file's content, as LoadScene does from its path: for programs with no file system (a web page) or that carry their scene inside them. |
 
 ### Constants and variables
 
@@ -90,6 +92,35 @@ var (
 ```
 
 Codes of what a loader reports, once for a file, as a warning on log/slog's default logger (the program picks it with slog.SetDefault), and reads on.
+
+### Extension
+
+Extension reads what a program's own package keeps in a file's extras, which the loader does not know: a water package's sea, for one. A program passes its extensions to LoadScene or ReadScene, each time, in the order they run; there is no list of them anywhere else, so a scene loaded without one is read as if the extension did not exist. Either function may be nil. An error either returns stops the loading, and LoadScene returns that error as it is, with its own code.
+
+```go
+type Extension struct {
+	Name string // which extension this is, for the people reading a program
+	// Material is called for each material, once the loader has built it from the file (its
+	// colour, texture and kind), with the material's extras.
+	Material func(material *scene.Material, extras map[string]any, file File) error
+	// Scene is called once the scene is built, its environment read, with the scene's extras.
+	Scene func(world *scene.Scene, extras map[string]any, file File) error
+}
+```
+
+### File
+
+File is the file an extension reads, as it sees it: the accessors its extras name.
+
+```go
+type File struct {
+	// Has unexported fields.
+}
+```
+
+| Function or method | |
+|---|---|
+| `func (file File) AccessorNamed(extras map[string]any, key string) (values []float32, components int, err error)` | AccessorNamed reads the accessor whose number the extras give under a key, as the loader reads a mesh's: its values, and how many make one element (1 for SCALAR, 3 for VEC3). |
 
 ---
 

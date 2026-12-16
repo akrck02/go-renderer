@@ -150,10 +150,10 @@ func frameUniformsFor(environment scene.Environment, frame sceneplan.Frame, came
 	uniforms.lightViewProjection = metalClipSpace(region.LightViewProjection())
 	uniforms.shadowTexelSize, uniforms.shadowNormalOffset = region.TexelSize, region.NormalOffset
 	uniforms.shadowsEnabled = boolean(shadowsReady)
-	if water := environment.Water; water != nil && frame.Seabed.Available {
+	if water := environment.Water; water != nil && frame.GroundDepth.Available {
 		uniforms.seabedEnabled = 1
-		uniforms.seabedViewProjection = metalClipSpace(frame.Seabed.Region.ViewProjection)
-		uniforms.seabedHeightRange = [2]float32{frame.Seabed.Region.Top, frame.Seabed.Region.Bottom}
+		uniforms.seabedViewProjection = metalClipSpace(frame.GroundDepth.Region.ViewProjection)
+		uniforms.seabedHeightRange = [2]float32{frame.GroundDepth.Region.Top, frame.GroundDepth.Region.Bottom}
 		uniforms.waterShallowColor = sceneplan.ShallowColorOf(water)
 		effective := water.Effective()
 		uniforms.waterColorDepth, uniforms.shoreFadeDepth = effective.ColorDepth, effective.ShoreFade
@@ -214,7 +214,7 @@ func isMasked(material *scene.Material) bool {
 }
 
 // seabedPassUniforms look straight down on the ground, without vertical exaggeration.
-func seabedPassUniforms(region sceneplan.SeabedRegion) frameUniforms {
+func seabedPassUniforms(region sceneplan.GroundDepthRegion) frameUniforms {
 	return frameUniforms{projection: metalClipSpace(region.ViewProjection), view: graphics.Identity(), verticalScale: 1}
 }
 
