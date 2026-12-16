@@ -174,8 +174,10 @@ func (renderer *SceneRenderer) newBuffer(values []float32) unsafe.Pointer {
 	return C.sceneBufferCreate(renderer.device, unsafe.Pointer(&values[0]), C.long(len(values)*4))
 }
 
-// Close lets go of the renderer's GPU objects. Meshes keep their buffers (in Mesh.GPU) until
-// they are collected.
+// Close lets go of the renderer's GPU objects. What it keeps in the scene's GPU fields (the
+// buffers and textures of meshes, instances, level variations and sky images) and the planner's
+// batches stay: nothing lets go of them, even once the scene is collected.
+// TODO(akrck02): release them when the program lets go of them, as OpenGL's ReleaseWhenCollected does.
 func (renderer *SceneRenderer) Close() {
 	for _, object := range []unsafe.Pointer{
 		renderer.pipelines.scene, renderer.pipelines.sceneBlended, renderer.pipelines.sceneAdditive, renderer.pipelines.depthOnly, renderer.pipelines.sky,
