@@ -109,23 +109,22 @@ func (painter *Painter) SetLargestTextureSide(side int) {
 	painter.pictures.limitSide(side)
 }
 
-// reportFull tells the program, once, that the atlas or the pictures image had no room for
-// something, which is then not drawn.
-func (painter *Painter) reportFull() {
-	if !painter.atlas.full && !painter.pictures.full || painter.warned[atlasFull.Name()] {
-		return
+// reportProblems tells the program, once each, of what the frame could not draw: something the
+// atlas or the pictures image had no room for (atlasFull), a glyph far too large (glyphTooLarge)
+// and the icons the frame's list asked for in vain. Each is checked before its message is made,
+// so a frame that meets a problem already told allocates nothing.
+func (painter *Painter) reportProblems() {
+	if (painter.atlas.full || painter.pictures.full) && !painter.warned[atlasFull.Name()] {
+		painter.reportOnce(atlasFull.Name(), atlasFull.Error())
 	}
-	painter.warned[atlasFull.Name()] = true
-	painter.Report(atlasFull.Error())
-}
-
-// reportRefusedGlyph tells the program, once, that a glyph was not drawn (glyphTooLarge).
-func (painter *Painter) reportRefusedGlyph() {
-	if painter.atlas.refusedGlyph == nil {
-		return
+	if painter.atlas.refusedGlyph != nil {
+		painter.reportOnce(glyphTooLarge.Name(), painter.atlas.refusedGlyph.Error())
+		painter.atlas.refusedGlyph = nil
 	}
-	painter.reportOnce(glyphTooLarge.Name(), painter.atlas.refusedGlyph.Error())
-	painter.atlas.refusedGlyph = nil
+	for _, missing := range painter.missingIcons {
+		painter.reportIcon(missing.name, missing.problem)
+	}
+	painter.missingIcons = painter.missingIcons[:0]
 }
 
 // Atlas returns the image the quads point into.
@@ -145,8 +144,7 @@ func (painter *Painter) Paint(overlay *scene.Overlay, anchors map[*scene.Node]gr
 		painter.paintFrame(overlay, anchors, frame)
 	}
 	painter.atlas.restartable = false
-	painter.reportFull()
-	painter.reportRefusedGlyph()
+	painter.reportProblems()
 	return painter.quads
 }
 
@@ -166,16 +164,6 @@ func (painter *Painter) paintFrame(overlay *scene.Overlay, anchors map[*scene.No
 	painter.paintNotices(painter.notices, bottom, scale)
 	painter.paintLabels(overlay.Labels, anchors, frame)
 	painter.paintDrawing(overlay.Drawing, scale)
-	painter.reportMissingIcons()
-}
-
-// reportMissingIcons tells the program of the icons the frame's list could not draw, once each,
-// and forgets them for the next frame.
-func (painter *Painter) reportMissingIcons() {
-	for _, missing := range painter.missingIcons {
-		painter.reportIcon(missing.name, missing.problem)
-	}
-	painter.missingIcons = painter.missingIcons[:0]
 }
 
 // PaintScene lays out a scene's overlay for a frame of width × height pixels seen through
