@@ -50,6 +50,7 @@ type SceneRenderer struct {
 	placeholders     struct{ panorama, cube, levelVariation, instances, uvs unsafe.Pointer }
 	textures         *textureStore
 	constellations   *constellationBuffer
+	collected        *collectedCopies // what the scene objects the program let go of held on the GPU
 	overlay          overlayLayer
 	// capturing draws frames into an off-screen picture (captured) instead of the window.
 	capturing bool
@@ -72,7 +73,7 @@ func NewSceneRenderer(window *glfw.Window, vsync bool, fonts overlay.Fonts) (*Sc
 	if err != nil {
 		return nil, err
 	}
-	renderer := &SceneRenderer{device: device, Shadows: sceneplan.DefaultShadowSettings(), overlay: overlayLayer{painter: painter}}
+	renderer := &SceneRenderer{device: device, Shadows: sceneplan.DefaultShadowSettings(), overlay: overlayLayer{painter: painter}, collected: newCollectedCopies()}
 	renderer.planner = sceneplan.NewPlanner(metalBatches{renderer})
 	if err := renderer.preparePipelines(); err != nil {
 		renderer.Close()
@@ -175,9 +176,10 @@ func (renderer *SceneRenderer) newBuffer(values []float32) unsafe.Pointer {
 }
 
 // Close lets go of the renderer's GPU objects. What it keeps in the scene's GPU fields (the
-// buffers and textures of meshes, instances, level variations and sky images) and the planner's
-// batches stay: nothing lets go of them, even once the scene is collected.
-// TODO(akrck02): release them when the program lets go of them, as OpenGL's ReleaseWhenCollected does.
+// buffers and textures of meshes, instances, level variations and sky images) is let go of in the
+// first frame after the program lets go of their object; what is still kept when the renderer
+// closes, and the planner's batches, stay.
+// TODO(akrck02): let go of those too when the renderer closes.
 func (renderer *SceneRenderer) Close() {
 	for _, object := range []unsafe.Pointer{
 		renderer.pipelines.scene, renderer.pipelines.sceneBlended, renderer.pipelines.sceneAdditive, renderer.pipelines.depthOnly, renderer.pipelines.sky,
@@ -203,6 +205,9 @@ func (renderer *SceneRenderer) Draw(world *scene.Scene, camera camera.Lens, widt
 	frame := C.sceneFrameBegin(renderer.device, C.int(width), C.int(height), C.int(boolean(renderer.capturing)))
 	if frame == nil {
 		return // the window has nothing to draw into (hidden, or being closed)
+	}
+	for _, object := range renderer.collected.take() { // the previous frame, which drew them last, is done
+		C.sceneRelease(object)
 	}
 	started := time.Now()
 	plan := renderer.planner.Plan(world, camera, width, height, renderer.Shadows)
@@ -445,15 +450,17 @@ func (renderer *SceneRenderer) levelVariationTexture(water *scene.Water) (unsafe
 	if !texture.outdated(variation) {
 		return texture.handle, true
 	}
-	if texture != nil {
-		C.sceneRelease(texture.handle)
+	if texture == nil {
+		texture = &metalVariation{}
+		variation.GPU = texture
+		releaseWhenCollected(renderer.collected, variation, texture)
 	}
+	C.sceneRelease(texture.handle)
 	data := sceneplan.InterleaveHarmonics(variation)
-	texture = &metalVariation{handle: renderer.newTexture(C.sceneFormatRG32Float, variation.Columns, variation.Rows, false, false), version: variation.Version()}
+	*texture = metalVariation{handle: renderer.newTexture(C.sceneFormatRG32Float, variation.Columns, variation.Rows, false, false), version: variation.Version()}
 	if len(data) > 0 {
 		C.sceneTextureWrite(texture.handle, 0, C.int(variation.Columns), C.int(variation.Rows), unsafe.Pointer(&data[0]), C.long(variation.Columns*8))
 	}
-	variation.GPU = texture
 	return texture.handle, true
 }
 
@@ -490,6 +497,8 @@ func (renderer *SceneRenderer) skyTexture(skyImage *scene.SkyImage, cube bool) u
 		return texture.handle
 	}
 	texture := &metalTexture{}
+	skyImage.GPU = texture
+	releaseWhenCollected(renderer.collected, skyImage, texture)
 	if cube {
 		size := skyImage.Faces[0].Bounds().Dx()
 		texture.handle = renderer.newTexture(C.sceneFormatRGBA8sRGB, size, size, true, false)
@@ -502,7 +511,6 @@ func (renderer *SceneRenderer) skyTexture(skyImage *scene.SkyImage, cube bool) u
 		writePicture(texture.handle, 0, skyImage.Equirectangular)
 		C.sceneTextureGenerateMipmaps(renderer.device, texture.handle)
 	}
-	skyImage.GPU = texture
 	return texture.handle
 }
 
@@ -565,27 +573,27 @@ func (renderer *SceneRenderer) constellationBufferFor(sky *scene.Sky) *constella
 	return renderer.constellations
 }
 
-// metalTexture is a texture kept in a scene object's GPU field.
-type metalTexture struct{ handle unsafe.Pointer }
-
 // uploadMesh returns the GPU buffers of a mesh, making or refreshing them when needed. A frame
 // waits for the previous one to finish, so replacing buffers here never pulls them from under it.
+// They are refilled in place: the copy handed to releaseWhenCollected stays the mesh's.
 func (renderer *SceneRenderer) uploadMesh(mesh *scene.Mesh) *metalMesh {
 	mesh.ClearDirty() // counted in its version, which the buffers are compared with
 	buffers, _ := mesh.GPU.(*metalMesh)
 	if !buffers.outdated(mesh) {
 		return buffers
 	}
-	if buffers != nil {
-		C.sceneRelease(buffers.vertices)
-		C.sceneRelease(buffers.indices)
-		C.sceneRelease(buffers.uvs)
+	if buffers == nil {
+		buffers = &metalMesh{}
+		mesh.GPU = buffers
+		releaseWhenCollected(renderer.collected, mesh, buffers)
 	}
-	buffers = &metalMesh{vertices: renderer.newBuffer(sceneplan.InterleaveVertices(mesh)), count: sceneplan.ElementCount(mesh), version: mesh.Version()}
+	C.sceneRelease(buffers.vertices)
+	C.sceneRelease(buffers.indices)
+	C.sceneRelease(buffers.uvs)
+	*buffers = metalMesh{vertices: renderer.newBuffer(sceneplan.InterleaveVertices(mesh)), count: sceneplan.ElementCount(mesh), version: mesh.Version()}
 	if len(mesh.Indices) > 0 {
 		buffers.indices = C.sceneBufferCreate(renderer.device, unsafe.Pointer(&mesh.Indices[0]), C.long(len(mesh.Indices)*4))
 	}
-	mesh.GPU = buffers
 	return buffers
 }
 
@@ -596,11 +604,13 @@ func (renderer *SceneRenderer) uploadInstances(instances *scene.Instances) unsaf
 	if !buffers.outdated(instances) {
 		return buffers.buffer
 	}
-	if buffers != nil {
-		C.sceneRelease(buffers.buffer)
+	if buffers == nil {
+		buffers = &metalInstances{}
+		instances.GPU = buffers
+		releaseWhenCollected(renderer.collected, instances, buffers)
 	}
-	buffers = &metalInstances{buffer: renderer.newBuffer(sceneplan.PackInstances(instances)), version: instances.Version()}
-	instances.GPU = buffers
+	C.sceneRelease(buffers.buffer)
+	*buffers = metalInstances{buffer: renderer.newBuffer(sceneplan.PackInstances(instances)), version: instances.Version()}
 	return buffers.buffer
 }
 

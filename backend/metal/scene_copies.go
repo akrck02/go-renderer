@@ -2,7 +2,9 @@ package metal
 
 import (
 	"unsafe"
+	"weak"
 
+	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/scene"
 )
 
@@ -50,4 +52,72 @@ type metalVariation struct {
 // variation, as metalMesh.outdated does for a mesh.
 func (texture *metalVariation) outdated(variation *scene.LevelVariation) bool {
 	return texture == nil || variation.Dirty || texture.version != variation.Version()
+}
+
+// metalTexture is a sky image's texture, kept in SkyImage.GPU.
+type metalTexture struct{ handle unsafe.Pointer }
+
+// sceneCopy is what a scene object holds on the GPU, in its GPU field: its Metal objects are let
+// go of together, once the program lets go of the object.
+type sceneCopy interface {
+	// appendObjects appends the copy's Metal objects to into, leaving out those it has not made.
+	appendObjects(into []unsafe.Pointer) []unsafe.Pointer
+}
+
+func (buffers *metalMesh) appendObjects(into []unsafe.Pointer) []unsafe.Pointer {
+	return appendMade(into, buffers.vertices, buffers.indices, buffers.uvs)
+}
+
+func (buffers *metalInstances) appendObjects(into []unsafe.Pointer) []unsafe.Pointer {
+	return appendMade(into, buffers.buffer)
+}
+
+func (texture *metalVariation) appendObjects(into []unsafe.Pointer) []unsafe.Pointer {
+	return appendMade(into, texture.handle)
+}
+
+func (texture *metalTexture) appendObjects(into []unsafe.Pointer) []unsafe.Pointer {
+	return appendMade(into, texture.handle)
+}
+
+// appendMade appends the objects that are not nil to into.
+func appendMade(into []unsafe.Pointer, objects ...unsafe.Pointer) []unsafe.Pointer {
+	for _, object := range objects {
+		if object != nil {
+			into = append(into, object)
+		}
+	}
+	return into
+}
+
+// collectedCopies gathers the copies of scene objects the program let go of. The collector frees
+// an object on a goroutine of its own, where no Metal call may be made, so the renderer takes
+// their Metal objects at its next frame, on the main thread, and lets go of them there.
+type collectedCopies struct {
+	released *handles.Released[sceneCopy]
+	taken    []sceneCopy      // reused from frame to frame
+	objects  []unsafe.Pointer // reused from frame to frame
+}
+
+func newCollectedCopies() *collectedCopies {
+	return &collectedCopies{released: &handles.Released[sceneCopy]{}}
+}
+
+// releaseWhenCollected hands the object's copy to collected once the program lets go of the
+// object and it is collected, while collected lives. The copy is refilled in place, never
+// replaced, so what it holds then is what gets let go of.
+func releaseWhenCollected[Object any](collected *collectedCopies, object *Object, kept sceneCopy) {
+	handles.ReleaseWhenCollected(object, weak.Make(collected.released), kept)
+}
+
+// take returns the Metal objects of the copies collected since the last take, for the renderer to
+// let go of; they hold until the next take. A frame with nothing collected allocates nothing.
+func (collected *collectedCopies) take() []unsafe.Pointer {
+	collected.taken = collected.released.Take(collected.taken)
+	collected.objects = collected.objects[:0]
+	for _, kept := range collected.taken {
+		collected.objects = kept.appendObjects(collected.objects)
+	}
+	clear(collected.taken) // the copies are let go of: the reused list must not keep them
+	return collected.objects
 }

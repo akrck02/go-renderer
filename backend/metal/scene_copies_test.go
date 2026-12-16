@@ -1,9 +1,13 @@
 package metal
 
 import (
+	"runtime"
+	"slices"
 	"testing"
+	"unsafe"
 
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/internal/collectortest"
 	"github.com/akrck02/go-renderer/scene"
 )
 
@@ -90,4 +94,60 @@ func TestTheSeabedCopyFollowsInstancesAddedAgainBeforeThePlannerTookTheFirstChan
 	if !copied.outdated(moved) {
 		test.Error("an instance moved, then one added, before the planner took either: the old copy still passes")
 	}
+}
+
+// takeUntilCollected takes from collected until it hands back objects, or the collector's
+// deadline passes.
+func takeUntilCollected(collected *collectedCopies) []unsafe.Pointer {
+	var objects []unsafe.Pointer
+	collectortest.WaitFor(func() bool { return len(objects) > 0 }, func() { objects = collected.take() })
+	return objects
+}
+
+// A mesh the program lets go of hands the renderer every Metal object its copy holds at that
+// time, refilled since it was made, for the next frame to let go of on the main thread; a buffer
+// it never made is left out.
+func TestAMeshLetGoOfHandsBackWhatItsCopyHoldsThen(test *testing.T) {
+	collected := newCollectedCopies()
+	first, refilled, indices := new(byte), new(byte), new(byte)
+	mesh := &scene.Mesh{}
+	buffers := &metalMesh{vertices: unsafe.Pointer(first)}
+	mesh.GPU = buffers
+	releaseWhenCollected(collected, mesh, buffers)
+	*buffers = metalMesh{vertices: unsafe.Pointer(refilled), indices: unsafe.Pointer(indices)} // uploaded again
+	mesh = nil
+	objects := takeUntilCollected(collected)
+	if !slices.Equal(objects, []unsafe.Pointer{unsafe.Pointer(refilled), unsafe.Pointer(indices)}) {
+		test.Fatalf("handed back %v, want the refilled vertices %p and indices %p", objects, refilled, indices)
+	}
+	if again := collected.take(); len(again) != 0 {
+		test.Errorf("handed back %v again", again)
+	}
+	_ = mesh
+}
+
+// A sky image the program replaces and lets go of hands back its texture, as a mesh does.
+func TestASkyImageLetGoOfHandsBackItsTexture(test *testing.T) {
+	collected := newCollectedCopies()
+	handle := new(byte)
+	image := &scene.SkyImage{}
+	texture := &metalTexture{handle: unsafe.Pointer(handle)}
+	image.GPU = texture
+	releaseWhenCollected(collected, image, texture)
+	image = nil
+	if objects := takeUntilCollected(collected); !slices.Equal(objects, []unsafe.Pointer{unsafe.Pointer(handle)}) {
+		test.Fatalf("handed back %v, want the texture %p", objects, handle)
+	}
+	_ = image
+}
+
+// Every frame takes what was collected: one with nothing collected must allocate nothing.
+func TestAFrameWithNothingCollectedAllocatesNothing(test *testing.T) {
+	collected := newCollectedCopies()
+	kept := &scene.Mesh{}
+	releaseWhenCollected(collected, kept, &metalMesh{})
+	if allocations := testing.AllocsPerRun(10, func() { collected.take() }); allocations != 0 {
+		test.Errorf("a frame's take allocated %v times", allocations)
+	}
+	runtime.KeepAlive(kept)
 }
