@@ -31,29 +31,20 @@ type BatchStore interface {
 	FillBatch(handle any, mesh *scene.Mesh, packed []float32) any
 	// RewriteInstances replaces instances of a batch, starting at position (counted in instances).
 	RewriteInstances(handle any, position int, packed []float32)
-}
-
-// BatchForgetter is a BatchStore that can free a batch the planner will not draw again: a group
-// swept and not taken over since, or a level its mesh no longer has. A store that is not one keeps
-// its batches, and the planner keeps their handles for the groups to come, as dropping them would
-// lose the store's buffers for good.
-type BatchForgetter interface {
-	// ForgetBatch frees what a batch FillBatch returned holds; the planner never passes it again.
+	// ForgetBatch frees what a batch FillBatch returned holds, once the planner will not draw it
+	// again: a group swept and not taken over since, or a level its mesh no longer has. The
+	// planner never passes it again.
 	ForgetBatch(handle any)
 }
 
-// forgetBatches frees the batches' handles in a store that can, and tells whether it could.
-func forgetBatches(store BatchStore, batches []Batch) bool {
-	forgetter, canForget := store.(BatchForgetter)
-	if !canForget {
-		return false
-	}
+// forgetBatches frees the batches' handles and clears the batches.
+func forgetBatches(store BatchStore, batches []Batch) {
 	for _, batch := range batches {
 		if batch.Handle != nil {
-			forgetter.ForgetBatch(batch.Handle)
+			store.ForgetBatch(batch.Handle)
 		}
 	}
-	return true
+	clear(batches)
 }
 
 // Batch is one draw call of an instanced node: a version of its mesh and the instances drawn with it.
@@ -334,18 +325,10 @@ func (selection *instanceSelection) resetLevels(store BatchStore, levels int) {
 	}
 }
 
-// resizeBatches gives batches a batch per level. Those of levels gone are freed in a store that
-// can; a store that cannot would lose their buffers for good, so they stay past the slice's
-// length, without their meshes, and their handles are taken up again when the levels come back.
+// resizeBatches gives batches a batch per level, and frees those of levels gone.
 func resizeBatches(store BatchStore, batches []Batch, levels int) []Batch {
 	if levels < len(batches) {
-		gone := batches[levels:]
-		if forgetBatches(store, gone) {
-			clear(gone)
-		}
-		for index := range gone {
-			gone[index].Mesh, gone[index].Count = nil, 0
-		}
+		forgetBatches(store, batches[levels:])
 		return batches[:levels]
 	}
 	if levels > cap(batches) {

@@ -654,12 +654,10 @@ type metalBatch struct {
 	capacity int // floats the buffer holds
 }
 
-// metalBatches keeps the planner's instance batches in Metal buffers. It is a BatchForgetter, an
-// optional interface the planner looks for: without ForgetBatch, the batches of groups and levels
-// the planner drops would never be let go of.
+// metalBatches keeps the planner's instance batches in Metal buffers.
 type metalBatches struct{ renderer *SceneRenderer }
 
-var _ sceneplan.BatchForgetter = metalBatches{}
+var _ sceneplan.BatchStore = metalBatches{}
 
 // FillBatch writes a batch's instances, in its buffer when they fit, else in a larger one.
 func (batches metalBatches) FillBatch(handle any, mesh *scene.Mesh, packed []float32) any {

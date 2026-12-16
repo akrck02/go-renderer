@@ -18,6 +18,7 @@ func (countingStore) FillBatch(_ any, _ *scene.Mesh, packed []float32) any {
 	return &count
 }
 func (countingStore) RewriteInstances(any, int, []float32) {}
+func (countingStore) ForgetBatch(any)                      {}
 
 // cube returns a cube of this side, centred on the origin, as twelve triangles over eight corners.
 func cube(side float32) *scene.Mesh {
@@ -173,14 +174,14 @@ func TestAChangedInstanceIsNotWrittenPastAStaleShadowBatch(test *testing.T) {
 
 // A mesh whose simpler versions are taken away draws fewer levels: the batches of the levels gone
 // are freed, not dropped with their buffers still on the GPU.
-func TestAStoreThatCanForgetFreesTheBatchOfALevelTakenAway(test *testing.T) {
+func TestTheBatchOfALevelTakenAwayIsFreed(test *testing.T) {
 	mesh := cube(2)
 	mesh.Details = []scene.DetailLevel{{Mesh: litTriangle(), ScreenSize: 0.5}}
 	instances := inFrontOfTheCamera()
 	instances.Transforms = append(instances.Transforms, graphics.Translate(graphics.Vector{0, 0, -200, 0}))
 	world := scene.New()
 	world.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: mesh, Instances: instances}}
-	store := &forgettingStore{}
+	store := &handleStore{}
 	planner := NewPlanner(store)
 	planAndDraw(planner, world)
 	if store.made < 2 {
@@ -190,35 +191,6 @@ func TestAStoreThatCanForgetFreesTheBatchOfALevelTakenAway(test *testing.T) {
 	planAndDraw(planner, world)
 	if held := store.stillHeld(); held != 1 {
 		test.Fatalf("%d batches held for a mesh of one level, want 1", held)
-	}
-}
-
-// A store that cannot free a batch keeps the one of a level its mesh lost: when the level comes
-// back, the batch is taken up again instead of a new one being made.
-func TestAStoreThatCannotForgetKeepsTheBatchOfALevelTakenAway(test *testing.T) {
-	mesh := cube(2)
-	simpler := []scene.DetailLevel{{Mesh: litTriangle(), ScreenSize: 0.5}}
-	mesh.Details = simpler
-	instances := inFrontOfTheCamera()
-	instances.Transforms = append(instances.Transforms, graphics.Translate(graphics.Vector{0, 0, -200, 0}))
-	world := scene.New()
-	world.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: mesh, Instances: instances}}
-	store := &handleStore{}
-	planner := NewPlanner(store)
-	planAndDraw(planner, world)
-	if store.made != 2 {
-		test.Fatalf("a mesh with two levels, near and far, made %d batches, want 2", store.made)
-	}
-	const cycles = 5
-	for range cycles {
-		mesh.Details = nil
-		planAndDraw(planner, world)
-		mesh.Details = simpler
-		planAndDraw(planner, world)
-	}
-	if store.made != 2 {
-		test.Errorf("taking the simpler level away and back %d times made %d batches in a store that cannot free one; want the 2 kept",
-			cycles, store.made)
 	}
 }
 
@@ -284,6 +256,8 @@ func (inPlaceStore) FillBatch(handle any, _ *scene.Mesh, packed []float32) any {
 func (inPlaceStore) RewriteInstances(handle any, position int, packed []float32) {
 	copy((*handle.(*[]float32))[position*FloatsPerInstance:], packed)
 }
+
+func (inPlaceStore) ForgetBatch(any) {}
 
 // Two nodes may draw the same instances with the same mesh in two places (one node walked under
 // two parents, or two nodes given one Instances): each sees other cells. A batch handed out for

@@ -12,8 +12,7 @@ type instancedGroups struct {
 	batches BatchStore
 	details map[instancedKey]*instancedDetail
 	// spareSelections are the selections of swept groups, by pass, with their batches' handles,
-	// for the next new group to take over; a store that can free them frees those no group took
-	// by the next sweep
+	// for the next new group to take over; those no group took by the next sweep are freed
 	spareSelections [passCount][]*instanceSelection
 }
 
@@ -116,7 +115,7 @@ func (groups *instancedGroups) forgetUnseen(generation uint32) {
 
 // keepSpareSelections keeps a swept group's selections, with their batches' handles, for the next
 // new group: without them, a group that leaves the view for a while and comes back would make
-// new GPU buffers each time, and the old ones would never be freed.
+// new GPU buffers each time.
 func (groups *instancedGroups) keepSpareSelections(detail *instancedDetail) {
 	for which, selections := range detail.selections {
 		for _, selection := range selections {
@@ -138,14 +137,11 @@ func (groups *instancedGroups) newSelection(which Pass) *instanceSelection {
 	return selection
 }
 
-// freeSpareSelections frees the batches of the spare selections in a store that can, and lets the
-// selections go; a store that cannot keeps them, as its buffers would otherwise be lost for good.
+// freeSpareSelections frees the batches of the spare selections and lets the selections go.
 func (groups *instancedGroups) freeSpareSelections() {
 	for which, spares := range groups.spareSelections {
 		for _, selection := range spares {
-			if !forgetBatches(groups.batches, selection.batches) {
-				return
-			}
+			forgetBatches(groups.batches, selection.batches)
 		}
 		clear(spares)
 		groups.spareSelections[which] = spares[:0]

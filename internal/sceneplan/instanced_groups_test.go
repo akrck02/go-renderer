@@ -9,32 +9,13 @@ import (
 	"github.com/akrck02/go-renderer/scene"
 )
 
-// forgettingStore is a handleStore that can also free a batch, as the OpenGL backend's can, and
-// counts what it frees: what it made and has not freed is still on the GPU.
-type forgettingStore struct {
-	handleStore
-	forgotten map[any]bool
-}
-
-func (store *forgettingStore) ForgetBatch(handle any) {
-	if store.forgotten == nil {
-		store.forgotten = map[any]bool{}
-	}
-	store.forgotten[handle] = true
-}
-
-// stillHeld is how many of the handles the store made have not been freed.
-func (store *forgettingStore) stillHeld() int {
-	return store.made - len(store.forgotten)
-}
-
 // A group of instances removed from the scene for good (a level left behind) must not leave its
 // batches on the GPU until the renderer is released: a sweep lets the group go, and once no group
 // has taken its batches over by the next one, a store that can free them is told to.
 func TestAGroupGoneForGoodHasItsBatchesFreed(test *testing.T) {
 	world := scene.New()
 	world.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: cube(2), Instances: inFrontOfTheCamera()}}
-	store := &forgettingStore{}
+	store := &handleStore{}
 	planner := NewPlanner(store)
 	planAndDraw(planner, world)
 	if store.made == 0 {
@@ -54,7 +35,7 @@ func TestAGroupGoneForGoodHasItsBatchesFreed(test *testing.T) {
 func TestAGroupBackSoonAfterASweepReusesItsBatches(test *testing.T) {
 	node := &scene.Node{Transform: graphics.Identity(), Mesh: cube(2), Instances: inFrontOfTheCamera()}
 	world := scene.New()
-	store := &forgettingStore{}
+	store := &handleStore{}
 	planner := NewPlanner(store)
 	const returns = 5
 	for range returns {
@@ -93,9 +74,12 @@ func TestTheMergedMeshesOfAGroupGoneForGoodAreLetGo(test *testing.T) {
 	runtime.KeepAlive(planner)
 }
 
-// handleStore is a BatchStore that makes a new handle only when it is given none, and counts them:
-// each stands for GPU buffers a backend made and must free or reuse.
-type handleStore struct{ made int }
+// handleStore is a BatchStore that makes a new handle only when it is given none, and counts what
+// it makes and frees: each handle stands for GPU buffers a backend made and must free or reuse.
+type handleStore struct {
+	made      int
+	forgotten map[any]bool
+}
 
 func (store *handleStore) FillBatch(handle any, _ *scene.Mesh, packed []float32) any {
 	if handle != nil {
@@ -106,6 +90,18 @@ func (store *handleStore) FillBatch(handle any, _ *scene.Mesh, packed []float32)
 	return &count
 }
 func (*handleStore) RewriteInstances(any, int, []float32) {}
+
+func (store *handleStore) ForgetBatch(handle any) {
+	if store.forgotten == nil {
+		store.forgotten = map[any]bool{}
+	}
+	store.forgotten[handle] = true
+}
+
+// stillHeld is how many of the handles the store made have not been freed.
+func (store *handleStore) stillHeld() int {
+	return store.made - len(store.forgotten)
+}
 
 func TestRebuildingAnInstanceGridHandsItsBatchesBackToTheStore(test *testing.T) {
 	instances := &scene.Instances{Transforms: []graphics.Matrix{graphics.Translate(graphics.Vector{0, 0, -10, 0})}}
@@ -145,30 +141,6 @@ func TestANodeGivenANewMeshEveryFrameKeepsItsBatches(test *testing.T) {
 	}
 	if store.made != 1 {
 		test.Fatalf("%d frames, each with a new mesh, made %d handles, wanted 1 reused", frames, store.made)
-	}
-}
-
-// A group of instances that leaves the frame long enough to be swept (the camera turned away for
-// a couple of seconds) and comes back must not cost the backend new buffers each time: a store
-// that cannot free a batch (not a BatchForgetter) would have them stay on the GPU for good.
-func TestAGroupBackAfterASweepTakesOverItsOldBatchesInAStoreThatCannotForget(test *testing.T) {
-	instances := inFrontOfTheCamera()
-	node := &scene.Node{Transform: graphics.Identity(), Mesh: cube(2), Instances: instances}
-	world := scene.New()
-	store := &handleStore{}
-	planner := NewPlanner(store)
-	const returns = 5
-	const framesAway = 3 * framesBetweenSweeps
-	for range returns {
-		world.Nodes = []*scene.Node{node}
-		planAndDraw(planner, world)
-		world.Nodes = nil
-		for range framesAway {
-			planAndDraw(planner, world)
-		}
-	}
-	if store.made != 1 {
-		test.Fatalf("a group shown %d times made %d batch handles and none were freed; want 1 reused", returns, store.made)
 	}
 }
 
