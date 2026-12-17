@@ -26,8 +26,7 @@ Settings make the island lighter for a device that wants less of it; the zero va
 ```go
 type Settings struct {
 	// SeaGridDivisions is how many cells each side of the sea's surface has; 0 is the water
-	// package's own (water.SeaSettings.GridDivisions). A slow device (the 3DS) wants fewer, and
-	// asking here, rather than through water.Sea.SetGridDivisions later, never builds the finer one.
+	// package's own (water.SeaSettings.GridDivisions). A slow device (the 3DS) wants fewer.
 	SeaGridDivisions int
 }
 ```

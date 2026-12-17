@@ -247,7 +247,7 @@ touch these names, and the compiler names each one a program still uses.
 | `GlowKind`'s number | 2 instead of 4: a program that stored kinds as numbers writes them again; glTF files name kinds and do not change |
 | a glTF file's `water` extras and `water`/`waterfall` kinds, read by `gltf.LoadScene` alone | `gltf.LoadScene(path, waterfile.NewReader())` |
 | the viewer stopping the walker at the sea | `options.Blocked = sea.Blocks(world)` |
-| `Planner.WaterGridDivisions` (of `internal/sceneplan`) | `sea.SetGridDivisions(divisions)` |
+| `Planner.WaterGridDivisions` (of `internal/sceneplan`) | `water.SeaSettings.GridDivisions` (or `sample.Settings.SeaGridDivisions` for the sample island) |
 
 A few names beside the core changed with it, for any program or script that reads them:
 

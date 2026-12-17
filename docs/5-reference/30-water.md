@@ -29,7 +29,6 @@ type Sea struct {
 | `func (sea *Sea) Blocks(world *scene.Scene) func(x, z float32) bool` | Blocks tells where a walker on a scene's ground cannot go because of the sea: where the ground lies at or under the sea's surface, its tide included, and where there is no ground at all. |
 | `func (sea *Sea) LevelAt(x, z float32) float32` | LevelAt is the height of the sea's surface at a point, with its tide. |
 | `func (sea *Sea) Nodes() (surface, floor *scene.Node)` | Nodes are the sea's surface and its floor, for a program that places them itself. |
-| `func (sea *Sea) SetGridDivisions(divisions int)` | SetGridDivisions makes the surface again with this many cells on each side (0 = 256), before it is first drawn: a slow device wants fewer. |
 | `func (sea *Sea) SetTideAngle(radians float32)` | SetTideAngle turns the tide to an angle, in radians: a full turn is one tidal period. |
 | `func (sea *Sea) Shading() *scene.Shading` | Shading is the shading the sea's surface is drawn with. |
 | `func (sea *Sea) TideAngle() float32` | TideAngle is the angle the tide stands at, in radians. |

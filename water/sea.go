@@ -76,15 +76,6 @@ func (sea *Sea) WaveLength() float32 {
 	return waveLengthOf(sea.settings)
 }
 
-// SetGridDivisions makes the surface again with this many cells on each side (0 = 256), before
-// it is first drawn: a slow device wants fewer. The surface first built is thrown away, so a
-// program that knows the divisions before making the sea gives them to NewSea instead
-// (SeaSettings.GridDivisions), and never builds the finer grid.
-func (sea *Sea) SetGridDivisions(divisions int) {
-	sea.settings.GridDivisions = divisions
-	sea.surface.Mesh = newSurfaceGrid(sea.settings.Size, divisions, sea.surface.Mesh.Material)
-}
-
 // SeaIn finds the sea added to a scene (AddTo), or nil when it has none: a scene read from a file
 // (waterfile.NewReader) has its sea there.
 func SeaIn(world *scene.Scene) *Sea {

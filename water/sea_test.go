@@ -71,13 +71,11 @@ func TestASeaWhoseTideCannotBeReadStaysStill(test *testing.T) {
 	}
 }
 
-// A slow device asks for a coarser surface, which keeps its material.
+// A slow device asks for a coarser surface, which is drawn with the sea's shading as a finer one.
 func TestASeaCanBeMadeCoarser(test *testing.T) {
-	sea := NewSea(SeaSettings{})
+	sea := NewSea(SeaSettings{GridDivisions: 4})
 	surface, _ := sea.Nodes()
-	material := surface.Mesh.Material
-	sea.SetGridDivisions(4)
-	if surface.Mesh.VertexCount() != 25 || surface.Mesh.Material != material {
-		test.Errorf("the coarser surface has %d vertices, want 25, and the same material", surface.Mesh.VertexCount())
+	if surface.Mesh.VertexCount() != 25 || surface.Mesh.Material.Shading != sea.Shading() {
+		test.Errorf("the coarser surface has %d vertices, want 25, and the sea's shading", surface.Mesh.VertexCount())
 	}
 }
