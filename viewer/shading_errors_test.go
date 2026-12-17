@@ -43,3 +43,23 @@ func TestAShadingThatFailedIsToldOnceInANotice(test *testing.T) {
 		test.Errorf("the notice says %q, want the shading's name and why", text)
 	}
 }
+
+// A mesh's simpler versions are drawn in their own materials (sceneplan's levelMaterial), so a
+// far level may be drawn with a shading of its own. When that shading fails it is drawn plain as
+// much as one on the mesh itself, and a person is owed the same notice.
+func TestAShadingOfADetailLevelThatFailedIsToldInANotice(test *testing.T) {
+	test.Skip("hunter: the viewer looks only at a mesh's own material, never at its detail levels' (round 307)")
+	broken := &scene.Shading{Name: "far lava"}
+	far := &scene.Mesh{Material: &scene.Material{Shading: broken}}
+	near := &scene.Mesh{Material: &scene.Material{}, Details: []scene.DetailLevel{{Mesh: far, ScreenSize: 0.1}}}
+	world := scene.New()
+	world.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: near}}
+	session := newViewer(world)
+	session.renderer = failingShadings{broken: errors.New("does not compile")}
+	for range 2 * framesBetweenShadingChecks {
+		session.reportShadingErrors()
+	}
+	if notices := world.Overlay.Notices; len(notices) != 1 || !strings.Contains(notices[0].Text, "far lava") {
+		test.Errorf("the notices are %v, want one for the far level's lava", notices)
+	}
+}
