@@ -110,16 +110,13 @@ var (
 	fileShallowColor = graphics.Vector{0.3, 0.62, 0.6, 0.5}
 )
 
-// fileSize is how wide a file's sea is when it does not say, in world units.
-const fileSize = 1000
-
 // seaSettingsFrom reads a sea from its extras, with the defaults files have always had.
 func seaSettingsFrom(definition map[string]any) water.SeaSettings {
 	return water.SeaSettings{
 		Level:      gltf.ExtraNumber(definition, "level", 0),
 		Deep:       gltf.ExtraVector(definition, "deep", fileDeepColor),
 		Shallow:    gltf.ExtraVector(definition, "shallow", fileShallowColor),
-		Size:       gltf.ExtraNumber(definition, "size", fileSize),
+		Size:       gltf.ExtraNumber(definition, "size", 0), // 0: water.NewSea's 1000
 		WaveLength: gltf.ExtraNumber(definition, "waveLength", 0),
 		FloorDepth: gltf.ExtraNumber(definition, "floorDepth", 0),
 		ColorDepth: gltf.ExtraNumber(definition, "colorDepth", 0),

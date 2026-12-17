@@ -53,6 +53,21 @@ func TestAFilesRiversAndTideAreReadFromItsExtras(test *testing.T) {
 	}
 }
 
+// A file's sea that names no size, nor a wave length, is 1000 wide, as one made in code: its waves
+// are 0.5 long.
+func TestAFilesSeaWithoutASizeIsAThousandWide(test *testing.T) {
+	document := waterGLTF(make([]byte, 44))
+	delete(waterOf(document), "size")
+	delete(waterOf(document), "waveLength")
+	world, err := gltf.LoadScene(writeDocument(test, document), NewReader())
+	if err != nil {
+		test.Fatal(err)
+	}
+	if length := water.SeaIn(world).WaveLength(); length != 0.5 {
+		test.Errorf("a file's sea without a size has waves %v long, want 0.5", length)
+	}
+}
+
 // waterDocument writes a made-up glTF file, and gives its path: two river triangles and a sea
 // whose tide has one cell.
 func waterDocument(test *testing.T) string {
@@ -113,8 +128,13 @@ func waterGLTF(data []byte) map[string]any {
 
 // tideOf is the made-up file's tide, to change before the file is written.
 func tideOf(document map[string]any) map[string]any {
+	return waterOf(document)["variation"].(map[string]any)
+}
+
+// waterOf is the made-up file's sea, to change before the file is written.
+func waterOf(document map[string]any) map[string]any {
 	environment := document["scenes"].([]any)[0].(map[string]any)["extras"].(map[string]any)["environment"]
-	return environment.(map[string]any)["water"].(map[string]any)["variation"].(map[string]any)
+	return environment.(map[string]any)["water"].(map[string]any)
 }
 
 // sidesThatWrap are a tide's columns and rows whose product, 4,295,098,369 cells, wraps around a
