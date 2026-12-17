@@ -47,7 +47,7 @@ func (renderer *SceneRenderer) surfaceTexture(material *scene.Material) unsafe.P
 		return renderer.textures.placeholder
 	}
 	picture := material.Texture.Picture
-	uploaded := renderer.textures.byPicture[picture.ID()]
+	uploaded := renderer.textures.byPicture[picture.Number()]
 	if uploaded != nil && uploaded.version == picture.Version() {
 		return uploaded.handle
 	}
@@ -67,7 +67,7 @@ func (renderer *SceneRenderer) uploadTexture(texture *scene.Texture, uploaded *u
 	pixels := picture.Pixels
 	C.sceneTextureWrite(uploaded.handle, 0, C.int(width), C.int(height), unsafe.Pointer(&pixels.Pix[0]), C.long(pixels.Stride))
 	C.sceneTextureGenerateMipmaps(renderer.device, uploaded.handle)
-	renderer.textures.byPicture[picture.ID()] = uploaded
+	renderer.textures.byPicture[picture.Number()] = uploaded
 	return uploaded.handle
 }
 

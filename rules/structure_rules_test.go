@@ -132,7 +132,6 @@ var nameWords = regexp.MustCompile(`[A-Z]+[0-9]*(?:[a-z]+[0-9]*)?|[a-z]+[0-9]*|[
 // Names are whole English words: no one- or two-letter names but the axes and err, and no
 // abbreviations (pos, cfg, idx, ctx...).
 func TestEveryNameIsWholeWords(test *testing.T) {
-	test.Skip("hunter: no guard reads names; u, v, w, id, ok, env, config, info and tex are still declared (round 224)")
 	files := token.NewFileSet()
 	for _, path := range moduleSources(test) {
 		if isAuthors(path) {

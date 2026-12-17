@@ -11,7 +11,7 @@ import (
 // show other pixels in it (the next frame of a video), the program writes them into Pixels and
 // calls Changed.
 type Image struct {
-	// number is 0 until ID first gives the image a number. atomic.Uint64 is 64-bit aligned wherever
+	// number is 0 until Number first gives the image a number. atomic.Uint64 is 64-bit aligned wherever
 	// the image is kept, even held by value inside another structure on a 32-bit machine, where
 	// a plain uint64 may not be and sync/atomic's functions would panic on it.
 	number atomic.Uint64
@@ -109,10 +109,10 @@ func NewBlankImage(width, height int) *Image {
 // Changed tells the backend that Pixels hold another picture of the same size, to upload again.
 func (picture *Image) Changed() { picture.version++ }
 
-// ID tells images apart for the life of the program, however the image was made: one made as a
+// Number tells images apart for the life of the program, however the image was made: one made as a
 // literal, without NewImage, takes its number the first time it is asked. Reading a number
 // already given is one atomic load, as the backends ask it of every picture at every frame.
-func (picture *Image) ID() uint64 {
+func (picture *Image) Number() uint64 {
 	if number := picture.number.Load(); number != 0 {
 		return number
 	}

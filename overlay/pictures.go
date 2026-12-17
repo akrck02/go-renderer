@@ -88,7 +88,7 @@ func (pictures *Pictures) prepare(frame []*draw2d.Image) {
 
 // keep copies a picture in when it is new or changed; false when there is no room left.
 func (pictures *Pictures) keep(picture *draw2d.Image) bool {
-	entry, found := pictures.entries[picture.ID()]
+	entry, found := pictures.entries[picture.Number()]
 	if found {
 		entry.lastFrame = pictures.frame
 		if entry.version != picture.Version() {
@@ -103,7 +103,7 @@ func (pictures *Pictures) keep(picture *draw2d.Image) bool {
 		return false
 	}
 	pictures.copyInto(bounds, picture)
-	pictures.entries[picture.ID()] = &pictureEntry{bounds: bounds, version: picture.Version(), lastFrame: pictures.frame}
+	pictures.entries[picture.Number()] = &pictureEntry{bounds: bounds, version: picture.Version(), lastFrame: pictures.frame}
 	return true
 }
 
@@ -113,7 +113,7 @@ func (pictures *Pictures) emptyFor(frame []*draw2d.Image) {
 	pictures.shelves.empty()
 	pictures.whole, pictures.changed = true, pictures.changed[:0]
 	for _, picture := range frame {
-		if _, found := pictures.entries[picture.ID()]; !found {
+		if _, found := pictures.entries[picture.Number()]; !found {
 			pictures.full = pictures.full || !pictures.keep(picture) // what does not fit even now is not drawn
 		}
 	}
@@ -184,7 +184,7 @@ func (pictures *Pictures) repeatEdges(bounds image.Rectangle) {
 
 // bounds tells where a picture of this frame is.
 func (pictures *Pictures) bounds(picture *draw2d.Image) (image.Rectangle, bool) {
-	entry, found := pictures.entries[picture.ID()]
+	entry, found := pictures.entries[picture.Number()]
 	if !found || entry.lastFrame != pictures.frame {
 		return image.Rectangle{}, false
 	}

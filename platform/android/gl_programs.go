@@ -38,22 +38,22 @@ import (
 )
 
 // CreateShader implements gles.Functions.
-func (GL) CreateShader(stage gles.Enum) gles.Shader {
+func (OpenGL) CreateShader(stage gles.Enum) gles.Shader {
 	return gles.Shader(C.glCreateShader(C.GLenum(stage)))
 }
 
 // SetShaderSource implements gles.Functions.
-func (GL) SetShaderSource(shader gles.Shader, source string) {
+func (OpenGL) SetShaderSource(shader gles.Shader, source string) {
 	text := C.CString(source)
 	defer C.free(unsafe.Pointer(text))
 	C.shader_source(C.GLuint(shader), text, C.GLint(len(source)))
 }
 
 // CompileShader implements gles.Functions.
-func (GL) CompileShader(shader gles.Shader) { C.glCompileShader(C.GLuint(shader)) }
+func (OpenGL) CompileShader(shader gles.Shader) { C.glCompileShader(C.GLuint(shader)) }
 
 // ShaderCompiled implements gles.Functions.
-func (GL) ShaderCompiled(shader gles.Shader) (bool, string) {
+func (OpenGL) ShaderCompiled(shader gles.Shader) (bool, string) {
 	if C.shader_status(C.GLuint(shader), C.GL_COMPILE_STATUS) != 0 {
 		return true, ""
 	}
@@ -62,24 +62,24 @@ func (GL) ShaderCompiled(shader gles.Shader) (bool, string) {
 }
 
 // DeleteShader implements gles.Functions.
-func (GL) DeleteShader(shader gles.Shader) { C.glDeleteShader(C.GLuint(shader)) }
+func (OpenGL) DeleteShader(shader gles.Shader) { C.glDeleteShader(C.GLuint(shader)) }
 
 // CreateProgram implements gles.Functions.
-func (GL) CreateProgram() gles.Program { return gles.Program(C.glCreateProgram()) }
+func (OpenGL) CreateProgram() gles.Program { return gles.Program(C.glCreateProgram()) }
 
 // DeleteProgram implements gles.Functions.
-func (GL) DeleteProgram(program gles.Program) { C.glDeleteProgram(C.GLuint(program)) }
+func (OpenGL) DeleteProgram(program gles.Program) { C.glDeleteProgram(C.GLuint(program)) }
 
 // AttachShader implements gles.Functions.
-func (GL) AttachShader(program gles.Program, shader gles.Shader) {
+func (OpenGL) AttachShader(program gles.Program, shader gles.Shader) {
 	C.glAttachShader(C.GLuint(program), C.GLuint(shader))
 }
 
 // LinkProgram implements gles.Functions.
-func (GL) LinkProgram(program gles.Program) { C.glLinkProgram(C.GLuint(program)) }
+func (OpenGL) LinkProgram(program gles.Program) { C.glLinkProgram(C.GLuint(program)) }
 
 // ProgramLinked implements gles.Functions.
-func (GL) ProgramLinked(program gles.Program) (bool, string) {
+func (OpenGL) ProgramLinked(program gles.Program) (bool, string) {
 	if C.program_status(C.GLuint(program), C.GL_LINK_STATUS) != 0 {
 		return true, ""
 	}
@@ -99,53 +99,53 @@ func readLog(size int, read func(buffer *C.char)) string {
 }
 
 // BindAttributeLocation implements gles.Functions.
-func (GL) BindAttributeLocation(program gles.Program, index uint32, name string) {
+func (OpenGL) BindAttributeLocation(program gles.Program, index uint32, name string) {
 	text := C.CString(name)
 	defer C.free(unsafe.Pointer(text))
 	C.glBindAttribLocation(C.GLuint(program), C.GLuint(index), text)
 }
 
 // UseProgram implements gles.Functions.
-func (GL) UseProgram(program gles.Program) { C.glUseProgram(C.GLuint(program)) }
+func (OpenGL) UseProgram(program gles.Program) { C.glUseProgram(C.GLuint(program)) }
 
 // UniformLocation implements gles.Functions.
-func (GL) UniformLocation(program gles.Program, name string) gles.Uniform {
+func (OpenGL) UniformLocation(program gles.Program, name string) gles.Uniform {
 	text := C.CString(name)
 	defer C.free(unsafe.Pointer(text))
 	return gles.Uniform(C.glGetUniformLocation(C.GLuint(program), text))
 }
 
 // SetUniformInteger implements gles.Functions.
-func (GL) SetUniformInteger(location gles.Uniform, value int32) {
+func (OpenGL) SetUniformInteger(location gles.Uniform, value int32) {
 	C.glUniform1i(C.GLint(location), C.GLint(value))
 }
 
 // SetUniformFloat implements gles.Functions.
-func (GL) SetUniformFloat(location gles.Uniform, value float32) {
+func (OpenGL) SetUniformFloat(location gles.Uniform, value float32) {
 	C.glUniform1f(C.GLint(location), C.GLfloat(value))
 }
 
 // SetUniformTwoFloats implements gles.Functions.
-func (GL) SetUniformTwoFloats(location gles.Uniform, first, second float32) {
+func (OpenGL) SetUniformTwoFloats(location gles.Uniform, first, second float32) {
 	C.glUniform2f(C.GLint(location), C.GLfloat(first), C.GLfloat(second))
 }
 
 // SetUniformThreeFloats implements gles.Functions.
-func (GL) SetUniformThreeFloats(location gles.Uniform, first, second, third float32) {
+func (OpenGL) SetUniformThreeFloats(location gles.Uniform, first, second, third float32) {
 	C.glUniform3f(C.GLint(location), C.GLfloat(first), C.GLfloat(second), C.GLfloat(third))
 }
 
 // SetUniformFourFloats implements gles.Functions.
-func (GL) SetUniformFourFloats(location gles.Uniform, first, second, third, fourth float32) {
+func (OpenGL) SetUniformFourFloats(location gles.Uniform, first, second, third, fourth float32) {
 	C.glUniform4f(C.GLint(location), C.GLfloat(first), C.GLfloat(second), C.GLfloat(third), C.GLfloat(fourth))
 }
 
 // SetUniformMatrix3By3 implements gles.Functions.
-func (GL) SetUniformMatrix3By3(location gles.Uniform, matrix [9]float32) {
+func (OpenGL) SetUniformMatrix3By3(location gles.Uniform, matrix [9]float32) {
 	C.uniform_matrix3(C.GLint(location), *(*C.matrix3)(unsafe.Pointer(&matrix)))
 }
 
 // SetUniformMatrix4By4 implements gles.Functions.
-func (GL) SetUniformMatrix4By4(location gles.Uniform, matrix [16]float32) {
+func (OpenGL) SetUniformMatrix4By4(location gles.Uniform, matrix [16]float32) {
 	C.uniform_matrix4(C.GLint(location), *(*C.matrix4)(unsafe.Pointer(&matrix)))
 }

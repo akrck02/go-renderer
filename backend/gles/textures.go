@@ -111,12 +111,12 @@ func (store *textureStore) fit(picture *draw2d.Image) *image.NRGBA {
 	if pixels.Rect.Dx() <= largest && pixels.Rect.Dy() <= largest {
 		return pixels
 	}
-	if kept, found := store.shrunk[picture.ID()]; found && kept.version == picture.Version() {
+	if kept, found := store.shrunk[picture.Number()]; found && kept.version == picture.Version() {
 		return kept.pixels
 	}
 	store.notices.reportOnce(PictureShrunk)
 	shrunk := fitting.Shrink(pixels, largest)
-	store.shrunk[picture.ID()] = shrunkPicture{pixels: shrunk, version: picture.Version()}
+	store.shrunk[picture.Number()] = shrunkPicture{pixels: shrunk, version: picture.Version()}
 	store.shrinks++
 	return shrunk
 }

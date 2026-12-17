@@ -62,7 +62,7 @@ and reads the whole module from its root:
 | An error carries a code, defined once in its package's `errors.go`, named by a test of that package and found on the troubleshooting page | `rules/error_codes_test.go`, `rules/error_codes_defined_test.go` |
 | A test checks an error's code with `errors.Is`, as a program would, not with `==` | `rules/error_codes_compared_test.go` |
 | No source file passes 400 lines (a test file may), no package 25 files; an exported name of an `internal/` package is used by another package | `rules/structure_rules_test.go` |
-| Names are whole words | `rules/structure_rules_test.go` (skipped until the whole module passes: `android`'s `GL`, `Config` and `ID` wait on the author) |
+| Names are whole words: none of one or two letters but the axes (`x`, `y`, `z` and a quaternion's `w`), `err`, `_` and short English words (`at`, `to`, `up`), and no abbreviations (`pos`, `config`, `id`) | `rules/structure_rules_test.go` |
 | What runs every frame or every key allocates nothing (frame loops, input, the 3DS, Android, browser and headset frames) | `AllocsPerRun` tests beside each path |
 
 ## Building and testing

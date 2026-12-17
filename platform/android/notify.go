@@ -14,11 +14,11 @@ import "unsafe"
 // application's settings, where the person can turn it off. The label should be in the person's
 // language.
 type Channel struct {
-	ID, Label string
+	Identifier, Label string
 }
 
 // MessagesChannel is a channel for the program's messages, with an English label.
-func MessagesChannel() Channel { return Channel{ID: "messages", Label: "Messages"} }
+func MessagesChannel() Channel { return Channel{Identifier: "messages", Label: "Messages"} }
 
 // Notify shows a notification on a channel in the system's shade, as other applications' are,
 // even while the program is in the background: a title and a line, and touching it opens the
@@ -36,7 +36,7 @@ func NotifyAbout(channel Channel, number int, title, text, target string) bool {
 	if !NotificationsAllowed() {
 		return false
 	}
-	strings := []*C.char{C.CString(channel.ID), C.CString(channel.Label), C.CString(title), C.CString(text), C.CString(target)}
+	strings := []*C.char{C.CString(channel.Identifier), C.CString(channel.Label), C.CString(title), C.CString(text), C.CString(target)}
 	defer func() {
 		for _, text := range strings {
 			C.free(unsafe.Pointer(text))

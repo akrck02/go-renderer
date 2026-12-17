@@ -23,7 +23,7 @@ func TestAnImageKeepsStraightColours(test *testing.T) {
 	if got := picture.Pixels.NRGBAAt(0, 0); got.A != 128 || got.R < 198 || got.R > 202 {
 		test.Fatalf("first pixel %v; want the straight colour back, at the origin", got)
 	}
-	if NewImage(premultiplied).ID() == picture.ID() {
+	if NewImage(premultiplied).Number() == picture.Number() {
 		test.Fatal("two images have the same id")
 	}
 }
@@ -182,28 +182,28 @@ type sprite struct {
 	picture Image
 }
 
-// ID works wherever an Image is kept. sync/atomic's 64-bit operations need an address that is a
+// Number works wherever an Image is kept. sync/atomic's 64-bit operations need an address that is a
 // multiple of 8 on 32-bit machines (386, and the 3DS's arm), which Go promises only for the first
 // word of an allocated structure: an Image held by value after another field starts 4 bytes in.
 // Seen only on a 32-bit build: GOARCH=386 go test ./draw2d.
-func TestAnImageHeldByValueInsideAnotherStructureHasAnID(test *testing.T) {
+func TestAnImageHeldByValueInsideAnotherStructureHasANumber(test *testing.T) {
 	held := &sprite{shown: true, picture: Image{Pixels: image.NewNRGBA(image.Rect(0, 0, 2, 2))}}
-	if held.picture.ID() == 0 {
-		test.Error("an image held inside another structure has no ID")
+	if held.picture.Number() == 0 {
+		test.Error("an image held inside another structure has no number")
 	}
 }
 
-// ID tells images apart for the life of the program: the backends and the overlay keep a
+// Number tells images apart for the life of the program: the backends and the overlay keep a
 // picture's texture by it, so two images sharing one would draw the first one's pixels for both.
 // Image's fields are exported, so a program may make one without NewImage, as a literal holding
 // its pixels; it is still an image of its own.
 func TestImagesMadeWithoutNewImageAreToldApart(test *testing.T) {
 	first := &Image{Pixels: image.NewNRGBA(image.Rect(0, 0, 2, 2))}
 	second := &Image{Pixels: image.NewNRGBA(image.Rect(0, 0, 4, 4))}
-	if first.ID() == second.ID() {
-		test.Errorf("two images made as literals share the ID %d", first.ID())
+	if first.Number() == second.Number() {
+		test.Errorf("two images made as literals share the number %d", first.Number())
 	}
-	if made := NewImage(image.NewNRGBA(image.Rect(0, 0, 1, 1))); made.ID() == first.ID() || made.ID() == second.ID() {
-		test.Errorf("an image made with NewImage shares the ID %d of one made as a literal", made.ID())
+	if made := NewImage(image.NewNRGBA(image.Rect(0, 0, 1, 1))); made.Number() == first.Number() || made.Number() == second.Number() {
+		test.Errorf("an image made with NewImage shares the number %d of one made as a literal", made.Number())
 	}
 }

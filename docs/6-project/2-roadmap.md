@@ -41,10 +41,9 @@ the author. Its aim is trust, not new features: a 1.0 that promises every packag
     reading a frame back on an Intel Mac still uses the deprecated managed storage;
   - the page that says what 1.0 promises, and the README's status;
   - the author's review of every AI-written part, and the AI disclosure updated after it;
-  - three rules still waiting on the author, their tests skipped: whole-word names (`android`'s
-    `GL`, `Config` and `ID`), problems a frame reports with a code a program can check (the
-    painter's `Report` takes text), and a name a program can write for every type Metal hands
-    out.
+  - two rules still waiting on the author, their tests skipped: problems a frame reports with a
+    code a program can check (the painter's `Report` takes text), and a name a program can write
+    for every type Metal hands out.
 
 ## Known gaps
 
