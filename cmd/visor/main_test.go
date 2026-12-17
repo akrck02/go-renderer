@@ -482,11 +482,10 @@ func TestABufferBesideTheDocumentIsFoundFromTheDocumentsFolder(test *testing.T) 
 	}
 }
 
-// A capture path that names the scene being shown overwrites the scene with the PNG and ends with
-// 0: "visor -capture scene.gltf scene.gltf", a slip of the shell's history, loses the scene. The
-// capture is refused with a code before anything is written, and the scene stays as it was.
+// A capture path that names the scene being shown would write the PNG over it: "visor -capture
+// scene.gltf scene.gltf", a slip of the shell's history, would lose the scene. The capture is
+// refused with a code before anything is written, and the scene stays as it was.
 func TestACaptureThatNamesTheSceneLeavesTheSceneAsItWas(test *testing.T) {
-	test.Skip("hunter: a capture onto the scene file overwrites the scene and ends with 0 (round 327)")
 	binary := builtVisor(test)
 	scene := filepath.Join(test.TempDir(), "scene.gltf")
 	writeTriangle(test, scene, "data:application/octet-stream;base64,"+base64.StdEncoding.EncodeToString(triangleBytes()))
@@ -499,7 +498,23 @@ func TestACaptureThatNamesTheSceneLeavesTheSceneAsItWas(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	if code == 0 || !errorCode.MatchString(printed) || !bytes.Equal(before, after) {
+	if code == 0 || !strings.Contains(printed, CaptureIsTheScene.Name()) || !bytes.Equal(before, after) {
 		test.Errorf("visor -capture onto its own scene ended with %d, printed %q, and the scene now starts %q", code, printed, after[:min(len(after), 8)])
+	}
+}
+
+// A link to the scene names the scene too: the PNG written through it would overwrite the scene.
+// A capture path that is not there yet, the usual one, names no file.
+func TestALinkToTheSceneIsTheSameFile(test *testing.T) {
+	folder := test.TempDir()
+	scene, link := filepath.Join(folder, "scene.gltf"), filepath.Join(folder, "link.gltf")
+	if err := os.WriteFile(scene, []byte("{}"), 0o644); err != nil {
+		test.Fatal(err)
+	}
+	if err := os.Symlink(scene, link); err != nil {
+		test.Skip("this system makes no links:", err)
+	}
+	if !isSameFile(link, scene) || isSameFile(filepath.Join(folder, "frame.png"), scene) {
+		test.Error("a link to the scene is not the scene, or a new capture is")
 	}
 }

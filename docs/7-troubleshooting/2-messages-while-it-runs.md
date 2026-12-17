@@ -23,6 +23,12 @@ Go reads flags only up to the first argument that is not one, so in `visor islan
 `-walk` is one more file. The words name what was left over; the visor exits with code 2. Put the
 flags first and name one scene: `go run ./cmd/visor -walk island.glb`.
 
+### `visor.capture-is-the-scene: scene.gltf`
+
+`-capture` names the PNG to write, and it named the scene being opened, itself or through a link.
+Writing the frame would lose the scene, so the visor writes nothing and exits with code 2. Give
+the PNG its own name: `go run ./cmd/visor -capture frame.png scene.gltf`.
+
 ### `visor.invalid-flag: flag provided but not defined: -scene.glb`
 
 A file whose name starts with `-` is read as a flag. When the file is there, the visor says so

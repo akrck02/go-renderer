@@ -92,6 +92,10 @@ func show(flags *flag.FlagSet, options viewer.Options, sampleName string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return usageFailed
 	}
+	if sampleName == "" && isSameFile(options.Measure.CapturePath, name) {
+		fmt.Fprintln(os.Stderr, failure.Wrap(CaptureIsTheScene, name, nil))
+		return usageFailed
+	}
 	options.Measure.LoadingTime = time.Since(loadingStarted)
 	if sea := water.SeaIn(world); sea != nil && options.Blocked == nil {
 		options.Blocked = sea.Blocks(world) // the walker stays out of the sea
@@ -101,6 +105,13 @@ func show(flags *flag.FlagSet, options viewer.Options, sampleName string) int {
 		return failed
 	}
 	return 0
+}
+
+// isSameFile tells whether two paths name one file that is there, through a link or not.
+func isSameFile(first, second string) bool {
+	firstFile, errFirst := os.Stat(first)
+	secondFile, errSecond := os.Stat(second)
+	return errFirst == nil && errSecond == nil && os.SameFile(firstFile, secondFile)
 }
 
 // openScene builds the named sample, or loads the file given as the one argument. Anything more
