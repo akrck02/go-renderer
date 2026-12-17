@@ -38,7 +38,9 @@ Icon sets use a small part of SVG, and that part is what `svg` reads:
 - fills by either rule;
 - strokes with their caps, joins and dashes;
 - `use` of a shape defined elsewhere, unless the use or a group around it is hidden
-  (`display: none`, `visibility: hidden`).
+  (`display: none`, `visibility: hidden`);
+- `preserveAspectRatio`, which places a view box in a picture of another shape: aligned to a
+  side or the middle, fitted whole (`meet`) or covering it (`slice`), or stretched (`none`).
 
 Lengths may be plain numbers, pixels or the absolute units `in`, `cm`, `mm`, `pt` and `pc`. They
 are read at 96 pixels to the inch, as CSS has it; `em` and `ex` are not read.
@@ -57,6 +59,9 @@ draws more simply than a browser:
   half-faded group darken where they meet, and a shape's fill shows through the inner half of its
   stroke.
 - A dash that runs over a closed outline's start is cut there, into two dashes with caps.
+- A dash pattern it cannot read (`4 x 2`, `inherit`) keeps the dashes from before, its group's
+  or none, as CSS ignores a value it cannot read.
+- An svg inside another cuts nothing away at its edges, so what a `slice` puts outside it shows.
 
 Icon themes come from anyone, so nothing in a document may stop or slow the program. Numbers no
 icon needs (a radius of `1e200`, a width of `Inf`, dashes of a millionth of a pixel) are drawn as

@@ -60,7 +60,8 @@ Every lava material in `volcano.glb` now draws with the program's shading. An er
 extension returns stops the loading, with its own code; an accessor its extras name badly
 (`file.AccessorNamed(extras, "heights")`) is `loaders.invalid-gltf`. Numbers and vectors are read
 as the loader reads its own: `gltf.ExtraNumber(extras, "glow", 1)` and `gltf.ExtraVector(extras,
-"color", fallback)` keep the fallback where a value is missing or not a number.
+"color", fallback)` keep the fallback where a value is missing, is not a number, or is too large
+for a float32 (`1e39` is valid JSON, but would become infinity).
 
 An extension that keeps something between a file's materials and its scene (the rivers met, to
 shade once the sea is known) sets `Begin` too. The loader calls it before anything of each file

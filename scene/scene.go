@@ -118,7 +118,10 @@ func New() *Scene { return &Scene{Environment: DefaultEnvironment()} }
 
 // Walk visits every visible node with its world transform, each before its children. It keeps
 // its way down the tree in a list (walkLevel), not in the call stack, so a tree as deep as a file
-// may have is walked within a console's small, fixed stack.
+// may have is walked within a console's small, fixed stack. A visitor may take the node it
+// visits out of its list (slices.Delete) without crashing the walk. The walk keeps the list it
+// reached, so it then skips the node that moved into the visited one's place, and the nil left at
+// the end.
 func (scene *Scene) Walk(visit func(node *Node, world graphics.Matrix)) {
 	levels := make([]walkLevel, 0, walkLevelsOnStack)
 	levels = append(levels, walkLevel{nodes: scene.Nodes, parentWorld: graphics.Identity()})

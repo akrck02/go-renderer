@@ -8,7 +8,8 @@ import (
 )
 
 // Picture draws the drawing into a picture of a size in pixels, in its own colours. Its view box
-// is scaled to fit and centred, as SVG draws a picture by default. It is drawn anew on each call:
+// is fitted as the root's preserveAspectRatio says: scaled to fit and centred, as SVG draws a
+// picture by default, when it says nothing. It is drawn anew on each call:
 // keep the picture for as long as the size stays. A side of zero or less gives an empty picture.
 // A document that asks for more than the picture's budget is drawn more plainly, as budget says.
 func (drawing *Drawing) Picture(width, height int) *draw2d.Image {

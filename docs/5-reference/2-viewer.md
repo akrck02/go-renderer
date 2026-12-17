@@ -109,8 +109,9 @@ type Options struct {
 	// Backend is what draws: Automatic (Metal on macOS, OpenGL elsewhere), Metal or OpenGL.
 	Backend Backend
 	// Blocked tells where the walker cannot go (x and z in scene units): a program's walls, fences
-	// or deep places. The walker is also stopped wherever there is no ground. Nil keeps the
-	// default: no ground.
+	// or deep places. The walker is also stopped wherever there is no ground. A walker already in
+	// a blocked place (one the tide reached) walks freely until it is out. Nil keeps the default:
+	// no ground.
 	Blocked func(x, z float32) bool
 }
 ```

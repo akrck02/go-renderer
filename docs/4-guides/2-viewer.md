@@ -109,7 +109,8 @@ at where the walker stands, the way it faced.
 
 The walker stays on the ground: it stops where there is none, and the visor stops it at the sea's
 edge too (`water.Sea.Blocks`). A program that runs the viewer can say where else it cannot go, a
-wall or a fence, with `Options.Blocked`:
+wall or a fence, with `Options.Blocked`. A blocked place keeps the walker out but never in: one
+that the rising tide reaches can still walk back to the sand.
 
 ```go
 options.Blocked = func(x, z float32) bool { return x > 100 } // a fence along x = 100
@@ -170,7 +171,7 @@ lifted while a map is shown.
 | `-zoom F` | Initial orbit distance as a fraction of the default (0.1 = ten times closer; 0 or less keeps the default) |
 | `-look-at x,z` | Start centred on this point, in scene units; with `-walk`, start walking there |
 | `-heading D` | With `-walk`, start facing this way: degrees clockwise from north (−z) |
-| `-pitch D` | With `-walk`, start looking up this many degrees (negative = down) |
+| `-pitch D` | With `-walk`, start looking up this many degrees (negative = down), at most about 74 |
 | `-eye-height H` | With `-walk`, eye height in scene units (0 = a share of the scene size) |
 | `-walk-speed S` | Walking speed in scene units per second (0 = a share of the scene size); `[` `]` then change it within a range around it, so a small scene in large units (a plant in kilometres) walks at a person's pace |
 | `-no-shadows` | Start without sun shadows |
