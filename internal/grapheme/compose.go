@@ -10,11 +10,6 @@ func Composed(letter, mark rune) (rune, bool) {
 	if mark < firstCombiningMark { // most characters, decided where Composed is called
 		return 0, false
 	}
-	return composedFromTable(letter, mark)
-}
-
-// composedFromTable looks a letter and a mark up in Unicode's compositions.
-func composedFromTable(letter, mark rune) (rune, bool) {
-	composed, found := compositions[[2]rune{letter, mark}]
+	composed, found := compositions[[2]rune{letter, mark}] // Unicode's compositions
 	return composed, found
 }
