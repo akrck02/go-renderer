@@ -206,3 +206,14 @@ func findTexture(renderer *SceneRenderer, texture *scene.Texture) *handles.Uploa
 	uploaded, _, _ := renderer.textures.textures.Find(texture)
 	return uploaded
 }
+
+// A picture of no pixels (draw2d.NewBlankImage(0, 0), a picture still to be filled) laid over a
+// material crashes the frame: uploadPixels hands gl.Ptr an empty slice, which it indexes. GLES
+// uploads the same picture as an empty texture and draws on.
+func TestAMaterialWithAPictureOfNoPixelsDoesNotStopTheFrame(test *testing.T) {
+	test.Skip("hunter: a 0 × 0 picture makes gl.Ptr panic on its empty pixels (round 324)")
+	renderer := newTextureTestRenderer(test)
+	world, lens := twoTintedQuads()
+	world.Nodes[0].Mesh.Material.Texture = &scene.Texture{Picture: draw2d.NewBlankImage(0, 0)}
+	renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
+}

@@ -70,3 +70,14 @@ func TestATexturesGainBrightensItsMaterialsColourButNotItsOpacity(test *testing.
 		test.Errorf("colour %v, wanted %v", got, wanted)
 	}
 }
+
+// A picture with no Pixels yet (a draw2d.Image made before its pixels are decoded) has nothing to
+// lay over a surface, as draw2d's List.Image already skips it. IsTextured still counts it, so
+// both the gles and the opengl backends upload it and panic on its nil pixels.
+func TestAMaterialWhosePictureHasNoPixelsIsNotTextured(test *testing.T) {
+	test.Skip("hunter: a picture without Pixels counts as textured, and the backends panic uploading it (round 324)")
+	material := &scene.Material{Texture: &scene.Texture{Picture: &draw2d.Image{}}}
+	if IsTextured(material) {
+		test.Error("a picture with no pixels is laid over the material")
+	}
+}

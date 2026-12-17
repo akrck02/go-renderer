@@ -305,3 +305,18 @@ func TestAPictureCollectedWhileFramesDrawIsDeletedOnce(test *testing.T) {
 		test.Errorf("the context holds %d textures, %d before the picture was replaced", after, textures)
 	}
 }
+
+// A renderer released before it drew a frame, or released twice, lets go of what it made once and
+// does not stop the program: a page that swaps its view at once, or two parts of a program that
+// each let go of what they were given.
+func TestARendererReleasedBeforeDrawingOrTwiceIsFine(test *testing.T) {
+	fake := newRecorder()
+	sceneRenderer, flat := sceneRendererOn(test, fake), flatRendererOn(test, fake)
+	sceneRenderer.Release()
+	sceneRenderer.Release()
+	flat.Release()
+	flat.Release()
+	if len(fake.draws) != 0 {
+		test.Errorf("releasing drew %d times", len(fake.draws))
+	}
+}

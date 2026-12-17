@@ -356,3 +356,15 @@ func TestAPictureCutFromALargerOneSendsOnlyItsOwnRows(test *testing.T) {
 		test.Errorf("sent %v, want the cut's two rows %v", got, want)
 	}
 }
+
+// A picture of no pixels (draw2d.NewBlankImage(0, 0)) is uploaded as an empty texture, clamped,
+// and the frame goes on: OpenGL ES samples an incomplete texture as black, which is what it shows.
+func TestAPictureOfNoPixelsIsUploadedEmptyAndTheFrameGoesOn(test *testing.T) {
+	fake, renderer, lens := newTexturedScene(test)
+	world := scene.New()
+	world.Nodes = append(world.Nodes, triangle(&scene.Material{Texture: &scene.Texture{Picture: draw2d.NewBlankImage(0, 0)}}, []float32{0, 0, 1, 0, 0, 1}))
+	renderer.Draw(world, lens, 640, 480)
+	if fake.pictureSides != [2]int{0, 0} || renderer.textures.uploads != 1 || len(fake.draws) == 0 {
+		test.Errorf("uploaded %v in %d uploads, %d draws; want one empty upload and the triangle drawn", fake.pictureSides, renderer.textures.uploads, len(fake.draws))
+	}
+}
