@@ -375,11 +375,9 @@ func TestSortingALayeredListAgainAllocatesNothing(test *testing.T) {
 }
 
 // Snapshots promise to cost nothing when nothing on screen is frosted. A backdrop scrolled out of
-// the frame (a panel further down a list), or one less than a pixel across, frosts nothing, yet
-// it asks the backend to take and blur a picture of the whole frame: the snapshot is asked for
-// before the backdrop is laid out.
+// the frame (a panel further down a list), or one less than a pixel across, frosts nothing, so it
+// asks the backend for no picture of the whole frame to take and blur.
 func TestABackdropThatCoversNothingOnScreenAsksForNoSnapshot(test *testing.T) {
-	test.Skip("hunter: a backdrop outside the frame or under a pixel across still asks for a snapshot (round 318)")
 	for _, area := range []draw2d.Rectangle{{X: 2000, Y: 3000, Width: 50, Height: 100}, {X: 20, Y: 30, Width: 0.2, Height: 100}} {
 		var list draw2d.List
 		list.Backdrop(area, 12, 24)

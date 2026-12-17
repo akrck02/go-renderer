@@ -340,5 +340,5 @@ func (painter *atlasPainter) paintContent(content measuredContent, left, top, ro
 	}
 	metrics := painter.fonts.metrics(content.textFace, content.textSize)
 	baseline := top + int(math.Round(float64(float32(rowHeight)+metrics.capHeight)/2))
-	painter.paintLine(content.text, content.textFace, content.textSize, float32(pen), baseline, faded(content.style.textColour, opacity))
+	painter.paintLine(content.text, content.textFace, content.textSize, 1, float32(pen), baseline, faded(content.style.textColour, opacity))
 }

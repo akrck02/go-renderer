@@ -324,7 +324,7 @@ func paintsWhereMeasured(test *testing.T, painter *Painter) {
 // paintedAtlasAreas paints a line and gives the atlas area each of its quads draws from.
 func paintedAtlasAreas(painter *Painter, text string) [][4]float32 {
 	painter.quads = painter.quads[:0]
-	painter.paintLine([]rune(text), textFace, 13, 0, 20, [4]float32{1, 1, 1, 1})
+	painter.paintLine([]rune(text), textFace, 13, 1, 0, 20, [4]float32{1, 1, 1, 1})
 	areas := make([][4]float32, len(painter.quads))
 	for index, quad := range painter.quads {
 		areas[index] = quad.Atlas
@@ -437,7 +437,7 @@ func FuzzALineIsPaintedAsWideAsItIsMeasured(f *testing.F) {
 			for _, weight := range []draw2d.Weight{draw2d.Regular, draw2d.Medium, draw2d.Bold, draw2d.Mono} {
 				face := faceForWeight(weight)
 				measured := painter.fonts.lineWidth(line, face, size)
-				painted := painter.paintLine(line, face, size, 0, 20, [4]float32{1, 1, 1, 1})
+				painted := painter.paintLine(line, face, size, 1, 0, 20, [4]float32{1, 1, 1, 1})
 				if math.Abs(float64(painted-measured)) > widthTolerance {
 					test.Errorf("%q in weight %v: painting moved the pen %v pixels, measuring says %v", text, weight, painted, measured)
 				}

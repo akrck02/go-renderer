@@ -426,13 +426,49 @@ func TestMeasuringTextAgainAllocatesNothing(test *testing.T) {
 }
 
 // A text scrolled far to the left of the frame (a long line in a panel scrolled sideways) shows
-// nothing, so it should cost nothing either: paintLine already stops at the frame's right edge for
-// the same reason, but every letter left of the frame still becomes a quad.
+// nothing, so it costs nothing either: its letters only move the pen, as the frame's right edge
+// stops the line for the same reason.
 func TestALineWhollyLeftOfTheFrameMakesNoQuads(test *testing.T) {
-	test.Skip("hunter: a line left of the frame makes a quad for every letter, 14000 here (round 318)")
 	var list draw2d.List
 	list.Text(strings.Repeat("harbour ", 2000), -1_000_000, 100, 16, draw2d.Regular, white)
 	if quads, _ := paintWithSnapshots(test, &list, 1); len(quads) != 0 {
 		test.Fatalf("a line that ends left of the frame shows nothing, yet made %d quads", len(quads))
 	}
+}
+
+// A line scrolled partly off the left draws the letters it still shows exactly where they were:
+// the letters skipped only move the pen, by as much as drawing them would. Stretched text (larger
+// than the atlas draws) is skipped by where it lands after stretching: scrolled far, a letter
+// left of the frame before stretching may land inside it.
+func TestALineScrolledPartlyLeftDrawsItsShownLettersInPlace(test *testing.T) {
+	cases := []struct{ size, scrolled, width float32 }{{16, 400, 400}, {512, 2000, 600}} // pixels
+	for _, each := range cases {
+		inPlace := quadsWithin(test, each.size, 0, each.scrolled, each.scrolled+each.width)
+		moved := quadsWithin(test, each.size, -each.scrolled, 0, each.width)
+		if len(moved) == 0 || len(moved) != len(inPlace) {
+			test.Fatalf("at size %v, %d quads scrolled and %d in place, want the same, some", each.size, len(moved), len(inPlace))
+		}
+		for index := range moved {
+			for corner := range moved[index] {
+				if math.Abs(float64(moved[index][corner]-inPlace[index][corner])) > 0.01 {
+					test.Fatalf("at size %v, quad %d is at %v scrolled, want %v", each.size, index, moved[index], inPlace[index])
+				}
+			}
+		}
+	}
+}
+
+// quadsWithin paints a long line from pen and gives back the screen corners of its quads that lie
+// between left and right, all moved so left is 0.
+func quadsWithin(test *testing.T, size, pen, left, right float32) [][4]float32 {
+	var list draw2d.List
+	list.Text(strings.Repeat("harbour ", 200), pen, 100, size, draw2d.Regular, white)
+	quads, _ := paintWithSnapshots(test, &list, 1)
+	var within [][4]float32
+	for _, quad := range quads {
+		if quad.Screen[0] >= left && quad.Screen[2] <= right {
+			within = append(within, [4]float32{quad.Screen[0] - left, quad.Screen[1], quad.Screen[2] - left, quad.Screen[3]})
+		}
+	}
+	return within
 }

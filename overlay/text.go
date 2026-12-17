@@ -19,7 +19,7 @@ func (painter *listPainter) paintText(command *draw2d.Command, scale float32) {
 	if float32(baseline)+reach < float32(painter.frame.top) || float32(baseline)-reach > float32(painter.frame.bottom) || pen > float32(painter.frame.right) {
 		return // a line above, below or right of the frame shows nothing
 	}
-	painter.paintLine(painter.runesOf(command.Text), face, size, pen, baseline, colourOf(command.Fill))
+	painter.paintLine(painter.runesOf(command.Text), face, size, stretch, pen, baseline, colourOf(command.Fill))
 	painter.stretchQuads(first, pen, float32(baseline), stretch)
 }
 
@@ -48,16 +48,19 @@ func textSize(size, scale float32) (int, float32) {
 // frame shows nothing.
 const glyphReachInSizes = 2
 
-// paintLine draws a line of text from pen on the baseline: its glyphs in colour, its emoji in their
-// own colours, faded as the text is, and gives back the pen after it. It stops where the line
-// leaves the frame on the right, giving back the pen there: a line far longer than the frame (a
-// pasted file) would otherwise make a quad for every letter. Stretched text only moves further
-// right, so stopping before stretching is safe.
-func (painter *atlasPainter) paintLine(text []rune, face faceName, size int, pen float32, baseline int, colour [4]float32) float32 {
+// paintLine draws a line of text from pen on the baseline, to be stretched from there by stretch
+// (1 for none): its glyphs in colour, its emoji in their own colours, faded as the text is, and
+// gives back the pen after it. Only the letters within reach of the frame make quads: the ones
+// left of it only move the pen, and the line stops where it leaves the frame on the right, giving
+// back the pen there. A line far longer than the frame (a pasted file, scrolled) would otherwise
+// make a quad for every letter.
+func (painter *atlasPainter) paintLine(text []rune, face faceName, size int, stretch, pen float32, baseline int, colour [4]float32) float32 {
 	emojiColour := [4]float32{1, 1, 1, colour[3]}
 	previous := noLetter
 	var letterPen, letterAdvance float32 // where the last letter or emoji was drawn, for the marks over it
-	lastPen := float32(painter.frame.right) + float32(size)*glyphReachInSizes
+	reach := float32(size) * glyphReachInSizes
+	firstPen := pen + (float32(painter.frame.left)-pen)/stretch - reach // the frame's left edge, before stretching
+	lastPen := float32(painter.frame.right) + reach                     // stretched text only moves further right
 	line := painter.fonts.lineFace(face, size)
 	for index := range text {
 		if pen > lastPen {
@@ -68,23 +71,36 @@ func (painter *atlasPainter) paintLine(text []rune, face faceName, size int, pen
 			continue
 		}
 		if drawn.mark { // over the letter before, which the next one still kerns against
-			painter.paintMark(face, size, drawn.character, letterPen, letterAdvance, baseline, colour)
+			if letterPen >= firstPen {
+				painter.paintMark(face, size, drawn.character, letterPen, letterAdvance, baseline, colour)
+			}
 			continue
 		}
 		previous = drawn.letter()
 		if drawn.emoji != nil {
-			painter.paintEmoji(drawn.emoji, int(math.Round(float64(pen))), baseline, emojiColour)
+			if pen >= firstPen {
+				painter.paintEmoji(drawn.emoji, int(math.Round(float64(pen))), baseline, emojiColour)
+			}
 			letterPen, letterAdvance = pen, drawn.emoji.advance
 			pen += drawn.emoji.advance
 			continue
 		}
 		pen += drawn.kerning
-		entry := line.glyph(painter.atlas, painter.fonts, drawn.character)
-		advance := painter.placeGlyph(entry, int(math.Round(float64(pen))), baseline, colour).Advance
-		letterPen, letterAdvance = pen, advance
-		pen += advance
+		letterPen, letterAdvance = pen, painter.paintLetter(line, drawn.character, pen >= firstPen, pen, baseline, colour)
+		pen += letterAdvance
 	}
 	return pen
+}
+
+// paintLetter draws a letter of a line's face at pen when it is shown, and gives back how far it
+// moves the pen either way: the font measures a letter that is not shown, which costs no room in
+// the atlas.
+func (painter *atlasPainter) paintLetter(line *lineFace, character rune, shown bool, pen float32, baseline int, colour [4]float32) float32 {
+	if !shown {
+		return painter.fonts.advance(line.name, line.size, character)
+	}
+	entry := line.glyph(painter.atlas, painter.fonts, character)
+	return painter.placeGlyph(entry, int(math.Round(float64(pen))), baseline, colour).Advance
 }
 
 // paintMark draws a combining mark over the letter drawn at letterPen, letterAdvance wide. A mark

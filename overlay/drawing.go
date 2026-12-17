@@ -33,13 +33,13 @@ func (painter *listPainter) paintDrawing(list *draw2d.List, scale float32) {
 	}
 	for _, index := range painter.drawingOrder(list) {
 		command := &list.Commands[index]
-		if command.Kind == draw2d.BackdropKind {
-			painter.snapshots.ask(command.Layer, command.Blur*scale, len(painter.quads))
-		}
 		first := len(painter.quads)
 		painter.paintCommand(command, scale)
 		if command.HasClip {
 			painter.clipQuads(first, screenArea(command.Clip, scale))
+		}
+		if command.Kind == draw2d.BackdropKind && len(painter.quads) > first {
+			painter.snapshots.ask(command.Layer, command.Blur*scale, first) // only a backdrop that covers something
 		}
 	}
 }
@@ -197,10 +197,11 @@ func (snapshots *snapshotList) ask(layer int, blur float32, at int) {
 }
 
 // paintBackdrop lays out a backdrop like a filled rounded rectangle, whose quads read the blurred
-// snapshot instead of a colour.
+// snapshot instead of a colour. A backdrop outside the frame makes none, so it asks for no
+// snapshot.
 func (painter *atlasPainter) paintBackdrop(command *draw2d.Command, scale float32) {
 	area := screenArea(command.Area, scale)
-	if area.width() <= 0 || area.height() <= 0 {
+	if area.width() <= 0 || area.height() <= 0 || !area.overlaps(painter.frame) {
 		return
 	}
 	first := len(painter.quads)
