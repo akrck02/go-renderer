@@ -139,3 +139,41 @@ func TestAnExtensionBeginsEachFileBeforeItsMaterials(test *testing.T) {
 		test.Errorf("the extension was called %v, want %v", calls, want)
 	}
 }
+
+// Extensions run in the order they are passed, at each step: every Begin, then each material
+// through every extension, then the scene through every extension. One that refuses a material
+// stops the loading there: no extension after it reads that material, and none reads the scene.
+func TestExtensionsRunInTheirOrderAndARefusalStopsTheRest(test *testing.T) {
+	document, data := lavaDocument()
+	path := writeGLB(test, document, data)
+	var calls []string
+	refused := failure.Define("test.refused", "the test refuses the material")
+	refusing := false
+	recording := func(name string) Extension {
+		return Extension{Name: name,
+			Begin: func() { calls = append(calls, name+" begin") },
+			Material: func(*scene.Material, map[string]any, File) error {
+				calls = append(calls, name+" material")
+				if refusing && name == "first" {
+					return refused
+				}
+				return nil
+			},
+			Scene: func(*scene.Scene, map[string]any, File) error { calls = append(calls, name+" scene"); return nil }}
+	}
+	first, second := recording("first"), recording("second")
+	if _, err := LoadScene(path, first, second); err != nil {
+		test.Fatal(err)
+	}
+	want := []string{"first begin", "second begin", "first material", "second material", "first scene", "second scene"}
+	if !slices.Equal(calls, want) {
+		test.Errorf("the extensions were called %v, want %v", calls, want)
+	}
+	calls, refusing = nil, true
+	if _, err := LoadScene(path, first, second); !errors.Is(err, refused) {
+		test.Fatalf("a refused material gave %v, not the refusal", err)
+	}
+	if want := []string{"first begin", "second begin", "first material"}; !slices.Equal(calls, want) {
+		test.Errorf("with a refusal the extensions were called %v, want %v", calls, want)
+	}
+}

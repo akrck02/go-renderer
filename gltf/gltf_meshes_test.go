@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -263,4 +264,46 @@ func BenchmarkLoadingABigMesh(benchmark *testing.B) {
 			benchmark.Fatal(err)
 		}
 	}
+}
+
+// Colours given as RGB (a COLOR_0 of VEC3) are opaque, as glTF says: each vertex gets an alpha of
+// 1 beside its red, green and blue, read as a normalized byte here (255, 128, 0).
+func TestRGBVertexColoursAreOpaque(test *testing.T) {
+	document, data := indexedColouredTriangle()
+	world, err := ReadScene(bytes.NewReader(glbContainer(mustJSON(test, document), data)))
+	if err != nil {
+		test.Fatal(err)
+	}
+	simpler := world.Nodes[0].Mesh.Details[0].Mesh // its colours are the RGB accessor's
+	want := []float32{1, 128.0 / 255, 0, 1}
+	for vertex := range 3 {
+		if got := simpler.Colors[4*vertex : 4*vertex+4]; !slices.Equal(got, want) {
+			test.Errorf("vertex %d is coloured %v, want %v", vertex, got, want)
+		}
+	}
+}
+
+// A primitive's own extras may make it walkable ground, as its mesh's may: either says so.
+func TestAPrimitiveMarkedAsGroundIsWalkable(test *testing.T) {
+	positions := littleEndianFloats(0, 0, 0, 10, 0, 0, 0, 0, 10)
+	document := triangleDocument(positions)
+	primitive := document["meshes"].([]any)[0].(map[string]any)["primitives"].([]any)[0].(map[string]any)
+	primitive["extras"] = map[string]any{"ground": true}
+	world, err := ReadScene(bytes.NewReader(glbContainer(mustJSON(test, document), positions)))
+	if err != nil {
+		test.Fatal(err)
+	}
+	if !world.Nodes[0].Mesh.Ground {
+		test.Error("a primitive whose extras say ground is not walkable")
+	}
+}
+
+// mustJSON is a document written as JSON.
+func mustJSON(test *testing.T, document map[string]any) []byte {
+	test.Helper()
+	written, err := json.Marshal(document)
+	if err != nil {
+		test.Fatal(err)
+	}
+	return written
 }

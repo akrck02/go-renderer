@@ -9,6 +9,8 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"testing"
 
 	"github.com/akrck02/go-renderer/failure"
@@ -38,6 +40,21 @@ var brokenAccessors = map[string]func(document map[string]any){
 	"a buffer view of a negative length": func(document map[string]any) {
 		view := document["bufferViews"].([]any)[0].(map[string]any)
 		view["byteOffset"], view["byteLength"] = 8, -4
+	},
+	"an accessor whose offset runs it past its buffer view": func(document map[string]any) {
+		document["accessors"].([]any)[0].(map[string]any)["byteOffset"] = 4 // its last float past the view's 36 bytes
+	},
+	"a buffer view whose offset runs it past its buffer": func(document map[string]any) {
+		document["bufferViews"].([]any)[0].(map[string]any)["byteOffset"] = 12 // 12 + 36 bytes of a buffer of 36
+	},
+	"an index that names the vertex past the last": func(document map[string]any) {
+		document["accessors"] = append(document["accessors"].([]any), // three vertices, indices 0 to 2
+			map[string]any{"bufferView": 1, "componentType": 5121, "count": 3, "type": "SCALAR"})
+		document["bufferViews"] = append(document["bufferViews"].([]any), map[string]any{"buffer": 1, "byteLength": 3})
+		document["buffers"] = append(document["buffers"].([]any),
+			map[string]any{"byteLength": 3, "uri": "data:application/octet-stream;base64,AAED"}) // 0, 1, 3
+		primitive := document["meshes"].([]any)[0].(map[string]any)["primitives"].([]any)[0].(map[string]any)
+		primitive["indices"] = 1
 	},
 	"indices of no buffer view and a huge count": func(document map[string]any) {
 		document["accessors"] = append(document["accessors"].([]any),
@@ -389,3 +406,64 @@ const quantizedTriangleDocument = `{"asset": {"version": "2.0"}, "scene": 0,
 		"meshes": [{"primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "COLOR_0": 2}, "indices": 3}]}],
 		"nodes": [{"mesh": 0, "translation": [10, 0, 0], "scale": [0.0001, 0.0001, 0.0001]}],
 		"scenes": [{"nodes": [0]}]}`
+
+// A signed normalized component at its lowest is -1, as glTF says (max(c / 127, -1) for a byte,
+// max(c / 32767, -1) for a short): the one value below -127 is not read as a little past -1.
+func TestASignedNormalizedComponentAtItsLowestIsMinusOne(test *testing.T) {
+	if got := readComponent([]byte{0x80}, componentByte, true); got != -1 {
+		test.Errorf("the byte -128, normalized, is %v, want -1", got)
+	}
+	if got := readComponent([]byte{0x00, 0x80}, componentShort, true); got != -1 {
+		test.Errorf("the short -32768, normalized, is %v, want -1", got)
+	}
+}
+
+// Two meshes made from one accessor each own their values: a program that bends one mesh's
+// vertices must not bend the other's, so the second is given a copy.
+func TestTwoMeshesFromOneAccessorEachOwnTheirPositions(test *testing.T) {
+	positions := littleEndianFloats(0, 0, 0, 10, 0, 0, 0, 10, 10)
+	document := triangleDocument(positions)
+	primitive := map[string]any{"attributes": map[string]int{"POSITION": 0}}
+	document["meshes"] = []any{map[string]any{"primitives": []any{primitive}}, map[string]any{"primitives": []any{primitive}}}
+	document["nodes"] = []any{map[string]any{"mesh": 0}, map[string]any{"mesh": 1}}
+	document["scenes"] = []any{map[string]any{"nodes": []int{0, 1}}}
+	content, err := os.ReadFile(writeGLB(test, document, positions))
+	if err != nil {
+		test.Fatal(err)
+	}
+	world, err := ReadScene(bytes.NewReader(content))
+	if err != nil {
+		test.Fatal(err)
+	}
+	world.Nodes[0].Mesh.Positions[0] = 99
+	if got := world.Nodes[1].Mesh.Positions[0]; got != 0 {
+		test.Errorf("changing the first mesh moved the second's first vertex to %v", got)
+	}
+}
+
+// Indices and RGB colours of zeros, which a file stores in no bytes at all, count against the
+// file's allowance each time a primitive reads them: 64 primitives naming one accessor of 2²⁴
+// zero indices, or of 2²² RGB colours made RGBA, would ask for gigabytes from a kilobyte file.
+func TestZeroIndicesAndColoursNamedByManyPrimitivesDoNotAllocateGigabytes(test *testing.T) {
+	const primitives = 64
+	for name, zeros := range map[string]map[string]any{
+		"indices": {"componentType": 5125, "count": 1 << 24, "type": "SCALAR"},
+		"colours": {"componentType": 5126, "count": 1 << 22, "type": "VEC3"},
+	} {
+		positions := littleEndianFloats(0, 0, 0, 10, 0, 0, 0, 10, 10)
+		document := triangleDocument(positions)
+		document["accessors"] = append(document["accessors"].([]any), zeros)
+		primitive := map[string]any{"attributes": map[string]int{"POSITION": 0}, "indices": 1}
+		if name == "colours" {
+			primitive = map[string]any{"attributes": map[string]int{"POSITION": 0, "COLOR_0": 1}}
+		}
+		document["meshes"] = []any{map[string]any{"primitives": slices.Repeat([]any{primitive}, primitives)}}
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		err := readBrokenScene(test, document, positions)
+		runtime.ReadMemStats(&after)
+		if allocated := after.TotalAlloc - before.TotalAlloc; allocated > largestAllocationForAKilobyteFile {
+			test.Errorf("%s: a kilobyte .glb allocated %d MB (%v)", name, allocated>>20, err)
+		}
+	}
+}

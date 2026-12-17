@@ -2,6 +2,7 @@ package gltf
 
 import (
 	"encoding/base64"
+	"errors"
 	"testing"
 
 	"github.com/akrck02/go-renderer/scene"
@@ -106,5 +107,46 @@ func TestASparseIndexAccessorChangesTheTriangles(test *testing.T) {
 	}
 	if triangles := trianglesOf(mesh); len(triangles) != 1 || triangles[0] != [3]uint32{0, 3, 1} {
 		test.Fatalf("triangles %v, want 0 3 1", triangles)
+	}
+}
+
+// A sparse accessor that cannot be read is refused, as glTF's rules make it invalid: substitutes
+// naming the element past the last, indices that are not unsigned whole numbers, more
+// substitutes than the accessor has elements, a negative count of them, or indices or values
+// that an offset pushes past their buffer view.
+func TestABrokenSparseAccessorIsInvalidGLTF(test *testing.T) {
+	cases := []struct {
+		name                        string
+		count                       int
+		indices                     []byte
+		indexType                   int
+		indicesOffset, valuesOffset int
+	}{
+		{"an index naming the element past the last", 1, []byte{3, 0}, 5123, 0, 0},
+		{"indices stored as floats", 1, littleEndianFloats(1), 5126, 0, 0},
+		{"more substitutes than elements", 4, []byte{0, 0, 1, 0, 2, 0, 2, 0}, 5123, 0, 0},
+		{"a negative count", -1, []byte{0, 0}, 5123, 0, 0},
+		{"indices pushed past their view", 1, []byte{2, 0}, 5123, 2, 0},
+		{"indices starting past their view", 1, []byte{2, 0}, 5123, 4, 0},
+		{"values pushed past their view", 1, []byte{2, 0}, 5123, 0, 4},
+		{"values at a negative offset", 1, []byte{2, 0}, 5123, 0, -4},
+	}
+	read := func(count int, indices []byte, indexType, indicesOffset, valuesOffset int) error {
+		accessor := sparseOn(map[string]any{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}, count, 1, 2)
+		sparse := accessor["sparse"].(map[string]any)
+		sparse["indices"].(map[string]any)["componentType"] = indexType
+		sparse["indices"].(map[string]any)["byteOffset"] = indicesOffset
+		sparse["values"].(map[string]any)["byteOffset"] = valuesOffset
+		values := littleEndianFloats(make([]float32, 3*max(count, 1))...)
+		_, err := sparseTriangle(test, [][]byte{trianglePositions, indices, values}, []any{accessor}, positionsOnly())
+		return err
+	}
+	if err := read(1, []byte{2, 0}, 5123, 0, 0); err != nil { // the last element, as unsigned shorts
+		test.Fatalf("a sparse accessor substituting its last element: %v", err)
+	}
+	for _, each := range cases {
+		if err := read(each.count, each.indices, each.indexType, each.indicesOffset, each.valuesOffset); !errors.Is(err, InvalidGLTF) {
+			test.Errorf("%s: %v, not %s", each.name, err, InvalidGLTF.Name())
+		}
 	}
 }
