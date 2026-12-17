@@ -14,3 +14,16 @@ func TestAnExtraVectorReadsFourNumbersAndNoMore(test *testing.T) {
 		test.Errorf("read %v, want {0.1 0.2 0.3 0.5}", color)
 	}
 }
+
+// JSON holds 1e39 as easily as 1, but a float32 cannot: read as infinity, it would put a sun or a
+// sea's level nowhere. Such a number keeps the fallback, in a vector as on its own.
+func TestAnExtraPastFloat32sRangeKeepsTheFallback(test *testing.T) {
+	const pastFloat32 = 1e39
+	extras := map[string]any{"level": pastFloat32, "color": []any{0.5, pastFloat32}}
+	if level := ExtraNumber(extras, "level", 2); level != 2 {
+		test.Errorf("read the level as %v, want the fallback 2", level)
+	}
+	if color := ExtraVector(extras, "color", graphics.Vector{1, 1, 1, 1}); color != (graphics.Vector{0.5, 1, 1, 1}) {
+		test.Errorf("read %v, want {0.5 1 1 1}", color)
+	}
+}

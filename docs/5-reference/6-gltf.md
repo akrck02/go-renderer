@@ -41,8 +41,8 @@ Where each part of a file is read:
 
 | Function | |
 |---|---|
-| `func ExtraNumber(extras map[string]any, key string, fallback float32) float32` | ExtraNumber reads the number under key in extras, or fallback when it is missing or not a number, as ExtraVector reads a vector. |
-| `func ExtraVector(extras map[string]any, key string, fallback graphics.Vector) graphics.Vector` | ExtraVector reads up to four numbers under key in a node's, a material's or the scene's extras (JSON numbers, so float64) over fallback: a missing key, or a value that is not a number, keeps the fallback's. |
+| `func ExtraNumber(extras map[string]any, key string, fallback float32) float32` | ExtraNumber reads the number under key in extras, or fallback when it is missing, not a number or past float32's range, as ExtraVector reads a vector. |
+| `func ExtraVector(extras map[string]any, key string, fallback graphics.Vector) graphics.Vector` | ExtraVector reads up to four numbers under key in a node's, a material's or the scene's extras (JSON numbers, so float64) over fallback: a missing key, or a value that is not a number or is past float32's range (1e39), keeps the fallback's. |
 | `func LoadModel(path string) (*immediate.Model, error)` | LoadModel reads the meshes of a glTF 2.0 file (.glb, or .gltf with its buffers beside it or in data URIs) into an immediate.Model, for the immediate-mode Renderer: each triangle primitive's positions and indices, in any of glTF's component types. |
 | `func LoadScene(path string, extensions ...Extension) (*scene.Scene, error)` | LoadScene reads a glTF 2.0 file (.glb, or .gltf with its buffers beside it or in data URIs) into a scene.Scene. |
 | `func ReadScene(reader io.Reader, extensions ...Extension) (*scene.Scene, error)` | ReadScene reads a scene from a .glb file's content, as LoadScene does from its path: for programs with no file system (a web page) or that carry their scene inside them. |

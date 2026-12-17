@@ -229,7 +229,6 @@ func TestAReaderThatFailedOnOneFileGivesTheNextItsOwnShadings(test *testing.T) {
 // 1e39 puts the surface's vertices or its node at infinity. Each should be refused, or read as
 // unset, so that the sea is drawn and walked where it is.
 func TestAFilesNumberPastFloat32sRangeIsNotReadAsInfinity(test *testing.T) {
-	test.Skip("hunter: a water file's number past float32's range becomes infinity (round 317)")
 	const pastFloat32 = 1e39
 	cases := map[string]func(document map[string]any){
 		"the tide's angle":  func(document map[string]any) { tideOf(document)["angle"] = pastFloat32 },
