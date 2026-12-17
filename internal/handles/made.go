@@ -1,0 +1,56 @@
+package handles
+
+import "weak"
+
+// Made is the GPU objects an owner made for things a program holds (a shading's program, a data
+// texture's texture), each deleted once: at the frame after the program lets go of its thing and
+// the collector frees it (DeleteReleased), or when the owner is released (DeleteAll), whichever
+// comes first. Without it, a program that makes such things again and again would fill the GPU
+// with objects it no longer draws.
+type Made[Handle comparable] struct {
+	delete   func(Handle)
+	made     map[Handle]struct{}
+	released *Released[Handle]
+	letGo    []Handle // what DeleteReleased takes into, reused from frame to frame
+}
+
+// NewMade is an empty Made whose objects are deleted by delete, in the owner's context.
+func NewMade[Handle comparable](delete func(Handle)) *Made[Handle] {
+	return &Made[Handle]{delete: delete, made: map[Handle]struct{}{}, released: &Released[Handle]{}}
+}
+
+// Keep adds a handle made for thing, to be deleted once the program lets go of thing.
+func Keep[Thing any, Handle comparable](made *Made[Handle], thing *Thing, handle Handle) {
+	made.Add(handle)
+	ReleaseWhenCollected(thing, weak.Make(made.released), handle)
+}
+
+// Add adds a handle that is deleted only by DeleteAll, such as an owner's own placeholder.
+func (made *Made[Handle]) Add(handle Handle) { made.made[handle] = struct{}{} }
+
+// DeleteReleased deletes the objects of the things collected since the last call. A frame with
+// nothing collected allocates nothing.
+func (made *Made[Handle]) DeleteReleased() {
+	made.letGo = made.released.Take(made.letGo)
+	for _, handle := range made.letGo {
+		made.deleteOnce(handle)
+	}
+	clear(made.letGo) // the handles may be pointers: the reused slice must not keep them
+}
+
+// DeleteAll deletes every object still kept, for an owner being released.
+func (made *Made[Handle]) DeleteAll() {
+	for handle := range made.made {
+		made.deleteOnce(handle)
+	}
+}
+
+// deleteOnce deletes an object unless it was deleted already: a thing collected after DeleteAll
+// still releases its handle, which the context may have given to another object since.
+func (made *Made[Handle]) deleteOnce(handle Handle) {
+	if _, kept := made.made[handle]; !kept {
+		return
+	}
+	delete(made.made, handle)
+	made.delete(handle)
+}

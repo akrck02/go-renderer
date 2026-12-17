@@ -1,8 +1,6 @@
 package opengl
 
 import (
-	"weak"
-
 	"github.com/go-gl/gl/v4.1-core/gl"
 
 	"github.com/akrck02/go-renderer/failure"
@@ -48,31 +46,13 @@ func (renderer *SceneRenderer) shadingProgramOf(shading *scene.Shading) *shading
 	built := buildShadingProgram(shading)
 	contexts.Set(renderer.self, built, 0)
 	if built.program != nil {
-		renderer.made.shadings[built.program] = struct{}{}
-		handles.ReleaseWhenCollected(shading, weak.Make(renderer.releasedShadings), built.program)
+		handles.Keep(renderer.shadings, shading, built.program)
 	}
 	return built
 }
 
-// deleteReleasedShadings deletes the programs of the shadings the program let go of since the
-// last frame (and the collector freed), as deleteReleasedMeshes does for meshes: a program that
-// makes shadings again and again would otherwise fill the GPU with programs it no longer draws.
-func (renderer *SceneRenderer) deleteReleasedShadings() {
-	renderer.shadingsLetGo = renderer.releasedShadings.Take(renderer.shadingsLetGo)
-	for _, program := range renderer.shadingsLetGo {
-		renderer.deleteShadingProgram(program)
-	}
-	clear(renderer.shadingsLetGo)
-}
-
-// deleteShadingProgram deletes a shading's program, once: Release may have deleted it.
-func (renderer *SceneRenderer) deleteShadingProgram(program *shaderProgram) {
-	if _, made := renderer.made.shadings[program]; !made {
-		return
-	}
-	delete(renderer.made.shadings, program)
-	gl.DeleteProgram(program.handle)
-}
+// deleteShadingProgram deletes a shading's program in the renderer's context.
+func deleteShadingProgram(program *shaderProgram) { gl.DeleteProgram(program.handle) }
 
 // buildShadingProgram compiles and links a shading's source with the scene shader's prelude and
 // main.
@@ -119,29 +99,16 @@ func setShadingSamplers(program *shaderProgram) {
 
 // dataTextureStore uploads shadings' data textures in one renderer's context, and keeps a texture
 // of zeros for a shading without one (some drivers check every sampler on every draw). A data
-// texture the program let go of has its texture deleted at the next frame (deleteReleased).
+// texture the program let go of has its texture deleted at the next frame.
 type dataTextureStore struct {
 	placeholder uint32
 	owner       contextOwner
-	made        map[uint32]struct{} // the textures it uploaded, for Release
-	// released holds the textures of data textures the collector freed; letGo is the slice they
-	// are taken into, reused.
-	released *handles.Released[uint32]
-	letGo    []uint32
+	made        *handles.Made[uint32] // the textures it uploaded
 }
 
 func newDataTextureStore(owner contextOwner) *dataTextureStore {
-	return &dataTextureStore{placeholder: uploadFloatTexture(1, 1, 1, []float32{0}), owner: owner, made: map[uint32]struct{}{},
-		released: &handles.Released[uint32]{}}
-}
-
-// deleteReleased deletes the textures of the data textures the program let go of.
-func (store *dataTextureStore) deleteReleased() {
-	store.letGo = store.released.Take(store.letGo)
-	for _, handle := range store.letGo {
-		store.delete(handle)
-	}
-	clear(store.letGo)
+	return &dataTextureStore{placeholder: uploadFloatTexture(1, 1, 1, []float32{0}), owner: owner,
+		made: handles.NewMade(deleteTexture)}
 }
 
 // bind binds a data texture to a unit, uploading it when new or changed, or the texture of zeros
@@ -167,8 +134,7 @@ func (store *dataTextureStore) upload(texture *scene.DataTexture) uint32 {
 	}
 	if !uploaded {
 		handle = newTextureName()
-		store.made[handle] = struct{}{}
-		handles.ReleaseWhenCollected(texture, weak.Make(store.released), handle)
+		handles.Keep(store.made, texture, handle)
 	}
 	var largestSide int32
 	gl.GetIntegerv(gl.MAX_TEXTURE_SIZE, &largestSide)
@@ -180,20 +146,9 @@ func (store *dataTextureStore) upload(texture *scene.DataTexture) uint32 {
 	return handle
 }
 
-// delete deletes one texture the store uploaded, once: Release may have deleted it.
-func (store *dataTextureStore) delete(handle uint32) {
-	if _, made := store.made[handle]; !made {
-		return
-	}
-	delete(store.made, handle)
-	gl.DeleteTextures(1, &handle)
-}
-
 // deleteAll deletes every texture the store made, the texture of zeros too.
 func (store *dataTextureStore) deleteAll() {
-	for handle := range store.made {
-		store.delete(handle)
-	}
+	store.made.DeleteAll()
 	gl.DeleteTextures(1, &store.placeholder)
 }
 

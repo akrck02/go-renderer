@@ -22,9 +22,7 @@ func (renderer *SceneRenderer) Release() {
 	renderer.textures.deleteAll()
 	renderer.dataTextures.deleteAll()
 	renderer.program.deleteProgram()
-	for shading := range renderer.shadings {
-		renderer.deleteShadingProgram(shading)
-	}
+	renderer.shadings.DeleteAll()
 	renderer.quads.deleteAll()
 }
 

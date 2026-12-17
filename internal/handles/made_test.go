@@ -1,0 +1,59 @@
+package handles
+
+import (
+	"runtime"
+	"slices"
+	"testing"
+)
+
+// An object made for a thing is deleted once the program lets go of the thing, and only once:
+// DeleteAll after it leaves it alone, as the context may have given its name to another object.
+func TestAnObjectIsDeletedOnceAfterItsThingIsLetGoOf(test *testing.T) {
+	var deleted []int
+	made := NewMade(func(handle int) { deleted = append(deleted, handle) })
+	thing := new([16]byte)
+	Keep(made, thing, 7)
+	thing = nil
+	for range 20 {
+		runtime.GC()
+		if made.DeleteReleased(); len(deleted) > 0 {
+			break
+		}
+		runtime.Gosched()
+	}
+	made.DeleteAll()
+	if !slices.Equal(deleted, []int{7}) {
+		test.Fatalf("deleted %v, want [7] once", deleted)
+	}
+	_ = thing
+}
+
+// Release deletes every object, a placeholder added without a thing too; a thing collected after
+// it does not delete its object a second time.
+func TestDeleteAllDeletesEveryObjectAndLaterReleasesDeleteNothing(test *testing.T) {
+	var deleted []int
+	made := NewMade(func(handle int) { deleted = append(deleted, handle) })
+	thing := new([16]byte)
+	Keep(made, thing, 1)
+	made.Add(2)
+	made.DeleteAll()
+	slices.Sort(deleted)
+	if !slices.Equal(deleted, []int{1, 2}) {
+		test.Fatalf("DeleteAll deleted %v, want [1 2]", deleted)
+	}
+	made.released.add(1) // as the collector would, once thing is freed
+	made.DeleteReleased()
+	if len(deleted) != 2 {
+		test.Errorf("a thing collected after DeleteAll deleted %v again", deleted[2:])
+	}
+	runtime.KeepAlive(thing)
+}
+
+// A renderer calls DeleteReleased every frame: with nothing collected it allocates nothing.
+func TestDeletingWhatWasReleasedAllocatesNothingOnAQuietFrame(test *testing.T) {
+	made := NewMade(func(int) {})
+	made.Add(1)
+	if allocations := testing.AllocsPerRun(10, made.DeleteReleased); allocations != 0 {
+		test.Errorf("a quiet frame's DeleteReleased allocated %v times", allocations)
+	}
+}

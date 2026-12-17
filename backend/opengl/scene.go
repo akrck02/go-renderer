@@ -63,13 +63,12 @@ type SceneRenderer struct {
 	// they are taken into, reused.
 	releasedBatches *handles.Released[*instanceBatch]
 	batchesLetGo    []*instanceBatch
-	// releasedShadings holds the programs of shadings the program let go of, deleted at the next
-	// frame as the meshes are; shadingsLetGo is the slice they are taken into, reused.
-	releasedShadings *handles.Released[*shaderProgram]
-	shadingsLetGo    []*shaderProgram
-	made             madeObjects   // what it made that only it can find again, for Release
-	drawer           commandDrawer // what the planner's walk draws through
-	released         bool          // Release ran: the renderer must not draw, and a second Release does nothing
+	// shadings are the programs built for shadings, deleted at the frame after the program lets
+	// go of their shading, as the meshes are, or by Release.
+	shadings *handles.Made[*shaderProgram]
+	made     madeObjects   // what it made that only it can find again, for Release
+	drawer   commandDrawer // what the planner's walk draws through
+	released bool          // Release ran: the renderer must not draw, and a second Release does nothing
 }
 
 // ShadowSettings controls the sun's shadows: whether they are drawn, and the shadow map's
@@ -118,7 +117,7 @@ func newSceneRenderer(fonts overlay.Fonts, groundDepthSide int32) (*SceneRendere
 	made.add(sky.delete)
 	renderer := &SceneRenderer{sceneProgram: sceneProgram, sky: sky, Shadows: DefaultShadowSettings(), profiler: newPassProfiler(),
 		releasedMeshes: &handles.Released[*meshBuffers]{}, releasedBatches: &handles.Released[*instanceBatch]{},
-		releasedShadings: &handles.Released[*shaderProgram]{}, made: newMadeObjects()}
+		shadings: handles.NewMade(deleteShadingProgram), made: newMadeObjects()}
 	renderer.self = weak.Make(renderer)
 	renderer.planner = sceneplan.NewPlanner(instanceBatches{owner: renderer.self})
 	sky.owner = renderer.self
@@ -172,8 +171,8 @@ func (renderer *SceneRenderer) drawArea(world *scene.Scene, camera viewpoint.Len
 	started := time.Now()
 	renderer.deleteReleasedMeshes()
 	renderer.deleteReleasedBatches()
-	renderer.deleteReleasedShadings()
-	renderer.dataTextures.deleteReleased()
+	renderer.shadings.DeleteReleased()
+	renderer.dataTextures.made.DeleteReleased()
 	frame := renderer.planner.Plan(world, camera, area.Width, area.Height, renderer.Shadows)
 	renderer.rememberFramebuffers()
 	renderer.measurePass("ground depth", func() { renderer.groundDepth.update(frame.GroundDepth, renderer.textures) })
