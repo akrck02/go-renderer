@@ -182,3 +182,54 @@ func TestInstancesWrittenOverInPlacePrepareEveryInstanceAgain(test *testing.T) {
 		test.Errorf("since a version of the instances written over: got %v, want every instance", changed)
 	}
 }
+
+// TakeChanges promises a record no larger than the instances, beyond which preparing them all
+// again costs no more. A simulation that marks the same instance on every step of a frame (a
+// boat moved in ten small steps) makes the record hold every mark, and every renderer rewrite
+// that instance once for each.
+func TestMarkingOneInstanceManyTimesKeepsNoMoreChangesThanInstances(test *testing.T) {
+	test.Skip("hunter: one TakeChanges with more marks than instances keeps them all, 100 for 3 here (round 319)")
+	instances := &Instances{Transforms: make([]graphics.Matrix, 3)}
+	seen := instances.TakeChanges()
+	for range 100 {
+		instances.MarkChanged(1)
+	}
+	instances.TakeChanges()
+	if kept := len(instances.changes.indices); kept > len(instances.Transforms) {
+		test.Errorf("the record keeps %d changes of %d instances", kept, len(instances.Transforms))
+	}
+	if changed, whole := instances.ChangedSince(seen); !whole && len(changed) > len(instances.Transforms) {
+		test.Errorf("a renderer is told of %d changes to %d instances, more than preparing them all", len(changed), len(instances.Transforms))
+	}
+}
+
+// A version no TakeChanges gave yet (a renderer's state carried over from another scene) cannot
+// be trusted, so every instance is prepared again.
+func TestAVersionNotYetGivenPreparesEveryInstanceAgain(test *testing.T) {
+	instances := tenInstances()
+	instances.MarkChanged(2)
+	version := instances.TakeChanges()
+	if _, whole := instances.ChangedSince(version + 1); !whole {
+		test.Error("a version from the future is not told to prepare every instance again")
+	}
+	if changed, whole := instances.ChangedSince(version); whole || len(changed) != 0 {
+		test.Errorf("a renderer that is up to date has nothing to do, got %v %v", changed, whole)
+	}
+}
+
+// A shading may leave its first data texture empty and read only the second: UntakenMarks names
+// the second by its own index, and skips the empty one.
+func TestADirtySecondDataTextureIsNamedByItsIndex(test *testing.T) {
+	shading := &Shading{Name: "shallows"}
+	shading.DataTextures[1] = &DataTexture{Dirty: true}
+	world := New()
+	world.Nodes = []*Node{{Name: "sea", Mesh: &Mesh{Material: &Material{Shading: shading}}}}
+	untaken := world.UntakenMarks()
+	if want := []string{`data texture 1 of node "sea"'s shading is still Dirty`}; !slices.Equal(untaken, want) {
+		test.Errorf("untaken %q, want %q", untaken, want)
+	}
+	shading.DataTextures[1].TakeChanges()
+	if untaken := world.UntakenMarks(); len(untaken) != 0 {
+		test.Errorf("taken, the mark is gone, got %q", untaken)
+	}
+}

@@ -162,3 +162,19 @@ func firstSentence(text string) string {
 	}
 	return text
 }
+
+// FollowsCamera is meant for a single mesh: a node with instances is drawn as any other, so it
+// counts in the bounds by its instances, and everything that asks DrawnUnderCamera agrees.
+func TestANodeWithInstancesThatFollowsTheCameraIsDrawnAsAnyOther(test *testing.T) {
+	instanced := &Node{Mesh: square(1), FollowsCamera: true,
+		Instances: &Instances{Transforms: []graphics.Matrix{graphics.Translate(graphics.Vector{40, 0, 0, 0})}}}
+	alone := &Node{Mesh: square(1), FollowsCamera: true}
+	if instanced.DrawnUnderCamera() || !alone.DrawnUnderCamera() || (&Node{Mesh: square(1)}).DrawnUnderCamera() {
+		test.Fatal("only a node that follows the camera without instances is drawn under it")
+	}
+	world := New()
+	world.Nodes = []*Node{instanced, alone}
+	if minimum, maximum := world.Bounds(); minimum != (graphics.Vector{40, 0, 0, 1}) || maximum != minimum {
+		test.Errorf("bounds %v to %v, want the instance's origin alone", minimum, maximum)
+	}
+}

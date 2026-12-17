@@ -155,3 +155,43 @@ func TestADeepTreeWithSiblingsIsWalkedInOrderUnderItsParents(test *testing.T) {
 		test.Errorf("Walk visited %v,\nwant %v", visited, want)
 	}
 }
+
+// A program that walks its scene to tidy it (a wreck that sank, a lamp put out) removes the node it
+// is visiting from its parent's list, as slices.Delete does. Walk keeps the list it was given, and
+// slices.Delete clears the end of it, so the walk then reaches a nil node and panics.
+func TestRemovingTheVisitedNodeFromItsListDoesNotCrashTheWalk(test *testing.T) {
+	test.Skip("hunter: removing the visited node with slices.Delete makes Walk reach a nil node and panic (round 319)")
+	wreck := &Node{Name: "wreck"}
+	harbour := &Node{Name: "harbour", Children: []*Node{wreck, {Name: "quay"}}}
+	world := New()
+	world.Nodes = []*Node{harbour, {Name: "lighthouse"}}
+	var visited []string
+	world.Walk(func(node *Node, _ graphics.Matrix) {
+		visited = append(visited, node.Name)
+		if node == wreck {
+			harbour.Children = slices.Delete(harbour.Children, 0, 1)
+		}
+	})
+	if !slices.Contains(visited, "lighthouse") {
+		test.Errorf("the nodes after the one removed are still walked: visited %v", visited)
+	}
+}
+
+// A scene without nodes, a node without children and a root that is hidden are walked without a
+// visit: nothing to draw is no special case for a renderer.
+func TestAnEmptyTreeOrAHiddenRootIsWalkedWithoutAVisit(test *testing.T) {
+	deep := &Node{Name: "root", Hidden: true}
+	branch := deep
+	for range 4 * walkLevelsOnStack {
+		child := &Node{Name: "under"}
+		branch.Children = []*Node{child}
+		branch = child
+	}
+	for _, world := range []*Scene{{}, New(), {Nodes: []*Node{}}, {Nodes: []*Node{deep}}} {
+		visits := 0
+		world.Walk(func(*Node, graphics.Matrix) { visits++ })
+		if visits != 0 {
+			test.Errorf("a scene with nothing visible made %d visits", visits)
+		}
+	}
+}
