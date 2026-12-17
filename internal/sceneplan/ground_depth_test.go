@@ -382,3 +382,30 @@ func TestTheGroundDepthMapCoversEveryInstanceOfAGroundTile(test *testing.T) {
 		}
 	}
 }
+
+// Ground marked walkable is all the map holds, in the scene's order: a rock or a house beside it
+// would read as a seabed under the water. With nothing marked, every opaque lit mesh is ground.
+func TestTheGroundDepthMapHoldsOnlyTheWalkableGroundWhenThereIsSome(test *testing.T) {
+	markGround := func(node *scene.Node) { node.Ground = true }
+	leave := func(*scene.Node) {}
+	for _, example := range []struct {
+		name    string
+		edits   []func(*scene.Node)
+		casters []int // the world's nodes the map holds, by index (0 is the depth reader)
+	}{
+		{"some ground", []func(*scene.Node){leave, markGround, leave, markGround}, []int{2, 4}},
+		{"no ground", []func(*scene.Node){leave, leave}, []int{1, 2}},
+	} {
+		world := underLava(example.edits...)
+		plan := NewPlanner(MergingStore{}).Plan(world, lookingDownMinusZ, 800, 600, ShadowSettings{}).GroundDepth
+		if len(plan.Casters) != len(example.casters) {
+			test.Errorf("%s: the map holds %d casters, want %d", example.name, len(plan.Casters), len(example.casters))
+			continue
+		}
+		for index, wanted := range example.casters {
+			if plan.Casters[index].Node != world.Nodes[wanted] {
+				test.Errorf("%s: caster %d is not node %d", example.name, index, wanted)
+			}
+		}
+	}
+}

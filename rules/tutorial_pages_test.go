@@ -166,3 +166,16 @@ func TestLessonSixLoadsTheIslandWithTheWaterReader(test *testing.T) {
 		}
 	}
 }
+
+// Lesson 6's table of extras says what each becomes. A scene's environment.water is no longer
+// part of world.Environment: the water reader makes it a sea of its own (water.SeaIn), so the
+// row that sends it to the environment sends a reader looking for a field that is gone.
+func TestLessonSixsExtrasTableDoesNotPutTheSeaInTheEnvironment(test *testing.T) {
+	test.Skip("hunter: lesson 6's extras table still says environment's water becomes world.Environment (round 302)")
+	for _, line := range strings.Split(readLesson(test, "6-scenes-from-files.md"), "\n") {
+		if strings.HasPrefix(line, "| The scene |") && strings.Contains(line, "`water`") &&
+			strings.Contains(line, "`world.Environment`") && !strings.Contains(line, "water.SeaIn") {
+			test.Errorf("lesson 6 says the sea becomes world.Environment: %s", line)
+		}
+	}
+}

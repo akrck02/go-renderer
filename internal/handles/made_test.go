@@ -4,6 +4,7 @@ import (
 	"runtime"
 	"slices"
 	"testing"
+	"weak"
 )
 
 // An object made for a thing is deleted once the program lets go of the thing, and only once:
@@ -56,4 +57,31 @@ func TestDeletingWhatWasReleasedAllocatesNothingOnAQuietFrame(test *testing.T) {
 	if allocations := testing.AllocsPerRun(10, made.DeleteReleased); allocations != 0 {
 		test.Errorf("a quiet frame's DeleteReleased allocated %v times", allocations)
 	}
+}
+
+// A handle that is a pointer (a shading's program) is let go of once it is deleted: the slice
+// DeleteReleased reuses from frame to frame must not keep it, or every program a game ever threw
+// away would stay in memory.
+func TestADeletedPointerHandleIsNotKeptByTheReusedSlice(test *testing.T) {
+	made := NewMade(func(*[64]byte) {})
+	thing, handle := new([16]byte), new([64]byte)
+	Keep(made, thing, handle)
+	handleGone := weak.Make(handle)
+	thing, handle = nil, nil
+	for range 20 {
+		runtime.GC()
+		if made.DeleteReleased(); len(made.made) == 0 {
+			break
+		}
+		runtime.Gosched()
+	}
+	if len(made.made) != 0 {
+		test.Fatal("the thing was never collected: this test has nothing to check")
+	}
+	runtime.GC()
+	if handleGone.Value() != nil {
+		test.Error("a deleted handle is still kept after DeleteReleased")
+	}
+	runtime.KeepAlive(made) // the renderer that owns it lives on
+	_, _ = thing, handle
 }
