@@ -306,7 +306,7 @@ type commandDrawer struct {
 	renderer  *SceneRenderer
 	encoder   unsafe.Pointer
 	which     sceneplan.Pass
-	resources sceneResources // the main pass's: its lights and level variation
+	resources sceneResources // the main pass's: its uniforms and lights
 	uniforms  drawUniforms
 	pipelines *scenePipelines // the main pass's: the core's, or a shading's
 	blended   bool            // the main pass draws the transparent commands

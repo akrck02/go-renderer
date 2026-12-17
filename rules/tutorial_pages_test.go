@@ -79,22 +79,6 @@ func TestLessonSixsFileIsOneANewcomerHas(test *testing.T) {
 	}
 }
 
-// Lesson 6 promises that island.glb brings "the sea" with it, but since water left the core a
-// file's sea is read only by waterfile.NewReader: every load the lesson shows must pass it.
-func TestLessonSixLoadsTheIslandWithTheWaterReader(test *testing.T) {
-	test.Skip("hunter: lesson 6 loads island.glb without waterfile.NewReader, so its sea is gone (round 301)")
-	lessonSix := readLesson(test, "6-scenes-from-files.md")
-	if !strings.Contains(lessonSix, "its sea") {
-		test.Fatal("lesson 6 no longer promises the file's sea: this test has nothing to check")
-	}
-	loads := regexp.MustCompile(`gltf\.(LoadScene|ReadScene)\([^\n]*\)`).FindAllString(lessonSix, -1)
-	for _, load := range loads {
-		if !strings.Contains(load, "waterfile.NewReader()") {
-			test.Errorf("lesson 6 loads the island without the water reader: %s", load)
-		}
-	}
-}
-
 // swayOfAUnitPlant is the sway lesson 3 gives the forest, said for a plant one unit tall.
 const swayOfAUnitPlant = 0.3
 
@@ -166,4 +150,19 @@ func declaresViewerType(test *testing.T, block string) bool {
 		}
 	}
 	return false
+}
+
+// Lesson 6 promises that island.glb brings "the sea" with it, but since water left the core a
+// file's sea is read only by waterfile.NewReader: every load the lesson shows must pass it.
+func TestLessonSixLoadsTheIslandWithTheWaterReader(test *testing.T) {
+	lessonSix := readLesson(test, "6-scenes-from-files.md")
+	if !strings.Contains(lessonSix, "its sea") {
+		test.Fatal("lesson 6 no longer promises the file's sea: this test has nothing to check")
+	}
+	loads := regexp.MustCompile(`gltf\.(LoadScene|ReadScene)\([^\n]*\)`).FindAllString(lessonSix, -1)
+	for _, load := range loads {
+		if !strings.Contains(load, "waterfile.NewReader()") {
+			test.Errorf("lesson 6 loads the island without the water reader: %s", load)
+		}
+	}
 }

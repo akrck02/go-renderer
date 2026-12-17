@@ -7,7 +7,7 @@ program.
 
 | Mission | Pieces | Time |
 |---|---|---|
-| The island from a file | `gltf.LoadScene`, extras, `ReadScene` | 10 min |
+| The island from a file | `gltf.LoadScene`, extras, `waterfile`, `ReadScene` | 10 min |
 
 #### The idea
 
@@ -28,14 +28,21 @@ pages in the Go Renderer folder. It holds lesson 1's hill (walkable, in grass), 
 `main`, instead of building the scene by hand:
 
 ```go
-world, err := gltf.LoadScene("island.glb")
+world, err := gltf.LoadScene("island.glb", waterfile.NewReader())
 if err != nil {
 	log.Fatal(err)
+}
+if sea := water.SeaIn(world); sea != nil {
+	options.Blocked = sea.Blocks(world) // the walker stays out of the sea
 }
 if err := viewer.Run(world, options, "Island", nil); err != nil {
 	log.Fatal(err)
 }
 ```
+
+The sea is not the core's: it is the `water` package's, and `waterfile.NewReader()` is the
+extension that reads it from the file's extras. Leave it out and the island loads dry. Its
+`Blocks` tells the viewer where the walker must stop, at the water's edge.
 
 That is the heart of `cmd/visor`: from the Go Renderer folder,
 `go run ./cmd/visor docs/3-the-quest/island.glb` opens the file without writing a line, and
@@ -131,6 +138,8 @@ import (
 
 	"github.com/akrck02/go-renderer/gltf"
 	"github.com/akrck02/go-renderer/viewer"
+	"github.com/akrck02/go-renderer/water"
+	"github.com/akrck02/go-renderer/water/waterfile"
 )
 
 //go:embed island.glb
@@ -141,9 +150,12 @@ func main() {
 	options.RegisterFlags(flag.CommandLine)
 	flag.Parse()
 
-	world, err := gltf.ReadScene(bytes.NewReader(islandFile))
+	world, err := gltf.ReadScene(bytes.NewReader(islandFile), waterfile.NewReader())
 	if err != nil {
 		log.Fatal(err)
+	}
+	if sea := water.SeaIn(world); sea != nil {
+		options.Blocked = sea.Blocks(world)
 	}
 	if err := viewer.Run(world, options, "Island", nil); err != nil {
 		log.Fatal(err)
@@ -166,7 +178,8 @@ that file yourself: the trust follows whoever picked it.
 
 ## What you learnt
 
-- `gltf.LoadScene` opens a `.glb` or `.gltf`; `ReadScene` reads embedded bytes.
+- `gltf.LoadScene` opens a `.glb` or `.gltf`; `ReadScene` reads embedded bytes. Extensions such as
+  `waterfile.NewReader()` read what belongs to packages outside the core, as the sea.
 - Extras carry what glTF cannot: the environment, the ground, material kinds, labels.
 - A loaded scene is an ordinary `scene.Scene`: find nodes by name and change them.
 
