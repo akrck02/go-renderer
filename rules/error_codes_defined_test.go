@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -162,4 +163,24 @@ func anyFileNames(test *testing.T, paths []string, word string) bool {
 		}
 	}
 	return false
+}
+
+// A program that filters its logs by the code the migration page gives must find that code: each
+// code the page names is one the library defines. The page says gltf's codes still read
+// `loaders.…`, so a row that calls the old tide error `gltf.invalid-gltf` sends a search nowhere.
+func TestEveryCodeTheMigrationPageNamesIsDefined(test *testing.T) {
+	test.Skip("hunter: the migration page names gltf.invalid-gltf, a code that never existed: it is loaders.invalid-gltf (round 303)")
+	page, err := os.ReadFile(migrationPage)
+	if err != nil {
+		test.Fatal(err)
+	}
+	defined := map[string]bool{}
+	for _, code := range definedCodes(test) {
+		defined[code.name] = true
+	}
+	for _, named := range regexp.MustCompile("`([a-z0-9]+\\.[a-z0-9]+(?:-[a-z0-9]+)+)`").FindAllStringSubmatch(string(page), -1) {
+		if !defined[named[1]] {
+			test.Errorf("the migration page names %s, which no failure.Define makes", named[1])
+		}
+	}
 }

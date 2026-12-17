@@ -603,3 +603,121 @@ func TestTheSearchForFreesFollowsAFunctionKeptInALocal(test *testing.T) {
 		})
 	}
 }
+
+// guardedRelease is a method that lets go of memory, once: the field it keeps, and the call that
+// lets go.
+type guardedRelease struct {
+	receiver, method, field, letGo string
+}
+
+// A renderer's Release and a Shader's or VertexBuffer's Free let go once: a second call does
+// nothing, as the memory may belong to something else since (a renderer queued twice would free
+// its textures and meshes twice at the next BeginFrame). Those files build only for the console,
+// so their sources are read here: each must test its field, set it, and only then let go.
+func TestReleaseAndFreeLetGoOnlyTheFirstTime(test *testing.T) {
+	methods := map[string]*ast.FuncDecl{}
+	for _, function := range functionsOf(test, ".") {
+		if function.Recv != nil {
+			methods[receiverTypeOf(function)+"."+function.Name.Name] = function
+		}
+	}
+	for _, guarded := range []guardedRelease{
+		{"SceneRenderer", "Release", "isReleased", "add"},
+		{"FlatRenderer", "Release", "isReleased", "add"},
+		{"Shader", "Free", "freed", "freeShader"},
+		{"VertexBuffer", "Free", "freed", "linearFree"},
+	} {
+		function, found := methods[guarded.receiver+"."+guarded.method]
+		if !found {
+			test.Errorf("%s.%s is gone: this test has nothing to check", guarded.receiver, guarded.method)
+			continue
+		}
+		if !letsGoOnce(function, guarded) {
+			test.Errorf("%s.%s may call %s again: it must return when %s is set, and set it first",
+				guarded.receiver, guarded.method, guarded.letGo, guarded.field)
+		}
+	}
+}
+
+// receiverTypeOf is the name of a method's receiver type, without its star.
+func receiverTypeOf(function *ast.FuncDecl) string {
+	receiver := function.Recv.List[0].Type
+	if star, isPointer := receiver.(*ast.StarExpr); isPointer {
+		receiver = star.X
+	}
+	if name, isName := receiver.(*ast.Ident); isName {
+		return name.Name
+	}
+	return ""
+}
+
+// letsGoOnce tells whether a method lets go only after it found its field unset and set it, in one
+// of the two shapes the package writes: `if recv.field { return }; recv.field = true; letGo()`, or
+// `if !recv.field { recv.field = true; letGo() }`.
+func letsGoOnce(function *ast.FuncDecl, guarded guardedRelease) bool {
+	receiver := function.Recv.List[0].Names[0].Name
+	isField := func(expression ast.Expr) bool {
+		selector, isSelector := expression.(*ast.SelectorExpr)
+		if !isSelector {
+			return false
+		}
+		owner, isName := selector.X.(*ast.Ident)
+		return isName && owner.Name == receiver && selector.Sel.Name == guarded.field
+	}
+	setsField := func(statement ast.Stmt) bool {
+		assignment, isAssignment := statement.(*ast.AssignStmt)
+		if !isAssignment || len(assignment.Lhs) != 1 || !isField(assignment.Lhs[0]) {
+			return false
+		}
+		value, isName := assignment.Rhs[0].(*ast.Ident)
+		return isName && value.Name == "true"
+	}
+	returnedWhenSet, set := false, false
+	for _, statement := range function.Body.List {
+		branch, isIf := statement.(*ast.IfStmt)
+		switch {
+		case isIf && isField(branch.Cond) && len(branch.Body.List) == 1:
+			_, returns := branch.Body.List[0].(*ast.ReturnStmt)
+			returnedWhenSet = returnedWhenSet || returns
+		case isIf && isNegated(branch.Cond, isField):
+			if guardedBlockLetsGo(branch.Body.List, setsField, guarded.letGo) {
+				return !calledOutside(function.Body.List, statement, guarded.letGo)
+			}
+		case setsField(statement):
+			set = returnedWhenSet
+		case calls(statement, guarded.letGo):
+			return set
+		}
+	}
+	return false
+}
+
+// isNegated tells whether condition is `!expression` for an expression isField accepts.
+func isNegated(condition ast.Expr, isField func(ast.Expr) bool) bool {
+	negation, isUnary := condition.(*ast.UnaryExpr)
+	return isUnary && negation.Op == token.NOT && isField(negation.X)
+}
+
+// guardedBlockLetsGo tells whether a block sets the field before it lets go.
+func guardedBlockLetsGo(block []ast.Stmt, setsField func(ast.Stmt) bool, letGo string) bool {
+	set := false
+	for _, statement := range block {
+		if setsField(statement) {
+			set = true
+		}
+		if calls(statement, letGo) {
+			return set
+		}
+	}
+	return false
+}
+
+// calledOutside tells whether a statement of body other than guard lets go.
+func calledOutside(body []ast.Stmt, guard ast.Stmt, letGo string) bool {
+	for _, statement := range body {
+		if statement != guard && calls(statement, letGo) {
+			return true
+		}
+	}
+	return false
+}
