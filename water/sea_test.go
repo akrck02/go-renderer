@@ -97,3 +97,12 @@ func TestASeaOfZeroSizeTakesTheDefaultSizesMeasures(test *testing.T) {
 		test.Errorf("a sea of zero settings has its floor at %v, one %d wide at %v", zeroFloor.Transform, defaultSize, sizedFloor.Transform)
 	}
 }
+
+// A sea given no colours takes the defaults SeaSettings promise: its surface is a dark,
+// translucent teal, not a black one that shows nothing.
+func TestASeaWithoutColoursTakesTheDefaultDeepColour(test *testing.T) {
+	surface, _ := NewSea(SeaSettings{}).Nodes()
+	if color := surface.Mesh.Material.BaseColor; color != defaultDeepColor {
+		test.Errorf("the surface of a sea without colours is %v, want the default deep %v", color, defaultDeepColor)
+	}
+}

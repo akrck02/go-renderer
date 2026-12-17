@@ -307,3 +307,29 @@ func TestATideOverAnAreaOfNoWidthIsDrawnWhereTheWalkerFindsIt(test *testing.T) {
 		test.Errorf("the floor reads %v left of x = 0 and %v right of it, where the walker finds the same dry ground", left, right)
 	}
 }
+
+// seaOverFloorPixel draws a floor at height 0 over a sea one unit below it, lifted by tide (nil for
+// none) over the whole view, and reads the floor in the middle.
+func seaOverFloorPixel(test *testing.T, tide *water.Tide) [4]byte {
+	test.Helper()
+	openTestContext(test, lightTestSide, lightTestSide)
+	renderer := newTestSceneRenderer(test)
+	world, lens := nightGround()
+	water.NewSea(water.SeaSettings{Level: -1, Size: 100, Tide: tide}).AddTo(world)
+	for range framesToSettle {
+		renderer.Draw(world, lens, lightTestSide, lightTestSide, 0)
+	}
+	return floorPixel(lightTestSide/2, lightTestSide/2)
+}
+
+// The tide moves the sea's vertices on the GPU (the shading's MovesVertices compiles its
+// displacement into the vertex stage): a tide that lifts the sea three units brings it over the
+// floor it lay under, where LevelAt tells the walker it is.
+func TestTheTideLiftsTheDrawnSeaOverTheFloor(test *testing.T) {
+	still := seaOverFloorPixel(test, nil)
+	lifted := seaOverFloorPixel(test, &water.Tide{MinimumX: -50, MaximumX: 50, MinimumZ: -50, MaximumZ: 50,
+		Columns: 1, Rows: 1, InPhase: []float32{3}, InQuadrature: []float32{0}})
+	if still == lifted {
+		test.Errorf("the floor reads %v under a sea lifted over it, as under a still sea below it", lifted)
+	}
+}
