@@ -253,7 +253,7 @@ func (renderer *FlatRenderer) drawQuads(painted *paintedList, first, last, width
 	// Pixels from the top-left corner: y grows downwards, so top and bottom are swapped.
 	SetMatrix(renderer.projection, OrthographicTilt(0, float32(width), float32(height), 0, 0, 1))
 	C.prepareOverlay(renderer.texture, renderer.pictures)
-	C.describeQuads(painted.vertices.data)
+	describeQuads(painted.vertices.data)
 	for _, run := range painted.runs {
 		from, to := max(run.first, first), min(run.first+run.count, last)
 		if from >= to || run.pictured && renderer.pictures == nil {
@@ -310,3 +310,7 @@ func packedColour(colour draw2d.Color) uint32 {
 	channel := func(value float32) uint32 { return uint32(min(max(value, 0), 1)*255 + 0.5) }
 	return channel(colour[0])<<24 | channel(colour[1])<<16 | channel(colour[2])<<8 | channel(colour[3])
 }
+
+// describeQuads tells the GPU where the corners of a list's rectangles, or of its lights, are
+// (C's describeQuads): both are laid out as the overlay's (flat_layout.go).
+func describeQuads(vertices unsafe.Pointer) { C.describeQuads(vertices) }

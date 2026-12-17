@@ -76,19 +76,6 @@ static void beginLights(C3D_RenderTarget* target, u32 ambient, u16* canvas, C3D_
 	C3D_AlphaBlend(GPU_BLEND_ADD, GPU_BLEND_ADD, GPU_ONE, GPU_ONE, GPU_ONE, GPU_ONE);
 }
 
-// describeLights tells where the lights' corners are, laid out as the overlay's (flat_layout.go).
-static void describeLights(void* vertices) {
-	C3D_AttrInfo* attributeInfo = C3D_GetAttrInfo();
-	AttrInfo_Init(attributeInfo);
-	AttrInfo_AddLoader(attributeInfo, 0, GPU_FLOAT, 2);
-	AttrInfo_AddLoader(attributeInfo, 1, GPU_FLOAT, 2);
-	AttrInfo_AddLoader(attributeInfo, 2, GPU_FLOAT, 4);
-	AttrInfo_AddLoader(attributeInfo, 3, GPU_FLOAT, 2);
-	C3D_BufInfo* bufferInfo = C3D_GetBufInfo();
-	BufInfo_Init(bufferInfo);
-	BufInfo_Add(bufferInfo, vertices, 10 * sizeof(float), 4, 0x3210);
-}
-
 // setDiscStages: the light's colour times its disc's brightness.
 static void setDiscStages(void) {
 	C3D_TexEnv* first = C3D_GetTexEnv(0);
@@ -204,7 +191,7 @@ func (renderer *FlatRenderer) light(surface Surface, painted *paintedList, index
 	pass := &renderer.lights
 	// y grows upwards here: a texture drawn into keeps its rows bottom first, as the tiling does
 	SetMatrix(renderer.projection, orthographic(0, lightCanvasWidth, 0, lightCanvasHeight, 0, 1))
-	C.describeLights(painted.lightVertices.data)
+	describeQuads(painted.lightVertices.data) // the lights' corners are laid out as the overlay's
 	canvas := (*C.u16)(indicesFrom(painted.lightCount))
 	C.beginLights(pass.target, C.u32(ambientColour(lighting.Ambient)), canvas, pass.discs, renderer.pictures)
 	for _, run := range painted.lightRuns {
