@@ -47,8 +47,6 @@ the author. Its aim is trust, not new features: a 1.0 that promises every packag
     reading a frame back on an Intel Mac still uses the deprecated managed storage;
   - the page that says what 1.0 promises, and the README's status;
   - the author's review of every AI-written part, and the AI disclosure updated after it;
-  - whole-word names: its test is still skipped, as short names (`u`, `v`, `id`, `config` and
-    others, `android`'s `GL`, `Config` and `ID` among them) are still declared.
 
 ## Known gaps
 

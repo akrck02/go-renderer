@@ -32,7 +32,7 @@ type textureKey struct {
 }
 
 func keyOf(texture *scene.Texture) textureKey {
-	return textureKey{picture: texture.Picture.ID(), wrap: texture.Wrap, sharp: texture.Sharp}
+	return textureKey{picture: texture.Picture.Number(), wrap: texture.Wrap, sharp: texture.Sharp}
 }
 
 // Uploaded is a picture on the GPU, sampled one way, and the version of the picture it holds,
@@ -65,9 +65,9 @@ func (textures *Textures[Handle]) Add(texture *scene.Texture, handle Handle) *Up
 	uploaded := &Uploaded[Handle]{Handle: handle}
 	textures.bySampling[keyOf(texture)] = uploaded
 	picture := texture.Picture
-	if !textures.watched[picture.ID()] {
-		textures.watched[picture.ID()] = true
-		ReleaseWhenCollected(picture, weak.Make(textures.released), picture.ID())
+	if !textures.watched[picture.Number()] {
+		textures.watched[picture.Number()] = true
+		ReleaseWhenCollected(picture, weak.Make(textures.released), picture.Number())
 	}
 	return uploaded
 }

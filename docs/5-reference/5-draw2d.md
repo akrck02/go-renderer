@@ -112,7 +112,7 @@ type Image struct {
 | `func NewBlankImage(width, height int) *Image` | NewBlankImage makes an Image of a size, transparent, for pixels the program writes itself (a video's frames). |
 | `func NewImage(picture image.Image) *Image` | NewImage makes an Image of a decoded picture (image.Decode's PNG, JPEG or GIF), turning its colours into straight RGBA. |
 | `func (picture *Image) Changed()` | Changed tells the backend that Pixels hold another picture of the same size, to upload again. |
-| `func (picture *Image) ID() uint64` | ID tells images apart for the life of the program, however the image was made: one made as a literal, without NewImage, takes its number the first time it is asked. |
+| `func (picture *Image) Number() uint64` | Number tells images apart for the life of the program, however the image was made: one made as a literal, without NewImage, takes its number the first time it is asked. |
 | `func (picture *Image) Size() (width, height int)` | Size is the picture's width and height in pixels. |
 | `func (picture *Image) Version() uint64` | Version counts the times the picture changed (Changed). |
 

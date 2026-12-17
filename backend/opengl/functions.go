@@ -11,7 +11,7 @@ import (
 
 // desktopFunctions is gles.Functions over the desktop's OpenGL 4.1 core profile, so the overlay
 // that gles draws for browsers and phones is drawn on the desktop too, from the same code. Like
-// browser.WebGL and android.GL, it is where the context is known, so it bridges the two
+// browser.WebGL and android.OpenGL, it is where the context is known, so it bridges the two
 // differences between OpenGL ES 2 and a core profile:
 //
 //   - The shaders are GLSL ES 1.00; a core profile reads GLSL 4.10, so each source is translated

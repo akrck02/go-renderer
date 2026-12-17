@@ -88,7 +88,7 @@ to make shaders, buffers and textures and to draw. Each platform implements it:
 | Platform | Implementation |
 |---|---|
 | Browser | `browser.WebGL`, over the canvas's `WebGL2RenderingContext` through `syscall/js` |
-| Android | `android.GL`, direct calls into the phone's OpenGL ES ([on Android](6-android.md)) |
+| Android | `android.OpenGL`, direct calls into the phone's OpenGL ES ([on Android](6-android.md)) |
 | Tests | a fake that records the calls, so the renderers are tested on any computer, without a display |
 
 `gles.FlatRenderer` paints a `draw2d.List` on a plain background, with one draw call. It is

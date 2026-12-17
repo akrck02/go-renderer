@@ -43,7 +43,7 @@ type GroundFunc func(x, z float32) (float32, bool)
 
 ### Map
 
-Map looks at the ground like a map, without perspective: from straight above, with north up, or isometric, from 35.26° up and at 45° to the axes, like the drawings of a town in an atlas. A drag with the left or right button moves the map with the cursor, scroll and +/- zoom, arrows move it too, and Q and E turn it a quarter.
+Map looks at the ground like a map, without perspective, from straight above or isometric. From above, north is up. Isometric looks from 35.26° up and at 45° to the axes, like the drawings of a town in an atlas. A drag with the left or right button moves the map with the cursor. Scroll and +/- zoom, arrows move it too, and Q and E turn it a quarter.
 
 ```go
 type Map struct {
@@ -99,7 +99,7 @@ type Orbit struct {
 
 ### RigWalk
 
-RigWalk moves a headset's rig with a pad's sticks: the left stick walks the way the head looks (flat on the ground), the right stick turns in steps around the head. The head itself is never moved by the program: a view that turns smoothly without the head turning makes many people sick, a step does not.
+RigWalk moves a headset's rig with a pad's sticks. The left stick walks the way the head looks (flat on the ground), and the right stick turns in steps around the head. The head itself is never moved by the program: a view that turns smoothly without the head turning makes many people sick, a step does not.
 
 ```go
 type RigWalk struct {
@@ -123,7 +123,7 @@ type RigWalk struct {
 
 ### Walk
 
-Walk is a first-person controller that stays on the ground: WASD or the up and down arrows move, the left and right arrows turn, the mouse looks around (while the left or right button is held, or always when the cursor is locked), shift runs.
+Walk is a first-person controller that stays on the ground. WASD or the up and down arrows move, and the left and right arrows turn. The mouse looks around while the left or right button is held, or always when the cursor is locked. Shift runs.
 
 ```go
 type Walk struct {

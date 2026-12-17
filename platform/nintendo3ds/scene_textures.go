@@ -81,7 +81,7 @@ type textureKey struct {
 }
 
 func keyOf(texture *scene.Texture) textureKey {
-	return textureKey{picture: texture.Picture.ID(), asked: texture.Format, wrap: texture.Wrap, sharp: texture.Sharp}
+	return textureKey{picture: texture.Picture.Number(), asked: texture.Format, wrap: texture.Wrap, sharp: texture.Sharp}
 }
 
 // surfaceTexture is a picture in linear memory, which version of it, and the frame that last

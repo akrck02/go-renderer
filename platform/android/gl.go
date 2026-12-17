@@ -26,20 +26,20 @@ import (
 	"github.com/akrck02/go-renderer/backend/gles"
 )
 
-// GL is OpenGL ES 2, called directly on the drawing thread, for go-renderer's gles renderers.
+// OpenGL is OpenGL ES 2, called directly on the drawing thread, for go-renderer's gles renderers.
 // Use it only from that thread, inside the function Run or RunHeadset calls.
-type GL struct{}
+type OpenGL struct{}
 
 // CreateBuffer implements gles.Functions.
-func (GL) CreateBuffer() gles.Buffer { return gles.Buffer(C.one_buffer()) }
+func (OpenGL) CreateBuffer() gles.Buffer { return gles.Buffer(C.one_buffer()) }
 
 // BindBuffer implements gles.Functions.
-func (GL) BindBuffer(target gles.Enum, buffer gles.Buffer) {
+func (OpenGL) BindBuffer(target gles.Enum, buffer gles.Buffer) {
 	C.glBindBuffer(C.GLenum(target), C.GLuint(buffer))
 }
 
 // SetBufferData implements gles.Functions.
-func (GL) SetBufferData(target gles.Enum, data []byte, usage gles.Enum) {
+func (OpenGL) SetBufferData(target gles.Enum, data []byte, usage gles.Enum) {
 	C.glBufferData(C.GLenum(target), C.GLsizeiptr(len(data)), bytesOf(data), C.GLenum(usage))
 }
 
@@ -52,13 +52,13 @@ func bytesOf(data []byte) unsafe.Pointer {
 }
 
 // EnableVertexAttribute implements gles.Functions.
-func (GL) EnableVertexAttribute(index uint32) { C.glEnableVertexAttribArray(C.GLuint(index)) }
+func (OpenGL) EnableVertexAttribute(index uint32) { C.glEnableVertexAttribArray(C.GLuint(index)) }
 
 // DisableVertexAttribute implements gles.Functions.
-func (GL) DisableVertexAttribute(index uint32) { C.glDisableVertexAttribArray(C.GLuint(index)) }
+func (OpenGL) DisableVertexAttribute(index uint32) { C.glDisableVertexAttribArray(C.GLuint(index)) }
 
 // DescribeVertexAttribute implements gles.Functions.
-func (GL) DescribeVertexAttribute(index uint32, size int, kind gles.Enum, normalized bool, stride, offset int) {
+func (OpenGL) DescribeVertexAttribute(index uint32, size int, kind gles.Enum, normalized bool, stride, offset int) {
 	flag := C.GLboolean(C.GL_FALSE)
 	if normalized {
 		flag = C.GL_TRUE
@@ -67,34 +67,34 @@ func (GL) DescribeVertexAttribute(index uint32, size int, kind gles.Enum, normal
 }
 
 // DeleteBuffer implements gles.Functions.
-func (GL) DeleteBuffer(buffer gles.Buffer) { C.delete_buffer(C.GLuint(buffer)) }
+func (OpenGL) DeleteBuffer(buffer gles.Buffer) { C.delete_buffer(C.GLuint(buffer)) }
 
 // SetViewport implements gles.Functions.
-func (GL) SetViewport(x, y, width, height int) {
+func (OpenGL) SetViewport(x, y, width, height int) {
 	C.glViewport(C.GLint(x), C.GLint(y), C.GLsizei(width), C.GLsizei(height))
 }
 
 // SetClearColor implements gles.Functions.
-func (GL) SetClearColor(red, green, blue, alpha float32) {
+func (OpenGL) SetClearColor(red, green, blue, alpha float32) {
 	C.glClearColor(C.GLfloat(red), C.GLfloat(green), C.GLfloat(blue), C.GLfloat(alpha))
 }
 
 // Clear implements gles.Functions.
-func (GL) Clear(mask gles.Enum) { C.glClear(C.GLbitfield(mask)) }
+func (OpenGL) Clear(mask gles.Enum) { C.glClear(C.GLbitfield(mask)) }
 
 // Enable implements gles.Functions.
-func (GL) Enable(capability gles.Enum) { C.glEnable(C.GLenum(capability)) }
+func (OpenGL) Enable(capability gles.Enum) { C.glEnable(C.GLenum(capability)) }
 
 // Disable implements gles.Functions.
-func (GL) Disable(capability gles.Enum) { C.glDisable(C.GLenum(capability)) }
+func (OpenGL) Disable(capability gles.Enum) { C.glDisable(C.GLenum(capability)) }
 
 // SetBlendFactors implements gles.Functions.
-func (GL) SetBlendFactors(sourceColor, destinationColor, sourceAlpha, destinationAlpha gles.Enum) {
+func (OpenGL) SetBlendFactors(sourceColor, destinationColor, sourceAlpha, destinationAlpha gles.Enum) {
 	C.glBlendFuncSeparate(C.GLenum(sourceColor), C.GLenum(destinationColor), C.GLenum(sourceAlpha), C.GLenum(destinationAlpha))
 }
 
 // SetDepthWrite implements gles.Functions.
-func (GL) SetDepthWrite(write bool) {
+func (OpenGL) SetDepthWrite(write bool) {
 	flag := C.GLboolean(C.GL_FALSE)
 	if write {
 		flag = C.GL_TRUE
@@ -103,21 +103,21 @@ func (GL) SetDepthWrite(write bool) {
 }
 
 // SetDepthFunction implements gles.Functions.
-func (GL) SetDepthFunction(function gles.Enum) { C.glDepthFunc(C.GLenum(function)) }
+func (OpenGL) SetDepthFunction(function gles.Enum) { C.glDepthFunc(C.GLenum(function)) }
 
 // DrawArrays implements gles.Functions.
-func (GL) DrawArrays(mode gles.Enum, first, count int) {
+func (OpenGL) DrawArrays(mode gles.Enum, first, count int) {
 	C.glDrawArrays(C.GLenum(mode), C.GLint(first), C.GLsizei(count))
 }
 
 // DrawElements implements gles.Functions.
-func (GL) DrawElements(mode gles.Enum, count int, kind gles.Enum, offset int) {
+func (OpenGL) DrawElements(mode gles.Enum, count int, kind gles.Enum, offset int) {
 	C.draw_elements(C.GLenum(mode), C.GLsizei(count), C.GLenum(kind), C.GLintptr(offset))
 }
 
 // Limits implements gles.Functions: it asks the current context each time, so a renderer made
 // again after the context was lost and remade reads the new context's limits.
-func (GL) Limits() gles.Limits {
+func (OpenGL) Limits() gles.Limits {
 	return gles.LimitsOfOpenGLES(int(C.largest_texture_side()), glString(C.GL_VERSION), glString(C.GL_EXTENSIONS))
 }
 

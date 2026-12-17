@@ -6,8 +6,8 @@ import "unicode/utf16"
 // a switch, a line of text. The program's interface makes the list in every frame while a screen
 // reader is on (ScreenReaderOn), and ShowAccessibleNodes hands it to Android.
 type AccessibleNode struct {
-	// ID tells the node apart from one frame to the next: the same while the thing stays, never 0.
-	ID int32
+	// Identifier tells the node apart from one frame to the next: the same while the thing stays, never 0.
+	Identifier int32
 	// Parent is the node it is inside (a list that scrolls), or 0 for the window.
 	Parent int32
 	// X, Y, Width and Height are where it shows, in layout pixels.
@@ -88,7 +88,7 @@ func (packed *packedNodes) pack(nodes []AccessibleNode, scale float32) {
 	packed.bounds, packed.ranges = packed.bounds[:0], packed.ranges[:0]
 	packed.characters, packed.offsets = packed.characters[:0], packed.offsets[:0]
 	for _, node := range nodes {
-		packed.identities = append(packed.identities, node.ID)
+		packed.identities = append(packed.identities, node.Identifier)
 		packed.parents = append(packed.parents, node.Parent)
 		packed.flags = append(packed.flags, flagsOf(node))
 		packed.bounds = append(packed.bounds, node.X*scale, node.Y*scale, (node.X+node.Width)*scale, (node.Y+node.Height)*scale)

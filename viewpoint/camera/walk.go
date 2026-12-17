@@ -8,9 +8,9 @@ import (
 	"github.com/akrck02/go-renderer/viewpoint"
 )
 
-// Walk is a first-person controller that stays on the ground: WASD or the up and down arrows move,
-// the left and right arrows turn, the mouse looks around (while the left or right button is held,
-// or always when the cursor is locked), shift runs.
+// Walk is a first-person controller that stays on the ground. WASD or the up and down arrows move,
+// and the left and right arrows turn. The mouse looks around while the left or right button is
+// held, or always when the cursor is locked. Shift runs.
 type Walk struct {
 	X, Z          float32
 	Yaw           float64 // radians; 0 looks towards -Z

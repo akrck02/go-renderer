@@ -112,7 +112,7 @@ func quickFingerprint(list *draw2d.List) uint64 {
 		}
 		hash = mixed(hash, 0xff) // so "ab"+"c" and "a"+"bc" differ
 		if command.Picture != nil {
-			hash = mixed(hash, uint32(command.Picture.ID()))
+			hash = mixed(hash, uint32(command.Picture.Number()))
 			hash = mixed(hash, uint32(command.Picture.Version()))
 		}
 	}

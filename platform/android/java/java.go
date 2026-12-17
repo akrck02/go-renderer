@@ -1,10 +1,12 @@
 // Package java holds the Java a go-renderer program for Android carries, as source, for the tool
-// that packages it: it compiles the source against the platform's android.jar and puts the classes
-// in the package's classes.dex. Everything else runs in Go and C; this is the part Android only
-// offers to Java (a screen reader's view of the window, see ScreenReader.java, a view the
-// on-screen keyboard types in, see TextInput.java, the phone's own emoji, see EmojiPicture.java,
-// its file chooser, see FileChooser.java, and the activity keeping the intent of a touched
-// notification, see Activity.java).
+// that packages it. That tool compiles the source against the platform's android.jar and puts the
+// classes in the package's classes.dex. Everything else runs in Go and C; this is the part Android
+// only offers to Java:
+//   - a screen reader's view of the window (ScreenReader.java);
+//   - a view the on-screen keyboard types in (TextInput.java);
+//   - the phone's own emoji (EmojiPicture.java);
+//   - its file chooser (FileChooser.java);
+//   - the activity keeping the intent of a touched notification (Activity.java).
 package java
 
 import _ "embed"

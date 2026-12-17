@@ -10,10 +10,11 @@ Window backends (GLFW for OpenGL today, others later) feed events into a State;
 applications, camera controllers and simulations only read from it.
 
 Besides what is held, a State remembers what happened since the last update
-step: keys and buttons that went down or up, keys repeated by the system,
-the characters typed and how many clicks a press makes (a double click).
-An interface drawn over the view can claim the mouse or the keyboard for a step,
-so the camera does not move while a slider is dragged or a name typed.
+step. It keeps the keys and buttons that went down or up and the keys repeated
+by the system. It keeps the characters typed and how many clicks a press makes
+(a double click). An interface drawn over the view can claim the mouse or the
+keyboard for a step. Then the camera does not move while a slider is dragged or
+a name typed.
 
 ### Functions
 
@@ -30,7 +31,7 @@ const (
 )
 ```
 
-MultiClickInterval is the longest pause between the presses of a double click, or of a key pressed twice (PressedTwice), and MultiClickDistancePixels how far, in window coordinates, the pointer may move between a double click's presses.
+MultiClickInterval is the longest pause between the presses of a double click, or of a key pressed twice (PressedTwice).
 
 ```go
 const (
@@ -39,7 +40,7 @@ const (
 )
 ```
 
-ClickDistancePixels is how far, in window coordinates, a mouse may wander between a button's press and its release for the release to be a click (Clicked): a hand never holds perfectly still, and anything farther is a drag.
+ClickDistancePixels is how far, in window coordinates, a mouse may wander between a button's press and its release for the release to be a click (Clicked).
 
 ```go
 const MultiTapDistancePixels = 20.0
@@ -399,7 +400,7 @@ type Touch struct {
 
 ### TouchPointer
 
-TouchPointer turns fingers into the pointer every interface already understands: one finger down moves the cursor and presses the left button, lifting it releases the button. A second finger lets the pointer go: two fingers are a gesture (pinch, twist), not a click or a drag; the pointer comes back with the next finger down once all are lifted. Positions come in screen pixels and go to the state in layout pixels, divided by the screen's scale; every finger is also in the state's touches, which are also how it counts them: when a backend lets go of everything (ReleaseEverything), the next finger down is the first again.
+TouchPointer turns fingers into the pointer every interface already understands: one finger down moves the cursor and presses the left button, lifting it releases the button. A second finger lets the pointer go: two fingers are a gesture (pinch, twist), not a click or a drag. The pointer comes back with the next finger down once all are lifted. Positions come in screen pixels and go to the state in layout pixels, divided by the screen's scale. Every finger is also in the state's touches, which are also how it counts them. When a backend lets go of everything (ReleaseEverything), the next finger down is the first again.
 
 ```go
 type TouchPointer struct {

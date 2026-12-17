@@ -64,7 +64,7 @@ and reads the whole module from its root:
 | A problem a frame reports (the painter's `Report`) is a coded error, not text | `rules/coded_reports_test.go` |
 | Every relative link of the README and `docs/` leads to its file, and to its heading | `rules/docs_links_test.go` |
 | No source file passes 400 lines (a test file may), no package 25 files; an exported name of an `internal/` package is used by another package | `rules/structure_rules_test.go` |
-| Names are whole words | `rules/structure_rules_test.go` (skipped until the whole module passes: `android`'s `GL`, `Config` and `ID` wait on the author) |
+| Names are whole words: none of one or two letters but the axes (`x`, `y`, `z` and a quaternion's `w`), `err`, `_` and short English words (`at`, `to`, `up`), and no abbreviations (`pos`, `config`, `id`) | `rules/structure_rules_test.go` |
 | What runs every frame or every key allocates nothing (frame loops, input, the 3DS, Android, browser and headset frames) | `AllocsPerRun` tests beside each path |
 
 ## Building and testing

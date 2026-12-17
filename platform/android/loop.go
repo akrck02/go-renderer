@@ -70,7 +70,7 @@ func Wake() {
 type activityWindow struct {
 	activityThread
 	app      *window.Application
-	draw     func(functions GL, fresh bool) error
+	draw     func(functions OpenGL, fresh bool) error
 	clock    *window.Clock
 	reader   queueReader
 	surface  C.surface
@@ -86,7 +86,7 @@ type activityWindow struct {
 // first after coming back from the background), when renderers must be made again. When the
 // application sets Stop, or its Update returns an error, the activity is finished and Run returns
 // that error; when draw fails, the window stays and Graphics says why. It must be called from main.
-func Run(app *window.Application, options Options, draw func(functions GL, fresh bool) error) error {
+func Run(app *window.Application, options Options, draw func(functions OpenGL, fresh bool) error) error {
 	crashes.Keep()
 	if app.Input == nil {
 		app.Input = input.NewState()
@@ -214,8 +214,8 @@ func (current *activityWindow) showPlainBackground() {
 	if systemDark.Load() {
 		shade = 0
 	}
-	GL{}.SetClearColor(shade, shade, shade, 1)
-	GL{}.Clear(gles.ColorBufferBit)
+	OpenGL{}.SetClearColor(shade, shade, shade, 1)
+	OpenGL{}.Clear(gles.ColorBufferBit)
 	// not present(): a context lost here, just made, would be made again in a loop; the first
 	// frame's present notices it instead
 	C.surface_present(&current.surface)

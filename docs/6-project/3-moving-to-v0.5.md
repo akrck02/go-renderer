@@ -2,8 +2,8 @@
 
 This page is for someone whose program uses Go Renderer v0.4.0, the last release before this
 one, and who wants it to build against v0.5.0. It covers the reorganisation of the folders, which
-changed every import line. The newer Go it needs, the few other changes a program can trip on, and
-the names removed for other reasons since v0.4.0 are at the end. At the end, its imports name the
+changed every import line. The newer Go it needs, the few other changes a program can trip on, the
+names made whole words and those removed for other reasons since v0.4.0 are at the end. At the end, its imports name the
 new paths, its code the new names, and `go vet` is clean.
 
 ## Why the folders changed
@@ -184,7 +184,7 @@ unless `GOTOOLCHAIN=local` tells it not to. Then it stops and names the version 
 These changes are not a removed name, so the table below cannot show them:
 
 - `gles.Functions` asks for three more methods: `DeleteBuffer`, `DeleteProgram` and `Limits`. The
-  module's own (`android.GL`, `browser.WebGL`) have them; a program with its own implementation
+  module's own (`android.OpenGL`, `browser.WebGL`) have them; a program with its own implementation
   adds them, and for an OpenGL ES context `Limits` can return
   `gles.LimitsOfOpenGLES(largestSide, version, extensions)`.
 - `input.State`'s clipboard and its asks of the window (`SetCursorShape`, `LockCursor`,
@@ -293,6 +293,19 @@ river := &scene.Material{Kind: scene.WaterKind, BaseColor: blue, Transparent: tr
 // after
 river := &scene.Material{Shading: water.River(sea.WaveLength()), BaseColor: blue, Transparent: true}
 ```
+
+## Names made whole words
+
+Five names were shortened words, against the rule that a name is whole words. Each kept its type
+and what it does, so the new name is a drop-in replacement:
+
+| Package | Old name | New name |
+|---|---|---|
+| `draw2d` | `Image.ID()` | `Image.Number()` |
+| `platform/android` | `GL` | `OpenGL` |
+| `platform/android` | `Headset.Config` | `Headset.Configuration` |
+| `platform/android` | `Channel.ID` | `Channel.Identifier` |
+| `platform/android` | `AccessibleNode.ID` | `AccessibleNode.Identifier` |
 
 ## Names gone since v0.4.0 for other reasons
 

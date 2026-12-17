@@ -93,9 +93,9 @@ func barHeight(javaEnvironment *C.JNIEnv, name string) int {
 // 0 is white, 1000 black, 500 the palette's middle.
 var paletteTones = [13]int{0, 10, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000}
 
-// Palettes are the colours Android 12 and later make from the wallpaper (Material You): three
-// accent palettes and two neutral ones, each in 13 shades from white (0) to black (1000), as Android names them
-// (system_accent1_0, …_10, …_50, …_100 and on by hundreds). An application that takes its
+// Palettes are the colours Android 12 and later make from the wallpaper (Material You). There are
+// three accent palettes and two neutral ones, each in 13 shades from white (0) to black (1000).
+// Android names them system_accent1_0, …_10, …_50, …_100 and on by hundreds. An application that takes its
 // colours from them matches the phone, as the system's own do.
 type Palettes struct {
 	Accent1, Accent2, Accent3, Neutral1, Neutral2 [13]draw2d.Color

@@ -8,7 +8,7 @@ import (
 )
 
 // Rig places a headset's tracked space in the world. A headset reports where the eyes, the head
-// and the hands are in its own space, in metres, from a point on the floor of the room; the rig
+// and the hands are in its own space, in metres, from a point on the floor of the room. The rig
 // says where that point stands in the scene, which way the room is turned, and how many scene
 // units a metre is. Walking with a stick moves the rig; walking in the room moves the poses.
 type Rig struct {

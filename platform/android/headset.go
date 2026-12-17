@@ -15,12 +15,12 @@ import (
 )
 
 // Headset is what an OpenXR runtime needs from the program: the Java VM, the activity, and the EGL
-// context its drawing thread holds (JavaVM*, jobject, EGLDisplay, EGLConfig, EGLContext), handed
-// over as they are for the package that speaks to the runtime. They are numbers, not Go pointers:
+// context its drawing thread holds (JavaVM*, jobject, EGLDisplay, EGLConfig, EGLContext). They
+// are handed over as they are for the package that speaks to the runtime. They are numbers, not Go pointers:
 // a jobject global reference is an encoded index and an EGLDisplay is often 1, which the garbage
 // collector must never take for an address.
 type Headset struct {
-	JavaVM, Activity, Display, Config, Context uintptr
+	JavaVM, Activity, Display, Configuration, Context uintptr
 }
 
 // HeadsetOptions tune RunHeadset.
@@ -33,7 +33,7 @@ type HeadsetOptions struct {
 // headsetThread is RunHeadset's drawing thread's state.
 type headsetThread struct {
 	activityThread
-	frame   func(headset Headset, functions GL) bool
+	frame   func(headset Headset, functions OpenGL) bool
 	context C.headset_context
 	handles C.headset_handles
 	headset Headset
@@ -45,7 +45,7 @@ type headsetThread struct {
 // (OpenXR's xrWaitFrame, or a short sleep while the session does not run). The activity's news is
 // still read, and its windows and input queue let go of as Android requires. When frame returns
 // false the context is let go and the activity finished. It must be called from main.
-func RunHeadset(options HeadsetOptions, frame func(headset Headset, functions GL) bool) error {
+func RunHeadset(options HeadsetOptions, frame func(headset Headset, functions OpenGL) bool) error {
 	crashes.Keep()
 	current := &headsetThread{activityThread: activityThread{hidden: options.Hidden, shown: options.Shown}, frame: frame}
 	done := make(chan error, 1)
@@ -65,7 +65,7 @@ func (current *headsetThread) run() error {
 	handles := current.handles
 	current.headset = Headset{
 		JavaVM: uintptr(handles.java_vm), Activity: uintptr(handles.activity),
-		Display: uintptr(handles.display), Config: uintptr(handles.config), Context: uintptr(handles.context),
+		Display: uintptr(handles.display), Configuration: uintptr(handles.config), Context: uintptr(handles.context),
 	}
 	logInformation("the headset's drawing thread holds an OpenGL ES 3 context")
 	for {
@@ -75,7 +75,7 @@ func (current *headsetThread) run() error {
 		if current.queue != nil {
 			C.headset_drain_queue(current.queue)
 		}
-		if !current.frame(current.headset, GL{}) {
+		if !current.frame(current.headset, OpenGL{}) {
 			return nil
 		}
 	}

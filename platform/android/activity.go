@@ -1,13 +1,13 @@
 //go:build android
 
-// Package android runs go-renderer programs as Android applications, with no golang.org/x/mobile
-// and Java only for what Android offers to Java alone (package java): the program is a shared
-// library (-buildmode=c-shared) that Android's own NativeActivity loads. A little C (activity.c) receives the activity's callbacks and starts
-// main; a thread of the program's own holds the OpenGL ES context, waits on an Android looper for
-// touches and the activity's news, and draws only when something happens. Its OpenGL ES calls are
-// direct (gl.go, gl_programs.go and gl_textures.go), which matters: going through x/mobile's
-// bindings, which cross to another thread every three calls, was about two thirds of what a 3D
-// view cost on a phone.
+// Package android runs go-renderer programs as Android applications, with no golang.org/x/mobile.
+// Java is used only for what Android offers to Java alone (package java). The program is a shared
+// library (-buildmode=c-shared) that Android's own NativeActivity loads. A little C (activity.c)
+// receives the activity's callbacks and starts main. A thread of the program's own holds the
+// OpenGL ES context, waits on an Android looper for touches and the activity's news, and draws
+// only when something happens. Its OpenGL ES calls are direct (gl.go, gl_programs.go and
+// gl_textures.go), and that matters. Going through x/mobile's bindings, which cross to another
+// thread every three calls, was about two thirds of what a 3D view cost on a phone.
 package android
 
 /*

@@ -59,7 +59,7 @@ func (current *activityWindow) paint() error {
 		text := description() + " · ES " + string(rune('0'+current.surface.version))
 		graphics.Store(&text)
 	}
-	if err := current.draw(GL{}, current.fresh); err != nil {
+	if err := current.draw(OpenGL{}, current.fresh); err != nil {
 		failure := "could not draw: " + err.Error()
 		graphics.Store(&failure)
 		return nil // the window stays empty, and Graphics says why

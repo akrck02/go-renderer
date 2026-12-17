@@ -11,9 +11,9 @@ import (
 
 func TestNodesArePackedForJavaInScreenPixels(test *testing.T) {
 	nodes := []AccessibleNode{
-		{ID: 7, X: 10, Y: 20, Width: 100, Height: 40, Class: "android.widget.Switch", Label: "Lamp", Value: "",
+		{Identifier: 7, X: 10, Y: 20, Width: 100, Height: 40, Class: "android.widget.Switch", Label: "Lamp", Value: "",
 			Pressable: true, Checkable: true, Checked: true},
-		{ID: 9, Parent: 7, Class: "android.widget.SeekBar", Label: "Beam 🔦", Scrollable: true, Maximum: 10, Current: 4},
+		{Identifier: 9, Parent: 7, Class: "android.widget.SeekBar", Label: "Beam 🔦", Scrollable: true, Maximum: 10, Current: 4},
 	}
 	var packed packedNodes
 	packed.pack(nodes, 2)
@@ -42,8 +42,8 @@ func TestNodesArePackedForJavaInScreenPixels(test *testing.T) {
 // them again, at the same count, must allocate nothing.
 func TestPackingNodesAgainAllocatesNothing(test *testing.T) {
 	nodes := []AccessibleNode{
-		{ID: 7, Class: "android.widget.Button", Label: "Open the map 🗺"},
-		{ID: 9, Parent: 7, Class: "android.widget.SeekBar", Label: "Zoom", Value: "4", Maximum: 10, Current: 4},
+		{Identifier: 7, Class: "android.widget.Button", Label: "Open the map 🗺"},
+		{Identifier: 9, Parent: 7, Class: "android.widget.SeekBar", Label: "Zoom", Value: "4", Maximum: 10, Current: 4},
 	}
 	var packed packedNodes
 	packed.pack(nodes, 2)

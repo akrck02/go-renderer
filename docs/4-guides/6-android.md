@@ -83,7 +83,7 @@ A tap is told from a drag by `input.State.Clicked`, which lets a finger wander `
 (8 layout pixels). When the context is new (the first frame, or back from the background), the
 drawing function is told, and makes its renderers again. The context is OpenGL ES 3 when the phone
 has it, else 2. `gles` keeps to what OpenGL ES 2 (and WebGL2) accepts, and fits its uploads to
-what the context says it takes. That is `GL.Limits`: its largest texture side, and 32-bit indices
+what the context says it takes. That is `OpenGL.Limits`: its largest texture side, and 32-bit indices
 on ES 3 or with `GL_OES_element_index_uint`. See [when the device
 is small](15-when-the-device-is-small.md).
 

@@ -20,7 +20,7 @@ func textureOrder(material *scene.Material) uint64 {
 	if !IsTextured(material) {
 		return 0
 	}
-	return material.Texture.Picture.ID()
+	return material.Texture.Picture.Number()
 }
 
 // UVsToDraw are the UVs a mesh is uploaded with when drawn with a material: its own when it has

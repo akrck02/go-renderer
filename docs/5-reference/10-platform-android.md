@@ -7,15 +7,15 @@ import "github.com/akrck02/go-renderer/platform/android"
 > Built only with `GOOS=android`.
 
 Package android runs go-renderer programs as Android applications, with no
-golang.org/x/mobile and Java only for what Android offers to Java alone (package
-java): the program is a shared library (-buildmode=c-shared) that Android's own
-NativeActivity loads. A little C (activity.c) receives the activity's callbacks
-and starts main; a thread of the program's own holds the OpenGL ES context,
-waits on an Android looper for touches and the activity's news, and draws only
-when something happens. Its OpenGL ES calls are direct (gl.go, gl_programs.go
-and gl_textures.go), which matters: going through x/mobile's bindings, which
-cross to another thread every three calls, was about two thirds of what a 3D
-view cost on a phone.
+golang.org/x/mobile. Java is used only for what Android offers to Java alone
+(package java). The program is a shared library (-buildmode=c-shared) that
+Android's own NativeActivity loads. A little C (activity.c) receives the
+activity's callbacks and starts main. A thread of the program's own holds the
+OpenGL ES context, waits on an Android looper for touches and the activity's
+news, and draws only when something happens. Its OpenGL ES calls are direct
+(gl.go, gl_programs.go and gl_textures.go), and that matters. Going through
+x/mobile's bindings, which cross to another thread every three calls, was about
+two thirds of what a 3D view cost on a phone.
 
 ### Functions
 
@@ -36,8 +36,8 @@ view cost on a phone.
 | `func OpenLink(link string) bool` | OpenLink opens a link in the application that shows it: a web page in the browser, mailto: in the mail, tel: in the phone, geo: in the maps. |
 | `func OpenedNotification() (string, bool)` | OpenedNotification is the target of the notification touched to open the program (NotifyAbout), and true, once; then "" and false until another is touched. |
 | `func Rotation() (space.Quaternion, bool)` | Rotation is how the screen is turned in the room, as a camera's orientation: a camera turned by it looks out of the back of the phone, with the screen's top as its up and the room's up as the scene's y. |
-| `func Run(app *window.Application, options Options, draw func(functions GL, fresh bool) error) error` | Run draws the application in the activity's window until the program ends (Android ends it). |
-| `func RunHeadset(options HeadsetOptions, frame func(headset Headset, functions GL) bool) error` | RunHeadset runs a program that draws for a headset rather than into a window: an OpenXR runtime takes its pictures from images of its own. |
+| `func Run(app *window.Application, options Options, draw func(functions OpenGL, fresh bool) error) error` | Run draws the application in the activity's window until the program ends (Android ends it). |
+| `func RunHeadset(options HeadsetOptions, frame func(headset Headset, functions OpenGL) bool) error` | RunHeadset runs a program that draws for a headset rather than into a window: an OpenXR runtime takes its pictures from images of its own. |
 | `func ScreenReaderFocus() int32` | ScreenReaderFocus is the node the screen reader is on, which the program rings; 0 for none. |
 | `func ScreenReaderOn() bool` | ScreenReaderOn tells whether a screen reader (or another accessibility service) is on: only then is a list of nodes worth making. |
 | `func Share(title, text string) bool` | Share offers a text (a link, a note) to the person's other applications, through the system's sheet with a title over it. |
@@ -75,8 +75,8 @@ AccessibleNode is one thing on the screen a screen reader (TalkBack) reads and a
 
 ```go
 type AccessibleNode struct {
-	// ID tells the node apart from one frame to the next: the same while the thing stays, never 0.
-	ID int32
+	// Identifier tells the node apart from one frame to the next: the same while the thing stays, never 0.
+	Identifier int32
 	// Parent is the node it is inside (a list that scrolls), or 0 for the window.
 	Parent int32
 	// X, Y, Width and Height are where it shows, in layout pixels.
@@ -104,7 +104,7 @@ Channel is a channel notifications go on: Android 8 and later list it, by its la
 
 ```go
 type Channel struct {
-	ID, Label string
+	Identifier, Label string
 }
 ```
 
@@ -114,7 +114,7 @@ type Channel struct {
 
 ### ChosenFile
 
-ChosenFile is a file the person chose in Android's file chooser: its name as the chooser shows it, its size in bytes, and its bytes when Read. A file that is not read comes with its name and size only, so the caller can say why it was left out: a Size over the largest asked, or UnknownSize, is too big; a smaller Size means it could not be read.
+ChosenFile is a file the person chose in Android's file chooser: its name as the chooser shows it, its size in bytes, and its bytes when Read. A file that is not read comes with its name and size only, so the caller can say why it was left out. A Size over the largest asked, or UnknownSize, is too big; a smaller Size means it could not be read.
 
 ```go
 type ChosenFile struct {
@@ -148,76 +148,13 @@ const (
 )
 ```
 
-### GL
-
-GL is OpenGL ES 2, called directly on the drawing thread, for go-renderer's gles renderers. Use it only from that thread, inside the function Run or RunHeadset calls.
-
-```go
-type GL struct{}
-```
-
-| Function or method | |
-|---|---|
-| `func (GL) AttachShader(program gles.Program, shader gles.Shader)` | AttachShader implements gles.Functions. |
-| `func (GL) AttachTextureToFramebuffer(target, attachment, textureTarget gles.Enum, texture gles.Texture, level int)` | AttachTextureToFramebuffer implements gles.Functions. |
-| `func (GL) BindAttributeLocation(program gles.Program, index uint32, name string)` | BindAttributeLocation implements gles.Functions. |
-| `func (GL) BindBuffer(target gles.Enum, buffer gles.Buffer)` | BindBuffer implements gles.Functions. |
-| `func (GL) BindFramebuffer(target gles.Enum, framebuffer gles.Framebuffer)` | BindFramebuffer implements gles.Functions. |
-| `func (GL) BindTexture(target gles.Enum, texture gles.Texture)` | BindTexture implements gles.Functions. |
-| `func (GL) Clear(mask gles.Enum)` | Clear implements gles.Functions. |
-| `func (GL) CompileShader(shader gles.Shader)` | CompileShader implements gles.Functions. |
-| `func (GL) CopyFramebufferToTexture(target gles.Enum, level, xOffset, yOffset, x, y, width, height int)` | CopyFramebufferToTexture implements gles.Functions. |
-| `func (GL) CreateBuffer() gles.Buffer` | CreateBuffer implements gles.Functions. |
-| `func (GL) CreateFramebuffer() gles.Framebuffer` | CreateFramebuffer implements gles.Functions. |
-| `func (GL) CreateProgram() gles.Program` | CreateProgram implements gles.Functions. |
-| `func (GL) CreateShader(stage gles.Enum) gles.Shader` | CreateShader implements gles.Functions. |
-| `func (GL) CreateTexture() gles.Texture` | CreateTexture implements gles.Functions. |
-| `func (GL) DeleteBuffer(buffer gles.Buffer)` | DeleteBuffer implements gles.Functions. |
-| `func (GL) DeleteFramebuffer(framebuffer gles.Framebuffer)` | DeleteFramebuffer implements gles.Functions. |
-| `func (GL) DeleteProgram(program gles.Program)` | DeleteProgram implements gles.Functions. |
-| `func (GL) DeleteShader(shader gles.Shader)` | DeleteShader implements gles.Functions. |
-| `func (GL) DeleteTexture(texture gles.Texture)` | DeleteTexture implements gles.Functions. |
-| `func (GL) DescribeVertexAttribute(index uint32, size int, kind gles.Enum, normalized bool, stride, offset int)` | DescribeVertexAttribute implements gles.Functions. |
-| `func (GL) Disable(capability gles.Enum)` | Disable implements gles.Functions. |
-| `func (GL) DisableVertexAttribute(index uint32)` | DisableVertexAttribute implements gles.Functions. |
-| `func (GL) DrawArrays(mode gles.Enum, first, count int)` | DrawArrays implements gles.Functions. |
-| `func (GL) DrawElements(mode gles.Enum, count int, kind gles.Enum, offset int)` | DrawElements implements gles.Functions. |
-| `func (GL) Enable(capability gles.Enum)` | Enable implements gles.Functions. |
-| `func (GL) EnableVertexAttribute(index uint32)` | EnableVertexAttribute implements gles.Functions. |
-| `func (GL) GenerateMipmap(target gles.Enum)` | GenerateMipmap implements gles.Functions. |
-| `func (GL) Limits() gles.Limits` | Limits implements gles.Functions: it asks the current context each time, so a renderer made again after the context was lost and remade reads the new context's limits. |
-| `func (GL) LinkProgram(program gles.Program)` | LinkProgram implements gles.Functions. |
-| `func (GL) ProgramLinked(program gles.Program) (bool, string)` | ProgramLinked implements gles.Functions. |
-| `func (GL) ReplaceTexturePart(target gles.Enum, level, x, y, width, height int, format, kind gles.Enum, pixels []byte)` | ReplaceTexturePart implements gles.Functions. |
-| `func (GL) SelectTextureUnit(unit gles.Enum)` | SelectTextureUnit implements gles.Functions. |
-| `func (GL) SetBlendFactors(sourceColor, destinationColor, sourceAlpha, destinationAlpha gles.Enum)` | SetBlendFactors implements gles.Functions. |
-| `func (GL) SetBufferData(target gles.Enum, data []byte, usage gles.Enum)` | SetBufferData implements gles.Functions. |
-| `func (GL) SetClearColor(red, green, blue, alpha float32)` | SetClearColor implements gles.Functions. |
-| `func (GL) SetDepthFunction(function gles.Enum)` | SetDepthFunction implements gles.Functions. |
-| `func (GL) SetDepthWrite(write bool)` | SetDepthWrite implements gles.Functions. |
-| `func (GL) SetPixelStorage(name gles.Enum, value int32)` | SetPixelStorage implements gles.Functions. |
-| `func (GL) SetShaderSource(shader gles.Shader, source string)` | SetShaderSource implements gles.Functions. |
-| `func (GL) SetTextureImage(target gles.Enum, level int, internalFormat gles.Enum, width, height int, format, kind gles.Enum, pixels []byte)` | SetTextureImage implements gles.Functions. |
-| `func (GL) SetTextureParameter(target, name gles.Enum, value int32)` | SetTextureParameter implements gles.Functions. |
-| `func (GL) SetUniformFloat(location gles.Uniform, value float32)` | SetUniformFloat implements gles.Functions. |
-| `func (GL) SetUniformFourFloats(location gles.Uniform, first, second, third, fourth float32)` | SetUniformFourFloats implements gles.Functions. |
-| `func (GL) SetUniformInteger(location gles.Uniform, value int32)` | SetUniformInteger implements gles.Functions. |
-| `func (GL) SetUniformMatrix3By3(location gles.Uniform, matrix [9]float32)` | SetUniformMatrix3By3 implements gles.Functions. |
-| `func (GL) SetUniformMatrix4By4(location gles.Uniform, matrix [16]float32)` | SetUniformMatrix4By4 implements gles.Functions. |
-| `func (GL) SetUniformThreeFloats(location gles.Uniform, first, second, third float32)` | SetUniformThreeFloats implements gles.Functions. |
-| `func (GL) SetUniformTwoFloats(location gles.Uniform, first, second float32)` | SetUniformTwoFloats implements gles.Functions. |
-| `func (GL) SetViewport(x, y, width, height int)` | SetViewport implements gles.Functions. |
-| `func (GL) ShaderCompiled(shader gles.Shader) (bool, string)` | ShaderCompiled implements gles.Functions. |
-| `func (GL) UniformLocation(program gles.Program, name string) gles.Uniform` | UniformLocation implements gles.Functions. |
-| `func (GL) UseProgram(program gles.Program)` | UseProgram implements gles.Functions. |
-
 ### Headset
 
-Headset is what an OpenXR runtime needs from the program: the Java VM, the activity, and the EGL context its drawing thread holds (JavaVM*, jobject, EGLDisplay, EGLConfig, EGLContext), handed over as they are for the package that speaks to the runtime. They are numbers, not Go pointers: a jobject global reference is an encoded index and an EGLDisplay is often 1, which the garbage collector must never take for an address.
+Headset is what an OpenXR runtime needs from the program: the Java VM, the activity, and the EGL context its drawing thread holds (JavaVM*, jobject, EGLDisplay, EGLConfig, EGLContext). They are handed over as they are for the package that speaks to the runtime. They are numbers, not Go pointers: a jobject global reference is an encoded index and an EGLDisplay is often 1, which the garbage collector must never take for an address.
 
 ```go
 type Headset struct {
-	JavaVM, Activity, Display, Config, Context uintptr
+	JavaVM, Activity, Display, Configuration, Context uintptr
 }
 ```
 
@@ -245,6 +182,69 @@ type Insets struct{ Top, Bottom, Left, Right float32 }
 |---|---|
 | `func CurrentInsets() Insets` | CurrentInsets returns what the system's bars cover, as last read. |
 
+### OpenGL
+
+OpenGL is OpenGL ES 2, called directly on the drawing thread, for go-renderer's gles renderers. Use it only from that thread, inside the function Run or RunHeadset calls.
+
+```go
+type OpenGL struct{}
+```
+
+| Function or method | |
+|---|---|
+| `func (OpenGL) AttachShader(program gles.Program, shader gles.Shader)` | AttachShader implements gles.Functions. |
+| `func (OpenGL) AttachTextureToFramebuffer(target, attachment, textureTarget gles.Enum, texture gles.Texture, level int)` | AttachTextureToFramebuffer implements gles.Functions. |
+| `func (OpenGL) BindAttributeLocation(program gles.Program, index uint32, name string)` | BindAttributeLocation implements gles.Functions. |
+| `func (OpenGL) BindBuffer(target gles.Enum, buffer gles.Buffer)` | BindBuffer implements gles.Functions. |
+| `func (OpenGL) BindFramebuffer(target gles.Enum, framebuffer gles.Framebuffer)` | BindFramebuffer implements gles.Functions. |
+| `func (OpenGL) BindTexture(target gles.Enum, texture gles.Texture)` | BindTexture implements gles.Functions. |
+| `func (OpenGL) Clear(mask gles.Enum)` | Clear implements gles.Functions. |
+| `func (OpenGL) CompileShader(shader gles.Shader)` | CompileShader implements gles.Functions. |
+| `func (OpenGL) CopyFramebufferToTexture(target gles.Enum, level, xOffset, yOffset, x, y, width, height int)` | CopyFramebufferToTexture implements gles.Functions. |
+| `func (OpenGL) CreateBuffer() gles.Buffer` | CreateBuffer implements gles.Functions. |
+| `func (OpenGL) CreateFramebuffer() gles.Framebuffer` | CreateFramebuffer implements gles.Functions. |
+| `func (OpenGL) CreateProgram() gles.Program` | CreateProgram implements gles.Functions. |
+| `func (OpenGL) CreateShader(stage gles.Enum) gles.Shader` | CreateShader implements gles.Functions. |
+| `func (OpenGL) CreateTexture() gles.Texture` | CreateTexture implements gles.Functions. |
+| `func (OpenGL) DeleteBuffer(buffer gles.Buffer)` | DeleteBuffer implements gles.Functions. |
+| `func (OpenGL) DeleteFramebuffer(framebuffer gles.Framebuffer)` | DeleteFramebuffer implements gles.Functions. |
+| `func (OpenGL) DeleteProgram(program gles.Program)` | DeleteProgram implements gles.Functions. |
+| `func (OpenGL) DeleteShader(shader gles.Shader)` | DeleteShader implements gles.Functions. |
+| `func (OpenGL) DeleteTexture(texture gles.Texture)` | DeleteTexture implements gles.Functions. |
+| `func (OpenGL) DescribeVertexAttribute(index uint32, size int, kind gles.Enum, normalized bool, stride, offset int)` | DescribeVertexAttribute implements gles.Functions. |
+| `func (OpenGL) Disable(capability gles.Enum)` | Disable implements gles.Functions. |
+| `func (OpenGL) DisableVertexAttribute(index uint32)` | DisableVertexAttribute implements gles.Functions. |
+| `func (OpenGL) DrawArrays(mode gles.Enum, first, count int)` | DrawArrays implements gles.Functions. |
+| `func (OpenGL) DrawElements(mode gles.Enum, count int, kind gles.Enum, offset int)` | DrawElements implements gles.Functions. |
+| `func (OpenGL) Enable(capability gles.Enum)` | Enable implements gles.Functions. |
+| `func (OpenGL) EnableVertexAttribute(index uint32)` | EnableVertexAttribute implements gles.Functions. |
+| `func (OpenGL) GenerateMipmap(target gles.Enum)` | GenerateMipmap implements gles.Functions. |
+| `func (OpenGL) Limits() gles.Limits` | Limits implements gles.Functions: it asks the current context each time, so a renderer made again after the context was lost and remade reads the new context's limits. |
+| `func (OpenGL) LinkProgram(program gles.Program)` | LinkProgram implements gles.Functions. |
+| `func (OpenGL) ProgramLinked(program gles.Program) (bool, string)` | ProgramLinked implements gles.Functions. |
+| `func (OpenGL) ReplaceTexturePart(target gles.Enum, level, x, y, width, height int, format, kind gles.Enum, pixels []byte)` | ReplaceTexturePart implements gles.Functions. |
+| `func (OpenGL) SelectTextureUnit(unit gles.Enum)` | SelectTextureUnit implements gles.Functions. |
+| `func (OpenGL) SetBlendFactors(sourceColor, destinationColor, sourceAlpha, destinationAlpha gles.Enum)` | SetBlendFactors implements gles.Functions. |
+| `func (OpenGL) SetBufferData(target gles.Enum, data []byte, usage gles.Enum)` | SetBufferData implements gles.Functions. |
+| `func (OpenGL) SetClearColor(red, green, blue, alpha float32)` | SetClearColor implements gles.Functions. |
+| `func (OpenGL) SetDepthFunction(function gles.Enum)` | SetDepthFunction implements gles.Functions. |
+| `func (OpenGL) SetDepthWrite(write bool)` | SetDepthWrite implements gles.Functions. |
+| `func (OpenGL) SetPixelStorage(name gles.Enum, value int32)` | SetPixelStorage implements gles.Functions. |
+| `func (OpenGL) SetShaderSource(shader gles.Shader, source string)` | SetShaderSource implements gles.Functions. |
+| `func (OpenGL) SetTextureImage(target gles.Enum, level int, internalFormat gles.Enum, width, height int, format, kind gles.Enum, pixels []byte)` | SetTextureImage implements gles.Functions. |
+| `func (OpenGL) SetTextureParameter(target, name gles.Enum, value int32)` | SetTextureParameter implements gles.Functions. |
+| `func (OpenGL) SetUniformFloat(location gles.Uniform, value float32)` | SetUniformFloat implements gles.Functions. |
+| `func (OpenGL) SetUniformFourFloats(location gles.Uniform, first, second, third, fourth float32)` | SetUniformFourFloats implements gles.Functions. |
+| `func (OpenGL) SetUniformInteger(location gles.Uniform, value int32)` | SetUniformInteger implements gles.Functions. |
+| `func (OpenGL) SetUniformMatrix3By3(location gles.Uniform, matrix [9]float32)` | SetUniformMatrix3By3 implements gles.Functions. |
+| `func (OpenGL) SetUniformMatrix4By4(location gles.Uniform, matrix [16]float32)` | SetUniformMatrix4By4 implements gles.Functions. |
+| `func (OpenGL) SetUniformThreeFloats(location gles.Uniform, first, second, third float32)` | SetUniformThreeFloats implements gles.Functions. |
+| `func (OpenGL) SetUniformTwoFloats(location gles.Uniform, first, second float32)` | SetUniformTwoFloats implements gles.Functions. |
+| `func (OpenGL) SetViewport(x, y, width, height int)` | SetViewport implements gles.Functions. |
+| `func (OpenGL) ShaderCompiled(shader gles.Shader) (bool, string)` | ShaderCompiled implements gles.Functions. |
+| `func (OpenGL) UniformLocation(program gles.Program, name string) gles.Uniform` | UniformLocation implements gles.Functions. |
+| `func (OpenGL) UseProgram(program gles.Program)` | UseProgram implements gles.Functions. |
+
 ### Options
 
 Options tune the window.
@@ -267,7 +267,7 @@ type Options struct {
 
 ### Palettes
 
-Palettes are the colours Android 12 and later make from the wallpaper (Material You): three accent palettes and two neutral ones, each in 13 shades from white (0) to black (1000), as Android names them (system_accent1_0, …_10, …_50, …_100 and on by hundreds). An application that takes its colours from them matches the phone, as the system's own do.
+Palettes are the colours Android 12 and later make from the wallpaper (Material You). There are three accent palettes and two neutral ones, each in 13 shades from white (0) to black (1000). Android names them system_accent1_0, …_10, …_50, …_100 and on by hundreds. An application that takes its colours from them matches the phone, as the system's own do.
 
 ```go
 type Palettes struct {
