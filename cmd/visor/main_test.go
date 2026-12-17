@@ -349,3 +349,22 @@ func countBeyondRounding(test *testing.T, first, second *image.NRGBA) int {
 	}
 	return count
 }
+
+// The night sample is the island after dark, not the island again: its sun is below the horizon.
+func TestTheNightSampleIsTheIslandAfterDark(test *testing.T) {
+	night, name, err := openScene("night", nil)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if night.Environment.SunDirection[1] >= 0 || name != "island at night" {
+		test.Errorf("the night sample %q has its sun at %v", name, night.Environment.SunDirection)
+	}
+}
+
+// A second scene file is the one refused: the words name what was left over, not the scene opened.
+func TestASecondSceneIsNamedAndTheFirstIsNot(test *testing.T) {
+	_, _, err := openScene("", []string{"first.glb", "second.glb"})
+	if !errors.Is(err, ExtraArguments) || !strings.Contains(err.Error(), "second.glb") || strings.Contains(err.Error(), "first.glb") {
+		test.Errorf("two scenes give %v, want ExtraArguments naming only second.glb", err)
+	}
+}

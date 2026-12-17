@@ -187,3 +187,57 @@ func TestANewWalkingSpeedIsShownAsANotice(test *testing.T) {
 		test.Fatalf("notices %+v, want one with the new speed", notices)
 	}
 }
+
+func TestOTurnsTheShadowsOffAndBackOn(test *testing.T) {
+	session, app := openViewer(test, sample.Island())
+	shown := session.shadowsEnabled
+	press(test, session, app, input.KeyO)
+	if session.shadowsEnabled == shown {
+		test.Fatalf("O left the shadows shown: %v", shown)
+	}
+	press(test, session, app, input.KeyO)
+	if session.shadowsEnabled != shown {
+		test.Fatalf("a second O left the shadows shown: %v; want %v", session.shadowsEnabled, shown)
+	}
+}
+
+// ] walks faster and [ slower, each press by half again, and never past the speeds that suit
+// the scene's size: a walker held at ] does not shoot off the island.
+func TestTheBracketsWalkFasterAndSlowerWithinTheScenesLimits(test *testing.T) {
+	session, app := openViewer(test, sample.Island())
+	walk, limits := session.cameras.walk, session.cameras.walkLimits
+	start := walk.Speed
+	press(test, session, app, input.KeyLeftBracket)
+	if walk.Speed >= start {
+		test.Fatalf("[ walks at %v, from %v; want slower", walk.Speed, start)
+	}
+	for _, held := range []struct {
+		key   input.Key
+		limit float32
+	}{{input.KeyRightBracket, limits[1]}, {input.KeyLeftBracket, limits[0]}} {
+		for range 40 {
+			press(test, session, app, held.key)
+		}
+		if walk.Speed != held.limit {
+			test.Errorf("%v pressed 40 times walks at %v; want the limit %v", held.key, walk.Speed, held.limit)
+		}
+	}
+}
+
+// Z and X change the exaggeration only from above: a walker stands on the true ground, which
+// Tab gave back, and the keys must not lift it off.
+func TestXAndZLeaveTheGroundAloneWhileWalking(test *testing.T) {
+	world := sample.Island()
+	session, app := openViewer(test, world)
+	press(test, session, app, input.KeyTab)
+	walking := world.Environment.VerticalScale
+	app.Input.Feed().SetKey(input.KeyX, true)
+	if err := session.advance(app, 1); err != nil {
+		test.Fatal(err)
+	}
+	app.Input.Feed().SetKey(input.KeyX, false)
+	app.Input.Feed().EndFrame()
+	if world.Environment.VerticalScale != walking {
+		test.Errorf("X while walking changed the exaggeration from %v to %v", walking, world.Environment.VerticalScale)
+	}
+}

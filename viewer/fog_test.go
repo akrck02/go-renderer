@@ -36,3 +36,17 @@ func TestFogTurnedOnInASceneWithoutFogFitsTheSceneSize(test *testing.T) {
 		test.Errorf("a second F leaves the fog ending at %v, want no fog", environment.FogFar)
 	}
 }
+
+// Fog turned on while on the map is the person's choice: leaving the map keeps it rather than
+// putting back the fog from before.
+func TestFogTurnedOnOnTheMapIsKeptAfterIt(test *testing.T) {
+	environment := scene.Environment{FogNear: 10, FogFar: 50}
+	control := newFogControl(&environment)
+
+	control.liftForMap(&environment)
+	environment.FogNear, environment.FogFar = 20, 80
+	control.restoreAfterMap(&environment)
+	if environment.FogNear != 20 || environment.FogFar != 80 {
+		test.Errorf("after the map the fog is %v to %v, want the 20 to 80 turned on there", environment.FogNear, environment.FogFar)
+	}
+}

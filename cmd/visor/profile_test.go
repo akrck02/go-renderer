@@ -185,3 +185,14 @@ func TestAnEarlyExitStillWritesTheCPUProfile(test *testing.T) {
 		test.Fatalf("the profile is empty or missing (%v)", err)
 	}
 }
+
+// A shell tells an interrupted command (Ctrl+C) from a terminated one by its exit code, 128 and the
+// signal's number, so a script that stops the visor sees which it was.
+func TestASignalEndsTheVisorWithTheShellsCodeForIt(test *testing.T) {
+	if code := exitCodeOf(os.Interrupt); code != interrupted {
+		test.Errorf("an interrupt ends with %d, want %d", code, interrupted)
+	}
+	if code := exitCodeOf(syscall.SIGTERM); code != terminated {
+		test.Errorf("a termination ends with %d, want %d", code, terminated)
+	}
+}

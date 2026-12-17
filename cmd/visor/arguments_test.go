@@ -71,3 +71,16 @@ func TestASceneNamedLikeAFlagIsToldHowToOpenIt(test *testing.T) {
 		test.Errorf("visor -scene.glb, with the file there, printed:\n%.300s", printed)
 	}
 }
+
+// After "--" the first argument is the scene, even one named -h: "visor -- -h" opens the file -h,
+// and only a help flag after the scene lists the options.
+func TestAFileNamedLikeHelpIsTheSceneNotAskingForHelp(test *testing.T) {
+	for _, leftOver := range [][]string{{"-h"}, {"-h", "other.glb"}} {
+		if asksForHelpAfterTheScene(leftOver) {
+			test.Errorf("%v: a scene file named -h is taken for asking for help", leftOver)
+		}
+	}
+	if !asksForHelpAfterTheScene([]string{"-h", "--help"}) {
+		test.Error("--help after a scene named -h is not taken for asking for help")
+	}
+}
