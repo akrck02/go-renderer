@@ -139,8 +139,12 @@ func newSceneRenderer(fonts overlay.Fonts, groundDepthSide int32) (*SceneRendere
 
 // Draw renders the scene from the camera into the current framebuffer of the given size, then its
 // overlay on top. seconds is the time since any fixed moment, such as the program's start: it
-// moves the wind, the clouds and the shadings that read the time.
+// moves the wind, the clouds and the shadings that read the time. A size of zero or less (a
+// minimised window) draws nothing.
 func (renderer *SceneRenderer) Draw(world *scene.Scene, camera viewpoint.Lens, width, height int, seconds float64) {
+	if width <= 0 || height <= 0 {
+		return
+	}
 	renderer.DrawIn(world, camera, Area{Width: width, Height: height}, seconds)
 	renderer.DrawOverlay(world, width, height)
 }
@@ -164,8 +168,11 @@ func (renderer *SceneRenderer) DrawOver(world *scene.Scene, camera viewpoint.Len
 }
 
 // drawArea renders the scene into an area: with its background (the horizon's colour and the sky),
-// or over what is there.
+// or over what is there; nothing into an area of no size.
 func (renderer *SceneRenderer) drawArea(world *scene.Scene, camera viewpoint.Lens, area Area, seconds float64, over bool) {
+	if area.Width <= 0 || area.Height <= 0 {
+		return
+	}
 	started := time.Now()
 	renderer.meshes.DeleteReleased()
 	renderer.batches.DeleteReleased()

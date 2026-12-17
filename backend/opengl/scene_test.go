@@ -364,3 +364,23 @@ func islandCamera() viewpoint.Lens {
 	return viewpoint.Lens{Position: graphics.Vector{60, 30, 80, 1}, Target: graphics.Vector{20, 8, 15, 1},
 		Up: graphics.Vector{0, 1, 0, 0}, FieldOfViewRadians: 1, Near: 0.5, Far: 2000}
 }
+
+// A window shrunk to nothing (minimised) has no frame: the renderer neither plans nor draws a size
+// of zero or less, so the scene's change marks wait for the next real frame, which takes them.
+func TestAFrameOfNoSizeIsNeitherPlannedNorDrawn(test *testing.T) {
+	openTestContext(test, lightTestSide, lightTestSide)
+	renderer := newTestSceneRenderer(test)
+	world, lens := nightGround()
+	world.Nodes[0].Mesh.Dirty = true
+	for _, size := range [][2]int{{0, 0}, {0, lightTestSide}, {lightTestSide, -1}} {
+		renderer.Draw(world, lens, size[0], size[1], 0)
+		renderer.DrawIn(world, lens, Area{Width: size[0], Height: size[1]}, 0)
+	}
+	if untaken := world.UntakenMarks(); len(untaken) == 0 {
+		test.Fatal("a frame of no size was planned: it took the scene's marks")
+	}
+	renderer.Draw(world, lens, lightTestSide, lightTestSide, 0)
+	if untaken := world.UntakenMarks(); len(untaken) != 0 {
+		test.Errorf("the first real frame left %q", untaken)
+	}
+}

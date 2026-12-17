@@ -92,8 +92,11 @@ func NewSceneRenderer(functions Functions, fonts overlay.Fonts) (*SceneRenderer,
 }
 
 // Draw draws a frame of the scene seen by the camera, in the target framebuffer of width × height
-// pixels.
+// pixels; nothing for a size of zero or less (a minimised window).
 func (renderer *SceneRenderer) Draw(world *scene.Scene, camera viewpoint.Lens, width, height int) {
+	if width <= 0 || height <= 0 {
+		return
+	}
 	renderer.functions.BindFramebuffer(FramebufferTarget, renderer.Target)
 	renderer.quads.target = renderer.Target
 	frame := renderer.plan(world, camera, width, height)

@@ -88,7 +88,7 @@ func uploadPixels(picture *draw2d.Image) {
 	pixels := picture.Pixels
 	gl.PixelStorei(gl.UNPACK_ALIGNMENT, 1)
 	gl.PixelStorei(gl.UNPACK_ROW_LENGTH, int32(pixels.Stride/bytesPerPixel))
-	gl.TexImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, int32(width), int32(height), 0, gl.RGBA, gl.UNSIGNED_BYTE, gl.Ptr(pixels.Pix))
+	gl.TexImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, int32(width), int32(height), 0, gl.RGBA, gl.UNSIGNED_BYTE, firstValue(pixels.Pix)) // empty for a 0 × 0 picture
 	gl.PixelStorei(gl.UNPACK_ROW_LENGTH, 0)
 	gl.GenerateMipmap(gl.TEXTURE_2D)
 }

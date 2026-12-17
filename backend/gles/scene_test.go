@@ -361,3 +361,21 @@ func forestOnly() *scene.Scene {
 	})
 	return world
 }
+
+// A window shrunk to nothing (minimised, or a pane dragged shut) has no frame to draw: the renderer
+// plans and draws nothing for a size of zero or less, and the next real frame draws as ever.
+func TestAFrameOfNoSizeIsNeitherPlannedNorDrawn(test *testing.T) {
+	fake := newRecorder()
+	renderer := sceneRendererOn(test, fake)
+	world := sample.Island()
+	for _, size := range [][2]int{{0, 0}, {0, 800}, {1280, 0}, {-1, 800}, {1280, -1}} {
+		renderer.Draw(world, islandCamera(), size[0], size[1])
+		if len(fake.draws) != 0 || len(fake.viewports) != 0 || len(fake.clears) != 0 {
+			test.Fatalf("a %d × %d frame made %d draws, %d viewports and %d clears, want none", size[0], size[1], len(fake.draws), len(fake.viewports), len(fake.clears))
+		}
+	}
+	renderer.Draw(world, islandCamera(), 1280, 800)
+	if len(fake.draws) == 0 {
+		test.Error("the first real frame after them drew nothing")
+	}
+}
