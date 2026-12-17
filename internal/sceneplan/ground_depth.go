@@ -1,6 +1,8 @@
 package sceneplan
 
 import (
+	"slices"
+
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -24,12 +26,12 @@ type GroundDepthPlan struct {
 }
 
 // groundDepthPlanner keeps the ground depth map's plan from frame to frame: the casters it was
-// fitted to, the plan, and the lists the casters are sorted into, reused so planning makes no
-// garbage. Another scene has other casters, so the scene itself need not be kept.
+// fitted to, the plan, and the list of casters, reused so planning makes no garbage. Another
+// scene has other casters, so the scene itself need not be kept.
 type groundDepthPlanner struct {
-	fitted         fittedCasters // the casters the map was fitted to, at their versions
-	plan           GroundDepthPlan
-	ground, opaque []Command
+	fitted fittedCasters // the casters the map was fitted to, at their versions
+	plan   GroundDepthPlan
+	list   []Command
 }
 
 // planFor decides whether the ground depth map must be drawn again, and around what. Without a
@@ -69,38 +71,33 @@ func readsGroundDepth(commands []Command) bool {
 }
 
 // forget lets go of the last scene that read the ground's depth, once a scene without one is
-// planned: nothing else would refill or clear the lists.
+// planned: nothing else would refill or clear the list.
 func (groundDepth *groundDepthPlanner) forget() {
-	clear(groundDepth.ground)
-	clear(groundDepth.opaque)
+	clear(groundDepth.list)
 	groundDepth.fitted.forget()
 	groundDepth.plan = GroundDepthPlan{}
-	groundDepth.ground, groundDepth.opaque = groundDepth.ground[:0], groundDepth.opaque[:0]
+	groundDepth.list = groundDepth.list[:0]
 }
 
 // casters returns the walkable ground, or every opaque lit mesh when nothing is marked as ground,
-// in the ground depth planner's own lists: they hold until the next call. A surface that reads
+// in the ground depth planner's own list: it holds until the next call. A surface that reads
 // the ground's depth is not ground: drawn into the map, it would find itself there. Nor is a node
 // that follows the camera, which would cover the whole map.
 func (groundDepth *groundDepthPlanner) casters(commands []Command) []Command {
-	ground, opaque := groundDepth.ground[:0], groundDepth.opaque[:0]
+	casters := groundDepth.list[:0]
 	for _, command := range commands {
 		if command.Transparent || command.Material.Kind != scene.LitKind || command.Material.ReadsGroundDepth() ||
 			followsCamera(command) {
 			continue
 		}
-		opaque = append(opaque, command)
-		if command.Node.Walkable() {
-			ground = append(ground, command)
-		}
+		casters = append(casters, command)
 	}
-	clearTail(ground, len(groundDepth.ground))
-	clearTail(opaque, len(groundDepth.opaque))
-	groundDepth.ground, groundDepth.opaque = ground, opaque // kept for the next frame's lists
-	if len(ground) > 0 {
-		return ground
+	if slices.ContainsFunc(casters, func(command Command) bool { return command.Node.Walkable() }) {
+		casters = slices.DeleteFunc(casters, func(command Command) bool { return !command.Node.Walkable() })
 	}
-	return opaque
+	clearTail(casters, len(groundDepth.list))
+	groundDepth.list = casters // kept for the next frame's list
+	return casters
 }
 
 // casterMeasure measures a ground depth caster's box with the planner's mesh boxes (casterBounds).
