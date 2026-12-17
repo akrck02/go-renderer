@@ -43,10 +43,9 @@ func redAtTheMiddle(test *testing.T, document string) bool {
 }
 
 // A style declaration may be marked !important, as stylesheets exported from design tools often
-// are: it is the same value, winning over the rest. Read whole, "#ff0000 !important" is no colour,
-// and the shape is painted black.
+// are: it is the same value, winning over the rest. Read whole, "#ff0000 !important" would be no
+// colour, and the shape would be painted black.
 func TestAStyleDeclarationMarkedImportantIsRead(test *testing.T) {
-	test.Skip("hunter: a style value marked !important is not read, and the shape falls back to black (round 326)")
 	for _, style := range []string{"fill: #ff0000 !important", "fill:#ff0000!important", "fill: #ff0000 ! important"} {
 		if !redAtTheMiddle(test, `<rect width="10" height="10" fill="#0000ff" style="`+style+`"/>`) {
 			test.Errorf("style %q does not paint red", style)
@@ -55,10 +54,9 @@ func TestAStyleDeclarationMarkedImportantIsRead(test *testing.T) {
 }
 
 // CSS drops a declaration it cannot read, so what is under it still counts: here the shape's own
-// fill attribute. The reader writes every style property over the attribute of its name first,
-// so an empty or unknown value wipes out the red attribute and the shape is painted black.
+// fill attribute. Written over the attribute of its name, an empty or unknown value would wipe out
+// the red attribute and the shape would be painted black.
 func TestAStyleDeclarationThatCannotBeReadLeavesTheAttributeUnderIt(test *testing.T) {
-	test.Skip("hunter: an empty or unreadable style value hides the presentation attribute under it (round 326)")
 	for _, style := range []string{"fill:", "fill: ", "fill: bogus", "fill: #12"} {
 		if !redAtTheMiddle(test, `<rect width="10" height="10" fill="#ff0000" style="`+style+`"/>`) {
 			test.Errorf("style %q hides the red fill attribute", style)
@@ -73,5 +71,15 @@ func TestAStylesStraySpacesAndSemicolonsSpoilNothing(test *testing.T) {
 		if !redAtTheMiddle(test, `<rect width="10" height="10" fill="#0000ff" style="`+style+`"/>`) {
 			test.Errorf("style %q does not paint red", style)
 		}
+	}
+}
+
+// A path whose style says d: none has no outline, as CSS reads it: the path is not drawn, and the
+// rest of the document is read and drawn as ever.
+func TestAPathStyledWithNoOutlineIsNotDrawnAndSpoilsNothing(test *testing.T) {
+	document := `<path d="M0 0H10V10H0Z" fill="#0000ff" style="d: none"/><rect width="10" height="10" fill="#ff0000"/>` +
+		`<path d="M0 0H10V10H0Z" fill="#0000ff" style="d: none"/>`
+	if !redAtTheMiddle(test, document) {
+		test.Error("the paths with no outline were drawn, or the document was refused")
 	}
 }

@@ -47,11 +47,37 @@ func attributesOf(element xml.StartElement) attributes {
 		all.set(attribute.Name.Local, attribute.Value)
 	}
 	for declaration := range strings.SplitSeq(style, ";") {
-		if name, value, found := strings.Cut(declaration, ":"); found {
-			all.set(strings.TrimSpace(name), strings.TrimSpace(value))
+		name, value, found := strings.Cut(declaration, ":")
+		name, value = strings.TrimSpace(name), withoutImportant(strings.TrimSpace(value))
+		if found && isReadableStyle(name, value) { // CSS drops the rest, leaving the attribute under it
+			all.set(name, value)
 		}
 	}
 	return all
+}
+
+// withoutImportant is a style value without the "!important" after it, which only says the
+// declaration wins over others: the reader lets every style declaration win already.
+func withoutImportant(value string) string {
+	rest, marked := strings.CutSuffix(value, "important")
+	rest = strings.TrimSpace(rest)
+	if !marked || !strings.HasSuffix(rest, "!") {
+		return value
+	}
+	return strings.TrimSpace(strings.TrimSuffix(rest, "!"))
+}
+
+// isReadableStyle says whether CSS keeps a style declaration: never one with no value, and a fill
+// or a stroke only when it is a paint. Other values are read later, as attributes are.
+func isReadableStyle(name, value string) bool {
+	if value == "" {
+		return false
+	}
+	if name == "fill" || name == "stroke" {
+		_, _, found := readPaint(value)
+		return found
+	}
+	return true
 }
 
 // set writes a known attribute; one the reader does not know is not kept.

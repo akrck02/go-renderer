@@ -11,7 +11,10 @@ import (
 func shapeData(element string, all *attributes) string {
 	switch element {
 	case "path":
-		return all.get("d")
+		if data := all.get("d"); data != "none" { // none: no path, as CSS writes it
+			return data
+		}
+		return ""
 	case "rect":
 		return rectangleData(all)
 	case "circle":
