@@ -33,9 +33,30 @@ func TestEachMaterialKindPicksOneShading(test *testing.T) {
 		scene.GlowKind:      {1, 0, 0, 0.7},
 	}
 	for kind, want := range cases {
-		if got := materialWeights(kind, 0.5); got != want {
+		if got := materialWeights(lookOf(&scene.Material{Kind: kind}), 0.5); got != want {
 			test.Errorf("kind %d: %v, want %v", kind, got, want)
 		}
+	}
+}
+
+// A material's own shading reaches the 3DS as its simple look: the sky sheen, whose light turns
+// with the camera, is shaded on the GPU at every vertex, opaque at least as its look says, while
+// a lit or unlit look is baked, as the core's kinds are.
+func TestASheenMaterialIsShadedOnTheGPU(test *testing.T) {
+	sheen := &scene.Material{Shading: &scene.Shading{Simple: scene.SimpleLook{Lighting: scene.SimpleSkySheen, MinimumOpacity: 0.5}}}
+	look := lookOf(sheen)
+	if !shadedOnTheGPU(sheen, false) {
+		test.Error("a sheen material is baked, as if its light did not turn with the camera")
+	}
+	if weights := materialWeights(look, 0.5); weights != (graphics.Vector{0, 0, 1, 0}) {
+		test.Errorf("a sheen material is weighted %v, want the sheen alone", weights)
+	}
+	if opacity := minimumAlpha(look); opacity != 0.5 {
+		test.Errorf("a sheen material is at least %v opaque, want its look's 0.5", opacity)
+	}
+	unlit := &scene.Material{Kind: scene.WaterKind, Shading: &scene.Shading{Simple: scene.SimpleLook{Lighting: scene.SimpleUnlit}}}
+	if shadedOnTheGPU(unlit, false) || !shadedOnTheGPU(unlit, true) {
+		test.Error("an unlit shading is shaded on the GPU when still, or baked when moving")
 	}
 }
 

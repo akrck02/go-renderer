@@ -10,4 +10,8 @@ type Limits struct {
 	// ReadsLargeIndices is whether indexed draws may use 32-bit indices: always on desktop
 	// OpenGL, OpenGL ES 3 and WebGL2; on OpenGL ES 2 only with OES_element_index_uint.
 	ReadsLargeIndices bool
+	// ReadsHalfFloatTextures is whether the device takes and filters textures of half floats
+	// (RGBA16F), which shadings' data textures are uploaded as: desktop OpenGL, OpenGL ES 3 and
+	// WebGL2. Without them a shading reads its data textures as zeros.
+	ReadsHalfFloatTextures bool
 }

@@ -91,6 +91,7 @@ const (
 	StreamDraw         Enum = 0x88E0
 
 	Float          Enum = 0x1406
+	HalfFloat      Enum = 0x140B // OpenGL ES 3 and WebGL2
 	UnsignedByte   Enum = 0x1401
 	UnsignedShort  Enum = 0x1403
 	UnsignedInt    Enum = 0x1405
@@ -108,6 +109,7 @@ const (
 	Luminance        Enum = 0x1909
 	RGB              Enum = 0x1907
 	RGBA             Enum = 0x1908
+	RGBA16F          Enum = 0x881A // half floats in four channels: OpenGL ES 3 and WebGL2
 	UnpackAlignment  Enum = 0x0CF5
 	Nearest          Enum = 0x2600
 	Repeat           Enum = 0x2901
@@ -305,6 +307,10 @@ type Limits struct {
 	// ReadsLargeIndices is whether indexed draws may use 32-bit indices: always on desktop
 	// OpenGL, OpenGL ES 3 and WebGL2; on OpenGL ES 2 only with OES_element_index_uint.
 	ReadsLargeIndices bool
+	// ReadsHalfFloatTextures is whether the device takes and filters textures of half floats
+	// (RGBA16F), which shadings' data textures are uploaded as: desktop OpenGL, OpenGL ES 3 and
+	// WebGL2. Without them a shading reads its data textures as zeros.
+	ReadsHalfFloatTextures bool
 }
 ```
 
@@ -340,6 +346,10 @@ type SceneRenderer struct {
 	// the picture shows where nothing is drawn: a headset's view of the room (go-meta-quest's openxr,
 	// Options.Passthrough). The surfaces drawn stay opaque.
 	SeeThrough bool
+	// Seconds is the time since any fixed moment, such as the program's start, that shadings read
+	// as time (scene.Shading): the program moves it on before each Draw. The core's own shading
+	// stands still.
+	Seconds float64
 
 	// Has unexported fields.
 }
@@ -351,6 +361,7 @@ type SceneRenderer struct {
 | `func (renderer *SceneRenderer) Draw(world *scene.Scene, camera viewpoint.Lens, width, height int)` | Draw draws a frame of the scene seen by the camera, in the target framebuffer of width × height pixels. |
 | `func (renderer *SceneRenderer) DrawViews(world *scene.Scene, covering viewpoint.Lens, aspect float32, views []View)` | DrawViews plans the frame once, from covering (see viewpoint.CoveringLens) and its aspect (width over height), and draws it in every view with the view's own matrices and eye. |
 | `func (renderer *SceneRenderer) Release()` | Release deletes everything the renderer made in its context: its programs, its meshes' buffers, its textures, the overlay's atlases and buffers. |
+| `func (renderer *SceneRenderer) ShadingError(shading *scene.Shading) error` | ShadingError is why a shading's OpenGL ES source could not be built into a program in this renderer's context (ShaderNotCompiled or ProgramNotLinked, with the driver's log), or nil when it was built or has not been drawn yet. |
 
 ### Shader
 

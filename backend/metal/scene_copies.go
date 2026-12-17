@@ -134,3 +134,47 @@ func (collected *collectedCopies) take() []unsafe.Pointer {
 	clear(collected.taken) // the copies are let go of: the reused list must not keep them
 	return collected.objects
 }
+
+// metalShading is a shading's pipelines in one renderer, built from its Metal source the first
+// time it is drawn and kept in Shading.GPU, or the error that stopped them: a source that does not
+// compile is tried once, and its material drawn by the core's shading.
+type metalShading struct {
+	pipelines scenePipelines
+	err       error
+}
+
+// scenePipelines are the scene's three pipelines for one library: opaque, blended by alpha, and
+// adding light.
+type scenePipelines struct{ opaque, blended, additive unsafe.Pointer }
+
+// pipeline is the pipeline for a pass: opaque, or blended by alpha or adding light.
+func (pipelines *scenePipelines) pipeline(blended, additive bool) unsafe.Pointer {
+	switch {
+	case !blended:
+		return pipelines.opaque
+	case additive:
+		return pipelines.additive
+	default:
+		return pipelines.blended
+	}
+}
+
+func (shading *metalShading) appendObjects(into []unsafe.Pointer) []unsafe.Pointer {
+	return appendMade(into, shading.pipelines.opaque, shading.pipelines.blended, shading.pipelines.additive)
+}
+
+// metalDataTexture is a shading's data texture on the GPU, kept in DataTexture.GPU.
+type metalDataTexture struct {
+	handle  unsafe.Pointer
+	version uint64 // the data texture's version it was filled from
+}
+
+// outdated tells whether the texture, nil when there is none yet, was filled from another version
+// of the data than the one it is at.
+func (texture *metalDataTexture) outdated(version uint64) bool {
+	return texture == nil || texture.version != version
+}
+
+func (texture *metalDataTexture) appendObjects(into []unsafe.Pointer) []unsafe.Pointer {
+	return appendMade(into, texture.handle)
+}

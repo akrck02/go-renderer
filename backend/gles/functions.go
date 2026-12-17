@@ -45,6 +45,7 @@ const (
 	StreamDraw         Enum = 0x88E0
 
 	Float          Enum = 0x1406
+	HalfFloat      Enum = 0x140B // OpenGL ES 3 and WebGL2
 	UnsignedByte   Enum = 0x1401
 	UnsignedShort  Enum = 0x1403
 	UnsignedInt    Enum = 0x1405
@@ -62,6 +63,7 @@ const (
 	Luminance        Enum = 0x1909
 	RGB              Enum = 0x1907
 	RGBA             Enum = 0x1908
+	RGBA16F          Enum = 0x881A // half floats in four channels: OpenGL ES 3 and WebGL2
 	UnpackAlignment  Enum = 0x0CF5
 	Nearest          Enum = 0x2600
 	Repeat           Enum = 0x2901

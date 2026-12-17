@@ -308,5 +308,5 @@ func (functions *desktopFunctions) DrawElements(mode gles.Enum, count int, kind 
 func (functions *desktopFunctions) Limits() gles.Limits {
 	var largestSide int32
 	gl.GetIntegerv(gl.MAX_TEXTURE_SIZE, &largestSide)
-	return gles.Limits{LargestTextureSide: int(largestSide), ReadsLargeIndices: true}
+	return gles.Limits{LargestTextureSide: int(largestSide), ReadsLargeIndices: true, ReadsHalfFloatTextures: true}
 }

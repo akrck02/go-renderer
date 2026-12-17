@@ -20,8 +20,8 @@ type frameShading struct {
 	sunColour     graphics.Vector
 	ambientGround graphics.Vector // the ground's light times the ambient amount
 	ambientSpan   graphics.Vector // (sky - ground) × ambient: added as the normal turns up
-	waterLight    graphics.Vector // sky × ambient + sun × its height: water's flat light
-	skyReflection graphics.Vector // the sky × brightness, which water reflects at grazing angles
+	sheenLight    graphics.Vector // sky × ambient + sun × its height: the sky sheen's flat light
+	skyReflection graphics.Vector // the sky × brightness, which the sheen turns towards at grazing angles
 	fogColour     graphics.Vector
 	settings      graphics.Vector // vertical scale, its inverse, -, brightness
 	fog           graphics.Vector // fog near, 1 / (far - near) (0 without fog), -, -
@@ -40,7 +40,7 @@ func shadingFor(environment scene.Environment, light scene.Daylight, camera view
 		sunColour:     light.LightColor,
 		ambientGround: scaled(light.GroundLight, ambient),
 		ambientSpan:   scaled(difference(light.SkyLight, light.GroundLight), ambient),
-		waterLight:    scaled(light.SkyLight, ambient).Add(scaled(light.LightColor, max(sunDirection[1], 0))),
+		sheenLight:    scaled(light.SkyLight, ambient).Add(scaled(light.LightColor, max(sunDirection[1], 0))),
 		skyReflection: scaled(light.SkyLight, light.Brightness),
 		fogColour:     light.Fog,
 		settings:      graphics.Vector{verticalScale, 1 / verticalScale, 0, light.Brightness},
@@ -51,28 +51,62 @@ func shadingFor(environment scene.Environment, light scene.Daylight, camera view
 	return shading
 }
 
-// materialWeights selects a material's shading in scene.v.pica without branches: x lit, y flat
-// (unlit, waterfalls), z water, each 1 or 0; w is the glow of glowing materials, which shine with
-// their own colour as the light goes.
-func materialWeights(kind scene.MaterialKind, brightness float32) graphics.Vector {
-	switch kind {
+// vertexLook is how scene.v.pica and the bake light a material's vertices: its simple look
+// (scene.SimpleLook), and whether it glows with its own colour in the dark (the core's GlowKind).
+type vertexLook struct {
+	simple scene.SimpleLook
+	glows  bool
+}
+
+// waterMinimumOpacity is how opaque the core's water is at least: never more than a quarter clear.
+const waterMinimumOpacity = 0.75
+
+// lookOf is how the 3DS lights a material: its shading's simple look, or its core kind's, the
+// core's water being the sky sheen.
+// TODO(akrck02): the water kind's look moves to the water package's shading (proposal 7, T14).
+func lookOf(material *scene.Material) vertexLook {
+	if material.Shading != nil {
+		return vertexLook{simple: material.Shading.Simple}
+	}
+	switch material.Kind {
 	case scene.LitKind:
-		return graphics.Vector{1, 0, 0, 0}
+		return vertexLook{simple: scene.SimpleLook{Lighting: scene.SimpleLit}}
 	case scene.GlowKind:
-		return graphics.Vector{1, 0, 0, (1 - brightness) * 1.4}
+		return vertexLook{simple: scene.SimpleLook{Lighting: scene.SimpleLit}, glows: true}
 	case scene.WaterKind:
+		return vertexLook{simple: scene.SimpleLook{Lighting: scene.SimpleSkySheen, MinimumOpacity: waterMinimumOpacity}}
+	default:
+		return vertexLook{simple: scene.SimpleLook{Lighting: scene.SimpleUnlit}}
+	}
+}
+
+// shadedOnTheGPU tells whether a material's vertices are lit by scene.v.pica at every frame
+// rather than baked once: the sky sheen's light turns with the camera, and a moving node's with
+// how it turns.
+func shadedOnTheGPU(material *scene.Material, moving bool) bool {
+	return moving || lookOf(material).simple.Lighting == scene.SimpleSkySheen
+}
+
+// materialWeights selects a look's shading in scene.v.pica without branches: x lit, y flat
+// (unlit, waterfalls), z the sky sheen, each 1 or 0; w is the glow of glowing materials, which
+// shine with their own colour as the light goes.
+func materialWeights(look vertexLook, brightness float32) graphics.Vector {
+	switch look.simple.Lighting {
+	case scene.SimpleLit:
+		if look.glows {
+			return graphics.Vector{1, 0, 0, (1 - brightness) * 1.4}
+		}
+		return graphics.Vector{1, 0, 0, 0}
+	case scene.SimpleSkySheen:
 		return graphics.Vector{0, 0, 1, 0}
 	default:
 		return graphics.Vector{0, 1, 0, 0}
 	}
 }
 
-// minimumAlpha is how opaque a material is at least: water is never more than a quarter clear.
-func minimumAlpha(kind scene.MaterialKind) float32 {
-	if kind == scene.WaterKind {
-		return 0.75
-	}
-	return 0
+// minimumAlpha is how opaque a look is at least (scene.SimpleLook.MinimumOpacity).
+func minimumAlpha(look vertexLook) float32 {
+	return look.simple.MinimumOpacity
 }
 
 // screenColour turns a linear colour into the screen's gamma and packs it as 0xRRGGBBAA, for

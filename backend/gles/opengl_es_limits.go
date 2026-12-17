@@ -28,7 +28,7 @@ func LimitsOfOpenGLES(largestSide int, version, extensions string) Limits {
 		}
 	}
 	readsLargeIndices := isES3 || slices.Contains(strings.Fields(extensions), largeIndicesExtension)
-	return Limits{LargestTextureSide: largestSide, ReadsLargeIndices: readsLargeIndices}
+	return Limits{LargestTextureSide: largestSide, ReadsLargeIndices: readsLargeIndices, ReadsHalfFloatTextures: isES3}
 }
 
 // majorVersionOf reads the major version from an OpenGL ES GL_VERSION string ("OpenGL ES 3.2

@@ -42,7 +42,7 @@ type framePath struct {
 // small interface would give them.
 func drawingPaths(test *testing.T) []framePath {
 	mesh := &scene.Mesh{Positions: []float32{0, 0, 0, 1, 0, 0, 0, 1, 0}, Normals: []float32{0, 1, 0, 0, 1, 0, 0, 1, 0}, UVs: []float32{0, 0, 1, 0, 0, 1}}
-	key := bakeKey{normalMatrix: identityNormals(), baseColour: graphics.Vector{1, 1, 1, 1}, kind: scene.LitKind, light: upwardLight(), lamps: lampAbove()}
+	key := bakeKey{normalMatrix: identityNormals(), baseColour: graphics.Vector{1, 1, 1, 1}, look: lookOf(&scene.Material{Kind: scene.LitKind}), light: upwardLight(), lamps: lampAbove()}
 	var baked, textured []float32
 	frameLights := []sceneplan.FrameLight{{Position: graphics.Vector{0, 1, 0, 1}, Color: graphics.Vector{1, 1, 1, 1}, Outer: 3}}
 	draws := sceneplan.DrawLights{Count: 1}

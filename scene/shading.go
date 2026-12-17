@@ -40,8 +40,10 @@ const MaximumShadingParameters = 8
 const MaximumDataTextures = 2
 
 // ShadingSources are a shading's surface shading function in each shading language. OpenGL is GLSL 4.1,
-// for backend/opengl; OpenGLES is GLSL ES 3.0, for backend/gles and the browser; Metal is the
-// Metal Shading Language, for backend/metal. A backend whose language is left empty draws the
+// for backend/opengl; OpenGLES is GLSL ES 1.00, for backend/gles and the browser; Metal is the
+// Metal Shading Language, for backend/metal. A GLSL source joins both stages of the scene program,
+// so it keeps its vertex part (displaced) inside #ifdef VERTEX_STAGE and its fragment part
+// (surfaceShading) inside #ifdef FRAGMENT_STAGE. A backend whose language is left empty draws the
 // material with the default shading.
 type ShadingSources struct {
 	OpenGL   string

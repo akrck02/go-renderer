@@ -111,9 +111,9 @@ func (renderer *SceneRenderer) drawCommands(commands []sceneplan.Command, view s
 
 func (renderer *SceneRenderer) drawCommand(command sceneplan.Command, view sceneplan.Viewpoint) {
 	draw := renderer.drawBaked
-	if command.Material.Kind == scene.WaterKind || command.Node.Moving {
-		// Water's light depends on the camera, and a moving node's on how it turns: both are lit
-		// on the GPU, from a copy of the mesh made once, instead of baked again and again.
+	if shadedOnTheGPU(command.Material, command.Node.Moving) {
+		// The sky sheen's light depends on the camera, and a moving node's on how it turns: both
+		// are lit on the GPU, from a copy of the mesh made once, instead of baked again and again.
 		draw = renderer.drawShaded
 		renderer.prepareShaded(command)
 	} else {
@@ -148,15 +148,16 @@ func (renderer *SceneRenderer) prepareBaked(command sceneplan.Command) {
 	setVector(renderer.texturePlacement, graphics.Vector(sceneplan.TexturePlacement(command.Material)))
 }
 
-// prepareShaded binds the full shader and sets what one command it draws needs: water, or a
-// moving node's lit, flat or glowing mesh.
+// prepareShaded binds the full shader and sets what one command it draws needs: the sky sheen,
+// or a moving node's lit, flat or glowing mesh.
 func (renderer *SceneRenderer) prepareShaded(command sceneplan.Command) {
-	renderer.textures.useNone() // shaded on the GPU: water and moving nodes draw without textures
-	renderer.bind(renderer.water)
-	places := renderer.waterPlaces
+	renderer.textures.useNone() // shaded on the GPU: sheens and moving nodes draw without textures
+	renderer.bind(renderer.shaded)
+	places := renderer.shadedPlaces
+	look := lookOf(command.Material)
 	setVector(places.baseColour, sceneplan.BaseColorOf(command.Material))
-	setVector(places.weights, materialWeights(command.Material.Kind, renderer.light.brightness))
-	setVector(places.minimumAlpha, graphics.Vector{minimumAlpha(command.Material.Kind), 0, 0, 0})
+	setVector(places.weights, materialWeights(look, renderer.light.brightness))
+	setVector(places.minimumAlpha, graphics.Vector{minimumAlpha(look), 0, 0, 0})
 	SetMatrix(places.model, command.World)
 	normal := sceneplan.NormalMatrix(command.World) // column by column
 	for row := range 3 {
@@ -179,7 +180,7 @@ func (renderer *SceneRenderer) drawBaked(command sceneplan.Command, mesh *scene.
 	key := bakeKey{
 		normalMatrix: sceneplan.NormalMatrix(command.World),
 		baseColour:   sceneplan.BaseColorOf(command.Material),
-		kind:         command.Material.Kind,
+		look:         lookOf(command.Material),
 		light:        renderer.light,
 		lamps:        lampKeyOf(command.Lights, renderer.frame.Lights, command.World),
 		textured:     sceneplan.IsTextured(command.Material),

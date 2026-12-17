@@ -36,9 +36,8 @@ func deleteTexture(handle uint32) { gl.DeleteTextures(1, &handle) }
 
 // beginFrame deletes the textures of pictures the program let go of, and binds the placeholder:
 // other passes may have used the unit since the last frame.
-func (store *textureStore) beginFrame(program *shaderProgram) {
+func (store *textureStore) beginFrame() {
 	store.textures.DeleteReleased()
-	program.setInteger("surfaceTexture", surfaceTextureUnit)
 	gl.ActiveTexture(gl.TEXTURE0 + surfaceTextureUnit)
 	gl.BindTexture(gl.TEXTURE_2D, store.placeholder)
 	gl.ActiveTexture(gl.TEXTURE0)

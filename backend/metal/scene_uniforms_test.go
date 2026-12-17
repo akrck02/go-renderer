@@ -15,7 +15,8 @@ import (
 func TestUniformBlocksHaveTheShadersSizes(test *testing.T) {
 	sizes := map[string][2]uintptr{
 		"FrameUniforms":         {unsafe.Sizeof(frameUniforms{}), 544},
-		"DrawUniforms":          {unsafe.Sizeof(drawUniforms{}), 272},
+		"DrawUniforms":          {unsafe.Sizeof(drawUniforms{}), 288},
+		"ShadingUniforms":       {unsafe.Sizeof(shadingUniforms{}), 128},
 		"SkyUniforms":           {unsafe.Sizeof(skyUniforms{}), 352},
 		"ConstellationUniforms": {unsafe.Sizeof(constellationUniforms{}), 176},
 		"OverlaySizes":          {unsafe.Sizeof(overlaySizes{}), 32},
@@ -37,6 +38,7 @@ func TestUniformFieldsSitWhereTheShaderReadsThem(test *testing.T) {
 		"draw.lightPositions":   {unsafe.Offsetof(draw.lightPositions), 128},
 		"draw.lightColors":      {unsafe.Offsetof(draw.lightColors), 128 + 4*16},
 		"draw.texturePlacement": {unsafe.Offsetof(draw.texturePlacement), 128 + 8*16},
+		"draw.fogMakesOpaque":   {unsafe.Offsetof(draw.fogMakesOpaque), 128 + 9*16},
 		"frame.windDirection":   {unsafe.Offsetof(frame.windDirection), 4*64 + 12*16},
 		"frame.verticalScale":   {unsafe.Offsetof(frame.verticalScale), 4*64 + 12*16 + 4*8},
 		"frame.shadowsEnabled":  {unsafe.Offsetof(frame.shadowsEnabled), 4*64 + 12*16 + 4*8 + 13*4},
@@ -218,5 +220,27 @@ func TestASimplerLevelInItsOwnMaterialSwaysAsTheCommandsMaterialSaysAsOnOpenGL(t
 	caster.setMaterial(far, false)
 	if caster.sway != near.Sway {
 		test.Errorf("the far level's shadow sways %v; OpenGL's sways %v", caster.sway, near.Sway)
+	}
+}
+
+// Thick fog makes a surface opaque when its shading says so; without a shading drawn by Metal,
+// as the core's kinds from water on.
+func TestFogMakesASurfaceOpaqueAsItsShadingSays(test *testing.T) {
+	withMetal := scene.ShadingSources{Metal: "float4 surfaceShading();"}
+	cases := []struct {
+		name     string
+		material *scene.Material
+		opaque   bool
+	}{
+		{"a lit material", &scene.Material{}, false},
+		{"the core's water", &scene.Material{Kind: scene.WaterKind}, true},
+		{"a shading opaque in fog", &scene.Material{Shading: &scene.Shading{Sources: withMetal, OpaqueInFog: true}}, true},
+		{"a shading clear in fog, of a water kind", &scene.Material{Kind: scene.WaterKind, Shading: &scene.Shading{Sources: withMetal}}, false},
+		{"a shading with no Metal source", &scene.Material{Kind: scene.WaterKind, Shading: &scene.Shading{}}, true},
+	}
+	for _, each := range cases {
+		if opaque := fogMakesOpaque(each.material); opaque != each.opaque {
+			test.Errorf("%s: opaque in fog %v, want %v", each.name, opaque, each.opaque)
+		}
 	}
 }

@@ -196,6 +196,8 @@ static MTLPixelFormat pixelFormat(int format) {
 		return MTLPixelFormatDepth32Float;
 	case sceneFormatRGBA8:
 		return MTLPixelFormatRGBA8Unorm;
+	case sceneFormatRGBA32Float:
+		return MTLPixelFormatRGBA32Float;
 	default:
 		return MTLPixelFormatBGRA8Unorm;
 	}

@@ -11,6 +11,7 @@ enum {
 	sceneFormatRG32Float = 3, // the water level variation (two harmonics)
 	sceneFormatDepth32 = 5,   // shadow and seabed maps
 	sceneFormatRGBA8 = 6,     // pictures (surfaces, sky images, the overlay's), read as they are
+	sceneFormatRGBA32Float = 7, // a shading's data textures (scene.DataTexture), four floats a cell
 };
 
 // Blending of a pipeline.

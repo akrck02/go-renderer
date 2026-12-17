@@ -57,7 +57,7 @@ type recordedDraw struct {
 
 // unlimited is a pretend device that takes anything, so nothing is fitted: what the recorder
 // answers unless a test sets its limits.
-var unlimited = Limits{LargestTextureSide: 1 << 30, ReadsLargeIndices: true}
+var unlimited = Limits{LargestTextureSide: 1 << 30, ReadsLargeIndices: true, ReadsHalfFloatTextures: true}
 
 func newRecorder() *recorder {
 	return &recorder{uniforms: map[string]Uniform{}, bufferUploads: map[Enum]int{}, parameters: map[Enum]int32{},

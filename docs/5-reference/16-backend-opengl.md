@@ -129,6 +129,7 @@ type SceneRenderer struct {
 | `func (renderer *SceneRenderer) DrawOver(world *scene.Scene, camera viewpoint.Lens, area Area, seconds float64)` | DrawOver renders the scene from the camera into an area over what the framebuffer holds there: it clears only the depth and draws no sky, so the scene floats over the one behind it (a radar in a corner of a game's view). |
 | `func (renderer *SceneRenderer) DrawOverlay(world *scene.Scene, width, height int)` | DrawOverlay draws a scene's overlay (its labels, notices and drawing) over the whole of the current framebuffer. |
 | `func (renderer *SceneRenderer) Release()` | Release deletes everything the renderer made in its context: its programs, its meshes' buffers and instance batches, its textures, its shadow and seabed maps, the sky's, and the overlay's. |
+| `func (renderer *SceneRenderer) ShadingError(shading *scene.Shading) error` | ShadingError is why a shading's OpenGL source could not be built into a program in this renderer's context (ShaderNotCompiled or ProgramNotLinked, with the driver's log), or nil when it was built or has not been drawn yet. |
 
 ### ShadowSettings
 

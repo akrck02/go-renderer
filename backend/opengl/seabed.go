@@ -64,21 +64,23 @@ func (seabed *seabedMap) render(region sceneplan.GroundDepthRegion, commands []s
 	})
 }
 
-// bindForWater gives the lighting program the seabed map (texture unit 2) and the water colors.
+// bindForWater gives a scene program the ground depth map (texture unit 2), which a surface reads
+// through groundHeightBelow, and the water colors.
 func (seabed *seabedMap) bindForWater(program *shaderProgram, water *scene.Water) {
-	enabled := water != nil && seabed.plan.Available
-	program.setInteger("seabedMap", 2)
+	program.setInteger("groundDepthMap", 2)
 	// bound even when unused: some drivers check every sampler on every draw
 	gl.ActiveTexture(gl.TEXTURE2)
 	gl.BindTexture(gl.TEXTURE_2D, seabed.depthTexture)
 	gl.ActiveTexture(gl.TEXTURE0)
-	if !enabled {
-		program.setInteger("seabedEnabled", 0)
+	program.setInteger("groundDepthAvailable", boolToInteger(seabed.plan.Available))
+	if !seabed.plan.Available {
 		return
 	}
-	program.setInteger("seabedEnabled", 1)
-	program.setMatrix("seabedViewProjection", seabed.plan.Region.ViewProjection)
-	gl.Uniform2f(program.location("seabedHeightRange"), seabed.plan.Region.Top, seabed.plan.Region.Bottom)
+	program.setMatrix("groundDepthViewProjection", seabed.plan.Region.ViewProjection)
+	gl.Uniform2f(program.location("groundDepthHeightRange"), seabed.plan.Region.Top, seabed.plan.Region.Bottom)
+	if water == nil {
+		return
+	}
 	program.setVector4("waterShallowColor", sceneplan.ShallowColorOf(water))
 	effective := water.Effective()
 	program.setFloat("waterColorDepth", effective.ColorDepth)

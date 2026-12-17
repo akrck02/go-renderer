@@ -9,10 +9,9 @@ var lightUniformNames = [2][sceneplan.MaxLightsPerDraw]string{
 	{"lightColors[0]", "lightColors[1]", "lightColors[2]", "lightColors[3]"},
 }
 
-// setDrawLights gives the scene shader the point lights a draw takes: positions with the outer
+// setDrawLights gives a scene program the point lights a draw takes: positions with the outer
 // radius, colours with the inner one. The program sends only what changed since the last draw.
-func (renderer *SceneRenderer) setDrawLights(lights sceneplan.DrawLights) {
-	program := renderer.program
+func (renderer *SceneRenderer) setDrawLights(program *program, lights sceneplan.DrawLights) {
 	program.setInteger("lightCount", int32(lights.Count))
 	for slot, index := range lights.Indices[:lights.Count] {
 		light := &renderer.frameLights[index]

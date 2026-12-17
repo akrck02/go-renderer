@@ -1,0 +1,68 @@
+package gles
+
+import (
+	"math"
+	"strings"
+	"testing"
+
+	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/scene"
+)
+
+// lavaSource is a made-up surface in GLSL ES 1.00 that is not water: it glows with its first
+// parameter where its data texture is hot, over its second, the crust.
+const lavaSource = `
+vec4 surfaceShading(vec4 color, vec3 towardsCamera) {
+    float heat = texture2D(shadingDataFirst, (worldPosition.xz + 10.0) / 20.0).r;
+    return vec4(mix(shadingParameters[1].rgb, shadingParameters[0].rgb, heat), 1.0);
+}
+`
+
+// The scene program of a shading is the core's prelude and main around the shading's own
+// surfaceShading: a source reads the documented inputs and gets the fog and the gamma, and the
+// core's water is not in it.
+func TestTheLavaShadingsGLSLESSourceJoinsTheSceneProgram(test *testing.T) {
+	fake, renderer, lens := newTexturedScene(test)
+	lava := &scene.Shading{Name: "lava", Sources: scene.ShadingSources{OpenGLES: lavaSource}}
+	lava.Parameters[0] = graphics.Vector{1, 0.25, 0, 1}
+	lava.DataTextures[0] = &scene.DataTexture{Columns: 1, Rows: 1, Channels: 1, Values: []float32{1}}
+	world := scene.New()
+	world.Nodes = append(world.Nodes, triangle(&scene.Material{Shading: lava}, []float32{0, 0, 1, 0, 0, 1}))
+	renderer.Draw(world, lens, 640, 480)
+	joined := fake.sourcesWith(lavaSource)
+	if len(joined) != 1 {
+		test.Fatalf("the lava's source is in %d shaders, want the fragment shader alone", len(joined))
+	}
+	for _, part := range []string{"#version 100\n#define FRAGMENT_STAGE\n", "uniform vec4 shadingParameters[8];", "uniform sampler2D shadingDataFirst;", "float groundHeightBelow(", "gl_FragColor = "} {
+		if !strings.Contains(joined[0], part) {
+			test.Errorf("the lava's fragment shader lacks %q", part)
+		}
+	}
+	if strings.Contains(joined[0], "shadeWater") {
+		test.Error("the lava's fragment shader holds the core's water")
+	}
+	if built := renderer.shadingProgramOf(lava); built.program == nil {
+		test.Errorf("the lava has no program of its own: %v", built.err)
+	}
+}
+
+// A data texture is sent to the GPU as half floats: each number becomes the nearest one a half
+// float holds, so a shading reads what the program wrote, to its precision.
+func TestADataTextureIsSentAsTheNearestHalfFloats(test *testing.T) {
+	cases := []struct {
+		value float32
+		bits  uint16
+	}{
+		{0, 0x0000}, {1, 0x3c00}, {-2, 0xc000}, {0.5, 0x3800}, {65504, 0x7bff},
+		{1e6, 0x7c00},                     // past the largest: infinity
+		{1.0 / 16777216, 0x0001},          // the smallest subnormal
+		{1e-9, 0x0000},                    // below it: zero
+		{1 + 1.0/2048 + 1.0/8192, 0x3c01}, // rounded to the nearest
+		{float32(math.NaN()), 0x7e00},
+	}
+	for _, each := range cases {
+		if bits := halfFloatBits(each.value); bits != each.bits {
+			test.Errorf("%v is sent as %#04x, want %#04x", each.value, bits, each.bits)
+		}
+	}
+}

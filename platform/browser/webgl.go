@@ -238,8 +238,9 @@ func (webgl *WebGL) DrawElements(mode gles.Enum, count int, kind gles.Enum, offs
 	webgl.call("drawElements", uint32(mode), count, uint32(kind), offset)
 }
 
-// Limits implements gles.Functions: the context's largest texture side, and 32-bit indices, which
-// WebGL2 always reads.
+// Limits implements gles.Functions: the context's largest texture side, and 32-bit indices and
+// half-float textures, which WebGL2 always reads.
 func (webgl *WebGL) Limits() gles.Limits {
-	return gles.Limits{LargestTextureSide: webgl.call("getParameter", maximumTextureSize).Int(), ReadsLargeIndices: true}
+	return gles.Limits{LargestTextureSide: webgl.call("getParameter", maximumTextureSize).Int(), ReadsLargeIndices: true,
+		ReadsHalfFloatTextures: true}
 }

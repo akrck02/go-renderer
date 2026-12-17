@@ -96,3 +96,35 @@ func TestPicturesAreTurnedLinearByThePowerOpenGLUses(test *testing.T) {
 		}
 	}
 }
+
+// lavaSource is a made-up surface in Metal Shading Language that is not water: it glows with its
+// first parameter where its data texture is hot, over its second, the crust.
+const lavaSource = `
+float4 surfaceShading(float4 color, float3 towardsCamera, SceneVaryings input, bool front,
+                      constant FrameUniforms &frame, constant DrawUniforms &draw, constant ShadingUniforms &shading,
+                      depth2d<float> shadowMap, depth2d<float> groundDepthMap,
+                      texture2d<float> shadingDataFirst, texture2d<float> shadingDataSecond) {
+    float heat = shadingDataFirst.sample(shadingDataSampler, (input.worldPosition.xz + 10.0) / 20.0).r;
+    return float4(mix(shading.parameters[1].rgb, shading.parameters[0].rgb, heat), 1.0);
+}
+`
+
+// A shading's library is the scene's two stages around its own surfaceShading: the header, the
+// preludes and the main functions, with a displaced that leaves still what does not move, and
+// none of the core's water, sky or overlay.
+func TestTheLavaShadingsMetalSourceJoinsTheSceneStages(test *testing.T) {
+	library := shadingLibrarySource(lavaSource, false)
+	for _, part := range []string{sceneShaderHeader, sceneVertexPrelude, sceneFragmentPrelude, stillDisplacement, lavaSource, sceneVertexMain, sceneFragmentMain} {
+		if !strings.Contains(library, part) {
+			test.Errorf("the lava's library lacks %.60q", part)
+		}
+	}
+	for _, core := range []string{"shadeWater", "skyFragment", "overlayFragment"} {
+		if strings.Contains(library, core) {
+			test.Errorf("the lava's library holds the core's %s", core)
+		}
+	}
+	if strings.Contains(shadingLibrarySource(lavaSource, true), stillDisplacement) {
+		test.Error("a shading that moves its vertices is given the still displaced too")
+	}
+}

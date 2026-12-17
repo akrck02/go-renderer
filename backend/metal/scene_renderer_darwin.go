@@ -39,7 +39,8 @@ type SceneRenderer struct {
 	device    unsafe.Pointer
 	planner   *sceneplan.Planner
 	pipelines struct {
-		scene, sceneBlended, sceneAdditive, depthOnly, depthMasked, sky, constellationLines, constellationPoints, overlay unsafe.Pointer
+		scene                                                                         scenePipelines // the core's surface
+		depthOnly, depthMasked, sky, constellationLines, constellationPoints, overlay unsafe.Pointer
 	}
 	depthStates struct {
 		drawing, blended, shadow, overlay unsafe.Pointer
@@ -48,7 +49,9 @@ type SceneRenderer struct {
 	shadowResolution int32
 	seabedMap        unsafe.Pointer
 	maskedDepthInUse bool // the masked depth pipeline is in use in the depth-only pass being drawn
-	placeholders     struct{ panorama, cube, levelVariation, instances, uvs unsafe.Pointer }
+	placeholders     struct{ panorama, cube, levelVariation, shadingData, instances, uvs unsafe.Pointer }
+	noShading        shadingUniforms // what the core's pipelines read where a shading's parameters go
+	texels           []float32       // a data texture's texels on their way to the GPU, reused
 	textures         *textureStore
 	constellations   *constellationBuffer
 	collected        *collectedCopies // what the scene objects the program let go of held on the GPU
@@ -107,9 +110,9 @@ func (renderer *SceneRenderer) preparePipelines() error {
 		vertex, fragment string
 		blending         C.int
 	}{
-		{&pipelines.scene, "sceneVertex", "sceneFragment", C.sceneBlendNone},
-		{&pipelines.sceneBlended, "sceneVertex", "sceneFragment", C.sceneBlendAlpha},
-		{&pipelines.sceneAdditive, "sceneVertex", "sceneFragment", C.sceneBlendAdditive},
+		{&pipelines.scene.opaque, "sceneVertex", "sceneFragment", C.sceneBlendNone},
+		{&pipelines.scene.blended, "sceneVertex", "sceneFragment", C.sceneBlendAlpha},
+		{&pipelines.scene.additive, "sceneVertex", "sceneFragment", C.sceneBlendAdditive},
 		{&pipelines.depthOnly, "sceneVertex", "", C.sceneBlendNone},
 		{&pipelines.depthMasked, "sceneVertex", "maskedDepthFragment", C.sceneBlendNoColour},
 		{&pipelines.sky, "skyVertex", "skyFragment", C.sceneBlendNone},
@@ -163,6 +166,9 @@ func (renderer *SceneRenderer) prepareTextures() {
 	flat := []float32{0, 0}
 	placeholders.levelVariation = renderer.newTexture(C.sceneFormatRG32Float, 1, 1, false, false)
 	C.sceneTextureWrite(placeholders.levelVariation, 0, 1, 1, unsafe.Pointer(&flat[0]), 8)
+	zeros := [texelChannels]float32{}
+	placeholders.shadingData = renderer.newTexture(C.sceneFormatRGBA32Float, 1, 1, false, false)
+	C.sceneTextureWrite(placeholders.shadingData, 0, 1, 1, unsafe.Pointer(&zeros[0]), C.long(len(zeros)*4))
 	placeholders.instances = renderer.newBuffer(nil)
 }
 
@@ -185,11 +191,11 @@ func (renderer *SceneRenderer) newBuffer(values []float32) unsafe.Pointer {
 // TODO(akrck02): let go of those too when the renderer closes.
 func (renderer *SceneRenderer) Close() {
 	for _, object := range []unsafe.Pointer{
-		renderer.pipelines.scene, renderer.pipelines.sceneBlended, renderer.pipelines.sceneAdditive, renderer.pipelines.depthOnly, renderer.pipelines.depthMasked, renderer.pipelines.sky,
+		renderer.pipelines.scene.opaque, renderer.pipelines.scene.blended, renderer.pipelines.scene.additive, renderer.pipelines.depthOnly, renderer.pipelines.depthMasked, renderer.pipelines.sky,
 		renderer.pipelines.constellationLines, renderer.pipelines.constellationPoints, renderer.pipelines.overlay,
 		renderer.depthStates.drawing, renderer.depthStates.blended, renderer.depthStates.shadow, renderer.depthStates.overlay,
 		renderer.shadowMap, renderer.seabedMap, renderer.placeholders.panorama, renderer.placeholders.cube,
-		renderer.placeholders.levelVariation, renderer.placeholders.instances, renderer.placeholders.uvs, renderer.textures.placeholder,
+		renderer.placeholders.levelVariation, renderer.placeholders.shadingData, renderer.placeholders.instances, renderer.placeholders.uvs, renderer.textures.placeholder,
 		renderer.overlay.atlas, renderer.overlay.buffer,
 		renderer.device,
 	} {
@@ -271,31 +277,22 @@ type sceneResources struct {
 	lights               []sceneplan.FrameLight // the frame's point lights, which each draw takes a few of
 }
 
-// bindScene sets the scene pipeline and what it reads: the frame's uniforms, the level variation,
-// the shadow and seabed maps. Called again after the sky, which binds its own in the same places.
+// bindScene sets the core's scene pipeline and what it reads: the frame's uniforms, the level
+// variation, the shadow and ground depth maps. Called again after the sky, which binds its own in
+// the same places.
 func (renderer *SceneRenderer) bindScene(encoder unsafe.Pointer, resources sceneResources, blended bool) {
+	C.sceneEncoderSetPipeline(encoder, renderer.pipelines.scene.pipeline(blended, false))
 	if blended {
-		C.sceneEncoderSetPipeline(encoder, renderer.pipelines.sceneBlended)
 		C.sceneEncoderSetDepthState(encoder, renderer.depthStates.blended)
 	} else {
-		C.sceneEncoderSetPipeline(encoder, renderer.pipelines.scene)
 		C.sceneEncoderSetDepthState(encoder, renderer.depthStates.drawing)
 	}
 	size := C.long(unsafe.Sizeof(*resources.uniforms))
 	C.sceneEncoderSetVertexBytes(encoder, unsafe.Pointer(resources.uniforms), size, 2)
 	C.sceneEncoderSetFragmentBytes(encoder, unsafe.Pointer(resources.uniforms), size, 0)
-	C.sceneEncoderSetVertexTexture(encoder, resources.levelVariation, 0)
 	C.sceneEncoderSetFragmentTexture(encoder, renderer.shadowMapOrPlaceholder(), 0)
 	C.sceneEncoderSetFragmentTexture(encoder, renderer.seabedMap, 1)
-}
-
-// setBlendedPipeline draws the next transparent commands by alpha, or adding their light.
-func (renderer *SceneRenderer) setBlendedPipeline(encoder unsafe.Pointer, additive bool) {
-	if additive {
-		C.sceneEncoderSetPipeline(encoder, renderer.pipelines.sceneAdditive)
-		return
-	}
-	C.sceneEncoderSetPipeline(encoder, renderer.pipelines.sceneBlended)
+	renderer.bindCoreShading(encoder, resources.levelVariation)
 }
 
 // drawCommands draws opaque or transparent commands from the camera, through the planner's walk.
@@ -304,7 +301,8 @@ func (renderer *SceneRenderer) drawCommands(encoder unsafe.Pointer, commands []s
 		return
 	}
 	renderer.bindScene(encoder, resources, blended)
-	renderer.drawer = commandDrawer{renderer: renderer, encoder: encoder, which: sceneplan.MainPass, resources: resources}
+	renderer.drawer = commandDrawer{renderer: renderer, encoder: encoder, which: sceneplan.MainPass, resources: resources,
+		pipelines: &renderer.pipelines.scene, blended: blended}
 	renderer.planner.Walk(commands, view, &renderer.drawer)
 }
 
@@ -316,25 +314,28 @@ type commandDrawer struct {
 	which     sceneplan.Pass
 	resources sceneResources // the main pass's: its lights and level variation
 	uniforms  drawUniforms
-	additive  bool // the transparent commands are drawn with the additive pipeline
+	pipelines *scenePipelines // the main pass's: the core's, or a shading's
+	blended   bool            // the main pass draws the transparent commands
+	additive  bool            // the transparent commands are drawn adding light
 }
 
-// SetBlending switches between the blended pipelines bindScene and setBlendedPipeline set: by
-// alpha, or adding light.
+// SetBlending switches between the blended pipelines: by alpha, or adding light.
 func (drawer *commandDrawer) SetBlending(blending sceneplan.Blending) {
 	additive := blending == sceneplan.BlendAdditive
 	if blending == sceneplan.BlendNone || additive == drawer.additive {
 		return
 	}
 	drawer.additive = additive
-	drawer.renderer.setBlendedPipeline(drawer.encoder, additive)
+	C.sceneEncoderSetPipeline(drawer.encoder, drawer.pipelines.pipeline(drawer.blended, additive))
 }
 
 // BeginCommand fills the uniforms of the command's draws: all of its material, lights and place
-// in the main pass, what its depth needs in the shadow pass.
+// in the main pass, with the pipelines its material is drawn by; what its depth needs in the
+// shadow pass.
 func (drawer *commandDrawer) BeginCommand(command sceneplan.Command) {
 	if drawer.which == sceneplan.MainPass {
 		drawer.uniforms = drawUniformsFor(command, drawer.resources.levelVariationActive, drawer.resources.lights)
+		drawer.useShadingOf(command.Material)
 	} else {
 		drawer.uniforms = casterUniforms(command)
 	}
@@ -343,14 +344,16 @@ func (drawer *commandDrawer) BeginCommand(command sceneplan.Command) {
 	}
 }
 
-// SwitchMaterial writes a level's own material into the uniforms; a caster's depth pipeline
-// follows it (plain or masked).
+// SwitchMaterial writes a level's own material into the uniforms, with its pipelines in the main
+// pass; a caster's depth pipeline follows it (plain or masked).
 func (drawer *commandDrawer) SwitchMaterial(_ sceneplan.Command, material *scene.Material) {
 	main := drawer.which == sceneplan.MainPass
 	drawer.uniforms.setMaterial(material, main)
-	if !main {
-		drawer.renderer.setDepthPipeline(drawer.encoder, material)
+	if main {
+		drawer.useShadingOf(material)
+		return
 	}
+	drawer.renderer.setDepthPipeline(drawer.encoder, material)
 }
 
 // Draw draws a mesh, or a batch of instances, in one call.
@@ -408,7 +411,7 @@ func (renderer *SceneRenderer) drawShadows(frame unsafe.Pointer, environment sce
 	C.sceneEncoderSetDepthBias(encoder, 4, 2)
 	uniforms := shadowPassUniforms(environment, plan.Shadow.Region, seconds)
 	C.sceneEncoderSetVertexBytes(encoder, unsafe.Pointer(&uniforms), C.long(unsafe.Sizeof(uniforms)), 2)
-	C.sceneEncoderSetVertexTexture(encoder, renderer.placeholders.levelVariation, 0)
+	renderer.bindCoreShading(encoder, renderer.placeholders.levelVariation)
 	renderer.drawer = commandDrawer{renderer: renderer, encoder: encoder, which: sceneplan.ShadowPass}
 	for _, command := range plan.Commands {
 		if !sceneplan.CastsShadow(command) {
@@ -473,7 +476,7 @@ func (renderer *SceneRenderer) drawSeabed(frame unsafe.Pointer, plan sceneplan.G
 	C.sceneEncoderSetDepthState(encoder, renderer.depthStates.shadow)
 	uniforms := seabedPassUniforms(plan.Region)
 	C.sceneEncoderSetVertexBytes(encoder, unsafe.Pointer(&uniforms), C.long(unsafe.Sizeof(uniforms)), 2)
-	C.sceneEncoderSetVertexTexture(encoder, renderer.placeholders.levelVariation, 0)
+	renderer.bindCoreShading(encoder, renderer.placeholders.levelVariation)
 	for _, command := range plan.Casters {
 		// the whole mesh, without culling or levels of detail
 		renderer.setDepthPipeline(encoder, command.Material)

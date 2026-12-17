@@ -105,6 +105,14 @@ the author's decision.
   texture (repeated, clamped or mirrored; smooth or sharp) are six samplers, and each draw names
   one. Written without a Mac: still to be built and looked at on
   one.
+- **Shadings in libraries of their own** (`backend/metal/shading_pipelines_darwin.go`): a material
+  whose `Shading.Sources.Metal` is set gets a library built from the scene shader's parts around
+  its `surfaceShading` (and `displaced`), and three pipelines (opaque, blended, added), the first
+  time it is drawn. Its parameters go in a buffer of their own (`ShadingUniforms`, 128 bytes) and
+  its data textures in RGBA32Float. A library that does not compile is drawn by the core's
+  shading (`SceneRenderer.ShadingError`). Written without a Mac: still to be checked on one by
+  `TestALavaShadingsLibraryCompiles`, `TestTheSceneShadersCompile` and the visor's
+  `TestMetalDrawsTheSceneLikeOpenGL`.
 - **Memoryless depth buffer** where the GPU allows it (Apple silicon): nothing reads it after the
   frame, so it takes no memory.
 - **The viewer** chooses with `-backend` (Metal on macOS, falling back to OpenGL), and the visor

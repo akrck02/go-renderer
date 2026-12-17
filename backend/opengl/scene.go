@@ -44,10 +44,17 @@ type SceneRenderer struct {
 	levelVariation      *levelVariationTexture
 	seabed              *seabedMap
 	textures            *textureStore
-	frameLights         []sceneplan.FrameLight                     // the frame's point lights, which each draw takes a few of
-	lightValues         [2][4 * sceneplan.MaxLightsPerDraw]float32 // the draw's lights as uniforms: positions, colours
-	matrices            sceneplan.CameraMatrices                   // the last DrawIn's camera, which the overlay places labels with
-	interleaved         []float32                                  // the vertices of the mesh last uploaded, packed (interleavedVertices)
+	dataTextures        *dataTextureStore // the shadings' data textures
+	// frame is what the frame's programs share, which each program is given the first time the
+	// frame uses it (useProgram); frameNumber counts the frames, so a program knows it was given it.
+	frame       frameInputs
+	frameNumber uint64
+	// parameterValues holds a shading's parameters on their way to OpenGL, as staging does
+	parameterValues [4 * scene.MaximumShadingParameters]float32
+	frameLights     []sceneplan.FrameLight                     // the frame's point lights, which each draw takes a few of
+	lightValues     [2][4 * sceneplan.MaxLightsPerDraw]float32 // the draw's lights as uniforms: positions, colours
+	matrices        sceneplan.CameraMatrices                   // the last DrawIn's camera, which the overlay places labels with
+	interleaved     []float32                                  // the vertices of the mesh last uploaded, packed (interleavedVertices)
 	// releasedMeshes holds the buffers of meshes the program let go of, deleted at the next frame;
 	// letGo is the slice they are taken into, reused.
 	releasedMeshes *handles.Released[*meshBuffers]
@@ -124,6 +131,8 @@ func newSceneRenderer(fonts overlay.Fonts, seabedSide int32) (*SceneRenderer, er
 	made.add(func() { gl.DeleteTextures(1, &renderer.levelVariation.placeholder) })
 	renderer.textures = newTextureStore()
 	made.add(renderer.textures.deleteAll)
+	renderer.dataTextures = newDataTextureStore(renderer.self)
+	made.add(renderer.dataTextures.deleteAll)
 	if renderer.overlay, err = NewFlatRenderer(fonts); err != nil {
 		return nil, made.undo(err)
 	}
@@ -170,11 +179,7 @@ func (renderer *SceneRenderer) drawArea(world *scene.Scene, camera viewpoint.Len
 	renderer.restoreFramebuffers() // the map passes drew into their own
 	shadowsReady := err == nil && frame.Shadow.Enabled
 	clearFrame(frame.Light, area, over)
-	renderer.setFrameUniforms(world.Environment.Effective(), frame.Light, camera, frame.Matrices, seconds)
-	renderer.shadow.bindForLighting(renderer.sceneProgram, frame.Shadow.Region, shadowsReady)
-	renderer.seabed.bindForWater(renderer.sceneProgram, world.Environment.Water)
-	renderer.levelVariation.bind(renderer.sceneProgram, world.Environment.Water)
-	renderer.textures.beginFrame(renderer.sceneProgram)
+	renderer.beginFrame(world, frame, camera, seconds, shadowsReady)
 	renderer.frameLights = frame.Lights
 	renderer.measurePass("scene", func() { renderer.executeDrawCommands(frame.Opaque, frame.View) })
 	if !over {
@@ -280,47 +285,9 @@ func clearFrame(light scene.Daylight, area Area, over bool) {
 	gl.Disable(gl.CULL_FACE)
 }
 
-// setFrameUniforms sets what every draw of the frame shares, from the effective environment
-// (Environment.Effective); the light is the sun or the moon.
-func (renderer *SceneRenderer) setFrameUniforms(environment scene.Environment, light scene.Daylight, camera viewpoint.Lens, matrices sceneplan.CameraMatrices, seconds float64) {
-	program := renderer.sceneProgram
-	gl.UseProgram(program.handle)
-	program.setMatrix("projection", matrices.Projection)
-	program.setMatrix("view", matrices.View)
-	program.setVector4("depthBiasAxis", sceneplan.DepthBiasAxis(matrices.View, matrices.Projection))
-	program.setFloat("verticalScale", environment.VerticalScale)
-	program.setVector3("sunDirection", light.LightDirection)
-	program.setVector3("sunColor", light.LightColor)
-	program.setVector3("skyColor", light.SkyLight)
-	program.setVector3("horizonColor", light.Horizon)
-	program.setVector3("groundColor", light.GroundLight)
-	program.setFloat("ambient", environment.Ambient)
-	program.setVector3("fogColor", light.Fog)
-	program.setFloat("brightness", light.Brightness)
-	setWind(program, environment.Wind)
-	gl.Uniform2f(program.location("fogRange"), environment.FogNear, environment.FogFar)
-	setSeason(program, environment)
-	program.setVector3("cameraPosition", camera.Position)
-	program.setFloat("time", float32(seconds))
-	program.setFloat("waveLength", sceneplan.WaveLengthFor(environment.Water))
-}
-
-// setSeason sets the snow and the colour of the foliage.
-func setSeason(program *shaderProgram, environment scene.Environment) {
-	program.setVector4("foliageTint", environment.FoliageTint)
-	if environment.Snow == nil {
-		program.setInteger("snowEnabled", 0)
-		return
-	}
-	program.setInteger("snowEnabled", 1)
-	program.setFloat("snowLevel", environment.Snow.Level)
-	program.setFloat("snowBlend", max(environment.Snow.Blend, 1e-6))
-	program.setVector3("snowColor", environment.Snow.Color)
-}
-
 // executeDrawCommands draws commands from the camera, in the main pass, through the planner's walk.
 func (renderer *SceneRenderer) executeDrawCommands(commands []sceneplan.Command, view sceneplan.Viewpoint) {
-	gl.UseProgram(renderer.sceneProgram.handle)
+	renderer.useProgram(renderer.sceneProgram)
 	gl.Enable(gl.DEPTH_TEST)
 	gl.DepthFunc(gl.LEQUAL)
 	renderer.drawer = commandDrawer{renderer: renderer, program: renderer.sceneProgram, which: sceneplan.MainPass}
@@ -348,13 +315,20 @@ func disableBlending() {
 	gl.Disable(gl.BLEND)
 }
 
-// setMaterial sets what the scene shader draws a material with.
-func (renderer *SceneRenderer) setMaterial(material *scene.Material) {
-	program := renderer.sceneProgram
+// setMaterial sets what a scene program draws a material with: the core's program its kind,
+// a shading's program its parameters and data textures.
+func (renderer *SceneRenderer) setMaterial(program *shaderProgram, material *scene.Material) {
 	program.setVector4("baseColor", sceneplan.BaseColorOf(material))
 	program.setFloat("alphaCutoff", material.AlphaCutoff)
 	program.setInteger("singleSided", boolToInteger(!material.DoubleSided))
+	renderer.textures.setTexture(program, material)
+	if program != renderer.sceneProgram {
+		program.setInteger("fogMakesOpaque", boolToInteger(material.Shading.OpaqueInFog))
+		renderer.setShading(program, material.Shading)
+		return
+	}
 	program.setInteger("kind", int32(material.Kind))
 	program.setInteger("foliage", boolToInteger(material.Foliage))
-	renderer.textures.setTexture(program, material)
+	// water, waterfalls and glows, the kinds from 2 on, turn opaque in thick fog
+	program.setInteger("fogMakesOpaque", boolToInteger(material.Kind >= scene.WaterKind))
 }

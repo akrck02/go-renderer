@@ -28,7 +28,7 @@ or the panic's value. A frame that panics ends `browser.Run` with `browser.frame
 a remake in `OnRestored` that panics ends it with `browser.remake-panicked`; the panic's stack
 goes to the console.
 The `smallfonts` tag builds in fonts cut to Latin-1 and about sixty icons, which is all the island
-writes; without it, the program is 9.2 MB (2.8 MB compressed) and draws any character the Go fonts
+writes; without it, the program is 9.3 MB (2.8 MB compressed) and draws any character the Go fonts
 have and every Lucide icon (see *A smaller program* in [text and fonts](17-text-and-fonts.md#a-smaller-program)).
 
 ### Emoji
@@ -126,6 +126,13 @@ planner hands over (a level of detail of a group of cells) becomes **meshes on t
 every copy placed and tinted, of 65,535 vertices at most each (so they never need pieces), made
 again only when the batch changes. True instancing, which
 WebGL2 and OpenGL ES 3 have, would save the memory of the copies, behind the same interface.
+
+A material with its own shading (`Shading.Sources.OpenGLES`, GLSL ES 1.00) is drawn by a program
+of its own, built the first time it is drawn, as on the desktop
+([a surface with its own shading](1-architecture.md#a-surface-with-its-own-shading)). Its data
+textures are sent as half floats, which OpenGL ES 3 and WebGL2 can read
+(`Limits.ReadsHalfFloatTextures`); on OpenGL ES 2 they read zeros. There is no ground depth map,
+and the shader's time is `SceneRenderer.Seconds`, set by the program.
 
 Each call is costly too: a browser crosses into JavaScript at each. So a renderer remembers what
 each uniform holds and sends only values that changed, and switches the vertex attributes on

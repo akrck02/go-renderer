@@ -11,16 +11,19 @@ import (
 // window closed takes its context's objects with it, and needs none of this.
 
 // madeObjects are what a renderer made on the GPU and keeps in a scene's things, not in itself:
-// meshes' buffers, instance batches and level variations' textures. Release finds them here.
+// meshes' buffers, instance batches, level variations' textures and shadings' programs. Release
+// finds them here. A shading's program is kept until Release, as a variation's texture is: a
+// program makes few shadings, and keeps them.
 type madeObjects struct {
 	meshes     map[*meshBuffers]struct{}
 	batches    map[*instanceBatch]struct{}
 	variations map[uint32]struct{}
+	shadings   map[*shaderProgram]struct{} // the programs built for shadings (shadingProgram)
 }
 
 func newMadeObjects() madeObjects {
 	return madeObjects{meshes: map[*meshBuffers]struct{}{}, batches: map[*instanceBatch]struct{}{},
-		variations: map[uint32]struct{}{}}
+		variations: map[uint32]struct{}{}, shadings: map[*shaderProgram]struct{}{}}
 }
 
 // Release deletes everything the renderer made in its context: its programs, its meshes' buffers
@@ -36,6 +39,7 @@ func (renderer *SceneRenderer) Release() {
 	gl.UseProgram(0) // a program in use is only marked for deletion, and stays while it is
 	renderer.deleteMadeObjects()
 	renderer.textures.deleteAll()
+	renderer.dataTextures.deleteAll()
 	renderer.sky.delete()
 	renderer.shadow.delete()
 	renderer.seabed.delete()
@@ -46,8 +50,8 @@ func (renderer *SceneRenderer) Release() {
 	renderer.planner = sceneplan.NewPlanner(instanceBatches{owner: renderer.self})
 }
 
-// deleteMadeObjects deletes the meshes' buffers, instance batches and level variations' textures
-// the renderer made.
+// deleteMadeObjects deletes the meshes' buffers, instance batches, level variations' textures and
+// shadings' programs the renderer made.
 func (renderer *SceneRenderer) deleteMadeObjects() {
 	gl.BindVertexArray(0)
 	for batch := range renderer.made.batches {
@@ -60,6 +64,10 @@ func (renderer *SceneRenderer) deleteMadeObjects() {
 		gl.DeleteTextures(1, &texture)
 	}
 	clear(renderer.made.variations)
+	for program := range renderer.made.shadings {
+		gl.DeleteProgram(program.handle)
+	}
+	clear(renderer.made.shadings)
 }
 
 // undoList is what a constructor made so far, to delete when a later step fails.

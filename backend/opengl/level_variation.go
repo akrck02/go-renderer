@@ -76,13 +76,7 @@ func uploadVariation(owner contextOwner, variation *scene.LevelVariation) uint32
 
 // uploadHarmonicTexture creates a two-channel float texture, linearly filtered and clamped.
 func uploadHarmonicTexture(columns, rows int, data []float32) uint32 {
-	var texture uint32
-	gl.GenTextures(1, &texture)
-	gl.BindTexture(gl.TEXTURE_2D, texture)
-	gl.PixelStorei(gl.UNPACK_ALIGNMENT, 4)
-	gl.TexImage2D(gl.TEXTURE_2D, 0, gl.RG32F, int32(columns), int32(rows), 0, gl.RG, gl.FLOAT, gl.Ptr(data))
-	setSmoothSampling()
-	return texture
+	return uploadFloatTexture(columns, rows, harmonicChannels, data)
 }
 
 // isReadable tells whether a variation's grids can be read and uploaded (LevelVariation.Cells).

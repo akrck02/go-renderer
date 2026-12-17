@@ -44,11 +44,10 @@ func newTextureStore(functions Functions, limits Limits, told *notices) *texture
 
 // beginFrame deletes the textures and shrunk copies of the pictures the program let go of, and
 // forgets what was bound: other passes may have used the unit since the last frame.
-func (store *textureStore) beginFrame(program *program) {
+func (store *textureStore) beginFrame() {
 	for _, picture := range store.textures.DeleteReleased() {
 		delete(store.shrunk, picture)
 	}
-	program.setInteger("surfaceTexture", surfaceTextureUnit)
 	store.textures.ForgetBound()
 }
 

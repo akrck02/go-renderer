@@ -13,6 +13,9 @@ type shaderProgram struct {
 	// staging holds a matrix or a vector on its way to OpenGL: a pointer to a value on the stack
 	// would move the value to the heap at every call, as cgo's arguments must.
 	staging [16]float32
+	// preparedFrame is the scene renderer's frame this program was last given what the frame's
+	// programs share (SceneRenderer.useProgram); 0 for none yet.
+	preparedFrame uint64
 }
 
 func newShaderProgram(vertexSource, fragmentSource string) (*shaderProgram, error) {

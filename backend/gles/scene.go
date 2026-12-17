@@ -2,6 +2,7 @@ package gles
 
 import (
 	"math"
+	"weak"
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
@@ -37,9 +38,21 @@ type SceneRenderer struct {
 	// the picture shows where nothing is drawn: a headset's view of the room (go-meta-quest's openxr,
 	// Options.Passthrough). The surfaces drawn stay opaque.
 	SeeThrough bool
+	// Seconds is the time since any fixed moment, such as the program's start, that shadings read
+	// as time (scene.Shading): the program moves it on before each Draw. The core's own shading
+	// stands still.
+	Seconds float64
 
 	functions    Functions
 	program      *program
+	self         weak.Pointer[SceneRenderer] // this renderer in the shadings' GPU fields
+	shadings     []*program                  // the programs built for shadings, for Release
+	dataTextures *dataTextureStore           // the shadings' data textures
+	// frame is what the frame's programs share, which each is given the first time the frame
+	// uses it (useProgram); frameNumber counts the frames (each view of DrawViews is one), so a
+	// program knows it was given it.
+	frame        frameInputs
+	frameNumber  uint64
 	quads        *quadPass
 	planner      *sceneplan.Planner
 	textures     *textureStore
@@ -65,10 +78,13 @@ func NewSceneRenderer(functions Functions, fonts overlay.Fonts) (*SceneRenderer,
 		return nil, err
 	}
 	limits, told := quads.limits, quads.notices // the overlay's pass asked the device
-	return &SceneRenderer{functions: functions, program: shaders, quads: quads,
-		planner:  sceneplan.NewPlanner(sceneplan.MergingStore{}),
-		textures: newTextureStore(functions, limits, told),
-		meshes:   newMeshStore(functions, limits, told)}, nil
+	renderer := &SceneRenderer{functions: functions, program: shaders, quads: quads,
+		planner:      sceneplan.NewPlanner(sceneplan.MergingStore{}),
+		textures:     newTextureStore(functions, limits, told),
+		meshes:       newMeshStore(functions, limits, told),
+		dataTextures: newDataTextureStore(functions, limits)}
+	renderer.self = weak.Make(renderer)
+	return renderer, nil
 }
 
 // Draw draws a frame of the scene seen by the camera, in the target framebuffer of width × height
@@ -152,7 +168,7 @@ func (renderer *SceneRenderer) plan(world *scene.Scene, camera viewpoint.Lens, w
 // leaves the UV attribute off, as the overlay's quads need it.
 func (renderer *SceneRenderer) drawFrame(frame sceneplan.Frame) {
 	renderer.meshes.deleteReleased()
-	renderer.textures.beginFrame(renderer.program)
+	renderer.textures.beginFrame()
 	renderer.drawCommands(frame.Opaque, frame.View)
 	renderer.drawCommands(frame.Transparent, frame.View)
 	renderer.switchUVs(false)
@@ -186,25 +202,51 @@ func (renderer *SceneRenderer) outputExponent() float32 {
 	return 1 / shading.ScreenGamma
 }
 
-// setFrameUniforms sets what every draw of the frame shares, from the effective environment
-// (Environment.Effective).
+// frameInputs are what every program that draws a frame's commands is given, once a frame.
+type frameInputs struct {
+	environment scene.Environment // the effective one (Environment.Effective)
+	light       scene.Daylight    // the sun's or the moon's
+	eye         graphics.Vector
+	matrices    sceneplan.CameraMatrices
+}
+
+// setFrameUniforms keeps what every draw of the frame shares, from the effective environment
+// (Environment.Effective), for useProgram to give each program the frame uses.
 func (renderer *SceneRenderer) setFrameUniforms(environment scene.Environment, light scene.Daylight, eye graphics.Vector, matrices sceneplan.CameraMatrices) {
-	program := renderer.program
+	renderer.frameNumber++
+	renderer.frame = frameInputs{environment: environment, light: light, eye: eye, matrices: matrices}
+}
+
+// useProgram makes a scene program the one that draws, giving it what the frame's programs share
+// the first time the frame uses it: the core's and each shading's are given it alike.
+func (renderer *SceneRenderer) useProgram(program *program) {
 	program.use()
-	program.setMatrix("viewProjection", matrices.ViewProjection)
-	program.setVector4("depthBiasAxis", sceneplan.DepthBiasAxis(matrices.View, matrices.Projection))
+	if program.preparedFrame == renderer.frameNumber {
+		return
+	}
+	program.preparedFrame = renderer.frameNumber
+	frame := &renderer.frame
+	environment, light := &frame.environment, &frame.light
+	program.setMatrix("viewProjection", frame.matrices.ViewProjection)
+	program.setVector4("depthBiasAxis", sceneplan.DepthBiasAxis(frame.matrices.View, frame.matrices.Projection))
 	program.setFloat("verticalScale", environment.VerticalScale)
+	program.setFloat("vertexVerticalScale", environment.VerticalScale)
 	program.setFloat("outputExponent", renderer.outputExponent())
-	program.setVector3("cameraPosition", eye)
-	program.setVector3("viewerPosition", eye)
+	program.setVector3("cameraPosition", frame.eye)
+	program.setVector3("viewerPosition", frame.eye)
 	program.setVector3("sunDirection", light.LightDirection)
 	program.setVector3("sunColor", light.LightColor)
 	program.setVector3("skyColor", light.SkyLight)
+	program.setVector3("horizonColor", light.Horizon)
 	program.setVector3("groundColor", light.GroundLight)
 	program.setFloat("ambient", environment.Ambient)
 	program.setFloat("brightness", light.Brightness)
 	program.setVector3("fogColor", light.Fog)
 	program.setVector2("fogRange", environment.FogNear, environment.FogFar)
+	program.setFloat("time", float32(renderer.Seconds))
+	program.setFloat("vertexTime", float32(renderer.Seconds))
+	program.setInteger("surfaceTexture", surfaceTextureUnit)
+	setShadingSamplers(program)
 }
 
 // drawCommands draws commands in order, blending the transparent ones over what is behind them.
@@ -212,15 +254,19 @@ func (renderer *SceneRenderer) drawCommands(commands []sceneplan.Command, view s
 	if len(commands) == 0 {
 		return
 	}
-	renderer.program.use()
+	renderer.useProgram(renderer.program)
 	renderer.functions.Enable(DepthTest)
 	renderer.functions.SetDepthFunction(LessOrEqual)
-	renderer.drawer = commandDrawer{renderer}
+	renderer.drawer = commandDrawer{renderer: renderer, program: renderer.program}
 	renderer.planner.Walk(commands, view, &renderer.drawer)
 }
 
 // commandDrawer makes the GPU calls of the planner's walk over a frame's commands (sceneplan.Drawer).
-type commandDrawer struct{ renderer *SceneRenderer }
+// It draws with the program of the material it was last given.
+type commandDrawer struct {
+	renderer *SceneRenderer
+	program  *program
+}
 
 // SetBlending mixes what is drawn next over what is behind it by alpha, or adds its light; a
 // translucent surface does not hide what is drawn after it, so it writes no depth.
@@ -240,18 +286,39 @@ func (drawer *commandDrawer) SetBlending(blending sceneplan.Blending) {
 	functions.SetDepthWrite(false)
 }
 
-// BeginCommand sets the command's material, lights and place.
+// BeginCommand sets the command's program, material, lights and place.
 func (drawer *commandDrawer) BeginCommand(command sceneplan.Command) {
-	renderer := drawer.renderer
-	renderer.setMaterial(command.Material)
-	renderer.setDrawLights(command.Lights)
-	renderer.setModel(command.World)
-	renderer.program.setVector4("tint", graphics.Vector{1, 1, 1, 1})
+	drawer.useProgramFor(command.Material)
+	drawer.setCommand(command)
+	drawer.renderer.setMaterial(drawer.program, command.Material)
 }
 
-// SwitchMaterial sets a level's own material.
-func (drawer *commandDrawer) SwitchMaterial(_ sceneplan.Command, material *scene.Material) {
-	drawer.renderer.setMaterial(material)
+// SwitchMaterial sets a level's own material, and its program when it is another, which then
+// needs the command's lights and place too.
+func (drawer *commandDrawer) SwitchMaterial(command sceneplan.Command, material *scene.Material) {
+	if drawer.useProgramFor(material) {
+		drawer.setCommand(command)
+	}
+	drawer.renderer.setMaterial(drawer.program, material)
+}
+
+// useProgramFor makes the program a material is drawn with the drawer's, and tells whether it is
+// another.
+func (drawer *commandDrawer) useProgramFor(material *scene.Material) bool {
+	program := drawer.renderer.programFor(material)
+	if program == drawer.program {
+		return false
+	}
+	drawer.program = program
+	drawer.renderer.useProgram(program)
+	return true
+}
+
+// setCommand sets the command's lights and place.
+func (drawer *commandDrawer) setCommand(command sceneplan.Command) {
+	drawer.renderer.setDrawLights(drawer.program, command.Lights)
+	setModel(drawer.program, command.World)
+	drawer.program.setVector4("tint", graphics.Vector{1, 1, 1, 1})
 }
 
 // Draw draws a mesh, or a batch as the meshes holding its copies, one call each.
@@ -266,22 +333,29 @@ func (drawer *commandDrawer) Draw(batch sceneplan.Batch, material *scene.Materia
 	}
 }
 
-// setMaterial sets what the scene shader draws a material with.
-func (renderer *SceneRenderer) setMaterial(material *scene.Material) {
-	program := renderer.program
+// setMaterial sets what a scene program draws a material with: the core's program its kind, a
+// shading's program its parameters and data textures.
+func (renderer *SceneRenderer) setMaterial(program *program, material *scene.Material) {
 	program.setVector4("baseColor", sceneplan.BaseColorOf(material))
 	program.setFloat("alphaCutoff", material.AlphaCutoff)
 	program.setInteger("singleSided", boolToInteger(!material.DoubleSided))
 	program.setFloat("depthBias", material.DepthBias)
-	program.setInteger("kind", int32(material.Kind))
 	renderer.textures.setTexture(program, material)
+	if program != renderer.program {
+		program.setInteger("fogMakesOpaque", boolToInteger(material.Shading.OpaqueInFog))
+		renderer.setShading(program, material.Shading)
+		return
+	}
+	program.setInteger("kind", int32(material.Kind))
+	// water, waterfalls and glows, the kinds from 2 on, turn opaque in thick fog
+	program.setInteger("fogMakesOpaque", boolToInteger(material.Kind >= scene.WaterKind))
 }
 
 // setModel sets the model matrix, and the normal matrix and handedness that go with it.
-func (renderer *SceneRenderer) setModel(model graphics.Matrix) {
-	renderer.program.setMatrix("model", model)
-	renderer.program.setMatrix3("normalMatrix", sceneplan.NormalMatrix(model))
-	renderer.program.setFloat("modelHandedness", sceneplan.Handedness(model))
+func setModel(program *program, model graphics.Matrix) {
+	program.setMatrix("model", model)
+	program.setMatrix3("normalMatrix", sceneplan.NormalMatrix(model))
+	program.setFloat("modelHandedness", sceneplan.Handedness(model))
 }
 
 // switchUVs turns the UV attribute on for textured draws and off for the others, only when it

@@ -22,7 +22,7 @@ const floatsPerBakedVertex = 4
 type bakeKey struct {
 	normalMatrix [9]float32
 	baseColour   graphics.Vector
-	kind         scene.MaterialKind
+	look         vertexLook
 	light        lightKey
 	lamps        lampKey
 	textured     bool // baked with UVs, for a textured material
@@ -31,7 +31,7 @@ type bakeKey struct {
 // sameDraw tells whether two keys are the same mesh drawn the same way (turned, coloured, placed
 // under lamps and textured alike), whose bakes differ only by the light of the moment.
 func (key bakeKey) sameDraw(other bakeKey) bool {
-	return key.normalMatrix == other.normalMatrix && key.baseColour == other.baseColour && key.kind == other.kind &&
+	return key.normalMatrix == other.normalMatrix && key.baseColour == other.baseColour && key.look == other.look &&
 		key.lamps.model == other.lamps.model && key.textured == other.textured
 }
 
@@ -139,7 +139,7 @@ func bakeVertices(into []float32, mesh *scene.Mesh, key bakeKey) []float32 {
 	if len(mesh.Normals) != len(mesh.Positions) {
 		mesh.ComputeNormals()
 	}
-	weights := materialWeights(key.kind, key.light.brightness)
+	weights := materialWeights(key.look, key.light.brightness)
 	vertexCount := mesh.VertexCount()
 	baked := grownTo(into, vertexCount*floatsPerBakedVertex)
 	for vertex := range vertexCount {
@@ -150,7 +150,7 @@ func bakeVertices(into []float32, mesh *scene.Mesh, key bakeKey) []float32 {
 		normal := worldNormal(key.normalMatrix, mesh.Normals[3*vertex:3*vertex+3], key.light.verticalScale)
 		lamps := key.lamps.lightAt(mesh.Positions[3*vertex:3*vertex+3], normal, key.light.verticalScale)
 		shaded := shade(colour, normal, weights, key.light, lamps)
-		shaded[3] = max(colour[3], minimumAlpha(key.kind))
+		shaded[3] = max(colour[3], minimumAlpha(key.look))
 		offset := vertex * floatsPerBakedVertex
 		copy(baked[offset:offset+3], mesh.Positions[3*vertex:3*vertex+3])
 		baked[offset+3] = math.Float32frombits(packColour(shaded))
@@ -225,8 +225,8 @@ func (lamps *lampKey) lightAt(position []float32, normal graphics.Vector, vertic
 	return total
 }
 
-// shade is gles's lit, glowing and flat shading, chosen by the material's weights (water is
-// drawn by the full shader instead), with the lamps' light added to the sun's.
+// shade is gles's lit, glowing and flat shading, chosen by the material's weights (the sky sheen
+// is drawn by the full shader instead), with the lamps' light added to the sun's.
 func shade(colour, normal, weights graphics.Vector, light lightKey, lamps graphics.Vector) graphics.Vector {
 	facingUp := normal[1]*0.5 + 0.5
 	sunlight := max(normal.Dot(light.sunDirection), 0)

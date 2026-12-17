@@ -13,6 +13,9 @@ type program struct {
 	handle    Program
 	uniforms  map[string]Uniform
 	values    map[Uniform][16]float32 // what each uniform holds, padded with zeros
+	// preparedFrame is the scene renderer's frame this program was last given what the frame's
+	// programs share (SceneRenderer.useProgram); 0 for none yet.
+	preparedFrame uint64
 }
 
 // newProgram compiles and links a vertex and a fragment shader, giving the attributes the indices

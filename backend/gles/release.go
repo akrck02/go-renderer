@@ -20,7 +20,12 @@ func (renderer *SceneRenderer) Release() {
 	renderer.meshes.deleteReleased()
 	renderer.meshes.deleteAll()
 	renderer.textures.deleteAll()
+	renderer.dataTextures.deleteAll()
 	renderer.program.deleteProgram()
+	for _, shading := range renderer.shadings {
+		shading.deleteProgram()
+	}
+	renderer.shadings = nil
 	renderer.quads.deleteAll()
 }
 

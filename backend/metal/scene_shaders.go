@@ -1,6 +1,6 @@
 package metal
 
-// sceneShaderSource is the 3D scene's shaders in Metal Shading Language: the translation of the
+// The 3D scene's shaders are in Metal Shading Language: the translation of the
 // OpenGL ones in graphics/scene_shaders.go (scene, sky, constellations) and
 // graphics/overlay_shaders.go (the 2D overlay), compiled at run time so building needs no Xcode.
 //
@@ -22,7 +22,31 @@ package metal
 //
 // Compile it with safe maths (MTLMathModeSafe): fast maths changes sin for the large arguments
 // the noise hashes use, and the stars and clouds would no longer match OpenGL's.
-const sceneShaderSource = `
+//
+// The scene shader is built from parts, as OpenGL's is: a header of the data shared with the Go
+// side, the samplers and the helpers (sceneShaderHeader); a prelude of what any surface may read
+// and call (sceneVertexPrelude, sceneFragmentPrelude); a surface's own functions (the core's:
+// defaultDisplacement, defaultSurfaceShading); and the stages' main functions (sceneVertexMain,
+// sceneFragmentMain). A material whose scene.Shading has a Metal source is drawn by pipelines
+// built from a library of the header, the preludes, the source and the main functions
+// (shadingLibrarySource). Fog and gamma are sceneFragment's, so every surface gets them alike.
+//
+// A Metal source holds both functions, as one library holds both stages:
+//
+//	float4 surfaceShading(float4 color, float3 towardsCamera, SceneVaryings input, bool front,
+//	                      constant FrameUniforms &frame, constant DrawUniforms &draw, constant ShadingUniforms &shading,
+//	                      depth2d<float> shadowMap, depth2d<float> groundDepthMap,
+//	                      texture2d<float> shadingDataFirst, texture2d<float> shadingDataSecond)
+//	float4 displaced(float4 world, constant FrameUniforms &frame, constant DrawUniforms &draw, constant ShadingUniforms &shading,
+//	                 texture2d<float> shadingDataFirst, texture2d<float> shadingDataSecond)  // only with MovesVertices
+//
+// They read what OpenGL's read, from the structs: input.worldPosition, input.worldNormal,
+// input.surfaceColor, input.surfaceUV; frame.sunDirection, sunColor, skyColor, horizonColor,
+// groundColor, ambient, brightness, time, cameraPosition, verticalScale, groundDepthAvailable;
+// shading.parameters[8] (scene.Shading.Parameters); the data textures through shadingDataSampler.
+// They may call shadeLit, sunVisibility, lampLight and groundHeightBelow.
+const (
+	sceneShaderHeader = `
 #include <metal_stdlib>
 using namespace metal;
 
@@ -47,7 +71,7 @@ struct FrameUniforms {
     float4x4 projection;            // Metal clip space
     float4x4 view;
     float4x4 lightViewProjection;   // Metal clip space
-    float4x4 seabedViewProjection;  // Metal clip space
+    float4x4 groundDepthViewProjection; // Metal clip space
     float4 sunDirection;            // xyz used
     float4 sunColor;
     float4 skyColor;
@@ -62,7 +86,7 @@ struct FrameUniforms {
     float4 depthBiasAxis;           // the way the camera looks, and 1 for an orthographic one (sceneplan.DepthBiasAxis)
     float2 windDirection;           // horizontal (x, z)
     float2 fogRange;
-    float2 seabedHeightRange;       // heights at depth 0 and depth 1 of the seabed map
+    float2 groundDepthHeightRange;  // heights at depth 0 and depth 1 of the ground depth map
     float2 unusedPair;
     float verticalScale;
     float windStrength;
@@ -78,7 +102,7 @@ struct FrameUniforms {
     float snowBlend;
     float levelVariationAngle;
     int shadowsEnabled;
-    int seabedEnabled;
+    int groundDepthAvailable;       // 1: the ground depth map was drawn (scene.Shading.ReadsGroundDepth)
     int snowEnabled;
 };
 static_assert(sizeof(FrameUniforms) == 544, "FrameUniforms must be 544 bytes, as the Go side writes it");
@@ -101,8 +125,18 @@ struct DrawUniforms {
     float4 lightPositions[4];       // xyz: where, w: the outer radius
     float4 lightColors[4];          // rgb: linear colour times intensity, w: the inner radius
     float4 texturePlacement;        // scale along u and v, then offset along u and v
+    int fogMakesOpaque;             // 1: thick fog makes the surface opaque (scene.Shading.OpaqueInFog)
+    int unusedOne;
+    int unusedTwo;
+    int unusedThree;
 };
-static_assert(sizeof(DrawUniforms) == 272, "DrawUniforms must be 272 bytes, as the Go side writes it");
+static_assert(sizeof(DrawUniforms) == 288, "DrawUniforms must be 288 bytes, as the Go side writes it");
+
+// ShadingUniforms are a scene.Shading's parameters, in order (scene.Shading.Parameters).
+struct ShadingUniforms {
+    float4 parameters[8];
+};
+static_assert(sizeof(ShadingUniforms) == 128, "ShadingUniforms must be 128 bytes, as the Go side writes it");
 
 struct SkyUniforms {
     float4x4 inverseViewProjection; // OpenGL convention
@@ -174,6 +208,8 @@ constexpr sampler shadowSampler(coord::normalized, filter::linear, address::clam
                                 border_color::opaque_white, compare_func::less_equal);
 constexpr sampler seabedSampler(filter::linear, address::clamp_to_edge);
 constexpr sampler levelVariationSampler(filter::linear, address::clamp_to_edge);
+// a shading's data textures (scene.Shading.DataTextures) are read between their cells, clamped
+constexpr sampler shadingDataSampler(filter::linear, address::clamp_to_edge);
 // panoramas wrap around horizontally but not over the poles
 constexpr sampler panoramaSampler(filter::linear, mip_filter::linear, s_address::repeat, t_address::clamp_to_edge);
 constexpr sampler cubeSampler(filter::linear, address::clamp_to_edge);
@@ -233,6 +269,8 @@ float valueNoise(float2 point) {
                mix(hashOf(cell + float2(0.0, 1.0)), hashOf(cell + float2(1.0, 1.0)), eased.x), eased.y);
 }
 
+`
+	sceneVertexPrelude = `
 // ---------------------------------------------------------------------------------------------
 // The scene: meshes and GPU instances. The vertical scale exaggerates heights (and corrects
 // normals) without touching the geometry. Meshes with sway (plants modelled with height 1 and the
@@ -260,9 +298,6 @@ float2 windBend(float4x4 modelMatrix, float3 vertexPosition, constant FrameUnifo
     return frame.windDirection * (draw.sway * frame.windStrength * gust * height * height * modelHeight);
 }
 
-// levelOffset is how far a varying water surface (tides) is above its level at a point. The
-// texture holds the harmonic in phase (r) and in quadrature (g), in world units. A vertex function
-// has no derivatives to pick a mipmap level, so the base level is named, as GLSL does implicitly.
 // biasRay is the line a depth bias pulls a surface along, given the way to the eye: that way for
 // a perspective camera, which sees along it; its share along the camera's axis for an
 // orthographic one, which sees along parallel lines (sceneplan.DepthBiasAxis), as in OpenGL.
@@ -271,56 +306,8 @@ float3 biasRay(float3 towardsEye, constant FrameUniforms &frame) {
     return mix(towardsEye, axis * dot(towardsEye, axis), frame.depthBiasAxis.w);
 }
 
-float levelOffset(float2 position, constant FrameUniforms &frame, texture2d<float> levelVariation) {
-    float2 coordinates = (position - frame.levelVariationArea.xy) / (frame.levelVariationArea.zw - frame.levelVariationArea.xy);
-    float2 harmonic = levelVariation.sample(levelVariationSampler, coordinates, level(0.0)).rg;
-    return harmonic.r * cos(frame.levelVariationAngle) + harmonic.g * sin(frame.levelVariationAngle);
-}
-
-// sceneVertex also serves the depth-only passes (shadow map, seabed map), which have no fragment
-// function, so it must not depend on anything only the fragment stage has.
-vertex SceneVaryings sceneVertex(uint vertexIndex [[vertex_id]],
-                                 uint instanceIndex [[instance_id]],
-                                 const device Vertex *vertices [[buffer(0)]],
-                                 const device Instance *instances [[buffer(1)]],
-                                 constant FrameUniforms &frame [[buffer(2)]],
-                                 constant DrawUniforms &draw [[buffer(3)]],
-                                 const device packed_float2 *uvs [[buffer(4)]],
-                                 texture2d<float> levelVariation [[texture(0)]]) {
-    Vertex input = vertices[vertexIndex];
-    float3 vertexPosition = float3(input.position);
-    float3 vertexNormal = float3(input.normal);
-    float4x4 modelMatrix = draw.model;
-    float4 color = float4(input.color);
-    if (draw.instanced == 1) {
-        Instance instance = instances[instanceIndex];
-        modelMatrix = draw.model * instance.transform;
-        color *= instance.color;
-    }
-    float4 world = modelMatrix * float4(vertexPosition, 1.0);
-    world.xz += windBend(modelMatrix, vertexPosition, frame, draw);
-    if (draw.kind == 2 && draw.levelVariationEnabled == 1) world.y += levelOffset(world.xz, frame, levelVariation);
-    world.y *= frame.verticalScale;
-    // the cofactors keep normals perpendicular under scales that differ per axis
-    float handedness;
-    float3 normal = cofactors(upperLeft(modelMatrix), handedness) * vertexNormal;
-    normal.y /= frame.verticalScale;
-    SceneVaryings output;
-    output.worldPosition = world.xyz;
-    output.worldNormal = normal;
-    output.handedness = handedness;
-    output.surfaceColor = color;
-    // an untextured draw binds a buffer of one UV, which it must not read past
-    float2 uv = draw.textured == 1 ? float2(uvs[vertexIndex]) : float2(0.0);
-    output.surfaceUV = uv * draw.texturePlacement.xy + draw.texturePlacement.zw;
-    // thin surfaces on the terrain (rivers) are drawn a little closer, so its simpler far versions do not hide them
-    if (draw.depthBias > 0.0) world.xyz += biasRay(frame.cameraPosition.xyz - world.xyz, frame) * draw.depthBias;
-    output.position = frame.projection * frame.view * world;
-    return output;
-}
-
-float pseudoRandom(float seed) { return fract(sin(seed * 91.7) * 437.5); }
-
+`
+	sceneFragmentPrelude = `
 // shadowRegionFade is 1 inside the shadow region and fades to 0 near its border.
 float shadowRegionFade(float2 coordinates) {
     float2 distanceToBorder = min(coordinates, 1.0 - coordinates);
@@ -368,6 +355,71 @@ float3 shadeLit(float3 color, SceneVaryings input, bool front,
     return color * (skylight + frame.sunColor.xyz * sunlight + lampLight(normal, input.worldPosition, draw));
 }
 
+// groundHeightBelow returns the height of the ground below a point (unscaled world units), read
+// from the ground depth map: meaningful only where frame.groundDepthAvailable. As with the shadow
+// map, v is flipped because the map's row 0 is its top.
+float groundHeightBelow(float2 position, constant FrameUniforms &frame, depth2d<float> groundDepthMap) {
+    float4 projected = frame.groundDepthViewProjection * float4(position.x, 0.0, position.y, 1.0);
+    float2 deviceCoordinates = projected.xy / projected.w;
+    float2 coordinates = float2(deviceCoordinates.x * 0.5 + 0.5, 0.5 - deviceCoordinates.y * 0.5);
+    float depth = groundDepthMap.sample(seabedSampler, coordinates);
+    return mix(frame.groundDepthHeightRange.x, frame.groundDepthHeightRange.y, depth);
+}
+
+// pictureColor turns a picture's colours, stored as the screen shows them, into linear light by
+// the power 2.2 that the frame's end undoes, as OpenGL and gles do. Pictures are uploaded as plain
+// RGBA8, not sRGB: Metal's sRGB curve is not the power 2.2, and it would filter and make the
+// smaller copies in linear light where OpenGL does it on the stored colours, so the frame would
+// not match OpenGL's.
+float4 pictureColor(float4 texel) {
+    return float4(pow(texel.rgb, float3(2.2)), texel.a);
+}
+
+// sampleSurface reads a surface texture with the sampler its draw chose (textureSamplingOf), as
+// stored: pictureColor makes its colour linear, and its alpha is read as it is.
+float4 sampleSurface(texture2d<float> surface, float2 uv, int sampling) {
+    switch (sampling) {
+        case 1: return surface.sample(repeatSharp, uv);
+        case 2: return surface.sample(clampSmooth, uv);
+        case 3: return surface.sample(clampSharp, uv);
+        case 4: return surface.sample(mirrorSmooth, uv);
+        case 5: return surface.sample(mirrorSharp, uv);
+    }
+    return surface.sample(repeatSmooth, uv);
+}
+
+`
+	defaultDisplacement = `
+// TODO(akrck02): the tides move to the water package's shading (proposal 7, T14).
+// levelOffset is how far a varying water surface (tides) is above its level at a point. The
+// texture holds the harmonic in phase (r) and in quadrature (g), in world units. A vertex function
+// has no derivatives to pick a mipmap level, so the base level is named, as GLSL does implicitly.
+float levelOffset(float2 position, constant FrameUniforms &frame, texture2d<float> levelVariation) {
+    float2 coordinates = (position - frame.levelVariationArea.xy) / (frame.levelVariationArea.zw - frame.levelVariationArea.xy);
+    float2 harmonic = levelVariation.sample(levelVariationSampler, coordinates, level(0.0)).rg;
+    return harmonic.r * cos(frame.levelVariationAngle) + harmonic.g * sin(frame.levelVariationAngle);
+}
+
+// displaced is the core's: today's sea rises and falls with its tides, whose grid the core binds
+// where a shading's first data texture goes; every other surface stays where it is.
+float4 displaced(float4 world, constant FrameUniforms &frame, constant DrawUniforms &draw, constant ShadingUniforms &shading,
+                 texture2d<float> shadingDataFirst, texture2d<float> shadingDataSecond) {
+    if (draw.kind == 2 && draw.levelVariationEnabled == 1) world.y += levelOffset(world.xz, frame, shadingDataFirst);
+    return world;
+}
+
+`
+	// stillDisplacement is displaced for a shading that does not move its vertices.
+	stillDisplacement = `
+float4 displaced(float4 world, constant FrameUniforms &frame, constant DrawUniforms &draw, constant ShadingUniforms &shading,
+                 texture2d<float> shadingDataFirst, texture2d<float> shadingDataSecond) {
+    return world;
+}
+`
+	defaultSurfaceShading = `
+// TODO(akrck02): water and waterfalls move to the water package's shadings (proposal 7, T14).
+float pseudoRandom(float seed) { return fract(sin(seed * 91.7) * 437.5); }
+
 float3 waterNormal(float3 worldPosition, constant FrameUniforms &frame) {
     float2 position = worldPosition.xz;
     float2 slope = float2(0.0);
@@ -383,25 +435,15 @@ float3 waterNormal(float3 worldPosition, constant FrameUniforms &frame) {
     return normalize(float3(-slope.x * 0.12 * fade, 1.0, -slope.y * 0.12 * fade));
 }
 
-// seabedHeight returns the height of the ground under the fragment (unscaled world units). As with
-// the shadow map, v is flipped because the seabed map's row 0 is its top.
-float seabedHeight(float3 worldPosition, constant FrameUniforms &frame, depth2d<float> seabedMap) {
-    float4 projected = frame.seabedViewProjection * float4(worldPosition.x, 0.0, worldPosition.z, 1.0);
-    float2 deviceCoordinates = projected.xy / projected.w;
-    float2 coordinates = float2(deviceCoordinates.x * 0.5 + 0.5, 0.5 - deviceCoordinates.y * 0.5);
-    float depth = seabedMap.sample(seabedSampler, coordinates);
-    return mix(frame.seabedHeightRange.x, frame.seabedHeightRange.y, depth);
-}
-
 // waterDepthHere is the depth of the sea under the fragment (the surface may vary with the tides).
 float waterDepthHere(float3 worldPosition, constant FrameUniforms &frame, depth2d<float> seabedMap) {
-    return max(worldPosition.y / frame.verticalScale - seabedHeight(worldPosition, frame, seabedMap), 0.0);
+    return max(worldPosition.y / frame.verticalScale - groundHeightBelow(worldPosition.xz, frame, seabedMap), 0.0);
 }
 
 // waterBodyColor goes from the shallow to the deep color as the water under the fragment deepens.
 float4 waterBodyColor(float4 deepColor, float3 worldPosition, constant FrameUniforms &frame,
                       constant DrawUniforms &draw, depth2d<float> seabedMap) {
-    if (frame.seabedEnabled == 0 || draw.seaSurface == 0) return deepColor;
+    if (frame.groundDepthAvailable == 0 || draw.seaSurface == 0) return deepColor;
     float waterDepth = waterDepthHere(worldPosition, frame, seabedMap);
     float relativeDepth = waterDepth / max(frame.waterColorDepth, 1e-6);
     float4 color = mix(frame.waterShallowColor, deepColor, 1.0 - exp(-relativeDepth));
@@ -432,7 +474,7 @@ float4 shadeWater(float4 color, float3 towardsCamera, float3 worldPosition, cons
     float3 reflected = reflect(-normalize(frame.sunDirection.xyz), normal);
     shaded += frame.sunColor.xyz * pow(max(dot(reflected, towardsCamera), 0.0), 180.0) * 1.6;
     float4 result = float4(shaded, mix(color.a, 1.0, fresnel));
-    if (draw.seaSurface == 1 && frame.seabedEnabled == 1) result = softenShore(result, worldPosition, frame, seabedMap);
+    if (draw.seaSurface == 1 && frame.groundDepthAvailable == 1) result = softenShore(result, worldPosition, frame, seabedMap);
     return result;
 }
 
@@ -442,28 +484,128 @@ float waterfallOpacity(float baseOpacity, float3 worldPosition, constant FrameUn
     return baseOpacity * (0.45 + 0.55 * smoothstep(0.0, 0.5, streak));
 }
 
-// pictureColor turns a picture's colours, stored as the screen shows them, into linear light by
-// the power 2.2 that the frame's end undoes, as OpenGL and gles do. Pictures are uploaded as plain
-// RGBA8, not sRGB: Metal's sRGB curve is not the power 2.2, and it would filter and make the
-// smaller copies in linear light where OpenGL does it on the stored colours, so the frame would
-// not match OpenGL's.
-float4 pictureColor(float4 texel) {
-    return float4(pow(texel.rgb, float3(2.2)), texel.a);
-}
-
-// sampleSurface reads a surface texture with the sampler its draw chose (textureSamplingOf), as
-// stored: pictureColor makes its colour linear, and its alpha is read as it is.
-float4 sampleSurface(texture2d<float> surface, float2 uv, int sampling) {
-    switch (sampling) {
-        case 1: return surface.sample(repeatSharp, uv);
-        case 2: return surface.sample(clampSmooth, uv);
-        case 3: return surface.sample(clampSharp, uv);
-        case 4: return surface.sample(mirrorSmooth, uv);
-        case 5: return surface.sample(mirrorSharp, uv);
+// seasonal gives what is lit the season's foliage tint and its snow.
+float4 seasonal(float4 color, SceneVaryings input, bool front, constant FrameUniforms &frame, constant DrawUniforms &draw) {
+    float3 normal = normalize(input.worldNormal);
+    if (!front) normal = -normal;
+    if (draw.foliage == 1 && frame.foliageTint.a > 0.0) {
+        float lightness = 0.6 + 0.8 * dot(color.rgb, float3(0.333));
+        color.rgb = mix(color.rgb, frame.foliageTint.rgb * lightness, frame.foliageTint.a);
     }
-    return surface.sample(repeatSmooth, uv);
+    if (frame.snowEnabled == 1) {
+        float height = input.worldPosition.y / max(frame.verticalScale, 1e-6);
+        float covered = smoothstep(frame.snowLevel - frame.snowBlend, frame.snowLevel + frame.snowBlend, height) * smoothstep(0.45, 0.8, normal.y);
+        color.rgb = mix(color.rgb, frame.snowColor.xyz, covered);
+    }
+    return color;
 }
 
+// surfaceShading is the core's, by material kind: 0 lit, 1 unlit, 2 water, 3 waterfall, 4 glow.
+float4 surfaceShading(float4 color, float3 towardsCamera, SceneVaryings input, bool front,
+                      constant FrameUniforms &frame, constant DrawUniforms &draw, constant ShadingUniforms &shading,
+                      depth2d<float> shadowMap, depth2d<float> groundDepthMap,
+                      texture2d<float> shadingDataFirst, texture2d<float> shadingDataSecond) {
+    float3 worldPosition = input.worldPosition;
+    if (draw.kind == 0 || draw.kind == 4) color = seasonal(color, input, front, frame, draw);
+    if (draw.kind == 0) {
+        color.rgb = shadeLit(color.rgb, input, front, frame, draw, shadowMap);
+    } else if (draw.kind == 4) {
+        // glows: lit by day, its own colour in the dark
+        color.rgb = max(shadeLit(color.rgb, input, front, frame, draw, shadowMap), color.rgb * (1.0 - frame.brightness) * 1.4);
+    } else if (draw.kind == 2) {
+        color = shadeWater(color, towardsCamera, worldPosition, frame, draw, groundDepthMap);
+    } else if (draw.kind == 3) {
+        color.a = waterfallOpacity(color.a, worldPosition, frame);
+        color.rgb *= frame.brightness;
+    } else {
+        color.rgb *= frame.brightness;
+    }
+    return color;
+}
+
+`
+	sceneVertexMain = `
+// sceneVertex also serves the depth-only passes (shadow map, seabed map), which have no fragment
+// function, so it must not depend on anything only the fragment stage has.
+vertex SceneVaryings sceneVertex(uint vertexIndex [[vertex_id]],
+                                 uint instanceIndex [[instance_id]],
+                                 const device Vertex *vertices [[buffer(0)]],
+                                 const device Instance *instances [[buffer(1)]],
+                                 constant FrameUniforms &frame [[buffer(2)]],
+                                 constant DrawUniforms &draw [[buffer(3)]],
+                                 const device packed_float2 *uvs [[buffer(4)]],
+                                 constant ShadingUniforms &shading [[buffer(5)]],
+                                 texture2d<float> shadingDataFirst [[texture(0)]],
+                                 texture2d<float> shadingDataSecond [[texture(1)]]) {
+    Vertex input = vertices[vertexIndex];
+    float3 vertexPosition = float3(input.position);
+    float3 vertexNormal = float3(input.normal);
+    float4x4 modelMatrix = draw.model;
+    float4 color = float4(input.color);
+    if (draw.instanced == 1) {
+        Instance instance = instances[instanceIndex];
+        modelMatrix = draw.model * instance.transform;
+        color *= instance.color;
+    }
+    float4 world = modelMatrix * float4(vertexPosition, 1.0);
+    world.xz += windBend(modelMatrix, vertexPosition, frame, draw);
+    world = displaced(world, frame, draw, shading, shadingDataFirst, shadingDataSecond);
+    world.y *= frame.verticalScale;
+    // the cofactors keep normals perpendicular under scales that differ per axis
+    float handedness;
+    float3 normal = cofactors(upperLeft(modelMatrix), handedness) * vertexNormal;
+    normal.y /= frame.verticalScale;
+    SceneVaryings output;
+    output.worldPosition = world.xyz;
+    output.worldNormal = normal;
+    output.handedness = handedness;
+    output.surfaceColor = color;
+    // an untextured draw binds a buffer of one UV, which it must not read past
+    float2 uv = draw.textured == 1 ? float2(uvs[vertexIndex]) : float2(0.0);
+    output.surfaceUV = uv * draw.texturePlacement.xy + draw.texturePlacement.zw;
+    // thin surfaces on the terrain (rivers) are drawn a little closer, so its simpler far versions do not hide them
+    if (draw.depthBias > 0.0) world.xyz += biasRay(frame.cameraPosition.xyz - world.xyz, frame) * draw.depthBias;
+    output.position = frame.projection * frame.view * world;
+    return output;
+}
+
+`
+	sceneFragmentMain = `
+// sceneFragment cuts what the material cuts away, gathers its colour, shades it with
+// surfaceShading, and lays the fog and the gamma over it.
+fragment float4 sceneFragment(SceneVaryings input [[stage_in]],
+                              bool frontFacing [[front_facing]],
+                              constant FrameUniforms &frame [[buffer(0)]],
+                              constant DrawUniforms &draw [[buffer(1)]],
+                              constant ShadingUniforms &shading [[buffer(2)]],
+                              depth2d<float> shadowMap [[texture(0)]],
+                              depth2d<float> groundDepthMap [[texture(1)]],
+                              texture2d<float> surfaceTexture [[texture(2)]],
+                              texture2d<float> shadingDataFirst [[texture(3)]],
+                              texture2d<float> shadingDataSecond [[texture(4)]]) {
+    // a mirrored model's triangles are wound clockwise, so Metal takes its front for its back
+    bool front = frontFacing != (input.handedness < 0.0);
+    if (draw.singleSided == 1 && !front) discard_fragment(); // glTF's back-face culling, mirrored models included
+    float4 color = input.surfaceColor * draw.baseColor;
+    if (draw.textured == 1) color *= pictureColor(sampleSurface(surfaceTexture, input.surfaceUV, draw.textureSampling));
+    if (draw.alphaCutoff > 0.0) {
+        if (color.a < draw.alphaCutoff) discard_fragment(); // a leaf or fence card: only its picture is drawn
+        color.a = 1.0;                                      // and what is drawn of it is opaque
+    }
+    float3 worldPosition = input.worldPosition;
+    float3 towardsCamera = normalize(frame.cameraPosition.xyz - worldPosition);
+    color = surfaceShading(color, towardsCamera, input, front, frame, draw, shading, shadowMap, groundDepthMap,
+                           shadingDataFirst, shadingDataSecond);
+    if (frame.fogRange.y > frame.fogRange.x) {
+        float fogAmount = smoothstep(frame.fogRange.x, frame.fogRange.y, distance(frame.cameraPosition.xyz, worldPosition));
+        color.rgb = mix(color.rgb, frame.fogColor.xyz, fogAmount);
+        color.a = mix(color.a, 1.0, fogAmount * float(draw.fogMakesOpaque));
+    }
+    return float4(pow(max(color.rgb, float3(0.0)), float3(1.0 / 2.2)), color.a);
+}
+
+`
+	maskedDepthFragmentSource = `
 // maskedDepthFragment writes only depth, and none where a masked material is cut (see
 // scene.Material.AlphaCutoff): its opacity is reckoned as sceneFragment reckons it, so a leaf card
 // casts the shadow of its picture, not of its square. The shadow and seabed passes draw a masked
@@ -476,59 +618,8 @@ fragment void maskedDepthFragment(SceneVaryings input [[stage_in]],
     if (opacity < draw.alphaCutoff) discard_fragment();
 }
 
-// sceneFragment shades by material kind: 0 lit, 1 unlit, 2 water, 3 waterfall, 4 glow.
-fragment float4 sceneFragment(SceneVaryings input [[stage_in]],
-                              bool frontFacing [[front_facing]],
-                              constant FrameUniforms &frame [[buffer(0)]],
-                              constant DrawUniforms &draw [[buffer(1)]],
-                              depth2d<float> shadowMap [[texture(0)]],
-                              depth2d<float> seabedMap [[texture(1)]],
-                              texture2d<float> surfaceTexture [[texture(2)]]) {
-    // a mirrored model's triangles are wound clockwise, so Metal takes its front for its back
-    bool front = frontFacing != (input.handedness < 0.0);
-    if (draw.singleSided == 1 && !front) discard_fragment(); // glTF's back-face culling, mirrored models included
-    float4 color = input.surfaceColor * draw.baseColor;
-    if (draw.textured == 1) color *= pictureColor(sampleSurface(surfaceTexture, input.surfaceUV, draw.textureSampling));
-    if (draw.alphaCutoff > 0.0) {
-        if (color.a < draw.alphaCutoff) discard_fragment(); // a leaf or fence card: only its picture is drawn
-        color.a = 1.0;                                      // and what is drawn of it is opaque
-    }
-    float3 worldPosition = input.worldPosition;
-    float3 towardsCamera = normalize(frame.cameraPosition.xyz - worldPosition);
-    if (draw.kind == 0 || draw.kind == 4) {
-        float3 normal = normalize(input.worldNormal);
-        if (!front) normal = -normal;
-        if (draw.foliage == 1 && frame.foliageTint.a > 0.0) {
-            float lightness = 0.6 + 0.8 * dot(color.rgb, float3(0.333));
-            color.rgb = mix(color.rgb, frame.foliageTint.rgb * lightness, frame.foliageTint.a);
-        }
-        if (frame.snowEnabled == 1) {
-            float height = worldPosition.y / max(frame.verticalScale, 1e-6);
-            float covered = smoothstep(frame.snowLevel - frame.snowBlend, frame.snowLevel + frame.snowBlend, height) * smoothstep(0.45, 0.8, normal.y);
-            color.rgb = mix(color.rgb, frame.snowColor.xyz, covered);
-        }
-    }
-    if (draw.kind == 0) {
-        color.rgb = shadeLit(color.rgb, input, front, frame, draw, shadowMap);
-    } else if (draw.kind == 4) {
-        // glows: lit by day, its own colour in the dark
-        color.rgb = max(shadeLit(color.rgb, input, front, frame, draw, shadowMap), color.rgb * (1.0 - frame.brightness) * 1.4);
-    } else if (draw.kind == 2) {
-        color = shadeWater(color, towardsCamera, worldPosition, frame, draw, seabedMap);
-    } else if (draw.kind == 3) {
-        color.a = waterfallOpacity(color.a, worldPosition, frame);
-        color.rgb *= frame.brightness;
-    } else {
-        color.rgb *= frame.brightness;
-    }
-    if (frame.fogRange.y > frame.fogRange.x) {
-        float fogAmount = smoothstep(frame.fogRange.x, frame.fogRange.y, distance(frame.cameraPosition.xyz, worldPosition));
-        color.rgb = mix(color.rgb, frame.fogColor.xyz, fogAmount);
-        color.a = mix(color.a, 1.0, fogAmount * step(1.5, float(draw.kind)));
-    }
-    return float4(pow(max(color.rgb, float3(0.0)), float3(1.0 / 2.2)), color.a);
-}
-
+`
+	skyAndOverlaySource = `
 // ---------------------------------------------------------------------------------------------
 // The sky for any time of day: a day gradient with the sun, a twilight glow, a night with
 // procedural stars and a moon with phases, and a cloud layer over both. A day or night image
@@ -782,3 +873,19 @@ fragment float4 overlayFragment(OverlayVaryings input [[stage_in]],
     return float4(painted.rgb, painted.a * coverage);
 }
 `
+)
+
+// sceneShaderSource is the core's library: the scene with the core's surface, the masked depth
+// pass, the sky, the constellations and the overlay.
+const sceneShaderSource = sceneShaderHeader + sceneVertexPrelude + sceneFragmentPrelude + defaultDisplacement +
+	defaultSurfaceShading + sceneVertexMain + sceneFragmentMain + maskedDepthFragmentSource + skyAndOverlaySource
+
+// shadingLibrarySource is the library of a shading's Metal source: the scene's two stages around
+// its own surfaceShading, and its own displaced when it moves its vertices.
+func shadingLibrarySource(source string, movesVertices bool) string {
+	displacement := stillDisplacement
+	if movesVertices {
+		displacement = ""
+	}
+	return sceneShaderHeader + sceneVertexPrelude + sceneFragmentPrelude + displacement + source + sceneVertexMain + sceneFragmentMain
+}

@@ -111,6 +111,7 @@ type SceneRenderer struct {
 | `func NewSceneRenderer(window *glfw.Window, vsync bool, fonts overlay.Fonts) (*SceneRenderer, error)` | NewSceneRenderer puts a Metal layer in a window made with no OpenGL context and prepares the shaders, the shadow and seabed maps; the overlay's text is drawn in fonts (overlay.Fonts{} for the default ones). |
 | `func (renderer *SceneRenderer) Close()` | Close lets go of the renderer's GPU objects. |
 | `func (renderer *SceneRenderer) Draw(world *scene.Scene, camera camera.Lens, width, height int, seconds float64)` | Draw renders the scene from the camera into the window (width × height framebuffer pixels), then its overlay on top, and shows the frame. |
+| `func (renderer *SceneRenderer) ShadingError(shading *scene.Shading) error` | ShadingError is why a shading's Metal source could not be built into pipelines in this renderer (ShaderNotCompiled, with Metal's message), or nil when it was built or has not been drawn yet. |
 
 ### SceneWindow
 

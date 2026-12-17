@@ -283,6 +283,38 @@ forest of a hundred thousand trees costs a few draw calls. Every frame goes thro
    a free 2D drawing (`Overlay.Drawing`, a `draw2d.List`), in screen space from two atlases, one of
    glyphs and shapes and one of pictures (see [the overlay](3-overlay.md)).
 
+### A surface with its own shading
+
+Each scene shader is three parts, so a surface can bring its own look without forking the shader.
+The **prelude** declares what any surface may read: the sun and its light, the sky's colours
+from above, at the horizon and from below, the night's brightness, the time, the camera, the
+shading's own `Parameters` (`shadingParameters[8]`) and data textures (`shadingDataFirst`,
+`shadingDataSecond`), and `groundHeightBelow(xz)` with `groundDepthAvailable`. It also offers the
+core's lighting as functions (`shadeLit`, `sunVisibility`, `lampLight`). Then comes
+**`surfaceShading`**, the core's by default, and **`main`**, which gathers the material's colour,
+calls `surfaceShading`, and adds the fog and the gamma.
+
+A material whose `Shading` has a source for the backend is drawn by a program of its own: the
+same prelude and `main` around that source's `surfaceShading`, and its `displaced(world)` when it
+`MovesVertices`. The program is built the first time the material is drawn, kept in
+`Shading.GPU` as a mesh keeps its buffers, and given the frame's light the first time each frame
+uses it, so drawing it allocates nothing. A source that does not compile is drawn by the core's
+shading, and the renderer keeps why (`opengl.SceneRenderer.ShadingError`). The inputs are listed
+at the top of `backend/opengl/scene_shaders.go`; `backend/opengl/shading_programs_test.go` draws a
+made-up lava through them.
+
+The other backends keep the same names, each in its own language:
+
+| Backend | Source it reads | What differs |
+|---|---|---|
+| `opengl` | `Sources.OpenGL`, GLSL 4.1 | data textures in 32-bit floats |
+| `gles` | `Sources.OpenGLES`, GLSL ES 1.00 | data textures in half floats (zeros on OpenGL ES 2); no ground depth map, so `groundDepthAvailable` is false; the time is `SceneRenderer.Seconds` |
+| `metal` | `Sources.Metal` | the inputs are function arguments (`frame`, `draw`, `shading`, the textures), listed at the top of `backend/metal/scene_shaders.go`; each shading gets three pipelines (opaque, blended, added) |
+| `nintendo3ds` | none: no fragment shaders | draws `Shading.Simple`, a `SimpleLook`, baked or on the GPU (the sky sheen) |
+
+A GLSL source holds both stages and keeps each in `#ifdef VERTEX_STAGE` or
+`#ifdef FRAGMENT_STAGE`. Fog and gamma always stay in the core's `main`.
+
 ### What each renderer draws of a material
 
 A material asks something of the renderer with each of its fields. A field a renderer forgets is
@@ -312,7 +344,7 @@ honours only the fields they stand for (`BlendingOf(command) == BlendAdditive` s
 | `Texture` | a picture laid over the surface | `sceneplan.IsTextured` | yes | yes | yes | yes |
 | `TextureScale` | the texture repeated so many times for each unit of UV | `sceneplan.TexturePlacement` | yes | yes | yes | yes |
 | `TextureOffset` | the texture moved along u and v | `sceneplan.TexturePlacement` | yes | yes | yes | yes |
-| `Shading` | the surface drawn by its own shading, with the ground depth map when it asks | each renderer | no | no | no | no |
+| `Shading` | the surface drawn by its own shading, with the ground depth map when it asks | each renderer | yes | yes | yes | yes |
 
 ## Input, cameras and the viewer
 

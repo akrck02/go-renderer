@@ -18,16 +18,34 @@ type commandDrawer struct {
 // SetBlending mixes what is drawn next with what is behind it (setBlending).
 func (drawer *commandDrawer) SetBlending(blending sceneplan.Blending) { setBlending(blending) }
 
-// BeginCommand sets the command's place, and in the main pass its material and lights.
+// BeginCommand sets the command's place, and in the main pass its program, material and lights.
 func (drawer *commandDrawer) BeginCommand(command sceneplan.Command) {
 	if drawer.which == sceneplan.MainPass {
-		renderer, program := drawer.renderer, drawer.program
-		renderer.setMaterial(command.Material)
-		program.setInteger("levelVariationEnabled", boolToInteger(command.SeaSurface && renderer.levelVariation.active))
-		program.setInteger("seaSurface", boolToInteger(command.SeaSurface))
-		renderer.setDrawLights(command.Lights)
+		drawer.useProgramFor(command.Material)
+		drawer.setSurface(command, command.Material)
 	}
 	drawer.place(command, command.Material)
+}
+
+// useProgramFor makes the program a material is drawn with the drawer's, when it is another.
+func (drawer *commandDrawer) useProgramFor(material *scene.Material) bool {
+	program := drawer.renderer.programFor(material)
+	if program == drawer.program {
+		return false
+	}
+	drawer.program = program
+	drawer.renderer.useProgram(program)
+	return true
+}
+
+// setSurface sets, in the main pass, the material a command is drawn with, the sea's tides and
+// the command's lights.
+func (drawer *commandDrawer) setSurface(command sceneplan.Command, material *scene.Material) {
+	renderer, program := drawer.renderer, drawer.program
+	renderer.setMaterial(program, material)
+	program.setInteger("levelVariationEnabled", boolToInteger(command.SeaSurface && renderer.levelVariation.active))
+	program.setInteger("seaSurface", boolToInteger(command.SeaSurface))
+	renderer.setDrawLights(program, command.Lights)
 }
 
 // place sets where the program draws a command, bent by the command's sway, with a material's bias.
@@ -37,11 +55,17 @@ func (drawer *commandDrawer) place(command sceneplan.Command, material *scene.Ma
 	drawer.program.setFloat("depthBias", passBias(material, drawer.which))
 }
 
-// SwitchMaterial sets a level's material: in the shadow pass by its depth program, which then
-// needs the command's place too.
+// SwitchMaterial sets a level's material, by its program in the main pass and by its depth
+// program in the shadow pass; a program it switches to needs the command's place too.
 func (drawer *commandDrawer) SwitchMaterial(command sceneplan.Command, material *scene.Material) {
 	if drawer.which == sceneplan.MainPass {
-		drawer.renderer.setMaterial(material)
+		switched := drawer.useProgramFor(material)
+		if switched {
+			drawer.setSurface(command, material)
+			drawer.place(command, material)
+			return
+		}
+		drawer.renderer.setMaterial(drawer.program, material)
 		return
 	}
 	depth := drawer.renderer.shadow.programs.forMaterial(material, drawer.renderer.textures)

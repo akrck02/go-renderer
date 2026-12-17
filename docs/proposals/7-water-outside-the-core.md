@@ -137,14 +137,14 @@ kinds.
   ground's depth plans no ground depth map`.
 - [x] T4. Add `Node.FollowsCamera`. Files: `scene`, `internal/sceneplan/commands.go`. Serves R3
   and R8. Test: `a node that follows the camera is drawn under it and casts no shadow`.
-- [ ] T5. Give OpenGL its shading hooks. Files: `backend/opengl/scene_shaders.go`,
+- [x] T5. Give OpenGL its shading hooks. Files: `backend/opengl/scene_shaders.go`,
   `backend/opengl/shading_programs.go`. Serves R3. Test: `a made-up lava shading draws through
   its own program and allocates nothing per frame`.
-- [ ] T6. Give GLES its shading hooks. Files: `backend/gles`. Serves R3. Test: `the lava shading's
+- [x] T6. Give GLES its shading hooks. Files: `backend/gles`. Serves R3. Test: `the lava shading's
   GLSL ES source joins the scene program`.
-- [ ] T7. Give Metal its shading hooks. Files: `backend/metal`. Serves R3 and R5. Test:
+- [x] T7. Give Metal its shading hooks. Files: `backend/metal`. Serves R3 and R5. Test:
   darwin-check here, then the author on the Mac.
-- [ ] T8. Turn the 3DS' water path into the sky sheen. Files: `platform/nintendo3ds/shading.go`,
+- [x] T8. Turn the 3DS' water path into the sky sheen. Files: `platform/nintendo3ds/shading.go`,
   `shaders/scene.v.pica`. Serves R5. Test: `a sheen material is shaded on the GPU`.
 - [x] T9. Let `gltf` take extensions. Files: `gltf/gltf_extensions.go`. Serves R3. Test: `an
   extension reads a material's extras and the scene's accessors`.

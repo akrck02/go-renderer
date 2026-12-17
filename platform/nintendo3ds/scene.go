@@ -59,17 +59,18 @@ var bakedTexturedShaderBinary []byte
 //
 // Lighting every vertex on the GPU was too slow (30 frames a second for the sample island on a
 // New 3DS XL), so meshes are drawn with their light worked out on the processor (bake.go) through
-// baked.v.pica. Water, whose reflection depends on the camera, and moving nodes (scene.Node's
+// baked.v.pica. The sky sheen (scene.SimpleSkySheen: today's water), whose reflection depends on
+// the camera, and moving nodes (scene.Node's
 // Moving), whose light changes as they turn, are shaded on the GPU by scene.v.pica, with the four
 // lamps each draw takes: baking a ship again each time it turned took most of a frame with a few
 // dozen of them.
 type SceneRenderer struct {
-	screen      *Screen
-	water       *Shader
-	baked       *Shader
-	textured    *Shader // baked.v.pica with UVs, for textured materials
-	waterPlaces waterLocations
-	bakedPlaces bakedLocations
+	screen       *Screen
+	shaded       *Shader // scene.v.pica: what is lit at every vertex on the GPU
+	baked        *Shader
+	textured     *Shader // baked.v.pica with UVs, for textured materials
+	shadedPlaces shadedLocations
+	bakedPlaces  bakedLocations
 	// texturedPlaces are where the textured shader reads the baked shader's uniforms, and its own
 	texturedPlaces   bakedLocations
 	texturePlacement int
@@ -87,10 +88,10 @@ type SceneRenderer struct {
 	release        releaseOnce
 }
 
-// waterLocations are where scene.v.pica reads each uniform.
-type waterLocations struct {
+// shadedLocations are where scene.v.pica reads each uniform.
+type shadedLocations struct {
 	viewProjection, camera, sunDirection, sunColour, ambientGround, ambientSpan int
-	waterLight, skyReflection, fogColour, settings, fog                         int
+	sheenLight, skyReflection, fogColour, settings, fog                         int
 	model, normalMatrix, baseColour, weights, minimumAlpha                      int
 	lampPosition, lampColour                                                    int
 }
@@ -102,18 +103,18 @@ type bakedLocations struct {
 
 // NewSceneRenderer loads the scene shaders for drawing on the screen.
 func NewSceneRenderer(screen *Screen) (*SceneRenderer, error) {
-	water, err := LoadShader(sceneShaderBinary)
+	shaded, err := LoadShader(sceneShaderBinary)
 	if err != nil {
 		return nil, err
 	}
 	baked, err := LoadShader(bakedShaderBinary)
 	if err != nil {
-		water.Free()
+		shaded.Free()
 		return nil, err
 	}
 	textured, err := LoadShader(bakedTexturedShaderBinary)
 	if err != nil {
-		water.Free()
+		shaded.Free()
 		baked.Free()
 		return nil, err
 	}
@@ -121,18 +122,20 @@ func NewSceneRenderer(screen *Screen) (*SceneRenderer, error) {
 	// 256 × 256 cells of water were 131 072 of the sample island's 160 756 triangles, through the
 	// slow full shader; without waves 32 × 32 is enough, fine near the camera for the fog.
 	planner.WaterGridDivisions = waterGridDivisions
-	renderer := &SceneRenderer{screen: screen, water: water, baked: baked, textured: textured, textures: newTextureStore(),
+	renderer := &SceneRenderer{screen: screen, shaded: shaded, baked: baked, textured: textured, textures: newTextureStore(),
 		planner: planner, meshes: newMeshesOnGPU()}
-	renderer.waterPlaces = waterLocations{
-		viewProjection: water.Uniform("viewProjection"), camera: water.Uniform("camera"),
-		sunDirection: water.Uniform("sunDirection"), sunColour: water.Uniform("sunColour"),
-		ambientGround: water.Uniform("ambientGround"), ambientSpan: water.Uniform("ambientSpan"),
-		waterLight: water.Uniform("waterLight"), skyReflection: water.Uniform("skyReflection"),
-		fogColour: water.Uniform("fogColour"), settings: water.Uniform("settings"), fog: water.Uniform("fog"),
-		model: water.Uniform("model"), normalMatrix: water.Uniform("normalMatrix"),
-		baseColour: water.Uniform("baseColour"), weights: water.Uniform("weights"),
-		minimumAlpha: water.Uniform("minimumAlpha"),
-		lampPosition: water.Uniform("lampPosition"), lampColour: water.Uniform("lampColour"),
+	renderer.shadedPlaces = shadedLocations{
+		viewProjection: shaded.Uniform("viewProjection"), camera: shaded.Uniform("camera"),
+		sunDirection: shaded.Uniform("sunDirection"), sunColour: shaded.Uniform("sunColour"),
+		ambientGround: shaded.Uniform("ambientGround"), ambientSpan: shaded.Uniform("ambientSpan"),
+		// the assembled scene.shbin still names the sheen's light waterLight: renaming it in
+		// scene.v.pica means assembling the shader again with picasso
+		sheenLight: shaded.Uniform("waterLight"), skyReflection: shaded.Uniform("skyReflection"),
+		fogColour: shaded.Uniform("fogColour"), settings: shaded.Uniform("settings"), fog: shaded.Uniform("fog"),
+		model: shaded.Uniform("model"), normalMatrix: shaded.Uniform("normalMatrix"),
+		baseColour: shaded.Uniform("baseColour"), weights: shaded.Uniform("weights"),
+		minimumAlpha: shaded.Uniform("minimumAlpha"),
+		lampPosition: shaded.Uniform("lampPosition"), lampColour: shaded.Uniform("lampColour"),
 	}
 	renderer.bakedPlaces, renderer.texturedPlaces = bakedLocationsOf(baked), bakedLocationsOf(textured)
 	renderer.texturePlacement = textured.Uniform("texturePlacement")
@@ -260,14 +263,14 @@ func (renderer *SceneRenderer) bind(shader *Shader) {
 		setVector(places.fogColour, inScreenGamma(shading.fogColour))
 		return
 	}
-	places := renderer.waterPlaces
+	places := renderer.shadedPlaces
 	SetMatrix(places.viewProjection, viewProjection)
 	setVector(places.camera, shading.camera)
 	setVector(places.sunDirection, shading.sunDirection)
 	setVector(places.sunColour, shading.sunColour)
 	setVector(places.ambientGround, shading.ambientGround)
 	setVector(places.ambientSpan, shading.ambientSpan)
-	setVector(places.waterLight, shading.waterLight)
+	setVector(places.sheenLight, shading.sheenLight)
 	setVector(places.skyReflection, shading.skyReflection)
 	setVector(places.fogColour, shading.fogColour)
 	setVector(places.settings, shading.settings)
@@ -295,7 +298,7 @@ func (renderer *SceneRenderer) releaseOutsideFrame() {}
 // releaseAfterTheGPU lets go of the shaders, meshes and textures, once the GPU has finished
 // reading them.
 func (renderer *SceneRenderer) releaseAfterTheGPU() {
-	renderer.water.Free()
+	renderer.shaded.Free()
 	renderer.baked.Free()
 	renderer.textured.Free()
 	renderer.meshes.releaseAll()

@@ -12,42 +12,42 @@ import (
 // and offsets against the shader's.
 
 type frameUniforms struct {
-	projection           graphics.Matrix // Metal clip space
-	view                 graphics.Matrix
-	lightViewProjection  graphics.Matrix // Metal clip space
-	seabedViewProjection graphics.Matrix // Metal clip space
-	sunDirection         graphics.Vector
-	sunColor             graphics.Vector
-	skyColor             graphics.Vector
-	horizonColor         graphics.Vector
-	groundColor          graphics.Vector
-	fogColor             graphics.Vector
-	cameraPosition       graphics.Vector
-	foliageTint          graphics.Vector
-	snowColor            graphics.Vector
-	waterShallowColor    graphics.Vector
-	levelVariationArea   graphics.Vector
-	depthBiasAxis        graphics.Vector // sceneplan.DepthBiasAxis: what a depth bias pulls a surface along
-	windDirection        [2]float32
-	fogRange             [2]float32
-	seabedHeightRange    [2]float32
-	unusedPair           [2]float32
-	verticalScale        float32
-	windStrength         float32
-	ambient              float32
-	brightness           float32
-	time                 float32
-	waveLength           float32
-	shadowTexelSize      float32
-	shadowNormalOffset   float32
-	waterColorDepth      float32
-	shoreFadeDepth       float32
-	snowLevel            float32
-	snowBlend            float32
-	levelVariationAngle  float32
-	shadowsEnabled       int32
-	seabedEnabled        int32
-	snowEnabled          int32
+	projection                graphics.Matrix // Metal clip space
+	view                      graphics.Matrix
+	lightViewProjection       graphics.Matrix // Metal clip space
+	groundDepthViewProjection graphics.Matrix // Metal clip space
+	sunDirection              graphics.Vector
+	sunColor                  graphics.Vector
+	skyColor                  graphics.Vector
+	horizonColor              graphics.Vector
+	groundColor               graphics.Vector
+	fogColor                  graphics.Vector
+	cameraPosition            graphics.Vector
+	foliageTint               graphics.Vector
+	snowColor                 graphics.Vector
+	waterShallowColor         graphics.Vector
+	levelVariationArea        graphics.Vector
+	depthBiasAxis             graphics.Vector // sceneplan.DepthBiasAxis: what a depth bias pulls a surface along
+	windDirection             [2]float32
+	fogRange                  [2]float32
+	groundDepthHeightRange    [2]float32
+	unusedPair                [2]float32
+	verticalScale             float32
+	windStrength              float32
+	ambient                   float32
+	brightness                float32
+	time                      float32
+	waveLength                float32
+	shadowTexelSize           float32
+	shadowNormalOffset        float32
+	waterColorDepth           float32
+	shoreFadeDepth            float32
+	snowLevel                 float32
+	snowBlend                 float32
+	levelVariationAngle       float32
+	shadowsEnabled            int32
+	groundDepthAvailable      int32 // 1: the ground depth map was drawn
+	snowEnabled               int32
 }
 
 type drawUniforms struct {
@@ -68,6 +68,14 @@ type drawUniforms struct {
 	lightPositions        [sceneplan.MaxLightsPerDraw]graphics.Vector // xyz: where, w: the outer radius
 	lightColors           [sceneplan.MaxLightsPerDraw]graphics.Vector // rgb: linear colour times intensity, w: the inner radius
 	texturePlacement      [4]float32                                  // scale along u and v, then offset along u and v
+	fogMakesOpaque        int32                                       // 1: thick fog makes the surface opaque (fogMakesOpaque)
+	unused                [3]int32
+}
+
+// shadingUniforms are a scene.Shading's parameters, as its Metal source reads them
+// (shading.parameters).
+type shadingUniforms struct {
+	parameters [scene.MaximumShadingParameters]graphics.Vector
 }
 
 type skyUniforms struct {
@@ -150,17 +158,20 @@ func frameUniformsFor(environment scene.Environment, frame sceneplan.Frame, came
 	uniforms.lightViewProjection = metalClipSpace(region.LightViewProjection())
 	uniforms.shadowTexelSize, uniforms.shadowNormalOffset = region.TexelSize, region.NormalOffset
 	uniforms.shadowsEnabled = boolean(shadowsReady)
-	if water := environment.Water; water != nil && frame.GroundDepth.Available {
-		uniforms.seabedEnabled = 1
-		uniforms.seabedViewProjection = metalClipSpace(frame.GroundDepth.Region.ViewProjection)
-		uniforms.seabedHeightRange = [2]float32{frame.GroundDepth.Region.Top, frame.GroundDepth.Region.Bottom}
-		uniforms.waterShallowColor = sceneplan.ShallowColorOf(water)
-		effective := water.Effective()
-		uniforms.waterColorDepth, uniforms.shoreFadeDepth = effective.ColorDepth, effective.ShoreFade
-	}
 	if variation := levelVariationOf(environment.Water); variation != nil {
 		uniforms.levelVariationArea = graphics.Vector{variation.MinimumX, variation.MinimumZ, variation.MaximumX, variation.MaximumZ}
 		uniforms.levelVariationAngle = variation.Angle
+	}
+	if !frame.GroundDepth.Available {
+		return uniforms
+	}
+	uniforms.groundDepthAvailable = 1
+	uniforms.groundDepthViewProjection = metalClipSpace(frame.GroundDepth.Region.ViewProjection)
+	uniforms.groundDepthHeightRange = [2]float32{frame.GroundDepth.Region.Top, frame.GroundDepth.Region.Bottom}
+	if water := environment.Water; water != nil {
+		uniforms.waterShallowColor = sceneplan.ShallowColorOf(water)
+		effective := water.Effective()
+		uniforms.waterColorDepth, uniforms.shoreFadeDepth = effective.ColorDepth, effective.ShoreFade
 	}
 	return uniforms
 }
@@ -191,7 +202,7 @@ func casterUniforms(command sceneplan.Command) drawUniforms {
 // by the command's material, as on OpenGL, so a far card keeps swaying at the level switch.
 func (uniforms *drawUniforms) setMaterial(material *scene.Material, main bool) {
 	uniforms.baseColor, uniforms.alphaCutoff = graphics.Vector{}, 0
-	uniforms.depthBias, uniforms.kind, uniforms.foliage, uniforms.singleSided = 0, 0, 0, 0
+	uniforms.depthBias, uniforms.kind, uniforms.foliage, uniforms.singleSided, uniforms.fogMakesOpaque = 0, 0, 0, 0, 0
 	uniforms.textured, uniforms.textureSampling, uniforms.texturePlacement = 0, 0, [4]float32{}
 	if !main && !isMasked(material) {
 		return
@@ -204,7 +215,24 @@ func (uniforms *drawUniforms) setMaterial(material *scene.Material, main bool) {
 	if main {
 		uniforms.depthBias, uniforms.kind, uniforms.foliage = material.DepthBias, int32(material.Kind), boolean(material.Foliage)
 		uniforms.singleSided = boolean(!material.DoubleSided)
+		uniforms.fogMakesOpaque = boolean(fogMakesOpaque(material))
 	}
+}
+
+// fogMakesOpaque tells whether thick fog makes a material opaque: its shading says so when Metal
+// draws it with its own source (scene.Shading.OpaqueInFog); the core's water, waterfalls and
+// glows, the kinds from 2 on, are.
+func fogMakesOpaque(material *scene.Material) bool {
+	if hasMetalShading(material) {
+		return material.Shading.OpaqueInFog
+	}
+	return material.Kind >= scene.WaterKind
+}
+
+// hasMetalShading tells whether a material carries a shading with a Metal source, which draws it
+// with pipelines of its own.
+func hasMetalShading(material *scene.Material) bool {
+	return material.Shading != nil && material.Shading.Sources.Metal != ""
 }
 
 // isMasked tells whether a material is cut under its AlphaCutoff (a leaf or fence card): its

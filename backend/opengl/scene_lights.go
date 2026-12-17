@@ -5,10 +5,9 @@ import (
 	"github.com/go-gl/gl/v4.1-core/gl"
 )
 
-// setDrawLights gives the scene shader the point lights a draw takes: their positions with the
-// outer radius, and their colours with the inner one (sceneFragmentShader's lampLight).
-func (renderer *SceneRenderer) setDrawLights(lights sceneplan.DrawLights) {
-	program := renderer.sceneProgram
+// setDrawLights gives a scene program the point lights a draw takes: their positions with the
+// outer radius, and their colours with the inner one (sceneFragmentPrelude's lampLight).
+func (renderer *SceneRenderer) setDrawLights(program *shaderProgram, lights sceneplan.DrawLights) {
 	program.setInteger("lightCount", int32(lights.Count))
 	if lights.Count == 0 {
 		return
