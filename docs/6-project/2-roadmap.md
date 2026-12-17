@@ -18,7 +18,7 @@ world and in viewport space; a moving camera; input bindings. Beyond them:
 | The Nintendo 3DS | citro3d (`nintendo3ds`) | scenes, textures, the overlay and the controls; see [on the Nintendo 3DS](../4-guides/8-3ds.md) |
 
 The renderers for browsers, phones and the 3DS fit what they upload to what the device takes, and
-say so once ([when the device is small](../4-guides/15-when-the-device-is-small.md)); every error
+say so once ([when the device is small](../4-guides/15-when-the-device-is-small.md)). Every error
 carries a code.
 
 ## Next: towards 1.0
@@ -26,11 +26,11 @@ carries a code.
 The plan is [proposal 1, towards version 1.0](../proposals/1-towards-version-1.md), approved by
 the author. Its aim is trust, not new features: a 1.0 that promises every package stays stable.
 
-- **Done:** the CI (format, vet and tests on the desktop, as WebAssembly and on a 32-bit
-  processor; vet for Android; the 3DS programs built and their shaders checked against their
-  sources); the `failure` package and codes for every error; the baseline benchmarks; the
-  [audit](../proposals/1-audit.md) of every package and its phases A to D, which await the
-  author's review.
+- **Done:** the CI, the `failure` package and codes for every error, and the baseline
+  benchmarks. The CI runs format, vet and tests on the desktop, as WebAssembly and on a 32-bit
+  processor. It vets for Android, builds the 3DS programs, and checks their shaders against their
+  sources. Also done: the [audit](../proposals/1-audit.md) of every package and its phases A to D,
+  which await the author's review.
 - **Done, and checked by tests:** the structure. Packages import down the floors, none holds
   more than 25 files nor a file more than 400 lines, and what runs every frame allocates nothing.
   The rules and the test that checks each are in [contributing](../8-contributing.md).
@@ -41,10 +41,10 @@ the author. Its aim is trust, not new features: a 1.0 that promises every packag
     reading a frame back on an Intel Mac still uses the deprecated managed storage;
   - the page that says what 1.0 promises, and the README's status;
   - the author's review of every AI-written part, and the AI disclosure updated after it;
-  - three rules still waiting on the author, their tests skipped: whole-word names (`android`'s
-    `GL`, `Config` and `ID`), problems a frame reports with a code a program can check (the
-    painter's `Report` takes text), and a name a program can write for every type Metal hands
-    out.
+  - three rules still waiting on the author, their tests skipped. They are whole-word names
+    (`android`'s `GL`, `Config` and `ID`), and problems a frame reports with a code a program can
+    check (the painter's `Report` takes text). The third is a name a program can write for every
+    type Metal hands out.
 
 ## Known gaps
 
