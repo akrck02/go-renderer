@@ -3,6 +3,7 @@ package opengl
 import (
 	"errors"
 	"image"
+	"slices"
 	"strings"
 	"testing"
 
@@ -159,7 +160,7 @@ func TestAReplacedSetOfInstancesIsDeletedFromTheGPU(test *testing.T) {
 	if !deleted {
 		test.Error("a replaced set's batch is still on the GPU")
 	}
-	if _, kept := renderer.made.batches[oldBatch]; kept {
+	if slices.Contains(slices.Collect(renderer.batches.All()), oldBatch) {
 		test.Error("the replaced set's batch is still kept for Release")
 	}
 }

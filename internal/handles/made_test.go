@@ -105,3 +105,21 @@ func TestDeleteAllLetsGoOfTheQueueSoLaterReleasesDoNotPileUp(test *testing.T) {
 	}
 	_ = thing
 }
+
+// An object deleted now (an owner that knows it will not draw it again) is deleted once, and is
+// no longer among those kept: DeleteAll later leaves it alone.
+func TestAnObjectDeletedNowIsDeletedOnceAndNoLongerKept(test *testing.T) {
+	var deleted []int
+	made := NewMade(func(handle int) { deleted = append(deleted, handle) })
+	made.Add(1)
+	made.Add(2)
+	made.Delete(1)
+	made.Delete(1)
+	if kept := slices.Collect(made.All()); !slices.Equal(kept, []int{2}) {
+		test.Errorf("kept %v after deleting 1, want [2]", kept)
+	}
+	made.DeleteAll()
+	if !slices.Equal(deleted, []int{1, 2}) {
+		test.Errorf("deleted %v, want [1 2], each once", deleted)
+	}
+}

@@ -1,6 +1,7 @@
 package opengl
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -140,7 +141,7 @@ func TestTheBatchesOfAnInstancedGroupGoneForGoodAreDeleted(test *testing.T) {
 		Instances: &scene.Instances{Transforms: []graphics.Matrix{graphics.Identity()}}})
 	renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
 	var vertexArrays []uint32
-	for batch := range renderer.made.batches {
+	for batch := range renderer.batches.All() {
 		vertexArrays = append(vertexArrays, batch.vertexArray)
 	}
 	if len(vertexArrays) == 0 {
@@ -155,7 +156,7 @@ func TestTheBatchesOfAnInstancedGroupGoneForGoodAreDeleted(test *testing.T) {
 			test.Errorf("vertex array %d of a group gone for good is still on the GPU", vertexArray)
 		}
 	}
-	if left := len(renderer.made.batches); left != 0 {
+	if left := len(slices.Collect(renderer.batches.All())); left != 0 {
 		test.Errorf("the renderer still counts %d batches of a group gone for good", left)
 	}
 	renderer.Release()

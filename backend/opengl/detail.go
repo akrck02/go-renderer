@@ -140,15 +140,18 @@ func (batches instanceBatches) FillBatch(handle any, mesh *scene.Mesh, packed []
 	return batch
 }
 
-// releaseBatch deletes what a batch owns, its vertex array and instance buffer, once; its mesh's
-// buffers stay, as other batches draw them.
+// releaseBatch deletes what a batch owns, once: Release may have deleted it already.
 func releaseBatch(owner contextOwner, batch *instanceBatch) {
 	if renderer := owner.Value(); renderer != nil {
-		if _, made := renderer.made.batches[batch]; !made { // Release deleted it already
-			return
-		}
-		delete(renderer.made.batches, batch)
+		renderer.batches.Delete(batch)
+		return
 	}
+	deleteBatch(batch)
+}
+
+// deleteBatch deletes a batch's vertex array and instance buffer; its mesh's buffers stay, as
+// other batches draw them.
+func deleteBatch(batch *instanceBatch) {
 	gl.DeleteVertexArrays(1, &batch.vertexArray)
 	gl.DeleteBuffers(1, &batch.instanceBuffer)
 }
@@ -172,7 +175,7 @@ func (instanceBatches) RewriteInstances(handle any, position int, packed []float
 func newInstanceBatch(owner contextOwner, mesh *meshBuffers) *instanceBatch {
 	batch := &instanceBatch{mesh: mesh}
 	if renderer := owner.Value(); renderer != nil {
-		renderer.made.batches[batch] = struct{}{}
+		renderer.batches.Add(batch)
 	}
 	gl.GenVertexArrays(1, &batch.vertexArray)
 	gl.GenBuffers(1, &batch.instanceBuffer)

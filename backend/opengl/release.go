@@ -10,17 +10,6 @@ import (
 // renderer again in a window that stays open (other fonts, a view closed and opened again). A
 // window closed takes its context's objects with it, and needs none of this.
 
-// madeObjects are what a renderer made on the GPU and keeps in a scene's things, not in itself:
-// instance batches. Release finds them here; each is also deleted at the frame after the program
-// lets go of what it was made for (deleteReleasedBatches), or when the planner forgets it.
-type madeObjects struct {
-	batches map[*instanceBatch]struct{}
-}
-
-func newMadeObjects() madeObjects {
-	return madeObjects{batches: map[*instanceBatch]struct{}{}}
-}
-
 // Release deletes everything the renderer made in its context: its programs, its meshes' buffers
 // and instance batches, its textures, its shadow and ground depth maps, the sky's, and the overlay's. It
 // also lets go of the meshes its frames drew, so a released renderer the program still holds keeps
@@ -48,9 +37,7 @@ func (renderer *SceneRenderer) Release() {
 // renderer made.
 func (renderer *SceneRenderer) deleteMadeObjects() {
 	gl.BindVertexArray(0)
-	for batch := range renderer.made.batches {
-		releaseBatch(renderer.self, batch)
-	}
+	renderer.batches.DeleteAll()
 	renderer.meshes.DeleteAll()
 	renderer.shadings.DeleteAll()
 }
@@ -69,18 +56,6 @@ func (list undoList) undo(err error) error {
 		list[index]()
 	}
 	return err
-}
-
-// deleteReleasedBatches deletes the batches of instance sets drawn whole (wholeInstances) that the
-// program let go of since the last frame (and the collector freed): a program that builds its
-// instances anew again and again would otherwise fill the GPU's memory, and made.batches, with
-// sets it no longer draws. The planner forgets its own batches (ForgetBatch).
-func (renderer *SceneRenderer) deleteReleasedBatches() {
-	renderer.batchesLetGo = renderer.releasedBatches.Take(renderer.batchesLetGo)
-	for _, batch := range renderer.batchesLetGo {
-		releaseBatch(renderer.self, batch)
-	}
-	clear(renderer.batchesLetGo)
 }
 
 // deleteAll deletes every texture of the store and its placeholder.

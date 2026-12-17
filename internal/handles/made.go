@@ -1,6 +1,10 @@
 package handles
 
-import "weak"
+import (
+	"iter"
+	"maps"
+	"weak"
+)
 
 // Made is the GPU objects an owner made for things a program holds (a shading's program, a data
 // texture's texture), each deleted once: at the frame after the program lets go of its thing and
@@ -33,7 +37,7 @@ func (made *Made[Handle]) Add(handle Handle) { made.made[handle] = struct{}{} }
 func (made *Made[Handle]) DeleteReleased() {
 	made.letGo = made.released.Take(made.letGo)
 	for _, handle := range made.letGo {
-		made.deleteOnce(handle)
+		made.Delete(handle)
 	}
 	clear(made.letGo) // the handles may be pointers: the reused slice must not keep them
 }
@@ -43,14 +47,17 @@ func (made *Made[Handle]) DeleteReleased() {
 // handles of things collected later would pile up there.
 func (made *Made[Handle]) DeleteAll() {
 	for handle := range made.made {
-		made.deleteOnce(handle)
+		made.Delete(handle)
 	}
 	made.released = &Released[Handle]{}
 }
 
-// deleteOnce deletes an object unless it was deleted already: Release, or a release queued before
-// it, may have deleted it, and the context may have given its name to another object since.
-func (made *Made[Handle]) deleteOnce(handle Handle) {
+// All is every object still kept.
+func (made *Made[Handle]) All() iter.Seq[Handle] { return maps.Keys(made.made) }
+
+// Delete deletes an object now, unless it was deleted already: Release, or a release queued
+// before it, may have deleted it, and the context may have given its name to another object since.
+func (made *Made[Handle]) Delete(handle Handle) {
 	if _, kept := made.made[handle]; !kept {
 		return
 	}

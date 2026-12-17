@@ -58,15 +58,13 @@ type SceneRenderer struct {
 	// their mesh (a program that replaces its meshes again and again would otherwise fill the
 	// GPU's memory with ones it no longer draws), or by Release.
 	meshes *handles.Made[*meshBuffers]
-	// releasedBatches holds the batches of instance sets drawn whole (wholeInstances) that the
-	// program let go of, deleted at the next frame as the meshes are; batchesLetGo is the slice
-	// they are taken into, reused.
-	releasedBatches *handles.Released[*instanceBatch]
-	batchesLetGo    []*instanceBatch
+	// batches are the instance batches it made: the planner's, deleted when it forgets them
+	// (ForgetBatch), and those of instance sets drawn whole (wholeInstances), deleted at the frame
+	// after the program lets go of their set, as the meshes are; all of them by Release.
+	batches *handles.Made[*instanceBatch]
 	// shadings are the programs built for shadings, deleted at the frame after the program lets
 	// go of their shading, as the meshes are, or by Release.
 	shadings *handles.Made[*shaderProgram]
-	made     madeObjects   // what it made that only it can find again, for Release
 	drawer   commandDrawer // what the planner's walk draws through
 	released bool          // Release ran: the renderer must not draw, and a second Release does nothing
 }
@@ -116,8 +114,8 @@ func newSceneRenderer(fonts overlay.Fonts, groundDepthSide int32) (*SceneRendere
 	}
 	made.add(sky.delete)
 	renderer := &SceneRenderer{sceneProgram: sceneProgram, sky: sky, Shadows: DefaultShadowSettings(), profiler: newPassProfiler(),
-		meshes: handles.NewMade(deleteMesh), releasedBatches: &handles.Released[*instanceBatch]{},
-		shadings: handles.NewMade(deleteShadingProgram), made: newMadeObjects()}
+		meshes: handles.NewMade(deleteMesh), batches: handles.NewMade(deleteBatch),
+		shadings: handles.NewMade(deleteShadingProgram)}
 	renderer.self = weak.Make(renderer)
 	renderer.planner = sceneplan.NewPlanner(instanceBatches{owner: renderer.self})
 	sky.owner = renderer.self
@@ -170,7 +168,7 @@ func (renderer *SceneRenderer) DrawOver(world *scene.Scene, camera viewpoint.Len
 func (renderer *SceneRenderer) drawArea(world *scene.Scene, camera viewpoint.Lens, area Area, seconds float64, over bool) {
 	started := time.Now()
 	renderer.meshes.DeleteReleased()
-	renderer.deleteReleasedBatches()
+	renderer.batches.DeleteReleased()
 	renderer.shadings.DeleteReleased()
 	renderer.dataTextures.made.DeleteReleased()
 	frame := renderer.planner.Plan(world, camera, area.Width, area.Height, renderer.Shadows)

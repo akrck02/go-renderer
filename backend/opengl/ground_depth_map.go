@@ -1,8 +1,6 @@
 package opengl
 
 import (
-	"weak"
-
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
@@ -109,7 +107,7 @@ func wholeInstances(owner contextOwner, instances *scene.Instances, mesh *meshBu
 		batch = newInstanceBatch(owner, mesh)
 		contexts.Set(owner, batch, 0)                   // its mesh, not a version, tells when it is made again
 		if renderer := owner.Value(); renderer != nil { // it draws, so it lives
-			handles.ReleaseWhenCollected(instances, weak.Make(renderer.releasedBatches), batch)
+			handles.Keep(renderer.batches, instances, batch)
 		}
 	}
 	fillInstanceBuffer(batch.instanceBuffer, sceneplan.PackInstances(instances))
