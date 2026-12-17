@@ -136,6 +136,15 @@ func TestAnSVGInsideAnSVGFitsItsViewBox(test *testing.T) {
 	}
 }
 
+// An inner svg's view box that starts away from the origin shows what lies there, in the
+// inner viewport: a square at (5,5) in a view box "5 5 10 10" fills the inner svg's top left.
+func TestAnSVGInsideAnSVGShowsWhereItsViewBoxStarts(test *testing.T) {
+	source := tenUnits(`<svg width="10" height="10" viewBox="5 5 10 10"><rect x="5" y="5" width="5" height="5"/></svg>`)
+	if opacityAt(test, source, 10, 10, 2, 2) < 0.99 || opacityAt(test, source, 10, 10, 7, 7) > 0.01 {
+		test.Error("a square at the inner view box's corner is not drawn at the inner svg's corner")
+	}
+}
+
 // A view box of no width turns the drawing off, as SVG says ("a value of zero disables rendering
 // of the element"), rather than being dropped for the document's width and height.
 func TestAViewBoxOfNoWidthDrawsNothing(test *testing.T) {

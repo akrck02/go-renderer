@@ -95,6 +95,15 @@ func TestTheViewBoxIsScaledToFitAndCentred(test *testing.T) {
 	}
 }
 
+// A view box that starts away from the origin shows what lies there: its corner is the
+// picture's corner, so a square at (10,20) in a view box "10 20 10 10" fills the top left.
+func TestAViewBoxAwayFromTheOriginShowsWhatLiesThere(test *testing.T) {
+	source := `<svg viewBox="10 20 10 10"><rect x="10" y="20" width="5" height="5"/></svg>`
+	if opacityAt(test, source, 10, 10, 2, 2) < 0.99 || opacityAt(test, source, 10, 10, 7, 7) > 0.01 {
+		test.Error("a square at the view box's corner is not drawn at the picture's corner")
+	}
+}
+
 // Shapes are painted in order, each over the ones before, in their own colours.
 func TestShapesArePaintedInOrderInTheirColours(test *testing.T) {
 	source := `<svg viewBox="0 0 2 2"><rect width="2" height="2" fill="#ff0000"/>` +

@@ -117,3 +117,45 @@ func FuzzAnArcEndsWhereThePathSays(f *testing.F) {
 		}
 	})
 }
+
+// An arc of a turned ellipse lies on that ellipse turned, with its centre where the ends and the
+// flags put it: here a quarter of an ellipse 4 by 2 around the origin, turned 30 degrees, and
+// the same ellipse too small to reach across its 8 by 4 diameter, which grows to twice its size.
+func TestAnArcOfATurnedEllipseLiesOnItTurned(test *testing.T) {
+	const turnDegrees = 30
+	turn := turnDegrees * math.Pi / 180
+	cosine, sine := math.Cos(turn), math.Sin(turn)
+	turned := func(x, y float64) point { return point{cosine*x - sine*y, sine*x + cosine*y} }
+	cases := []struct {
+		name             string
+		from, to         point
+		radiusX, radiusY float64
+		grownX, grownY   float64
+	}{
+		{"a quarter", turned(4, 0), turned(0, 2), 4, 2, 4, 2},
+		{"out of reach", turned(8, 0), turned(-8, 0), 4, 2, 8, 4},
+	}
+	for _, each := range cases {
+		steps := arcSteps(each.from, each.to, ellipse{each.radiusX, each.radiusY, turnDegrees}, false, true)
+		if len(steps) == 0 || steps[0].kind != curveStep {
+			test.Fatalf("%s: the arc is %v, want curves", each.name, steps)
+		}
+		for _, step := range steps {
+			for _, at := range []point{step.end(), curveMiddle(each.from, step)} {
+				// the point in the ellipse's own axes: turned back by the turn
+				x, y := cosine*at.x+sine*at.y, -sine*at.x+cosine*at.y
+				if reach := x*x/(each.grownX*each.grownX) + y*y/(each.grownY*each.grownY); math.Abs(reach-1) > 1e-3 {
+					test.Errorf("%s: the arc passes %v, off its ellipse (%v of the way out)", each.name, at, reach)
+				}
+			}
+			each.from = step.end()
+		}
+	}
+}
+
+// curveMiddle is where a cubic step from a point is halfway along its parameter.
+func curveMiddle(from point, step step) point {
+	controls := step.points
+	return point{(from.x + 3*controls[0].x + 3*controls[1].x + controls[2].x) / 8,
+		(from.y + 3*controls[0].y + 3*controls[1].y + controls[2].y) / 8}
+}

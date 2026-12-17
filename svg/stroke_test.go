@@ -81,6 +81,18 @@ func TestAClosedOutlinesStrokeHasNoEnds(test *testing.T) {
 	}
 }
 
+// An open outline that ends where it began has two ends, not a corner: each gets its cap (butt,
+// by default), and nothing is joined across them, unlike the same outline closed.
+func TestAnOpenOutlineEndingWhereItBeganIsCappedNotJoined(test *testing.T) {
+	open := stroked("M2 2 H8 V8 H2 V2", ``)
+	if got := opacityAt(test, open, 10, 10, 1, 1); got > 0.01 {
+		test.Errorf("the open outline's start and end are joined: %.2f of the corner past them", got)
+	}
+	if got := opacityAt(test, open, 10, 10, 8, 1); got < 0.99 {
+		test.Errorf("the open outline's own corner is not joined: %.2f", got)
+	}
+}
+
 // A closed path whose last point is its first is stroked as the same path without that point:
 // the close adds an edge of no length, which must not make a corner of its own.
 func TestAClosedPathEndingWhereItBeganIsStrokedAsOneWithout(test *testing.T) {
