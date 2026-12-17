@@ -56,7 +56,6 @@ func drawingPaths(test *testing.T) []framePath {
 	lights := []overlay.LightQuad{{Screen: [4]float32{10, 10, 50, 50}, Color: [4]float32{1, 0.5, 0, 1}}}
 	lightings := []overlay.Lighting{{Area: [4]float32{0, 0, 400, 240}}}
 	lightVertices := make([]float32, (len(lights)+2)*4*floatsPerQuadVertex)
-	corners := make([]float32, cornersPerLight)
 	var runs []quadRun
 	return []framePath{
 		{"baking a mesh again", func() { baked = bakeVertices(baked, mesh, key); textured = withUVs(textured, baked, mesh.UVs) }},
@@ -68,7 +67,7 @@ func drawingPaths(test *testing.T) []framePath {
 		{"fingerprinting and laying out a list", func() { _ = layoutOf(quickFingerprint(list), 320, 240, painter, 0) }},
 		{"writing rectangles and lights", func() {
 			runs = writeQuadVertices(quadVertices, runs[:0], quads, 512, 1024)
-			runs = writeLightVertices(lightVertices, corners, runs[:0], lights, lightings, 64)
+			runs = writeLightVertices(lightVertices, runs[:0], lights, lightings, 64)
 		}},
 		{"turning matrices for the GPU and the eyes", func() {
 			_ = GPUMatrix(GPUViewProjection(graphics.Identity()))

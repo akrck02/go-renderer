@@ -81,10 +81,9 @@ func discArea(level int) [4]float32 {
 // lighting, the rectangle that lays the picture of light over its area.
 // A point light reads its disc as its first texture, a sprite light its picture as its second;
 // runs group them as the quads' do. Colours are at half, as all light is kept (see
-// overlay.Lighting). corners is room the caller keeps for one light's corners (cornersPerLight
-// floats): TinyGo moves a local array handed to the overlay to the heap, once for each light of
-// each frame.
-func writeLightVertices(vertices, corners []float32, runs []quadRun, lights []overlay.LightQuad, lightings []overlay.Lighting, picturesSize int) []quadRun {
+// overlay.Lighting). A clipped light keeps only its part within the clip (overlay.LightQuad.Shown),
+// as on the other renderers.
+func writeLightVertices(vertices []float32, runs []quadRun, lights []overlay.LightQuad, lightings []overlay.Lighting, picturesSize int) []quadRun {
 	toPictures := 1 / float32(max(picturesSize, 1))
 	_ = vertices[(len(lights)+1+len(lightings))*4*floatsPerQuadVertex-1] // one bounds check for them all
 	for index := range lights {
@@ -93,7 +92,7 @@ func writeLightVertices(vertices, corners []float32, runs []quadRun, lights []ov
 			runs = append(runs, quadRun{first: index, pictured: light.Pictured})
 		}
 		runs[len(runs)-1].count++
-		screen, part, shownPicture := clippedLight(lights[index:index+1], corners)
+		screen, part, shownPicture := light.Shown()
 		var disc, picture [4]float32
 		if light.Pictured {
 			for side := range picture {
@@ -114,31 +113,6 @@ func writeLightVertices(vertices, corners []float32, runs []quadRun, lights []ov
 		writeRectangle(vertices[(len(lights)+1+index)*4*floatsPerQuadVertex:], area, lit, &white, [4]float32{})
 	}
 	return runs
-}
-
-// clippedLight is the part of a light's square drawn on screen, where that part lies on its disc
-// (from -1 to 1 across the whole square) and on its picture: all of it, or what is within its
-// clip when it has one. The overlay works it out for opengl and gles (AppendLightVertices); its
-// corners are read back here, the smallest and largest of each. light is the one light, as a
-// slice of one; corners is room for its corners.
-func clippedLight(light []overlay.LightQuad, corners []float32) (screen, disc, picture [4]float32) {
-	written := overlay.AppendLightVertices(corners[:0], light)
-	return cornersSpan(written, overlay.LightCornerScreen), cornersSpan(written, overlay.LightCornerDisc),
-		cornersSpan(written, overlay.LightCornerPicture)
-}
-
-// cornersPerLight is how many floats the overlay writes for one light's corners.
-const cornersPerLight = overlay.CornersPerQuad * overlay.FloatsPerVertex
-
-// cornersSpan is the rectangle (left, top, right, bottom) the corners' pair of floats at offset
-// spans.
-func cornersSpan(corners []float32, offset int) [4]float32 {
-	span := [4]float32{corners[offset], corners[offset+1], corners[offset], corners[offset+1]}
-	for first := overlay.FloatsPerVertex; first < len(corners); first += overlay.FloatsPerVertex {
-		x, y := corners[first+offset], corners[first+offset+1]
-		span = [4]float32{min(span[0], x), min(span[1], y), max(span[2], x), max(span[3], y)}
-	}
-	return span
 }
 
 // partOfDisc is the part of a disc's area in the texture that a part of the disc's coordinates

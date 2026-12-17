@@ -236,7 +236,6 @@ var madeOnceOrOnGrowth = []allowedHeapSite{
 	{heapSite{"platform/nintendo3ds/bake.go", "grownTo", "make([]Element, size)"}, "a buffer grows, once, to the largest mesh"},
 	{heapSite{"platform/nintendo3ds/flat.go", "NewFlatRenderer", "FlatRenderer{…}"}, "made once"},
 	{heapSite{"platform/nintendo3ds/light_layout.go", "lightDiscs", "make([]byte, discTextureSide * discTextureSide)"}, "the discs' texture is made once, with the 2D lights"},
-	{heapSite{"platform/nintendo3ds/lights.go", "writeLights", "make([]float32, cornersPerLight)"}, "a list's room for one light's corners is made once"},
 	{heapSite{"platform/nintendo3ds/meshes_on_gpu.go", "bakedFor", "bakedMesh{…}"}, "a mesh's bakes are kept the first frame it is drawn"},
 	{heapSite{"platform/nintendo3ds/meshes_on_gpu.go", "uploadPieces", "meshOnGPU{}"}, "a mesh is uploaded the first frame it is drawn, or after it changed"},
 	{heapSite{"platform/nintendo3ds/meshes_on_gpu.go", "uploadShaded", "shadedMesh{…}"}, "a mesh is uploaded the first frame it is drawn, or after it changed"},

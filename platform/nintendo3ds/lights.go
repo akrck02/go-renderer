@@ -222,10 +222,7 @@ func (renderer *FlatRenderer) writeLights(painted *paintedList) bool {
 		return false
 	}
 	vertices := unsafe.Slice((*float32)(painted.lightMemory.data), floats)
-	if painted.lightCorners == nil {
-		painted.lightCorners = make([]float32, cornersPerLight)
-	}
-	painted.lightRuns = writeLightVertices(vertices, painted.lightCorners, painted.lightRuns, lights, lightings, renderer.picturesSize)
+	painted.lightRuns = writeLightVertices(vertices, painted.lightRuns, lights, lightings, renderer.picturesSize)
 	flushLinear(painted.lightMemory.data, floats*4)
 	painted.lightVertices, painted.lightCount = painted.lightMemory, len(lights)
 	for _, lighting := range lightings {
