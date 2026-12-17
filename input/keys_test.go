@@ -13,6 +13,21 @@ func tap(state *State, clock *fakeClock, key Key) {
 	clock.now = clock.now.Add(100 * time.Millisecond)
 }
 
+// A repeat of a key the state does not hold is a press, as GLFW makes it: the key went down
+// while the window was away (the focus elsewhere, an activity paused) and is still down. It is
+// then held, until it is let go.
+func TestARepeatOfAKeyNotHeldIsAPress(test *testing.T) {
+	state := NewState()
+	state.Feed().RepeatKey(KeyW)
+	if !state.Pressed(KeyW) || !state.Down(KeyW) || !state.Typed(KeyW) {
+		test.Fatal("a repeat of a key not held is not pressed, held and typed")
+	}
+	state.Feed().SetKey(KeyW, false)
+	if state.Down(KeyW) {
+		test.Error("the key let go is still down")
+	}
+}
+
 func TestARepeatedKeyIsTypedAgainAndCharactersAreKept(test *testing.T) {
 	state := NewState()
 	state.Feed().SetKey(KeyBackspace, true)

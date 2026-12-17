@@ -223,10 +223,9 @@ func TestAKeyAllocatesOnlyWhatReadingItsEventCosts(test *testing.T) {
 }
 
 // The page loses the focus while W is held (a walker walking), and gets it back while W is still
-// down. Its keydowns now come as repeats, with no first press, and the input reads a repeat only
-// as typing again: the key stays up, and the walker stands still while the key is held.
+// down. Its keydowns now come as repeats, with no first press: the first of them is a press, as
+// GLFW makes it, so the walker walks while the key is held, and stops when it is let go.
 func TestAKeyStillHeldWhenTheFocusComesBackIsHeld(test *testing.T) {
-	test.Skip("hunter: a key repeated after the focus came back is typed but never held (round 322)")
 	canvas, state := keyboardCanvas(test)
 	canvas.keyPressed(keyEvent("KeyW", "w", false, false, false))
 	state.Feed().EndFrame()
@@ -246,10 +245,8 @@ func TestAKeyStillHeldWhenTheFocusComesBackIsHeld(test *testing.T) {
 }
 
 // A key may write more than one character: an Indic layout's conjunct (क्ष, three code points),
-// or a letter and its accent kept apart. KeyboardEvent.key holds them all, but typedCharacter takes
-// only a key of one character, so these are not typed at all.
+// or a letter and its accent kept apart. KeyboardEvent.key holds them all, and all are typed.
 func TestAKeyThatWritesSeveralCharactersTypesThemAll(test *testing.T) {
-	test.Skip("hunter: a key whose key value is more than one code point types nothing (round 322)")
 	canvas, state := keyboardCanvas(test)
 	canvas.keyPressed(keyEvent("KeyQ", "क्ष", false, false, false))
 	canvas.keyPressed(keyEvent("KeyE", "é", false, false, false))

@@ -57,13 +57,20 @@ func (state *State) settleModifiers(key Key) {
 	}
 }
 
-// RepeatKey records that the system repeated a held key (called by the backend).
+// RepeatKey records that the system repeated a held key (called by the backend). A repeat of a
+// key not held is a press, as GLFW makes it: the key went down while the window did not have the
+// focus, and is still down now that it has it.
 func (feed Feed) RepeatKey(key Key) {
 	state := feed.state
-	if isValidKey(key) {
-		state.keysNow[key] |= typed
-		state.typeLineBreak(key)
+	if !isValidKey(key) {
+		return
 	}
+	if !state.keysHeld[key] {
+		feed.SetKey(key, true)
+		return
+	}
+	state.keysNow[key] |= typed
+	state.typeLineBreak(key)
 }
 
 // keyPressRecord is a key's press: which key and when; a zero time once it was the second of a pair.

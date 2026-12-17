@@ -22,18 +22,18 @@ func TestKeysFollowTheirPlaceOnTheKeyboard(test *testing.T) {
 	}
 }
 
-func TestPrintableKeysTypeTheirCharacter(test *testing.T) {
-	for key, want := range map[string]rune{"a": 'a', "Ñ": 'Ñ', "€": '€', " ": ' '} {
-		if character, typed := typedCharacter(key, false); !typed || character != want {
-			test.Errorf("%q typed %q, %v; want %q", key, character, typed, want)
+func TestPrintableKeysTypeTheirText(test *testing.T) {
+	for _, key := range []string{"a", "Ñ", "€", " ", "क्ष", "e\u0301"} {
+		if text, typed := typedText(key, false); !typed || text != key {
+			test.Errorf("%q typed %q, %v; want it whole", key, text, typed)
 		}
 	}
-	for _, key := range []string{"Enter", "ArrowUp", "Backspace", "Shift"} {
-		if _, typed := typedCharacter(key, false); typed {
+	for _, key := range []string{"Enter", "ArrowUp", "Backspace", "Shift", "F1", "\t", ""} {
+		if _, typed := typedText(key, false); typed {
 			test.Errorf("%q typed a character", key)
 		}
 	}
-	if _, typed := typedCharacter("c", true); typed {
+	if _, typed := typedText("c", true); typed {
 		test.Error("a shortcut typed a character")
 	}
 }

@@ -45,6 +45,9 @@ app.Update = func(app *window.Application, seconds float64) error {
 | `Pressed(key)` | it went down during this step: once per press |
 | `Typed(key)` | it went down or the system repeated it: Backspace held in a text field |
 
+A key held while the window was away (the focus elsewhere, the app paused) comes back as repeats
+with no first press. The first of them counts as a press, so `Down` is true while it is held.
+
 `input.Key` holds letters, digits, arrows, Space, Tab, Enter, Escape, Shift, Control, Alt, the
 Command or Windows key (`KeySuper`), and `KeyF1` to `KeyF12`. Two keys that pull opposite ways (Left and
 Right for turning, Minus and Plus for zoom) make an axis like a stick's. `KeyAxis(negative,

@@ -88,13 +88,31 @@ func keyOf(code, key string, shifted bool) (input.Key, bool) {
 	return mapped, known
 }
 
-// typedCharacter returns the character a key press types: KeyboardEvent.key is the character
-// itself for printable keys ("a", "Ñ", "€") and a name for the others ("Enter", "ArrowUp"). A press
-// with Control or Command held is a shortcut, not typing.
-func typedCharacter(key string, shortcut bool) (rune, bool) {
-	if shortcut || utf8.RuneCountInString(key) != 1 {
-		return 0, false
+// typedText returns what a key press types: KeyboardEvent.key is the text itself for printable
+// keys ("a", "Ñ", "€", or a conjunct of several characters, "क्ष") and a name for the others
+// ("Enter", "ArrowUp"). A press with Control or Command held is a shortcut, not typing.
+func typedText(key string, shortcut bool) (string, bool) {
+	if shortcut || key == "" || isKeyName(key) {
+		return "", false
 	}
-	character, _ := utf8.DecodeRuneInString(key)
-	return character, character >= ' '
+	for _, character := range key {
+		if character < ' ' {
+			return "", false // a control character is no text
+		}
+	}
+	return key, true
+}
+
+// isKeyName tells a key's name from its text: a name is a word of ASCII letters and digits
+// ("Enter", "F1"), and a text of more than one character always holds one past ASCII.
+func isKeyName(key string) bool {
+	if len(key) < 2 {
+		return false
+	}
+	for index := range len(key) {
+		if key[index] >= utf8.RuneSelf {
+			return false
+		}
+	}
+	return true
 }

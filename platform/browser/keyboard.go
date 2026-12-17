@@ -159,15 +159,20 @@ func (canvas *Canvas) keyPressed(event js.Value) {
 	code, written := event.Get("code").String(), event.Get("key").String()
 	modified := event.Get("altKey").Truthy() || event.Get("ctrlKey").Truthy() || event.Get("metaKey").Truthy()
 	if key, known := canvas.keys.read(code, written, event.Get("shiftKey").Truthy(), modified); known {
-		if event.Get("repeat").Bool() {
-			canvas.state.Feed().RepeatKey(key)
+		repeated := event.Get("repeat").Bool()
+		if repeated {
+			canvas.state.Feed().RepeatKey(key) // a press, when the key went down before the focus came
 		} else {
 			canvas.state.Feed().SetKey(key, true)
+		}
+		if _, held := canvas.keys.held[code]; !repeated || !held {
 			canvas.keys.hold(code, heldKey{key: key, duringCommand: event.Get("metaKey").Bool()})
 		}
 	}
-	if character, typed := typedCharacter(written, shortcut); typed {
-		canvas.state.Feed().AddCharacter(character)
+	if text, typed := typedText(written, shortcut); typed {
+		for _, character := range text {
+			canvas.state.Feed().AddCharacter(character)
+		}
 	}
 	if !keepsDefault(code, shortcut) {
 		event.Call("preventDefault")

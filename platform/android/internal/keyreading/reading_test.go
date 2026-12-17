@@ -174,10 +174,9 @@ func TestPassingKeysAllocatesNothing(test *testing.T) {
 
 // The activity pauses while W is held (letGo releases everything, input.Feed.ReleaseEverything),
 // and resumes with W still down: Android goes on repeating it, with a repeat count above 0 and no
-// first press. Pass hands a repeat to RepeatKey, which only types again, so W stays up and a
-// walker stands still while its key is held: the browser's bug of round 322, on Android's path.
+// first press. Pass hands a repeat to RepeatKey, which makes the first repeat of a key not held a
+// press, so a walker walks while its key is held.
 func TestAKeyStillHeldWhenTheActivityResumesIsHeld(test *testing.T) {
-	test.Skip("hunter: a key repeated after the activity resumed is typed but never held (round 323)")
 	state, reader := input.NewState(), Reader{}
 	reader.Pass(state, Press{Key: input.KeyW, Pressed: true}, types('w'))
 	state.Feed().EndFrame()

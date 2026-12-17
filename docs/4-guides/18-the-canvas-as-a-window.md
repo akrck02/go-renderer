@@ -18,8 +18,8 @@ a program for a page is in [in a web browser](5-web.md).
   (`navigator.keyboard`, in Chromium). Otherwise it learns from a press without Shift. Elsewhere a
   key first pressed with Shift is read by its place, which can differ from the desktop. The Spanish
   + key reads as ] and its ' key as -, until each is pressed once without Shift.
-- **Typed characters** come from `KeyboardEvent.key`. Control or Command makes a shortcut that
-  types nothing. But Control with Alt is AltGr, as browsers on Windows report it, and types its
+- **Typed characters** come from `KeyboardEvent.key`, every character of it: a conjunct key
+  (क्ष) types all three. Control or Command makes a shortcut that types nothing. But Control with Alt is AltGr, as browsers on Windows report it, and types its
   "@" or "€". The canvas takes the focus when pressed, and lets go of held keys when it loses it.
   On a Mac a key let go while Command is held sends no keyup. So letting go of Command also lets go
   of the keys pressed while it was held.
