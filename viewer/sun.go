@@ -38,7 +38,7 @@ func newSunControl(environment *scene.Environment) sunControl {
 // steer moves the sun with J and L (around) and I and K (up and down). Otherwise it follows the
 // scene's sun, which the program's update may be changing.
 func (control *sunControl) steer(environment *scene.Environment, state *input.State, seconds float64) {
-	if !anyDown(state, input.KeyJ, input.KeyL, input.KeyI, input.KeyK) {
+	if !state.Down(input.KeyJ) && !state.Down(input.KeyL) && !state.Down(input.KeyI) && !state.Down(input.KeyK) {
 		control.azimuth, control.elevation = sunAnglesFromDirection(environment.Effective().SunDirection)
 		return
 	}
@@ -75,15 +75,6 @@ func (control *sunControl) toggleNight(environment *scene.Environment) {
 // shine points the scene's sun along the angles.
 func (control *sunControl) shine(environment *scene.Environment) {
 	environment.SunDirection = sunDirectionFromAngles(control.azimuth, control.elevation)
-}
-
-func anyDown(state *input.State, keys ...input.Key) bool {
-	for _, key := range keys {
-		if state.Down(key) {
-			return true
-		}
-	}
-	return false
 }
 
 // sunDirectionFromAngles converts an azimuth, a heading in camera's sense, and an elevation to a

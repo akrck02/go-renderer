@@ -74,6 +74,24 @@ func TestTheSunStopsAtItsHighestAndLowest(test *testing.T) {
 	}
 }
 
+// J and L turn the sun around the sky, each its own way, while they are held.
+func TestJAndLTurnTheSunAround(test *testing.T) {
+	world := sample.Island()
+	session, app := openViewer(test, world)
+	turnedBy := func(key input.Key) float64 {
+		before, _ := sunAnglesFromDirection(world.Environment.SunDirection)
+		app.Input.Feed().SetKey(key, true)
+		stepOnce(test, session, app)
+		app.Input.Feed().SetKey(key, false)
+		stepOnce(test, session, app)
+		after, _ := sunAnglesFromDirection(world.Environment.SunDirection)
+		return math.Remainder(after-before, 2*math.Pi)
+	}
+	if byJ, byL := turnedBy(input.KeyJ), turnedBy(input.KeyL); !(byJ < 0) || !(byL > 0) {
+		test.Errorf("J turned the sun by %v radians and L by %v; want one back and the other forward", byJ, byL)
+	}
+}
+
 // A scene.Scene literal is lit by daylight: each light field it leaves zero takes the default
 // (Environment.Effective). The viewer's sun control writes SunDirection when the session
 // starts, even with no -sun-azimuth or -sun-elevation; the sun's colour and the ambient it left
