@@ -317,3 +317,19 @@ func BenchmarkLoadingATexturedMesh(benchmark *testing.B) {
 		}
 	}
 }
+
+// A PNG whose header is whole but whose pixels are cut short (a download stopped halfway) passes
+// the format check and fails to decode: the scene is refused with ImageNotDecoded, not read with a
+// texture of nothing.
+func TestAPictureCutShortIsImageNotDecoded(test *testing.T) {
+	whole := twoPixelPNG(test)
+	cut := whole[:len(whole)-16]
+	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
+	uvs := littleEndianFloats(0, 0, 1, 0, 0, 1)
+	document := texturedTriangle(uvs, positions, map[string]any{"uri": "data:image/png;base64," + base64.StdEncoding.EncodeToString(cut)})
+	binaryData := slices.Concat(positions, uvs)
+	document["buffers"] = []any{map[string]any{"byteLength": len(binaryData)}}
+	if _, err := LoadScene(writeGLB(test, document, binaryData)); !errors.Is(err, ImageNotDecoded) {
+		test.Errorf("a PNG cut short gave %v, want ImageNotDecoded", err)
+	}
+}

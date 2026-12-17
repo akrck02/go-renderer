@@ -2,6 +2,7 @@ package gltf
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/binary"
 	"errors"
 	"image"
@@ -328,5 +329,39 @@ func TestQuantizedUVsKeepTheirTextureTransform(test *testing.T) {
 	}
 	if u := mesh.UVs[0]*scale[0] + offset[0]; u != 0.5 {
 		test.Errorf("the corner at u = 0 reads the texture at u = %v, want 0.5", u)
+	}
+}
+
+// A sampler's numbers are glTF's (OpenGL's): only mirrored repeat and clamp along u change how a
+// texture wraps, and only a nearest magnifying filter makes it sharp. Repeat, linear, a sampler
+// that says nothing, and a number glTF does not define all leave the default: repeated, smooth.
+func TestASamplersNumbersGiveItsWrapAndSharpness(test *testing.T) {
+	cases := []struct {
+		name    string
+		sampler map[string]any
+		wrap    scene.Wrap
+		sharp   bool
+	}{
+		{"nothing said", map[string]any{}, scene.Repeat, false},
+		{"repeat and linear", map[string]any{"wrapS": 10497, "magFilter": 9729}, scene.Repeat, false},
+		{"mirrored", map[string]any{"wrapS": 33648}, scene.Mirror, false},
+		{"clamped along v only", map[string]any{"wrapT": 33071}, scene.Repeat, false},
+		{"nearest", map[string]any{"magFilter": 9728}, scene.Repeat, true},
+		{"a number glTF does not define", map[string]any{"wrapS": 12345, "magFilter": 1}, scene.Repeat, false},
+	}
+	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
+	uvs := littleEndianFloats(0, 0, 1, 0, 0, 1)
+	for _, each := range cases {
+		document := texturedTriangle(uvs, positions, map[string]any{"uri": "data:image/png;base64," + base64.StdEncoding.EncodeToString(twoPixelPNG(test))})
+		document["samplers"] = []any{each.sampler}
+		binaryData := slices.Concat(positions, uvs)
+		document["buffers"] = []any{map[string]any{"byteLength": len(binaryData)}}
+		loaded, err := LoadScene(writeGLB(test, document, binaryData))
+		if err != nil {
+			test.Fatalf("%s: %v", each.name, err)
+		}
+		if texture := loaded.Nodes[0].Mesh.Material.Texture; texture.Wrap != each.wrap || texture.Sharp != each.sharp {
+			test.Errorf("%s: wrap %v and sharp %v, want %v and %v", each.name, texture.Wrap, texture.Sharp, each.wrap, each.sharp)
+		}
 	}
 }

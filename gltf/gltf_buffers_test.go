@@ -193,3 +193,31 @@ func TestASceneReadFromBytesReadsNoFileItNames(test *testing.T) {
 		}
 	}
 }
+
+// A data URI's ";base64" is a token of RFC 2397's grammar, and ABNF's quoted strings are
+// case-insensitive (RFC 5234, 2.3), as browsers read it too. uriContent looks for ";base64," as
+// written, so a scene whose exporter wrote ";BASE64," has every picture and buffer it carries
+// refused as "not base64".
+func TestADataURIIsBase64WhateverTheCaseOfItsToken(test *testing.T) {
+	test.Skip("hunter: a data URI written ;BASE64, is refused as not base64 (round 325)")
+	encoded := base64.StdEncoding.EncodeToString(twoPixelPNG(test))
+	for _, token := range []string{";BASE64,", ";Base64,"} {
+		for what, content := range namedFileDocuments(test, "data:image/png"+token+encoded) {
+			if _, err := ReadScene(bytes.NewReader(content)); err != nil {
+				test.Errorf("%s carried in a data URI written %s: %v", what, token, err)
+			}
+		}
+	}
+}
+
+// Base64 may be broken into lines, as tools that wrap long text write it: the line breaks are
+// not part of what it carries.
+func TestADataURIBrokenIntoLinesIsReadWhole(test *testing.T) {
+	encoded := base64.StdEncoding.EncodeToString(twoPixelPNG(test))
+	lines := encoded[:16] + "\r\n" + encoded[16:32] + "\n" + encoded[32:]
+	for what, content := range namedFileDocuments(test, "data:image/png;base64,"+lines) {
+		if _, err := ReadScene(bytes.NewReader(content)); err != nil {
+			test.Errorf("%s carried in a data URI broken into lines: %v", what, err)
+		}
+	}
+}
