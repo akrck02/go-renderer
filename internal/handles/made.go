@@ -38,15 +38,18 @@ func (made *Made[Handle]) DeleteReleased() {
 	clear(made.letGo) // the handles may be pointers: the reused slice must not keep them
 }
 
-// DeleteAll deletes every object still kept, for an owner being released.
+// DeleteAll deletes every object still kept, for an owner being released. It also lets go of the
+// release queue: a released owner that the program still holds takes nothing from it, and the
+// handles of things collected later would pile up there.
 func (made *Made[Handle]) DeleteAll() {
 	for handle := range made.made {
 		made.deleteOnce(handle)
 	}
+	made.released = &Released[Handle]{}
 }
 
-// deleteOnce deletes an object unless it was deleted already: a thing collected after DeleteAll
-// still releases its handle, which the context may have given to another object since.
+// deleteOnce deletes an object unless it was deleted already: Release, or a release queued before
+// it, may have deleted it, and the context may have given its name to another object since.
 func (made *Made[Handle]) deleteOnce(handle Handle) {
 	if _, kept := made.made[handle]; !kept {
 		return

@@ -100,12 +100,15 @@ func (textures *Textures[Handle]) DeleteReleased() []uint64 {
 	return textures.letGo
 }
 
-// DeleteAll deletes every texture kept, for a renderer's Release.
+// DeleteAll deletes every texture kept, for a renderer's Release. It also lets go of the release
+// queue, as Made.DeleteAll does: a released renderer the program still holds takes nothing from it.
 func (textures *Textures[Handle]) DeleteAll() {
 	for _, uploaded := range textures.bySampling {
 		textures.deleteTexture(uploaded.Handle)
 	}
 	clear(textures.bySampling)
+	clear(textures.watched)
+	textures.released = &Released[uint64]{}
 	textures.bound = textureKey{}
 }
 

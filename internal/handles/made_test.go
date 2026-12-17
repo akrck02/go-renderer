@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 	"weak"
+
+	"github.com/akrck02/go-renderer/internal/collectortest"
 )
 
 // An object made for a thing is deleted once the program lets go of the thing, and only once:
@@ -84,4 +86,22 @@ func TestADeletedPointerHandleIsNotKeptByTheReusedSlice(test *testing.T) {
 	}
 	runtime.KeepAlive(made) // the renderer that owns it lives on
 	_, _ = thing, handle
+}
+
+// A released owner the program still holds never takes from its queue again, so DeleteAll lets
+// the queue go: the handles of things collected later must not pile up in it.
+func TestDeleteAllLetsGoOfTheQueueSoLaterReleasesDoNotPileUp(test *testing.T) {
+	made := NewMade(func(int) {})
+	thing := new([16]byte)
+	Keep(made, thing, 1)
+	queue := weak.Make(made.released)
+	made.DeleteAll()
+	thing = nil
+	if !collectortest.WaitFor(func() bool { return queue.Value() == nil }, func() {}) {
+		test.Fatal("DeleteAll kept the queue that things collected later would fill")
+	}
+	if len(made.released.handles) != 0 {
+		test.Errorf("a thing collected after DeleteAll queued %v", made.released.handles)
+	}
+	_ = thing
 }
