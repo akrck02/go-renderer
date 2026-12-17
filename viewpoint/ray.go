@@ -13,35 +13,41 @@ type Ray struct {
 }
 
 // RayThrough returns the ray from the camera through a point of the window: x and y in window
-// pixels from the top-left corner of a window width × height pixels (where the pointer is). It
-// is false when the camera's matrices cannot be inverted (a window of no size).
+// pixels from the top-left corner of a window width × height pixels (where the pointer is). The
+// ray starts on the near plane. It is built from the eye and the way it looks, not from points
+// unprojected into the world, so it keeps its direction 10 km from the origin and with a far plane
+// any distance away. It is false for a window of no size, a lens that looks nowhere (Target at
+// Position, or Up along the line of sight) and a field of view of 0 or less, or π or more.
 func RayThrough(view Lens, width, height int, x, y float64) (Ray, bool) {
-	if width <= 0 || height <= 0 {
+	forward := view.Direction()
+	side := forward.Cross(view.UpDirection()).Normalize()
+	if width <= 0 || height <= 0 || side == (graphics.Vector{}) {
 		return Ray{}, false
 	}
-	projection := view.ProjectionMatrix(Aspect(width, height))
-	viewProjection := projection.Multiply(view.ViewMatrix())
-	inverse, invertible := viewProjection.Inverse()
-	if !invertible {
-		return Ray{}, false
+	up := side.Cross(forward)
+	fieldOfView, near, _ := view.Projection()
+	halfHeight := float32(view.OrthographicHeight / 2) // what the screen's top edge is from its middle
+	if !view.IsOrthographic() {
+		if !(fieldOfView > 0 && fieldOfView < math.Pi) {
+			return Ray{}, false
+		}
+		halfHeight = float32(math.Tan(float64(fieldOfView) / 2)) // at a distance of 1
 	}
-	screenX := float32(2*x/float64(width) - 1)
-	screenY := float32(1 - 2*y/float64(height))
-	near := unproject(inverse, screenX, screenY, -1)
-	far := unproject(inverse, screenX, screenY, 1)
-	direction := graphics.Vector{far[0] - near[0], far[1] - near[1], far[2] - near[2], 0}
-	length := float32(math.Sqrt(float64(direction.Dot(direction))))
-	if length == 0 {
-		return Ray{}, false
+	screenX := float32(2*x/float64(width)-1) * halfHeight * float32(Aspect(width, height))
+	screenY := float32(1-2*y/float64(height)) * halfHeight
+	across := scaled(side, screenX).Add(scaled(up, screenY))
+	if view.IsOrthographic() {
+		origin := view.Position.Add(across).Add(scaled(forward, near))
+		return Ray{Origin: graphics.Vector{origin[0], origin[1], origin[2], 1}, Direction: forward}, true
 	}
-	direction = graphics.Vector{direction[0] / length, direction[1] / length, direction[2] / length, 0}
-	return Ray{Origin: near, Direction: direction}, true
+	direction := forward.Add(across) // a distance of 1 ahead, across to the point
+	origin := view.Position.Add(scaled(direction, near))
+	return Ray{Origin: graphics.Vector{origin[0], origin[1], origin[2], 1}, Direction: direction.Normalize()}, true
 }
 
-// unproject turns a point of the screen (from -1 to 1 on each axis, depth too) into the scene.
-func unproject(inverse graphics.Matrix, x, y, depth float32) graphics.Vector {
-	point := inverse.Apply(graphics.Vector{x, y, depth, 1})
-	return graphics.Vector{point[0] / point[3], point[1] / point[3], point[2] / point[3], 1}
+// scaled is a direction made longer by a factor (w is left as it is).
+func scaled(direction graphics.Vector, factor float32) graphics.Vector {
+	return graphics.Vector{direction[0] * factor, direction[1] * factor, direction[2] * factor, direction[3]}
 }
 
 // At returns the point at a distance along the ray.

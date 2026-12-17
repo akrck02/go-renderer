@@ -227,12 +227,11 @@ func TestRaysThroughTheWindowsCornersAndBeyondAreTheTextbooks(test *testing.T) {
 	}
 }
 
-// RayThrough unprojects a point on the far plane, and with a far plane 1e8 or more times the near
-// one (near 0.1, far 1e7; near 1e-4, far 1e6), that point's w rounds to 0 in float32: the ray comes
-// back found, with a direction of NaN. The direction of a perspective ray does not depend on the
-// far plane at all, and a ray that is given is one a pick can use.
+// The direction of a perspective ray does not depend on the far plane at all. A far plane 1e8 or
+// more times the near one (near 0.1, far 1e7; near 1e-4, far 1e6) once made a point unprojected on
+// it round to a w of 0 in float32, and the ray came back found with a direction of NaN. A ray that
+// is given is one a pick can use.
 func TestARayWithPlanesFarApartHasADirection(test *testing.T) {
-	test.Skip("hunter: a far plane 1e8 or more times the near one gives a found ray whose direction is NaN (round 329)")
 	for _, planes := range [][2]float32{{0.1, 1e7}, {1e-4, 1e6}} {
 		lens := Lens{Target: graphics.Vector{0, 0, -1, 1}, Near: planes[0], Far: planes[1]}
 		ray, found := RayThrough(lens, 800, 600, 400, 300)
@@ -242,13 +241,49 @@ func TestARayWithPlanesFarApartHasADirection(test *testing.T) {
 	}
 }
 
-// A lens 10 km from the origin looking 45 degrees down at the ground 10 m ahead finds, through the
-// middle of the window, a point 10.6 cm off its target (73 cm at 100 km): RayThrough takes the
-// direction from two points it unprojects, the near one 0.1 m from the eye, in world coordinates
-// that float32 rounds by about a millimetre out there, an error of a hundredth of a radian. At
-// that distance float32 can still place the ground to within a centimetre.
+// A perspective ray starts on the near plane, where what is drawn begins: what is nearer the eye
+// is not drawn, so a pick must not find it either.
+func TestAPerspectiveRayStartsOnTheNearPlane(test *testing.T) {
+	lens := Lens{Position: graphics.Vector{0, 0, 5, 1}, Target: graphics.Vector{0, 0, 0, 1}, Near: 2}
+	ray, found := RayThrough(lens, 800, 600, 400, 300)
+	if !found || !closeTo(ray.Origin, graphics.Vector{0, 0, 3, 1}, 1e-6) {
+		test.Errorf("the middle ray starts at %v (found %v), want the near plane's middle {0 0 3 1}", ray.Origin, found)
+	}
+}
+
+// The window's top edge is up as the lens sees it, not the world's up: a lens looking 45 degrees
+// down through a field of view of 90 degrees sees the horizon at the middle of its top edge.
+func TestATiltedLensesTopEdgeLooksAlongItsOwnUp(test *testing.T) {
+	lens := Lens{Position: graphics.Vector{0, 10, 0, 1}, Target: graphics.Vector{0, 0, -10, 1}, FieldOfViewRadians: math.Pi / 2}
+	ray, found := RayThrough(lens, 800, 600, 400, 0)
+	if !found || !closeTo(ray.Direction, graphics.Vector{0, 0, -1, 0}, 1e-6) {
+		test.Errorf("the top edge's middle looks along %v (found %v), want the horizon {0 0 -1 0}", ray.Direction, found)
+	}
+}
+
+// A lens that looks nowhere, or through a field of view with no picture plane (half a turn or
+// more, or none), has no ray through the window, rather than a ray of NaN.
+func TestALensThatLooksNowhereGivesNoRay(test *testing.T) {
+	ahead := graphics.Vector{0, 0, -1, 1}
+	cases := map[string]Lens{
+		"its target at its eye":          {},
+		"its up along its sight":         {Target: ahead, Up: graphics.Vector{0, 0, 1, 0}},
+		"a field of view of half a turn": {Target: ahead, FieldOfViewRadians: math.Pi},
+		"a field of view past one turn":  {Target: ahead, FieldOfViewRadians: 7},
+		"a field of view below 0":        {Target: ahead, FieldOfViewRadians: -1},
+	}
+	for name, lens := range cases {
+		if ray, found := RayThrough(lens, 800, 600, 400, 300); found {
+			test.Errorf("%s: a ray along %v was given", name, ray.Direction)
+		}
+	}
+}
+
+// A lens 10 km from the origin looking 45 degrees down at the ground 10 m ahead finds its target
+// through the middle of the window. Taking the direction from two unprojected world points 0.1 m
+// apart, which float32 rounds by about a millimetre out there, once put it 10.6 cm off (73 cm at
+// 100 km); float32 can still place the ground to within a centimetre.
 func TestAPickFarFromTheOriginLandsWhereTheLensLooks(test *testing.T) {
-	test.Skip("hunter: 10 km from the origin the middle ray lands 10 cm off the target (round 329)")
 	const distance = 1e4
 	lens := Lens{Position: graphics.Vector{distance, 10, distance, 1}, Target: graphics.Vector{distance, 0, distance - 10, 1}}
 	ray, found := RayThrough(lens, 800, 600, 400, 300)

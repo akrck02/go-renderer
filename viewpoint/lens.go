@@ -24,9 +24,13 @@ type Lens struct {
 	Position graphics.Vector
 	Target   graphics.Vector
 	Up       graphics.Vector // zero is +y (UpDirection)
-	// FieldOfViewRadians is the vertical field of view; 0 is DefaultFieldOfViewRadians.
+	// FieldOfViewRadians is the vertical field of view; 0 is DefaultFieldOfViewRadians. It must
+	// be less than π: a view of half a turn or more has no picture plane, and RayThrough gives no
+	// ray through it.
 	FieldOfViewRadians float32
 	// Near and Far are the distances of the clipping planes; 0 is DefaultNear and DefaultFar.
+	// Near must be above 0 and less than Far: with Near past Far, depth runs backwards and what
+	// is far is drawn over what is near.
 	Near float32
 	Far  float32
 	// OrthographicHeight, when above 0, makes the camera orthographic: no perspective, and this
