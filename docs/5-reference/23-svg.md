@@ -24,6 +24,8 @@ Where each part is read or drawn:
   - look.go: fills, strokes and their colours, as an element inherits them
   - stroke.go and dashes.go: a stroke's outline, with its caps, joins and dashes
   - geometry.go: the points and runs the outlines are made of
+  - aspect.go: a view box fitted into a picture or a nested svg, as
+    preserveAspectRatio says
   - picture.go and rasterise.go: a Drawing laid on a canvas, and its outlines
     filled
   - errors.go: the failure codes

@@ -10,7 +10,7 @@ import (
 // attribute each took a map apiece, a third of what reading them allocated.
 var knownNames = [...]string{
 	"id", "href", "transform", "display",
-	"d", "points", "viewBox", "x", "y", "cx", "cy", "x1", "x2", "y1", "y2", "width", "height", "rx", "ry", "r",
+	"d", "points", "viewBox", "preserveAspectRatio", "x", "y", "cx", "cy", "x1", "x2", "y1", "y2", "width", "height", "rx", "ry", "r",
 	"fill", "stroke", "fill-rule", "visibility", "opacity", "fill-opacity", "stroke-width", "stroke-miterlimit",
 	"stroke-linecap", "stroke-linejoin", "stroke-dasharray", "stroke-dashoffset", "stroke-opacity",
 	"stop-color", "stop-opacity",

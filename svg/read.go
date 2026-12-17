@@ -15,6 +15,7 @@
 //   - look.go: fills, strokes and their colours, as an element inherits them
 //   - stroke.go and dashes.go: a stroke's outline, with its caps, joins and dashes
 //   - geometry.go: the points and runs the outlines are made of
+//   - aspect.go: a view box fitted into a picture or a nested svg, as preserveAspectRatio says
 //   - picture.go and rasterise.go: a Drawing laid on a canvas, and its outlines filled
 //   - errors.go: the failure codes
 package svg
@@ -32,6 +33,7 @@ import (
 // its view box.
 type Drawing struct {
 	viewBox rectangle
+	aspect  aspect   // how the view box is fitted into a picture (preserveAspectRatio)
 	shapes  []*shape // each kept where it was made: a list of whole shapes grown by append
 	// allocates five times what it holds, and a document of megabytes holds a million of them
 }

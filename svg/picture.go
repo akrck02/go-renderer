@@ -99,18 +99,10 @@ func (painted *canvas) paint(edges []edge, evenOdd bool, colour draw2d.Color, le
 	}
 }
 
-// fitting is the transform from the view box to a picture's pixels: scaled to fit, centred.
+// fitting is the transform from the view box to a picture's pixels, as the root's
+// preserveAspectRatio says (scaled to fit and centred when it says nothing).
 func (drawing *Drawing) fitting(width, height int) transform {
-	return fitted(drawing.viewBox, float64(width), float64(height))
-}
-
-// fitted is the transform from a view box to an area of a width and height at the origin: scaled
-// to fit, centred, as SVG fits a view box when told nothing else.
-func fitted(box rectangle, width, height float64) transform {
-	scale := min(width/box.width, height/box.height)
-	left := (width-box.width*scale)/2 - box.x*scale
-	top := (height-box.height*scale)/2 - box.y*scale
-	return transform{scale, 0, 0, scale, left, top}
+	return fitted(drawing.viewBox, float64(width), float64(height), drawing.aspect)
 }
 
 // canvas is a picture being painted: its colours premultiplied by their opacity, as laying one

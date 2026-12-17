@@ -79,7 +79,7 @@ func (reader *documentReader) start(element xml.StartElement) error {
 		return NotAnSVG
 	}
 	if isRoot {
-		reader.rootSeen, reader.drawing.viewBox = true, viewBoxOf(&all)
+		reader.rootSeen, reader.drawing.viewBox, reader.drawing.aspect = true, viewBoxOf(&all), rootAspect(&all)
 	}
 	if len(reader.frames) >= largestNesting {
 		return failure.Wrap(TooDeep, "more than "+strconv.Itoa(largestNesting)+" elements inside one another", nil)
@@ -185,7 +185,8 @@ func (reader *documentReader) addUse(href string, x, y float64, placed frame) er
 }
 
 // viewport is the frame an svg inside another gives what it holds: placed at its x and y, its
-// view box fitted into its width and height, which are its parent's when not given. One of no
+// view box fitted into its width and height, which are its parent's when not given, as its
+// preserveAspectRatio says. What a slice puts outside the viewport is not cut away. One of no
 // size draws nothing, as the root's does.
 func (inside frame) viewport(all *attributes) frame {
 	width, height := length(all.get("width"), inside.viewBox.width), length(all.get("height"), inside.viewBox.height)
@@ -198,7 +199,7 @@ func (inside frame) viewport(all *attributes) frame {
 		return inside
 	}
 	at := transform{1, 0, 0, 1, all.number("x"), all.number("y")}
-	inside.placement = inside.placement.then(at).then(fitted(box, width, height))
+	inside.placement = inside.placement.then(at).then(fitted(box, width, height, aspectOf(all.get("preserveAspectRatio"))))
 	inside.viewBox = box
 	return inside
 }
