@@ -158,3 +158,15 @@ func TestTheWalkerIsStoppedWhereTheProgramSaysItIsBlocked(test *testing.T) {
 		}
 	}
 }
+
+// Without Options.Blocked the walker goes anywhere there is ground, and stops past its edge.
+func TestWithoutBlockedTheWalkerIsStoppedOnlyWhereThereIsNoGround(test *testing.T) {
+	session := newViewer(flatGround())
+	session.configure(Options{})
+	if session.cameras.walk.Blocked(20, 0) {
+		test.Error("blocked on the floor, want free")
+	}
+	if !session.cameras.walk.Blocked(-80, 0) {
+		test.Error("free past the floor's edge, want blocked")
+	}
+}
