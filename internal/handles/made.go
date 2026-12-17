@@ -52,6 +52,14 @@ func (made *Made[Handle]) DeleteAll() {
 	made.released = &Released[Handle]{}
 }
 
+// Queued is how many released handles wait for DeleteReleased: none, once DeleteAll let the
+// queue go, however many things are collected after it.
+func (made *Made[Handle]) Queued() int {
+	made.released.mutex.Lock()
+	defer made.released.mutex.Unlock()
+	return len(made.released.handles)
+}
+
 // All is every object still kept.
 func (made *Made[Handle]) All() iter.Seq[Handle] { return maps.Keys(made.made) }
 

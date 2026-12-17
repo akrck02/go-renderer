@@ -3,9 +3,14 @@ package opengl
 import (
 	"strconv"
 	"testing"
+	"weak"
 
+	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/internal/collectortest"
 	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/overlay"
+	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/water"
 	"github.com/go-gl/gl/v4.1-core/gl"
 )
 
@@ -100,5 +105,32 @@ func TestASceneRendererThatCannotBeMadeLeavesNothingBehind(test *testing.T) {
 		if !before[name] {
 			test.Errorf("the %s is left on the GPU by a renderer that was never made", name)
 		}
+	}
+}
+
+// A released renderer that the program still holds never takes from its queues again, so the
+// batch of a set of instances collected after Release must not be queued: a program that keeps
+// its released renderer and builds its instances anew would pile up batches in it forever.
+func TestAReleasedRendererQueuesNoBatchOfASetCollectedLater(test *testing.T) {
+	collectortest.Settle(test)
+	openTestContext(test, lightTestSide, lightTestSide)
+	renderer := newTestSceneRenderer(test)
+	world, camera := nightGround()
+	water.NewSea(water.SeaSettings{Level: -1, Size: 100}).AddTo(world)
+	tile := world.Nodes[0]
+	tile.Instances = &scene.Instances{Transforms: []graphics.Matrix{graphics.Identity()}}
+	renderer.Draw(world, camera, lightTestSide, lightTestSide, 0)
+	if _, _, found := (*handles.In[SceneRenderer, *instanceBatch](&tile.Instances.GPU)).Of(renderer.self); !found {
+		test.Fatal("the ground depth map made no batch for the tile's instances")
+	}
+	renderer.Release()
+	collected := weak.Make(tile.Instances)
+	tile.Instances = nil
+	if !collectortest.WaitFor(func() bool { return collected.Value() == nil }, func() {}) {
+		test.Fatal("the set of instances was never collected")
+	}
+	collectortest.Settle(test) // every cleanup queued so far, the batch's included, has run
+	if queued := renderer.batches.Queued(); queued != 0 {
+		test.Errorf("the released renderer queued %d batches of a set collected after Release", queued)
 	}
 }
