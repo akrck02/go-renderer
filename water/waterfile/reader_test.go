@@ -222,3 +222,41 @@ func TestAReaderThatFailedOnOneFileGivesTheNextItsOwnShadings(test *testing.T) {
 		test.Error("the failed file's river was shaded with the next file's waves")
 	}
 }
+
+// A file's number past float32's range (above about 3.4e38) is not read as infinity: JSON holds
+// 1e39 as easily as 1, and gltf.ExtraNumber turns it into +Inf. A tide's angle of 1e39 makes the
+// sea's level NaN, so Sea.Blocks lets the walker through the whole sea, and a size or a level of
+// 1e39 puts the surface's vertices or its node at infinity. Each should be refused, or read as
+// unset, so that the sea is drawn and walked where it is.
+func TestAFilesNumberPastFloat32sRangeIsNotReadAsInfinity(test *testing.T) {
+	test.Skip("hunter: a water file's number past float32's range becomes infinity (round 317)")
+	const pastFloat32 = 1e39
+	cases := map[string]func(document map[string]any){
+		"the tide's angle":  func(document map[string]any) { tideOf(document)["angle"] = pastFloat32 },
+		"the size":          func(document map[string]any) { waterOf(document)["size"] = pastFloat32 },
+		"the level":         func(document map[string]any) { waterOf(document)["level"] = pastFloat32 },
+		"the floor's depth": func(document map[string]any) { waterOf(document)["floorDepth"] = pastFloat32 },
+	}
+	finite := func(values ...float32) bool {
+		for _, value := range values {
+			if math.IsNaN(float64(value)) || math.IsInf(float64(value), 0) {
+				return false
+			}
+		}
+		return true
+	}
+	for name, change := range cases {
+		document := waterGLTF(make([]byte, 44))
+		change(document)
+		world, err := gltf.LoadScene(writeDocument(test, document), NewReader())
+		if err != nil {
+			continue // refused: as good as read as unset
+		}
+		sea := water.SeaIn(world)
+		surface, floor := sea.Nodes()
+		if !finite(sea.LevelAt(0, 0), surface.Transform[13], floor.Transform[13]) || !finite(surface.Mesh.Positions...) {
+			test.Errorf("%s of 1e39: the sea's level is %v, its surface at %v and its floor at %v", name,
+				sea.LevelAt(0, 0), surface.Transform[13], floor.Transform[13])
+		}
+	}
+}

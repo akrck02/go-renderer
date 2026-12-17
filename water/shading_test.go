@@ -31,3 +31,13 @@ func TestASeaStartsAtItsTidesAngle(test *testing.T) {
 		test.Errorf("the tide starts at %v radians, want 0.5", angle)
 	}
 }
+
+// The sea's shading tells the renderers what it needs: the ground's depth under the water, for
+// its colour and its shore, and its vertices moved, by the tide. A renderer that is not told
+// gives it no depth map, or culls and shadows the surface where it lay before it moved.
+func TestTheSeasShadingAsksForTheGroundsDepthAndMovesItsVertices(test *testing.T) {
+	shading := NewSea(SeaSettings{}).Shading()
+	if !shading.ReadsGroundDepth || !shading.MovesVertices {
+		test.Errorf("the sea reads the ground's depth: %v; moves its vertices: %v; want both", shading.ReadsGroundDepth, shading.MovesVertices)
+	}
+}

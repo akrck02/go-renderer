@@ -77,6 +77,9 @@ func TestATidesCellsAreCountedOnlyWhenItsGridsHoldThem(test *testing.T) {
 		{"two by two", Tide{MaximumX: 1, MaximumZ: 1, Columns: 2, Rows: 2, InPhase: four, InQuadrature: four}, 4, true},
 		{"an area of no width", Tide{MinimumX: 1, MaximumX: 1, MaximumZ: 1, Columns: 2, Rows: 2, InPhase: four, InQuadrature: four}, 0, false},
 		{"an area of no depth", Tide{MaximumX: 1, MaximumZ: -1, Columns: 2, Rows: 2, InPhase: four, InQuadrature: four}, 0, false},
+		{"an area of no depth, its sides equal", Tide{MaximumX: 1, MinimumZ: 1, MaximumZ: 1, Columns: 2, Rows: 2, InPhase: four, InQuadrature: four}, 0, false},
+		{"no rows", Tide{MaximumX: 1, MaximumZ: 1, Columns: 2, InPhase: four, InQuadrature: four}, 0, false},
+		{"more columns than heights", Tide{MaximumX: 1, MaximumZ: 1, Columns: 5, Rows: 1, InPhase: four, InQuadrature: four}, 0, false},
 		{"no columns", Tide{MaximumX: 1, MaximumZ: 1, Rows: 2, InPhase: four, InQuadrature: four}, 0, false},
 		{"sides below zero", Tide{MaximumX: 1, MaximumZ: 1, Columns: -2, Rows: -2, InPhase: four, InQuadrature: four}, 0, false},
 		{"a short grid", Tide{MaximumX: 1, MaximumZ: 1, Columns: 2, Rows: 2, InPhase: four, InQuadrature: four[:3]}, 0, false},
@@ -93,3 +96,45 @@ func TestATidesCellsAreCountedOnlyWhenItsGridsHoldThem(test *testing.T) {
 // sideThatWraps64 is 2^32 where int has 64 bits, and 2^16 where it has 32: the product of two
 // wraps an int to 0 cells. A variable, as the constant 2^32 does not compile for 32 bits.
 var sideThatWraps64 = 1 << (strconv.IntSize / 2)
+
+// The tide keeps its timing through a turn: at an angle of 0 the sea stands at InPhase, a quarter
+// turn later at InQuadrature, and between at the blend of both, Amplitude·cos(Angle − Phase).
+// A sign or a term lost would put high water a quarter or half a period early or late.
+func TestTheTidesTimingFollowsBothHarmonics(test *testing.T) {
+	tide := &Tide{MaximumX: 1, MaximumZ: 1, Columns: 1, Rows: 1, InPhase: []float32{3}, InQuadrature: []float32{4}}
+	for _, each := range []struct {
+		angle, want float64
+	}{
+		{0, 3},
+		{math.Pi / 2, 4},
+		{math.Pi, -3},
+		{3 * math.Pi / 2, -4},
+		{math.Atan2(4, 3), 5}, // high water: the amplitude, at the phase
+	} {
+		if offset := tide.OffsetAt(0.5, 0.5, float32(each.angle)); math.Abs(float64(offset)-each.want) > 1e-5 {
+			test.Errorf("at %.3f radians the tide lifts the sea %v, want %v", each.angle, offset, each.want)
+		}
+	}
+}
+
+// Over a grid of rows and columns the tide blends the four cells around a point, row by row from
+// the minimum z, as the GPU's linear filter does: here a grid of 2 × 2 over a square of 2.
+func TestTheTideBlendsTheFourCellsAroundAPoint(test *testing.T) {
+	tide := &Tide{MaximumX: 2, MaximumZ: 2, Columns: 2, Rows: 2,
+		InPhase: []float32{0, 2, 4, 10}, InQuadrature: make([]float32, 4)} // the row at z 0.5, then at 1.5
+	for _, each := range []struct {
+		name       string
+		x, z, want float32
+	}{
+		{"the second row's first cell", 0.5, 1.5, 4},
+		{"between the two rows, first column", 0.5, 1, 2},
+		{"between the two rows, second column", 1.5, 1, 6},
+		{"the middle of the four", 1, 1, 4},
+		{"a quarter of the way to the second row and column", 0.75, 0.75, 1.75},
+		{"past the far corner", 9, 9, 10},
+	} {
+		if offset := tide.OffsetAt(each.x, each.z, 0); math.Abs(float64(offset-each.want)) > 1e-5 {
+			test.Errorf("%s: the offset is %v, want %v", each.name, offset, each.want)
+		}
+	}
+}

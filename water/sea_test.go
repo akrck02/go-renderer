@@ -123,3 +123,17 @@ func TestTheSeasFloorIsOpaque(test *testing.T) {
 		test.Errorf("the floor's opacity is %v, want 1", opacity)
 	}
 }
+
+// A sea's floor is its deep colour darkened, each channel alike, and opaque; the surface and the
+// floor are drawn from both sides, so a camera under the water still sees them.
+func TestTheFloorIsTheDeepColourDarkenedAndBothAreSeenFromBelow(test *testing.T) {
+	deep := graphics.Vector{0.5, 0.25, 1, 0.5}
+	surface, floor := NewSea(SeaSettings{Deep: deep}).Nodes()
+	want := graphics.Vector{0.5 * floorDarkening, 0.25 * floorDarkening, floorDarkening, 1}
+	if color := floor.Mesh.Material.BaseColor; color != want {
+		test.Errorf("the floor is coloured %v, want %v", color, want)
+	}
+	if !surface.Mesh.Material.DoubleSided || !floor.Mesh.Material.DoubleSided {
+		test.Error("the surface or the floor is drawn from one side only")
+	}
+}

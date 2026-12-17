@@ -22,3 +22,19 @@ func TestEachMeasureLeftAtZeroTakesItsDefault(test *testing.T) {
 		test.Errorf("a sea of no size has waves %v long, want 0.5", length)
 	}
 }
+
+// A measure given, however small, is kept: a model's sea measured in kilometres has waves and
+// depths under one unit, which must not be taken for unset.
+func TestASmallMeasureGivenIsKept(test *testing.T) {
+	settings := SeaSettings{Size: 0.5, WaveLength: 0.25, FloorDepth: 0.5, ColorDepth: 0.125, ShoreFade: 0.0625}
+	floor, color, shore := depthsOf(settings)
+	if length := waveLengthOf(settings); length != 0.25 || floor != 0.5 || color != 0.125 || shore != 0.0625 {
+		test.Errorf("wave %v, floor %v, colour %v, shore %v; want the 0.25, 0.5, 0.125 and 0.0625 given", length, floor, color, shore)
+	}
+	if length := NewSea(settings).WaveLength(); length != 0.25 {
+		test.Errorf("a sea half a unit wide has waves %v long, want the 0.25 given", length)
+	}
+	if length := River(0.25).Parameters[measuresParameter][0]; length != 0.25 {
+		test.Errorf("a river of waves 0.25 long has %v", length)
+	}
+}
