@@ -343,6 +343,28 @@ func TestMarksOutOfOrderComposeAsUnicodeHasThem(test *testing.T) {
 	}
 }
 
+// A mark typed after a letter already written whole composes as NFC composes it: the Windows
+// Vietnamese keyboard types «ê» whole and the dot below apart, and Unicode has «ệ». NFC first
+// takes «ê» apart into «e» and a circumflex, so the dot below goes before the circumflex and both
+// join; composing «ê» with the dot below directly finds no character, as Unicode writes «ệ» from
+// «ẹ» and a circumflex.
+func TestAMarkAfterALetterWrittenWholeComposesAsNFCDoes(test *testing.T) {
+	test.Skip("hunter: a mark after a precomposed letter stays apart where NFC composes it (round 312)")
+	cases := []struct {
+		text string
+		want []rune
+	}{
+		{"ệ", []rune{0x1EC7}},          // ê, then dot below: NFC gives ệ
+		{"ậ", []rune{0x1EAD}},          // â, then dot below: NFC gives ậ
+		{"ệ̀", []rune{0x1EC7, 0x0300}}, // ê, grave, dot below: NFC gives ệ and the grave
+	}
+	for _, testCase := range cases {
+		if got := appendRunes(nil, testCase.text); !slices.Equal(got, testCase.want) {
+			test.Errorf("%+q is appended as %U, want %U as NFC writes it", testCase.text, got, testCase.want)
+		}
+	}
+}
+
 // An accent written apart from a letter Unicode has no character for with it («x» and an acute)
 // is drawn over its letter, not beside it. The Go fonts have no combining acute, so this needs a
 // system font that has one; a letter that has a character with its accent («é») is drawn whole
