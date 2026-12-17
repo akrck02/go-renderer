@@ -76,19 +76,19 @@ go test ./...
 ```
 
 Tests that need OpenGL open a hidden window, and skip themselves without a display. To run them on a
-computer with no screen, use Xvfb (`xvfb-run go test ./backend/opengl`), as the CI does. Tests that
-take the screen (a window put on the whole screen and back, the visor run as a person runs it) run
-only when asked, on a desktop or under Xvfb:
+computer with no screen, use Xvfb (`xvfb-run go test ./backend/opengl`), as the CI does. Some tests take
+the screen: a window put on the whole screen and back, or the visor run as a person runs it. They
+run only when asked, on a desktop or under Xvfb:
 
 ```sh
 GO_RENDERER_SCREEN_TESTS=1 xvfb-run -a go test ./window/desktop ./cmd/visor
 ```
 
-Each test file holds the tests of the source file it is named after: the ground index's tests are in
-`scene/ground_test.go`, beside `scene/ground.go`, and a variant for one platform keeps its suffix
-(the tests of a file ending in _linux.go, or of a plain one on Linux only, end in _linux_test.go). Only a
-package's runnable examples, in `scene/example_test.go` and its like, and the guards in `rules/`
-test no one file.
+Each test file holds the tests of the source file it is named after. The ground index's tests are
+in `scene/ground_test.go`, beside `scene/ground.go`. A variant for one platform keeps its suffix:
+the tests of a file ending in _linux.go, or of a plain one on Linux only, end in _linux_test.go.
+Only a package's runnable examples, in `scene/example_test.go` and its like, and the guards in
+`rules/` test no one file.
 
 The examples in `*_test.go` (`ExampleFlatRenderer`, `ExampleState_Pressed`…) are the guides' code:
 if a guide's code changes, change its example.
@@ -103,8 +103,8 @@ GO_RENDERER_TUTORIAL_TESTS=1 go test ./rules -run Tutorial
 ```
 
 With a screen as well (`GO_RENDERER_SCREEN_TESTS=1`, under `xvfb-run -a` without a display), it
-also draws each lesson's picture from its program and checks it against the one the page shows,
-as CI's tutorial job does.
+also draws each lesson's picture from its program. It checks it against the one the page shows, as
+CI's tutorial job does.
 
 Some tests keep a file they made, and write it again when asked, after a change on purpose. Look
 at what they wrote before committing it:
@@ -141,7 +141,7 @@ python3 docs/4-guides/floors.py
 | `nintendo3ds` | the shader binaries (`.shbin`) made again from their `.v.pica` sources with `go generate` and checked with `git diff --exit-code` and `git status --porcelain` (a binary changed, or made and not kept); then the 3DS programs (each `cmd/*/main.go` with a `//go:build nintendo3ds` line) built with the author's TinyGo (`0.42.0-3ds.2`, downloaded and checked against its checksum) in devkitPro's image, by the same step that checks the garbage of the planner, of the overlay and its font packages, and of `nintendo3ds` under TinyGo (`go test -timeout 20m -run UnderTinyGo ./platform/nintendo3ds`, which builds those programs and `platform/nintendo3ds/testdata/everypath`, a program that calls every export of `nintendo3ds`, with `-print-allocs`; holds each allocation, by its function and what it allocates, to code that runs when something is made or grows; and skips where TinyGo is missing, but fails here, where `GO_RENDERER_TINYGO_REQUIRED=1` says TinyGo must be there) |
 | `thirty-two-bit` | `go test` with `GOARCH=386` of the plain-Go packages, where `int` has 32 bits as on the 3DS and older phones |
 
-It does not build Metal (macOS), and nothing runs on a phone, a headset or a 3DS: a vet or a
+It does not build Metal (macOS), and nothing runs on a phone, a headset or a 3DS. A vet or a
 build proves the code compiles there, not that it draws. A change to those parts is tried by
 hand: say what you tried.
 
@@ -183,39 +183,39 @@ direction. In the author's words:
   them further without asking the author.
 - **Written by an AI assistant (Claude, by Anthropic) under the author's direction, since
   September 2026:**
-  - the retained scene (`scene`), the glTF loader, the OpenGL scene renderer (sky, shadows, water,
-    instancing, levels of detail, the overlay of labels and notices with its font and icon atlas
-    in `overlay`, and the 2D draw lists of `draw2d` it paints), `camera`, `input`,
-    `viewer`, `cmd/visor` and the documentation in `docs/`; it also extended `graphics`,
-    `loaders` (now `gltf`) and the first `models` package;
-  - since October 2026: the shared window loop (now `window/desktop`), the frame planning both scene
-    renderers share (`internal/sceneplan`), the sample island (`scene/sample`) and the Metal
-    renderers in `backend/metal/` (flat and 3D: `FlatWindow`, `FlatRenderer`, `SceneWindow`,
-    `SceneRenderer`, the Objective-C files and the translated shaders), next to the hand-written
-    `metal` stubs, which it left as they were;
+  - the retained scene (`scene`), the glTF loader, and the OpenGL scene renderer. That renderer
+    covers sky, shadows, water, instancing and levels of detail. It also covers the overlay of
+    labels and notices with its font and icon atlas in `overlay`, and the 2D draw lists of
+    `draw2d` it paints. Then `camera`, `input`, `viewer`, `cmd/visor` and the documentation in
+    `docs/`. It also extended `graphics`, `loaders` (now `gltf`) and the first `models` package;
+  - since October 2026: the shared window loop (now `window/desktop`), the frame planning both
+    scene renderers share (`internal/sceneplan`), and the sample island (`scene/sample`). Also the
+    Metal renderers in `backend/metal/`, flat and 3D: `FlatWindow`, `FlatRenderer`, `SceneWindow`,
+    `SceneRenderer`, the Objective-C files and the translated shaders. They sit next to the
+    hand-written `metal` stubs, which it left as they were;
   - the first step towards browsers and phones: the OpenGL ES renderers (`gles`), the browser
-    canvas and loop (`platform/browser`), the Android activity and loop (`platform/android`, with
-    its C), the shared
-    clock (now in `window`) and `cmd/web-island`; later emoji in a page (`cmd/web-emoji`), the screen
-    reader's side on Android (`platform/android/screenreader*`, with the Java class in `platform/android/java`),
-    the phone's own emoji on Android (`platform/android/emoji*`, with `EmojiPicture.java`), the file
-    chooser on Android (`platform/android/files*`, with `FileChooser.java`), and the first drawing on the
-    Nintendo 3DS (`platform/nintendo3ds`, with its C, and `cmd/triangle3ds`);
+    canvas and loop (`platform/browser`), and the Android activity and loop (`platform/android`,
+    with its C). Also the shared clock (now in `window`) and `cmd/web-island`. Later came emoji in a
+    page (`cmd/web-emoji`), and the screen reader's side on Android
+    (`platform/android/screenreader*`, with the Java class in `platform/android/java`). Then the
+    phone's own emoji on Android (`platform/android/emoji*`, with `EmojiPicture.java`), and the file
+    chooser on Android (`platform/android/files*`, with `FileChooser.java`). And the first drawing
+    on the Nintendo 3DS (`platform/nintendo3ds`, with its C, and `cmd/triangle3ds`);
   - on 2026-10-22, with the audit, the error codes (`failure`) and what the shaders agree on
     (`internal/shading`); from October 2026, the other 3DS programs (`cmd/*3ds`);
   - in November 2026, the SVG reader and drawer (`svg`) and headsets through OpenXR (`openxr`,
     in Go for Meta Quest since v0.5.0);
-  - in December 2026, fitting uploads to small devices (`internal/fitting`), each renderer's
-    own GPU handles (`internal/handles`), Unicode's grapheme cluster rules (`internal/grapheme`)
-    and the dead keys' composer, moved out of `android` (now `platform/android/internal/deadkeys`); the viewpoint's
-    maths moved out of `camera` (`viewpoint`); water moved out of the core into its own packages
-    (`water`, `water/waterfile`).
+  - in December 2026, fitting uploads to small devices (`internal/fitting`), and each renderer's
+    own GPU handles (`internal/handles`). Also Unicode's grapheme cluster rules
+    (`internal/grapheme`), and the dead keys' composer, moved out of `android` (now
+    `platform/android/internal/deadkeys`). The viewpoint's maths moved out of `camera`
+    (`viewpoint`). Water moved out of the core into its own packages (`water`, `water/waterfile`).
 - **Hand-written parts, refactored by the AI at the author's request (2026-10-22):** the
-  `Renderer` contract and `models` (split into `immediate`, `window` and the camera's `Lens`,
-  `viewpoint.Lens` since December 2026), the
-  `graphics` maths (`Vec4`/`Mat4` became `Vector`/`Matrix`), the first OpenGL work
-  (`opengl.Window`, `opengl.Renderer`), `gltf.LoadModel`, the small program now in `cmd/triangle` and the stubs:
-  whole-word names, comments, coded errors instead of panics and prints. This refactoring is
+  `Renderer` contract and `models`, split into `immediate`, `window` and the camera's `Lens`
+  (`viewpoint.Lens` since December 2026). Also the `graphics` maths (`Vec4`/`Mat4` became
+  `Vector`/`Matrix`), and the first OpenGL work (`opengl.Window`, `opengl.Renderer`). And
+  `gltf.LoadModel`, the small program now in `cmd/triangle`, and the stubs. The refactoring gave
+  them whole-word names, comments, and coded errors instead of panics and prints. This refactoring is
   pending his review.
 - **AI-written work** goes on a `feature/…` branch, never on `main`. Its commits end with a
   `Co-Authored-By: Claude` line, and the author merges it after review.
