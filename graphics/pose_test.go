@@ -95,3 +95,18 @@ func TestAQuaternionKeepsAPointAPoint(test *testing.T) {
 		test.Errorf("turned = %v, want -x and still a point", turned)
 	}
 }
+
+// A quaternion and its negative are the same rotation: two half turns around y come to a full
+// turn, w = -1, which leaves every point where it was.
+func TestTwoHalfTurnsLeaveEveryPointWhereItWas(test *testing.T) {
+	fullTurn := QuaternionAroundY(math.Pi).Multiply(QuaternionAroundY(math.Pi))
+	point := Vector{1, 2, 3, 1}
+	if got := fullTurn.Rotate(point); !vectorsApproximatelyEqual(got, point) {
+		test.Fatalf("a full turn (%v) moved %v to %v", fullTurn, point, got)
+	}
+	rotation := QuaternionAroundY(0.8)
+	negative := Quaternion{X: -rotation.X, Y: -rotation.Y, Z: -rotation.Z, W: -rotation.W}
+	if first, second := rotation.Rotate(point), negative.Rotate(point); !vectorsApproximatelyEqual(first, second) {
+		test.Fatalf("a quaternion turns %v to %v, its negative to %v", point, first, second)
+	}
+}
