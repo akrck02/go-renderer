@@ -6,7 +6,7 @@
 
 On Android and the desktop the overlay draws emoji in colour, read from the system's colour emoji
 font. In a browser, a WebAssembly program cannot read the system's fonts, so every emoji is drawn
-as `?`: `drawable()` in `opengl/overlay/layout.go` swaps each character no font has for a
+as `?`. `drawable()` in `opengl/overlay/layout.go` swaps each character no font has for a
 question mark. The same goes for Chinese, Arabic and every other script the Go fonts lack.
 
 A program built for both platforms then shows two different texts. A chat page made with Go UI
@@ -70,24 +70,24 @@ There is a single seam. The painter (`drawing.go`) and the `Measurer` both ask
 - **Draw the text with HTML over the canvas:** it would leave the overlay's single draw call, and
   break clipping, fading and layering.
 - **Ask the browser for every missing character, not only emoji:** it would serve Chinese and
-  Arabic too, but it changes how all fallback text is drawn; left for its own proposal.
+  Arabic too, but it changes how all fallback text is drawn. It is left for its own proposal.
 
 ## Tasks
 
-- [x] T1 — Put the emoji's pictures behind an `emojiSource`; move the font-file reading into
+- [x] T1 — Put the emoji's pictures behind an `emojiSource`. Move the font-file reading into
   `emoji_files.go` unchanged · `opengl/overlay/emoji.go`, `emoji_files.go`, `fallback.go` · serves
-  R4, R6 · tests: `TestAnEmojiIsMadeOncePerSize` (a fake source counts its calls), and the overlay's
+  R4, R6. Tests: `TestAnEmojiIsMadeOncePerSize` (a fake source counts its calls), and the overlay's
   tests as they are
 - [x] T2 — Measure with the source's advance: a text with emoji is as wide as its parts · serves
   R2 · test: `TestATextWithAnEmojiIsAsWideAsItsParts` (fake source, "a😀b")
 - [x] T3 — The browser's source: draw on a 2D canvas, read the pixels, an empty canvas is no
-  glyph · `opengl/overlay/emoji_browser.go` (`js && wasm`) · serves R1, R3, R5 · test under
+  glyph · `opengl/overlay/emoji_browser.go` (`js && wasm`) · serves R1, R3, R5. Test under
   `GOOS=js` in Node, which has no canvas: `TestWithoutACanvasAnEmojiIsDrawnAsAQuestionMark`
 - [x] T4 — A page to look at: a label with "North light 🌊 😀 🚀 ❤️", captured in headless Chromium
-  and on the desktop · an example under `cmd/` · serves R1, R3 · check: the two captures side
+  and on the desktop · an example under `cmd/` · serves R1, R3. Check: the two captures side
   by side in the proposal's Result
-- [x] T5 — Docs: the overlay guide's emoji paragraph says where a browser's emoji come from, and
-  the reference says `Fonts.Folders` is ignored in a browser · `docs/4-guides/3-overlay.md`,
+- [x] T5 — Docs: the overlay guide's emoji paragraph says where a browser's emoji come from. The
+  reference says `Fonts.Folders` is ignored in a browser · `docs/4-guides/3-overlay.md`,
   `docs/5-reference/15-opengl-overlay.md` · serves R1–R6
 
 Each task leaves the project working: T1 is a pure move, and T3 is the first to change what a
