@@ -75,7 +75,8 @@ when *Include → Custom Properties* is ticked in the exporter.
 
 | On | Extra | Becomes |
 |---|---|---|
-| The scene | `environment`: `sunDirection`, `fog`, `water`, `wind`, `sky`, `snow`… | `world.Environment` (lesson 3) |
+| The scene | `environment`: `sunDirection`, `fog`, `wind`, `sky`, `snow`… | `world.Environment` (lesson 3) |
+| The scene | `environment`: `water`, read by `waterfile.NewReader()` | A `water.Sea` in the scene, found with `water.SeaIn` |
 | A mesh, a primitive or a node | `"ground": true` | `Mesh.Ground`: walkable, found by `GroundHeight` |
 | A material | `"kind": "glow"`, `"sway": 0.3`, `"texture": "cobbles"`, `"textureScale": 0.5` | `Material.Kind`, `Sway`, a built-in `Texture` and its `TextureScale` (lessons 1–3) |
 | A mesh | `"detail": [{"mesh": 3, "screenSize": 0.05}]` | Simpler versions drawn far away |
