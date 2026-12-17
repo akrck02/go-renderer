@@ -122,9 +122,12 @@ func (shown *look) setStroke(name, value string) {
 			shown.join = join
 		}
 	case "stroke-dasharray":
-		shown.dashes, shown.percents.dashes = dashes(value), ""
 		if strings.Contains(value, "%") {
-			shown.percents.dashes = value
+			shown.dashes, shown.percents.dashes = nil, value
+			break
+		}
+		if lengths, readable := dashes(value); readable { // what cannot be read keeps the dashes before
+			shown.dashes, shown.percents.dashes = lengths, ""
 		}
 	case "stroke-dashoffset":
 		shown.dashOffset, shown.percents.offset = lengthOrPercent(value, shown.dashOffset, shown.percents.offset)
@@ -194,7 +197,7 @@ func (shown look) resolvedIn(box rectangle) look {
 		shown.strokeWidth = length(resolvedPercent(written.width, side), shown.strokeWidth)
 	}
 	if written.dashes != "" {
-		shown.dashes = dashes(resolvedList(written.dashes, side))
+		shown.dashes, _ = dashes(resolvedList(written.dashes, side)) // unreadable is no dashes: those before were dropped when the percent was written
 	}
 	if written.offset != "" {
 		shown.dashOffset = length(resolvedPercent(written.offset, side), shown.dashOffset)
@@ -228,17 +231,17 @@ func lengthOrPercent(value string, number float64, percent string) (float64, str
 }
 
 // dashLengths reads a dash pattern's lengths, separated by commas or spaces, each in user units
-// (userUnits: "4px 2px" is 4 and 2). It stops at the first it cannot read.
-func dashLengths(value string) []float64 {
+// (userUnits: "4px 2px" is 4 and 2), and tells whether it could read them all.
+func dashLengths(value string) ([]float64, bool) {
 	var lengths []float64
 	for _, item := range strings.FieldsFunc(value, isListSeparator) {
 		read, found := userUnits(item)
 		if !found {
-			break
+			return nil, false
 		}
 		lengths = append(lengths, read)
 	}
-	return lengths
+	return lengths, len(lengths) > 0
 }
 
 // isListSeparator tells whether a character separates the items of a list of lengths.
@@ -307,20 +310,28 @@ func decimal(text string) (float64, bool) {
 }
 
 // dashes reads a stroke's dashes: none, or lengths that are not all zero. An odd count is
-// repeated, as SVG says, so that dashes and gaps take turns.
-func dashes(value string) []float64 {
-	lengths, total := dashLengths(value), 0.0
+// repeated, as SVG says, so that dashes and gaps take turns. It tells whether it could read the
+// value: a bad item ("4 x 2") or a word other than none ("inherit") cannot be read.
+func dashes(value string) ([]float64, bool) {
+	if value == "none" {
+		return nil, true
+	}
+	lengths, readable := dashLengths(value)
+	if !readable {
+		return nil, false
+	}
+	total := 0.0
 	for _, each := range lengths {
 		if each < 0 {
-			return nil
+			return nil, true
 		}
 		total += each
 	}
 	if total == 0 {
-		return nil
+		return nil, true
 	}
 	if len(lengths)%2 == 1 {
 		lengths = append(lengths, lengths...)
 	}
-	return lengths
+	return lengths, true
 }

@@ -120,10 +120,9 @@ func TestAPropertyThatCannotBeReadKeepsTheValueBefore(test *testing.T) {
 
 // A dash pattern that cannot be read is an invalid value, which CSS ignores: the stroke keeps the
 // dashes it had before, its group's or none, as every other stroke property here keeps its value.
-// Reading the numbers up to the first bad one turns "4 x 2" into dashes of 4, and "inherit" (or
-// any word) drops the group's dashes for a solid line.
+// So "4 x 2" is not dashes of 4, and "inherit", any other word or an empty value keeps the group's
+// dashes; none can be read, and takes them away.
 func TestADashPatternThatCannotBeReadKeepsTheOneBefore(test *testing.T) {
-	test.Skip("hunter: an unreadable dash pattern is read up to its first bad item, or drops the group's (round 315)")
 	line := func(group, own string) string {
 		return `<svg viewBox="0 0 20 20"><g ` + group + `><path d="M0 10 H20" stroke="#000" stroke-width="2" ` + own + `/></g></svg>`
 	}
@@ -135,6 +134,8 @@ func TestADashPatternThatCannotBeReadKeepsTheOneBefore(test *testing.T) {
 		{"a bad item at the end", line(``, `stroke-dasharray="4 2 x"`), true},
 		{"inherit", line(`stroke-dasharray="4"`, `stroke-dasharray="inherit"`), false},
 		{"a word", line(`stroke-dasharray="4"`, `stroke-dasharray="dotted"`), false},
+		{"nothing", line(`stroke-dasharray="4"`, `stroke-dasharray=""`), false},
+		{"none, which can be read", line(`stroke-dasharray="4"`, `stroke-dasharray="none"`), true},
 	}
 	for _, each := range cases {
 		area, _ := coveredArea(test, each.source, 20)
