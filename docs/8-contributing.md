@@ -61,6 +61,8 @@ and reads the whole module from its root:
 | A view aimed along a direction uses `viewpoint.Lens.Facing`, never a target set to a point plus a direction, which float32 turns far from the origin; a view of a point sets Target to the point | `rules/aimed_views_test.go` |
 | An error carries a code, defined once in its package's `errors.go`, named by a test of that package and found on the troubleshooting page | `rules/error_codes_test.go`, `rules/error_codes_defined_test.go` |
 | A test checks an error's code with `errors.Is`, as a program would, not with `==` | `rules/error_codes_compared_test.go` |
+| A problem a frame reports (the painter's `Report`) is a coded error, not text | `rules/coded_reports_test.go` |
+| Every relative link of the README and `docs/` leads to its file, and to its heading | `rules/docs_links_test.go` |
 | No source file passes 400 lines (a test file may), no package 25 files; an exported name of an `internal/` package is used by another package | `rules/structure_rules_test.go` |
 | Names are whole words | `rules/structure_rules_test.go` (skipped until the whole module passes: `android`'s `GL`, `Config` and `ID` wait on the author) |
 | What runs every frame or every key allocates nothing (frame loops, input, the 3DS, Android, browser and headset frames) | `AllocsPerRun` tests beside each path |
@@ -180,7 +182,8 @@ direction. In the author's words:
 
 - **Hand-written (May 2026):** the immediate-mode `Renderer` contract, the `software`, `vulkan`,
   `metal` and `webgpu` backends, the `graphics` maths and the first OpenGL work. Do not change
-  them further without asking the author.
+  them further without asking the author. In December 2026, with his permission, the AI's rounds
+  of simplification changed `backend/metal` too.
 - **Written by an AI assistant (Claude, by Anthropic) under the author's direction, since
   September 2026:**
   - the retained scene (`scene`), the glTF loader, and the OpenGL scene renderer. That renderer
@@ -206,7 +209,8 @@ direction. In the author's words:
   - in November 2026, the SVG reader and drawer (`svg`) and headsets through OpenXR (`openxr`,
     in Go for Meta Quest since v0.5.0);
   - in December 2026, fitting uploads to small devices (`internal/fitting`), and each renderer's
-    own GPU handles (`internal/handles`). Also Unicode's grapheme cluster rules
+    own GPU handles (`internal/handles`, with `Made`, the GPU objects deleted once their thing is
+    collected). Also Unicode's grapheme cluster rules
     (`internal/grapheme`), and the dead keys' composer, moved out of `android` (now
     `platform/android/internal/deadkeys`). The viewpoint's maths moved out of `camera`
     (`viewpoint`). Water moved out of the core into its own packages (`water`, `water/waterfile`).

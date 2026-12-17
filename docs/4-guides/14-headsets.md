@@ -154,7 +154,7 @@ cleared only before the first of them, so the second does not wipe the first out
 
 There is no overlay in `DrawViews`: no labels, header, notices or draw list. They are pinned to
 the corners of a screen, and a headset has no screen to pin them to; an interface goes on a
-[panel](#panels) instead. `Draw`, for screens, draws the overlay.
+[panel](#openxr-in-go-for-meta-quest) instead (Go for Meta Quest draws them). `Draw`, for screens, draws the overlay.
 
 ## Colour: LinearOutput
 

@@ -126,7 +126,11 @@ The menu on the left (or the files in `docs/`) follows this order.
 
 **When something goes wrong**
 
-- [Troubleshooting](7-troubleshooting/1-building-and-opening-a-window.md): the errors people meet, and the fix
+- [Troubleshooting](7-troubleshooting/1-building-and-opening-a-window.md): the errors people meet, and the fix, in four pages:
+  [building and opening a window](7-troubleshooting/1-building-and-opening-a-window.md),
+  [messages while it runs](7-troubleshooting/2-messages-while-it-runs.md),
+  [files a program reads](7-troubleshooting/3-files-a-program-reads.md) and
+  [drivers and other platforms](7-troubleshooting/4-drivers-and-other-platforms.md)
 
 **The project**
 

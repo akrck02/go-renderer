@@ -180,7 +180,7 @@ draws power, so a program starts it only while it looks through the phone.
 
 A headset does not show the activity's window. An OpenXR runtime takes each eye's picture from
 images of its own (its *swapchains*) and puts them before the eyes itself. `RunHeadset` is `Run` for
-that case; [Drawing for a headset](14-headsets.md#opening-a-session) shows it with an OpenXR session.
+that case; [Drawing for a headset](14-headsets.md#openxr-in-go-for-meta-quest) points to the OpenXR session that uses it.
 
 | | `Run` | `RunHeadset` |
 |---|---|---|

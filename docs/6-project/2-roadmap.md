@@ -18,8 +18,13 @@ world and in viewport space; a moving camera; input bindings. Beyond them:
 | The Nintendo 3DS | citro3d (`nintendo3ds`) | scenes, textures, the overlay and the controls; see [on the Nintendo 3DS](../4-guides/8-3ds.md) |
 
 The renderers for browsers, phones and the 3DS fit what they upload to what the device takes, and
-say so once ([when the device is small](../4-guides/15-when-the-device-is-small.md)). Every error
-carries a code.
+say so once ([when the device is small](../4-guides/15-when-the-device-is-small.md)). Every error,
+and every problem a frame reports, carries a code.
+
+Water lives outside the core since [proposal 7](../proposals/7-water-outside-the-core.md)
+([its result](../proposals/7-water-outside-the-core-result.md)). Packages `water` and
+`water/waterfile` hold the sea, rivers, waterfalls and their glTF extras, on the core's shading
+hooks. The scene knows nothing of water, and a frame with water costs no more than before.
 
 ## Next: towards 1.0
 
@@ -31,9 +36,10 @@ the author. Its aim is trust, not new features: a 1.0 that promises every packag
   processor. It vets for Android, builds the 3DS programs, and checks their shaders against their
   sources. Also done: the [audit](../proposals/1-audit.md) of every package and its phases A to D,
   which await the author's review.
-- **Done, and checked by tests:** the structure. Packages import down the floors, none holds
-  more than 25 files nor a file more than 400 lines, and what runs every frame allocates nothing.
-  The rules and the test that checks each are in [contributing](../8-contributing.md).
+- **Done, and checked by tests:** the structure, and a code on every problem a frame reports.
+  Packages import down the floors, none holds more than 25 files nor a file more than 400 lines,
+  and what runs every frame allocates nothing. The rules and the test that checks each are in
+  [contributing](../8-contributing.md).
 - **Open:**
   - frames of the sample island drawn under Mesa in CI and compared with reference pictures (the
     tests that draw already run in CI, under Xvfb with Mesa's software driver);
@@ -41,10 +47,8 @@ the author. Its aim is trust, not new features: a 1.0 that promises every packag
     reading a frame back on an Intel Mac still uses the deprecated managed storage;
   - the page that says what 1.0 promises, and the README's status;
   - the author's review of every AI-written part, and the AI disclosure updated after it;
-  - three rules still waiting on the author, their tests skipped. They are whole-word names
-    (`android`'s `GL`, `Config` and `ID`), and problems a frame reports with a code a program can
-    check (the painter's `Report` takes text). The third is a name a program can write for every
-    type Metal hands out.
+  - whole-word names: its test is still skipped, as short names (`u`, `v`, `id`, `config` and
+    others, `android`'s `GL`, `Config` and `ID` among them) are still declared.
 
 ## Known gaps
 
@@ -65,8 +69,8 @@ yet*, gathered in the [overview](../1-overview.md#-not-done-yet).
   their tests on a device or an emulator is still open; go-engine's
   [proposal 14](https://github.com/akrck02/go-engine/blob/main/docs/proposals/14-stable-releases.md)
   covers its own.
-- **Which version comes before 1.0.** Whether the work since v0.4.0 is released as a 0.5 first is
-  not decided.
+- **When v0.5.0 comes.** The work since v0.4.0 is to be released as v0.5.0, with
+  [its migration page](3-moving-to-v0.5.md); its date is not decided.
 
 ---
 
