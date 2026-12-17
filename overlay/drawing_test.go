@@ -373,3 +373,30 @@ func TestSortingALayeredListAgainAllocatesNothing(test *testing.T) {
 		test.Errorf("painting a list whose layers are out of order allocated %v times a frame", allocations)
 	}
 }
+
+// Snapshots promise to cost nothing when nothing on screen is frosted. A backdrop scrolled out of
+// the frame (a panel further down a list), or one less than a pixel across, frosts nothing, yet
+// it asks the backend to take and blur a picture of the whole frame: the snapshot is asked for
+// before the backdrop is laid out.
+func TestABackdropThatCoversNothingOnScreenAsksForNoSnapshot(test *testing.T) {
+	test.Skip("hunter: a backdrop outside the frame or under a pixel across still asks for a snapshot (round 318)")
+	for _, area := range []draw2d.Rectangle{{X: 2000, Y: 3000, Width: 50, Height: 100}, {X: 20, Y: 30, Width: 0.2, Height: 100}} {
+		var list draw2d.List
+		list.Backdrop(area, 12, 24)
+		if _, snapshots := paintWithSnapshots(test, &list, 1); len(snapshots) != 0 {
+			test.Errorf("a backdrop at %v frosts nothing on screen, so no snapshot: got %v", area, snapshots)
+		}
+	}
+}
+
+// A backdrop or rectangle with no width or no height on screen covers nothing.
+func TestAShapeWithNoWidthOrNoHeightDrawsNothing(test *testing.T) {
+	for _, area := range []draw2d.Rectangle{{X: 20, Y: 30, Width: 0.2, Height: 100}, {X: 20, Y: 30, Width: 100, Height: 0.2}} {
+		var list draw2d.List
+		list.Backdrop(area, 12, 24)
+		list.Rectangle(area, 4, white, white, 2)
+		if quads, _ := paintWithSnapshots(test, &list, 1); len(quads) != 0 {
+			test.Errorf("%v is less than a pixel across, yet made %d quads", area, len(quads))
+		}
+	}
+}

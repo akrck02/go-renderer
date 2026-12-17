@@ -347,3 +347,62 @@ func TestPaintingTheSameOverlayAgainAllocatesNothing(test *testing.T) {
 		test.Fatalf("painting the overlay again allocated %v times a frame", allocations)
 	}
 }
+
+// Labels claim their room with a margin, so two areas that only touch must not count as
+// overlapping, or labels side by side would hide each other.
+func TestAreasThatOnlyTouchDoNotOverlap(test *testing.T) {
+	area := rectangle{10, 10, 20, 20}
+	for _, touching := range []rectangle{{20, 10, 30, 20}, {0, 10, 10, 20}, {10, 20, 20, 30}, {10, 0, 20, 10}} {
+		if area.overlaps(touching) || touching.overlaps(area) {
+			test.Errorf("%+v only touches %+v", touching, area)
+		}
+	}
+	for _, crossing := range []rectangle{{19, 10, 30, 20}, {0, 10, 11, 20}, {10, 19, 20, 30}, {10, 0, 20, 11}, {12, 12, 14, 14}} {
+		if !area.overlaps(crossing) || !crossing.overlaps(area) {
+			test.Errorf("%+v crosses %+v", crossing, area)
+		}
+	}
+}
+
+// A label with only a badge (a count over a place with no name) still shows the badge, centred
+// over its anchor.
+func TestALabelWithOnlyABadgeShowsTheBadgeOverItsAnchor(test *testing.T) {
+	painter := newTestPainter(test)
+	overlay := &scene.Overlay{Labels: []*scene.Label{{Badge: "3", Point: graphics.Vector{0, 0, 0, 1}}}}
+	if quads := painter.paint(overlay, nil, testFrame()); len(quads) == 0 || len(painter.occupied) != 1 {
+		test.Fatalf("the badge is drawn: %d quads, %d areas", len(quads), len(painter.occupied))
+	}
+	badge := painter.occupied[0]
+	if badge.height() != int(badgeStyle.height) || abs(float32(badge.left+badge.right)/2-400) > 1 || badge.bottom != 300-labelGap {
+		test.Fatalf("the badge alone stands just over its anchor: %+v", badge)
+	}
+}
+
+// Very long texts are cut, so a label, its badge and the header never grow past their widest.
+func TestVeryLongTextsKeepLabelsBadgesAndTheHeaderWithinTheirWidest(test *testing.T) {
+	painter := newTestPainter(test)
+	long := strings.Repeat("harbour ", 400)
+	label := &scene.Overlay{Labels: []*scene.Label{{Text: long, Badge: long, Point: graphics.Vector{0, 0, 0, 1}}}}
+	painter.paint(label, nil, testFrame())
+	widestLabel := int(labelStyle.maximumTextWidth + 2*labelStyle.padding)
+	if len(painter.occupied) != 1 || painter.occupied[0].width() > widestLabel {
+		test.Fatalf("a label of a long text is at most %d wide: %+v", widestLabel, painter.occupied)
+	}
+	header := &scene.Overlay{Header: []scene.HeaderLine{{Icon: "clock", Text: long}, {Text: long}}}
+	painter.paint(header, nil, testFrame())
+	widestHeader := int(headerFirstLineStyle.iconSize + headerFirstLineStyle.gap + headerFirstLineStyle.maximumTextWidth + 2*headerPadding)
+	if card := painter.occupied[0]; card.width() > widestHeader || card.height() != 2*headerRowHeight+2*headerPadding {
+		test.Fatalf("a header of long lines is at most %d wide, one row a line: %+v", widestHeader, card)
+	}
+}
+
+// Without a header, the first notice takes the header's place in the corner.
+func TestWithoutAHeaderTheFirstNoticeSitsInTheCorner(test *testing.T) {
+	painter := newTestPainter(test)
+	overlay := &scene.Overlay{}
+	overlay.AddNotice("anchor", "A boat came in", graphics.Vector{})
+	painter.paint(overlay, nil, testFrame())
+	if len(painter.occupied) != 1 || painter.occupied[0].left != screenMargin || painter.occupied[0].top != screenMargin {
+		test.Fatalf("the notice sits at the margin: %+v", painter.occupied)
+	}
+}

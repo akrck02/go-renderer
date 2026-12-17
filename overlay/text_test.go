@@ -424,3 +424,15 @@ func TestMeasuringTextAgainAllocatesNothing(test *testing.T) {
 		test.Errorf("measuring the same texts again allocated %v times", allocations)
 	}
 }
+
+// A text scrolled far to the left of the frame (a long line in a panel scrolled sideways) shows
+// nothing, so it should cost nothing either: paintLine already stops at the frame's right edge for
+// the same reason, but every letter left of the frame still becomes a quad.
+func TestALineWhollyLeftOfTheFrameMakesNoQuads(test *testing.T) {
+	test.Skip("hunter: a line left of the frame makes a quad for every letter, 14000 here (round 318)")
+	var list draw2d.List
+	list.Text(strings.Repeat("harbour ", 2000), -1_000_000, 100, 16, draw2d.Regular, white)
+	if quads, _ := paintWithSnapshots(test, &list, 1); len(quads) != 0 {
+		test.Fatalf("a line that ends left of the frame shows nothing, yet made %d quads", len(quads))
+	}
+}

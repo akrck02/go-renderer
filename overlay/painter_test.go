@@ -699,3 +699,27 @@ func paintListIn(test *testing.T, fonts Fonts, list *draw2d.List, scale float32)
 func paintFrame(painter *Painter, list *draw2d.List) []Quad {
 	return painter.paint(&scene.Overlay{Drawing: list}, nil, layoutFrame{Width: 800, Height: 600, Scale: 1})
 }
+
+// A view with no width or no height (a window minimised, a split screen collapsed) shows nothing:
+// no quads, no lights, no lightings and no snapshots.
+func TestAViewWithNoWidthOrNoHeightPaintsNothing(test *testing.T) {
+	var list draw2d.List
+	list.Backdrop(draw2d.Rectangle{X: 10, Y: 10, Width: 50, Height: 50}, 4, 8)
+	list.PointLight(30, 30, 5, 20, white)
+	list.Lighting(white)
+	overlay := &scene.Overlay{Header: []scene.HeaderLine{{Text: "12:00"}}, Drawing: &list,
+		Labels: []*scene.Label{{Text: "Quay", Point: graphics.Vector{0, 0, 0, 1}}}}
+	painter := newTestPainter(test)
+	for _, size := range [][2]int{{0, 600}, {800, 0}, {-1, 600}, {800, -1}} {
+		frame := testFrame()
+		frame.Width, frame.Height = size[0], size[1]
+		quads := painter.paint(overlay, nil, frame)
+		if len(quads)+len(painter.Lights())+len(painter.Lightings())+len(painter.Snapshots()) != 0 {
+			test.Errorf("a view %d × %d shows nothing, yet painted %d quads, %d lights, %d lightings and %d snapshots",
+				size[0], size[1], len(quads), len(painter.Lights()), len(painter.Lightings()), len(painter.Snapshots()))
+		}
+	}
+	if len(painter.paint(overlay, nil, testFrame())) == 0 {
+		test.Fatal("the same overlay in a whole view is painted")
+	}
+}
