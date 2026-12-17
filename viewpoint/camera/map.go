@@ -26,10 +26,10 @@ const (
 	quarterTurnsInATurn   = 4
 )
 
-// Map looks at the ground like a map, without perspective: from straight above, with north up,
-// or isometric, from 35.26° up and at 45° to the axes, like the drawings of a town in an atlas.
-// A drag with the left or right button moves the map with the cursor, scroll and +/- zoom, arrows move it too, and Q and E
-// turn it a quarter.
+// Map looks at the ground like a map, without perspective, from straight above or isometric. From
+// above, north is up. Isometric looks from 35.26° up and at 45° to the axes, like the drawings of
+// a town in an atlas. A drag with the left or right button moves the map with the cursor. Scroll
+// and +/- zoom, arrows move it too, and Q and E turn it a quarter.
 type Map struct {
 	Target        graphics.Vector
 	Span          float64 // world units from the bottom to the top of the screen

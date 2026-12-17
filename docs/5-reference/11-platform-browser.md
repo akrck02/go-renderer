@@ -7,8 +7,8 @@ import "github.com/akrck02/go-renderer/platform/browser"
 > Built only with `GOOS=js`.
 
 Package browser runs go-renderer programs in a web browser, built with GOOS=js
-GOARCH=wasm: a canvas stands in for the window, its DOM events become an
-input.State, WebGL2 draws through the gles renderers, and requestAnimationFrame
+GOARCH=wasm. A canvas stands in for the window, and its DOM events become an
+input.State. WebGL2 draws through the gles renderers. requestAnimationFrame
 drives the same fixed-step loop as the desktop, drawing only when something
 happens.
 

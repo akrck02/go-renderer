@@ -4,11 +4,11 @@
 import "github.com/akrck02/go-renderer/viewpoint"
 ```
 
-Package viewpoint is where a scene is seen from: a Lens (an eye, where it looks,
-and how the view is projected), the ray through a point of the window,
-and a headset's Rig with the one lens that covers both eyes. It is maths alone:
-what moves a viewpoint from input is in package camera, so what plans or draws a
-frame from a Lens takes in no input.
+Package viewpoint is where a scene is seen from. It holds a Lens (an eye, where
+it looks, and how the view is projected) and the ray through a point of the
+window. It also holds a headset's Rig, with the one lens that covers both eyes.
+It is maths alone: what moves a viewpoint from input is in package camera,
+so what plans or draws a frame from a Lens takes in no input.
 
 ### Functions
 
@@ -85,7 +85,7 @@ type Ray struct {
 
 ### Rig
 
-Rig places a headset's tracked space in the world. A headset reports where the eyes, the head and the hands are in its own space, in metres, from a point on the floor of the room; the rig says where that point stands in the scene, which way the room is turned, and how many scene units a metre is. Walking with a stick moves the rig; walking in the room moves the poses.
+Rig places a headset's tracked space in the world. A headset reports where the eyes, the head and the hands are in its own space, in metres, from a point on the floor of the room. The rig says where that point stands in the scene, which way the room is turned, and how many scene units a metre is. Walking with a stick moves the rig; walking in the room moves the poses.
 
 ```go
 type Rig struct {

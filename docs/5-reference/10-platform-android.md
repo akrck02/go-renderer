@@ -7,15 +7,15 @@ import "github.com/akrck02/go-renderer/platform/android"
 > Built only with `GOOS=android`.
 
 Package android runs go-renderer programs as Android applications, with no
-golang.org/x/mobile and Java only for what Android offers to Java alone (package
-java): the program is a shared library (-buildmode=c-shared) that Android's own
-NativeActivity loads. A little C (activity.c) receives the activity's callbacks
-and starts main; a thread of the program's own holds the OpenGL ES context,
-waits on an Android looper for touches and the activity's news, and draws only
-when something happens. Its OpenGL ES calls are direct (gl.go, gl_programs.go
-and gl_textures.go), which matters: going through x/mobile's bindings, which
-cross to another thread every three calls, was about two thirds of what a 3D
-view cost on a phone.
+golang.org/x/mobile. Java is used only for what Android offers to Java alone
+(package java). The program is a shared library (-buildmode=c-shared) that
+Android's own NativeActivity loads. A little C (activity.c) receives the
+activity's callbacks and starts main. A thread of the program's own holds the
+OpenGL ES context, waits on an Android looper for touches and the activity's
+news, and draws only when something happens. Its OpenGL ES calls are direct
+(gl.go, gl_programs.go and gl_textures.go), and that matters. Going through
+x/mobile's bindings, which cross to another thread every three calls, was about
+two thirds of what a 3D view cost on a phone.
 
 ### Functions
 
@@ -114,7 +114,7 @@ type Channel struct {
 
 ### ChosenFile
 
-ChosenFile is a file the person chose in Android's file chooser: its name as the chooser shows it, its size in bytes, and its bytes when Read. A file that is not read comes with its name and size only, so the caller can say why it was left out: a Size over the largest asked, or UnknownSize, is too big; a smaller Size means it could not be read.
+ChosenFile is a file the person chose in Android's file chooser: its name as the chooser shows it, its size in bytes, and its bytes when Read. A file that is not read comes with its name and size only, so the caller can say why it was left out. A Size over the largest asked, or UnknownSize, is too big; a smaller Size means it could not be read.
 
 ```go
 type ChosenFile struct {
@@ -213,7 +213,7 @@ type GL struct{}
 
 ### Headset
 
-Headset is what an OpenXR runtime needs from the program: the Java VM, the activity, and the EGL context its drawing thread holds (JavaVM*, jobject, EGLDisplay, EGLConfig, EGLContext), handed over as they are for the package that speaks to the runtime. They are numbers, not Go pointers: a jobject global reference is an encoded index and an EGLDisplay is often 1, which the garbage collector must never take for an address.
+Headset is what an OpenXR runtime needs from the program: the Java VM, the activity, and the EGL context its drawing thread holds (JavaVM*, jobject, EGLDisplay, EGLConfig, EGLContext). They are handed over as they are for the package that speaks to the runtime. They are numbers, not Go pointers: a jobject global reference is an encoded index and an EGLDisplay is often 1, which the garbage collector must never take for an address.
 
 ```go
 type Headset struct {
@@ -267,7 +267,7 @@ type Options struct {
 
 ### Palettes
 
-Palettes are the colours Android 12 and later make from the wallpaper (Material You): three accent palettes and two neutral ones, each in 13 shades from white (0) to black (1000), as Android names them (system_accent1_0, …_10, …_50, …_100 and on by hundreds). An application that takes its colours from them matches the phone, as the system's own do.
+Palettes are the colours Android 12 and later make from the wallpaper (Material You). There are three accent palettes and two neutral ones, each in 13 shades from white (0) to black (1000). Android names them system_accent1_0, …_10, …_50, …_100 and on by hundreds. An application that takes its colours from them matches the phone, as the system's own do.
 
 ```go
 type Palettes struct {

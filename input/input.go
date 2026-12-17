@@ -3,10 +3,11 @@
 // Window backends (GLFW for OpenGL today, others later) feed events into a State;
 // applications, camera controllers and simulations only read from it.
 //
-// Besides what is held, a State remembers what happened since the last update step: keys and
-// buttons that went down or up, keys repeated by the system, the characters typed and how many
-// clicks a press makes (a double click). An interface drawn over the view can claim the mouse or
-// the keyboard for a step, so the camera does not move while a slider is dragged or a name typed.
+// Besides what is held, a State remembers what happened since the last update step. It keeps the
+// keys and buttons that went down or up and the keys repeated by the system. It keeps the
+// characters typed and how many clicks a press makes (a double click). An interface drawn over
+// the view can claim the mouse or the keyboard for a step. Then the camera does not move while a
+// slider is dragged or a name typed.
 package input
 
 import "time"

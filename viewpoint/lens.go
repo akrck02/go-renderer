@@ -1,6 +1,6 @@
-// Package viewpoint is where a scene is seen from: a Lens (an eye, where it looks, and how the
-// view is projected), the ray through a point of the window, and a headset's Rig with the one
-// lens that covers both eyes. It is maths alone: what moves a viewpoint from input is in package
+// Package viewpoint is where a scene is seen from. It holds a Lens (an eye, where it looks, and
+// how the view is projected) and the ray through a point of the window. It also holds a headset's
+// Rig, with the one lens that covers both eyes. It is maths alone: what moves a viewpoint from input is in package
 // camera, so what plans or draws a frame from a Lens takes in no input.
 package viewpoint
 

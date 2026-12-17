@@ -2,7 +2,7 @@
 
 Every public package, type and function, with the first sentence of its documentation. The pages
 are generated from the doc comments (`python3 docs/5-reference/generate.py` from the repository's
-root), so they say exactly what `go doc` says; for the whole comment of anything, run
+root), so they say exactly what `go doc` says. For the whole comment of anything, run
 `go doc github.com/akrck02/go-renderer/scene.Mesh` or open the source.
 
 ## Which package do I need?
@@ -63,9 +63,9 @@ Programs rarely use these directly: `viewer` and go-ui's `window` choose and dri
 | [`window/desktop`](17-window-desktop.md) | The desktop's GLFW window and loop, which OpenGL and Metal share |
 | [`backend/software`](19-backend-software.md), [`backend/vulkan`](20-backend-vulkan.md), [`backend/webgpu`](21-backend-webgpu.md) | Backends of the immediate-mode contract, to be built later: every function returns `<backend>.not-implemented` |
 
-The backends also share two packages of the module's own, which programs cannot import:
-`internal/sceneplan` (what a frame of a scene draws, worked out once for every backend) and
-`internal/shading` (what every backend's shaders agree on).
+The backends also share two packages of the module's own, which programs cannot import.
+`internal/sceneplan` works out what a frame of a scene draws, once for every backend.
+`internal/shading` holds what every backend's shaders agree on.
 
 A headset's OpenXR session is not here: it is `github.com/akrck02/go-meta-quest/openxr`, in
 [Go for Meta Quest](https://github.com/akrck02/go-meta-quest).

@@ -17,7 +17,7 @@ const (
 )
 
 // MultiClickInterval is the longest pause between the presses of a double click, or of a key
-// pressed twice (PressedTwice), and MultiClickDistancePixels how far, in window coordinates, the
+// pressed twice (PressedTwice). MultiClickDistancePixels is how far, in window coordinates, the
 // pointer may move between a double click's presses.
 const (
 	MultiClickInterval       = 400 * time.Millisecond
@@ -25,7 +25,7 @@ const (
 )
 
 // ClickDistancePixels is how far, in window coordinates, a mouse may wander between a button's
-// press and its release for the release to be a click (Clicked): a hand never holds perfectly
+// press and its release for the release to be a click (Clicked). A hand never holds perfectly
 // still, and anything farther is a drag. TapDistancePixels is the same for a finger
 // (TouchPointer), which wobbles more. Window coordinates are layout pixels, the same size on any
 // screen, so the distances do not grow with the screen's density but with the pointer: Windows

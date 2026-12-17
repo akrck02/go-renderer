@@ -4,7 +4,7 @@ import "sync"
 
 // ChosenFile is a file the person chose in Android's file chooser: its name as the chooser shows
 // it, its size in bytes, and its bytes when Read. A file that is not read comes with its name and
-// size only, so the caller can say why it was left out: a Size over the largest asked, or
+// size only, so the caller can say why it was left out. A Size over the largest asked, or
 // UnknownSize, is too big; a smaller Size means it could not be read.
 type ChosenFile struct {
 	Name    string

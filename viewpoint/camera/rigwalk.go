@@ -22,8 +22,8 @@ const (
 	turnRelease = 0.3
 )
 
-// RigWalk moves a headset's rig with a pad's sticks: the left stick walks the way the head looks
-// (flat on the ground), the right stick turns in steps around the head. The head itself is never
+// RigWalk moves a headset's rig with a pad's sticks. The left stick walks the way the head looks
+// (flat on the ground), and the right stick turns in steps around the head. The head itself is never
 // moved by the program: a view that turns smoothly without the head turning makes many people
 // sick, a step does not.
 type RigWalk struct {

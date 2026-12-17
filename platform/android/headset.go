@@ -15,8 +15,8 @@ import (
 )
 
 // Headset is what an OpenXR runtime needs from the program: the Java VM, the activity, and the EGL
-// context its drawing thread holds (JavaVM*, jobject, EGLDisplay, EGLConfig, EGLContext), handed
-// over as they are for the package that speaks to the runtime. They are numbers, not Go pointers:
+// context its drawing thread holds (JavaVM*, jobject, EGLDisplay, EGLConfig, EGLContext). They
+// are handed over as they are for the package that speaks to the runtime. They are numbers, not Go pointers:
 // a jobject global reference is an encoded index and an EGLDisplay is often 1, which the garbage
 // collector must never take for an address.
 type Headset struct {
