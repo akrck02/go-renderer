@@ -1,9 +1,11 @@
 package fontfiles
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 
+	"github.com/akrck02/go-renderer/failure"
 	"golang.org/x/image/font/opentype"
 )
 
@@ -34,9 +36,13 @@ func InterfaceFontsIn(folders []string, system string) (fonts InterfaceFonts, fo
 func Parse(data []byte, index int) (*opentype.Font, error) {
 	collection, err := opentype.ParseCollection(data)
 	if err != nil {
-		return nil, err
+		return nil, failure.Wrap(notAFont, "", err)
 	}
-	return collection.Font(index)
+	font, err := collection.Font(index)
+	if err != nil {
+		return nil, failure.Wrap(notAFont, fmt.Sprintf("no font at %d", index), err)
+	}
+	return font, nil
 }
 
 // systemFace is one interface font a system ships: its regular and bold files, as names to find in

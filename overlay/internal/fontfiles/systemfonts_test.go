@@ -3,6 +3,7 @@ package fontfiles
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -165,4 +166,14 @@ func askLikeAPainter(test *testing.T, parsed *opentype.Font, character rune) {
 		return
 	}
 	face.Glyph(fixed.Point26_6{}, character)
+}
+
+// Bytes that are no font, or a font asked for at an index the file has not, are fontfiles.not-a-font.
+func TestBytesThatAreNoFontAreNotAFont(test *testing.T) {
+	if _, err := Parse([]byte("not a font"), 0); !errors.Is(err, notAFont) {
+		test.Errorf("parsing no font gave %v", err)
+	}
+	if _, err := Parse(goregular.TTF, 3); !errors.Is(err, notAFont) {
+		test.Errorf("parsing a font at an index it has not gave %v", err)
+	}
 }

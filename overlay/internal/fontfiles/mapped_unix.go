@@ -6,6 +6,8 @@ import (
 	"os"
 	"runtime/debug"
 	"syscall"
+
+	"github.com/akrck02/go-renderer/failure"
 )
 
 // MapFile gives a file's bytes without copying them into the program's memory: the system maps
@@ -16,12 +18,12 @@ import (
 func MapFile(path string) (data []byte, release func(), err error) {
 	file, err := os.Open(path)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, failure.Wrap(fileNotRead, path, err)
 	}
 	defer file.Close() // a mapping outlives the file it was made from
 	information, err := file.Stat()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, failure.Wrap(fileNotRead, path, err)
 	}
 	size := information.Size()
 	if size <= 0 || int64(int(size)) != size {

@@ -17,7 +17,10 @@
 // errors.Is works the same way, since an error made by Wrap answers to its code.
 package failure
 
-import "errors"
+import (
+	"cmp"
+	"errors"
+)
 
 // Code is a kind of error: its stable name and what it means. Declare codes with Define.
 type Code struct {
@@ -44,10 +47,14 @@ type Error struct {
 	Cause   error  // the error underneath, if any
 }
 
-// Wrap makes an error of a code with its details and the error underneath (nil if none).
+// Wrap makes an error of a code with its details and the error underneath (nil if none). Given no
+// code, by mistake, it gives noCode rather than an error whose Error panics.
 func Wrap(code *Code, details string, cause error) error {
-	return &Error{Code: code, Details: details, Cause: cause}
+	return &Error{Code: cmp.Or(code, noCode), Details: details, Cause: cause}
 }
+
+// noCode is the code of an error wrapped with none.
+var noCode = Define("failure.no-code", "an error was made without its code")
 
 // Error is the code's name, the details, and the error underneath.
 func (failed *Error) Error() string {

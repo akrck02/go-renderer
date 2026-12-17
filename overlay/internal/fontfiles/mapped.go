@@ -4,6 +4,7 @@ import (
 	"io"
 	"os"
 
+	"github.com/akrck02/go-renderer/failure"
 	"golang.org/x/image/font/opentype"
 )
 
@@ -50,5 +51,8 @@ func mappedFont(collection *opentype.Collection, data []byte, index int) *openty
 // readWhole reads a file into the program's memory; there is nothing to release.
 func readWhole(path string) (data []byte, release func(), err error) {
 	data, err = os.ReadFile(path)
-	return data, func() {}, err
+	if err != nil {
+		return nil, func() {}, failure.Wrap(fileNotRead, path, err)
+	}
+	return data, func() {}, nil
 }

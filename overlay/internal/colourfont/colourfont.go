@@ -295,10 +295,14 @@ const largestPictureSide = 255
 func (picture Picture) Decode() (image.Image, error) {
 	header, err := png.DecodeConfig(bytes.NewReader(picture.png))
 	if err != nil {
-		return nil, err
+		return nil, failure.Wrap(invalid, "a picture that is no PNG", err)
 	}
 	if header.Width > largestPictureSide || header.Height > largestPictureSide {
 		return nil, failure.Wrap(invalid, "a picture larger than its metrics can say", nil)
 	}
-	return png.Decode(bytes.NewReader(picture.png))
+	decoded, err := png.Decode(bytes.NewReader(picture.png))
+	if err != nil {
+		return nil, failure.Wrap(invalid, "a picture that is no PNG", err)
+	}
+	return decoded, nil
 }

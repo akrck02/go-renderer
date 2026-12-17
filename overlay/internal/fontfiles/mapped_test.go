@@ -229,3 +229,14 @@ func glyphOf(parsed *opentype.Font, character rune) (sfnt.GlyphIndex, sfnt.Segme
 	}
 	return glyph, slices.Clone(outline) // the buffer owns what LoadGlyph gives
 }
+
+// A font file that cannot be read is fontfiles.file-not-read, with the system's error under it.
+func TestAFileThatCannotBeReadIsFileNotRead(test *testing.T) {
+	missing := filepath.Join(test.TempDir(), "Missing.ttf")
+	if _, _, err := MapFile(missing); !errors.Is(err, fileNotRead) || !errors.Is(err, os.ErrNotExist) {
+		test.Errorf("mapping a missing file gave %v", err)
+	}
+	if _, _, err := readWhole(missing); !errors.Is(err, fileNotRead) || !errors.Is(err, os.ErrNotExist) {
+		test.Errorf("reading a missing file gave %v", err)
+	}
+}

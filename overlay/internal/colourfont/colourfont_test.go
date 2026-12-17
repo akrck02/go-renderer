@@ -355,11 +355,9 @@ func TestACharacterPastTheLastGlyphHasNoPicture(test *testing.T) {
 	}
 }
 
-// Every error colourfont makes carries a code (rules.codedPackages lists it), but Decode hands on
-// image/png's own error for a picture that is no PNG, or one cut short after its header: no
-// colourfont.invalid, so the error says nothing a program or a person can look up.
+// Every error colourfont makes carries a code (rules.codedPackages lists it): a picture that is no
+// PNG, or one cut short after its header, is colourfont.invalid, with image/png's error under it.
 func TestAPictureThatIsNoPNGIsInvalid(test *testing.T) {
-	test.Skip("hunter: Decode returns image/png's error without the invalid code (round 331)")
 	whole, err := Parse(colourfonttest.Font(wave))
 	if err != nil {
 		test.Fatal(err)

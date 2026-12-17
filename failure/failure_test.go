@@ -138,3 +138,11 @@ func TestReadingTheCodeOfAWrappedErrorAllocatesNothing(test *testing.T) {
 		test.Fatalf("reading a wrapped error's code allocated %v times", allocations)
 	}
 }
+
+// Wrap given no code, by mistake, still makes an error that can be printed and checked.
+func TestAWrapWithoutACodeGivesNoCode(test *testing.T) {
+	err := Wrap(nil, "scene.glb", missing)
+	if CodeOf(err) != noCode || !errors.Is(err, missing) || err.Error() != "failure.no-code: scene.glb: example.missing: the thing is not there" {
+		test.Fatalf("a Wrap without a code: code %v, text %q", CodeOf(err), err.Error())
+	}
+}
