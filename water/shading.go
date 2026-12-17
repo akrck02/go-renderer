@@ -1,6 +1,8 @@
 package water
 
 import (
+	"cmp"
+
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -36,7 +38,7 @@ func newSeaShading(settings SeaSettings) *scene.Shading {
 	shading := &scene.Shading{Name: "sea",
 		Sources: scene.ShadingSources{OpenGL: seaOpenGL, OpenGLES: seaOpenGLES, Metal: seaMetal},
 		Simple:  waterLook, ReadsGroundDepth: true, MovesVertices: true, OpaqueInFog: true}
-	shading.Parameters[shallowColorParameter] = orDefault(settings.Shallow, defaultShallowColor)
+	shading.Parameters[shallowColorParameter] = cmp.Or(settings.Shallow, defaultShallowColor)
 	_, colorDepth, shoreFade := depthsOf(settings)
 	shading.Parameters[measuresParameter] = graphics.Vector{waveLengthOf(settings), colorDepth, shoreFade, 0}
 	tide := settings.Tide

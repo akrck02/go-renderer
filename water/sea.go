@@ -1,6 +1,8 @@
 package water
 
 import (
+	"cmp"
+
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -25,7 +27,7 @@ func NewSea(settings SeaSettings) *Sea {
 		settings.Size = defaultSize
 	}
 	sea := &Sea{settings: settings, shading: newSeaShading(settings)}
-	surfaceMaterial := &scene.Material{Name: "water", BaseColor: orDefault(settings.Deep, defaultDeepColor),
+	surfaceMaterial := &scene.Material{Name: "water", BaseColor: cmp.Or(settings.Deep, defaultDeepColor),
 		Transparent: true, DoubleSided: true, Shading: sea.shading}
 	sea.surface = &scene.Node{Name: "water", Transform: graphics.Translate(graphics.Vector{0, settings.Level, 0, 0}),
 		Mesh: newSurfaceGrid(settings.Size, settings.GridDivisions, surfaceMaterial), FollowsCamera: true,

@@ -56,11 +56,3 @@ func depthsOf(settings SeaSettings) (floor, color, shore float32) {
 	}
 	return floor, color, shore
 }
-
-// orDefault is a colour, or a default when it is unset.
-func orDefault(color, fallback graphics.Vector) graphics.Vector {
-	if color == (graphics.Vector{}) {
-		return fallback
-	}
-	return color
-}

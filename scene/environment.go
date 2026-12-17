@@ -89,19 +89,11 @@ func (environment *Environment) fillDefaults() {
 		return
 	}
 	defaults := &fallbackLight
-	environment.SunDirection = orDefault(environment.SunDirection, defaults.SunDirection)
-	environment.SunColor = orDefault(environment.SunColor, defaults.SunColor)
-	environment.SkyZenith = orDefault(environment.SkyZenith, defaults.SkyZenith)
-	environment.SkyHorizon = orDefault(environment.SkyHorizon, defaults.SkyHorizon)
-	environment.GroundAmbient = orDefault(environment.GroundAmbient, defaults.GroundAmbient)
-	environment.FogColor = orDefault(environment.FogColor, defaults.FogColor)
+	environment.SunDirection = cmp.Or(environment.SunDirection, defaults.SunDirection)
+	environment.SunColor = cmp.Or(environment.SunColor, defaults.SunColor)
+	environment.SkyZenith = cmp.Or(environment.SkyZenith, defaults.SkyZenith)
+	environment.SkyHorizon = cmp.Or(environment.SkyHorizon, defaults.SkyHorizon)
+	environment.GroundAmbient = cmp.Or(environment.GroundAmbient, defaults.GroundAmbient)
+	environment.FogColor = cmp.Or(environment.FogColor, defaults.FogColor)
 	environment.Ambient = cmp.Or(environment.Ambient, defaults.Ambient)
-}
-
-// orDefault is value, or fallback when value is zero.
-func orDefault(value, fallback graphics.Vector) graphics.Vector {
-	if value == (graphics.Vector{}) {
-		return fallback
-	}
-	return value
 }
