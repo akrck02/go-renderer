@@ -62,6 +62,10 @@ lamp := &scene.Node{
 tower.Children = append(tower.Children, lamp)
 ```
 
+The nodes make a tree, so two rules keep it one. A node is never put under itself, not even
+further down, because a walk down the tree would then go round forever. And a list of nodes
+(`Nodes` or `Children`) holds no `nil`: take a node out of the list instead of leaving a hole.
+
 Turning it is a new transform at every step:
 
 ```go

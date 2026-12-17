@@ -16,7 +16,8 @@ const walkLevelsOnStack = 16
 
 // nextVisibleNode takes the next visible node off the walk's levels, with its parent's world
 // matrix, and gives the levels left; nil when the walk is over. Hidden nodes are skipped with
-// everything under them. The matrix is the level's own, not a copy, and holds until the levels
+// everything under them, and so are nil ones, which a visitor's slices.Delete leaves at the end of
+// a list the walk still holds. The matrix is the level's own, not a copy, and holds until the levels
 // are added to.
 func nextVisibleNode(levels []walkLevel) (*Node, *graphics.Matrix, []walkLevel) {
 	for len(levels) > 0 {
@@ -27,7 +28,7 @@ func nextVisibleNode(levels []walkLevel) (*Node, *graphics.Matrix, []walkLevel) 
 		}
 		node := level.nodes[0]
 		level.nodes = level.nodes[1:]
-		if !node.Hidden {
+		if node != nil && !node.Hidden {
 			return node, &level.parentWorld, levels
 		}
 	}

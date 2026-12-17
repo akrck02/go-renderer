@@ -160,7 +160,6 @@ func TestADeepTreeWithSiblingsIsWalkedInOrderUnderItsParents(test *testing.T) {
 // is visiting from its parent's list, as slices.Delete does. Walk keeps the list it was given, and
 // slices.Delete clears the end of it, so the walk then reaches a nil node and panics.
 func TestRemovingTheVisitedNodeFromItsListDoesNotCrashTheWalk(test *testing.T) {
-	test.Skip("hunter: removing the visited node with slices.Delete makes Walk reach a nil node and panic (round 319)")
 	wreck := &Node{Name: "wreck"}
 	harbour := &Node{Name: "harbour", Children: []*Node{wreck, {Name: "quay"}}}
 	world := New()

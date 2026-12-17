@@ -188,7 +188,6 @@ func TestInstancesWrittenOverInPlacePrepareEveryInstanceAgain(test *testing.T) {
 // boat moved in ten small steps) makes the record hold every mark, and every renderer rewrite
 // that instance once for each.
 func TestMarkingOneInstanceManyTimesKeepsNoMoreChangesThanInstances(test *testing.T) {
-	test.Skip("hunter: one TakeChanges with more marks than instances keeps them all, 100 for 3 here (round 319)")
 	instances := &Instances{Transforms: make([]graphics.Matrix, 3)}
 	seen := instances.TakeChanges()
 	for range 100 {

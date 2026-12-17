@@ -49,7 +49,9 @@ func (instances *Instances) MarkChanged(indices ...int) {
 	instances.changed = append(instances.changed, indices...)
 }
 
-// Node places a mesh (optionally instanced) in the world; children inherit the transform.
+// Node places a mesh (optionally instanced) in the world; children inherit the transform. The
+// nodes are a tree: no node is under itself, which a walk would follow forever, and no node in
+// Scene.Nodes or Children is nil.
 type Node struct {
 	Name      string
 	Transform graphics.Matrix
