@@ -119,6 +119,12 @@ func (collected *collectedCopies) take() []unsafe.Pointer {
 	return collected.objects
 }
 
+// close lets go of the queue, for a renderer that closes: a closed renderer the program still
+// holds never takes from it again, and the copies of objects collected later would pile up there.
+func (collected *collectedCopies) close() {
+	collected.released = &handles.Released[sceneCopy]{}
+}
+
 // metalShading is a shading's pipelines in one renderer, built from its Metal source the first
 // time it is drawn and kept in Shading.GPU, or the error that stopped them: a source that does not
 // compile is tried once, and its material drawn by the core's shading.

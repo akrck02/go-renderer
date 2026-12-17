@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 	"unsafe"
+	"weak"
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/collectortest"
@@ -152,4 +153,22 @@ func TestEachRendererKeepsAndLetsGoOfItsOwnCopy(test *testing.T) {
 		test.Fatalf("the second renderer was handed %v, want its own vertices %p", objects, secondVertices)
 	}
 	_, _ = first, mesh
+}
+
+// A closed renderer the program still holds never takes from its queue again, so close lets the
+// queue go: the copies of objects collected later must not pile up in it.
+func TestAClosedRendererQueuesNothingMore(test *testing.T) {
+	collected := newCollectedCopies()
+	mesh := &scene.Mesh{}
+	keepCopy(collected, mesh, &mesh.GPU, &metalMesh{vertices: unsafe.Pointer(new(byte))})
+	queue := weak.Make(collected.released)
+	collected.close()
+	mesh = nil
+	if !collectortest.WaitFor(func() bool { return queue.Value() == nil }, func() {}) {
+		test.Fatal("close kept the queue that objects collected later would fill")
+	}
+	if objects := collected.take(); len(objects) != 0 {
+		test.Errorf("a mesh collected after close handed back %v", objects)
+	}
+	_ = mesh
 }

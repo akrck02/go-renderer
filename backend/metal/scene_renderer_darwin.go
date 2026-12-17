@@ -198,6 +198,7 @@ func (renderer *SceneRenderer) Close() {
 	} {
 		C.sceneRelease(object)
 	}
+	renderer.collected.close()
 	renderer.device = nil
 }
 
