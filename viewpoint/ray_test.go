@@ -8,9 +8,11 @@ import (
 	"github.com/akrck02/go-renderer/graphics"
 )
 
+// closeTo reports whether two vectors' x, y and z are within tolerance of each other; NaN is close
+// to nothing.
 func closeTo(first, second graphics.Vector, tolerance float32) bool {
 	for axis := range 3 {
-		if math.Abs(float64(first[axis]-second[axis])) > float64(tolerance) {
+		if !(math.Abs(float64(first[axis]-second[axis])) <= float64(tolerance)) {
 			return false
 		}
 	}
@@ -189,5 +191,106 @@ func TestALensesMatricesAndARayToTheGroundAllocateNothing(test *testing.T) {
 		if allocations := testing.AllocsPerRun(100, use); allocations != 0 {
 			test.Errorf("%s: %v allocations", name, allocations)
 		}
+	}
+}
+
+// textbookDirection is the direction, in the eye's own space (looking down -z), of the ray through
+// a point of the screen from -1 to 1 on each axis, for a vertical field of view and an aspect.
+func textbookDirection(fieldOfViewRadians, aspect, screenX, screenY float64) graphics.Vector {
+	tangent := math.Tan(fieldOfViewRadians / 2)
+	return graphics.Vector{float32(screenX * aspect * tangent), float32(screenY * tangent), -1, 0}.Normalize()
+}
+
+// A lens at the origin looking down -z casts, through each corner of the window, the middle, and
+// points outside the window (left of it, below it), the ray the textbook gives: the screen point
+// times the tangent of half the field of view, the width stretched by the aspect. Fields of view
+// from a thousandth of a radian to 3 radians (172 degrees) and planes 10 million apart included.
+func TestRaysThroughTheWindowsCornersAndBeyondAreTheTextbooks(test *testing.T) {
+	const width, height = 800, 600
+	points := [][2]float64{{0, 0}, {width, 0}, {0, height}, {width, height}, {width / 2, height / 2}, {-width, height / 2}, {width / 2, 2 * height}}
+	lenses := map[string]Lens{
+		"the defaults":             {},
+		"a thousandth of a radian": {FieldOfViewRadians: 1e-3},
+		"3 radians":                {FieldOfViewRadians: 3},
+		"planes 0.1 and 1e6 away":  {Near: 0.1, Far: 1e6},
+	}
+	for name, lens := range lenses {
+		lens.Target = graphics.Vector{0, 0, -1, 1}
+		fieldOfView, _, _ := lens.Projection()
+		for _, point := range points {
+			ray, found := RayThrough(lens, width, height, point[0], point[1])
+			want := textbookDirection(float64(fieldOfView), width/float64(height), 2*point[0]/width-1, 1-2*point[1]/height)
+			if !found || !closeTo(ray.Direction, want, 1e-5) {
+				test.Errorf("%s: the ray through %v goes along %v (found %v), want %v", name, point, ray.Direction, found, want)
+			}
+		}
+	}
+}
+
+// RayThrough unprojects a point on the far plane, and with a far plane 1e8 or more times the near
+// one (near 0.1, far 1e7; near 1e-4, far 1e6), that point's w rounds to 0 in float32: the ray comes
+// back found, with a direction of NaN. The direction of a perspective ray does not depend on the
+// far plane at all, and a ray that is given is one a pick can use.
+func TestARayWithPlanesFarApartHasADirection(test *testing.T) {
+	test.Skip("hunter: a far plane 1e8 or more times the near one gives a found ray whose direction is NaN (round 329)")
+	for _, planes := range [][2]float32{{0.1, 1e7}, {1e-4, 1e6}} {
+		lens := Lens{Target: graphics.Vector{0, 0, -1, 1}, Near: planes[0], Far: planes[1]}
+		ray, found := RayThrough(lens, 800, 600, 400, 300)
+		if found && !closeTo(ray.Direction, graphics.Vector{0, 0, -1, 0}, 1e-5) {
+			test.Errorf("near %g, far %g: the middle ray goes along %v", planes[0], planes[1], ray.Direction)
+		}
+	}
+}
+
+// A lens 10 km from the origin looking 45 degrees down at the ground 10 m ahead finds, through the
+// middle of the window, a point 10.6 cm off its target (73 cm at 100 km): RayThrough takes the
+// direction from two points it unprojects, the near one 0.1 m from the eye, in world coordinates
+// that float32 rounds by about a millimetre out there, an error of a hundredth of a radian. At
+// that distance float32 can still place the ground to within a centimetre.
+func TestAPickFarFromTheOriginLandsWhereTheLensLooks(test *testing.T) {
+	test.Skip("hunter: 10 km from the origin the middle ray lands 10 cm off the target (round 329)")
+	const distance = 1e4
+	lens := Lens{Position: graphics.Vector{distance, 10, distance, 1}, Target: graphics.Vector{distance, 0, distance - 10, 1}}
+	ray, found := RayThrough(lens, 800, 600, 400, 300)
+	point, hit := ray.PointAtHeight(0)
+	if !found || !hit || !closeTo(point, lens.Target, 1e-2) {
+		test.Errorf("the middle of the window is %v, want the target %v", point, lens.Target)
+	}
+}
+
+// An orthographic lens's rays all run along its view, from its near plane, side by side: through
+// a corner half the shown height (times the aspect) from the middle, and further out for points
+// outside the window.
+func TestAnOrthographicLensesRaysRunSideBySide(test *testing.T) {
+	lens := Lens{Position: graphics.Vector{3, 10, 2, 1}, Target: graphics.Vector{3, 0, 2, 1}, OrthographicHeight: 6}
+	cases := map[[2]float64]graphics.Vector{
+		{0, 0}:      {-1, 0, -1, 1},
+		{800, 600}:  {7, 0, 5, 1},
+		{400, 300}:  {3, 0, 2, 1},
+		{1600, 300}: {15, 0, 2, 1},
+	}
+	for point, want := range cases {
+		ray, found := RayThrough(lens, 800, 600, point[0], point[1])
+		ground, hit := ray.PointAtHeight(0)
+		if !found || !hit || !closeTo(ray.Direction, graphics.Vector{0, -1, 0, 0}, 1e-6) || !closeTo(ground, want, 1e-4) {
+			test.Errorf("the ray through %v goes along %v and meets the ground at %v, want %v", point, ray.Direction, ground, want)
+		}
+		if math.Abs(float64(ray.Origin[1]-(10-DefaultNear))) > 1e-3 {
+			test.Errorf("the ray through %v starts at %v, not on the near plane", point, ray.Origin)
+		}
+	}
+}
+
+// A ray nearly level, falling a millionth of a unit per unit, still meets a plane a unit below it,
+// a million units ahead; one that lies on the plane runs parallel to it and does not.
+func TestANearlyLevelRayMeetsAPlaneFarAhead(test *testing.T) {
+	const fall = 1e-6
+	ray := Ray{Origin: graphics.Vector{0, 1, 0, 1}, Direction: graphics.Vector{float32(math.Sqrt(1 - fall*fall)), -fall, 0, 0}}
+	if point, hit := ray.PointAtHeight(0); !hit || !closeTo(point, graphics.Vector{1e6, 0, 0, 1}, 1) {
+		test.Errorf("a nearly level ray met the plane at %v (%v)", point, hit)
+	}
+	lying := Ray{Origin: graphics.Vector{0, 0, 0, 1}, Direction: graphics.Vector{1, 0, 0, 0}}
+	if point, hit := lying.PointAtHeight(0); hit {
+		test.Errorf("a ray lying on the plane met it at %v", point)
 	}
 }
