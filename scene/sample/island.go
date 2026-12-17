@@ -25,6 +25,10 @@ type Settings struct {
 	SeaGridDivisions int
 }
 
+// SmallDeviceSettings are the settings of a slow device (the 3DS): a sea of 32 × 32 cells, where
+// the water package's 256 × 256 are most of the island's triangles.
+func SmallDeviceSettings() Settings { return Settings{SeaGridDivisions: 32} }
+
 // Island returns the scene, with the sun in the afternoon. Night returns it after dark.
 func Island() *scene.Scene { return IslandWith(Settings{}) }
 

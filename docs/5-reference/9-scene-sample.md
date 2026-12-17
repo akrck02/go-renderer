@@ -32,6 +32,10 @@ type Settings struct {
 }
 ```
 
+| Function or method | |
+|---|---|
+| `func SmallDeviceSettings() Settings` | SmallDeviceSettings are the settings of a slow device (the 3DS): a sea of 32 × 32 cells, where the water package's 256 × 256 are most of the island's triangles. |
+
 ---
 
 [← Reference](0-packages.md) · generated from the doc comments by `generate.py`

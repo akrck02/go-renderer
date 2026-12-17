@@ -139,7 +139,7 @@ func TestATreesNormalsPointOutOfIt(test *testing.T) {
 // built: making the island with a sea of 32 cells a side saves all that the finer grid's arrays
 // weigh, less the coarse grid's own. Built and then thrown away, the finer grid would cost more.
 func TestAnIslandAskedForACoarserSeaNeverBuildsTheFinerGrid(test *testing.T) {
-	coarseSettings := Settings{SeaGridDivisions: 32}
+	coarseSettings := SmallDeviceSettings()
 	gridBytes := seaGridBytes(Island()) - seaGridBytes(IslandWith(coarseSettings))
 	whole := testing.Benchmark(func(benchmark *testing.B) {
 		for benchmark.Loop() {
@@ -153,6 +153,14 @@ func TestAnIslandAskedForACoarserSeaNeverBuildsTheFinerGrid(test *testing.T) {
 	}).AllocedBytesPerOp()
 	if saved := whole - coarse; saved < int64(gridBytes) {
 		test.Errorf("the coarser island saved %d bytes, less than the %d the finer grid weighs more", saved, gridBytes)
+	}
+}
+
+// A slow device's settings give the island a sea of 32 cells a side: 33 × 33 vertices.
+func TestASmallDevicesIslandHasASeaOfThirtyTwoCellsASide(test *testing.T) {
+	surface, _ := water.SeaIn(IslandWith(SmallDeviceSettings())).Nodes()
+	if vertices := surface.Mesh.VertexCount(); vertices != 33*33 {
+		test.Errorf("the small device's sea has %d vertices, want %d", vertices, 33*33)
 	}
 }
 
