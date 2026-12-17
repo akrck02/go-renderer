@@ -406,3 +406,33 @@ func TestWithoutAHeaderTheFirstNoticeSitsInTheCorner(test *testing.T) {
 		test.Fatalf("the notice sits at the margin: %+v", painter.occupied)
 	}
 }
+
+// A label's icon is drawn beside its text: one glyph more than the text alone. A row with no icon
+// draws none, not the icon font's empty glyph.
+func TestALabelsIconIsDrawnBesideItsText(test *testing.T) {
+	painter, err := NewPainter(withBuiltInFonts(test, Fonts{Regular: readFontFile(test, "smallfonts/Go-Regular.ttf"), Icons: readFontFile(test, "lucide/lucide.ttf")}))
+	if err != nil {
+		test.Fatal(err)
+	}
+	quadsOf := func(label *scene.Label) int {
+		overlay := &scene.Overlay{}
+		overlay.AddLabel(label)
+		return len(painter.paint(overlay, nil, testFrame()))
+	}
+	text := quadsOf(&scene.Label{Text: "Quay", Point: graphics.Vector{0, 0, 0, 1}})
+	withIcon := quadsOf(&scene.Label{Text: "Quay", Icon: "anchor", Point: graphics.Vector{0, 0, 0, 1}})
+	if withIcon != text+1 {
+		test.Errorf("the label drew %d quads with its icon and %d without, want one more", withIcon, text)
+	}
+}
+
+// A hidden label placed at a point, which follows no node, is not drawn: only the label's own
+// Hidden says so.
+func TestAHiddenLabelAtAPointIsNotDrawn(test *testing.T) {
+	painter := newTestPainter(test)
+	overlay := &scene.Overlay{}
+	overlay.AddLabel(&scene.Label{Text: "Quay", Point: graphics.Vector{0, 0, 0, 1}, Hidden: true})
+	if quads := len(painter.paint(overlay, nil, testFrame())); quads != 0 {
+		test.Errorf("a hidden label drew %d quads", quads)
+	}
+}

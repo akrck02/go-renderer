@@ -29,7 +29,7 @@ func (fake *atlasBytesRecorder) ReplaceTexturePart(target Enum, level, x, y, wid
 
 // Typing sends the GPU the letters typed, not the atlas again for each: 47 frames that each add a
 // letter none drew ahead of need sent the whole 512-pixel atlas every frame (12.3 MB), and now
-// send a few kilobytes, less than a tenth of one atlas in all.
+// send a few kilobytes, less than a tenth of one atlas in all, but not nothing.
 func TestTypingSendsTheNewLettersNotTheWholeAtlas(test *testing.T) {
 	fake := &atlasBytesRecorder{recorder: newRecorder()}
 	renderer := sceneRendererOn(test, fake)
@@ -47,6 +47,9 @@ func TestTypingSendsTheNewLettersNotTheWholeAtlas(test *testing.T) {
 		}
 	}
 	side := renderer.quads.painter.Atlas().Size()
+	if fake.bytes == 0 {
+		test.Error("the letters typed after the first frame never reached the GPU")
+	}
 	if fake.bytes >= side*side/10 {
 		test.Errorf("47 frames of typing sent %d bytes of a %d-pixel atlas, want less than a tenth of one (%d)", fake.bytes, side, side*side/10)
 	}

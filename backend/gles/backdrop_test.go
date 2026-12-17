@@ -58,7 +58,7 @@ func TestABackdropBlursUpToExactlyTheDevicesSideAcrossResizes(test *testing.T) {
 	steps := []struct {
 		width, height int
 		snapshots     int
-	}{{800, 600, 1}, {801, 600, 1}, {800, 801, 1}, {800, 600, 2}, {801, 600, 2}, {640, 480, 3}}
+	}{{800, 600, 1}, {801, 600, 1}, {800, 801, 1}, {800, 600, 2}, {801, 600, 2}, {640, 480, 3}, {640, 800, 4}}
 	for _, step := range steps {
 		renderer.Draw(litPanelFrame(), black, step.width, step.height, 1)
 		if fake.snapshots != step.snapshots {

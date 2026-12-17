@@ -3,6 +3,7 @@ package gles
 import (
 	"image"
 	"image/color"
+	"slices"
 	"strings"
 	"testing"
 
@@ -263,6 +264,7 @@ func TestAPictureLargerThanTheDeviceIsShrunkAndSampledAtItsNewSize(test *testing
 		{"300 by 150", 300, 150, [2]int{64, 32}, true, 1},
 		{"100 by 60", 100, 60, [2]int{64, 38}, false, 1},
 		{"one that fits", 48, 48, [2]int{48, 48}, false, 0},
+		{"one exactly the device's side", 64, 64, [2]int{64, 64}, true, 0},
 	}
 	for _, each := range cases {
 		test.Run(each.name, func(test *testing.T) {
@@ -336,5 +338,21 @@ func TestAShrunkPictureThatChangesIsFittedAgain(test *testing.T) {
 	}
 	if len(*reported) != 1 {
 		test.Errorf("the program was told %q, want the shrink once", *reported)
+	}
+}
+
+// A picture cut from a larger one sends the GPU its own rows only, not the larger picture's
+// pixels that follow in memory: OpenGL ES 2 reads rows with nothing between them.
+func TestAPictureCutFromALargerOneSendsOnlyItsOwnRows(test *testing.T) {
+	whole := image.NewNRGBA(image.Rect(0, 0, 4, 4))
+	for at := range whole.Pix {
+		whole.Pix[at] = byte(at)
+	}
+	cut := whole.SubImage(image.Rect(1, 1, 3, 3)).(*image.NRGBA)
+	store := newTextureStore(newRecorder(), unlimited, &notices{})
+	got := store.rows(cut)
+	want := slices.Concat(whole.Pix[20:28], whole.Pix[36:44])
+	if !slices.Equal(got, want) {
+		test.Errorf("sent %v, want the cut's two rows %v", got, want)
 	}
 }

@@ -84,3 +84,15 @@ func TestWithoutEitherTheCharacterIsDrawnAsAQuestionMark(test *testing.T) {
 		test.Fatalf("the face measures %v, a question mark %v", emoji, question)
 	}
 }
+
+// A platform that finds no colour emoji of a character says so (found is false), even when it
+// still hands back a picture, such as a letter in one colour: that character is not an emoji.
+func TestASystemDrawerThatFindsNoEmojiGivesNone(test *testing.T) {
+	UseSystemEmoji(func(character rune, pixels int) (image.Image, float32, float32, float32, bool) {
+		return image.NewNRGBA(image.Rect(0, 0, pixels, pixels)), 0, float32(pixels), systemEmojiAdvance, false
+	})
+	test.Cleanup(func() { UseSystemEmoji(nil) })
+	if _, answer := (systemEmoji{}).emoji('😀', 16); answer != emojiMissing {
+		test.Errorf("a drawer that found no emoji gave the answer %v, want emojiMissing", answer)
+	}
+}

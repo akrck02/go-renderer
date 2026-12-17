@@ -94,3 +94,21 @@ func TestALightLayerThatCannotBeMadeLeavesNoProgramBehind(test *testing.T) {
 		}
 	}
 }
+
+// A window resized in one direction only gets a picture of light of its new size: the layer keeps
+// its picture only when both sides stay the same.
+func TestThePictureOfLightFollowsAResizeInOneDirection(test *testing.T) {
+	layer, err := newLightLayer(newRecorder())
+	if err != nil {
+		test.Fatal(err)
+	}
+	layer.prepare(800, 600, 0)
+	layer.prepare(1000, 600, 0)
+	if layer.target.width != 500 || layer.target.height != 300 {
+		test.Errorf("after widening, the light is %d × %d, want 500 × 300", layer.target.width, layer.target.height)
+	}
+	layer.prepare(1000, 800, 0)
+	if layer.target.width != 500 || layer.target.height != 400 {
+		test.Errorf("after heightening, the light is %d × %d, want 500 × 400", layer.target.width, layer.target.height)
+	}
+}
