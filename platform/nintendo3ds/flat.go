@@ -135,8 +135,8 @@ type FlatRenderer struct {
 	listsFrame uint32 // the frame nextList counts in
 	nextList   int
 
-	unpainted toldOnce // FlatUnpainted, told the first time a list or its pictures do not fit
-	release   releaseOnce
+	unpainted  toldOnce // FlatUnpainted, told the first time a list or its pictures do not fit
+	isReleased bool     // Release ran: a second does nothing
 }
 
 // paintedList is a list's corners in linear memory, and what they were made for.

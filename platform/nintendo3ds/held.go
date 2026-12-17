@@ -60,21 +60,6 @@ func placeFor(variants []bakedVariant, underLamps bool) int {
 	return oldest
 }
 
-// releaseOnce guards a renderer's Release, and a Shader's or a VertexBuffer's Free: the first lets
-// go of what was made, and a second does nothing, as its memory may belong to something else since.
-type releaseOnce struct {
-	released bool
-}
-
-// first tells whether this is the first Release, and counts it.
-func (once *releaseOnce) first() bool {
-	if once.released {
-		return false
-	}
-	once.released = true
-	return true
-}
-
 // letGoOfAll frees each thing a map holds and empties the map.
 func letGoOfAll[Key comparable, Held any](held map[Key]Held, free func(Held)) {
 	for key, kept := range held {

@@ -36,17 +36,12 @@ func TestBakesUnderLampsKeepAPlaceForEachNode(test *testing.T) {
 	}
 }
 
-// A renderer's Release lets go of everything it holds, once: a second Release frees nothing again,
-// since the memory may have gone to another renderer's textures or meshes since.
-func TestReleasingTwiceLetsGoOfEverythingHeldOnce(test *testing.T) {
+// A renderer's Release lets go of everything it holds, each thing once, and keeps nothing: the
+// memory may go to another renderer's textures or meshes since.
+func TestLettingGoOfAllFreesEachThingOnceAndKeepsNone(test *testing.T) {
 	held := map[string]*int{"harbour": new(int), "lighthouse": new(int), "pier": new(int)}
-	var once releaseOnce
 	freed := map[*int]int{}
-	for range 2 {
-		if once.first() {
-			letGoOfAll(held, func(kept *int) { freed[kept]++ })
-		}
-	}
+	letGoOfAll(held, func(kept *int) { freed[kept]++ })
 	if len(freed) != 3 || len(held) != 0 {
 		test.Errorf("%d of 3 things were freed, and %d are still held", len(freed), len(held))
 	}

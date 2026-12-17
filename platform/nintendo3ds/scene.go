@@ -82,7 +82,7 @@ type SceneRenderer struct {
 	bound          *Shader
 	frame          sceneplan.Frame
 	viewProjection graphics.Matrix // of the eye being drawn, in the PICA200's clip space
-	release        releaseOnce
+	isReleased     bool            // Release ran: a second does nothing
 }
 
 // shadedLocations are where scene.v.pica reads each uniform.
@@ -277,9 +277,10 @@ func (renderer *SceneRenderer) bind(shader *Shader) {
 // the program still holds keeps no mesh of its scene from the collector. The renderer must not
 // draw again; releasing it again does nothing.
 func (renderer *SceneRenderer) Release() {
-	if !renderer.release.first() {
+	if renderer.isReleased {
 		return
 	}
+	renderer.isReleased = true
 	renderer.planner, renderer.frame = nil, sceneplan.Frame{}
 	released.add(renderer)
 }

@@ -113,7 +113,8 @@ func (renderer *FlatRenderer) uploadAtlas() bool {
 // finished the frames that read it (see releasing). The renderer must not paint again; releasing
 // it again does nothing. The rectangles' indices, which every flat renderer shares, are kept.
 func (renderer *FlatRenderer) Release() {
-	if renderer.release.first() {
+	if !renderer.isReleased {
+		renderer.isReleased = true
 		released.add(renderer)
 	}
 }
