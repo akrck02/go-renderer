@@ -3,9 +3,9 @@ package gltf
 import "github.com/akrck02/go-renderer/scene"
 
 // Extension reads what a program's own package keeps in a file's extras, which the loader does
-// not know: the extras of a package built on the core. A program passes its extensions to LoadScene or
-// ReadScene, each time, in the order they run; there is no list of them anywhere else, so a scene
-// loaded without one is read as if the extension did not exist.
+// not know: the extras of a package built on the core. A program passes its extensions to
+// LoadScene or ReadScene, each time, in the order they run. There is no list of them anywhere
+// else, so a scene loaded without one is read as if the extension did not exist.
 //
 // Any function may be nil. An error Material or Scene returns stops the loading, and LoadScene
 // returns that error as it is, with its own code.

@@ -6,9 +6,9 @@ import (
 	"github.com/akrck02/go-renderer/scene"
 )
 
-// Tide raises and lowers the sea with one harmonic that differs from place to place: at each
-// point the sea is InPhase·cos(Angle) + InQuadrature·sin(Angle) above its level, which is
-// Amplitude·cos(Angle − Phase) with InPhase = Amplitude·cos(Phase) and InQuadrature =
+// Tide raises and lowers the sea with one harmonic that differs from place to place. At each
+// point the sea is InPhase·cos(Angle) + InQuadrature·sin(Angle) above its level. That is
+// Amplitude·cos(Angle − Phase), with InPhase = Amplitude·cos(Phase) and InQuadrature =
 // Amplitude·sin(Phase). A simulation turns the angle (Sea.SetTideAngle: a full turn per tidal
 // period); the grids stay the same. Outside the area the values of the nearest edge apply.
 type Tide struct {

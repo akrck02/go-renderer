@@ -12,8 +12,8 @@ Which files a scene may name follows who chose it. A scene opened with LoadScene
 is a file the program chose, so the buffers and pictures it names are read
 wherever the names lead, "../textures/…" included, as exporters write them.
 A scene read from bytes with ReadScene came from somewhere nobody chose on this
-disk (a network, a program's own data), so it names no file at all: only what it
-carries, in its binary chunk or data URIs (NamedFileRefused otherwise).
+disk (a network, a program's own data). So it names no file at all, only what it
+carries in its binary chunk or data URIs (NamedFileRefused otherwise).
 
 Where each part of a file is read:
   - gltf.go: the document's JSON, LoadScene and ReadScene
@@ -23,8 +23,8 @@ Where each part of a file is read:
   - gltf_nodes.go, gltf_meshes.go, gltf_materials.go and gltf_textures.go: the
     scene's tree, meshes, materials and how textures lie on them (UVs, samplers,
     transforms)
-  - gltf_pictures.go: every picture a scene names, a texture's or the sky's:
-    where its bytes are, that it is a PNG or JPEG of the format declared,
+  - gltf_pictures.go: every picture a scene names, a texture's or the sky's. It
+    finds where its bytes are, that it is a PNG or JPEG of the format declared,
     and what decoding it takes
   - gltf_environment.go, gltf_sky.go and gltf_overlay.go: the renderer's extras
     (light, fog, snow and wind, the sky, labels and header), with gltf_extras.go
@@ -96,7 +96,7 @@ Codes of what a loader reports, once for a file, as a warning on log/slog's defa
 
 ### Extension
 
-Extension reads what a program's own package keeps in a file's extras, which the loader does not know: the extras of a package built on the core. A program passes its extensions to LoadScene or ReadScene, each time, in the order they run; there is no list of them anywhere else, so a scene loaded without one is read as if the extension did not exist. Any function may be nil. An error Material or Scene returns stops the loading, and LoadScene returns that error as it is, with its own code.
+Extension reads what a program's own package keeps in a file's extras, which the loader does not know: the extras of a package built on the core. A program passes its extensions to LoadScene or ReadScene, each time, in the order they run. There is no list of them anywhere else, so a scene loaded without one is read as if the extension did not exist. Any function may be nil. An error Material or Scene returns stops the loading, and LoadScene returns that error as it is, with its own code.
 
 ```go
 type Extension struct {
