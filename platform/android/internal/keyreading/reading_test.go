@@ -171,3 +171,45 @@ func TestPassingKeysAllocatesNothing(test *testing.T) {
 		test.Errorf("passing the keys allocated %v times", allocations)
 	}
 }
+
+// The activity pauses while W is held (letGo releases everything, input.Feed.ReleaseEverything),
+// and resumes with W still down: Android goes on repeating it, with a repeat count above 0 and no
+// first press. Pass hands a repeat to RepeatKey, which only types again, so W stays up and a
+// walker stands still while its key is held: the browser's bug of round 322, on Android's path.
+func TestAKeyStillHeldWhenTheActivityResumesIsHeld(test *testing.T) {
+	test.Skip("hunter: a key repeated after the activity resumed is typed but never held (round 323)")
+	state, reader := input.NewState(), Reader{}
+	reader.Pass(state, Press{Key: input.KeyW, Pressed: true}, types('w'))
+	state.Feed().EndFrame()
+	state.Feed().ReleaseEverything() // the activity paused
+	state.Feed().EndFrame()
+	reader.Pass(state, Press{Key: input.KeyW, Pressed: true, Repeated: true}, types('w'))
+	if !state.Down(input.KeyW) {
+		test.Fatal("W is held and repeating, yet the input reads it as up")
+	}
+	reader.Pass(state, Press{Key: input.KeyW}, types('w'))
+	state.Feed().EndFrame()
+	if state.Down(input.KeyW) {
+		test.Error("W let go is still down")
+	}
+}
+
+// Back held down repeats, as any key, but it is one back: a dialog closes, not the dialog and
+// the program after it.
+func TestBackHeldDownIsOneBack(test *testing.T) {
+	state, reader := input.NewState(), Reader{}
+	reader.Pass(state, Press{Back: true, Pressed: true}, types(0))
+	state.Feed().EndFrame()
+	if !state.Feed().BackUnanswered() {
+		test.Fatal("the first Back is not seen")
+	}
+	state, reader = input.NewState(), Reader{}
+	for range 3 {
+		reader.Pass(state, Press{Back: true, Pressed: true, Repeated: true}, types(0))
+	}
+	reader.Pass(state, Press{Back: true}, types(0))
+	state.Feed().EndFrame()
+	if state.Feed().BackUnanswered() {
+		test.Error("Back's repeats and its release are a back of their own")
+	}
+}

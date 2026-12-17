@@ -1,6 +1,7 @@
 package nintendo3ds
 
 import (
+	"math"
 	"testing"
 
 	"github.com/akrck02/go-renderer/input"
@@ -95,5 +96,43 @@ func TestTheCStickIsTheSecondStick(test *testing.T) {
 	controls.Apply(state, Reading{RightStickX: 146, RightStickY: 146})
 	if x, y := state.RightStick(); x != 1 || y != 1 {
 		test.Fatalf("the C-stick up and right reads as the right stick at %v, %v", x, y)
+	}
+}
+
+// A button held from reading to reading is pressed once and let go once, and B held is one back:
+// the hardware is read every frame, and a held button must not press again each time.
+func TestAButtonHeldOverManyReadingsIsPressedAndLetGoOnce(test *testing.T) {
+	state := input.NewState()
+	var controls Controls
+	controls.Apply(state, Reading{Held: ButtonA | ButtonB})
+	state.Feed().EndFrame()
+	if !state.Feed().BackUnanswered() {
+		test.Fatal("B pressed is the system's back")
+	}
+	for range 3 {
+		controls.Apply(state, Reading{Held: ButtonA | ButtonB})
+		if state.Pressed(input.KeyEnter) || !state.Down(input.KeyEnter) {
+			test.Fatalf("A held: pressed %v, down %v; want held, not pressed again", state.Pressed(input.KeyEnter), state.Down(input.KeyEnter))
+		}
+		state.Feed().EndFrame()
+	}
+	if state.Feed().BackUnanswered() {
+		test.Error("B held is a back again at every reading")
+	}
+	controls.Apply(state, Reading{})
+	if state.Down(input.KeyEnter) || state.Down(input.KeyEscape) {
+		test.Error("A and B let go are still down")
+	}
+}
+
+// The circle pad pushed into a corner, past its reach on both axes, stays within -1 to 1 on each,
+// and a push just past the dead zone is no longer at rest.
+func TestTheCirclePadInACornerStaysWithinOneEachWay(test *testing.T) {
+	if x, y := (Reading{StickX: -300, StickY: 300}).Stick(); x != -1 || y != 1 {
+		test.Errorf("the pad in a corner gives %v, %v; want -1, 1", x, y)
+	}
+	justOut := int(math.Ceil(circlePadReach * circlePadDeadZone))
+	if x, _ := (Reading{StickX: justOut}).Stick(); x == 0 {
+		test.Errorf("the pad at %d, past the dead zone, is at rest", justOut)
 	}
 }
