@@ -139,12 +139,12 @@ func (renderer *SceneRenderer) prepareBaked(command sceneplan.Command) {
 	if !sceneplan.IsTextured(command.Material) {
 		renderer.textures.useNone()
 		renderer.bind(renderer.baked)
-		SetMatrix(renderer.bakedPlaces.model, command.World)
+		SetMatrix(renderer.bakedPlaces.model, renderer.modelOf(command))
 		return
 	}
 	renderer.textures.use(command.Material.Texture)
 	renderer.bind(renderer.textured)
-	SetMatrix(renderer.texturedPlaces.model, command.World)
+	SetMatrix(renderer.texturedPlaces.model, renderer.modelOf(command))
 	setVector(renderer.texturePlacement, graphics.Vector(sceneplan.TexturePlacement(command.Material)))
 }
 
@@ -158,7 +158,7 @@ func (renderer *SceneRenderer) prepareShaded(command sceneplan.Command) {
 	setVector(places.baseColour, sceneplan.BaseColorOf(command.Material))
 	setVector(places.weights, materialWeights(look, renderer.light.brightness))
 	setVector(places.minimumAlpha, graphics.Vector{minimumAlpha(look), 0, 0, 0})
-	SetMatrix(places.model, command.World)
+	SetMatrix(places.model, renderer.modelOf(command))
 	normal := sceneplan.NormalMatrix(command.World) // column by column
 	for row := range 3 {
 		setVector(places.normalMatrix+row, graphics.Vector{normal[row], normal[3+row], normal[6+row], 0})
@@ -192,6 +192,14 @@ func (renderer *SceneRenderer) drawBaked(command sceneplan.Command, mesh *scene.
 		}
 		C.drawBakedElements(piece.vertices, piece.indices, C.int(piece.count))
 	}
+}
+
+// modelOf is where a command's vertices are drawn: its world matrix, pulled towards the camera
+// by its material's DepthBias (depthBiased). Its lighting keeps the world matrix.
+func (renderer *SceneRenderer) modelOf(command sceneplan.Command) graphics.Matrix {
+	matrices := &renderer.frame.Matrices
+	axis := sceneplan.DepthBiasAxis(matrices.View, matrices.Projection)
+	return depthBiased(command.World, command.Material.DepthBias, renderer.shading.camera, axis)
 }
 
 func setVector(location int, value graphics.Vector) {

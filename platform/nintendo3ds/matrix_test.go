@@ -169,3 +169,30 @@ func TestTheSliderAtFullKeepsTheEyesFinite(test *testing.T) {
 		}
 	}
 }
+
+// A material's DepthBias pulls its surface towards the camera by that share of the distance, as
+// on the other renderers: towards the camera's position in a perspective view, along the way it
+// looks in an orthographic one, where a point beside the line of sight keeps its side.
+func TestADepthBiasPullsASurfaceTowardsTheCamera(test *testing.T) {
+	cases := []struct {
+		name          string
+		camera, axis  graphics.Vector
+		point, wanted graphics.Vector
+	}{
+		{"perspective", graphics.Vector{0, 0, 0, 1}, graphics.Vector{0, 0, -1, 0}, graphics.Vector{10, 0, -20, 1}, graphics.Vector{9, 0, -18, 1}},
+		{"orthographic", graphics.Vector{0, 0, 10, 1}, graphics.Vector{0, 0, -1, 1}, graphics.Vector{5, 0, 0, 1}, graphics.Vector{5, 0, 1, 1}},
+	}
+	for _, each := range cases {
+		moved := depthBiased(graphics.Translate(each.point), 0.1, each.camera, each.axis).Apply(graphics.Vector{0, 0, 0, 1})
+		for axis := range 4 {
+			if math.Abs(float64(moved[axis]-each.wanted[axis])) > 1e-5 {
+				test.Errorf("%s: the point moved to %v, want %v", each.name, moved, each.wanted)
+				break
+			}
+		}
+	}
+	world := graphics.Translate(graphics.Vector{1, 2, 3, 0})
+	if depthBiased(world, 0, graphics.Vector{0, 0, 0, 1}, graphics.Vector{0, 0, -1, 0}) != world {
+		test.Error("a material without a depth bias was moved")
+	}
+}
