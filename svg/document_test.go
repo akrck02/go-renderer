@@ -196,3 +196,23 @@ func TestADocumentWithoutAViewBoxNeedsBothItsWidthAndHeight(test *testing.T) {
 		}
 	}
 }
+
+// A use paints only a shape: a use that refers to itself, to another use, or along a chain of
+// uses paints nothing and ends, where a reader that followed uses could loop or grow without end.
+func TestAUseOfItselfOrOfAnotherUsePaintsNothingAndEnds(test *testing.T) {
+	square := `<rect id="square" width="10" height="10"/>`
+	for name, document := range map[string]string{
+		"itself":         `<use id="loop" href="#loop"/>`,
+		"another use":    `<defs>` + square + `<use id="copy" href="#square"/></defs><use href="#copy"/>`,
+		"a chain of two": `<use id="first" href="#second"/><use id="second" href="#first"/>`,
+		"nothing":        `<use href="#missing"/><use href=""/><use/>`,
+	} {
+		drawing, err := Read([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">` + document + `</svg>`))
+		if err != nil {
+			test.Fatalf("%s: %v", name, err)
+		}
+		if len(drawing.shapes) != 0 {
+			test.Errorf("a use of %s painted %d shapes", name, len(drawing.shapes))
+		}
+	}
+}
