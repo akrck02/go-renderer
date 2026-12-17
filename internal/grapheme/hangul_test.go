@@ -57,3 +57,21 @@ func TestOnlyHangulJoinsHangul(test *testing.T) {
 		}
 	}
 }
+
+// Each kind of jamo starts and ends where GraphemeBreakProperty.txt 15.1 says (L, V and T), in
+// both of the blocks that hold it.
+func TestEachKindOfJamoStartsAndEndsWhereUnicodeSays(test *testing.T) {
+	edges := []struct {
+		character rune
+		part      hangulPart
+	}{
+		{0x1100, hangulLeading}, {0x115F, hangulLeading}, {0xA960, hangulLeading}, {0xA97C, hangulLeading},
+		{0x1160, hangulVowel}, {0x11A7, hangulVowel}, {0xD7B0, hangulVowel}, {0xD7C6, hangulVowel},
+		{0x11A8, hangulTrailing}, {0x11FF, hangulTrailing}, {0xD7CB, hangulTrailing}, {0xD7FB, hangulTrailing},
+	}
+	for _, edge := range edges {
+		if part := hangulPartOf(edge.character); part != edge.part {
+			test.Errorf("%U is part %d of a syllable, want %d", edge.character, part, edge.part)
+		}
+	}
+}

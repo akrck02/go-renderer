@@ -189,6 +189,8 @@ var clusterCuts = []clusterCut{
 	{"an accent written apart", "e\u0301", false},
 	{"a letter after a letter", "ab", true},
 	{"a skin tone", "\U0001F44D\U0001F3FD", false},
+	{"the lightest skin tone", "\U0001F44D\U0001F3FB", false},
+	{"the darkest skin tone", "\U0001F44D\U0001F3FF", false},
 	{"a letter after a joiner", "\U0001F468‍\U0001F469", false},
 	// a vowel sign with room of its own (a spacing mark) stays with its consonant
 	{"Devanagari's vowel sign aa", "का", false},

@@ -22,6 +22,16 @@ func TestAPadButtonIsPressedOnceAndHeldUntilLetGo(test *testing.T) {
 	}
 }
 
+// A button number past the pad's buttons, or below them, is ignored, not a crash.
+func TestAnUnknownPadButtonIsIgnored(test *testing.T) {
+	state := NewState()
+	state.Feed().SetPadButton(padButtonCount, true)
+	state.Feed().SetPadButton(-1, true)
+	if state.Feed().HasInput() || state.AnyHeld() {
+		test.Error("an unknown pad button is seen")
+	}
+}
+
 // A press shorter than a frame is still a press: the button went down and up between two steps.
 func TestAPadButtonDownAndUpInOneFrameIsPressedButNotHeld(test *testing.T) {
 	state := NewState()

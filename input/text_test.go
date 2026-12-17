@@ -75,6 +75,7 @@ func TestEveryKindOfLineBreakTypedAtOnceIsOneLineBreak(test *testing.T) {
 	for _, each := range []struct{ typed, withLineBreaks, onOneLine string }{
 		{"one\r\ntwo", "one\ntwo", "onetwo"},
 		{"one\rtwo\r\r", "one\ntwo\n\n", "onetwo"},
+		{"\ntwo", "\ntwo", "two"}, // a line break first is no second half of a "\r\n"
 	} {
 		state := NewState()
 		state.Feed().TypeText(each.typed)

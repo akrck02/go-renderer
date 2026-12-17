@@ -224,11 +224,12 @@ func TestAMirroredMergedCopyKeepsItsFrontToItsNormal(test *testing.T) {
 
 // Merging copies of a mesh with a stray index computes its normals without panicking and leaves
 // that triangle out of every copy: moved past the copies before it, its index would name a vertex
-// of the next copy, or one past them all.
+// of the next copy, or one past them all. The index is the first past the mesh's vertices, the one
+// nearest to being kept.
 func TestMergedCopiesOfAMeshWithAStrayIndexLeaveItsTriangleOut(test *testing.T) {
 	mesh := &scene.Mesh{
 		Positions: []float32{0, 0, 0, 1, 0, 0, 0, 0, 1, 5, 0, 5},
-		Indices:   []uint32{0, 2, 1, 1, 2, 9},
+		Indices:   []uint32{0, 2, 1, 1, 2, 4},
 	}
 	identity := graphics.Identity()
 	instance := append(identity[:], 1, 1, 1, 1)

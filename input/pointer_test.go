@@ -26,6 +26,16 @@ func TestButtonEdgesLastOneStep(test *testing.T) {
 	}
 }
 
+// A release of a button that was never pressed (its press came before the window had the focus)
+// presses nothing, releases nothing and holds nothing.
+func TestAReleaseOfAButtonNeverPressedIsIgnored(test *testing.T) {
+	state := NewState()
+	state.Feed().SetButton(MouseLeft, false)
+	if state.ButtonPressed(MouseLeft) || state.ButtonReleased(MouseLeft) || state.Button(MouseLeft) {
+		test.Error("a release of a button never pressed is seen")
+	}
+}
+
 func TestAButtonPressedAndLetGoWithinOneStepIsPressedAndReleased(test *testing.T) {
 	state := NewState()
 	click(state, MouseLeft)
