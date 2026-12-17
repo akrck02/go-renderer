@@ -78,6 +78,7 @@ type collectedCopies struct {
 	released *handles.Released[sceneCopy]
 	taken    []sceneCopy      // reused from frame to frame
 	objects  []unsafe.Pointer // reused from frame to frame
+	closed   bool             // close ran
 }
 
 func newCollectedCopies() *collectedCopies {
@@ -121,8 +122,15 @@ func (collected *collectedCopies) take() []unsafe.Pointer {
 
 // close lets go of the queue, for a renderer that closes: a closed renderer the program still
 // holds never takes from it again, and the copies of objects collected later would pile up there.
-func (collected *collectedCopies) close() {
+// It reports whether this was the first close, so that the renderer lets go of its own objects
+// once: a second Close would release them again.
+func (collected *collectedCopies) close() (first bool) {
+	if collected.closed {
+		return false
+	}
+	collected.closed = true
 	collected.released = &handles.Released[sceneCopy]{}
+	return true
 }
 
 // metalShading is a shading's pipelines in one renderer, built from its Metal source the first

@@ -184,9 +184,12 @@ func (renderer *SceneRenderer) newBuffer(values []float32) unsafe.Pointer {
 // Close lets go of the renderer's GPU objects. What it keeps in the scene's GPU fields (the
 // buffers and textures of meshes, instances, data textures and sky images) is let go of in the
 // first frame after the program lets go of their object; what is still kept when the renderer
-// closes, and the planner's batches, stay.
+// closes, and the planner's batches, stay. Closing it again does nothing.
 // TODO(akrck02): let go of those too when the renderer closes.
 func (renderer *SceneRenderer) Close() {
+	if !renderer.collected.close() {
+		return
+	}
 	for _, object := range []unsafe.Pointer{
 		renderer.pipelines.scene.opaque, renderer.pipelines.scene.blended, renderer.pipelines.scene.additive, renderer.pipelines.depthOnly, renderer.pipelines.depthMasked, renderer.pipelines.sky,
 		renderer.pipelines.constellationLines, renderer.pipelines.constellationPoints, renderer.pipelines.overlay,
@@ -198,7 +201,6 @@ func (renderer *SceneRenderer) Close() {
 	} {
 		C.sceneRelease(object)
 	}
-	renderer.collected.close()
 	renderer.device = nil
 }
 

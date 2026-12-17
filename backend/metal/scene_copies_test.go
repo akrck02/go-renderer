@@ -172,3 +172,16 @@ func TestAClosedRendererQueuesNothingMore(test *testing.T) {
 	}
 	_ = mesh
 }
+
+// The scene renderer's Close lets go of its pipelines, depth states and device only on the first
+// close, which close reports: a second Close (a deferred one after the program's own) must not
+// release them again.
+func TestOnlyTheFirstCloseReportsItself(test *testing.T) {
+	collected := newCollectedCopies()
+	if !collected.close() {
+		test.Fatal("the first close did not report itself")
+	}
+	if collected.close() {
+		test.Error("a second close reported itself as the first")
+	}
+}
