@@ -256,7 +256,7 @@ A few names beside the core changed with it, for any program or script that read
 | `PassTimes.Seabed` (`opengl.PassTimes`, `metal.PassTimes`) | `PassTimes.GroundDepth`, the ground depth map's pass |
 | the profiler's pass named `"seabed"` | `"ground depth"` |
 | the benchmark's line `GPU seabed` (`visor -benchmark`) | `GPU depth    … (the ground depth map)` |
-| a file's tide that cannot be read: `gltf.invalid-gltf` (`gltf.InvalidGLTF`) | `waterfile.invalid-tide` (`waterfile.InvalidTide`), from the water reader |
+| a file's tide that cannot be read: `loaders.invalid-gltf` (`gltf.InvalidGLTF`) | `waterfile.invalid-tide` (`waterfile.InvalidTide`), from the water reader |
 | none: GLES shaders had no time | `gles.SceneRenderer.Seconds`, the time shadings read; set it before each `Draw`, or moving shadings (the sea's waves) stand still |
 
 A program that made its sea in the environment and turned its tide:

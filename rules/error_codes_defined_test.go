@@ -169,7 +169,6 @@ func anyFileNames(test *testing.T, paths []string, word string) bool {
 // code the page names is one the library defines. The page says gltf's codes still read
 // `loaders.…`, so a row that calls the old tide error `gltf.invalid-gltf` sends a search nowhere.
 func TestEveryCodeTheMigrationPageNamesIsDefined(test *testing.T) {
-	test.Skip("hunter: the migration page names gltf.invalid-gltf, a code that never existed: it is loaders.invalid-gltf (round 303)")
 	page, err := os.ReadFile(migrationPage)
 	if err != nil {
 		test.Fatal(err)
