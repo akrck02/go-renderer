@@ -119,7 +119,7 @@ func TestASkyImageBesideAFileReadFromAReaderIsRefusedAsATexturesIs(test *testing
 
 // A file's text is named in a few words in errors, as a picture in a data URI is
 // (TestAPictureInADataURIIsNotQuotedWholeInItsError), whatever part of the file it is: a
-// picture's file name, an extension's, an accessor's type, a water variation's count. Each is
+// picture's file name, an extension's, an accessor's type. Each is
 // quoted whole today, so a name of 100 KB makes an error of 100 KB, and one read with LoadScene
 // twice that (the name, and the path the system could not open).
 func TestALongNameInAFileIsNotQuotedWholeInItsError(test *testing.T) {
@@ -136,8 +136,6 @@ func TestALongNameInAFileIsNotQuotedWholeInItsError(test *testing.T) {
 		"an accessor's type": `{"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
 			"meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
 			"accessors": [{"componentType": 5126, "count": 3, "type": "` + long + `"}]}`,
-		"a water variation's columns": `{"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [], "extras": {"environment":
-			{"water": {"level": 1, "variation": {"minimum": [0, 0], "maximum": [1, 1], "columns": "` + long + `", "rows": 1}}}}}]}`,
 	}
 	for name, document := range documents {
 		_, err := ReadScene(bytes.NewReader(glbContainer([]byte(document), nil)))

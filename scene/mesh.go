@@ -6,11 +6,9 @@ import "github.com/akrck02/go-renderer/graphics"
 type MaterialKind int
 
 const (
-	LitKind       MaterialKind = iota // diffuse sun + sky ambient + fog
-	UnlitKind                         // flat color (+ fog)
-	WaterKind                         // animated water surface
-	WaterfallKind                     // animated, translucent falling water
-	GlowKind                          // lit by day; shines with its own colour in the dark (glowing flowers, lamps)
+	LitKind   MaterialKind = iota // diffuse sun + sky ambient + fog
+	UnlitKind                     // flat color (+ fog)
+	GlowKind                      // lit by day; shines with its own colour in the dark (glowing flowers, lamps)
 )
 
 // Material describes how a mesh is shaded. Not every renderer draws every field: the

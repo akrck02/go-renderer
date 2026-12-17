@@ -8,8 +8,7 @@
 enum {
 	sceneFormatBGRA8 = 1,     // a frame's colours
 	sceneFormatR8 = 2,        // the overlay atlas (coverage)
-	sceneFormatRG32Float = 3, // the water level variation (two harmonics)
-	sceneFormatDepth32 = 5,   // shadow and seabed maps
+	sceneFormatDepth32 = 5,   // shadow and ground depth maps
 	sceneFormatRGBA8 = 6,     // pictures (surfaces, sky images, the overlay's), read as they are
 	sceneFormatRGBA32Float = 7, // a shading's data textures (scene.DataTexture), four floats a cell
 };

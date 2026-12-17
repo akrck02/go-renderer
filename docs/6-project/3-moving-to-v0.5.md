@@ -223,6 +223,63 @@ Six changes are not a removed name, so the table below cannot show them:
   `Frame`, which only `Paint` took, is gone with it, and so are `Project` and `Projection`, which
   placed a world point on screen for the labels and had no caller outside the overlay.
 
+## Water moved out of the core
+
+The core no longer knows what a sea is. The sea, its tides, rivers and waterfalls are now the
+`water` package's, which sits beside the core and is built on pieces any surface can use: a
+material's own shading (`scene.Shading`), the ground's depth below a surface, and nodes that
+follow the camera. Reading them from a glTF file is `water/waterfile`'s. The recipe does not
+touch these names, and the compiler names each one a program still uses.
+
+| Gone from `scene` and `internal/sceneplan` | What replaces it |
+|---|---|
+| `Water` | `water.SeaSettings`, given to `water.NewSea`, and the sea added with `sea.AddTo(world)` |
+| `Environment.Water` | the sea's two nodes in the scene; `water.SeaIn(world)` finds the sea again |
+| `Water.Variation`, `LevelVariation` | `SeaSettings.Tide`, a `*water.Tide` with the same grids and area |
+| `Water.Variation.Angle` (written) | `sea.SetTideAngle(radians)`, which changes one shading parameter |
+| `Water.Variation.Angle` (read) | `sea.TideAngle()` |
+| `Water.Variation.Dirty` and its `TakeChanges` | none: the tide's grids are uploaded once; make a new sea for new grids |
+| `Water.LevelAt(x, z)` | `sea.LevelAt(x, z)` |
+| `Water.Effective()` | the zeros of `water.SeaSettings` take the same defaults; `sea.WaveLength()` gives the wave length |
+| `LevelVariation.OffsetAt(x, z)` | `tide.OffsetAt(x, z, angle)` |
+| `WaterKind` | a material with `Shading: water.River(sea.WaveLength())` and `Transparent: true` |
+| `WaterfallKind` | a material with `Shading: water.Waterfall()` and `Transparent: true` |
+| `GlowKind`'s number | 2 instead of 4: a program that stored kinds as numbers writes them again; glTF files name kinds and do not change |
+| a glTF file's `water` extras and `water`/`waterfall` kinds, read by `gltf.LoadScene` alone | `gltf.LoadScene(path, waterfile.NewReader())` |
+| the viewer stopping the walker at the sea | `options.Blocked = sea.Blocks(world)` |
+| `Planner.WaterGridDivisions` (of `internal/sceneplan`) | `sea.SetGridDivisions(divisions)` |
+
+A program that made its sea in the environment and turned its tide:
+
+```
+// before
+world.Environment.Water = &scene.Water{Level: 0, Size: 2000, Variation: tide}
+...
+world.Environment.Water.Variation.Angle = angle
+level := world.Environment.Water.LevelAt(x, z)
+```
+
+makes the sea as a thing of its own, keeps it, and asks it:
+
+```go
+// after
+sea := water.NewSea(water.SeaSettings{Level: 0, Size: 2000, Tide: tide}) // tide is a *water.Tide
+sea.AddTo(world)
+options.Blocked = sea.Blocks(world) // the walker stays out of the sea, as it did
+...
+sea.SetTideAngle(angle)
+level := sea.LevelAt(x, z)
+```
+
+A river's material that named its kind takes the river's shading instead:
+
+```
+// before
+river := &scene.Material{Kind: scene.WaterKind, BaseColor: blue, Transparent: true}
+// after
+river := &scene.Material{Shading: water.River(sea.WaveLength()), BaseColor: blue, Transparent: true}
+```
+
 ## Names gone since v0.4.0 for other reasons
 
 Between v0.4.0 and the reorganisation, a few exported names went away while their packages were
@@ -248,7 +305,7 @@ or calls `MarkChanged` changes nothing; one that reads the marks, as a renderer 
 |---|---|
 | `Mesh.ClearDirty()` then `Mesh.Version()` | `Mesh.TakeChanges()`, which returns the version |
 | `Mesh.Version()` (with `Dirty` checked beside it) | `Mesh.TakeChanges()` |
-| `LevelVariation.ClearDirty()`, `LevelVariation.Version()` | `LevelVariation.TakeChanges()` |
+| `LevelVariation.ClearDirty()`, `LevelVariation.Version()` | gone with the core's water: see [water moved out of the core](#water-moved-out-of-the-core) |
 | `Instances.Version()` | `Instances.TakeChanges()` |
 | `Instances.Changed` (the field) | `Instances.MarkChanged(indices...)` to write it; readers use `TakeChanges` and `ChangedSince` |
 
@@ -259,7 +316,5 @@ The defaults of a field left zero are read one way too: through the whole value,
 | `Environment.EffectiveLight()` | `Environment.Effective()` |
 | `Environment.EffectiveSky()` | `Environment.Effective().Sky` |
 | `Environment.EffectiveVerticalScale()` | `Environment.Effective().VerticalScale` |
-| `Water.EffectiveWaveLength()` | `Water.Effective().WaveLength` |
-| `Water.EffectiveFloorDepth()` | `Water.Effective().FloorDepth` |
-| `Water.EffectiveColorDepth()` | `Water.Effective().ColorDepth` |
-| `Water.EffectiveShoreFade()` | `Water.Effective().ShoreFade` |
+| `Water.EffectiveWaveLength()` | `water.Sea.WaveLength()` (see [water moved out of the core](#water-moved-out-of-the-core)) |
+| `Water.EffectiveFloorDepth()`, `Water.EffectiveColorDepth()`, `Water.EffectiveShoreFade()` | the same fields of `water.SeaSettings`, whose zeros take the same defaults |

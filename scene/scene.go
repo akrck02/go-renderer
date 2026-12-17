@@ -1,6 +1,6 @@
 // Package scene is a retained, backend-independent description of a 3D scene: nodes with
 // transforms, meshes with per-vertex normals and colors, materials, GPU instancing and the
-// environment (sun, sky, fog, water).
+// environment (sun, sky, fog).
 //
 // Backends upload meshes once and draw them every frame. Simulations can change geometry or
 // instances later and mark them, so that every renderer takes the new state: changes.go states
@@ -16,8 +16,8 @@
 //     numbers it reads
 //   - builtin_textures.go, builtin_patterns.go and builtin_lattices.go: the textures the
 //     package draws itself, the patterns they show and the lattices those are made of
-//   - environment.go, sky.go, daylight.go and level_variation.go: the water, fog, snow and
-//     wind, the sky over a day, the light at the sun's height, and the water's changing level
+//   - environment.go, sky.go and daylight.go: the fog, snow and wind, the sky over a day, and the
+//     light at the sun's height
 //   - ground.go and ground_placed.go: the walkable ground's height at a point
 //   - overlay.go: the labels, header and notices drawn over the view
 //   - changes.go: the change marks' contract
@@ -66,7 +66,7 @@ type Node struct {
 	Moving bool
 	// FollowsCamera keeps the node under the camera: each frame, a renderer moves it in x and z
 	// to where the camera stands, keeping its height, its turn and its scale, for a surface that
-	// is everywhere (an endless ground, a sky dome, a sea). It is never culled, casts no shadow,
+	// is everywhere (an endless ground, a sky dome). It is never culled, casts no shadow,
 	// takes no point light, is not ground for a surface that reads the ground's depth, and is
 	// drawn after the other surfaces of its kind, opaque or transparent. It is meant for a single
 	// mesh: a node with Instances is drawn as any other.

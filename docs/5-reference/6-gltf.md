@@ -26,10 +26,9 @@ Where each part of a file is read:
   - gltf_pictures.go: every picture a scene names, a texture's or the sky's:
     where its bytes are, that it is a PNG or JPEG of the format declared,
     and what decoding it takes
-  - gltf_environment.go, gltf_sky.go, gltf_level_variation.go and
-    gltf_overlay.go: the renderer's extras (fog and water, the sky, the water's
-    changing level, labels and header), with gltf_extras.go reading their
-    numbers
+  - gltf_environment.go, gltf_sky.go and gltf_overlay.go: the renderer's extras
+    (light, fog, snow and wind, the sky, labels and header), with gltf_extras.go
+    reading their numbers
   - gltf_extensions.go: the extensions a program passes in, to read extras of
     its own
   - model.go: LoadModel, for the immediate-mode contract
@@ -95,7 +94,7 @@ Codes of what a loader reports, once for a file, as a warning on log/slog's defa
 
 ### Extension
 
-Extension reads what a program's own package keeps in a file's extras, which the loader does not know: a water package's sea, for one. A program passes its extensions to LoadScene or ReadScene, each time, in the order they run; there is no list of them anywhere else, so a scene loaded without one is read as if the extension did not exist. Either function may be nil. An error either returns stops the loading, and LoadScene returns that error as it is, with its own code.
+Extension reads what a program's own package keeps in a file's extras, which the loader does not know: the extras of a package built on the core. A program passes its extensions to LoadScene or ReadScene, each time, in the order they run; there is no list of them anywhere else, so a scene loaded without one is read as if the extension did not exist. Either function may be nil. An error either returns stops the loading, and LoadScene returns that error as it is, with its own code.
 
 ```go
 type Extension struct {

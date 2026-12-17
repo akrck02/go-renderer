@@ -19,7 +19,7 @@ type materialNeed struct {
 // material" says which renderer honours which, held to their code by a test.
 var materialNeeds = []materialNeed{
 	{Field: "Name", Asks: "nothing: it names the material for people and files"},
-	{Field: "Kind", Asks: "a shading model: lit, unlit, water, a waterfall or a glow"},
+	{Field: "Kind", Asks: "a shading model: lit, unlit or a glow"},
 	{Field: "BaseColor", Asks: "a colour multiplied with the vertex colours", AnsweredBy: "BaseColorOf"},
 	{Field: "DoubleSided", Asks: "both faces drawn; when false, the back is left out"},
 	{Field: "Transparent", Asks: "blending over what is behind, drawn after what is opaque", AnsweredBy: "BlendingOf",

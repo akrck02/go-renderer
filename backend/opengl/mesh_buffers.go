@@ -86,7 +86,7 @@ func uploadMesh(owner contextOwner, mesh *scene.Mesh) *meshBuffers {
 }
 
 // interleavedVertices packs a mesh's vertices for its vertex buffer into a slice the owner keeps,
-// so a mesh changed every frame (water, a flag in the wind) is uploaded without making garbage.
+// so a mesh changed every frame (a flag in the wind) is uploaded without making garbage.
 // The slice is only read until the next upload, which writes over it.
 func interleavedVertices(owner contextOwner, mesh *scene.Mesh) []float32 {
 	renderer := owner.Value()

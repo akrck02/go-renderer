@@ -404,7 +404,7 @@ const moduleRoot = "../.."
 // allocation tests run with Go's own compiler, whose escape analysis keeps on the stack closures
 // TinyGo puts on the heap, so a closure that captures a variable (the planner's mesh boxes) would
 // make one object at every frame on the 3DS and none in AllocsPerRun. TinyGo says where it
-// allocates (-print-allocs): the ground depth plan, run at every frame of a scene with water, is
+// allocates (-print-allocs): the ground depth plan, run at every frame of a scene whose sea reads the ground's depth, is
 // not one of those places. It runs in the CI's nintendo3ds job, the one with TinyGo.
 func TestTheGroundDepthPlanOfASteadyFrameMakesNoGarbageUnderTinyGo(test *testing.T) {
 	tinygo := tinyGoOrSkip(test)

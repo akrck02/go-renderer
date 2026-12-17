@@ -14,8 +14,8 @@ import (
 // The shader's static_asserts check its side; these check the Go side against the same numbers.
 func TestUniformBlocksHaveTheShadersSizes(test *testing.T) {
 	sizes := map[string][2]uintptr{
-		"FrameUniforms":         {unsafe.Sizeof(frameUniforms{}), 544},
-		"DrawUniforms":          {unsafe.Sizeof(drawUniforms{}), 288},
+		"FrameUniforms":         {unsafe.Sizeof(frameUniforms{}), 496},
+		"DrawUniforms":          {unsafe.Sizeof(drawUniforms{}), 272},
 		"ShadingUniforms":       {unsafe.Sizeof(shadingUniforms{}), 128},
 		"SkyUniforms":           {unsafe.Sizeof(skyUniforms{}), 352},
 		"ConstellationUniforms": {unsafe.Sizeof(constellationUniforms{}), 176},
@@ -34,14 +34,14 @@ func TestUniformFieldsSitWhereTheShaderReadsThem(test *testing.T) {
 	var sky skyUniforms
 	var draw drawUniforms
 	offsets := map[string][2]uintptr{
-		"draw.lightCount":       {unsafe.Offsetof(draw.lightCount), 64 + 16 + 9*4},
+		"draw.lightCount":       {unsafe.Offsetof(draw.lightCount), 64 + 16 + 7*4},
+		"draw.fogMakesOpaque":   {unsafe.Offsetof(draw.fogMakesOpaque), 64 + 16 + 10*4},
 		"draw.lightPositions":   {unsafe.Offsetof(draw.lightPositions), 128},
 		"draw.lightColors":      {unsafe.Offsetof(draw.lightColors), 128 + 4*16},
 		"draw.texturePlacement": {unsafe.Offsetof(draw.texturePlacement), 128 + 8*16},
-		"draw.fogMakesOpaque":   {unsafe.Offsetof(draw.fogMakesOpaque), 128 + 9*16},
-		"frame.windDirection":   {unsafe.Offsetof(frame.windDirection), 4*64 + 12*16},
-		"frame.verticalScale":   {unsafe.Offsetof(frame.verticalScale), 4*64 + 12*16 + 4*8},
-		"frame.shadowsEnabled":  {unsafe.Offsetof(frame.shadowsEnabled), 4*64 + 12*16 + 4*8 + 13*4},
+		"frame.windDirection":   {unsafe.Offsetof(frame.windDirection), 4*64 + 10*16},
+		"frame.verticalScale":   {unsafe.Offsetof(frame.verticalScale), 4*64 + 10*16 + 4*8},
+		"frame.shadowsEnabled":  {unsafe.Offsetof(frame.shadowsEnabled), 4*64 + 10*16 + 4*8 + 9*4},
 		"sky.cloudOffset":       {unsafe.Offsetof(sky.cloudOffset), 2*64 + 9*16},
 		"sky.moonEnabled":       {unsafe.Offsetof(sky.moonEnabled), 2*64 + 9*16 + 2*8 + 13*4},
 	}
@@ -71,11 +71,11 @@ func TestMetalClipSpaceKeepsThePictureAndHalvesTheDepthRange(test *testing.T) {
 func TestATexturedDrawTellsTheShaderHowToReadItsTexture(test *testing.T) {
 	texture := &scene.Texture{Picture: draw2d.NewBlankImage(8, 8), Wrap: scene.Mirror, Sharp: true}
 	material := &scene.Material{Texture: texture, TextureScale: [2]float32{4, 2}, TextureOffset: [2]float32{0.5, 0}}
-	uniforms := drawUniformsFor(sceneplan.Command{Material: material}, false, nil)
+	uniforms := drawUniformsFor(sceneplan.Command{Material: material}, nil)
 	if uniforms.textured != 1 || uniforms.textureSampling != 2*2+1 || uniforms.texturePlacement != [4]float32{4, 2, 0.5, 0} {
 		test.Errorf("textured %d, sampler %d, placement %v", uniforms.textured, uniforms.textureSampling, uniforms.texturePlacement)
 	}
-	if plain := drawUniformsFor(sceneplan.Command{Material: &scene.Material{}}, false, nil); plain.textured != 0 {
+	if plain := drawUniformsFor(sceneplan.Command{Material: &scene.Material{}}, nil); plain.textured != 0 {
 		test.Error("a plain material is drawn textured")
 	}
 }
@@ -142,14 +142,14 @@ func TestAShadowCasterIsDrawnWithoutItsDepthBias(test *testing.T) {
 }
 
 // A leaf card is a square whose picture is cut under its AlphaCutoff. Drawn whole, it shows and
-// casts a square; so its main draw carries the cutoff, and its casters in the shadow and seabed
+// casts a square; so its main draw carries the cutoff, and its casters in the shadow and ground depth
 // passes carry what the cut reads (colour, cutoff, texture), as OpenGL's depth programs set them.
 // A caster that is not masked carries none of it and reads no texture.
 func TestAMaskedMaterialIsCutInEveryPass(test *testing.T) {
 	leaf := &scene.Material{AlphaCutoff: 0.5, BaseColor: graphics.Vector{1, 1, 1, 0.8},
 		Texture: &scene.Texture{Picture: draw2d.NewBlankImage(1, 1)}}
 	command := sceneplan.Command{World: graphics.Identity(), Material: leaf}
-	if drawn := drawUniformsFor(command, false, nil); drawn.alphaCutoff != 0.5 {
+	if drawn := drawUniformsFor(command, nil); drawn.alphaCutoff != 0.5 {
 		test.Errorf("a leaf is drawn with a cutoff of %v, want 0.5", drawn.alphaCutoff)
 	}
 	caster := casterUniforms(command)
@@ -174,9 +174,9 @@ func TestABatchsLevelMaterialReplacesTheFinerOnesInTheUniforms(test *testing.T) 
 	command := sceneplan.Command{World: graphics.Identity(), Material: finer}
 	coarse := command
 	coarse.Material = coarser
-	drawn := drawUniformsFor(command, false, nil)
+	drawn := drawUniformsFor(command, nil)
 	drawn.setMaterial(coarser, true)
-	if want := drawUniformsFor(coarse, false, nil); drawn != want {
+	if want := drawUniformsFor(coarse, nil); drawn != want {
 		test.Errorf("a coarser batch is shaded with %+v, want %+v", drawn, want)
 	}
 	cast := casterUniforms(command)
@@ -187,18 +187,18 @@ func TestABatchsLevelMaterialReplacesTheFinerOnesInTheUniforms(test *testing.T) 
 }
 
 // glTF's default is single-sided: a material not DoubleSided hides its back faces, as OpenGL and
-// gles hide them since a83. The shadow and seabed passes draw both sides, as OpenGL's depth
+// gles hide them since a83. The shadow and ground depth passes draw both sides, as OpenGL's depth
 // programs do, so a single-sided wall still casts its shadow when the sun is behind it.
 func TestOnlyASingleSidedMaterialHidesItsBackAndOnlyInTheMainPass(test *testing.T) {
 	command := sceneplan.Command{World: graphics.Identity(), Material: &scene.Material{}}
-	if drawn := drawUniformsFor(command, false, nil); drawn.singleSided != 1 {
+	if drawn := drawUniformsFor(command, nil); drawn.singleSided != 1 {
 		test.Error("a single-sided material shows its back")
 	}
 	if cast := casterUniforms(command); cast.singleSided != 0 {
 		test.Error("a single-sided caster casts only from its front")
 	}
 	command.Material = &scene.Material{DoubleSided: true}
-	if drawn := drawUniformsFor(command, false, nil); drawn.singleSided != 0 {
+	if drawn := drawUniformsFor(command, nil); drawn.singleSided != 0 {
 		test.Error("a double-sided material hides its back")
 	}
 }
@@ -211,7 +211,7 @@ func TestOnlyASingleSidedMaterialHidesItsBackAndOnlyInTheMainPass(test *testing.
 func TestASimplerLevelInItsOwnMaterialSwaysAsTheCommandsMaterialSaysAsOnOpenGL(test *testing.T) {
 	near := &scene.Material{Sway: 0.5}
 	far := &scene.Material{BaseColor: graphics.Vector{0.2, 0.4, 0.2, 1}}
-	main := drawUniformsFor(sceneplan.Command{Material: near}, false, nil)
+	main := drawUniformsFor(sceneplan.Command{Material: near}, nil)
 	main.setMaterial(far, true)
 	if main.sway != near.Sway {
 		test.Errorf("the far level sways %v in the main pass; OpenGL's sways %v", main.sway, near.Sway)
@@ -224,7 +224,7 @@ func TestASimplerLevelInItsOwnMaterialSwaysAsTheCommandsMaterialSaysAsOnOpenGL(t
 }
 
 // Thick fog makes a surface opaque when its shading says so; without a shading drawn by Metal,
-// as the core's kinds from water on.
+// as the core's glows are.
 func TestFogMakesASurfaceOpaqueAsItsShadingSays(test *testing.T) {
 	withMetal := scene.ShadingSources{Metal: "float4 surfaceShading();"}
 	cases := []struct {
@@ -233,10 +233,10 @@ func TestFogMakesASurfaceOpaqueAsItsShadingSays(test *testing.T) {
 		opaque   bool
 	}{
 		{"a lit material", &scene.Material{}, false},
-		{"the core's water", &scene.Material{Kind: scene.WaterKind}, true},
+		{"the core's glow", &scene.Material{Kind: scene.GlowKind}, true},
 		{"a shading opaque in fog", &scene.Material{Shading: &scene.Shading{Sources: withMetal, OpaqueInFog: true}}, true},
-		{"a shading clear in fog, of a water kind", &scene.Material{Kind: scene.WaterKind, Shading: &scene.Shading{Sources: withMetal}}, false},
-		{"a shading with no Metal source", &scene.Material{Kind: scene.WaterKind, Shading: &scene.Shading{}}, true},
+		{"a shading clear in fog, of a glow", &scene.Material{Kind: scene.GlowKind, Shading: &scene.Shading{Sources: withMetal}}, false},
+		{"a shading with no Metal source", &scene.Material{Kind: scene.GlowKind, Shading: &scene.Shading{}}, true},
 	}
 	for _, each := range cases {
 		if opaque := fogMakesOpaque(each.material); opaque != each.opaque {

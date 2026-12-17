@@ -14,7 +14,7 @@ import (
 )
 
 // Where the scene's stages read a shading's parameters and data textures (scene_shaders.go). The
-// core binds the tides' grid where the vertex stage reads the first data texture.
+// core binds placeholders there (bindCoreShading).
 const (
 	shadingVertexBuffer          = 5
 	shadingFragmentBuffer        = 2
@@ -35,7 +35,7 @@ func (drawer *commandDrawer) useShadingOf(material *scene.Material) {
 	drawer.pipelines = pipelines
 	C.sceneEncoderSetPipeline(drawer.encoder, pipelines.pipeline(drawer.blended, drawer.additive))
 	if pipelines == &renderer.pipelines.scene {
-		renderer.bindCoreShading(drawer.encoder, drawer.resources.levelVariation)
+		renderer.bindCoreShading(drawer.encoder)
 		return
 	}
 	renderer.bindShading(drawer.encoder, material.Shading)
@@ -100,11 +100,12 @@ func (renderer *SceneRenderer) ShadingError(shading *scene.Shading) error {
 	return nil
 }
 
-// bindCoreShading binds what the core's pipelines read where a shading's go: no parameters, the
-// tides' grid as the first data texture of the vertex stage, and nothing for the rest.
-func (renderer *SceneRenderer) bindCoreShading(encoder unsafe.Pointer, tides unsafe.Pointer) {
-	renderer.bindShadingInputs(encoder, &renderer.noShading, tides, renderer.placeholders.shadingData,
-		renderer.placeholders.shadingData, renderer.placeholders.shadingData)
+// bindCoreShading binds what the core's pipelines read where a shading's go: no parameters and
+// no data textures.
+func (renderer *SceneRenderer) bindCoreShading(encoder unsafe.Pointer) {
+	placeholder := renderer.placeholders.shadingData
+	renderer.bindShadingInputs(encoder, &renderer.noShading, placeholder, placeholder,
+		placeholder, placeholder)
 }
 
 // bindShading binds a shading's parameters and data textures, uploaded when new or changed.

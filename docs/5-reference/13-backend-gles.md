@@ -328,7 +328,7 @@ type Program uint32
 
 ### SceneRenderer
 
-SceneRenderer draws a scene.Scene in its simplest form: lit meshes and instances, the light of the time of day, a few point lights a draw, fog, translucent water and, over them, the overlay (labels, header, notices and the program's draw list). What a frame draws (culling, levels of detail, order) is planned by sceneplan, like on the desktop. It is a first step, not the desktop renderer: there are no shadows, sky dome, waves, wind or snow. Of a scene.Material it honours, as the desktop does, the kind, colour, texture, transparency, Additive, AlphaCutoff, DoubleSided and DepthBias; it does not read Sway (there is no wind to bend a plant) or Foliage (leaves keep their colour through the seasons). OpenGL ES 2 cannot draw instances, so each batch of instances is copied into meshes on the processor, each small enough for 16-bit indices, and copied again only when the batch changes.
+SceneRenderer draws a scene.Scene in its simplest form: lit meshes and instances, the light of the time of day, a few point lights a draw, fog, translucent surfaces and, over them, the overlay (labels, header, notices and the program's draw list). What a frame draws (culling, levels of detail, order) is planned by sceneplan, like on the desktop. It is a first step, not the desktop renderer: there are no shadows, sky dome, waves, wind or snow. Of a scene.Material it honours, as the desktop does, the kind, colour, texture, transparency, Additive, AlphaCutoff, DoubleSided and DepthBias; it does not read Sway (there is no wind to bend a plant) or Foliage (leaves keep their colour through the seasons). OpenGL ES 2 cannot draw instances, so each batch of instances is copied into meshes on the processor, each small enough for 16-bit indices, and copied again only when the batch changes.
 
 ```go
 type SceneRenderer struct {
@@ -424,7 +424,7 @@ type View struct {
 	// View and Projection are the eye's matrices (see viewpoint.Rig and
 	// graphics.PerspectiveFromFieldOfView).
 	View, Projection graphics.Matrix
-	// Eye is the eye in the world: lighting, fog and the water's reflection are worked out from it.
+	// Eye is the eye in the world: lighting, fog and a shading's reflections are worked out from it.
 	Eye graphics.Vector
 }
 ```

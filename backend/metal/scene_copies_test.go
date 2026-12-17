@@ -11,33 +11,33 @@ import (
 	"github.com/akrck02/go-renderer/scene"
 )
 
-// A copy is outdated until it is made at the version its object is at: for a mesh, a level
-// variation and instances alike, whichever reader took the mark first.
+// A copy is outdated until it is made at the version its object is at: for a mesh, a data
+// texture and instances alike, whichever reader took the mark first.
 func TestACopyIsOutdatedUntilMadeAtItsObjectsVersion(test *testing.T) {
-	mesh, variation := &scene.Mesh{}, &scene.LevelVariation{}
+	mesh, data := &scene.Mesh{}, &scene.DataTexture{}
 	var never *metalMesh
 	if !never.outdated(mesh.TakeChanges()) {
 		test.Fatal("a mesh with no buffers yet is not outdated")
 	}
-	buffers, texture := &metalMesh{version: mesh.TakeChanges()}, &metalVariation{version: variation.TakeChanges()}
-	mesh.Dirty, variation.Dirty = true, true
+	buffers, texture := &metalMesh{version: mesh.TakeChanges()}, &metalDataTexture{version: data.TakeChanges()}
+	mesh.Dirty, data.Dirty = true, true
 	mesh.TakeChanges() // another renderer, or the planner, takes the marks first
-	variation.TakeChanges()
-	if !buffers.outdated(mesh.TakeChanges()) || !texture.outdated(variation.TakeChanges()) {
+	data.TakeChanges()
+	if !buffers.outdated(mesh.TakeChanges()) || !texture.outdated(data.TakeChanges()) {
 		test.Error("copies made before an edit are not outdated once another reader took its mark")
 	}
-	buffers.version, texture.version = mesh.TakeChanges(), variation.TakeChanges()
-	if buffers.outdated(mesh.TakeChanges()) || texture.outdated(variation.TakeChanges()) {
+	buffers.version, texture.version = mesh.TakeChanges(), data.TakeChanges()
+	if buffers.outdated(mesh.TakeChanges()) || texture.outdated(data.TakeChanges()) {
 		test.Error("copies made after the edit are outdated")
 	}
 }
 
-// The seabed map draws every instance, before the main pass's planner takes the instances' marks.
-// A program that adds instances in one frame and again in the next must outdate the copy made the
-// first time, or the seabed keeps the old instances and draws more of them than its buffer holds.
-func TestTheSeabedCopyFollowsInstancesAddedAgainBeforeThePlannerLooked(test *testing.T) {
+// The ground depth map draws every instance, before the main pass's planner takes the instances'
+// marks. A program that adds instances in one frame and again in the next must outdate the copy
+// made the first time, or the map keeps the old instances and draws more of them than its buffer holds.
+func TestTheGroundDepthCopyFollowsInstancesAddedAgainBeforeThePlannerLooked(test *testing.T) {
 	instances := &scene.Instances{Transforms: []graphics.Matrix{graphics.Identity()}, Dirty: true}
-	copied := &metalInstances{version: instances.TakeChanges()} // the first frame's seabed
+	copied := &metalInstances{version: instances.TakeChanges()} // the first frame's ground depth map
 	instances.Transforms = append(instances.Transforms, graphics.Identity())
 	instances.Dirty = true // the next frame's edit
 	if !copied.outdated(instances.TakeChanges()) {

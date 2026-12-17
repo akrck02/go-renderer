@@ -25,8 +25,8 @@ func (buffers *metalMesh) outdated(version uint64) bool {
 	return buffers == nil || buffers.version != version
 }
 
-// metalInstances is every instance of a node on the GPU, kept in Instances.GPU: the seabed map
-// draws them all.
+// metalInstances is every instance of a node on the GPU, kept in Instances.GPU: the ground depth
+// map draws them all.
 type metalInstances struct {
 	buffer  unsafe.Pointer
 	version uint64 // the instances' version it was filled from
@@ -36,18 +36,6 @@ type metalInstances struct {
 // of the instances than the one they are at: some were added, removed or moved since.
 func (buffers *metalInstances) outdated(version uint64) bool {
 	return buffers == nil || buffers.version != version
-}
-
-// metalVariation is a level variation's grids in a texture, kept in LevelVariation.GPU.
-type metalVariation struct {
-	handle  unsafe.Pointer
-	version uint64 // the variation's version it was filled from
-}
-
-// outdated tells whether the texture, nil when there is none yet, was filled from another version
-// of the variation than the one it is at.
-func (texture *metalVariation) outdated(version uint64) bool {
-	return texture == nil || texture.version != version
 }
 
 // metalTexture is a sky image's texture, kept in SkyImage.GPU.
@@ -66,10 +54,6 @@ func (buffers *metalMesh) appendObjects(into []unsafe.Pointer) []unsafe.Pointer 
 
 func (buffers *metalInstances) appendObjects(into []unsafe.Pointer) []unsafe.Pointer {
 	return appendMade(into, buffers.buffer)
-}
-
-func (texture *metalVariation) appendObjects(into []unsafe.Pointer) []unsafe.Pointer {
-	return appendMade(into, texture.handle)
 }
 
 func (texture *metalTexture) appendObjects(into []unsafe.Pointer) []unsafe.Pointer {

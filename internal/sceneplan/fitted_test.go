@@ -47,7 +47,8 @@ func TestTheGroundDepthMapKeptFrameToFrameIsFittedAsAFreshOne(test *testing.T) {
 // Frame after frame of casters coming, going (a dozen at a time ahead of the rest, where 22f39c4
 // looks for each among the next eight: round 64), moving, swapping, changing their meshes or their
 // nodes taking another, the map a planner keeps is fitted where a fresh planner fits it, and
-// redrawn whenever that moved: no box kept from an earlier frame outlives the caster it measured.
+// redrawn whenever that moved (when there is a map: the churn can leave the reader alone, with
+// no caster): no box kept from an earlier frame outlives the caster it measured.
 func TestTheGroundDepthMapKeptThroughManyFramesOfChurnIsFittedAsAFreshOne(test *testing.T) {
 	const frames = 400
 	world, lens := groundDepthWorld()
@@ -56,12 +57,13 @@ func TestTheGroundDepthMapKeptThroughManyFramesOfChurnIsFittedAsAFreshOne(test *
 	previous := kept.Plan(world, lens, 400, 240, ShadowSettings{}).GroundDepth.Region
 	for frame := range frames {
 		churn(world, random)
+		keepADepthReader(world)
 		got := kept.Plan(world, lens, 400, 240, ShadowSettings{}).GroundDepth
 		want := NewPlanner(MergingStore{}).Plan(world, lens, 400, 240, ShadowSettings{}).GroundDepth
 		if got.Region != want.Region {
 			test.Fatalf("frame %d: the kept map is fitted around %v; a fresh one around %v", frame, got.Region, want.Region)
 		}
-		if want.Region != previous && !got.Redraw {
+		if want.Available && want.Region != previous && !got.Redraw {
 			test.Fatalf("frame %d: the region moved but the map was not redrawn", frame)
 		}
 		previous = want.Region
@@ -72,6 +74,17 @@ func TestTheGroundDepthMapKeptThroughManyFramesOfChurnIsFittedAsAFreshOne(test *
 			}
 		}
 	}
+}
+
+// keepADepthReader adds a depth reader to a scene the churn left without one, so that every frame
+// plans the ground depth map: the churn may take the reader away, or give its node another mesh.
+func keepADepthReader(world *scene.Scene) {
+	for _, node := range world.Nodes {
+		if node.Mesh.Material.ReadsGroundDepth() {
+			return
+		}
+	}
+	world.Nodes = append(world.Nodes, depthReader())
 }
 
 // churnReach is how far from the middle a caster goes, in metres.

@@ -34,7 +34,7 @@ func TestAFrameWithNoSurfaceThatReadsTheGroundsDepthPlansNoGroundDepthMap(test *
 	}
 }
 
-// A material whose shading reads the ground's depth (a made-up lava, not water) is enough for the
+// A material whose shading reads the ground's depth (a made-up lava) is enough for the
 // frame to plan the map, fitted to the ground beside it: the lava itself is not drawn into it.
 func TestASurfaceThatReadsTheGroundsDepthPlansTheMap(test *testing.T) {
 	world := scene.New()
@@ -48,11 +48,19 @@ func TestASurfaceThatReadsTheGroundsDepthPlansTheMap(test *testing.T) {
 	}
 }
 
-// overWater is a scene with water over these casters, each a lit triangle placed by its transform
-// and changed by its edit.
-func overWater(edits ...func(*scene.Node)) *scene.Scene {
+// depthReader is a node that follows the camera with a made-up lava whose shading reads the
+// ground's depth, as a sea would: a frame with it plans the ground depth map.
+func depthReader() *scene.Node {
+	lava := &scene.Material{Kind: scene.LitKind, Shading: &scene.Shading{Name: "lava", ReadsGroundDepth: true}}
+	return &scene.Node{Name: "lava", Transform: graphics.Identity(), FollowsCamera: true,
+		Mesh: &scene.Mesh{Positions: []float32{0, 0, 0, 1, 0, 0, 0, 0, 1}, Material: lava}}
+}
+
+// underLava is a scene with a depth reader over these casters, each a lit triangle placed by its
+// transform and changed by its edit.
+func underLava(edits ...func(*scene.Node)) *scene.Scene {
 	world := scene.New()
-	world.Environment.Water = &scene.Water{Size: 100}
+	world.Nodes = append(world.Nodes, depthReader())
 	for index, edit := range edits {
 		node := &scene.Node{Transform: graphics.Translate(graphics.Vector{float32(10 * index), 0, 0, 0}), Mesh: litTriangle()}
 		edit(node)
@@ -74,10 +82,10 @@ func TestOddCastersLeaveAGroundDepthRegionOfFiniteNumbers(test *testing.T) {
 		world     *scene.Scene
 		available bool
 	}{
-		{"an empty mesh", overWater(plain, func(node *scene.Node) { node.Mesh.Positions = nil }), true},
-		{"a pole of no width", overWater(func(node *scene.Node) { node.Mesh.Positions = []float32{0, 0, 0, 0, 5, 0, 0, 9, 0} }), true},
-		{"a caster placed at NaN", overWater(plain, func(node *scene.Node) { node.Transform[12] = notANumber }), true},
-		{"no finite vertex", overWater(func(node *scene.Node) {
+		{"an empty mesh", underLava(plain, func(node *scene.Node) { node.Mesh.Positions = nil }), true},
+		{"a pole of no width", underLava(func(node *scene.Node) { node.Mesh.Positions = []float32{0, 0, 0, 0, 5, 0, 0, 9, 0} }), true},
+		{"a caster placed at NaN", underLava(plain, func(node *scene.Node) { node.Transform[12] = notANumber }), true},
+		{"no finite vertex", underLava(func(node *scene.Node) {
 			node.Mesh.Positions = []float32{notANumber, 0, 0, 0, notANumber, 0, 0, 0, notANumber}
 		}), false},
 	}
@@ -95,17 +103,16 @@ func TestOddCastersLeaveAGroundDepthRegionOfFiniteNumbers(test *testing.T) {
 	}
 }
 
-// instancedGroundOverWater is one lit tile instanced twice, in a scene with water: the ground depth map
+// instancedGroundUnderLava is one lit tile instanced twice, in a scene with a depth reader: the ground depth map
 // is drawn from the tiles.
-func instancedGroundOverWater() (*scene.Scene, *scene.Node) {
+func instancedGroundUnderLava() (*scene.Scene, *scene.Node) {
 	instances := &scene.Instances{Transforms: []graphics.Matrix{
 		graphics.Translate(graphics.Vector{0, 0, -10, 0}),
 		graphics.Translate(graphics.Vector{10, 0, -10, 0}),
 	}}
 	node := &scene.Node{Transform: graphics.Identity(), Mesh: litTriangle(), Instances: instances}
 	world := scene.New()
-	world.Environment.Water = &scene.Water{Size: 100}
-	world.Nodes = []*scene.Node{node}
+	world.Nodes = []*scene.Node{node, depthReader()}
 	return world, node
 }
 
@@ -121,7 +128,7 @@ func planAndDrawMainPass(planner *Planner, world *scene.Scene, node *scene.Node)
 }
 
 func TestTheGroundDepthMapIsDrawnOnceAndNotAgainWhenOnlyTheCameraMoves(test *testing.T) {
-	world, node := instancedGroundOverWater()
+	world, node := instancedGroundUnderLava()
 	planner := NewPlanner(MergingStore{})
 	if plan := planAndDrawMainPass(planner, world, node); !plan.Redraw {
 		test.Fatalf("got %+v, want the first frame to draw the ground depth map", plan)
@@ -141,7 +148,7 @@ func TestMovedInstancesRedrawTheGroundDepthMapOnceAroundTheirNewPlace(test *test
 		"marked Dirty":   func(instances *scene.Instances) { instances.Dirty = true },
 		"marked changed": func(instances *scene.Instances) { instances.MarkChanged(1) },
 	} {
-		world, node := instancedGroundOverWater()
+		world, node := instancedGroundUnderLava()
 		planner := NewPlanner(MergingStore{})
 		before := planAndDrawMainPass(planner, world, node)
 		node.Instances.Transforms[1] = graphics.Translate(graphics.Vector{40, 0, -10, 0})
@@ -162,7 +169,7 @@ func TestMovedInstancesRedrawTheGroundDepthMapOnceAroundTheirNewPlace(test *test
 // for each edit: the plan takes the mark, so a second edit moves the version again, and a frame
 // with no edit leaves the map as it is.
 func TestInstancesMarkedDirtyRedrawTheGroundDepthMapOnceForEachEditWithNoMainPass(test *testing.T) {
-	world, node := instancedGroundOverWater()
+	world, node := instancedGroundUnderLava()
 	planner := NewPlanner(MergingStore{})
 	planAndDrawMainPass(planner, world, node)
 	for edit := range 2 {
@@ -180,7 +187,7 @@ func TestInstancesMarkedDirtyRedrawTheGroundDepthMapOnceForEachEditWithNoMainPas
 // as every backend asks InstanceBatches for each command, in view or not, and that takes them:
 // the ground depth map is drawn again once for the change, not in every frame after it (q285).
 func TestAnInstancedCasterOutOfViewRedrawsTheGroundDepthMapOnceForAChange(test *testing.T) {
-	world, node := instancedGroundOverWater() // the tiles lie towards -z
+	world, node := instancedGroundUnderLava() // the tiles lie towards -z
 	lookingAway := lookingDownMinusZ
 	lookingAway.Target = graphics.Vector{0, 0, 1, 1}
 	planner := NewPlanner(MergingStore{})
@@ -212,15 +219,15 @@ func TestAnInstancedCasterOutOfViewRedrawsTheGroundDepthMapOnceForAChange(test *
 	}
 }
 
-// groundDepthWorld is a scene with water over two lit triangles, one moved aside, and a camera on it.
+// groundDepthWorld is a scene with a depth reader over two lit triangles, one moved aside, and a camera on it.
 func groundDepthWorld() (*scene.Scene, viewpoint.Lens) {
 	world := scene.New()
-	world.Environment.Water = &scene.Water{Size: 100}
 	aside := graphics.Identity()
 	aside[12] = 50
 	world.Nodes = []*scene.Node{
 		{Transform: graphics.Identity(), Mesh: litTriangle()},
 		{Transform: aside, Mesh: litTriangle()},
+		depthReader(),
 	}
 	return world, viewpoint.Lens{Position: graphics.Vector{0, 0, 5, 1}, Up: graphics.Vector{0, 1, 0, 0}}
 }
@@ -245,10 +252,10 @@ func TestAMeshChangedOnceRedrawsTheGroundDepthMapOnce(test *testing.T) {
 // A caster taken out of the scene, or moved by its node's transform (a boat, when nothing is marked
 // as ground and every opaque lit mesh casts), redraws the ground depth map around what is there: added-up
 // versions do not change when a caster goes, and a node's transform has no mark, so the map kept
-// drawing ground that was gone, and the water stayed shallow over an empty place.
+// drawing ground that was gone, and a surface over an empty place read ground there.
 func TestACasterGoneOrMovedRedrawsTheGroundDepthMap(test *testing.T) {
 	for name, change := range map[string]func(*scene.Scene){
-		"taken out of the scene": func(world *scene.Scene) { world.Nodes = world.Nodes[:1] },
+		"taken out of the scene": func(world *scene.Scene) { world.Nodes = append(world.Nodes[:1], world.Nodes[2:]...) },
 		"moved by its node":      func(world *scene.Scene) { world.Nodes[1].Transform[12] = 80 },
 	} {
 		world, lens := groundDepthWorld()
@@ -274,61 +281,60 @@ func TestACasterWithANotANumberInItsTransformRedrawsTheGroundDepthMapOnce(test *
 	}
 }
 
-// Leaving a scene with water for one without (a harbour, then a desert) must let the first go too:
-// with no water the ground depth map is not planned, so nothing refills or clears what it kept.
-func TestAWateredSceneLeftForADryOneIsLetGo(test *testing.T) {
+// Leaving a scene that reads the ground's depth for one that does not (a lava cave, then a desert)
+// must let the first go too: without a reader the ground depth map is not planned, so nothing
+// refills or clears what it kept.
+func TestASceneThatReadsTheGroundsDepthLeftForOneThatDoesNotIsLetGo(test *testing.T) {
 	planner := NewPlanner(MergingStore{})
-	watered := scene.New()
-	watered.Environment.Water = &scene.Water{Size: 100}
+	reading := scene.New()
 	mesh := litTriangle()
-	watered.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: mesh}}
-	planAndDraw(planner, watered)
+	reading.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: mesh}, depthReader()}
+	planAndDraw(planner, reading)
 	forgotten := weak.Make(mesh)
-	mesh, watered = nil, nil
-	dry := scene.New()
-	dry.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: litTriangle()}}
+	mesh, reading = nil, nil
+	plain := scene.New()
+	plain.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: litTriangle()}}
 	for range 3 * framesBetweenSweeps {
-		planAndDraw(planner, dry)
+		planAndDraw(planner, plain)
 	}
 	runtime.GC()
 	if forgotten.Value() != nil {
-		test.Fatal("the mesh of the watered scene left behind is still held")
+		test.Fatal("the mesh of the reading scene left behind is still held")
 	}
 	runtime.KeepAlive(planner)
 }
 
-// Back at the watered scene after a dry one, the ground depth map is fitted and drawn again: what it forgot
+// Back at a scene that reads the ground's depth after one that does not, the ground depth map is fitted and drawn again: what it forgot
 // must not make it think the map it drew before is still there.
-func TestBackAtAWateredSceneTheGroundDepthMapIsDrawnAgain(test *testing.T) {
+func TestBackAtASceneThatReadsTheGroundsDepthTheMapIsDrawnAgain(test *testing.T) {
 	planner := NewPlanner(MergingStore{})
-	watered := scene.New()
-	watered.Environment.Water = &scene.Water{Size: 100}
-	watered.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: litTriangle()}}
-	dry := scene.New()
-	dry.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: litTriangle()}}
+	reading := scene.New()
+	reading.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: litTriangle()}, depthReader()}
+	plain := scene.New()
+	plain.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: litTriangle()}}
 	plan := func(world *scene.Scene) GroundDepthPlan {
 		return planner.Plan(world, lookingDownMinusZ, 800, 600, ShadowSettings{}).GroundDepth
 	}
-	first := plan(watered)
+	first := plan(reading)
 	if !first.Redraw || !first.Available {
-		test.Fatalf("the first watered frame: %+v", first)
+		test.Fatalf("the first reading frame: %+v", first)
 	}
-	if again := plan(watered); again.Redraw || !again.Available {
-		test.Fatalf("the same watered scene again: %+v", again)
+	if again := plan(reading); again.Redraw || !again.Available {
+		test.Fatalf("the same reading scene again: %+v", again)
 	}
-	if dried := plan(dry); dried.Available || dried.Redraw {
-		test.Fatalf("a dry scene has a ground depth map: %+v", dried)
+	if plain := plan(plain); plain.Available || plain.Redraw {
+		test.Fatalf("a scene that does not read it has a ground depth map: %+v", plain)
 	}
-	back := plan(watered)
+	back := plan(reading)
 	if !back.Redraw || !back.Available || back.Region != first.Region || len(back.Casters) != 1 {
-		test.Fatalf("back at the watered scene: %+v; want it drawn again over %+v", back, first.Region)
+		test.Fatalf("back at the reading scene: %+v; want it drawn again over %+v", back, first.Region)
 	}
 }
 
-// A ground tile moved under water is redrawn into both renderers' ground depth maps: the first renderer
+// A ground tile moved under a depth reader is redrawn into both renderers' ground depth maps: the first renderer
 // taking the instances' mark must not leave the second one's map as it was.
 func TestAMovedGroundTileRedrawsBothRenderersGroundDepthMaps(test *testing.T) {
-	world, node := instancedGroundOverWater()
+	world, node := instancedGroundUnderLava()
 	first, second := NewPlanner(MergingStore{}), NewPlanner(MergingStore{})
 	planAndDrawMainPass(first, world, node)
 	planAndDrawMainPass(second, world, node)
@@ -362,8 +368,8 @@ func TestTheGroundDepthMapCoversEveryInstanceOfAGroundTile(test *testing.T) {
 	rotated := graphics.Translate(graphics.Vector{0, 0, -20, 0}).Multiply(graphics.RotateY(math.Pi / 4))
 	scaled := graphics.Translate(graphics.Vector{40, 0, -20, 0}).Multiply(graphics.Scale(graphics.Vector{scale, scale, scale, 1}))
 	world := scene.New()
-	world.Environment.Water = &scene.Water{Size: 100}
-	world.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: tile, Instances: &scene.Instances{Transforms: []graphics.Matrix{placed, rotated, scaled}}}}
+	world.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: tile, Instances: &scene.Instances{Transforms: []graphics.Matrix{placed, rotated, scaled}}},
+		depthReader()}
 	plan := NewPlanner(MergingStore{}).Plan(world, lookingDownMinusZ, 800, 600, ShadowSettings{}).GroundDepth
 	for name, corner := range map[string]graphics.Vector{
 		"placed": placed.Apply(graphics.Vector{halfSide, 0, 0, 1}),                // x = 25

@@ -58,12 +58,7 @@ type vertexLook struct {
 	glows  bool
 }
 
-// waterMinimumOpacity is how opaque the core's water is at least: never more than a quarter clear.
-const waterMinimumOpacity = 0.75
-
-// lookOf is how the 3DS lights a material: its shading's simple look, or its core kind's, the
-// core's water being the sky sheen.
-// TODO(akrck02): the water kind's look moves to the water package's shading (proposal 7, T14).
+// lookOf is how the 3DS lights a material: its shading's simple look, or its core kind's.
 func lookOf(material *scene.Material) vertexLook {
 	if material.Shading != nil {
 		return vertexLook{simple: material.Shading.Simple}
@@ -73,8 +68,6 @@ func lookOf(material *scene.Material) vertexLook {
 		return vertexLook{simple: scene.SimpleLook{Lighting: scene.SimpleLit}}
 	case scene.GlowKind:
 		return vertexLook{simple: scene.SimpleLook{Lighting: scene.SimpleLit}, glows: true}
-	case scene.WaterKind:
-		return vertexLook{simple: scene.SimpleLook{Lighting: scene.SimpleSkySheen, MinimumOpacity: waterMinimumOpacity}}
 	default:
 		return vertexLook{simple: scene.SimpleLook{Lighting: scene.SimpleUnlit}}
 	}
@@ -88,7 +81,7 @@ func shadedOnTheGPU(material *scene.Material, moving bool) bool {
 }
 
 // materialWeights selects a look's shading in scene.v.pica without branches: x lit, y flat
-// (unlit, waterfalls), z the sky sheen, each 1 or 0; w is the glow of glowing materials, which
+// (unlit, and simple looks drawn flat), z the sky sheen, each 1 or 0; w is the glow of glowing materials, which
 // shine with their own colour as the light goes.
 func materialWeights(look vertexLook, brightness float32) graphics.Vector {
 	switch look.simple.Lighting {

@@ -190,8 +190,6 @@ static MTLPixelFormat pixelFormat(int format) {
 	switch (format) {
 	case sceneFormatR8:
 		return MTLPixelFormatR8Unorm;
-	case sceneFormatRG32Float:
-		return MTLPixelFormatRG32Float;
 	case sceneFormatDepth32:
 		return MTLPixelFormatDepth32Float;
 	case sceneFormatRGBA8:

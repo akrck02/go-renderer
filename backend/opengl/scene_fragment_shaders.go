@@ -26,7 +26,7 @@ uniform vec3 fogColor;
 uniform vec2 fogRange;
 uniform vec3 cameraPosition;
 uniform float time;
-uniform float brightness;          // light level for water and unlit materials (1 by day, low at night)
+uniform float brightness;          // light level for unlit materials and glows (1 by day, low at night)
 uniform sampler2DShadow shadowMap;
 uniform mat4 lightViewProjection;
 uniform int shadowsEnabled;
@@ -113,86 +113,16 @@ vec4 pictureColor(vec4 texel) {
 }
 `
 
-// defaultSurfaceShading is the core's surfaceShading, by material kind: 0 lit, 1 unlit, 2 water,
-// 3 waterfall, 4 glow, with the season's foliage and snow on what is lit.
-// TODO(akrck02): water and waterfalls move to the water package's shadings (proposal 7, T14).
+// defaultSurfaceShading is the core's surfaceShading, by material kind: 0 lit, 1 unlit, 2 glow,
+// with the season's foliage and snow on what is lit.
 const defaultSurfaceShading = `
 uniform int kind;
-uniform float waveLength;
-uniform vec4 waterShallowColor;
-uniform float waterColorDepth;
-uniform float shoreFadeDepth;      // the sea fades out over this depth at the shore, with a line of foam
-uniform int seaSurface;            // 1 for the environment's sea; rivers and lakes keep their own colour
 uniform int foliage;               // 1: the material takes the season's foliage tint
 uniform vec4 foliageTint;          // colour and amount (alpha) of the season's foliage
 uniform int snowEnabled;
 uniform float snowLevel;           // world units, before vertical scaling
 uniform float snowBlend;
 uniform vec3 snowColor;
-
-float pseudoRandom(float seed) { return fract(sin(seed * 91.7) * 437.5); }
-
-vec3 waterNormal() {
-    vec2 position = worldPosition.xz;
-    vec2 slope = vec2(0.0);
-    vec2 directions[4] = vec2[4](normalize(vec2(1.0, 0.4)), normalize(vec2(-0.6, 1.0)), normalize(vec2(0.3, -1.0)), normalize(vec2(-1.0, -0.2)));
-    float frequencies[4] = float[4](1.0, 1.9, 3.4, 5.9);
-    float waveNumber = 6.2831853 / max(waveLength, 1e-6);
-    for (int wave = 0; wave < 4; wave++) {
-        float frequency = waveNumber * frequencies[wave];
-        slope += directions[wave] * cos(dot(position, directions[wave]) * frequency + time * (1.2 + float(wave) * 0.5)) * (0.5 / frequencies[wave]);
-    }
-    // waves fade with distance so that far water does not alias into regular stripes
-    float fade = 1.0 / (1.0 + distance(cameraPosition, worldPosition) / (waveLength * 60.0));
-    return normalize(vec3(-slope.x * 0.12 * fade, 1.0, -slope.y * 0.12 * fade));
-}
-
-// waterDepthHere is the depth of the sea under the fragment (the surface may vary with the tides).
-float waterDepthHere() {
-    return max(worldPosition.y / verticalScale - groundHeightBelow(worldPosition.xz), 0.0);
-}
-
-// waterBodyColor goes from the shallow to the deep color as the water under the fragment deepens.
-vec4 waterBodyColor(vec4 deepColor) {
-    if (!groundDepthAvailable || seaSurface == 0) return deepColor;
-    float waterDepth = waterDepthHere();
-    float relativeDepth = waterDepth / max(waterColorDepth, 1e-6);
-    vec4 color = mix(waterShallowColor, deepColor, 1.0 - exp(-relativeDepth));
-    // deep water hides the seabed completely, including where the geometry ends
-    color.a = mix(color.a, 1.0, smoothstep(3.0, 6.0, relativeDepth));
-    return color;
-}
-
-// softenShore fades the sea into the beach instead of cutting it where it meets the ground, with a
-// thin moving line of foam just before the water ends.
-vec4 softenShore(vec4 color) {
-    float depth = waterDepthHere();
-    float fade = max(shoreFadeDepth, 1e-6);
-    float surf = 0.5 + 0.5 * sin(time * 1.4 + (worldPosition.x + worldPosition.z) * 3.0 / fade * 0.01);
-    float foam = (1.0 - smoothstep(fade * 0.3, fade * 1.3, depth)) * smoothstep(0.0, fade * 0.3, depth) * (0.55 + 0.45 * surf);
-    color.rgb = mix(color.rgb, vec3(0.95) * brightness, foam * 0.6);
-    color.a *= smoothstep(0.0, fade, depth);
-    return color;
-}
-
-vec4 shadeWater(vec4 color, vec3 towardsCamera) {
-    color = waterBodyColor(color);
-    color.rgb *= brightness;
-    vec3 normal = waterNormal();
-    float fresnel = pow(1.0 - max(dot(normal, towardsCamera), 0.0), 4.0) * 0.85 + 0.03;
-    vec3 shaded = mix(color.rgb, mix(horizonColor, skyColor, 0.4), fresnel);
-    vec3 reflected = reflect(-normalize(sunDirection), normal);
-    shaded += sunColor * pow(max(dot(reflected, towardsCamera), 0.0), 180.0) * 1.6;
-    vec4 result = vec4(shaded, mix(color.a, 1.0, fresnel));
-    if (seaSurface == 1 && groundDepthAvailable) result = softenShore(result);
-    return result;
-}
-
-float waterfallOpacity(float baseOpacity) {
-    float lane = floor((worldPosition.x + worldPosition.z) * 40.0);
-    float streak = fract(worldPosition.y * 3.0 + time * (0.9 + pseudoRandom(lane) * 0.6) + pseudoRandom(lane));
-    return baseOpacity * (0.45 + 0.55 * smoothstep(0.0, 0.5, streak));
-}
 
 // seasonal gives what is lit the season's foliage tint and its snow.
 vec4 seasonal(vec4 color) {
@@ -211,17 +141,12 @@ vec4 seasonal(vec4 color) {
 }
 
 vec4 surfaceShading(vec4 color, vec3 towardsCamera) {
-    if (kind == 0 || kind == 4) color = seasonal(color);
+    if (kind == 0 || kind == 2) color = seasonal(color);
     if (kind == 0) {
         color.rgb = shadeLit(color.rgb);
-    } else if (kind == 4) {
+    } else if (kind == 2) {
         // glows: lit by day, its own colour in the dark
         color.rgb = max(shadeLit(color.rgb), color.rgb * (1.0 - brightness) * 1.4);
-    } else if (kind == 2) {
-        color = shadeWater(color, towardsCamera);
-    } else if (kind == 3) {
-        color.a = waterfallOpacity(color.a);
-        color.rgb *= brightness;
     } else {
         color.rgb *= brightness;
     }

@@ -15,7 +15,7 @@ type GroundDepthRegion struct {
 // GroundDepthPlan says whether the ground depth map, the depth of the ground seen from above over
 // the whole scene, must be drawn again this frame. A surface whose shading reads the ground's
 // depth (scene.Shading.ReadsGroundDepth) learns from it how far below it the ground lies: how
-// deep water is, how far lava has sunk.
+// deep a pool is, how far lava has sunk.
 type GroundDepthPlan struct {
 	Redraw    bool // the scene is new or its ground changed
 	Available bool // there is ground to draw
@@ -37,7 +37,7 @@ type groundDepthPlanner struct {
 // is ground, again whenever one changes, would cost a scene of moving meshes most of a frame on a
 // slow processor.
 func (groundDepth *groundDepthPlanner) planFor(world *scene.Scene, commands []Command, boxes *meshBoxes) GroundDepthPlan {
-	if !readsGroundDepth(world, commands) {
+	if !readsGroundDepth(commands) {
 		groundDepth.forget()
 		return GroundDepthPlan{}
 	}
@@ -58,13 +58,8 @@ func (groundDepth *groundDepthPlanner) planFor(world *scene.Scene, commands []Co
 }
 
 // readsGroundDepth tells whether a frame has a surface that reads the ground's depth: a material
-// whose shading asks for it, or the environment's water.
-func readsGroundDepth(world *scene.Scene, commands []Command) bool {
-	// TODO(akrck02): the environment's water asks until the water package's shadings replace it
-	// (proposal 7, T14).
-	if world.Environment.Water != nil {
-		return true
-	}
+// whose shading asks for it.
+func readsGroundDepth(commands []Command) bool {
 	for _, command := range commands {
 		if command.Material.ReadsGroundDepth() {
 			return true

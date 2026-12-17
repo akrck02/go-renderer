@@ -53,9 +53,6 @@ func (reader *fileReader) readMaterial(material *scene.Material, extras map[stri
 // becomeWater draws a material with a water shading: translucent, and not shaded by the core.
 func becomeWater(material *scene.Material, shading *scene.Shading) {
 	material.Shading, material.Transparent = shading, true
-	// TODO(akrck02): the loader stops reading water kinds in proposal 7's T14; until then the
-	// kind it gave is taken back, so the core does not shade this material as water too.
-	material.Kind = scene.LitKind
 }
 
 // readScene adds the sea the environment's extras describe, with its tide, and gives the file's
@@ -70,9 +67,6 @@ func (reader *fileReader) readScene(world *scene.Scene, extras map[string]any, f
 			return err
 		}
 		sea.AddTo(world)
-		// TODO(akrck02): the loader stops reading the core's water in proposal 7's T14; until
-		// then it is let go, so the core does not draw a second sea over this one.
-		world.Environment.Water = nil
 		waveLength = sea.WaveLength()
 	}
 	reader.shadeRivers(waveLength)
@@ -143,7 +137,8 @@ func tideFrom(variation map[string]any, file gltf.File) (*water.Tide, error) {
 	columns, columnsCounted := count(variation, "columns")
 	rows, rowsCounted := count(variation, "rows")
 	if !columnsCounted || !rowsCounted {
-		return nil, failure.Wrap(InvalidTide, fmt.Sprintf("%v×%v cells, want whole numbers from 1 to %d", variation["columns"], variation["rows"], largestGridSide), nil)
+		// %.20v: a side that is a long text is named in a few words, not quoted whole
+		return nil, failure.Wrap(InvalidTide, fmt.Sprintf("%.20v×%.20v cells, want whole numbers from 1 to %d", variation["columns"], variation["rows"], largestGridSide), nil)
 	}
 	tide := &water.Tide{MinimumX: minimum[0], MinimumZ: minimum[1], MaximumX: maximum[0], MaximumZ: maximum[1],
 		Columns: columns, Rows: rows, Angle: number(variation, "angle", 0)}

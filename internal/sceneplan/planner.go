@@ -12,26 +12,18 @@ import (
 
 // Planner plans the frames of one renderer. It remembers what does not change between frames:
 // the boxes of meshes, the grids of instances and the batches the backend keeps for them, the
-// water meshes, the size of the scene. It forgets the meshes and instances frames stop meeting.
+// size of the scene. It forgets the meshes and instances frames stop meeting.
 type Planner struct {
-	// WaterGridDivisions is the number of cells per side of the water surface (0 = 256). Fewer
-	// suit GPUs that draw few triangles and no waves, such as the 3DS's.
-	WaterGridDivisions int
-
-	meshBoxes      meshBoxes
-	instanced      instancedGroups
-	waterPlane     *scene.Node // the water surface's node, made with its mesh on first use
-	waterFloor     *scene.Node // the dark floor under the water, likewise
-	waterPlaneSize float32     // the Water.Size waterPlane was made for
-	waterFloorSize float32     // the Water.Size waterFloor was made for
-	verticalScale  float32     // of the frame being planned
-	counters       [passCount]counter
-	sceneMeasure   sceneMeasure
-	sceneSize      float32 // horizontal size of the measured scene
-	sceneHeight    float32 // vertical span of the measured scene (before vertical scaling)
-	groundDepth    groundDepthPlanner
-	framesToSweep  int    // frames left before the meshes and instances not met are forgotten
-	frameNumber    uint64 // counts the frames planned, to tell what a frame has asked for
+	meshBoxes     meshBoxes
+	instanced     instancedGroups
+	verticalScale float32 // of the frame being planned
+	counters      [passCount]counter
+	sceneMeasure  sceneMeasure
+	sceneSize     float32 // horizontal size of the measured scene
+	sceneHeight   float32 // vertical span of the measured scene (before vertical scaling)
+	groundDepth   groundDepthPlanner
+	framesToSweep int    // frames left before the meshes and instances not met are forgotten
+	frameNumber   uint64 // counts the frames planned, to tell what a frame has asked for
 
 	// reused from frame to frame, so planning makes no garbage: a frame's commands hold until
 	// the next Plan
@@ -39,7 +31,7 @@ type Planner struct {
 	lights     []FrameLight
 	walkCamera viewpoint.Lens
 	walkView   Viewpoint                                         // the frame's view, which chooses the version of a mesh the walk's commands draw
-	walked     int                                               // how many of the commands are the scene's nodes, ahead of those that follow the camera and the water's
+	walked     int                                               // how many of the commands are the scene's nodes, ahead of those that follow the camera
 	followers  []followedNode                                    // the nodes that follow the camera, met in the walk
 	collectOne func(node *scene.Node, transform graphics.Matrix) // made once: a closure made every frame is garbage
 }

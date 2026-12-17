@@ -161,16 +161,17 @@ kinds.
 - [x] T13. Switch the sample, the viewer's command and the 3DS and web islands to the water
   package. Serves R4. Test: captures before and after, the different ones listed for a person.
   `scene.Bounds` leaves out nodes that follow the camera, or the sea would frame the cameras.
-- [ ] T14. Delete the core's water and update the docs (lesson 3, the glTF extras guide, the
+- [x] T14. Delete the core's water and update the docs (lesson 3, the glTF extras guide, the
   architecture guide). Serves R1. Test: `go test ./...`.
-- [ ] T15. Add the rules test. Files: `rules/water_outside_the_core_test.go`. Serves R1 and R2.
+- [x] T15. Add the rules test. Files: `rules/water_outside_the_core_test.go`. Serves R1 and R2.
   Tests: `no core package names water, sea, tide, seabed or waterfall`, `the core imports no
   water`.
-- [ ] T16. Port Go Simulator on its `dev` branch (commit, no push). Serves R9. Test:
-  `downstream.sh`.
-- [ ] T17. Write the migration page. Files: `docs/6-project/3-moving-to-v0.5.md`. Serves R9. Test:
+- [x] T16. Port Go Simulator on its `dev` branch (commit, no push). Serves R9. Test:
+  `downstream.sh`. The bridge finds the sea with `water.SeaIn` and leaves its two nodes out of
+  the world's entities, as the environment's sea was; no other project used the core's water.
+- [x] T17. Write the migration page. Files: `docs/6-project/3-moving-to-v0.5.md`. Serves R9. Test:
   the reference check.
-- [ ] T18. Measure the benchmarks again and fill Result. Serves R8: at most 5% more with water,
+- [x] T18. Measure the benchmarks again and fill Result. Serves R8: at most 5% more with water,
   no more without.
 
 ## Result
@@ -188,4 +189,33 @@ Three runs of 100 frames each, `-count=3 -benchtime=100x`; every run allocated n
 `BenchmarkDrawingTheSampleIslandWithoutWater` was added for this measure: the island without its
 sea, river and waterfall. On llvmpipe, water is about a quarter of the frame.
 
-**After**: measured in T18.
+**After** (2026-12-17, the tree after T17, the same machine and runs). Every run allocated
+nothing.
+
+| Benchmark | Package | Per frame | Against before |
+|---|---|---|---|
+| `BenchmarkDrawingTheSampleIsland` (with water) | `backend/opengl` | 49.8–52.3 ms | the same or a little less |
+| `BenchmarkDrawingTheSampleIslandWithoutWater` | `backend/opengl` | 39.0–39.1 ms | the same or a little less |
+| `BenchmarkPlanningAFrameOfTheSampleIsland` (with water, planning only) | `internal/sceneplan` | 2.82–2.86 µs | the same |
+
+R8 holds: the frame with water costs no more, and the one without costs no more. The planning
+benchmark ran with Go's own count of frames, as in T1.
+
+**Built and checked here**: the core without water (`scene`, `internal/sceneplan`, the OpenGL,
+GLES and Metal backends, the 3DS, `gltf`, the viewer), about 1,230 lines fewer; the `water` and
+`water/waterfile` packages; `rules/water_outside_the_core_test.go`; the migration page's section
+[water moved out of the core](../6-project/3-moving-to-v0.5.md#water-moved-out-of-the-core);
+Go Simulator's bridge. `gofmt`, `go vet ./...`, `go test ./...` under `xvfb-run`, the reference
+generator, `platforms.sh`, `darwin-check.sh` (with only its known `shader_check_darwin.go:68`
+line) and `downstream.sh` pass. The captures of the island by day and by night match those of
+`e69ba43` within the noise two captures of the same build show.
+
+**Not built here, for a person to look at**:
+
+- Metal: type-checked only. The shading pipelines and the 496- and 272-byte uniform blocks
+  must be built and looked at on the Mac.
+- The 3DS: `shaders/scene.shbin` was patched in place (the uniform `waterLight` renamed
+  `sheenLight`, the same length), as picasso is not on this machine. Build it again from
+  `scene.v.pica` with picasso and look at the island on the console.
+- The web island and Android: built and vetted, not looked at on a device.
+- The new code is AI-written and pending review.

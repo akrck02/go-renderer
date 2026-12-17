@@ -26,11 +26,9 @@ func TestTheThreeDSLightsALiteralSceneAsTheDefaultOne(test *testing.T) {
 
 func TestEachMaterialKindPicksOneShading(test *testing.T) {
 	cases := map[scene.MaterialKind]graphics.Vector{
-		scene.LitKind:       {1, 0, 0, 0},
-		scene.UnlitKind:     {0, 1, 0, 0},
-		scene.WaterKind:     {0, 0, 1, 0},
-		scene.WaterfallKind: {0, 1, 0, 0},
-		scene.GlowKind:      {1, 0, 0, 0.7},
+		scene.LitKind:   {1, 0, 0, 0},
+		scene.UnlitKind: {0, 1, 0, 0},
+		scene.GlowKind:  {1, 0, 0, 0.7},
 	}
 	for kind, want := range cases {
 		if got := materialWeights(lookOf(&scene.Material{Kind: kind}), 0.5); got != want {
@@ -54,7 +52,7 @@ func TestASheenMaterialIsShadedOnTheGPU(test *testing.T) {
 	if opacity := minimumAlpha(look); opacity != 0.5 {
 		test.Errorf("a sheen material is at least %v opaque, want its look's 0.5", opacity)
 	}
-	unlit := &scene.Material{Kind: scene.WaterKind, Shading: &scene.Shading{Simple: scene.SimpleLook{Lighting: scene.SimpleUnlit}}}
+	unlit := &scene.Material{Kind: scene.LitKind, Shading: &scene.Shading{Simple: scene.SimpleLook{Lighting: scene.SimpleUnlit}}}
 	if shadedOnTheGPU(unlit, false) || !shadedOnTheGPU(unlit, true) {
 		test.Error("an unlit shading is shaded on the GPU when still, or baked when moving")
 	}

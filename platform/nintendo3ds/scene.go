@@ -39,9 +39,6 @@ const (
 	ScreenHeight = 240
 )
 
-// waterGridDivisions is how many cells per side the water surface has here.
-const waterGridDivisions = 32
-
 //go:embed shaders/scene.shbin
 var sceneShaderBinary []byte
 
@@ -52,14 +49,14 @@ var bakedShaderBinary []byte
 var bakedTexturedShaderBinary []byte
 
 // SceneRenderer draws a scene.Scene on the top screen in gles's simple form: lit meshes and
-// instances, the light of the time of day, fog and translucent water. What a frame draws is
+// instances, the light of the time of day, fog and translucent surfaces. What a frame draws is
 // planned by sceneplan, as on every other platform. The PICA200 cannot draw instances either, so
 // each node's instances are merged into one mesh on the processor (wholeForest), again only when
 // they change.
 //
 // Lighting every vertex on the GPU was too slow (30 frames a second for the sample island on a
 // New 3DS XL), so meshes are drawn with their light worked out on the processor (bake.go) through
-// baked.v.pica. The sky sheen (scene.SimpleSkySheen: today's water), whose reflection depends on
+// baked.v.pica. The sky sheen (scene.SimpleSkySheen), whose reflection depends on
 // the camera, and moving nodes (scene.Node's
 // Moving), whose light changes as they turn, are shaded on the GPU by scene.v.pica, with the four
 // lamps each draw takes: baking a ship again each time it turned took most of a frame with a few
@@ -119,18 +116,13 @@ func NewSceneRenderer(screen *Screen) (*SceneRenderer, error) {
 		return nil, err
 	}
 	planner := sceneplan.NewPlanner(sceneplan.MergingStore{})
-	// 256 × 256 cells of water were 131 072 of the sample island's 160 756 triangles, through the
-	// slow full shader; without waves 32 × 32 is enough, fine near the camera for the fog.
-	planner.WaterGridDivisions = waterGridDivisions
 	renderer := &SceneRenderer{screen: screen, shaded: shaded, baked: baked, textured: textured, textures: newTextureStore(),
 		planner: planner, meshes: newMeshesOnGPU()}
 	renderer.shadedPlaces = shadedLocations{
 		viewProjection: shaded.Uniform("viewProjection"), camera: shaded.Uniform("camera"),
 		sunDirection: shaded.Uniform("sunDirection"), sunColour: shaded.Uniform("sunColour"),
 		ambientGround: shaded.Uniform("ambientGround"), ambientSpan: shaded.Uniform("ambientSpan"),
-		// the assembled scene.shbin still names the sheen's light waterLight: renaming it in
-		// scene.v.pica means assembling the shader again with picasso
-		sheenLight: shaded.Uniform("waterLight"), skyReflection: shaded.Uniform("skyReflection"),
+		sheenLight: shaded.Uniform("sheenLight"), skyReflection: shaded.Uniform("skyReflection"),
 		fogColour: shaded.Uniform("fogColour"), settings: shaded.Uniform("settings"), fog: shaded.Uniform("fog"),
 		model: shaded.Uniform("model"), normalMatrix: shaded.Uniform("normalMatrix"),
 		baseColour: shaded.Uniform("baseColour"), weights: shaded.Uniform("weights"),

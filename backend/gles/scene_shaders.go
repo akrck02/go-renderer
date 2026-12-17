@@ -74,7 +74,7 @@ vec3 biasRay(vec3 towardsEye) {
 `
 
 // stillDisplacement is the displaced of the core, and of a shading that does not move its
-// vertices: this renderer has no tides.
+// vertices: every vertex stays where it is.
 const stillDisplacement = `
 vec4 displaced(vec4 world) { return world; }
 `
@@ -190,26 +190,16 @@ vec4 textureColor(vec2 uv) {
 }
 `
 
-// defaultSurfaceShading is the core's surfaceShading, by kind: 0 lit, 1 unlit, 2 water,
-// 3 waterfall, 4 glow (the values of scene.MaterialKind).
-// TODO(akrck02): water moves to the water package's shadings (proposal 7, T14).
+// defaultSurfaceShading is the core's surfaceShading, by kind: 0 lit, 1 unlit, 2 glow (the
+// values of scene.MaterialKind).
 const defaultSurfaceShading = `
 uniform int kind;
-
-// shadeWater gives the surface a sky reflection that grows at grazing angles, over its own colour.
-vec4 shadeWater(vec4 color, vec3 towardsCamera) {
-    float grazing = pow(1.0 - max(towardsCamera.y, 0.0), 4.0);
-    vec3 lit = color.rgb * (skyColor * ambient + sunColor * max(normalize(sunDirection).y, 0.0));
-    return vec4(mix(lit, skyColor * brightness, grazing * 0.6), max(color.a, 0.75));
-}
 
 vec4 surfaceShading(vec4 color, vec3 towardsCamera) {
     if (kind == 0) {
         color.rgb = shadeLit(color.rgb);
-    } else if (kind == 4) {
-        color.rgb = max(shadeLit(color.rgb), color.rgb * (1.0 - brightness) * 1.4);
     } else if (kind == 2) {
-        color = shadeWater(color, towardsCamera);
+        color.rgb = max(shadeLit(color.rgb), color.rgb * (1.0 - brightness) * 1.4);
     } else {
         color.rgb *= brightness;
     }

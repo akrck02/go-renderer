@@ -64,7 +64,7 @@ type drawnFrame struct {
 
 // unchanged tells whether a frame would look like the last one shown (the pointer moving over the
 // window with no button held, say), and otherwise remembers it as the one about to be shown. Only
-// for a scene nothing else changes: the water and clouds stand still between the frames drawn.
+// for a scene nothing else changes: the shadings and clouds stand still between the frames drawn.
 func (session *viewer) unchanged(app *window.Application) bool {
 	current := drawnFrame{view: session.snapshot(app), width: app.Input.FramebufferWidth, height: app.Input.FramebufferHeight}
 	if session.anyShown && session.shown == current && len(session.world.Overlay.Notices) == 0 {

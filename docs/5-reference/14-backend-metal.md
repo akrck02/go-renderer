@@ -91,7 +91,7 @@ type PassTimes = sceneplan.PassTimes
 
 ### SceneRenderer
 
-SceneRenderer draws a scene.Scene through Metal: the same frame as the OpenGL scene renderer (sceneplan decides what to draw; the shaders are a faithful translation), with its sky, water, shadows, levels of detail, instancing and overlay. Meshes and instances are uploaded once and kept on the GPU, again only when they change. Create and use it on the main thread.
+SceneRenderer draws a scene.Scene through Metal: the same frame as the OpenGL scene renderer (sceneplan decides what to draw; the shaders are a faithful translation), with its sky, shadows, levels of detail, instancing and overlay. Meshes and instances are uploaded once and kept on the GPU, again only when they change. Create and use it on the main thread.
 
 ```go
 type SceneRenderer struct {
@@ -108,7 +108,7 @@ type SceneRenderer struct {
 
 | Function or method | |
 |---|---|
-| `func NewSceneRenderer(window *glfw.Window, vsync bool, fonts overlay.Fonts) (*SceneRenderer, error)` | NewSceneRenderer puts a Metal layer in a window made with no OpenGL context and prepares the shaders, the shadow and seabed maps; the overlay's text is drawn in fonts (overlay.Fonts{} for the default ones). |
+| `func NewSceneRenderer(window *glfw.Window, vsync bool, fonts overlay.Fonts) (*SceneRenderer, error)` | NewSceneRenderer puts a Metal layer in a window made with no OpenGL context and prepares the shaders, the shadow and ground depth maps; the overlay's text is drawn in fonts (overlay.Fonts{} for the default ones). |
 | `func (renderer *SceneRenderer) Close()` | Close lets go of the renderer's GPU objects. |
 | `func (renderer *SceneRenderer) Draw(world *scene.Scene, camera camera.Lens, width, height int, seconds float64)` | Draw renders the scene from the camera into the window (width × height framebuffer pixels), then its overlay on top, and shows the frame. |
 | `func (renderer *SceneRenderer) ShadingError(shading *scene.Shading) error` | ShadingError is why a shading's Metal source could not be built into pipelines in this renderer (ShaderNotCompiled, with Metal's message), or nil when it was built or has not been drawn yet. |

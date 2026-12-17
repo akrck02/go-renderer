@@ -6,7 +6,7 @@ import (
 	"github.com/go-gl/gl/v4.1-core/gl"
 )
 
-// depthPrograms draw only depth, for the shadow and seabed passes: plain for a caster drawn
+// depthPrograms draw only depth, for the shadow and ground depth passes: plain for a caster drawn
 // whole, and masked for one cut under its AlphaCutoff (a leaf or fence card), which reads its
 // colour's opacity as the scene's shader does and leaves out what it cuts, so a card casts the
 // shadow of its picture, not of its square. Only a masked caster binds its texture.

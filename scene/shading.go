@@ -3,7 +3,7 @@ package scene
 import "github.com/akrck02/go-renderer/graphics"
 
 // Shading is a material's own way of being shaded on the GPU: a surface that is not lit as the
-// core lights others, such as lava, a force field or water. A material points to one
+// core lights others, such as lava or a force field. A material points to one
 // (Material.Shading), and every material that points to the same Shading is drawn by the same
 // program. A program makes one, keeps it, and changes its parameters at will: they are read
 // every frame, so a change costs nothing more.

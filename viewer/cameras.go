@@ -47,7 +47,7 @@ func newMapFor(world *scene.Scene, center graphics.Vector, size float32) *camera
 func newWalkFor(world *scene.Scene, center graphics.Vector, size float32) *camera.Walk {
 	walk := camera.NewWalk(center[0], center[2], size*0.00004, size*0.00075)
 	walk.Ground = world.GroundHeight
-	walk.Blocked = func(x, z float32) bool { return isUnderWater(world, x, z) }
+	walk.Blocked = func(x, z float32) bool { return hasNoGround(world, x, z) }
 	return walk
 }
 
@@ -55,20 +55,14 @@ func newWalkFor(world *scene.Scene, center graphics.Vector, size float32) *camer
 // is no ground.
 func blockedWhereTheProgramSays(world *scene.Scene, blocked func(x, z float32) bool) func(x, z float32) bool {
 	return func(x, z float32) bool {
-		_, found := world.GroundHeight(x, z)
-		return !found || blocked(x, z)
+		return hasNoGround(world, x, z) || blocked(x, z)
 	}
 }
 
-// isUnderWater reports whether a point has no ground or lies below the water level.
-// TODO(akrck02): the default until the water package tells the viewer where the sea is through
-// Options.Blocked (proposal 7, T14); then the default is only "no ground".
-func isUnderWater(world *scene.Scene, x, z float32) bool {
-	height, found := world.GroundHeight(x, z)
-	if !found {
-		return true
-	}
-	return world.Environment.Water != nil && height <= world.Environment.Water.LevelAt(x, z)
+// hasNoGround reports whether a point has no ground to walk on.
+func hasNoGround(world *scene.Scene, x, z float32) bool {
+	_, found := world.GroundHeight(x, z)
+	return !found
 }
 
 // walkingSpeedLimits keeps [ and ] within a range around both the scene's size and the speed walking starts at, so

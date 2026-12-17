@@ -26,9 +26,9 @@ type Options struct {
 	Measure       Measure
 	// Backend is what draws: Automatic (Metal on macOS, OpenGL elsewhere), Metal or OpenGL.
 	Backend Backend
-	// Blocked tells where the walker cannot go (x and z in scene units): a program's sea, walls or
-	// fences. The walker is also stopped wherever there is no ground. Nil keeps the default: no
-	// ground, or ground under the environment's water.
+	// Blocked tells where the walker cannot go (x and z in scene units): a program's walls, fences
+	// or deep places. The walker is also stopped wherever there is no ground. Nil keeps the
+	// default: no ground.
 	Blocked func(x, z float32) bool
 }
 
@@ -63,12 +63,12 @@ type Rendering struct {
 	NoShadows bool
 	// NoVsync draws as fast as possible instead of waiting for the display.
 	NoVsync bool
-	// Continuous draws every frame, so water, clouds and plants in the wind keep moving while
+	// Continuous draws every frame, so shadings, clouds and plants in the wind keep moving while
 	// nothing else happens. By default the viewer draws only when something changes (input, the
 	// camera, the sun, notices), unless it runs a program's update function (a simulation).
 	Continuous bool
-	// FixedSeconds, when not NaN, draws every frame as if this many seconds had passed (water,
-	// clouds and waterfalls stand still): captures that must come out the same, to compare them.
+	// FixedSeconds, when not NaN, draws every frame as if this many seconds had passed (shadings,
+	// clouds and the wind stand still): captures that must come out the same, to compare them.
 	FixedSeconds float64
 	// Fonts are what the overlay's text (labels, notices) is drawn with; the zero value is the
 	// default fonts.
@@ -134,8 +134,8 @@ func (start *Start) registerFlags(flags *flag.FlagSet, defaults Start) {
 func (rendering *Rendering) registerFlags(flags *flag.FlagSet, defaults Rendering) {
 	flags.BoolVar(&rendering.NoShadows, "no-shadows", false, "start without sun shadows")
 	flags.BoolVar(&rendering.NoVsync, "no-vsync", false, "do not wait for the display: the title shows the real frames per second")
-	flags.BoolVar(&rendering.Continuous, "continuous", false, "draw every frame, so water, clouds and wind keep moving while nothing else happens")
-	finiteVar(flags, &rendering.FixedSeconds, "time", defaults.FixedSeconds, "draw as if this many `seconds` had passed, with water and clouds still (captures to compare)")
+	flags.BoolVar(&rendering.Continuous, "continuous", false, "draw every frame, so shadings, clouds and wind keep moving while nothing else happens")
+	finiteVar(flags, &rendering.FixedSeconds, "time", defaults.FixedSeconds, "draw as if this many `seconds` had passed, with shadings and clouds still (captures to compare)")
 }
 
 // pointFlag reads a point "x,z" from the command line.

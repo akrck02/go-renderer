@@ -2,7 +2,7 @@ package fitting
 
 // ShrinkGrid scales a grid of values down so neither side is longer than largestSide: a texture a
 // device can take. The grid holds channels values a cell, row by row; each side shrinks on its
-// own (a grid covers its area whatever its shape, as a water's tides do), and each new cell is the
+// own (a grid covers its area whatever its shape), and each new cell is the
 // average of the area of the grid it covers. It gives the grid itself, and its sides, when it
 // already fits.
 func ShrinkGrid(values []float32, channels, columns, rows, largestSide int) ([]float32, int, int) {

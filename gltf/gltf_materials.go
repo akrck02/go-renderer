@@ -83,10 +83,6 @@ func materialKindFromExtras(extras map[string]any) scene.MaterialKind {
 	switch extras["kind"] {
 	case "unlit":
 		return scene.UnlitKind
-	case "water":
-		return scene.WaterKind
-	case "waterfall":
-		return scene.WaterfallKind
 	case "glow":
 		return scene.GlowKind
 	}

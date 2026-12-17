@@ -10,13 +10,13 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/gltf"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/water"
 )
 
-// The quest's island, made before the water package, opens with the sea its extras describe,
-// drawn by this package and not by the core.
+// The quest's island, made before the water package, opens with the sea its extras describe.
 func TestTheIslandFileOpensWithItsSea(test *testing.T) {
 	world, err := gltf.LoadScene("../../docs/3-the-quest/island.glb", NewReader())
 	if err != nil {
@@ -25,9 +25,6 @@ func TestTheIslandFileOpensWithItsSea(test *testing.T) {
 	sea := water.SeaIn(world)
 	if sea == nil {
 		test.Fatal("the island has no sea")
-	}
-	if world.Environment.Water != nil {
-		test.Error("the core draws a second sea")
 	}
 	surface, _ := sea.Nodes()
 	if level := sea.LevelAt(0, 0); level != 1 || surface.Mesh.Material.BaseColor != (graphics.Vector{0.02, 0.12, 0.25, 1}) {
@@ -65,7 +62,12 @@ func waterDocument(test *testing.T) string {
 			test.Fatal(err)
 		}
 	}
-	document := waterGLTF(data.Bytes())
+	return writeDocument(test, waterGLTF(data.Bytes()))
+}
+
+// writeDocument writes a glTF document to a file of a test's own, and gives its path.
+func writeDocument(test *testing.T, document map[string]any) string {
+	test.Helper()
 	encoded, err := json.Marshal(document)
 	if err != nil {
 		test.Fatal(err)
@@ -105,5 +107,42 @@ func waterGLTF(data []byte) map[string]any {
 			"uri": "data:application/octet-stream;base64," + base64.StdEncoding.EncodeToString(data)}},
 		"scenes": []any{map[string]any{"nodes": []any{0, 1}, "extras": map[string]any{"environment": map[string]any{"water": water}}}},
 		"scene":  0,
+	}
+}
+
+// tideOf is the made-up file's tide, to change before the file is written.
+func tideOf(document map[string]any) map[string]any {
+	environment := document["scenes"].([]any)[0].(map[string]any)["extras"].(map[string]any)["environment"]
+	return environment.(map[string]any)["water"].(map[string]any)["variation"].(map[string]any)
+}
+
+// sidesThatWrap are a tide's columns and rows whose product, 4,295,098,369 cells, wraps around a
+// 32-bit int to wrappedCells: a file that declares them with an accessor of wrappedCells heights
+// would match a check made in int where int has 32 bits.
+const (
+	sidesThatWrap = 1<<16 + 1
+	wrappedCells  = 1<<17 + 1
+)
+
+// A tide's heights are accessors named by numbers in the extras, where JSON allows 1.5 as well as
+// 1, and its grid must hold one height per cell: an accessor number that is not whole names no
+// accessor, and sides whose product wraps a 32-bit int do not match their heights. Each is
+// refused with InvalidTide, where it was read past its heights, or cut to accessor 1.
+func TestAFilesTideThatCannotBeReadIsRefused(test *testing.T) {
+	cases := map[string]func(document map[string]any){
+		"an accessor number that is not whole": func(document map[string]any) { tideOf(document)["inPhase"] = 1.5 },
+		"sides whose cells wrap 32 bits": func(document map[string]any) {
+			tide := tideOf(document)
+			tide["columns"], tide["rows"] = sidesThatWrap, sidesThatWrap
+			// no buffer view: every height is 0, and the file stays small
+			document["accessors"].([]any)[1] = map[string]any{"componentType": 5126, "count": wrappedCells, "type": "SCALAR"}
+		},
+	}
+	for name, change := range cases {
+		document := waterGLTF(make([]byte, 44))
+		change(document)
+		if _, err := gltf.LoadScene(writeDocument(test, document), NewReader()); !failure.Is(err, InvalidTide) {
+			test.Errorf("%s: %v, not %s", name, err, InvalidTide.Name())
+		}
 	}
 }

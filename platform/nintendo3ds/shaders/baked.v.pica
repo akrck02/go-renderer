@@ -1,6 +1,6 @@
 ; ctr's fast scene shader: colours come already lit and in the screen's gamma (ctr/bake.go), so a
-; vertex is only placed, and fogged by its distance to the camera, linearly. Water, whose look
-; depends on the camera, goes through scene.v.pica instead.
+; vertex is only placed, and fogged by its distance to the camera, linearly. The sky sheen, whose
+; look depends on the camera, goes through scene.v.pica instead.
 
 ; Per frame
 .fvec viewProjection[4]  ; sceneplan's view-projection, turned into the PICA200's clip space

@@ -184,7 +184,7 @@ func (meshes *meshesOnGPU) uploadShaded(mesh *scene.Mesh) *meshOnGPU {
 
 // forgetChanged lets go of every copy of a mesh that changed, baked and shaded: made at another
 // version than the one it is at. Forgetting one copy alone left
-// the other drawn as it was: a mesh shared by a still node (baked) and a moving one or water (shaded).
+// the other drawn as it was: a mesh shared by a still node (baked) and a moving one or a sky sheen (shaded).
 func (meshes *meshesOnGPU) forgetChanged(mesh *scene.Mesh) {
 	version := mesh.TakeChanges()
 	if baked := meshes.baked[mesh]; baked != nil && baked.version != version {

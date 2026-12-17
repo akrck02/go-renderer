@@ -11,23 +11,21 @@ import (
 // window closed takes its context's objects with it, and needs none of this.
 
 // madeObjects are what a renderer made on the GPU and keeps in a scene's things, not in itself:
-// meshes' buffers, instance batches, level variations' textures and shadings' programs. Release
-// finds them here. A shading's program is kept until Release, as a variation's texture is: a
-// program makes few shadings, and keeps them.
+// meshes' buffers, instance batches and shadings' programs. Release finds them here. A shading's
+// program is kept until Release: a program makes few shadings, and keeps them.
 type madeObjects struct {
-	meshes     map[*meshBuffers]struct{}
-	batches    map[*instanceBatch]struct{}
-	variations map[uint32]struct{}
-	shadings   map[*shaderProgram]struct{} // the programs built for shadings (shadingProgram)
+	meshes   map[*meshBuffers]struct{}
+	batches  map[*instanceBatch]struct{}
+	shadings map[*shaderProgram]struct{} // the programs built for shadings (shadingProgram)
 }
 
 func newMadeObjects() madeObjects {
 	return madeObjects{meshes: map[*meshBuffers]struct{}{}, batches: map[*instanceBatch]struct{}{},
-		variations: map[uint32]struct{}{}, shadings: map[*shaderProgram]struct{}{}}
+		shadings: map[*shaderProgram]struct{}{}}
 }
 
 // Release deletes everything the renderer made in its context: its programs, its meshes' buffers
-// and instance batches, its textures, its shadow and seabed maps, the sky's, and the overlay's. It
+// and instance batches, its textures, its shadow and ground depth maps, the sky's, and the overlay's. It
 // also lets go of the meshes its frames drew, so a released renderer the program still holds keeps
 // none of them from the collector. The renderer must not draw again; releasing it again does
 // nothing: the context may have given those names to another renderer's objects since.
@@ -42,16 +40,15 @@ func (renderer *SceneRenderer) Release() {
 	renderer.dataTextures.deleteAll()
 	renderer.sky.delete()
 	renderer.shadow.delete()
-	renderer.seabed.delete()
-	gl.DeleteTextures(1, &renderer.levelVariation.placeholder)
+	renderer.groundDepth.delete()
 	gl.DeleteProgram(renderer.sceneProgram.handle)
 	renderer.profiler.delete()
 	renderer.overlay.Release()
 	renderer.planner = sceneplan.NewPlanner(instanceBatches{owner: renderer.self})
 }
 
-// deleteMadeObjects deletes the meshes' buffers, instance batches, level variations' textures and
-// shadings' programs the renderer made.
+// deleteMadeObjects deletes the meshes' buffers, instance batches and shadings' programs the
+// renderer made.
 func (renderer *SceneRenderer) deleteMadeObjects() {
 	gl.BindVertexArray(0)
 	for batch := range renderer.made.batches {
@@ -60,10 +57,6 @@ func (renderer *SceneRenderer) deleteMadeObjects() {
 	for buffers := range renderer.made.meshes {
 		renderer.deleteMesh(buffers)
 	}
-	for texture := range renderer.made.variations {
-		gl.DeleteTextures(1, &texture)
-	}
-	clear(renderer.made.variations)
 	for program := range renderer.made.shadings {
 		gl.DeleteProgram(program.handle)
 	}
@@ -127,13 +120,13 @@ func (renderer *skyRenderer) delete() {
 	renderer.uses = nil
 }
 
-// delete deletes the seabed map's depth texture, framebuffer and programs.
-func (seabed *seabedMap) delete() {
-	gl.DeleteTextures(1, &seabed.depthTexture)
-	if seabed.framebuffer != 0 {
-		gl.DeleteFramebuffers(1, &seabed.framebuffer)
+// delete deletes the ground depth map's depth texture, framebuffer and programs.
+func (depthMap *groundDepthMap) delete() {
+	gl.DeleteTextures(1, &depthMap.depthTexture)
+	if depthMap.framebuffer != 0 {
+		gl.DeleteFramebuffers(1, &depthMap.framebuffer)
 	}
-	seabed.programs.delete()
+	depthMap.programs.delete()
 }
 
 // delete deletes the profiler's timer queries.

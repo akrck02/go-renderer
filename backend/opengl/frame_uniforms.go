@@ -17,7 +17,6 @@ type frameInputs struct {
 	seconds      float64
 	shadowRegion sceneplan.ShadowRegion
 	shadowsReady bool
-	water        *scene.Water
 }
 
 // beginFrame keeps what the frame's programs share, for useProgram to give them, and readies the
@@ -25,8 +24,7 @@ type frameInputs struct {
 func (renderer *SceneRenderer) beginFrame(world *scene.Scene, frame sceneplan.Frame, camera viewpoint.Lens, seconds float64, shadowsReady bool) {
 	renderer.frameNumber++
 	renderer.frame = frameInputs{environment: world.Environment.Effective(), light: frame.Light, camera: camera,
-		matrices: frame.Matrices, seconds: seconds, shadowRegion: frame.Shadow.Region, shadowsReady: shadowsReady,
-		water: world.Environment.Water}
+		matrices: frame.Matrices, seconds: seconds, shadowRegion: frame.Shadow.Region, shadowsReady: shadowsReady}
 	renderer.textures.beginFrame()
 }
 
@@ -41,8 +39,7 @@ func (renderer *SceneRenderer) useProgram(program *shaderProgram) {
 	frame := &renderer.frame
 	setFrameUniforms(program, frame)
 	renderer.shadow.bindForLighting(program, frame.shadowRegion, frame.shadowsReady)
-	renderer.seabed.bindForWater(program, frame.water)
-	renderer.levelVariation.bind(program, frame.water)
+	renderer.groundDepth.bind(program)
 	program.setInteger("surfaceTexture", surfaceTextureUnit)
 	setShadingSamplers(program)
 }
@@ -68,7 +65,6 @@ func setFrameUniforms(program *shaderProgram, frame *frameInputs) {
 	setSeason(program, *environment)
 	program.setVector3("cameraPosition", frame.camera.Position)
 	program.setFloat("time", float32(frame.seconds))
-	program.setFloat("waveLength", sceneplan.WaveLengthFor(environment.Water))
 }
 
 // setSeason sets the snow and the colour of the foliage.

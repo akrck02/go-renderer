@@ -2,7 +2,7 @@ package opengl
 
 // The scene's shaders are each built from three parts: a prelude of documented inputs, a surface's
 // own function, and main. The core's program joins the prelude and main with the core's
-// functions (defaultDisplacement, defaultSurfaceShading); a material whose scene.Shading has an
+// functions (stillDisplacement, defaultSurfaceShading); a material whose scene.Shading has an
 // OpenGL source is drawn by a program that joins them with that source instead (shadingVertexSource,
 // shadingFragmentSource). Fog and gamma are main's, so every surface gets them alike.
 //
@@ -132,30 +132,8 @@ vec3 biasRay(vec3 towardsEye) {
 }
 `
 
-// defaultDisplacement is the core's displaced: today's sea rises and falls with its tides
-// (the level variation); every other surface stays where it is.
-// TODO(akrck02): the tides move to the water package's shading (proposal 7, T14).
-const defaultDisplacement = `
-uniform int kind;                    // material kind; 2 = water
-uniform int levelVariationEnabled;
-uniform sampler2D levelVariation;    // r: in phase, g: in quadrature (world units)
-uniform vec4 levelVariationArea;     // minimum x, minimum z, maximum x, maximum z
-uniform float levelVariationAngle;
-
-// levelOffset is how far a varying water surface (tides) is above its level at a point.
-float levelOffset(vec2 position) {
-    vec2 coordinates = (position - levelVariationArea.xy) / (levelVariationArea.zw - levelVariationArea.xy);
-    vec2 harmonic = texture(levelVariation, coordinates).rg;
-    return harmonic.r * cos(levelVariationAngle) + harmonic.g * sin(levelVariationAngle);
-}
-
-vec4 displaced(vec4 world) {
-    if (kind == 2 && levelVariationEnabled == 1) world.y += levelOffset(world.xz);
-    return world;
-}
-`
-
-// stillDisplacement is displaced for a shading that does not move its vertices.
+// stillDisplacement is the core's displaced, and a shading's that does not move its vertices:
+// every vertex stays where it is.
 const stillDisplacement = `
 vec4 displaced(vec4 world) { return world; }
 `
@@ -192,7 +170,7 @@ void main() {
 `
 
 // sceneVertexShader is the core's vertex shader, which the shadow and ground depth passes use too.
-const sceneVertexShader = sceneShaderVersion + vertexStage + sceneVertexPrelude + defaultDisplacement + sceneVertexMain + "\x00"
+const sceneVertexShader = sceneShaderVersion + vertexStage + sceneVertexPrelude + stillDisplacement + sceneVertexMain + "\x00"
 
 // shadingVertexSource is the vertex shader of a program for a shading's source: the source's own
 // displaced when it moves its vertices, or one that leaves them where they are.

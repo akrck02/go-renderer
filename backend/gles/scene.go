@@ -13,7 +13,7 @@ import (
 )
 
 // SceneRenderer draws a scene.Scene in its simplest form: lit meshes and instances, the light of
-// the time of day, a few point lights a draw, fog, translucent water and, over them, the overlay
+// the time of day, a few point lights a draw, fog, translucent surfaces and, over them, the overlay
 // (labels, header, notices and the program's draw list). What a frame draws (culling, levels of detail, order) is planned by
 // sceneplan, like on the desktop.
 //
@@ -114,7 +114,7 @@ type View struct {
 	// View and Projection are the eye's matrices (see viewpoint.Rig and
 	// graphics.PerspectiveFromFieldOfView).
 	View, Projection graphics.Matrix
-	// Eye is the eye in the world: lighting, fog and the water's reflection are worked out from it.
+	// Eye is the eye in the world: lighting, fog and a shading's reflections are worked out from it.
 	Eye graphics.Vector
 }
 
@@ -347,8 +347,8 @@ func (renderer *SceneRenderer) setMaterial(program *program, material *scene.Mat
 		return
 	}
 	program.setInteger("kind", int32(material.Kind))
-	// water, waterfalls and glows, the kinds from 2 on, turn opaque in thick fog
-	program.setInteger("fogMakesOpaque", boolToInteger(material.Kind >= scene.WaterKind))
+	// glows turn opaque in thick fog, as a shading that asks for it does
+	program.setInteger("fogMakesOpaque", boolToInteger(material.Kind == scene.GlowKind))
 }
 
 // setModel sets the model matrix, and the normal matrix and handedness that go with it.

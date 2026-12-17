@@ -184,7 +184,7 @@ func planAndDraw(planner *Planner, world *scene.Scene) {
 func TestTheMeshesOfALargerSceneLeftBehindAreLetGo(test *testing.T) {
 	planner := NewPlanner(MergingStore{})
 	larger := scene.New()
-	larger.Environment.Water = &scene.Water{Size: 100}
+	larger.Nodes = append(larger.Nodes, depthReader())
 	var left []weak.Pointer[scene.Mesh]
 	const meshes = 10
 	for range meshes {
@@ -195,8 +195,7 @@ func TestTheMeshesOfALargerSceneLeftBehindAreLetGo(test *testing.T) {
 	planAndDraw(planner, larger)
 	larger = nil
 	smaller := scene.New()
-	smaller.Environment.Water = &scene.Water{Size: 100}
-	smaller.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: litTriangle()}}
+	smaller.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: litTriangle()}, depthReader()}
 	const framesLater = 300 // five seconds at 60 frames a second
 	for range framesLater {
 		planAndDraw(planner, smaller)

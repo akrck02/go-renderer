@@ -16,16 +16,15 @@ our own would make those viewers refuse it.
 <tr><td colspan="2" align="center">The sample island is built in Go, but it uses the same settings a file gives here: <code>sky.clouds</code>, <code>sky.stars</code>, the <code>moon</code>, a constellation, a <code>label</code> with an <code>icon</code> and a <code>badge</code>.</td></tr>
 </table>
 
-* scene `extras.environment`: `sunDirection`, `sunColor`, `skyZenith`, `skyHorizon`, `groundAmbient`, `ambient` (each light value the file gives is drawn as it is, 0 as none; one it leaves out keeps the default), `fog {color, near, far}`, `water {level, deep, shallow, size, waveLength, floorDepth, colorDepth, shoreFade, variation}` (the sea fades into the shore over `shoreFade` of depth, with a line of foam; water meshes such as rivers keep their own colour and do not follow the variation), `verticalScale`, `wind {direction, strength}`, `sky`:
+* scene `extras.environment`: `sunDirection`, `sunColor`, `skyZenith`, `skyHorizon`, `groundAmbient`, `ambient` (each light value the file gives is drawn as it is, 0 as none; one it leaves out keeps the default), `fog {color, near, far}`, `verticalScale`, `wind {direction, strength}`, `sky`:
   * `nightZenith`, `nightHorizon`, `nightAmbient`, `twilightColor`, `celestialPole`: vectors
   * `stars {density, brightness, twinkle, daytimeVisibility}`
   * `moon {direction, size (degrees), color, phase (0 new, 0.5 full), light}` or `false`
   * `clouds {coverage, color, speed, scale}`
   * `constellations [{name, stars: [[x, y, z], ...] as seen at midnight, lines: [[first, second], ...], color}]`
   * `dayImage`, `nightImage`: `"panorama.png"` or `{faces: [+X, -X, +Y, -Y, +Z, -Z]}`, paths relative to the glTF file (PNG or JPEG), read as a texture's are (see *Buffers and pictures* below for which files a scene may name): a scene read from bytes (`ReadScene`) has no folder, so it can name none; the night image turns with the stars
-* `water.variation`: a surface that rises and falls with one harmonic that differs from place to place (tides): `{minimum: [x, z], maximum: [x, z], columns, rows, inPhase: accessor, inQuadrature: accessor, angle}`; the offset at a point is `inPhase·cos(angle) + inQuadrature·sin(angle)`. A simulation moves the angle (`Water.Variation.Angle`); walking uses `Water.LevelAt(x, z)`
 * scene `extras.environment` also: `snow {level, blend, color}` (lit surfaces facing up above `level` turn white, fading in over `blend`), `foliageTint [r, g, b, amount]` (the colour foliage materials take, a season's)
-* material `extras.kind`: `lit` | `unlit` | `water` | `waterfall` | `glow` (lit by day, shining with its own colour in the dark); `extras.foliage: true` takes the environment's `foliageTint`; `extras.depthBias`: share of its distance the surface is pulled towards the camera, so rivers and roads lying on the terrain stay visible over its simpler far versions; `extras.sway`: how much the wind bends it (plants modelled with height 1 and the base at the origin)
+* material `extras.kind`: `lit` | `unlit` | `glow` (lit by day, shining with its own colour in the dark), and `water` | `waterfall` when the [water reader](#-water-read-by-the-water-package) is passed in (without it, they are lit); `extras.foliage: true` takes the environment's `foliageTint`; `extras.depthBias`: share of its distance the surface is pulled towards the camera, so rivers and roads lying on the terrain stay visible over its simpler far versions; `extras.sway`: how much the wind bends it (plants modelled with height 1 and the base at the origin)
 * material `extras.texture`: a built-in texture (`cobbles`, `planks`, `panels`…, see [textures on meshes](12-textures-on-meshes.md)) for a material without a texture of its own, repeated `extras.textureScale` times a unit of UV. *Deprecated:* `extras.pattern` and `extras.patternScale` (the size of one stone, course or board in model units) still give the same texture, at the scale that keeps cells of that size
 * mesh `extras.detail`: `[{"mesh": index, "screenSize": fraction of the screen height}, ...]`, simpler versions from finer to coarser; the renderer culls instanced nodes by cells and picks a level per cell
 * mesh, primitive or node `extras.ground: true`: walkable surface (on a node, only that node: other nodes showing the same mesh stay as they are)
@@ -56,6 +55,27 @@ Every lava material in `volcano.glb` now draws with the program's shading. An er
 extension returns stops the loading, with its own code; an accessor its extras name badly
 (`file.AccessorNamed(extras, "heights")`) is `loaders.invalid-gltf`.
 
+## 🌊 Water, read by the water package
+
+The core reads no water. The `water/waterfile` package is the extension that does, and a program
+passes it to the loader, as the viewer does:
+
+```go
+world, err := gltf.LoadScene("island.glb", waterfile.NewReader())
+sea := water.SeaIn(world) // nil when the file has no sea
+```
+
+It reads these keys, which files have always used:
+
+* scene `extras.environment.water`: `{level, deep, shallow, size, waveLength, floorDepth, colorDepth, shoreFade, variation}`, a `water.Sea` added to the scene. The sea fades into the shore over `shoreFade` of depth, with a line of foam
+* `water.variation`: the sea's tide, one harmonic that differs from place to place: `{minimum: [x, z], maximum: [x, z], columns, rows, inPhase: accessor, inQuadrature: accessor, angle}`; the offset at a point is `inPhase·cos(angle) + inQuadrature·sin(angle)`. A simulation turns the angle with `Sea.SetTideAngle`; walking uses `Sea.LevelAt(x, z)`
+* material `extras.kind`: `water` is a river (`water.River`, with the sea's waves), `waterfall` a waterfall (`water.Waterfall`); both are translucent. Rivers keep their own colour and do not follow the tide
+
+A tide's columns and rows are whole numbers from 1 to 2,147,483,647 (what a 32-bit int holds, so
+a grid means the same on a console as on a desktop), each grid holds one value per cell, and its
+accessors are named by whole numbers. Each side is checked on its own, as two negative sides could
+multiply to the right count. A tide that breaks these is refused with `waterfile.invalid-tide`.
+
 ## 🧱 What a file may hold
 
 The loader reads glTF 2.0 and refuses, with the error code `loaders.invalid-gltf`, a file that
@@ -68,8 +88,7 @@ breaks its rules instead of drawing something half broken:
   the first is shown. A file without scenes shows every node, from those no other node lists as
   a child; then every node must be reached from them, so a loop with no root is refused.
 * **Numbers that name something** (a scene, a node, a mesh, a material, a buffer, a buffer view,
-  an accessor, a texture, its picture or its sampler, a mesh in the `detail` extras, the
-  accessors of a water variation and the two stars of a constellation's line) must name one that
+  an accessor, a texture, its picture or its sampler, a mesh in the `detail` extras and the two stars of a constellation's line) must name one that
   exists. All are held to it alike: one that names none, -1, past the last or not whole (`0.5`),
   is refused, not read as if it were not there or cut to the number below. A `detail` level
   naming a mesh with no triangles is left out: that mesh has nothing to draw in the finer one's
@@ -100,10 +119,6 @@ breaks its rules instead of drawing something half broken:
   indices and values lie inside their buffer views.
 * **Indices** are unsigned bytes, shorts or integers, one per element, and each names a vertex of
   its primitive.
-* **A water variation** has whole numbers of columns and rows, from 1 to 2,147,483,647 (what a
-  32-bit int holds, so a grid means the same on a console as on a desktop), and one value per
-  cell in each grid.
-  Two negative sides could multiply to the right count, so each side is checked on its own.
 
 A file that lists in `extensionsRequired` an extension the loader does not read (Draco compression,
 for one) is refused with `loaders.extension-required`, as glTF asks: its meshes could not be read.

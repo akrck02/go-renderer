@@ -27,7 +27,7 @@ func commandOf(test *testing.T, commands []Command, node *scene.Node) Command {
 	return Command{}
 }
 
-// A node that follows the camera (an endless ground, a sky dome, a sea) is moved under the
+// A node that follows the camera (an endless ground, a sky dome) is moved under the
 // camera in x and z, keeping its height, wherever its transform puts it; it is everywhere, so
 // it casts no shadow, which would darken the whole scene under the sun.
 func TestANodeThatFollowsTheCameraIsDrawnUnderItAndCastsNoShadow(test *testing.T) {
@@ -48,7 +48,7 @@ func TestANodeThatFollowsTheCameraIsDrawnUnderItAndCastsNoShadow(test *testing.T
 
 // A node that follows the camera is never culled, however its mesh's box lies (a dome seen from
 // inside, a plane under a camera looking up), and is drawn after the other surfaces of its group,
-// as the sea is: the ground under everything, the sea over it.
+// as a surface that is everywhere wants: the ground under everything, a sheet over it.
 func TestANodeThatFollowsTheCameraIsNeverCulledAndIsDrawnLastOfItsGroup(test *testing.T) {
 	ground, glass := followingGround(), glassAt(-5)
 	sheet := followingGround()
@@ -76,7 +76,7 @@ func TestANodeThatFollowsTheCameraIsNeverCulledAndIsDrawnLastOfItsGroup(test *te
 // walkable: it would cover the whole map, and the surfaces that read it would find no depth.
 func TestANodeThatFollowsTheCameraIsNotDrawnIntoTheGroundDepthMap(test *testing.T) {
 	ground := followingGround()
-	world := overWater(func(*scene.Node) {})
+	world := underLava(func(*scene.Node) {})
 	world.Nodes = append(world.Nodes, ground)
 	frame := NewPlanner(MergingStore{}).Plan(world, lookingDownMinusZ, 800, 600, ShadowSettings{})
 	for _, caster := range frame.GroundDepth.Casters {
@@ -85,6 +85,6 @@ func TestANodeThatFollowsTheCameraIsNotDrawnIntoTheGroundDepthMap(test *testing.
 		}
 	}
 	if len(frame.GroundDepth.Casters) != 1 {
-		test.Errorf("%d casters, want the one triangle under the water", len(frame.GroundDepth.Casters))
+		test.Errorf("%d casters, want the one triangle under the lava", len(frame.GroundDepth.Casters))
 	}
 }

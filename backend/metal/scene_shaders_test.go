@@ -97,7 +97,7 @@ func TestPicturesAreTurnedLinearByThePowerOpenGLUses(test *testing.T) {
 	}
 }
 
-// lavaSource is a made-up surface in Metal Shading Language that is not water: it glows with its
+// lavaSource is a made-up surface in Metal Shading Language: it glows with its
 // first parameter where its data texture is hot, over its second, the crust.
 const lavaSource = `
 float4 surfaceShading(float4 color, float3 towardsCamera, SceneVaryings input, bool front,
@@ -111,7 +111,7 @@ float4 surfaceShading(float4 color, float3 towardsCamera, SceneVaryings input, b
 
 // A shading's library is the scene's two stages around its own surfaceShading: the header, the
 // preludes and the main functions, with a displaced that leaves still what does not move, and
-// none of the core's water, sky or overlay.
+// none of the core's seasons, sky or overlay.
 func TestTheLavaShadingsMetalSourceJoinsTheSceneStages(test *testing.T) {
 	library := shadingLibrarySource(lavaSource, false)
 	for _, part := range []string{sceneShaderHeader, sceneVertexPrelude, sceneFragmentPrelude, stillDisplacement, lavaSource, sceneVertexMain, sceneFragmentMain} {
@@ -119,7 +119,7 @@ func TestTheLavaShadingsMetalSourceJoinsTheSceneStages(test *testing.T) {
 			test.Errorf("the lava's library lacks %.60q", part)
 		}
 	}
-	for _, core := range []string{"shadeWater", "skyFragment", "overlayFragment"} {
+	for _, core := range []string{"float4 seasonal(", "skyFragment", "overlayFragment"} {
 		if strings.Contains(library, core) {
 			test.Errorf("the lava's library holds the core's %s", core)
 		}

@@ -10,18 +10,19 @@ import (
 	"github.com/akrck02/go-renderer/internal/collectortest"
 	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/water"
 	"github.com/go-gl/gl/v4.1-core/gl"
 	"github.com/go-gl/glfw/v3.4/glfw"
 )
 
 // TestInstancesMovedIntoViewOverWaterAreDrawn moves the one instance of a floor tile from far
-// away to under the camera, in a scene with water: drawing the seabed map must not use up the
+// away to under the camera, in a scene with a sea: drawing the ground depth map must not use up the
 // change, which the main pass needs to see the tile where it now is.
 func TestInstancesMovedIntoViewOverWaterAreDrawn(test *testing.T) {
 	openTestContext(test, lightTestSide, lightTestSide)
 	renderer := newTestSceneRenderer(test)
 	world, camera := nightGround()
-	world.Environment.Water = &scene.Water{Level: -1, Size: 100}
+	water.NewSea(water.SeaSettings{Level: -1, Size: 100}).AddTo(world)
 	tile := world.Nodes[0]
 	tile.Instances = &scene.Instances{Transforms: []graphics.Matrix{graphics.Translate(graphics.Vector{500, 0, 0, 0})}}
 	renderer.Draw(world, camera, lightTestSide, lightTestSide, 0)
@@ -36,9 +37,9 @@ func TestInstancesMovedIntoViewOverWaterAreDrawn(test *testing.T) {
 	}
 }
 
-// waterOverCard draws still water over a floor four units down, with the card, if any, one unit
-// under the surface, and reads the water in the middle: its colour follows the depth the seabed
-// map holds there.
+// waterOverCard draws the water package's still sea over a floor four units down, with the card,
+// if any, one unit under the surface, and reads the water in the middle: its colour follows the
+// depth the ground depth map holds there.
 func waterOverCard(test *testing.T, card *scene.Node) [4]byte {
 	test.Helper()
 	openTestContext(test, lightTestSide, lightTestSide)
@@ -46,8 +47,8 @@ func waterOverCard(test *testing.T, card *scene.Node) [4]byte {
 	world, lens := nightGround()
 	world.Environment.SunDirection = graphics.Vector{-1, 0.6, 0.4, 0} // slanted, so the sun's glint misses the middle
 	world.Environment.Ambient = 0.3
-	world.Environment.Water = &scene.Water{Level: 0, Size: 100, Shallow: graphics.Vector{0, 1, 0, 1},
-		Deep: graphics.Vector{0, 0, 1, 1}, ColorDepth: 2}
+	water.NewSea(water.SeaSettings{Level: 0, Size: 100, Shallow: graphics.Vector{0, 1, 0, 1},
+		Deep: graphics.Vector{0, 0, 1, 1}, ColorDepth: 2}).AddTo(world)
 	setHeight(world.Nodes[0].Mesh, -4)
 	if card != nil {
 		setHeight(card.Mesh, -1)
@@ -66,13 +67,13 @@ func setHeight(mesh *scene.Mesh, height float32) {
 	}
 }
 
-// The seabed map holds the ground under the water, which a cut card is not: the water over a card
+// The ground depth map holds the ground under the sea, which a cut card is not: the water over a card
 // cut away, by its colour, its vertex colours or its picture, is as deep as with no card, and over
 // a whole card shallower.
-func TestTheSeabedMapLeavesOutWhatAMaskedCardCuts(test *testing.T) {
+func TestTheGroundDepthMapLeavesOutWhatAMaskedCardCuts(test *testing.T) {
 	deep := waterOverCard(test, nil)
 	if whole := waterOverCard(test, litCard(1, 0.5)); whole == deep {
-		test.Fatalf("water over a whole card shows %v, as over the deep floor: the test sees no seabed", whole)
+		test.Fatalf("water over a whole card shows %v, as over the deep floor: the test sees no ground depth map", whole)
 	}
 	byVertices := litCard(1, 0.5)
 	for range 4 {
@@ -88,17 +89,19 @@ func TestTheSeabedMapLeavesOutWhatAMaskedCardCuts(test *testing.T) {
 	}
 }
 
-// A sky image, a water level variation and the seabed's instances each get a texture or a batch
+// A sky image, a sea's tide and the ground depth map's instances each get a texture or a batch
 // in both windows' contexts, as meshes do, not one shared by both renderers; finding its own
 // costs a later frame no allocation.
-func TestASkyImageVariationAndSeabedInstancesHaveHandlesInEachWindow(test *testing.T) {
+func TestASkyImageTideAndGroundDepthInstancesHaveHandlesInEachWindow(test *testing.T) {
 	openTestContext(test, lightTestSide, lightTestSide)
 	firstWindow := glfw.GetCurrentContext()
 	world, lens := nightGround()
 	tile := world.Nodes[0]
 	tile.Instances = &scene.Instances{Transforms: []graphics.Matrix{graphics.Identity()}}
-	variation := &scene.LevelVariation{MaximumX: 1, MaximumZ: 1, Columns: 1, Rows: 1, InPhase: []float32{0}, InQuadrature: []float32{0}}
-	world.Environment.Water = &scene.Water{Level: -1, Size: 100, Variation: variation}
+	tide := &water.Tide{MaximumX: 1, MaximumZ: 1, Columns: 1, Rows: 1, InPhase: []float32{0}, InQuadrature: []float32{0}}
+	sea := water.NewSea(water.SeaSettings{Level: -1, Size: 100, Tide: tide})
+	sea.AddTo(world)
+	tideGrid := sea.Shading().DataTextures[0]
 	skyImage := &scene.SkyImage{Equirectangular: image.NewRGBA(image.Rect(0, 0, 2, 1))}
 	sky := *scene.DefaultSky()
 	sky.DayImage = skyImage
@@ -111,9 +114,9 @@ func TestASkyImageVariationAndSeabedInstancesHaveHandlesInEachWindow(test *testi
 		renderers = append(renderers, renderer)
 	}
 	counts := map[string]int{
-		"sky image":       len(*handles.In[SceneRenderer, uint32](&skyImage.GPU)),
-		"level variation": len(*handles.In[SceneRenderer, uint32](&variation.GPU)),
-		"seabed batch":    len(*handles.In[SceneRenderer, *instanceBatch](&tile.Instances.GPU)),
+		"sky image":          len(*handles.In[SceneRenderer, uint32](&skyImage.GPU)),
+		"tide's grid":        len(*handles.In[SceneRenderer, uint32](&tideGrid.GPU)),
+		"ground depth batch": len(*handles.In[SceneRenderer, *instanceBatch](&tile.Instances.GPU)),
 	}
 	for thing, count := range counts {
 		if count != len(renderers) {
@@ -136,13 +139,13 @@ func TestAReplacedSetOfInstancesIsDeletedFromTheGPU(test *testing.T) {
 	renderer := newTestSceneRenderer(test)
 	test.Cleanup(renderer.Release)
 	world, camera := nightGround()
-	world.Environment.Water = &scene.Water{Level: -1, Size: 100}
+	water.NewSea(water.SeaSettings{Level: -1, Size: 100}).AddTo(world)
 	tile := world.Nodes[0]
 	tile.Instances = &scene.Instances{Transforms: []graphics.Matrix{graphics.Identity()}}
 	renderer.Draw(world, camera, lightTestSide, lightTestSide, 0)
 	batch, _, found := (*handles.In[SceneRenderer, *instanceBatch](&tile.Instances.GPU)).Of(renderer.self)
 	if !found {
-		test.Fatal("the seabed map made no batch for the tile's instances")
+		test.Fatal("the ground depth map made no batch for the tile's instances")
 	}
 	old := *batch
 	oldBatch := batch // the batch alone: it does not keep the set from the collector
@@ -161,18 +164,18 @@ func TestAReplacedSetOfInstancesIsDeletedFromTheGPU(test *testing.T) {
 	}
 }
 
-// A seabed map that cannot be made says it is the seabed's, not the shadow's: a program, or
+// A ground depth map that cannot be made says it is the ground depth map's, not the shadow's: a program, or
 // whoever reads its log, looks for the fault where the error points.
-func TestASeabedMapThatCannotBeMadeSaysSo(test *testing.T) {
+func TestAGroundDepthMapThatCannotBeMadeSaysSo(test *testing.T) {
 	owner := handlesTestOwner(test)
 	var largestSide int32
 	gl.GetIntegerv(gl.MAX_TEXTURE_SIZE, &largestSide)
-	seabed, err := newSeabedMap(2*largestSide, owner)
+	depthMap, err := newGroundDepthMap(2*largestSide, owner)
 	if err == nil {
-		seabed.delete()
-		test.Fatal("a seabed map larger than any texture was made")
+		depthMap.delete()
+		test.Fatal("a ground depth map larger than any texture was made")
 	}
-	if !errors.Is(err, FramebufferIncomplete) || !strings.Contains(err.Error(), "seabed map") {
-		test.Errorf("the seabed map's failure reads %q, want %s naming the seabed map", err, FramebufferIncomplete.Name())
+	if !errors.Is(err, FramebufferIncomplete) || !strings.Contains(err.Error(), "ground depth map") {
+		test.Errorf("the ground depth map's failure reads %q, want %s naming the ground depth map", err, FramebufferIncomplete.Name())
 	}
 }

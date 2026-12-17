@@ -6,7 +6,7 @@ import "github.com/akrck02/go-renderer/scene"
 
 Package scene is a retained, backend-independent description of a 3D scene:
 nodes with transforms, meshes with per-vertex normals and colors, materials,
-GPU instancing and the environment (sun, sky, fog, water).
+GPU instancing and the environment (sun, sky, fog).
 
 Backends upload meshes once and draw them every frame. Simulations can change
 geometry or instances later and mark them, so that every renderer takes the new
@@ -25,9 +25,8 @@ Where each part is declared:
   - builtin_textures.go, builtin_patterns.go and builtin_lattices.go: the
     textures the package draws itself, the patterns they show and the lattices
     those are made of
-  - environment.go, sky.go, daylight.go and level_variation.go: the water,
-    fog, snow and wind, the sky over a day, the light at the sun's height,
-    and the water's changing level
+  - environment.go, sky.go and daylight.go: the fog, snow and wind, the sky over
+    a day, and the light at the sun's height
   - ground.go and ground_placed.go: the walkable ground's height at a point
   - overlay.go: the labels, header and notices drawn over the view
   - changes.go: the change marks' contract
@@ -166,7 +165,6 @@ type Environment struct {
 	FogColor      graphics.Vector
 	FogNear       float32
 	FogFar        float32 // 0 = no fog
-	Water         *Water
 	VerticalScale float32 // vertical exaggeration applied to the whole scene (0 = 1)
 	Sky           *Sky    // sky over the day and night (nil = DefaultSky)
 	Wind          Wind
@@ -246,30 +244,6 @@ type Label struct {
 |---|---|
 | `func (label *Label) IsEmpty() bool` | IsEmpty tells whether the label has nothing to draw. |
 
-### LevelVariation
-
-LevelVariation raises and lowers a water surface with one harmonic that differs from place to place: at each point the offset is InPhase·cos(Angle) + InQuadrature·sin(Angle), which is Amplitude·cos(Angle − Phase) with InPhase = Amplitude·cos(Phase) and InQuadrature = Amplitude·sin(Phase). A simulation moves Angle (tides advance it a full turn per period); the grids stay the same. Outside the area the values of the nearest edge apply.
-
-```go
-type LevelVariation struct {
-	MinimumX, MinimumZ float32 // corner of the area (world units)
-	MaximumX, MaximumZ float32 // opposite corner; grid values sit at cell centres
-	Columns, Rows      int
-	InPhase            []float32 // Rows×Columns, row by row from MinimumZ; heights in world units
-	InQuadrature       []float32
-	Angle              float32 // radians
-	Dirty              bool    // the grids changed: backends upload them again (TakeChanges)
-	GPU                any
-	// Has unexported fields.
-}
-```
-
-| Function or method | |
-|---|---|
-| `func (variation *LevelVariation) Cells() (int, bool)` | Cells is how many cells the grids have, Columns × Rows, and whether they can be read: false when a side is not positive, or either grid holds fewer heights than that. |
-| `func (variation *LevelVariation) OffsetAt(x, z float32) float32` | OffsetAt returns the height of the surface above the water level at a point. |
-| `func (variation *LevelVariation) TakeChanges() uint64` | TakeChanges counts the variation's Dirty mark into its version and returns the version, as Mesh.TakeChanges does. |
-
 ### Material
 
 Material describes how a mesh is shaded. Not every renderer draws every field: the architecture guide's table "What each renderer draws of a material" says which honours which (the desktop's OpenGL honours them all; the others leave out some of DoubleSided, wind sway, depth bias and the foliage tint).
@@ -318,11 +292,9 @@ type MaterialKind int
 
 ```go
 const (
-	LitKind       MaterialKind = iota // diffuse sun + sky ambient + fog
-	UnlitKind                         // flat color (+ fog)
-	WaterKind                         // animated water surface
-	WaterfallKind                     // animated, translucent falling water
-	GlowKind                          // lit by day; shines with its own colour in the dark (glowing flowers, lamps)
+	LitKind   MaterialKind = iota // diffuse sun + sky ambient + fog
+	UnlitKind                     // flat color (+ fog)
+	GlowKind                      // lit by day; shines with its own colour in the dark (glowing flowers, lamps)
 )
 ```
 
@@ -397,7 +369,7 @@ type Node struct {
 	Moving bool
 	// FollowsCamera keeps the node under the camera: each frame, a renderer moves it in x and z
 	// to where the camera stands, keeping its height, its turn and its scale, for a surface that
-	// is everywhere (an endless ground, a sky dome, a sea). It is never culled, casts no shadow,
+	// is everywhere (an endless ground, a sky dome). It is never culled, casts no shadow,
 	// takes no point light, is not ground for a surface that reads the ground's depth, and is
 	// drawn after the other surfaces of its kind, opaque or transparent. It is meant for a single
 	// mesh: a node with Instances is drawn as any other.
@@ -493,13 +465,13 @@ type Scene struct {
 | `func (scene *Scene) GroundHeight(x, z float32) (float32, bool)` | GroundHeight returns the highest walkable surface at (x, z), before vertical scaling. |
 | `func (scene *Scene) GroundHeights() (lowest, highest float32, found bool)` | GroundHeights returns the lowest and highest walkable surface anywhere, before vertical scaling, as the ground is now: a search along a ray for the ground (viewpoint.Ray.PointOnGround) covers only those heights, and a program that edits its ground moves them. |
 | `func (scene *Scene) InvalidateGround()` | InvalidateGround drops the ground index; call it after changing walkable meshes' vertices. |
-| `func (scene *Scene) UntakenMarks() []string` | UntakenMarks lists the change marks a renderer has left on the scene's visible nodes and its water: a mesh still Dirty, instances still Dirty or marked changed, a data texture of a mesh's shading still Dirty, a level variation still Dirty. |
+| `func (scene *Scene) UntakenMarks() []string` | UntakenMarks lists the change marks a renderer has left on the scene's visible nodes: a mesh still Dirty, instances still Dirty or marked changed, a data texture of a mesh's shading still Dirty. |
 | `func (scene *Scene) Walk(visit func(node *Node, world graphics.Matrix))` | Walk visits every visible node with its world transform, each before its children. |
 | `func (scene *Scene) WorldTransforms(wanted map[*Node]bool) map[*Node]graphics.Matrix` | WorldTransforms returns the world transform of every visible node, for anchoring labels. |
 
 ### Shading
 
-Shading is a material's own way of being shaded on the GPU: a surface that is not lit as the core lights others, such as lava, a force field or water. A material points to one (Material.Shading), and every material that points to the same Shading is drawn by the same program. A program makes one, keeps it, and changes its parameters at will: they are read every frame, so a change costs nothing more. Each backend's scene shader has three parts: a prelude of documented inputs (the light, the sun, the sky's colours, the night's brightness, the time, the ground's height below a point), a default surface shading function, and the main function. A source here replaces the surface shading function and, with MovesVertices, the function that moves each vertex too. Fog and gamma stay the core's. A chip without fragment shaders (the 3DS) reads Simple instead.
+Shading is a material's own way of being shaded on the GPU: a surface that is not lit as the core lights others, such as lava or a force field. A material points to one (Material.Shading), and every material that points to the same Shading is drawn by the same program. A program makes one, keeps it, and changes its parameters at will: they are read every frame, so a change costs nothing more. Each backend's scene shader has three parts: a prelude of documented inputs (the light, the sun, the sky's colours, the night's brightness, the time, the ground's height below a point), a default surface shading function, and the main function. A source here replaces the surface shading function and, with MovesVertices, the function that moves each vertex too. Fog and gamma stay the core's. A chip without fragment shaders (the 3DS) reads Simple instead.
 
 ```go
 type Shading struct {
@@ -685,29 +657,6 @@ type VisibleNotice struct {
 	Opacity float32 // 1 while fresh, falling to 0 as the notice ends
 }
 ```
-
-### Water
-
-Water is an animated sea: a plane Size wide at Level, deep and shallow colours, and waves.
-
-```go
-type Water struct {
-	Level      float32
-	Shallow    graphics.Vector
-	Deep       graphics.Vector
-	Size       float32         // extent of the plane (world units)
-	WaveLength float32         // length of the main wave (world units); 0 = Size / 2000
-	FloorDepth float32         // depth of an opaque floor drawn under the water; 0 = Size / 500
-	ColorDepth float32         // water depth at which the color is about two thirds of the way from Shallow to Deep; 0 = FloorDepth / 8
-	Variation  *LevelVariation // raises and lowers the surface over an area (tides, for example); nil = flat
-	ShoreFade  float32         // depth over which the sea fades into the shore; 0 = ColorDepth / 20
-}
-```
-
-| Function or method | |
-|---|---|
-| `func (water *Water) Effective() Water` | Effective is the water with each length and depth not above zero (or NaN) set to its default, as the fields' comments say: the wave length and the floor depth from the size, the colour depth from the floor depth, and the shore fade from the colour depth. |
-| `func (water *Water) LevelAt(x, z float32) float32` | LevelAt returns the height of the water surface at a point. |
 
 ### Wind
 

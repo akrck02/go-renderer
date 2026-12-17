@@ -16,9 +16,8 @@ type Command struct {
 	Material              *scene.Material
 	SquaredCameraDistance float32
 	Transparent           bool
-	SeaSurface            bool // the environment's water plane: the only surface the level variation moves
-	// Lights are the frame's point lights this draw takes (see Frame.Lights); none for the sea,
-	// whose look is its own.
+	// Lights are the frame's point lights this draw takes (see Frame.Lights); none for a node
+	// that follows the camera.
 	Lights DrawLights
 	// textureOrder groups the draws of one texture (see textureOrder), worked out once a frame.
 	textureOrder uint64
@@ -48,7 +47,7 @@ func DepthBiasAxis(view, projection graphics.Matrix) graphics.Vector {
 
 // IsTransparent tells whether a material is blended over what is behind it.
 func IsTransparent(material *scene.Material) bool {
-	return material.Transparent || material.Additive || material.Kind == scene.WaterKind || material.Kind == scene.WaterfallKind
+	return material.Transparent || material.Additive
 }
 
 // Blending is how a surface is mixed with what is behind it.
@@ -108,8 +107,8 @@ func squaredHorizontalDistance(first, second graphics.Vector) float32 {
 	return deltaX*deltaX + deltaZ*deltaZ
 }
 
-// collectCommands lists every node with a mesh, then the nodes that follow the camera, then the
-// sea and its floor when there is water, in the planner's own list: it holds until the next call.
+// collectCommands lists every node with a mesh, then the nodes that follow the camera, in the
+// planner's own list: it holds until the next call.
 func (planner *Planner) collectCommands(world *scene.Scene, camera viewpoint.Lens, view Viewpoint) []Command {
 	previousLength, previousFollowers := len(planner.commands), len(planner.followers)
 	planner.commands, planner.walkCamera, planner.walkView = planner.commands[:0], camera, view
@@ -121,10 +120,6 @@ func (planner *Planner) collectCommands(world *scene.Scene, camera viewpoint.Len
 	planner.walked = len(planner.commands)
 	planner.addFollowers(camera)
 	clearTail(planner.followers, previousFollowers)
-	if world.Environment.Water != nil {
-		planner.commands = append(planner.commands, planner.waterFloorCommand(world.Environment.Water, camera))
-		planner.commands = append(planner.commands, planner.waterCommand(world.Environment.Water, camera))
-	}
 	clearTail(planner.commands, previousLength)
 	return planner.commands
 }
@@ -262,125 +257,6 @@ func splitOpaqueAndTransparent(commands []Command) (opaque, transparent []Comman
 		}
 	}
 	return commands, nil
-}
-
-// defaultDeepWater is the colour of deep water when the scene gives none: a dark, translucent teal.
-var defaultDeepWater = graphics.Vector{0.05, 0.22, 0.28, 0.85}
-
-// waterFloorDarkening is how much darker than deep water the floor under it is drawn.
-const waterFloorDarkening = 0.6
-
-// waterCommand returns a large water plane that follows the camera horizontally. Its node is made
-// again only when the sea's size changes, so a frame of the same sea allocates nothing for it.
-func (planner *Planner) waterCommand(water *scene.Water, camera viewpoint.Lens) Command {
-	if planner.waterPlane == nil || planner.waterPlaneSize != water.Size {
-		planner.waterPlane = &scene.Node{Name: "water", Mesh: newWaterGrid(water.Size, planner.WaterGridDivisions)}
-		planner.waterPlaneSize = water.Size
-	}
-	mesh := planner.waterPlane.Mesh
-	deepColor := water.Deep
-	if deepColor == (graphics.Vector{}) {
-		deepColor = defaultDeepWater
-	}
-	mesh.Material.BaseColor = deepColor
-	world := graphics.Translate(graphics.Vector{camera.Position[0], water.Level, camera.Position[2], 0})
-	return Command{Node: planner.waterPlane, World: world, Material: mesh.Material, SquaredCameraDistance: -1, Transparent: true, SeaSurface: true}
-}
-
-// waterFloorCommand returns an opaque dark floor under the water, so that nothing behind the
-// scene shows through the translucent surface where the geometry ends. Like the surface, it is
-// made again only when the sea's size changes.
-func (planner *Planner) waterFloorCommand(water *scene.Water, camera viewpoint.Lens) Command {
-	if planner.waterFloor == nil || planner.waterFloorSize != water.Size {
-		mesh := newWaterPlane(water.Size)
-		mesh.Material = &scene.Material{Name: "water floor", Kind: scene.UnlitKind, DoubleSided: true}
-		planner.waterFloor = &scene.Node{Name: "water floor", Mesh: mesh}
-		planner.waterFloorSize = water.Size
-	}
-	material := planner.waterFloor.Mesh.Material
-	deep := water.Deep
-	material.BaseColor = graphics.Vector{deep[0] * waterFloorDarkening, deep[1] * waterFloorDarkening, deep[2] * waterFloorDarkening, 1}
-	depth := water.Level - water.Effective().FloorDepth
-	world := graphics.Translate(graphics.Vector{camera.Position[0], depth, camera.Position[2], 0})
-	return Command{Node: planner.waterFloor, World: world, Material: material}
-}
-
-// defaultWaterGridDivisions is the number of cells per side of the water surface.
-const defaultWaterGridDivisions = 256
-
-// newWaterGrid returns the water surface as a grid whose cells are small near its centre (the
-// camera) and large far away, so a varying surface (tides) meets the coast accurately nearby.
-func newWaterGrid(size float32, divisions int) *scene.Mesh {
-	if size <= 0 {
-		size = 1000
-	}
-	if divisions <= 0 {
-		divisions = defaultWaterGridDivisions
-	}
-	half := size / 2
-	vertices := divisions + 1
-	// made at their size at once: grown by append, the slices of a grid this size were most of
-	// planning a scene's first frame
-	mesh := &scene.Mesh{Name: "water",
-		Positions: make([]float32, 0, 3*vertices*vertices), Normals: make([]float32, 0, 3*vertices*vertices),
-		Indices:  make([]uint32, 0, 6*divisions*divisions),
-		Material: &scene.Material{Name: "water", Kind: scene.WaterKind, Transparent: true, DoubleSided: true}}
-	for row := range vertices {
-		for column := range vertices {
-			mesh.Positions = append(mesh.Positions, half*denseNearCentre(column, vertices), 0, half*denseNearCentre(row, vertices))
-			mesh.Normals = append(mesh.Normals, 0, 1, 0)
-		}
-	}
-	for row := range divisions {
-		for column := range divisions {
-			corner := uint32(row*vertices + column)
-			next := corner + uint32(vertices)
-			mesh.Indices = append(mesh.Indices, corner, next, corner+1, corner+1, next, next+1)
-		}
-	}
-	return mesh
-}
-
-// denseNearCentre maps a grid index to -1..1 with a quadratic spacing: fine in the middle.
-func denseNearCentre(index, count int) float32 {
-	linear := 2*float32(index)/float32(count-1) - 1
-	if linear < 0 {
-		return -linear * linear
-	}
-	return linear * linear
-}
-
-func newWaterPlane(size float32) *scene.Mesh {
-	if size <= 0 {
-		size = 1000
-	}
-	half := size / 2
-	return &scene.Mesh{
-		Name:      "water",
-		Positions: []float32{-half, 0, -half, half, 0, -half, -half, 0, half, half, 0, half},
-		Normals:   []float32{0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0},
-		Indices:   []uint32{0, 2, 1, 1, 2, 3},
-		Material:  &scene.Material{Name: "water", Kind: scene.WaterKind, Transparent: true, DoubleSided: true},
-	}
-}
-
-// WaveLengthFor is the length of the sea's main wave, 1 without water.
-func WaveLengthFor(water *scene.Water) float32 {
-	if water == nil {
-		return 1
-	}
-	if length := water.Effective().WaveLength; length > 0 {
-		return length
-	}
-	return 1
-}
-
-// ShallowColorOf is the colour of shallow water, with a default when it is unset.
-func ShallowColorOf(water *scene.Water) graphics.Vector {
-	if water.Shallow == (graphics.Vector{}) {
-		return graphics.Vector{0.3, 0.62, 0.6, 0.5}
-	}
-	return water.Shallow
 }
 
 // WindDirection is the horizontal direction of the wind, normalised, as x and z.

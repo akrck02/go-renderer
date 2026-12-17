@@ -10,10 +10,11 @@ import (
 	"github.com/go-gl/gl/v4.1-core/gl"
 )
 
-// seabedMap is the depth of the ground seen straight from above, over the whole scene. The water
-// shader reads it to know how deep the water is under each point and colors it accordingly.
-// It is rendered once per scene and again when a ground mesh changes (sceneplan decides).
-type seabedMap struct {
+// groundDepthMap is the depth of the ground seen straight from above, over the whole scene. A
+// shading that reads the ground's depth (scene.Shading.ReadsGroundDepth) learns from it how far
+// below each point the ground lies, through groundHeightBelow. It is rendered once per scene and
+// again when a ground mesh changes (sceneplan decides).
+type groundDepthMap struct {
 	framebuffer, depthTexture uint32
 	resolution                int32
 	programs                  *depthPrograms
@@ -21,70 +22,63 @@ type seabedMap struct {
 	owner                     contextOwner // the renderer whose context the ground is drawn in
 }
 
-const seabedResolution = 2048
+const groundDepthResolution = 2048
 
-func newSeabedMap(resolution int32, owner contextOwner) (*seabedMap, error) {
+func newGroundDepthMap(resolution int32, owner contextOwner) (*groundDepthMap, error) {
 	programs, err := newDepthPrograms()
 	if err != nil {
 		return nil, err
 	}
-	seabed := &seabedMap{resolution: resolution, programs: programs, owner: owner}
-	seabed.depthTexture = newDepthTexture(resolution)
-	if seabed.framebuffer, err = newDepthFramebuffer(seabed.depthTexture, "seabed map"); err != nil {
-		seabed.delete()
+	depthMap := &groundDepthMap{resolution: resolution, programs: programs, owner: owner}
+	depthMap.depthTexture = newDepthTexture(resolution)
+	if depthMap.framebuffer, err = newDepthFramebuffer(depthMap.depthTexture, "ground depth map"); err != nil {
+		depthMap.delete()
 		return nil, err
 	}
-	return seabed, nil
+	return depthMap, nil
 }
 
-// update renders the seabed map when the plan says the ground changed.
-func (seabed *seabedMap) update(plan sceneplan.GroundDepthPlan, textures *textureStore) {
-	seabed.plan = plan
+// update renders the ground depth map when the plan says the ground changed.
+func (depthMap *groundDepthMap) update(plan sceneplan.GroundDepthPlan, textures *textureStore) {
+	depthMap.plan = plan
 	if plan.Redraw && plan.Available {
-		seabed.render(plan.Region, plan.Casters, textures)
+		depthMap.render(plan.Region, plan.Casters, textures)
 	}
 }
 
-// render draws the ground depth from above, without vertical exaggeration. It leaves the seabed
-// map's framebuffer bound: the scene renderer binds the caller's again.
-func (seabed *seabedMap) render(region sceneplan.GroundDepthRegion, commands []sceneplan.Command, textures *textureStore) {
-	gl.BindFramebuffer(gl.FRAMEBUFFER, seabed.framebuffer)
-	gl.Viewport(0, 0, seabed.resolution, seabed.resolution)
+// render draws the ground depth from above, without vertical exaggeration. It leaves the ground
+// depth map's framebuffer bound: the scene renderer binds the caller's again.
+func (depthMap *groundDepthMap) render(region sceneplan.GroundDepthRegion, commands []sceneplan.Command, textures *textureStore) {
+	gl.BindFramebuffer(gl.FRAMEBUFFER, depthMap.framebuffer)
+	gl.Viewport(0, 0, depthMap.resolution, depthMap.resolution)
 	gl.Clear(gl.DEPTH_BUFFER_BIT)
 	gl.Enable(gl.DEPTH_TEST)
 	gl.DepthFunc(gl.LESS)
 	gl.DepthMask(true)
-	seabed.programs.start(func(program *shaderProgram) {
+	depthMap.programs.start(func(program *shaderProgram) {
 		program.setMatrix("projection", region.ViewProjection)
 		program.setMatrix("view", graphics.Identity())
 		program.setFloat("verticalScale", 1)
 	})
-	seabed.programs.eachInProgramOrder(commands, func(command sceneplan.Command) {
-		drawWholeMesh(seabed.owner, seabed.programs.forMaterial(command.Material, textures), command)
+	depthMap.programs.eachInProgramOrder(commands, func(command sceneplan.Command) {
+		drawWholeMesh(depthMap.owner, depthMap.programs.forMaterial(command.Material, textures), command)
 	})
 }
 
-// bindForWater gives a scene program the ground depth map (texture unit 2), which a surface reads
-// through groundHeightBelow, and the water colors.
-func (seabed *seabedMap) bindForWater(program *shaderProgram, water *scene.Water) {
+// bind gives a scene program the ground depth map (texture unit 2), which a surface reads
+// through groundHeightBelow.
+func (depthMap *groundDepthMap) bind(program *shaderProgram) {
 	program.setInteger("groundDepthMap", 2)
 	// bound even when unused: some drivers check every sampler on every draw
 	gl.ActiveTexture(gl.TEXTURE2)
-	gl.BindTexture(gl.TEXTURE_2D, seabed.depthTexture)
+	gl.BindTexture(gl.TEXTURE_2D, depthMap.depthTexture)
 	gl.ActiveTexture(gl.TEXTURE0)
-	program.setInteger("groundDepthAvailable", boolToInteger(seabed.plan.Available))
-	if !seabed.plan.Available {
+	program.setInteger("groundDepthAvailable", boolToInteger(depthMap.plan.Available))
+	if !depthMap.plan.Available {
 		return
 	}
-	program.setMatrix("groundDepthViewProjection", seabed.plan.Region.ViewProjection)
-	gl.Uniform2f(program.location("groundDepthHeightRange"), seabed.plan.Region.Top, seabed.plan.Region.Bottom)
-	if water == nil {
-		return
-	}
-	program.setVector4("waterShallowColor", sceneplan.ShallowColorOf(water))
-	effective := water.Effective()
-	program.setFloat("waterColorDepth", effective.ColorDepth)
-	program.setFloat("shoreFadeDepth", effective.ShoreFade)
+	program.setMatrix("groundDepthViewProjection", depthMap.plan.Region.ViewProjection)
+	gl.Uniform2f(program.location("groundDepthHeightRange"), depthMap.plan.Region.Top, depthMap.plan.Region.Bottom)
 }
 
 // drawWholeMesh draws a command's full mesh (or all its instances) without culling.

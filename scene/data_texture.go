@@ -26,8 +26,7 @@ func (texture *DataTexture) Readable() bool {
 	if texture.Columns <= 0 || texture.Rows <= 0 || texture.Channels < 1 || texture.Channels > MaximumDataChannels {
 		return false
 	}
-	// each side against the values before their product, by division, as LevelVariation.Cells
-	// does: a product of two large sides wraps an int to a few cells the values seem to hold
+	// each side against the values before their product, by division: a product of two large sides wraps an int to a few cells the values seem to hold
 	cells := len(texture.Values) / texture.Channels
 	return texture.Columns <= cells && texture.Rows <= cells/texture.Columns
 }

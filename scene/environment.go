@@ -6,47 +6,6 @@ import (
 	"github.com/akrck02/go-renderer/graphics"
 )
 
-// Water is an animated sea: a plane Size wide at Level, deep and shallow colours, and waves.
-type Water struct {
-	Level      float32
-	Shallow    graphics.Vector
-	Deep       graphics.Vector
-	Size       float32         // extent of the plane (world units)
-	WaveLength float32         // length of the main wave (world units); 0 = Size / 2000
-	FloorDepth float32         // depth of an opaque floor drawn under the water; 0 = Size / 500
-	ColorDepth float32         // water depth at which the color is about two thirds of the way from Shallow to Deep; 0 = FloorDepth / 8
-	Variation  *LevelVariation // raises and lowers the surface over an area (tides, for example); nil = flat
-	ShoreFade  float32         // depth over which the sea fades into the shore; 0 = ColorDepth / 20
-}
-
-// LevelAt returns the height of the water surface at a point.
-func (water *Water) LevelAt(x, z float32) float32 {
-	if water.Variation == nil {
-		return water.Level
-	}
-	return water.Level + water.Variation.OffsetAt(x, z)
-}
-
-// Effective is the water with each length and depth not above zero (or NaN) set to its default, as
-// the fields' comments say: the wave length and the floor depth from the size, the colour depth
-// from the floor depth, and the shore fade from the colour depth.
-func (water *Water) Effective() Water {
-	effective := *water
-	if !(effective.WaveLength > 0) {
-		effective.WaveLength = effective.Size / 2000
-	}
-	if !(effective.FloorDepth > 0) {
-		effective.FloorDepth = effective.Size / 500
-	}
-	if !(effective.ColorDepth > 0) {
-		effective.ColorDepth = effective.FloorDepth / 8
-	}
-	if !(effective.ShoreFade > 0) {
-		effective.ShoreFade = effective.ColorDepth / 20
-	}
-	return effective
-}
-
 // Environment holds the lighting and atmosphere. Its zero value is daylight, as DefaultEnvironment
 // gives: each light field left zero means the default one (Effective), and every other field
 // says what its zero means, so a Scene literal is lit. A light whose zeros mean none (a cave, a
@@ -62,7 +21,6 @@ type Environment struct {
 	FogColor      graphics.Vector
 	FogNear       float32
 	FogFar        float32 // 0 = no fog
-	Water         *Water
 	VerticalScale float32 // vertical exaggeration applied to the whole scene (0 = 1)
 	Sky           *Sky    // sky over the day and night (nil = DefaultSky)
 	Wind          Wind

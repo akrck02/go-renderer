@@ -79,14 +79,13 @@ type markedThing struct {
 	take func() uint64
 }
 
-// markedThings is one of each kind of mark: a mesh, a level variation, a data texture, and
+// markedThings is one of each kind of mark: a mesh, a data texture, and
 // instances marked Dirty or by MarkChanged.
 func markedThings() []markedThing {
-	mesh, variation, whole, some := &Mesh{}, &LevelVariation{}, tenInstances(), tenInstances()
+	mesh, whole, some := &Mesh{}, tenInstances(), tenInstances()
 	data := &DataTexture{}
 	return []markedThing{
 		{"mesh", func() { mesh.Dirty = true }, mesh.TakeChanges},
-		{"level variation", func() { variation.Dirty = true }, variation.TakeChanges},
 		{"data texture", func() { data.Dirty = true }, data.TakeChanges},
 		{"instances marked Dirty", func() { whole.Dirty = true }, whole.TakeChanges},
 		{"instances marked changed", func() { some.MarkChanged(4) }, some.TakeChanges},
@@ -136,17 +135,14 @@ func TestUntakenMarksNamesEachMarkUntilARendererTakesIt(test *testing.T) {
 	mesh := &Mesh{Positions: []float32{0, 0, 0, 1, 0, 0, 0, 1, 0}, Dirty: true}
 	instances := &Instances{Transforms: []graphics.Matrix{graphics.Identity()}}
 	instances.MarkChanged(0)
-	variation := &LevelVariation{Dirty: true}
 	world := New()
 	world.Nodes = []*Node{{Name: "rock", Mesh: mesh}, {Name: "trees", Mesh: mesh, Instances: instances},
 		{Name: "hidden", Mesh: &Mesh{Dirty: true}, Hidden: true}}
-	world.Environment.Water = &Water{Variation: variation}
-	if untaken := world.UntakenMarks(); len(untaken) != 4 {
-		test.Fatalf("untaken marks %q, want the rock's and the trees' mesh, the trees' instances and the water's", untaken)
+	if untaken := world.UntakenMarks(); len(untaken) != 3 {
+		test.Fatalf("untaken marks %q, want the rock's and the trees' mesh and the trees' instances", untaken)
 	}
 	mesh.TakeChanges()
 	instances.TakeChanges()
-	variation.TakeChanges()
 	if untaken := world.UntakenMarks(); len(untaken) != 0 {
 		test.Errorf("marks taken as the contract says are still listed: %q", untaken)
 	}

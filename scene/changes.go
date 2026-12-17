@@ -8,9 +8,8 @@ import (
 
 // The change marks are how a program tells the renderers what it changed, and this file is
 // their contract. A program sets a mark after an edit: Mesh.Dirty (the geometry changed),
-// LevelVariation.Dirty (the grids changed), DataTexture.Dirty (a shading's numbers changed),
-// Instances.Dirty (instances added or removed) or
-// Instances.MarkChanged (some moved).
+// DataTexture.Dirty (a shading's numbers changed), Instances.Dirty (instances added or removed)
+// or Instances.MarkChanged (some moved).
 //
 // Every reader of a mark, whether a backend that uploads or a planner that only looks, calls
 // TakeChanges and compares the version it returns with the one it kept: a different version is
@@ -27,16 +26,6 @@ func (mesh *Mesh) TakeChanges() uint64 {
 		mesh.version++
 	}
 	return mesh.version
-}
-
-// TakeChanges counts the variation's Dirty mark into its version and returns the version, as
-// Mesh.TakeChanges does.
-func (variation *LevelVariation) TakeChanges() uint64 {
-	if variation.Dirty {
-		variation.Dirty = false
-		variation.version++
-	}
-	return variation.version
 }
 
 // TakeChanges counts the data texture's Dirty mark into its version and returns the version, as
@@ -95,9 +84,9 @@ func (instances *Instances) ChangedSince(version uint64) (indices []int, whole b
 	return record.indices[version-record.oldest:], false
 }
 
-// UntakenMarks lists the change marks a renderer has left on the scene's visible nodes and its
-// water: a mesh still Dirty, instances still Dirty or marked changed, a data texture of a mesh's
-// shading still Dirty, a level variation still Dirty. A renderer takes the marks of what it draws, so after it draws a scene every part of
+// UntakenMarks lists the change marks a renderer has left on the scene's visible nodes: a mesh
+// still Dirty, instances still Dirty or marked changed, a data texture of a mesh's shading still
+// Dirty. A renderer takes the marks of what it draws, so after it draws a scene every part of
 // which is in view the list is empty; its tests check that, so a renderer that forgets a mark
 // fails a test, not a frame. A simpler version of a mesh (Mesh.Details) is left out: it is taken
 // only when it is drawn.
@@ -112,9 +101,6 @@ func (scene *Scene) UntakenMarks() []string {
 		}
 		untaken = appendUntakenData(untaken, node)
 	})
-	if water := scene.Environment.Water; water != nil && water.Variation != nil && water.Variation.Dirty {
-		untaken = append(untaken, "the water's level variation is still Dirty")
-	}
 	return untaken
 }
 

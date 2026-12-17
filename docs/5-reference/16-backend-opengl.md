@@ -8,7 +8,7 @@ Package opengl draws with OpenGL 4.1 on the desktop. Window runs a
 window.Application in a GLFW window (its loop is window/desktop's) and draws
 its immediate-mode shapes with Renderer, the immediate.Renderer contract.
 SceneRenderer draws a whole scene.Scene as internal/sceneplan plans it: shadows,
-sky, water, instances and the overlay. FlatRenderer paints only a draw2d.List,
+sky, instances and the overlay. FlatRenderer paints only a draw2d.List,
 for a window that is just an interface. The overlay's layout is plain Go,
 in the overlay package.
 
@@ -102,7 +102,7 @@ type Renderer struct {
 
 ### SceneRenderer
 
-SceneRenderer draws a scene.Scene: its shadows, sky, water, instances and overlay. Meshes, instances and textures are uploaded once and kept on the GPU, and uploaded again only when they change (a mesh marked Dirty, a new picture). What the program lets go of is deleted at the next frame; Release deletes the rest. Create and use it on the thread that owns the OpenGL context.
+SceneRenderer draws a scene.Scene: its shadows, sky, instances and overlay. Meshes, instances and textures are uploaded once and kept on the GPU, and uploaded again only when they change (a mesh marked Dirty, a new picture). What the program lets go of is deleted at the next frame; Release deletes the rest. Create and use it on the thread that owns the OpenGL context.
 
 ```go
 type SceneRenderer struct {
@@ -123,12 +123,12 @@ type SceneRenderer struct {
 
 | Function or method | |
 |---|---|
-| `func NewSceneRenderer(fonts overlay.Fonts) (*SceneRenderer, error)` | NewSceneRenderer makes a renderer in the current OpenGL context: its shaders, its shadow and seabed maps, and the overlay, whose text is drawn in fonts (overlay.Fonts{} for the default ones). |
+| `func NewSceneRenderer(fonts overlay.Fonts) (*SceneRenderer, error)` | NewSceneRenderer makes a renderer in the current OpenGL context: its shaders, its shadow and ground depth maps, and the overlay, whose text is drawn in fonts (overlay.Fonts{} for the default ones). |
 | `func (renderer *SceneRenderer) Draw(world *scene.Scene, camera viewpoint.Lens, width, height int, seconds float64)` | Draw renders the scene from the camera into the current framebuffer of the given size, then its overlay on top. |
 | `func (renderer *SceneRenderer) DrawIn(world *scene.Scene, camera viewpoint.Lens, area Area, seconds float64)` | DrawIn renders the scene from the camera into an area of the current framebuffer, clearing only that area, and without the scene's overlay: several scenes can share a frame (a preview of a console's two screens), and an overlay over all of them is drawn once after (DrawOverlay). |
 | `func (renderer *SceneRenderer) DrawOver(world *scene.Scene, camera viewpoint.Lens, area Area, seconds float64)` | DrawOver renders the scene from the camera into an area over what the framebuffer holds there: it clears only the depth and draws no sky, so the scene floats over the one behind it (a radar in a corner of a game's view). |
 | `func (renderer *SceneRenderer) DrawOverlay(world *scene.Scene, width, height int)` | DrawOverlay draws a scene's overlay (its labels, notices and drawing) over the whole of the current framebuffer. |
-| `func (renderer *SceneRenderer) Release()` | Release deletes everything the renderer made in its context: its programs, its meshes' buffers and instance batches, its textures, its shadow and seabed maps, the sky's, and the overlay's. |
+| `func (renderer *SceneRenderer) Release()` | Release deletes everything the renderer made in its context: its programs, its meshes' buffers and instance batches, its textures, its shadow and ground depth maps, the sky's, and the overlay's. |
 | `func (renderer *SceneRenderer) ShadingError(shading *scene.Shading) error` | ShadingError is why a shading's OpenGL source could not be built into a program in this renderer's context (ShaderNotCompiled or ProgramNotLinked, with the driver's log), or nil when it was built or has not been drawn yet. |
 
 ### ShadowSettings

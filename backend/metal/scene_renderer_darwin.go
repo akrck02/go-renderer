@@ -25,7 +25,7 @@ import (
 )
 
 // SceneRenderer draws a scene.Scene through Metal: the same frame as the OpenGL scene renderer
-// (sceneplan decides what to draw; the shaders are a faithful translation), with its sky, water,
+// (sceneplan decides what to draw; the shaders are a faithful translation), with its sky,
 // shadows, levels of detail, instancing and overlay. Meshes and instances are uploaded once and
 // kept on the GPU, again only when they change. Create and use it on the main thread.
 type SceneRenderer struct {
@@ -47,9 +47,9 @@ type SceneRenderer struct {
 	}
 	shadowMap        unsafe.Pointer
 	shadowResolution int32
-	seabedMap        unsafe.Pointer
+	groundDepthMap   unsafe.Pointer
 	maskedDepthInUse bool // the masked depth pipeline is in use in the depth-only pass being drawn
-	placeholders     struct{ panorama, cube, levelVariation, shadingData, instances, uvs unsafe.Pointer }
+	placeholders     struct{ panorama, cube, shadingData, instances, uvs unsafe.Pointer }
 	noShading        shadingUniforms // what the core's pipelines read where a shading's parameters go
 	texels           []float32       // a data texture's texels on their way to the GPU, reused
 	textures         *textureStore
@@ -62,11 +62,11 @@ type SceneRenderer struct {
 	drawer    commandDrawer // what the planner's walk draws through
 }
 
-// seabedResolution is the texels per side of the seabed map, as in the OpenGL renderer.
-const seabedResolution = 2048
+// groundDepthResolution is the texels per side of the ground depth map, as in the OpenGL renderer.
+const groundDepthResolution = 2048
 
 // NewSceneRenderer puts a Metal layer in a window made with no OpenGL context and prepares the
-// shaders, the shadow and seabed maps; the overlay's text is drawn in fonts (overlay.Fonts{} for
+// shaders, the shadow and ground depth maps; the overlay's text is drawn in fonts (overlay.Fonts{} for
 // the default ones).
 func NewSceneRenderer(window *glfw.Window, vsync bool, fonts overlay.Fonts) (*SceneRenderer, error) {
 	var problem *C.char
@@ -151,10 +151,10 @@ func (renderer *SceneRenderer) makePipeline(library unsafe.Pointer, vertex, frag
 	return pipeline, nil
 }
 
-// prepareTextures makes the seabed map and the placeholders bound where a shader declares a
+// prepareTextures makes the ground depth map and the placeholders bound where a shader declares a
 // texture the frame has none for: Metal needs every declared texture bound.
 func (renderer *SceneRenderer) prepareTextures() {
-	renderer.seabedMap = C.sceneTextureCreate(renderer.device, C.sceneFormatDepth32, seabedResolution, seabedResolution, 0, 0, 1)
+	renderer.groundDepthMap = C.sceneTextureCreate(renderer.device, C.sceneFormatDepth32, groundDepthResolution, groundDepthResolution, 0, 0, 1)
 	black := []byte{0, 0, 0, 255}
 	placeholders := &renderer.placeholders
 	placeholders.panorama = renderer.newTexture(C.sceneFormatRGBA8, 1, 1, false, false)
@@ -163,9 +163,6 @@ func (renderer *SceneRenderer) prepareTextures() {
 	for face := 0; face < 6; face++ {
 		C.sceneTextureWrite(placeholders.cube, C.int(face), 1, 1, unsafe.Pointer(&black[0]), 4)
 	}
-	flat := []float32{0, 0}
-	placeholders.levelVariation = renderer.newTexture(C.sceneFormatRG32Float, 1, 1, false, false)
-	C.sceneTextureWrite(placeholders.levelVariation, 0, 1, 1, unsafe.Pointer(&flat[0]), 8)
 	zeros := [texelChannels]float32{}
 	placeholders.shadingData = renderer.newTexture(C.sceneFormatRGBA32Float, 1, 1, false, false)
 	C.sceneTextureWrite(placeholders.shadingData, 0, 1, 1, unsafe.Pointer(&zeros[0]), C.long(len(zeros)*4))
@@ -185,7 +182,7 @@ func (renderer *SceneRenderer) newBuffer(values []float32) unsafe.Pointer {
 }
 
 // Close lets go of the renderer's GPU objects. What it keeps in the scene's GPU fields (the
-// buffers and textures of meshes, instances, level variations and sky images) is let go of in the
+// buffers and textures of meshes, instances, data textures and sky images) is let go of in the
 // first frame after the program lets go of their object; what is still kept when the renderer
 // closes, and the planner's batches, stay.
 // TODO(akrck02): let go of those too when the renderer closes.
@@ -194,8 +191,8 @@ func (renderer *SceneRenderer) Close() {
 		renderer.pipelines.scene.opaque, renderer.pipelines.scene.blended, renderer.pipelines.scene.additive, renderer.pipelines.depthOnly, renderer.pipelines.depthMasked, renderer.pipelines.sky,
 		renderer.pipelines.constellationLines, renderer.pipelines.constellationPoints, renderer.pipelines.overlay,
 		renderer.depthStates.drawing, renderer.depthStates.blended, renderer.depthStates.shadow, renderer.depthStates.overlay,
-		renderer.shadowMap, renderer.seabedMap, renderer.placeholders.panorama, renderer.placeholders.cube,
-		renderer.placeholders.levelVariation, renderer.placeholders.shadingData, renderer.placeholders.instances, renderer.placeholders.uvs, renderer.textures.placeholder,
+		renderer.shadowMap, renderer.groundDepthMap, renderer.placeholders.panorama, renderer.placeholders.cube,
+		renderer.placeholders.shadingData, renderer.placeholders.instances, renderer.placeholders.uvs, renderer.textures.placeholder,
 		renderer.overlay.atlas, renderer.overlay.buffer,
 		renderer.device,
 	} {
@@ -205,8 +202,8 @@ func (renderer *SceneRenderer) Close() {
 }
 
 // Draw renders the scene from the camera into the window (width × height framebuffer pixels),
-// then its overlay on top, and shows the frame. seconds is the elapsed time, which animates water
-// and waterfalls.
+// then its overlay on top, and shows the frame. seconds is the elapsed time, which moves the
+// wind, the clouds and the shadings that read the time.
 func (renderer *SceneRenderer) Draw(world *scene.Scene, camera camera.Lens, width, height int, seconds float64) {
 	if width <= 0 || height <= 0 {
 		return
@@ -220,14 +217,13 @@ func (renderer *SceneRenderer) Draw(world *scene.Scene, camera camera.Lens, widt
 	}
 	started := time.Now()
 	plan := renderer.planner.Plan(world, camera, width, height, renderer.Shadows)
-	renderer.drawSeabed(frame, plan.GroundDepth)
+	renderer.drawGroundDepth(frame, plan.GroundDepth)
 	shadowsReady := renderer.drawShadows(frame, world.Environment, plan, seconds)
 	horizon := plan.Light.Horizon
 	clear := [4]C.float{C.float(horizon[0]), C.float(horizon[1]), C.float(horizon[2]), 1}
 	encoder := C.scenePassBeginMain(frame, &clear[0])
 	uniforms := frameUniformsFor(world.Environment, plan, camera, seconds, shadowsReady)
-	levelVariation, levelVariationActive := renderer.levelVariationTexture(world.Environment.Water)
-	scenePass := sceneResources{uniforms: &uniforms, levelVariation: levelVariation, levelVariationActive: levelVariationActive, lights: plan.Lights}
+	scenePass := sceneResources{uniforms: &uniforms, lights: plan.Lights}
 	renderer.drawCommands(encoder, plan.Opaque, plan.View, scenePass, false)
 	renderer.drawSky(encoder, world.Environment, plan, camera, seconds)
 	renderer.drawCommands(encoder, plan.Transparent, plan.View, scenePass, true)
@@ -271,14 +267,12 @@ func swapRedAndBlue(picture *image.NRGBA) {
 
 // sceneResources are what the scene shaders read besides a draw's own uniforms.
 type sceneResources struct {
-	uniforms             *frameUniforms
-	levelVariation       unsafe.Pointer
-	levelVariationActive bool
-	lights               []sceneplan.FrameLight // the frame's point lights, which each draw takes a few of
+	uniforms *frameUniforms
+	lights   []sceneplan.FrameLight // the frame's point lights, which each draw takes a few of
 }
 
-// bindScene sets the core's scene pipeline and what it reads: the frame's uniforms, the level
-// variation, the shadow and ground depth maps. Called again after the sky, which binds its own in
+// bindScene sets the core's scene pipeline and what it reads: the frame's uniforms, the shadow
+// and ground depth maps. Called again after the sky, which binds its own in
 // the same places.
 func (renderer *SceneRenderer) bindScene(encoder unsafe.Pointer, resources sceneResources, blended bool) {
 	C.sceneEncoderSetPipeline(encoder, renderer.pipelines.scene.pipeline(blended, false))
@@ -291,8 +285,8 @@ func (renderer *SceneRenderer) bindScene(encoder unsafe.Pointer, resources scene
 	C.sceneEncoderSetVertexBytes(encoder, unsafe.Pointer(resources.uniforms), size, 2)
 	C.sceneEncoderSetFragmentBytes(encoder, unsafe.Pointer(resources.uniforms), size, 0)
 	C.sceneEncoderSetFragmentTexture(encoder, renderer.shadowMapOrPlaceholder(), 0)
-	C.sceneEncoderSetFragmentTexture(encoder, renderer.seabedMap, 1)
-	renderer.bindCoreShading(encoder, resources.levelVariation)
+	C.sceneEncoderSetFragmentTexture(encoder, renderer.groundDepthMap, 1)
+	renderer.bindCoreShading(encoder)
 }
 
 // drawCommands draws opaque or transparent commands from the camera, through the planner's walk.
@@ -334,7 +328,7 @@ func (drawer *commandDrawer) SetBlending(blending sceneplan.Blending) {
 // shadow pass.
 func (drawer *commandDrawer) BeginCommand(command sceneplan.Command) {
 	if drawer.which == sceneplan.MainPass {
-		drawer.uniforms = drawUniformsFor(command, drawer.resources.levelVariationActive, drawer.resources.lights)
+		drawer.uniforms = drawUniformsFor(command, drawer.resources.lights)
 		drawer.useShadingOf(command.Material)
 	} else {
 		drawer.uniforms = casterUniforms(command)
@@ -411,7 +405,7 @@ func (renderer *SceneRenderer) drawShadows(frame unsafe.Pointer, environment sce
 	C.sceneEncoderSetDepthBias(encoder, 4, 2)
 	uniforms := shadowPassUniforms(environment, plan.Shadow.Region, seconds)
 	C.sceneEncoderSetVertexBytes(encoder, unsafe.Pointer(&uniforms), C.long(unsafe.Sizeof(uniforms)), 2)
-	renderer.bindCoreShading(encoder, renderer.placeholders.levelVariation)
+	renderer.bindCoreShading(encoder)
 	renderer.drawer = commandDrawer{renderer: renderer, encoder: encoder, which: sceneplan.ShadowPass}
 	for _, command := range plan.Commands {
 		if !sceneplan.CastsShadow(command) {
@@ -435,13 +429,13 @@ func (renderer *SceneRenderer) matchShadowResolution() {
 	renderer.shadowResolution = wanted
 }
 
-// shadowMapOrPlaceholder is the shadow map, or the seabed map before the first shadow is drawn:
+// shadowMapOrPlaceholder is the shadow map, or the ground depth map before the first shadow is drawn:
 // the shader reads neither then, but Metal wants a depth texture bound.
 func (renderer *SceneRenderer) shadowMapOrPlaceholder() unsafe.Pointer {
 	if renderer.shadowMap != nil {
 		return renderer.shadowMap
 	}
-	return renderer.seabedMap
+	return renderer.groundDepthMap
 }
 
 // setDepthPipeline puts in use, in a depth-only pass, the pipeline a caster in a material needs,
@@ -466,17 +460,17 @@ func (renderer *SceneRenderer) beginDepthPass(encoder unsafe.Pointer) {
 	renderer.maskedDepthInUse = false
 }
 
-// drawSeabed draws the depth of the ground seen from above when the plan says it changed.
-func (renderer *SceneRenderer) drawSeabed(frame unsafe.Pointer, plan sceneplan.GroundDepthPlan) {
+// drawGroundDepth draws the depth of the ground seen from above when the plan says it changed.
+func (renderer *SceneRenderer) drawGroundDepth(frame unsafe.Pointer, plan sceneplan.GroundDepthPlan) {
 	if !plan.Redraw || !plan.Available {
 		return
 	}
-	encoder := C.scenePassBeginDepth(frame, renderer.seabedMap)
+	encoder := C.scenePassBeginDepth(frame, renderer.groundDepthMap)
 	renderer.beginDepthPass(encoder)
 	C.sceneEncoderSetDepthState(encoder, renderer.depthStates.shadow)
-	uniforms := seabedPassUniforms(plan.Region)
+	uniforms := groundDepthPassUniforms(plan.Region)
 	C.sceneEncoderSetVertexBytes(encoder, unsafe.Pointer(&uniforms), C.long(unsafe.Sizeof(uniforms)), 2)
-	renderer.bindCoreShading(encoder, renderer.placeholders.levelVariation)
+	renderer.bindCoreShading(encoder)
 	for _, command := range plan.Casters {
 		// the whole mesh, without culling or levels of detail
 		renderer.setDepthPipeline(encoder, command.Material)
@@ -491,31 +485,6 @@ func (renderer *SceneRenderer) drawSeabed(frame unsafe.Pointer, plan sceneplan.G
 		renderer.drawMesh(encoder, mesh, renderer.placeholders.instances, 0, &ground)
 	}
 	C.sceneEncoderEnd(encoder)
-}
-
-// levelVariationTexture returns the texture of the water's level variation, uploading it when new
-// or changed, and whether there is one; without one, a flat placeholder.
-func (renderer *SceneRenderer) levelVariationTexture(water *scene.Water) (unsafe.Pointer, bool) {
-	variation := levelVariationOf(water)
-	if variation == nil {
-		return renderer.placeholders.levelVariation, false
-	}
-	current := variation.TakeChanges()
-	texture := copyIn[*metalVariation](renderer.collected, &variation.GPU)
-	if !texture.outdated(current) {
-		return texture.handle, true
-	}
-	if texture == nil {
-		texture = &metalVariation{}
-		keepCopy(renderer.collected, variation, &variation.GPU, texture)
-	}
-	C.sceneRelease(texture.handle)
-	data := sceneplan.InterleaveHarmonics(variation)
-	*texture = metalVariation{handle: renderer.newTexture(C.sceneFormatRG32Float, variation.Columns, variation.Rows, false, false), version: current}
-	if len(data) > 0 {
-		C.sceneTextureWrite(texture.handle, 0, C.int(variation.Columns), C.int(variation.Rows), unsafe.Pointer(&data[0]), C.long(variation.Columns*8))
-	}
-	return texture.handle, true
 }
 
 // drawSky paints the sky where the opaque scene left the far plane uncovered, then the

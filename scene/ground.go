@@ -149,7 +149,7 @@ func triangleExtent(triangle groundTriangle) (minimum, maximum [2]float32) {
 }
 
 const (
-	// mostCellsATriangle is the most cells a triangle is listed in; one that covers more (a sea
+	// mostCellsATriangle is the most cells a triangle is listed in; one that covers more (a wide
 	// floor of two triangles under a detailed island) is tested at every question instead.
 	mostCellsATriangle = 16
 	// farthestCell is the most cells from the ground's corner a cell may be numbered, on either
@@ -260,7 +260,7 @@ func (index *groundIndex) countCellsTouched() (listed, large int) {
 func (index *groundIndex) cellsOfTriangle(triangle groundTriangle) (firstColumn, firstRow, lastColumn, lastRow int, listed bool) {
 	firstColumn, firstRow, lastColumn, lastRow, numbered := index.cellsUnder(triangle)
 	columns, rows := lastColumn-firstColumn+1, lastRow-firstRow+1
-	// each side is checked before their product: a sea floor's would pass a 32-bit int's range
+	// each side is checked before their product: a wide floor's would pass a 32-bit int's range
 	// (the 3DS), wrap below zero and pass for a few cells
 	listed = numbered && columns <= mostCellsATriangle && rows <= mostCellsATriangle && columns*rows <= mostCellsATriangle
 	return firstColumn, firstRow, lastColumn, lastRow, listed

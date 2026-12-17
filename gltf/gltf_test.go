@@ -68,7 +68,7 @@ func totalLength(parts ...[]byte) int {
 }
 
 // A file with a ground node, an instanced node and the renderer's extras is read into a scene
-// with each: the mesh, its water material, the instances, the environment and the ground heights.
+// with each: the mesh, its unlit material, the instances, the environment and the ground heights.
 func TestAFileIsReadWithItsGroundInstancesAndExtras(test *testing.T) {
 	loaded, err := LoadScene(groundAndTreesFile(test))
 	if err != nil {
@@ -81,14 +81,14 @@ func TestAFileIsReadWithItsGroundInstancesAndExtras(test *testing.T) {
 	if len(terrain.Indices) != 3 || len(terrain.Colors) != 12 || math.Abs(float64(terrain.Colors[0]-1)) > 1e-6 {
 		test.Fatalf("mesh not read correctly: %+v", terrain)
 	}
-	if terrain.Material == nil || terrain.Material.Kind != scene.WaterKind || !terrain.Material.Transparent {
+	if terrain.Material == nil || terrain.Material.Kind != scene.UnlitKind || !terrain.Material.Transparent {
 		test.Fatalf("material not read: %+v", terrain.Material)
 	}
 	trees := loaded.Nodes[1].Instances
 	if trees == nil || len(trees.Transforms) != 2 || trees.Transforms[1][12] != 2 {
 		test.Fatalf("instances not read: %+v", trees)
 	}
-	if loaded.Environment.VerticalScale != 2 || loaded.Environment.Water == nil || loaded.Environment.Water.Level != 0.5 {
+	if loaded.Environment.VerticalScale != 2 || loaded.Environment.Wind.Strength != 0.5 {
 		test.Fatalf("environment not read: %+v", loaded.Environment)
 	}
 	// ground height inside the triangle (the instanced node is not ground)
@@ -102,8 +102,8 @@ func TestAFileIsReadWithItsGroundInstancesAndExtras(test *testing.T) {
 }
 
 // groundAndTreesFile writes a GLB of one coloured triangle drawn twice: as the ground ("terrain",
-// in a water material) and as two instances ("trees"), with a vertical scale and a water level in
-// the scene's extras. It returns the file's path.
+// in an unlit, translucent material) and as two instances ("trees"), with a vertical scale and a
+// wind in the scene's extras. It returns the file's path.
 func groundAndTreesFile(test *testing.T) string {
 	// triangle on the XZ plane rising to y=10 at the far corner
 	positions := littleEndianFloats(0, 0, 0, 10, 0, 0, 0, 10, 10)
@@ -114,13 +114,13 @@ func groundAndTreesFile(test *testing.T) string {
 	document := map[string]any{
 		"asset":  map[string]any{"version": "2.0"},
 		"scene":  0,
-		"scenes": []any{map[string]any{"nodes": []int{0, 1}, "extras": map[string]any{"environment": map[string]any{"verticalScale": 2, "water": map[string]any{"level": 0.5}}}}},
+		"scenes": []any{map[string]any{"nodes": []int{0, 1}, "extras": map[string]any{"environment": map[string]any{"verticalScale": 2, "wind": map[string]any{"strength": 0.5}}}}},
 		"nodes": []any{
 			map[string]any{"name": "terrain", "mesh": 0, "extras": map[string]any{"ground": true}},
 			map[string]any{"name": "trees", "mesh": 0, "extensions": map[string]any{"EXT_mesh_gpu_instancing": map[string]any{"attributes": map[string]int{"TRANSLATION": 3}}}},
 		},
 		"meshes":    []any{map[string]any{"primitives": []any{map[string]any{"attributes": map[string]int{"POSITION": 0, "COLOR_0": 1}, "indices": 2, "material": 0}}}},
-		"materials": []any{map[string]any{"pbrMetallicRoughness": map[string]any{"baseColorFactor": []float32{1, 1, 1, 0.5}}, "alphaMode": "BLEND", "extras": map[string]any{"kind": "water"}}},
+		"materials": []any{map[string]any{"pbrMetallicRoughness": map[string]any{"baseColorFactor": []float32{1, 1, 1, 0.5}}, "alphaMode": "BLEND", "extras": map[string]any{"kind": "unlit"}}},
 		"accessors": []any{
 			map[string]any{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"},
 			map[string]any{"bufferView": 1, "componentType": 5121, "normalized": true, "count": 3, "type": "VEC4"},
@@ -265,7 +265,7 @@ func TestANumberThatNamesNoPartIsRefused(test *testing.T) {
 }
 
 // The island read from embedded bytes (ReadScene, lesson 6's embed program) brings what the file
-// opened by its path does: the label, the sea, the walkable ground and the lamp.
+// opened by its path does: the label, the wind, the walkable ground and the lamp.
 func TestTheTutorialsIslandReadFromBytesIsTheIslandLoadedFromItsPath(test *testing.T) {
 	islandFile, err := os.ReadFile(tutorialIslandPath)
 	if err != nil {
@@ -282,8 +282,8 @@ func TestTheTutorialsIslandReadFromBytesIsTheIslandLoadedFromItsPath(test *testi
 	if len(read.Overlay.Labels) != len(loaded.Overlay.Labels) || read.Overlay.Labels[0].Text != loaded.Overlay.Labels[0].Text {
 		test.Errorf("read from bytes the labels are %+v; from the path %+v", read.Overlay.Labels, loaded.Overlay.Labels)
 	}
-	if read.Environment.Water == nil || *read.Environment.Water != *loaded.Environment.Water {
-		test.Errorf("read from bytes the sea is %+v; from the path %+v", read.Environment.Water, loaded.Environment.Water)
+	if read.Environment.Wind != loaded.Environment.Wind {
+		test.Errorf("read from bytes the wind is %+v; from the path %+v", read.Environment.Wind, loaded.Environment.Wind)
 	}
 	readHeight, readOnGround := read.GroundHeight(0, 0)
 	loadedHeight, loadedOnGround := loaded.GroundHeight(0, 0)
@@ -373,7 +373,7 @@ func indexedColouredTriangle() (map[string]any, []byte) {
 			map[string]any{"primitives": []any{map[string]any{"attributes": map[string]int{"POSITION": 0, "COLOR_0": 3}, "indices": 2}},
 				"extras": map[string]any{"ground": true}},
 		},
-		"materials": []any{map[string]any{"extras": map[string]any{"kind": "water", "texture": "cobbles", "textureScale": 2, "sway": 0.5}}},
+		"materials": []any{map[string]any{"extras": map[string]any{"kind": "glow", "texture": "cobbles", "textureScale": 2, "sway": 0.5}}},
 		"accessors": []any{
 			map[string]any{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"},
 			map[string]any{"bufferView": 0, "byteOffset": 12, "componentType": 5121, "normalized": true, "count": 3, "type": "VEC4"},
@@ -390,7 +390,7 @@ func indexedColouredTriangle() (map[string]any, []byte) {
 
 // dressedScene is the masked triangle, one corner moved by a sparse substitute, in a scene whose
 // extras set its sun, fog, snow and wind, a sky with stars, a moon, clouds and a constellation,
-// and water whose level varies over two cells.
+// and an accessor of two heights that no part of the file names.
 func dressedScene() (map[string]any, []byte) {
 	document, positions := maskedTriangle()
 	heights, moved := littleEndianFloats(0.5, -0.5), littleEndianFloats(0, 1, 1)
@@ -411,11 +411,9 @@ func dressedScene() (map[string]any, []byte) {
 		"constellations": []any{map[string]any{"name": "Kite", "stars": []any{[]float32{0, 1, 0}, []float32{1, 1, 0}},
 			"lines": []any{[]int{0, 1}}}},
 	}
-	water := map[string]any{"level": 1, "deep": []float32{0, 0, 0.5, 1}, "variation": map[string]any{
-		"minimum": []float32{0, 0}, "maximum": []float32{10, 10}, "columns": 2, "rows": 1, "inPhase": 1, "inQuadrature": 1}}
 	document["scenes"].([]any)[0].(map[string]any)["extras"] = map[string]any{"environment": map[string]any{
 		"sunDirection": []float32{0, 1, 1}, "ambient": 0.3, "fog": map[string]any{"near": 10, "far": 100},
-		"snow": map[string]any{"level": 5}, "wind": map[string]any{"strength": 2}, "water": water, "sky": sky,
+		"snow": map[string]any{"level": 5}, "wind": map[string]any{"strength": 2}, "sky": sky,
 	}}
 	return document, data
 }
@@ -651,15 +649,13 @@ func TestTheTutorialsIslandIsTheOneItsMakerWrites(test *testing.T) {
 	}
 }
 
-// Lesson 6's checkpoint promises that the island's label, sea and walkable ground come with the
-// file, and its code finds the lamp by name.
-func TestTheTutorialsIslandBringsItsLabelSeaGroundAndLamp(test *testing.T) {
+// Lesson 6's checkpoint promises that the island's label and walkable ground come with the file,
+// and its code finds the lamp by name. Its sea comes with the water package's reader
+// (waterfile's TestTheIslandFileOpensWithItsSea).
+func TestTheTutorialsIslandBringsItsLabelGroundAndLamp(test *testing.T) {
 	world, err := LoadScene(tutorialIslandPath)
 	if err != nil {
 		test.Fatal(err)
-	}
-	if world.Environment.Water == nil || world.Environment.Water.Level != 1 {
-		test.Errorf("the sea is %+v, want one at a level of 1", world.Environment.Water)
 	}
 	if height, onGround := world.GroundHeight(0, 0); !onGround || math.Abs(float64(height)-islandHillHeight) > 0.01 {
 		test.Errorf("the ground in the middle is %v (found %v), want %v", height, onGround, islandHillHeight)

@@ -38,13 +38,11 @@ func (drawer *commandDrawer) useProgramFor(material *scene.Material) bool {
 	return true
 }
 
-// setSurface sets, in the main pass, the material a command is drawn with, the sea's tides and
-// the command's lights.
+// setSurface sets, in the main pass, the material a command is drawn with and the command's
+// lights.
 func (drawer *commandDrawer) setSurface(command sceneplan.Command, material *scene.Material) {
 	renderer, program := drawer.renderer, drawer.program
 	renderer.setMaterial(program, material)
-	program.setInteger("levelVariationEnabled", boolToInteger(command.SeaSurface && renderer.levelVariation.active))
-	program.setInteger("seaSurface", boolToInteger(command.SeaSurface))
 	renderer.setDrawLights(program, command.Lights)
 }
 
@@ -92,7 +90,7 @@ func (drawer *commandDrawer) Draw(batch sceneplan.Batch, material *scene.Materia
 }
 
 // passBias is the depth bias a pass draws a material with: its own in the main pass, which the
-// bias is for, and none in the depth-only ones (the sun's shadow map, the seabed), which see the
+// bias is for, and none in the depth-only ones (the sun's shadow map, the ground depth map), which see the
 // world from elsewhere and are never given the camera's position.
 func passBias(material *scene.Material, which sceneplan.Pass) float32 {
 	if which != sceneplan.MainPass {

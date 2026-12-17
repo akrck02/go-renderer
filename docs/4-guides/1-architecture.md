@@ -195,14 +195,14 @@ nothing. A program that sets one of those callbacks itself should call the one i
   (an endless ground, a sky dome): it is never culled, casts no shadow and is drawn last of its
   kind.
 - **Meshes** with positions, per-vertex normals, colours and UVs, indices and a **material**:
-  `lit`, `unlit`, `water` or `waterfall`, with an optional texture (a picture of the program's, or
+  `lit`, `unlit` or `glow`, with an optional texture (a picture of the program's, or
   a built-in one: cobbles, masonry, planks, panels, grid…), a glow, a sway (how much the wind
   bends it) and a depth bias. A material may also carry its own `Shading`: sources for each
   shading language, a simple look for chips without fragment shaders, up to eight parameters and
   two `DataTexture` grids, and whether it reads the ground's depth below it.
 - **Instances**: one mesh drawn many times (GPU instancing), each copy with its transform and tint.
 - **Levels of detail**: simpler versions of a mesh for when it looks small on screen.
-- **The environment**: sun, sky, fog, water plane, wind, snow and foliage tint, and the vertical
+- **The environment**: sun, sky, fog, wind, snow and foliage tint, and the vertical
   exaggeration. `scene.Sky` describes the sky over a whole day, and `Environment.Daylight()`
   derives, from the sun's height, the sky colours and the light of the moment (sun by day, moon by
   night). An `Environment` written by hand may leave its light out: `Effective()` gives
@@ -213,7 +213,7 @@ Meshes and instances can be marked `Dirty` so a simulation changes them and the 
 them again; `Instances.MarkChanged(indices...)` uploads only the instances that changed.
 One scene may be drawn by several renderers (two windows, a view and a small map), so the marks
 are counted rather than cleared away. Every reader of a mark, a backend or a planner, calls
-`TakeChanges` on the mesh, instances, data texture or water level variation: it counts any pending mark into a
+`TakeChanges` on the mesh, instances or data texture: it counts any pending mark into a
 version and returns it, and a version other than the one the reader kept is a change. Instances
 also keep the indices marked, which each planner reads from the version it last applied
 (`ChangedSince`). Each renderer's GPU handles keep the version they were filled at, so the second
@@ -221,7 +221,7 @@ window uploads again what the first took the mark of. gles and opengl keep it th
 `internal/handles`, the 3DS and Metal in their own records. A thing copied by value (`variant := *mesh`, `night := *day`, given a shape or a picture
 of its own) carries the original's handles in its `GPU` field. `internal/handles` keeps each list
 with the field it was made in, so a copy's field, at another address, is given a list of its own
-and the copy is uploaded as new, for meshes, instances, water variations and sky images alike.
+and the copy is uploaded as new, for meshes, instances, data textures and sky images alike.
 Metal, which keeps its handles without it, would still draw such a copy with the original's.
 `GroundHeight(x, z)` answers the height of the walkable meshes through a grid index. Its cells are
 about as wide as a typical triangle, and only the cells that hold ground are kept, as a sorted
@@ -236,8 +236,9 @@ pays for the raft's triangles, not the island's.
 `gltf.LoadScene` reads glTF 2.0 (`.glb` or `.gltf`): the node hierarchy, `COLOR_0`, quantized
 attributes (`KHR_mesh_quantization`: integer positions, normals, colours and indices),
 `EXT_mesh_gpu_instancing` (with a `_COLOR` per instance), and the renderer's
-[extras](4-gltf-extras.md): environment, sky, water, material kinds, levels of detail and walkable
-ground.
+[extras](4-gltf-extras.md): environment, sky, material kinds, levels of detail and walkable
+ground. Extras the loader does not know, such as a file's sea, are read by the extensions the
+program passes in (`gltf.Extension`; `waterfile.NewReader()` for water).
 
 `gltf.ReadScene` reads the same from a `.glb`'s content (any `io.Reader`), for programs with no file system
 (a web page) or that carry their scene inside them.
@@ -275,12 +276,11 @@ forest of a hundred thousand trees costs a few draw calls. Every frame goes thro
    gradient, twilight glow, stars that turn around the celestial pole, a moon with phases that
    lights the night, clouds that drift with the wind, constellations, or skybox images
    (equirectangular panoramas or six cube faces, one for the day and one for the night).
-5. **Water** and the other see-through surfaces. Water is coloured by its depth, read from the
-   ground depth map: a top-down depth map of the ground, drawn before the shadows only when a
-   surface in the frame reads it, once per scene and again when a ground mesh or its instances
-   change (still marked `Dirty`, or at a version the map was not
-   drawn from); waves, foam on the shore, tides that
-   rise and fall differently from place to place, and waterfalls.
+5. **See-through surfaces**, after the sky, farthest first. A surface whose shading reads the
+   ground's depth below it learns it from the ground depth map: a top-down depth map of the
+   ground, drawn before the shadows only when a surface in the frame reads it, once per scene and
+   again when a ground mesh or its instances change (still marked `Dirty`, or at a version the
+   map was not drawn from). The `water` package's sea is one such surface.
 6. **Overlay.** Labels over things in the world, a header and fading notices, and on top of them
    a free 2D drawing (`Overlay.Drawing`, a `draw2d.List`), in screen space from two atlases, one of
    glyphs and shapes and one of pictures (see [the overlay](3-overlay.md)).
@@ -334,8 +334,9 @@ file per shading language.
 web island) does not carry the glTF loader. `Sea.Blocks` tells the viewer where the walker cannot
 go (`viewer.Options.Blocked`).
 
-The core's own sea (`scene.Environment.Water`, the `WaterKind` and `WaterfallKind` kinds) still
-draws for a scene that sets it, until it is removed (proposal 7).
+The core knows nothing of water: no type, kind or shader of the core names it, and a rules test
+(`rules/water_outside_the_core_test.go`) keeps it so. What replaced each name the core had is on
+[moving to v0.5](../6-project/3-moving-to-v0.5.md#water-moved-out-of-the-core).
 
 ### What each renderer draws of a material
 
@@ -354,7 +355,7 @@ honours only the fields they stand for (`BlendingOf(command) == BlendAdditive` s
 | Field | What it asks | Worked out by | opengl | gles | metal | nintendo3ds |
 |---|---|---|---|---|---|---|
 | `Name` | nothing: it names the material for people and files | — | — | — | — | — |
-| `Kind` | a shading model: lit, unlit, water, a waterfall or a glow | each renderer | yes | yes | yes | yes |
+| `Kind` | a shading model: lit, unlit or a glow | each renderer | yes | yes | yes | yes |
 | `BaseColor` | a colour multiplied with the vertex colours | `sceneplan.BaseColorOf` | yes | yes | yes | yes |
 | `DoubleSided` | both faces drawn; when false, the back is left out | each renderer | yes | yes | yes | no |
 | `Transparent` | blending over what is behind, drawn after what is opaque | `sceneplan.BlendingOf` | yes | yes | yes | yes |

@@ -1,7 +1,6 @@
 package scene
 
 import (
-	"math"
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
@@ -82,34 +81,5 @@ func TestTheEffectiveExamplesLowSunIsAboveTheHorizon(test *testing.T) {
 	sketched := Environment{SunDirection: graphics.Vector{0, 0.3, 1, 0}} // as the example writes it
 	if light := sketched.Daylight(); light.SunVisible == 0 {
 		test.Errorf("the example's low sun %v is under the horizon: day amount %v", sketched.SunDirection, light.DayAmount)
-	}
-}
-
-// Water left with zero lengths and depths takes each default its field's comment names, in
-// chain from the size; a length or depth it sets is kept, and one below zero counts as unset.
-func TestWaterTakesTheDefaultOfEachLengthAndDepthLeftZero(test *testing.T) {
-	derived := (&Water{Size: 4000}).Effective()
-	if derived.WaveLength != 2 || derived.FloorDepth != 8 || derived.ColorDepth != 1 || derived.ShoreFade != 0.05 {
-		test.Errorf("water 4000 wide: wave %v, floor %v, colour %v, shore %v; want 2, 8, 1 and 0.05",
-			derived.WaveLength, derived.FloorDepth, derived.ColorDepth, derived.ShoreFade)
-	}
-	set := Water{Size: 4000, WaveLength: 3, FloorDepth: -1, ColorDepth: 4, ShoreFade: 0.5}
-	if kept := set.Effective(); kept.WaveLength != 3 || kept.FloorDepth != 8 || kept.ColorDepth != 4 || kept.ShoreFade != 0.5 {
-		test.Errorf("water set in part: %+v; want its own wave, colour and shore, and the default floor", kept)
-	}
-}
-
-// Hunter q, round 300: b167 (7746f7a) turned the Effective* methods' `field > 0` into
-// `field <= 0`, which differ for a length that is not a number (a ratio worked out from 0/0).
-// Before, such water took each default, as one left zero does; now the NaN is kept, its floor
-// is drawn at no depth and WaveLengthFor gives 1 instead of Size / 2000. `!(field > 0)` keeps it.
-
-// A water length or depth that is not a number is unset, as before b167: it takes its default.
-func TestAWaterLengthThatIsNotANumberTakesItsDefault(test *testing.T) {
-	notANumber := float32(math.NaN())
-	water := Water{Size: 4000, WaveLength: notANumber, FloorDepth: notANumber, ColorDepth: notANumber, ShoreFade: notANumber}
-	if got := water.Effective(); got.WaveLength != 2 || got.FloorDepth != 8 || got.ColorDepth != 1 || got.ShoreFade != 0.05 {
-		test.Errorf("water 4000 wide with NaN lengths: wave %v, floor %v, colour %v, shore %v; want 2, 8, 1 and 0.05, as before",
-			got.WaveLength, got.FloorDepth, got.ColorDepth, got.ShoreFade)
 	}
 }

@@ -83,7 +83,7 @@ func liveNames() map[string]bool {
 	return live
 }
 
-// A scene renderer that cannot be made (here its seabed map, larger than any texture) deletes
+// A scene renderer that cannot be made (here its ground depth map, larger than any texture) deletes
 // what the steps before the failing one made: a program that tries again with other settings, or
 // goes on without a scene, keeps nothing on the GPU it cannot reach.
 func TestASceneRendererThatCannotBeMadeLeavesNothingBehind(test *testing.T) {
@@ -94,7 +94,7 @@ func TestASceneRendererThatCannotBeMadeLeavesNothingBehind(test *testing.T) {
 	renderer, err := newSceneRenderer(overlay.Fonts{}, 2*largestSide)
 	if err == nil {
 		renderer.Release()
-		test.Fatal("a seabed map larger than any texture was made")
+		test.Fatal("a ground depth map larger than any texture was made")
 	}
 	for name := range liveNames() {
 		if !before[name] {

@@ -190,15 +190,6 @@ func TestAChildIsPlannedAtItsParentsPlaceAndAHiddenOneNotAtAll(test *testing.T) 
 	}
 }
 
-func TestWaterAddsAnOpaqueFloorAndATransparentSeaSurface(test *testing.T) {
-	world := scene.New()
-	world.Environment.Water = &scene.Water{Size: 100}
-	frame := NewPlanner(MergingStore{}).Plan(world, lookingDownMinusZ, 800, 600, ShadowSettings{})
-	if len(frame.Opaque) != 1 || len(frame.Transparent) != 1 || !frame.Transparent[0].SeaSurface || frame.Opaque[0].SeaSurface {
-		test.Fatalf("got %d opaque and %d transparent; want the floor, then the sea surface", len(frame.Opaque), len(frame.Transparent))
-	}
-}
-
 // A Lens with no Up is seen as one with +y up, as its zero field of view and clipping planes take
 // their defaults and as viewpoint.RayThrough already reads it: the view matrix of a zero up is a
 // cross product of nothing, every vertex lands on the screen's middle, and the frame is empty
@@ -230,73 +221,6 @@ func TestAFrameOfNoSizeHasFiniteMatrices(test *testing.T) {
 	matrices := ComputeCameraMatrices(lens, 0, 0)
 	if hasNotANumber(matrices.Projection) || hasNotANumber(matrices.ViewProjection) {
 		test.Errorf("a 0×0 frame has projection %v and view-projection %v", matrices.Projection, matrices.ViewProjection)
-	}
-}
-
-// halfWidthOf is how far the frame's first command that is wanted reaches from its middle along x.
-func halfWidthOf(test *testing.T, frame Frame, wanted func(Command) bool) float32 {
-	test.Helper()
-	for _, command := range frame.Commands {
-		if !wanted(command) {
-			continue
-		}
-		var reach float32
-		positions := command.Node.Mesh.Positions
-		for index := 0; index < len(positions); index += 3 {
-			reach = max(reach, positions[index])
-		}
-		return reach
-	}
-	test.Fatal("the frame has no such command")
-	return 0
-}
-
-// isSeaSurface and isWaterFloor tell the two commands water adds apart.
-func isSeaSurface(command Command) bool { return command.SeaSurface }
-func isWaterFloor(command Command) bool {
-	return command.Node != nil && command.Node.Name == "water floor"
-}
-
-// A sea made larger, or smaller, between frames is planned at its new size, its surface and the
-// dark floor under it: kept at the first size, a grown sea ended 50 units from the camera, and
-// showed the sky through its translucent surface past the old floor's edge.
-func TestAResizedSeaIsPlannedAtItsNewSize(test *testing.T) {
-	world := scene.New()
-	world.Environment.Water = &scene.Water{Level: 0, Size: 100}
-	lens := viewpoint.Lens{Position: graphics.Vector{0, 10, 10, 1}, Up: graphics.Vector{0, 1, 0, 0}, Near: 0.1, Far: 2000}
-	planner := NewPlanner(MergingStore{})
-	for _, size := range []float32{100, 1000, 40} {
-		world.Environment.Water.Size = size
-		frame := planner.Plan(world, lens, 640, 480, ShadowSettings{})
-		for name, wanted := range map[string]func(Command) bool{"surface": isSeaSurface, "floor": isWaterFloor} {
-			if reach := halfWidthOf(test, frame, wanted); reach != size/2 {
-				test.Errorf("the %s of a sea %v across reaches %v from its middle, want %v", name, size, reach, size/2)
-			}
-		}
-	}
-}
-
-// Once a sea is resized, the next frames of the same sea make nothing new.
-func TestAFrameOfASeaAlreadyResizedAllocatesNothing(test *testing.T) {
-	world := scene.New()
-	world.Environment.Water = &scene.Water{Level: 0, Size: 100}
-	lens := viewpoint.Lens{Position: graphics.Vector{0, 10, 10, 1}, Up: graphics.Vector{0, 1, 0, 0}, Near: 0.1, Far: 2000}
-	planner := NewPlanner(MergingStore{})
-	planner.Plan(world, lens, 640, 480, ShadowSettings{})
-	world.Environment.Water.Size = 1000
-	planner.Plan(world, lens, 640, 480, ShadowSettings{})
-	allocations := testing.AllocsPerRun(10, func() { planner.Plan(world, lens, 640, 480, ShadowSettings{}) })
-	if allocations != 0 {
-		test.Errorf("a frame of a sea already resized allocates %v times", allocations)
-	}
-}
-
-func TestAWaterGridHas256CellsASideUnlessAskedForFewer(test *testing.T) {
-	if cells := len(newWaterGrid(100, 0).Indices) / 6; cells != 256*256 {
-		test.Fatalf("%d cells by default, want 256 × 256", cells)
-	}
-	if cells := len(newWaterGrid(100, 32).Indices) / 6; cells != 32*32 {
-		test.Fatalf("%d cells, want 32 × 32", cells)
 	}
 }
 
@@ -340,23 +264,5 @@ func TestAMeshsFirstLevelOfEachKindIsItsFinest(test *testing.T) {
 	mesh.Material, mesh.Details = card, []scene.DetailLevel{{Mesh: &scene.Mesh{Material: coarserCard}}}
 	if opaque, _ := firstLevelOfEachKind(mesh); opaque != nil {
 		test.Errorf("a mesh with no opaque version has the opaque material %p", opaque)
-	}
-}
-
-// The shaders divide by the wave length, so a scene without water, or with a sea of no size and
-// no wave length, waves by 1 rather than by nothing; a sea's own wave length is kept.
-func TestTheWaveLengthIsOneWithoutWaterAndTheSeasOwnWithIt(test *testing.T) {
-	for _, each := range []struct {
-		name  string
-		water *scene.Water
-		want  float32
-	}{
-		{"no water", nil, 1},
-		{"a sea of no size", &scene.Water{}, 1},
-		{"a sea with its wave length", &scene.Water{WaveLength: 8}, 8},
-	} {
-		if got := WaveLengthFor(each.water); got != each.want {
-			test.Errorf("%s: wave length %v, want %v", each.name, got, each.want)
-		}
 	}
 }

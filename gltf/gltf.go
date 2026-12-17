@@ -15,8 +15,8 @@
 //     meshes, materials and how textures lie on them (UVs, samplers, transforms)
 //   - gltf_pictures.go: every picture a scene names, a texture's or the sky's: where its bytes
 //     are, that it is a PNG or JPEG of the format declared, and what decoding it takes
-//   - gltf_environment.go, gltf_sky.go, gltf_level_variation.go and gltf_overlay.go: the
-//     renderer's extras (fog and water, the sky, the water's changing level, labels and header),
+//   - gltf_environment.go, gltf_sky.go and gltf_overlay.go: the renderer's extras (light, fog,
+//     snow and wind, the sky, labels and header),
 //     with gltf_extras.go reading their numbers
 //   - gltf_extensions.go: the extensions a program passes in, to read extras of its own
 //   - model.go: LoadModel, for the immediate-mode contract
@@ -145,7 +145,7 @@ type gltfTextures struct {
 // the file or beside it; its sampler's wrapping along u, and nearest magnification as sharp),
 // doubleSided, alphaMode and alphaCutoff; EXT_mesh_gpu_instancing (TRANSLATION, ROTATION, SCALE and a custom
 // _COLOR); KHR_mesh_quantization; KHR_texture_transform on the base colour texture. A file that requires any other extension is refused with
-// ExtensionRequired. The extras the renderer reads (sky, water, ground, labels…), and what makes a file
+// ExtensionRequired. The extras the renderer reads (sky, ground, labels…), and what makes a file
 // invalid-gltf, are in docs/4-guides/4-gltf-extras.md. Extras the loader does not know are read by
 // the extensions passed in, in their order (Extension).
 func LoadScene(path string, extensions ...Extension) (*scene.Scene, error) {

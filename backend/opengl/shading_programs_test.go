@@ -1,6 +1,7 @@
 package opengl
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/akrck02/go-renderer/backend/gles"
@@ -10,6 +11,8 @@ import (
 	"github.com/akrck02/go-renderer/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
+	"github.com/go-gl/gl/v4.1-core/gl"
+	"github.com/go-gl/glfw/v3.4/glfw"
 )
 
 // lavaSource is a made-up surface that is not water: it glows with its first parameter where its
@@ -145,4 +148,88 @@ func islandShadings(world *scene.Scene) []*scene.Shading {
 		}
 	})
 	return shadings
+}
+
+// firstTexel is the first texel's first channel of a float texture in the current context.
+func firstTexel(texture uint32) float32 {
+	var width, height int32
+	gl.BindTexture(gl.TEXTURE_2D, texture)
+	gl.GetTexLevelParameteriv(gl.TEXTURE_2D, 0, gl.TEXTURE_WIDTH, &width)
+	gl.GetTexLevelParameteriv(gl.TEXTURE_2D, 0, gl.TEXTURE_HEIGHT, &height)
+	// GetTexImage writes the whole texture: room for all of it, four values a texel
+	texels := make([]float32, max(4*int(width)*int(height), 4))
+	gl.GetTexImage(gl.TEXTURE_2D, 0, gl.RGBA, gl.FLOAT, gl.Ptr(texels))
+	gl.BindTexture(gl.TEXTURE_2D, 0)
+	return texels[0]
+}
+
+// A data texture copied from one already drawn (variant := *texture, with values of its own)
+// carries the original's handles in DataTexture.GPU, as a mesh copied by value does in Mesh.GPU:
+// it must get a texture of its own, not be drawn with the original's, which holds the original's
+// values.
+func TestADataTextureCopiedFromADrawnOneGetsATextureOfItsOwn(test *testing.T) {
+	store := newDataTextureStore(handlesTestOwner(test))
+	test.Cleanup(store.deleteAll)
+	original := &scene.DataTexture{Columns: 2, Rows: 2, Channels: 1, Values: []float32{0, 0, 0, 0}}
+	drawn := store.upload(original)
+	variant := *original
+	variant.Values = []float32{1, 1, 1, 1}
+	if texture := store.upload(&variant); texture == drawn {
+		test.Errorf("the variant was given the original's texture %d, which holds the original's values", texture)
+	}
+}
+
+// A data texture changed while two windows draw it is uploaded again in both: the first renderer
+// takes Dirty with TakeChanges, and the second tells the change by its texture's version. Each
+// window must hold the new values, not only the same as the other: a renderer that set Dirty to
+// false without counting it (scene's change-mark contract) would leave the second window with
+// the old ones.
+func TestADataTextureChangedWhileTwoWindowsDrawItIsUploadedInBoth(test *testing.T) {
+	openTestContext(test, lightTestSide, lightTestSide)
+	firstWindow := glfw.GetCurrentContext()
+	world, lens := nightGround()
+	lava := lavaShading()
+	world.Nodes[0].Mesh.Material.Shading = lava
+	windows := []*glfw.Window{firstWindow, openSecondContext(test)}
+	renderers := make([]*SceneRenderer, 0, len(windows))
+	for _, window := range windows {
+		window.MakeContextCurrent()
+		renderer := newTestSceneRenderer(test)
+		renderer.Draw(world, lens, lightTestSide, lightTestSide, 0)
+		renderers = append(renderers, renderer)
+	}
+	const changedHeat = 0.25
+	heat := lava.DataTextures[0]
+	heat.Values[0], heat.Dirty = changedHeat, true
+	texels := make([]float32, len(windows))
+	for index, window := range windows {
+		window.MakeContextCurrent()
+		renderers[index].Draw(world, lens, lightTestSide, lightTestSide, 0)
+		texture, _, _ := handles.In[SceneRenderer, uint32](&heat.GPU).Of(renderers[index].self)
+		texels[index] = firstTexel(texture)
+	}
+	firstWindow.MakeContextCurrent()
+	for index, texel := range texels {
+		if texel != changedHeat {
+			test.Errorf("window %d holds %v after the change; want %v", index, texel, float32(changedHeat))
+		}
+	}
+}
+
+// A data texture one column wider than the device's largest texture is readable
+// (DataTexture.Readable), so a shading reads its values on the GPU as a program reads them on the
+// processor (a sea's tide lifts the surface where floating things rise): it is fitted to the
+// device, as every picture uploaded is. Uploaded as it is, the texture is refused, and the
+// shading reads zeros.
+func TestADataTextureWiderThanTheDevicesTexturesIsStillRead(test *testing.T) {
+	store := newDataTextureStore(handlesTestOwner(test))
+	test.Cleanup(store.deleteAll)
+	var largestSide int32
+	gl.GetIntegerv(gl.MAX_TEXTURE_SIZE, &largestSide)
+	const value = 1
+	columns := int(largestSide) + 1
+	wide := &scene.DataTexture{Columns: columns, Rows: 1, Channels: 1, Values: slices.Repeat([]float32{value}, columns)}
+	if texel := firstTexel(store.upload(wide)); texel != value {
+		test.Errorf("the GPU's texture starts with %v, want %v (the device takes %d texels a side)", texel, value, largestSide)
+	}
 }

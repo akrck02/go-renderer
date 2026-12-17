@@ -10,6 +10,7 @@ import (
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/water"
 	"github.com/go-gl/gl/v4.1-core/gl"
 )
 
@@ -33,7 +34,7 @@ func TestDepthPassesDrawEveryCasterOnceGroupedByProgram(test *testing.T) {
 // orderTestSide is the side of the frame the order test reads, in pixels.
 const orderTestSide = 256
 
-// mixedCasters is a floor under water with 24 red cards over it: whole, masked and cut away,
+// mixedCasters is a floor under the water package's sea with 24 red cards over it: whole, masked and cut away,
 // masked and kept, masked by vertex colours that cut each card along a line, and every fifth card
 // instanced twice, its second copy cut by its colour. Pairs of cards overlap at the same height,
 // so their depths are equal where they meet. All are red, so whichever is drawn on top of an equal
@@ -42,8 +43,8 @@ func mixedCasters() (*scene.Scene, []*scene.Node) {
 	world, _ := nightGround()
 	world.Environment.SunDirection = graphics.Vector{-0.6, 1, 0.3, 0}
 	world.Environment.Ambient = 0.3
-	world.Environment.Water = &scene.Water{Level: -0.5, Size: 100, Shallow: graphics.Vector{0, 1, 0, 1},
-		Deep: graphics.Vector{0, 0, 1, 1}, ColorDepth: 2}
+	water.NewSea(water.SeaSettings{Level: -0.5, Size: 100, Shallow: graphics.Vector{0, 1, 0, 1},
+		Deep: graphics.Vector{0, 0, 1, 1}, ColorDepth: 2}).AddTo(world)
 	setHeight(world.Nodes[0].Mesh, -2)
 	world.Nodes[0].Mesh.Ground = true
 	var cards []*scene.Node
@@ -99,8 +100,8 @@ func framePixels(test *testing.T, world *scene.Scene) []byte {
 	return pixels
 }
 
-// The same casters in the opposite order draw the same colours, shadows and water over the seabed
-// included, pixel for pixel: depth alone is written in the depth passes, so the order they draw
+// The same casters in the opposite order draw the same colours, shadows and sea over the ground
+// depth map included, pixel for pixel: depth alone is written in the depth passes, so the order they draw
 // in (whole casters first, masked ones after, by eachInProgramOrder) changes nothing.
 func TestTheOrderOfCastersChangesNoPixel(test *testing.T) {
 	world, cards := mixedCasters()
@@ -198,7 +199,7 @@ func floorBesideCard(test *testing.T, card *scene.Node, frames int) (without, wi
 	return without, floorPixel(shadowSpotX, shadowSpotY)
 }
 
-// framesToSettle draws a scene twice, so what the first frame alone prepares (UVs, the seabed
+// framesToSettle draws a scene twice, so what the first frame alone prepares (UVs, the ground depth
 // map) is in place when the pixels are read.
 const framesToSettle = 2
 

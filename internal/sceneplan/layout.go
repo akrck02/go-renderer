@@ -62,21 +62,6 @@ func ElementCount(mesh *scene.Mesh) int {
 	return mesh.VertexCount()
 }
 
-// InterleaveHarmonics packs the in-phase and in-quadrature grids of a water level variation as two
-// channels of one texture, Columns × Rows; nil for a variation whose grids cannot be read
-// (LevelVariation.Cells), which leaves the water flat.
-func InterleaveHarmonics(variation *scene.LevelVariation) []float32 {
-	cells, readable := variation.Cells()
-	if !readable {
-		return nil
-	}
-	data := make([]float32, 2*cells)
-	for cell := range cells {
-		data[2*cell], data[2*cell+1] = variation.InPhase[cell], variation.InQuadrature[cell]
-	}
-	return data
-}
-
 // ColorOrWhite returns the colour, or white when it is unset.
 func ColorOrWhite(color graphics.Vector) graphics.Vector {
 	if color == (graphics.Vector{}) {

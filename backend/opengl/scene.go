@@ -14,7 +14,7 @@ import (
 	"github.com/akrck02/go-renderer/viewpoint"
 )
 
-// SceneRenderer draws a scene.Scene: its shadows, sky, water, instances and overlay. Meshes,
+// SceneRenderer draws a scene.Scene: its shadows, sky, instances and overlay. Meshes,
 // instances and textures are uploaded once and kept on the GPU, and uploaded again only when they
 // change (a mesh marked Dirty, a new picture). What the program lets go of is deleted at the next
 // frame; Release deletes the rest.
@@ -41,8 +41,7 @@ type SceneRenderer struct {
 	// map passes bind again: fields, as GL's pointer would make a local escape
 	drawnInto, readFrom int32
 	shadow              *shadowMap
-	levelVariation      *levelVariationTexture
-	seabed              *seabedMap
+	groundDepth         *groundDepthMap
 	textures            *textureStore
 	dataTextures        *dataTextureStore // the shadings' data textures
 	// frame is what the frame's programs share, which each program is given the first time the
@@ -87,21 +86,21 @@ type FrameStatistics = sceneplan.FrameStatistics
 type PassTimes = sceneplan.PassTimes
 
 // contextOwner is a renderer, and so its OpenGL context, as the handles a scene's things keep
-// (Mesh.GPU, Instances.GPU, SkyImage.GPU, LevelVariation.GPU) name it: two windows each have a
+// (Mesh.GPU, Instances.GPU, SkyImage.GPU, DataTexture.GPU) name it: two windows each have a
 // context and a renderer of their own, and each draws with its own names (see package handles).
 type contextOwner = weak.Pointer[SceneRenderer]
 
 // NewSceneRenderer makes a renderer in the current OpenGL context: its shaders, its shadow and
-// seabed maps, and the overlay, whose text is drawn in fonts (overlay.Fonts{} for the default
+// ground depth maps, and the overlay, whose text is drawn in fonts (overlay.Fonts{} for the default
 // ones). Call it after the context exists; Release deletes what it made.
 func NewSceneRenderer(fonts overlay.Fonts) (*SceneRenderer, error) {
-	return newSceneRenderer(fonts, seabedResolution)
+	return newSceneRenderer(fonts, groundDepthResolution)
 }
 
-// newSceneRenderer makes a scene renderer whose seabed map is seabedSide pixels a side. When a
+// newSceneRenderer makes a scene renderer whose ground depth map is groundDepthSide pixels a side. When a
 // step fails, what the steps before it made is deleted: a program that tries again with other
 // settings, or goes on without a scene, keeps nothing on the GPU it cannot reach.
-func newSceneRenderer(fonts overlay.Fonts, seabedSide int32) (*SceneRenderer, error) {
+func newSceneRenderer(fonts overlay.Fonts, groundDepthSide int32) (*SceneRenderer, error) {
 	var made undoList
 	sceneProgram, err := newShaderProgram(sceneVertexShader, sceneFragmentShader)
 	if err != nil {
@@ -123,12 +122,10 @@ func newSceneRenderer(fonts overlay.Fonts, seabedSide int32) (*SceneRenderer, er
 		return nil, made.undo(err)
 	}
 	made.add(renderer.shadow.delete)
-	if renderer.seabed, err = newSeabedMap(seabedSide, renderer.self); err != nil {
+	if renderer.groundDepth, err = newGroundDepthMap(groundDepthSide, renderer.self); err != nil {
 		return nil, made.undo(err)
 	}
-	made.add(renderer.seabed.delete)
-	renderer.levelVariation = newLevelVariationTexture(renderer.self)
-	made.add(func() { gl.DeleteTextures(1, &renderer.levelVariation.placeholder) })
+	made.add(renderer.groundDepth.delete)
 	renderer.textures = newTextureStore()
 	made.add(renderer.textures.deleteAll)
 	renderer.dataTextures = newDataTextureStore(renderer.self)
@@ -141,7 +138,7 @@ func newSceneRenderer(fonts overlay.Fonts, seabedSide int32) (*SceneRenderer, er
 
 // Draw renders the scene from the camera into the current framebuffer of the given size, then its
 // overlay on top. seconds is the time since any fixed moment, such as the program's start: it
-// moves the water, waterfalls, wind and clouds.
+// moves the wind, the clouds and the shadings that read the time.
 func (renderer *SceneRenderer) Draw(world *scene.Scene, camera viewpoint.Lens, width, height int, seconds float64) {
 	renderer.DrawIn(world, camera, Area{Width: width, Height: height}, seconds)
 	renderer.DrawOverlay(world, width, height)
@@ -173,7 +170,7 @@ func (renderer *SceneRenderer) drawArea(world *scene.Scene, camera viewpoint.Len
 	renderer.deleteReleasedBatches()
 	frame := renderer.planner.Plan(world, camera, area.Width, area.Height, renderer.Shadows)
 	renderer.rememberFramebuffers()
-	renderer.measurePass("ground depth", func() { renderer.seabed.update(frame.GroundDepth, renderer.textures) })
+	renderer.measurePass("ground depth", func() { renderer.groundDepth.update(frame.GroundDepth, renderer.textures) })
 	var err error
 	renderer.measurePass("shadows", func() { err = renderer.renderShadows(world, frame, seconds) })
 	renderer.restoreFramebuffers() // the map passes drew into their own
@@ -329,6 +326,6 @@ func (renderer *SceneRenderer) setMaterial(program *shaderProgram, material *sce
 	}
 	program.setInteger("kind", int32(material.Kind))
 	program.setInteger("foliage", boolToInteger(material.Foliage))
-	// water, waterfalls and glows, the kinds from 2 on, turn opaque in thick fog
-	program.setInteger("fogMakesOpaque", boolToInteger(material.Kind >= scene.WaterKind))
+	// glows turn opaque in thick fog, as a shading that asks for it does
+	program.setInteger("fogMakesOpaque", boolToInteger(material.Kind == scene.GlowKind))
 }

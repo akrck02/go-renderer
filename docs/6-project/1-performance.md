@@ -25,7 +25,7 @@ a procedural scene generator (terrain, towns, rivers, 87,069 instanced trees, fl
 * With shadows the CPU time jumps from 2.6 to ~21 ms: the driver stalls on the second full-scene
   pass (and the profiler waits for the GPU), so CPU time follows the GPU work.
 * Loading takes 55–140 ms and the first frame 25–90 ms (uploads): not a problem today.
-* The ground depth map (how deep the water is) costs nothing after the first frame (rendered
+* The ground depth map (how deep the sea is, for the `water` package) costs nothing after the first frame (rendered
   once); the sky is ~1 ms at full resolution.
 
 Result: ~25 fps with shadows, ~45 fps without, in every view.
