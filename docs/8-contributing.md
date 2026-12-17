@@ -67,7 +67,7 @@ and reads the whole module from its root:
 
 ## Building and testing
 
-You need Go (the version in `go.mod`) and the headers of [troubleshooting](7-troubleshooting.md#building).
+You need Go (the version in `go.mod`) and the headers of [troubleshooting](7-troubleshooting/1-building-and-opening-a-window.md#building).
 
 ```sh
 gofmt -l .        # prints nothing when everything is formatted

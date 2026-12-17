@@ -13,8 +13,9 @@ import (
 	"testing"
 )
 
-// troubleshootingPage is the page that promises every error starts with a code found on it.
-const troubleshootingPage = "docs/7-troubleshooting.md"
+// troubleshootingPages are the pages of the chapter that promises every error starts with a code
+// found on them.
+const troubleshootingPages = "docs/7-troubleshooting/*.md"
 
 // definedCode is one failure.Define in the library's own code.
 type definedCode struct {
@@ -110,22 +111,38 @@ func TestEveryCodeIsNamedByATestOfItsPackage(test *testing.T) {
 	}
 }
 
-// The troubleshooting page says searching it for a code finds the code. It may name codes by a
+// The troubleshooting chapter says searching it for a code finds the code. It may name codes by a
 // package (`opengl.…`) or an ending (`…shader-not-compiled`) shared by several. A code kept in an
 // unexported name never leaves its package, so no person meets it.
 func TestEveryCodeIsFoundOnTheTroubleshootingPage(test *testing.T) {
-	page, err := os.ReadFile(troubleshootingPage)
-	if err != nil {
-		test.Fatal(err)
-	}
+	page := troubleshootingChapter(test)
 	for _, code := range definedCodes(test) {
 		if !ast.IsExported(code.variable) {
 			continue
 		}
-		if !pageCovers(string(page), code.name) {
+		if !pageCovers(page, code.name) {
 			test.Errorf("%s (%s) is not on the troubleshooting page", code.name, code.file)
 		}
 	}
+}
+
+// troubleshootingChapter is the text of every troubleshooting page, one after the other.
+func troubleshootingChapter(test *testing.T) string {
+	test.Helper()
+	paths, err := filepath.Glob(troubleshootingPages)
+	if err != nil || len(paths) == 0 {
+		test.Fatalf("no troubleshooting pages at %s: %v", troubleshootingPages, err)
+	}
+	var chapter strings.Builder
+	for _, path := range paths {
+		content, err := os.ReadFile(path)
+		if err != nil {
+			test.Fatal(err)
+		}
+		chapter.Write(content)
+		chapter.WriteString("\n")
+	}
+	return chapter.String()
 }
 
 // pageCovers says whether the page names the code whole, by its ending, by its package in a

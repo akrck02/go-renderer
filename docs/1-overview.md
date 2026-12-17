@@ -124,7 +124,7 @@ The menu on the left (or the files in `docs/`) follows this order.
 
 **When something goes wrong**
 
-- [Troubleshooting](7-troubleshooting.md): the errors people meet, and the fix
+- [Troubleshooting](7-troubleshooting/1-building-and-opening-a-window.md): the errors people meet, and the fix
 
 **The project**
 
