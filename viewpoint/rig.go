@@ -35,7 +35,7 @@ func (rig Rig) EyeView(eye graphics.Pose) graphics.Matrix {
 	return rig.worldPose(eye).ViewMatrix()
 }
 
-// EyePosition is where an eye is in the world: what lighting, fog and water reflections are
+// EyePosition is where an eye is in the world: what lighting, fog and reflections are
 // worked out from.
 func (rig Rig) EyePosition(eye graphics.Pose) graphics.Vector {
 	return rig.worldPose(eye).Position

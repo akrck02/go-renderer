@@ -28,3 +28,7 @@ func (scene openGLScene) draw(world *scene.Scene, camera viewpoint.Lens, width, 
 	renderer.Draw(world, camera, width, height, seconds)
 	return renderer.Statistics
 }
+
+func (scene openGLScene) shadingError(shading *scene.Shading) error {
+	return scene.renderer.ShadingError(shading)
+}

@@ -31,6 +31,11 @@ var toolTests = map[string]string{
 	"platform/nintendo3ds/memory_test.go": "nintendo3ds",
 }
 
+// macTests are test files that build only on macOS, for which the CI has no runner: they draw
+// through Metal, so a Linux runner could not run them anyway. darwin-check type-checks them, and
+// the author runs them on the Mac.
+var macTests = []string{"water/sources_metal_darwin_test.go"}
+
 // workflowTestRuns are the go test commands of testWorkflow, read from its lines: a step's env
 // sets GOOS and GOARCH, a "for tags in ..." loop gives a command each of its tag sets.
 func workflowTestRuns(test *testing.T) []testRun {
@@ -198,7 +203,7 @@ func TestEveryTestFileRunsInOneOfTheCIsTestRuns(test *testing.T) {
 		if entry.IsDir() && path != "." && (strings.HasPrefix(entry.Name(), ".") || entry.Name() == "testdata") {
 			return filepath.SkipDir
 		}
-		if entry.IsDir() || !strings.HasSuffix(path, "_test.go") || isAuthors(path) {
+		if entry.IsDir() || !strings.HasSuffix(path, "_test.go") || isAuthors(path) || slices.Contains(macTests, filepath.ToSlash(path)) {
 			return nil
 		}
 		if !runsSomewhere(test, runsThatCanRun(runs, filepath.ToSlash(path)), ".", filepath.ToSlash(path)) {

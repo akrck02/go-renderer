@@ -5,6 +5,7 @@ import (
 	"weak"
 
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/internal/shading"
 	"github.com/akrck02/go-renderer/overlay"
@@ -43,11 +44,15 @@ type SceneRenderer struct {
 	// stands still.
 	Seconds float64
 
-	functions    Functions
-	program      *program
-	self         weak.Pointer[SceneRenderer] // this renderer in the shadings' GPU fields
-	shadings     []*program                  // the programs built for shadings, for Release
-	dataTextures *dataTextureStore           // the shadings' data textures
+	functions Functions
+	program   *program
+	self      weak.Pointer[SceneRenderer] // this renderer in the shadings' GPU fields
+	shadings  map[*program]struct{}       // the programs built for shadings, for Release
+	// releasedShadings holds the programs of shadings the program let go of, deleted at the next
+	// frame as the meshes' buffers are; shadingsLetGo is the slice they are taken into, reused.
+	releasedShadings *handles.Released[*program]
+	shadingsLetGo    []*program
+	dataTextures     *dataTextureStore // the shadings' data textures
 	// frame is what the frame's programs share, which each is given the first time the frame
 	// uses it (useProgram); frameNumber counts the frames (each view of DrawViews is one), so a
 	// program knows it was given it.
@@ -82,7 +87,8 @@ func NewSceneRenderer(functions Functions, fonts overlay.Fonts) (*SceneRenderer,
 		planner:      sceneplan.NewPlanner(sceneplan.MergingStore{}),
 		textures:     newTextureStore(functions, limits, told),
 		meshes:       newMeshStore(functions, limits, told),
-		dataTextures: newDataTextureStore(functions, limits)}
+		dataTextures: newDataTextureStore(functions, limits),
+		shadings:     map[*program]struct{}{}, releasedShadings: &handles.Released[*program]{}}
 	renderer.self = weak.Make(renderer)
 	return renderer, nil
 }
@@ -168,6 +174,8 @@ func (renderer *SceneRenderer) plan(world *scene.Scene, camera viewpoint.Lens, w
 // leaves the UV attribute off, as the overlay's quads need it.
 func (renderer *SceneRenderer) drawFrame(frame sceneplan.Frame) {
 	renderer.meshes.deleteReleased()
+	renderer.deleteReleasedShadings()
+	renderer.dataTextures.deleteReleased()
 	renderer.textures.beginFrame()
 	renderer.drawCommands(frame.Opaque, frame.View)
 	renderer.drawCommands(frame.Transparent, frame.View)

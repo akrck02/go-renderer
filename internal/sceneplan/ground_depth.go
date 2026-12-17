@@ -36,7 +36,7 @@ type groundDepthPlanner struct {
 // surface that reads it there is no map to draw: measuring the casters, every lit mesh when none
 // is ground, again whenever one changes, would cost a scene of moving meshes most of a frame on a
 // slow processor.
-func (groundDepth *groundDepthPlanner) planFor(world *scene.Scene, commands []Command, boxes *meshBoxes) GroundDepthPlan {
+func (groundDepth *groundDepthPlanner) planFor(commands []Command, boxes *meshBoxes) GroundDepthPlan {
 	if !readsGroundDepth(commands) {
 		groundDepth.forget()
 		return GroundDepthPlan{}
@@ -86,7 +86,7 @@ func (groundDepth *groundDepthPlanner) casters(commands []Command) []Command {
 	ground, opaque := groundDepth.ground[:0], groundDepth.opaque[:0]
 	for _, command := range commands {
 		if command.Transparent || command.Material.Kind != scene.LitKind || command.Material.ReadsGroundDepth() ||
-			command.Node.FollowsCamera {
+			followsCamera(command) {
 			continue
 		}
 		opaque = append(opaque, command)

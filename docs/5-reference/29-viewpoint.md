@@ -101,7 +101,7 @@ type Rig struct {
 
 | Function or method | |
 |---|---|
-| `func (rig Rig) EyePosition(eye graphics.Pose) graphics.Vector` | EyePosition is where an eye is in the world: what lighting, fog and water reflections are worked out from. |
+| `func (rig Rig) EyePosition(eye graphics.Pose) graphics.Vector` | EyePosition is where an eye is in the world: what lighting, fog and reflections are worked out from. |
 | `func (rig Rig) EyeView(eye graphics.Pose) graphics.Matrix` | EyeView is the view matrix of an eye (a pose in the headset's space): from the world to the eye. |
 | `func (rig Rig) Matrix() graphics.Matrix` | Matrix takes the headset's space (metres) to the world: scale, turn, then move. |
 | `func (rig Rig) Place(pose graphics.Pose) graphics.Matrix` | Place is the model matrix of something tracked (a hand, a controller) in the world. |

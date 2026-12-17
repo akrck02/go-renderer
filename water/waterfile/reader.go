@@ -25,11 +25,12 @@ import (
 // waterfalls; one reader can read many files, each with shadings of its own.
 func NewReader() gltf.Extension {
 	reader := &fileReader{}
-	return gltf.Extension{Name: "water", Material: reader.readMaterial, Scene: reader.readScene}
+	return gltf.Extension{Name: "water", Begin: reader.forget, Material: reader.readMaterial, Scene: reader.readScene}
 }
 
 // fileReader keeps what a file's materials and its scene share: the rivers met, which take their
-// shading once the sea's waves are known, and the waterfalls' shading.
+// shading once the sea's waves are known, and the waterfalls' shading. It forgets them as each
+// file begins, so a file that failed half-way leaves nothing to the next.
 type fileReader struct {
 	rivers    []*scene.Material
 	waterfall *scene.Shading
@@ -58,7 +59,7 @@ func becomeWater(material *scene.Material, shading *scene.Shading) {
 // readScene adds the sea the environment's extras describe, with its tide, and gives the file's
 // rivers one shading, with the sea's waves.
 func (reader *fileReader) readScene(world *scene.Scene, extras map[string]any, file gltf.File) error {
-	defer reader.forget()    // the next file's materials take shadings of their own
+	defer reader.forget()    // the file's materials are not kept from the collector until the next file
 	waveLength := float32(1) // a river with no sea beside it
 	environment, _ := extras["environment"].(map[string]any)
 	if definition, found := environment["water"].(map[string]any); found {
@@ -84,7 +85,7 @@ func (reader *fileReader) shadeRivers(waveLength float32) {
 	}
 }
 
-// forget lets go of what the file's materials took.
+// forget lets go of what a file's materials took.
 func (reader *fileReader) forget() {
 	reader.rivers, reader.waterfall = nil, nil
 }

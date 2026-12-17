@@ -14,7 +14,7 @@ import "github.com/akrck02/go-renderer/graphics"
 // shading function and, with MovesVertices, the function that moves each vertex too. Fog and
 // gamma stay the core's. A chip without fragment shaders (the 3DS) reads Simple instead.
 type Shading struct {
-	Name    string // for errors and statistics
+	Name    string // for errors: a renderer's ShadingError and the viewer's notices name the shading that failed
 	Sources ShadingSources
 	Simple  SimpleLook
 	// Parameters are the shading's numbers, which its sources read in the same order.
@@ -25,7 +25,9 @@ type Shading struct {
 	// ReadsGroundDepth asks for the ground depth map: how far below the surface the ground lies.
 	// A frame draws the map only when a material in it asks.
 	ReadsGroundDepth bool
-	// MovesVertices says the sources also move each vertex (waves).
+	// MovesVertices says the sources also move each vertex (waves). Only the main pass moves
+	// them: the sun's shadow map and the ground depth map draw the surface where its mesh puts
+	// it, so a surface whose vertices move far casts its shadow from where it stands still.
 	MovesVertices bool
 	// OpaqueInFog makes the surface opaque where the fog is thick, so what lies behind it is not
 	// seen through the fog.

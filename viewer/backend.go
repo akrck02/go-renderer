@@ -14,6 +14,9 @@ import (
 // session knows backends only through this interface.
 type sceneDrawer interface {
 	draw(world *scene.Scene, camera viewpoint.Lens, width, height int, seconds float64, settings drawSettings) sceneplan.FrameStatistics
+	// shadingError is why the renderer could not build a shading, which it draws with the core's
+	// shading instead, or nil when it built it or has not drawn it yet.
+	shadingError(shading *scene.Shading) error
 }
 
 // drawSettings are what the session changes on its renderer before each frame.

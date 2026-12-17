@@ -26,5 +26,9 @@ func (scene metalScene) draw(world *scene.Scene, camera viewpoint.Lens, width, h
 	return renderer.Statistics
 }
 
+func (scene metalScene) shadingError(shading *scene.Shading) error {
+	return scene.renderer.ShadingError(shading)
+}
+
 // metalUnavailable reports whether Metal could not start here, so the session falls back to OpenGL.
 func metalUnavailable(err error) bool { return errors.Is(err, metal.Unavailable) }

@@ -20,8 +20,8 @@ import (
 // creeping back in.
 
 // coreFolders are the folders of the core: the scene, what plans and draws it, the platforms,
-// the glTF reader and the viewer.
-var coreFolders = []string{"scene", "internal/sceneplan", "backend", "platform", "gltf", "viewer"}
+// the glTF reader, the viewer and the cameras.
+var coreFolders = []string{"scene", "internal/sceneplan", "backend", "platform", "gltf", "viewer", "viewpoint"}
 
 // coreExceptions are folders inside the core that are no part of it: the sample scenes are a
 // program's, and may have a sea.

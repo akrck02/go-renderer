@@ -88,3 +88,31 @@ func TestANodeThatFollowsTheCameraIsNotDrawnIntoTheGroundDepthMap(test *testing.
 		test.Errorf("%d casters, want the one triangle under the lava", len(frame.GroundDepth.Casters))
 	}
 }
+
+// A node with Instances is drawn as any other even when it says it follows the camera (the rule
+// on scene.Node.FollowsCamera): it stays where its instances are, casts its shadow, is ground
+// for the ground depth map, and is sorted among the other opaque surfaces, not after them. Each
+// check that treats followers apart agrees, so none moves, hides or reorders it alone.
+func TestAnInstancedNodeThatSaysItFollowsTheCameraIsDrawnAsAnyOther(test *testing.T) {
+	trees := &scene.Node{Name: "trees", Mesh: litTriangle(), FollowsCamera: true, Ground: true,
+		Instances: &scene.Instances{Transforms: []graphics.Matrix{graphics.Identity()}}}
+	stones := placedAt(litTriangle(), 0, 0, -5)
+	stones.Mesh.Material.Texture = &scene.Texture{Picture: draw2d.NewBlankImage(8, 8)} // sorted after the untextured trees
+	world := underLava(func(*scene.Node) {})
+	world.Nodes = append(world.Nodes, trees, stones)
+	frame := NewPlanner(MergingStore{}).Plan(world, lookingDownMinusZ, 800, 600, ShadowSettings{})
+	command := commandOf(test, frame.Commands, trees)
+	if followsCamera(command) || !CastsShadow(command) {
+		test.Error("the instanced node is treated as one that follows the camera, and casts no shadow")
+	}
+	if last := frame.Opaque[len(frame.Opaque)-1].Node; last == trees {
+		test.Error("the instanced node is drawn last of the opaque surfaces, as a follower is")
+	}
+	found := false
+	for _, caster := range frame.GroundDepth.Casters {
+		found = found || caster.Node == trees
+	}
+	if !found {
+		test.Error("the instanced node is not drawn into the ground depth map")
+	}
+}

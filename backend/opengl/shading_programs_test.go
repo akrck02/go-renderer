@@ -7,6 +7,7 @@ import (
 	"github.com/akrck02/go-renderer/backend/gles"
 	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/internal/collectortest"
 	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/overlay"
 	"github.com/akrck02/go-renderer/scene"
@@ -232,4 +233,42 @@ func TestADataTextureWiderThanTheDevicesTexturesIsStillRead(test *testing.T) {
 	if texel := firstTexel(store.upload(wide)); texel != value {
 		test.Errorf("the GPU's texture starts with %v, want %v (the device takes %d texels a side)", texel, value, largestSide)
 	}
+}
+
+// A shading the program no longer uses has its program and its data texture deleted from the GPU
+// at a later frame, as a mesh let go of has its buffers: a program that makes shadings again and
+// again (a material editor, a scene opened anew) would otherwise fill the GPU with old programs.
+func TestAShadingThatIsNoLongerUsedHasItsProgramAndDataTextureFreed(test *testing.T) {
+	openTestContext(test, lightTestSide, lightTestSide)
+	renderer := newTestSceneRenderer(test)
+	test.Cleanup(renderer.Release)
+	program, texture := drawALavaFloorOnce(test, renderer)
+	plain, camera := nightGround()
+	// the planner forgets the meshes it stopped meeting only every so many frames: draw on
+	collectortest.WaitFor(func() bool { return !gl.IsProgram(program) && !gl.IsTexture(texture) },
+		func() { renderer.Draw(plain, camera, lightTestSide, lightTestSide, 0) })
+	if gl.IsProgram(program) {
+		test.Error("the program of a shading let go of is still on the GPU")
+	}
+	if gl.IsTexture(texture) {
+		test.Error("the data texture of a shading let go of is still on the GPU")
+	}
+}
+
+// drawALavaFloorOnce draws a floor of lava, then lets go of it, and gives the names of the lava's
+// program and of its data texture.
+func drawALavaFloorOnce(test *testing.T, renderer *SceneRenderer) (program, texture uint32) {
+	world, camera := nightGround()
+	lava := lavaShading()
+	world.Nodes[0].Mesh.Material.Shading = lava
+	renderer.Draw(world, camera, lightTestSide, lightTestSide, 0)
+	built := handles.Kept[SceneRenderer, *shadingProgram](&lava.GPU)
+	if built == nil || (*built)[0].Handle.program == nil {
+		test.Fatal("the lava has no program of its own")
+	}
+	uploaded := handles.Kept[SceneRenderer, uint32](&lava.DataTextures[0].GPU)
+	if uploaded == nil {
+		test.Fatal("the lava's data texture was not uploaded")
+	}
+	return (*built)[0].Handle.program.handle, (*uploaded)[0].Handle
 }

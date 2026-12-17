@@ -55,6 +55,11 @@ Every lava material in `volcano.glb` now draws with the program's shading. An er
 extension returns stops the loading, with its own code; an accessor its extras name badly
 (`file.AccessorNamed(extras, "heights")`) is `loaders.invalid-gltf`.
 
+An extension that keeps something between a file's materials and its scene (the rivers met, to
+shade once the sea is known) sets `Begin` too. The loader calls it before anything of each file
+is read, so one extension can read many files, and a file that failed half-way leaves nothing to
+the next.
+
 ## 🌊 Water, read by the water package
 
 The core reads no water. The `water/waterfile` package is the extension that does, and a program

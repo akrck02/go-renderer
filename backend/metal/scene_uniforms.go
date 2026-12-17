@@ -197,14 +197,16 @@ func (uniforms *drawUniforms) setMaterial(material *scene.Material, main bool) {
 	if main {
 		uniforms.depthBias, uniforms.kind, uniforms.foliage = material.DepthBias, int32(material.Kind), boolean(material.Foliage)
 		uniforms.singleSided = boolean(!material.DoubleSided)
-		uniforms.fogMakesOpaque = boolean(fogMakesOpaque(material))
+		// fogMakesOpaque is written once the pipelines are chosen (useShadingOf): a shading
+		// that failed is drawn, and fogged, as the core's kinds are
 	}
 }
 
-// fogMakesOpaque tells whether thick fog makes a material opaque: its shading says so when Metal
-// draws it with its own source (scene.Shading.OpaqueInFog); of the core's kinds, glows are.
-func fogMakesOpaque(material *scene.Material) bool {
-	if hasMetalShading(material) {
+// fogMakesOpaque tells whether thick fog makes a material opaque, by the pipelines that draw it:
+// its shading's say so themselves (scene.Shading.OpaqueInFog); of the core's kinds, glows are,
+// which is also the rule for a material whose shading failed and is drawn by the core.
+func fogMakesOpaque(material *scene.Material, drawnByItsShading bool) bool {
+	if drawnByItsShading {
 		return material.Shading.OpaqueInFog
 	}
 	return material.Kind == scene.GlowKind

@@ -32,8 +32,8 @@ func underCamera(transform graphics.Matrix, camera viewpoint.Lens) graphics.Matr
 	return transform
 }
 
-// followsCamera tells whether a command draws a node that follows the camera; a command made
-// without a node (a backend's own) does not.
+// followsCamera tells whether a command draws a node kept under the camera
+// (scene.Node.DrawnUnderCamera); a command made without a node (a backend's own) does not.
 func followsCamera(command Command) bool {
-	return command.Node != nil && command.Node.FollowsCamera
+	return command.Node != nil && command.Node.DrawnUnderCamera()
 }

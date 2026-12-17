@@ -223,23 +223,25 @@ func TestASimplerLevelInItsOwnMaterialSwaysAsTheCommandsMaterialSaysAsOnOpenGL(t
 	}
 }
 
-// Thick fog makes a surface opaque when its shading says so; without a shading drawn by Metal,
-// as the core's glows are.
-func TestFogMakesASurfaceOpaqueAsItsShadingSays(test *testing.T) {
-	withMetal := scene.ShadingSources{Metal: "float4 surfaceShading();"}
+// Thick fog makes a surface opaque when its shading says so; drawn by the core's pipelines,
+// as the core's glows are, which is also how a shading that failed to build is fogged, as
+// OpenGL fogs one its program could not build.
+func TestFogMakesASurfaceOpaqueAsThePipelinesThatDrawItSay(test *testing.T) {
 	cases := []struct {
-		name     string
-		material *scene.Material
-		opaque   bool
+		name              string
+		material          *scene.Material
+		drawnByItsShading bool
+		opaque            bool
 	}{
-		{"a lit material", &scene.Material{}, false},
-		{"the core's glow", &scene.Material{Kind: scene.GlowKind}, true},
-		{"a shading opaque in fog", &scene.Material{Shading: &scene.Shading{Sources: withMetal, OpaqueInFog: true}}, true},
-		{"a shading clear in fog, of a glow", &scene.Material{Kind: scene.GlowKind, Shading: &scene.Shading{Sources: withMetal}}, false},
-		{"a shading with no Metal source", &scene.Material{Kind: scene.GlowKind, Shading: &scene.Shading{}}, true},
+		{"a lit material", &scene.Material{}, false, false},
+		{"the core's glow", &scene.Material{Kind: scene.GlowKind}, false, true},
+		{"a shading opaque in fog", &scene.Material{Shading: &scene.Shading{OpaqueInFog: true}}, true, true},
+		{"a shading clear in fog, of a glow", &scene.Material{Kind: scene.GlowKind, Shading: &scene.Shading{}}, true, false},
+		{"a glow whose shading failed", &scene.Material{Kind: scene.GlowKind, Shading: &scene.Shading{}}, false, true},
+		{"a shading opaque in fog that failed", &scene.Material{Shading: &scene.Shading{OpaqueInFog: true}}, false, false},
 	}
 	for _, each := range cases {
-		if opaque := fogMakesOpaque(each.material); opaque != each.opaque {
+		if opaque := fogMakesOpaque(each.material, each.drawnByItsShading); opaque != each.opaque {
 			test.Errorf("%s: opaque in fog %v, want %v", each.name, opaque, each.opaque)
 		}
 	}

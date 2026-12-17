@@ -78,7 +78,7 @@ func (planner *Planner) Plan(world *scene.Scene, camera viewpoint.Lens, width, h
 	}
 	sortOpaqueBeforeTransparent(frame.Commands)
 	frame.Opaque, frame.Transparent = splitOpaqueAndTransparent(frame.Commands)
-	frame.GroundDepth = planner.groundDepth.planFor(world, frame.Commands, &planner.meshBoxes)
+	frame.GroundDepth = planner.groundDepth.planFor(frame.Commands, &planner.meshBoxes)
 	if shadows.Enabled {
 		frame.Shadow = planner.planShadows(world, camera, frame, shadows)
 	}

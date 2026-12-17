@@ -120,3 +120,22 @@ func TestAnExtensionsErrorIsReturnedWithItsCode(test *testing.T) {
 		test.Errorf("an accessor numbered 1.5: %v, not %s", err, InvalidGLTF.Name())
 	}
 }
+
+// An extension is told each file begins before any of its materials is read, so what it keeps
+// for one file starts afresh with the next.
+func TestAnExtensionBeginsEachFileBeforeItsMaterials(test *testing.T) {
+	document, data := lavaDocument()
+	path := writeGLB(test, document, data)
+	var calls []string
+	recording := Extension{Name: "recording",
+		Begin:    func() { calls = append(calls, "begin") },
+		Material: func(*scene.Material, map[string]any, File) error { calls = append(calls, "material"); return nil }}
+	for range 2 {
+		if _, err := LoadScene(path, recording); err != nil {
+			test.Fatal(err)
+		}
+	}
+	if want := []string{"begin", "material", "begin", "material"}; !slices.Equal(calls, want) {
+		test.Errorf("the extension was called %v, want %v", calls, want)
+	}
+}

@@ -238,6 +238,7 @@ func readDocument(content []byte, document *gltfDocument) error {
 }
 
 func (file *gltfFile) buildScene() (*scene.Scene, error) {
+	file.beginExtensions()
 	result := scene.New()
 	materials, err := file.buildMaterials()
 	if err != nil {

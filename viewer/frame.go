@@ -90,6 +90,7 @@ func (session *viewer) draw(app *window.Application) error {
 	settings := drawSettings{shadows: session.shadowsEnabled, overlayScale: overlayScale(app.Input.WindowWidth, app.Width, width),
 		profiling: session.benchmark != nil && session.benchmark.timing()}
 	statistics := session.renderer.draw(session.world, app.Camera, width, height, session.seconds(), settings)
+	session.reportShadingErrors()
 	if session.benchmark != nil && session.benchmark.record(statistics) {
 		session.benchmark.report()
 		app.Stop = true

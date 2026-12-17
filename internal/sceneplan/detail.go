@@ -125,7 +125,7 @@ type levelCells struct {
 // level of detail its apparent size calls for, and false when it is outside the view. A node that
 // follows the camera is always in view, at its finest.
 func (planner *Planner) MeshToDraw(command Command, view Viewpoint) (*scene.Mesh, bool) {
-	if command.Node.FollowsCamera {
+	if followsCamera(command) {
 		return command.Node.Mesh, true
 	}
 	return planner.levelToDraw(command.Node.Mesh, command.World, view)

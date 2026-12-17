@@ -139,7 +139,7 @@ func (planner *Planner) collectNode(node *scene.Node, transform graphics.Matrix)
 	if node.Mesh == nil {
 		return
 	}
-	if node.FollowsCamera && node.Instances == nil {
+	if node.DrawnUnderCamera() {
 		planner.followers = append(planner.followers, followedNode{node: node, transform: transform})
 		return
 	}

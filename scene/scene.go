@@ -69,7 +69,7 @@ type Node struct {
 	// is everywhere (an endless ground, a sky dome). It is never culled, casts no shadow,
 	// takes no point light, is not ground for a surface that reads the ground's depth, and is
 	// drawn after the other surfaces of its kind, opaque or transparent. It is meant for a single
-	// mesh: a node with Instances is drawn as any other.
+	// mesh: a node with Instances is drawn as any other (DrawnUnderCamera).
 	FollowsCamera bool
 	Tags          map[string]any // free data from the file (glTF extras) for the application
 }
@@ -77,6 +77,12 @@ type Node struct {
 // Walkable tells whether the node's mesh is walkable ground where the node shows it: the mesh is
 // marked so (Mesh.Ground), or the node is (Node.Ground).
 func (node *Node) Walkable() bool { return node.Mesh != nil && (node.Mesh.Ground || node.Ground) }
+
+// DrawnUnderCamera tells whether a renderer keeps the node under the camera: it follows the
+// camera (FollowsCamera) and has no Instances, as a node with instances is drawn as any other.
+// Everything that treats such a node apart (culling, shadows, the ground's depth, the order of
+// drawing, the scene's bounds) asks this, so they all agree.
+func (node *Node) DrawnUnderCamera() bool { return node.FollowsCamera && node.Instances == nil }
 
 // Scene is everything a renderer draws: the tree of nodes, the environment, the point lights
 // and the overlay. Backends read it; programs build it and change it between frames. New makes
@@ -132,7 +138,7 @@ func (scene *Scene) Bounds() (minimum, maximum graphics.Vector) {
 	box := newBoundingBox()
 	scene.Walk(func(node *Node, world graphics.Matrix) {
 		switch {
-		case node.Mesh == nil, node.FollowsCamera && node.Instances == nil:
+		case node.Mesh == nil, node.DrawnUnderCamera():
 		case node.Instances != nil:
 			for _, transform := range node.Instances.Transforms {
 				box.include(world.Multiply(transform).Apply(graphics.Vector{0, 0, 0, 1}))

@@ -38,15 +38,29 @@ func (webgl *WebGL) GenerateMipmap(target gles.Enum) {
 	webgl.call("generateMipmap", uint32(target))
 }
 
-// SetTextureImage implements gles.Functions.
+// SetTextureImage implements gles.Functions. Half floats go as a Uint16Array, as WebGL2 asks of
+// HALF_FLOAT pixels (it refuses a Uint8Array for them); every other kind as bytes.
 func (webgl *WebGL) SetTextureImage(target gles.Enum, level int, internalFormat gles.Enum, width, height int, format, kind gles.Enum, pixels []byte) {
 	source := js.Null() // no pixels: an empty texture to draw into, which WebGL wants as null
-	if pixels != nil {
+	switch {
+	case pixels != nil && kind == gles.HalfFloat:
+		source = webgl.halfFloats(pixels)
+	case pixels != nil:
 		source = webgl.bytes(pixels)
 	}
 	webgl.call("texImage2D", uint32(target), level, uint32(internalFormat), width, height, 0,
 		uint32(format), uint32(kind), source)
 }
+
+// halfFloats is pixels of half floats, two bytes each in the GPU's byte order, as a Uint16Array
+// over a copy in the scratch array.
+func (webgl *WebGL) halfFloats(pixels []byte) js.Value {
+	bytes := webgl.bytes(pixels)
+	return js.Global().Get("Uint16Array").New(bytes.Get("buffer"), bytes.Get("byteOffset"), len(pixels)/bytesPerHalfFloat)
+}
+
+// bytesPerHalfFloat is the size of a half float (IEEE 754 binary16).
+const bytesPerHalfFloat = 2
 
 // CopyFramebufferToTexture implements gles.Functions.
 func (webgl *WebGL) CopyFramebufferToTexture(target gles.Enum, level, xOffset, yOffset, x, y, width, height int) {

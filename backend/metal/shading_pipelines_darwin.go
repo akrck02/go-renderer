@@ -29,6 +29,7 @@ const (
 func (drawer *commandDrawer) useShadingOf(material *scene.Material) {
 	renderer := drawer.renderer
 	pipelines := renderer.pipelinesFor(material)
+	drawer.uniforms.fogMakesOpaque = boolean(fogMakesOpaque(material, pipelines != &renderer.pipelines.scene))
 	if pipelines == drawer.pipelines {
 		return
 	}

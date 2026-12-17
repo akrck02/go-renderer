@@ -6,7 +6,9 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/internal/collectortest"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // lavaSource is a made-up surface in GLSL ES 1.00 that is not water: it glows with its first
@@ -65,4 +67,36 @@ func TestADataTextureIsSentAsTheNearestHalfFloats(test *testing.T) {
 			test.Errorf("%v is sent as %#04x, want %#04x", each.value, bits, each.bits)
 		}
 	}
+}
+
+// A shading the program no longer uses has its program and its data texture deleted at a later
+// frame, as a mesh let go of has its buffers: a page that makes its shadings again and again (a
+// scene opened anew) would otherwise fill the GPU with programs it no longer draws.
+func TestAShadingThatIsNoLongerUsedHasItsProgramAndDataTextureFreed(test *testing.T) {
+	counter := newGPUCounter()
+	renderer := sceneRendererOn(test, counter)
+	lens := viewpoint.Lens{Position: graphics.Vector{0, 5, 5, 1}, Up: graphics.Vector{0, 1, 0, 0}, FieldOfViewRadians: 1, Near: 0.1, Far: 100}
+	drawALavaTriangleOnce(renderer, lens)
+	programsLeft := func() int { return counter.made["program"] - counter.deleted["program"] }
+	withLava := programsLeft()
+	plain := scene.New()
+	plain.Nodes = append(plain.Nodes, triangle(&scene.Material{}, nil))
+	// the planner forgets the meshes it stopped meeting only every so many frames: draw on
+	collectortest.WaitFor(func() bool { return programsLeft() < withLava && counter.deleted["texture"] > 0 },
+		func() { renderer.Draw(plain, lens, 640, 480) })
+	if programsLeft() != withLava-1 {
+		test.Errorf("%d programs are left after the lava was let go of, want %d", programsLeft(), withLava-1)
+	}
+	if counter.deleted["texture"] == 0 {
+		test.Error("the lava's data texture is still on the GPU")
+	}
+}
+
+// drawALavaTriangleOnce draws a triangle of lava, with a data texture, and lets go of it.
+func drawALavaTriangleOnce(renderer *SceneRenderer, lens viewpoint.Lens) {
+	lava := &scene.Shading{Name: "lava", Sources: scene.ShadingSources{OpenGLES: lavaSource}}
+	lava.DataTextures[0] = &scene.DataTexture{Columns: 1, Rows: 1, Channels: 1, Values: []float32{1}}
+	world := scene.New()
+	world.Nodes = append(world.Nodes, triangle(&scene.Material{Shading: lava}, nil))
+	renderer.Draw(world, lens, 640, 480)
 }

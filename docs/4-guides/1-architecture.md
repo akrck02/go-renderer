@@ -298,9 +298,13 @@ calls `surfaceShading`, and adds the fog and the gamma.
 
 A material whose `Shading` has a source for the backend is drawn by a program of its own: the
 same prelude and `main` around that source's `surfaceShading`, and its `displaced(world)` when it
-`MovesVertices`. The program is built the first time the material is drawn, kept in
+`MovesVertices`. Only the main pass moves the vertices: the shadow map and the ground depth map
+draw the mesh where it stands, so a surface that moves far casts its shadow from its still place
+(fine for waves, wrong for a flag that flaps a metre). The program is built the first time the material is drawn, kept in
 `Shading.GPU` as a mesh keeps its buffers, and given the frame's light the first time each frame
-uses it, so drawing it allocates nothing. A source that does not compile is drawn by the core's
+uses it, so drawing it allocates nothing. Like a mesh's buffers, the program and the shading's
+data textures leave the GPU a frame after the program lets go of the shading and the collector
+frees it, so a program that makes shadings again and again does not fill the GPU. A source that does not compile is drawn by the core's
 shading, and the renderer keeps why (`opengl.SceneRenderer.ShadingError`). The inputs are listed
 at the top of `backend/opengl/scene_shaders.go`; `backend/opengl/shading_programs_test.go` draws a
 made-up lava through them.

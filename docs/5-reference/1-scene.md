@@ -372,7 +372,7 @@ type Node struct {
 	// is everywhere (an endless ground, a sky dome). It is never culled, casts no shadow,
 	// takes no point light, is not ground for a surface that reads the ground's depth, and is
 	// drawn after the other surfaces of its kind, opaque or transparent. It is meant for a single
-	// mesh: a node with Instances is drawn as any other.
+	// mesh: a node with Instances is drawn as any other (DrawnUnderCamera).
 	FollowsCamera bool
 	Tags          map[string]any // free data from the file (glTF extras) for the application
 }
@@ -380,6 +380,7 @@ type Node struct {
 
 | Function or method | |
 |---|---|
+| `func (node *Node) DrawnUnderCamera() bool` | DrawnUnderCamera tells whether a renderer keeps the node under the camera: it follows the camera (FollowsCamera) and has no Instances, as a node with instances is drawn as any other. |
 | `func (node *Node) Walkable() bool` | Walkable tells whether the node's mesh is walkable ground where the node shows it: the mesh is marked so (Mesh.Ground), or the node is (Node.Ground). |
 
 ### Notice
@@ -475,7 +476,7 @@ Shading is a material's own way of being shaded on the GPU: a surface that is no
 
 ```go
 type Shading struct {
-	Name    string // for errors and statistics
+	Name    string // for errors: a renderer's ShadingError and the viewer's notices name the shading that failed
 	Sources ShadingSources
 	Simple  SimpleLook
 	// Parameters are the shading's numbers, which its sources read in the same order.
@@ -486,7 +487,9 @@ type Shading struct {
 	// ReadsGroundDepth asks for the ground depth map: how far below the surface the ground lies.
 	// A frame draws the map only when a material in it asks.
 	ReadsGroundDepth bool
-	// MovesVertices says the sources also move each vertex (waves).
+	// MovesVertices says the sources also move each vertex (waves). Only the main pass moves
+	// them: the sun's shadow map and the ground depth map draw the surface where its mesh puts
+	// it, so a surface whose vertices move far casts its shadow from where it stands still.
 	MovesVertices bool
 	// OpaqueInFog makes the surface opaque where the fog is thick, so what lies behind it is not
 	// seen through the fog.

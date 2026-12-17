@@ -20,7 +20,7 @@ type Walk struct {
 	RunFactor     float32
 	LookSpeed     float64 // radians per cursor unit
 	Ground        GroundFunc
-	Blocked       func(x, z float32) bool // optional: true where the walker cannot go (water, walls)
+	Blocked       func(x, z float32) bool // optional: true where the walker cannot go (a wall, a cliff, wherever the program says)
 	VerticalScale float32                 // 0 = 1
 }
 

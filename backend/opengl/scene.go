@@ -63,9 +63,13 @@ type SceneRenderer struct {
 	// they are taken into, reused.
 	releasedBatches *handles.Released[*instanceBatch]
 	batchesLetGo    []*instanceBatch
-	made            madeObjects   // what it made that only it can find again, for Release
-	drawer          commandDrawer // what the planner's walk draws through
-	released        bool          // Release ran: the renderer must not draw, and a second Release does nothing
+	// releasedShadings holds the programs of shadings the program let go of, deleted at the next
+	// frame as the meshes are; shadingsLetGo is the slice they are taken into, reused.
+	releasedShadings *handles.Released[*shaderProgram]
+	shadingsLetGo    []*shaderProgram
+	made             madeObjects   // what it made that only it can find again, for Release
+	drawer           commandDrawer // what the planner's walk draws through
+	released         bool          // Release ran: the renderer must not draw, and a second Release does nothing
 }
 
 // ShadowSettings controls the sun's shadows: whether they are drawn, and the shadow map's
@@ -114,7 +118,7 @@ func newSceneRenderer(fonts overlay.Fonts, groundDepthSide int32) (*SceneRendere
 	made.add(sky.delete)
 	renderer := &SceneRenderer{sceneProgram: sceneProgram, sky: sky, Shadows: DefaultShadowSettings(), profiler: newPassProfiler(),
 		releasedMeshes: &handles.Released[*meshBuffers]{}, releasedBatches: &handles.Released[*instanceBatch]{},
-		made: newMadeObjects()}
+		releasedShadings: &handles.Released[*shaderProgram]{}, made: newMadeObjects()}
 	renderer.self = weak.Make(renderer)
 	renderer.planner = sceneplan.NewPlanner(instanceBatches{owner: renderer.self})
 	sky.owner = renderer.self
@@ -168,6 +172,8 @@ func (renderer *SceneRenderer) drawArea(world *scene.Scene, camera viewpoint.Len
 	started := time.Now()
 	renderer.deleteReleasedMeshes()
 	renderer.deleteReleasedBatches()
+	renderer.deleteReleasedShadings()
+	renderer.dataTextures.deleteReleased()
 	frame := renderer.planner.Plan(world, camera, area.Width, area.Height, renderer.Shadows)
 	renderer.rememberFramebuffers()
 	renderer.measurePass("ground depth", func() { renderer.groundDepth.update(frame.GroundDepth, renderer.textures) })

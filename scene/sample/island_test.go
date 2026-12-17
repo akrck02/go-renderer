@@ -5,6 +5,7 @@ import (
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/water"
 )
 
 // sampleMeshes are the meshes of the sample scenes, with their coarser levels.
@@ -132,4 +133,32 @@ func TestATreesNormalsPointOutOfIt(test *testing.T) {
 			}
 		}
 	}
+}
+
+// A slow device asks for a coarser sea when the island is made, so the finer grid is never
+// built: making the island with a sea of 32 cells a side saves all that the finer grid's arrays
+// weigh, less the coarse grid's own. Built and then thrown away, the finer grid would cost more.
+func TestAnIslandAskedForACoarserSeaNeverBuildsTheFinerGrid(test *testing.T) {
+	coarseSettings := Settings{SeaGridDivisions: 32}
+	gridBytes := seaGridBytes(Island()) - seaGridBytes(IslandWith(coarseSettings))
+	whole := testing.Benchmark(func(benchmark *testing.B) {
+		for benchmark.Loop() {
+			Island()
+		}
+	}).AllocedBytesPerOp()
+	coarse := testing.Benchmark(func(benchmark *testing.B) {
+		for benchmark.Loop() {
+			IslandWith(coarseSettings)
+		}
+	}).AllocedBytesPerOp()
+	if saved := whole - coarse; saved < int64(gridBytes) {
+		test.Errorf("the coarser island saved %d bytes, less than the %d the finer grid weighs more", saved, gridBytes)
+	}
+}
+
+// seaGridBytes is what the arrays of an island's sea surface weigh.
+func seaGridBytes(world *scene.Scene) uint64 {
+	surface, _ := water.SeaIn(world).Nodes()
+	const bytesPerNumber = 4 // float32 and uint32 alike
+	return uint64(bytesPerNumber * (len(surface.Mesh.Positions) + len(surface.Mesh.Normals) + len(surface.Mesh.Indices)))
 }

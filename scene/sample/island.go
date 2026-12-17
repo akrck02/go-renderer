@@ -16,8 +16,20 @@ import (
 // islandRadius is the island's radius in world units; the sea around it is larger.
 const islandRadius = 100
 
+// Settings make the island lighter for a device that wants less of it; the zero value is the
+// whole island.
+type Settings struct {
+	// SeaGridDivisions is how many cells each side of the sea's surface has; 0 is the water
+	// package's own (water.SeaSettings.GridDivisions). A slow device (the 3DS) wants fewer, and
+	// asking here, rather than through water.Sea.SetGridDivisions later, never builds the finer one.
+	SeaGridDivisions int
+}
+
 // Island returns the scene, with the sun in the afternoon. Night returns it after dark.
-func Island() *scene.Scene {
+func Island() *scene.Scene { return IslandWith(Settings{}) }
+
+// IslandWith returns the island made lighter as the settings say, with the sun in the afternoon.
+func IslandWith(settings Settings) *scene.Scene {
 	world := &scene.Scene{Environment: scene.DefaultEnvironment()}
 	environment := &world.Environment
 	environment.FogNear, environment.FogFar = 250, 900
@@ -26,7 +38,7 @@ func Island() *scene.Scene {
 	environment.Sky.Clouds.Coverage = 0.45
 	environment.Sky.Constellations = []scene.Constellation{plough()}
 
-	sea := water.NewSea(water.SeaSettings{Level: 0, Size: 2000, Tide: tide()})
+	sea := water.NewSea(water.SeaSettings{Level: 0, Size: 2000, Tide: tide(), GridDivisions: settings.SeaGridDivisions})
 	terrain := terrainMesh()
 	world.Nodes = append(world.Nodes,
 		&scene.Node{Name: "terrain", Transform: graphics.Identity(), Mesh: terrain},

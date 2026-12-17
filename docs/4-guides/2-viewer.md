@@ -44,6 +44,10 @@ between it sleeps and uses no processor or GPU, and the water and clouds stand s
 frame. `-continuous` draws every frame instead; a program that passes an update function (a
 simulation) and `-benchmark` always do.
 
+A material whose own shading does not build on this computer (a source the driver refuses) is
+drawn with the core's plain shading. The viewer says so once, in a notice that names the shading
+and gives the driver's reason. It looks for them every 60 frames drawn, starting with the first.
+
 ### Editing the scene
 
 `viewer.Edit` shows a scene like `viewer.Run`, for a program that changes it in answer to the user

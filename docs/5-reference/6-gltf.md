@@ -94,11 +94,14 @@ Codes of what a loader reports, once for a file, as a warning on log/slog's defa
 
 ### Extension
 
-Extension reads what a program's own package keeps in a file's extras, which the loader does not know: the extras of a package built on the core. A program passes its extensions to LoadScene or ReadScene, each time, in the order they run; there is no list of them anywhere else, so a scene loaded without one is read as if the extension did not exist. Either function may be nil. An error either returns stops the loading, and LoadScene returns that error as it is, with its own code.
+Extension reads what a program's own package keeps in a file's extras, which the loader does not know: the extras of a package built on the core. A program passes its extensions to LoadScene or ReadScene, each time, in the order they run; there is no list of them anywhere else, so a scene loaded without one is read as if the extension did not exist. Any function may be nil. An error Material or Scene returns stops the loading, and LoadScene returns that error as it is, with its own code.
 
 ```go
 type Extension struct {
 	Name string // which extension this is, for the people reading a program
+	// Begin is called before anything of a file is read, so an extension that keeps what a file's
+	// parts share starts each file afresh, even after a file that failed half-way.
+	Begin func()
 	// Material is called for each material, once the loader has built it from the file (its
 	// colour, texture and kind), with the material's extras.
 	Material func(material *scene.Material, extras map[string]any, file File) error

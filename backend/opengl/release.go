@@ -11,8 +11,9 @@ import (
 // window closed takes its context's objects with it, and needs none of this.
 
 // madeObjects are what a renderer made on the GPU and keeps in a scene's things, not in itself:
-// meshes' buffers, instance batches and shadings' programs. Release finds them here. A shading's
-// program is kept until Release: a program makes few shadings, and keeps them.
+// meshes' buffers, instance batches and shadings' programs. Release finds them here; each is also
+// deleted at the frame after the program lets go of what it was made for (deleteReleasedMeshes,
+// deleteReleasedShadings).
 type madeObjects struct {
 	meshes   map[*meshBuffers]struct{}
 	batches  map[*instanceBatch]struct{}
@@ -58,9 +59,8 @@ func (renderer *SceneRenderer) deleteMadeObjects() {
 		renderer.deleteMesh(buffers)
 	}
 	for program := range renderer.made.shadings {
-		gl.DeleteProgram(program.handle)
+		renderer.deleteShadingProgram(program)
 	}
-	clear(renderer.made.shadings)
 }
 
 // undoList is what a constructor made so far, to delete when a later step fails.

@@ -13,6 +13,7 @@ import (
 	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/gltf"
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/water"
 )
 
@@ -144,5 +145,41 @@ func TestAFilesTideThatCannotBeReadIsRefused(test *testing.T) {
 		if _, err := gltf.LoadScene(writeDocument(test, document), NewReader()); !failure.Is(err, InvalidTide) {
 			test.Errorf("%s: %v, not %s", name, err, InvalidTide.Name())
 		}
+	}
+}
+
+// errorBroken is what the made-up refusing extension says of a material named broken.
+var errorBroken = failure.Define("test.broken", "a material made to fail")
+
+// One reader may read many files, and a file that fails half-way, after some of its water
+// materials were read, leaves nothing behind: the next file's waterfalls get a shading of their
+// own, and the failed file's river is not shaded with the next file's waves.
+func TestAReaderThatFailedOnOneFileGivesTheNextItsOwnShadings(test *testing.T) {
+	reader := NewReader()
+	var failed []*scene.Material
+	refusing := gltf.Extension{Name: "refusing", Material: func(material *scene.Material, _ map[string]any, _ gltf.File) error {
+		failed = append(failed, material)
+		if material.Name == "broken" {
+			return errorBroken
+		}
+		return nil
+	}}
+	waterfall := map[string]any{"name": "waterfall", "extras": map[string]any{"kind": "waterfall"}}
+	broken := waterGLTF(make([]byte, 44))
+	broken["materials"] = []any{waterfall, map[string]any{"name": "broken", "extras": map[string]any{"kind": "water"}}}
+	if _, err := gltf.LoadScene(writeDocument(test, broken), reader, refusing); !failure.Is(err, errorBroken) {
+		test.Fatalf("the broken file gave %v, want its refusal", err)
+	}
+	next := waterGLTF(make([]byte, 44))
+	next["materials"] = []any{waterfall, waterfall}
+	world, err := gltf.LoadScene(writeDocument(test, next), reader)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if world.Nodes[0].Mesh.Material.Shading == failed[0].Shading {
+		test.Error("the next file's waterfall shares the failed file's shading")
+	}
+	if failed[1].Shading != nil {
+		test.Error("the failed file's river was shaded with the next file's waves")
 	}
 }

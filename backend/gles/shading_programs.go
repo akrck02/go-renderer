@@ -61,10 +61,31 @@ func (renderer *SceneRenderer) shadingProgramOf(shading *scene.Shading) *shading
 	if built.err != nil {
 		built.err = failure.Wrap(failure.CodeOf(built.err), "shading "+shading.Name, built.err)
 	} else {
-		renderer.shadings = append(renderer.shadings, built.program)
+		renderer.shadings[built.program] = struct{}{}
+		handles.ReleaseWhenCollected(shading, weak.Make(renderer.releasedShadings), built.program)
 	}
 	contexts.Set(renderer.self, built, 0)
 	return built
+}
+
+// deleteReleasedShadings deletes the programs of the shadings the program let go of since the
+// last frame (and the collector freed), as the mesh store does for meshes: a program that makes
+// shadings again and again would otherwise fill the GPU with programs it no longer draws.
+func (renderer *SceneRenderer) deleteReleasedShadings() {
+	renderer.shadingsLetGo = renderer.releasedShadings.Take(renderer.shadingsLetGo)
+	for _, shading := range renderer.shadingsLetGo {
+		renderer.deleteShadingProgram(shading)
+	}
+	clear(renderer.shadingsLetGo)
+}
+
+// deleteShadingProgram deletes a shading's program, once: Release may have deleted it.
+func (renderer *SceneRenderer) deleteShadingProgram(shading *program) {
+	if _, made := renderer.shadings[shading]; !made {
+		return
+	}
+	delete(renderer.shadings, shading)
+	shading.deleteProgram()
 }
 
 // ShadingError is why a shading's OpenGL ES source could not be built into a program in this
@@ -101,7 +122,8 @@ func setShadingSamplers(program *program) {
 
 // dataTextureStore uploads shadings' data textures in one renderer's context, as half floats in
 // four channels, which OpenGL ES 3 and WebGL2 filter; a device without them
-// (Limits.ReadsHalfFloatTextures), and a shading without a texture, read a texture of zeros.
+// (Limits.ReadsHalfFloatTextures), and a shading without a texture, read a texture of zeros. A
+// data texture the program let go of has its texture deleted at the next frame (deleteReleased).
 type dataTextureStore struct {
 	functions   Functions
 	limits      Limits
@@ -109,12 +131,30 @@ type dataTextureStore struct {
 	self        weak.Pointer[dataTextureStore] // the owner of its textures, in their GPU field
 	made        map[Texture]struct{}           // the textures it uploaded, for Release
 	staging     []byte                         // a texture's half floats on their way to the GPU
+	// released holds the textures of data textures the collector freed; letGo is the slice they
+	// are taken into, reused.
+	released *handles.Released[Texture]
+	letGo    []Texture
 }
 
 func newDataTextureStore(functions Functions, limits Limits) *dataTextureStore {
-	store := &dataTextureStore{functions: functions, limits: limits, made: map[Texture]struct{}{}}
+	store := &dataTextureStore{functions: functions, limits: limits, made: map[Texture]struct{}{},
+		released: &handles.Released[Texture]{}}
 	store.self = weak.Make(store)
 	return store
+}
+
+// deleteReleased deletes the textures of the data textures the program let go of, once each:
+// Release may have deleted them.
+func (store *dataTextureStore) deleteReleased() {
+	store.letGo = store.released.Take(store.letGo)
+	for _, handle := range store.letGo {
+		if _, made := store.made[handle]; made {
+			delete(store.made, handle)
+			store.functions.DeleteTexture(handle)
+		}
+	}
+	clear(store.letGo)
 }
 
 // zeros is the texture of zeros, made the first time a shading is drawn without a data texture.
@@ -155,6 +195,7 @@ func (store *dataTextureStore) upload(texture *scene.DataTexture) Texture {
 	if !uploaded {
 		handle = store.functions.CreateTexture()
 		store.made[handle] = struct{}{}
+		handles.ReleaseWhenCollected(texture, weak.Make(store.released), handle)
 	}
 	contexts.Set(store.self, handle, current)
 	cells := texture.Columns * texture.Rows * texture.Channels
