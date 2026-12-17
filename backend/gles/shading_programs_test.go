@@ -137,3 +137,43 @@ func TestADataTextureTheSourceDoesNotReadIsNotUploaded(test *testing.T) {
 		}
 	}
 }
+
+// A data texture is read between its cells and stops at its edges, as a tide's heights rise
+// smoothly from cell to cell. Without a filter of its own, OpenGL ES samples a texture with no
+// mipmaps as incomplete, so every cell would read zero.
+func TestADataTextureIsReadBetweenItsCellsAndClampedAtItsEdges(test *testing.T) {
+	lens := viewpoint.Lens{Position: graphics.Vector{0, 5, 5, 1}, Up: graphics.Vector{0, 1, 0, 0}, FieldOfViewRadians: 1, Near: 0.1, Far: 100}
+	device := &halfFloatSampling{gpuCounter: newGPUCounter(), parameters: map[Enum]int32{}}
+	lava := &scene.Shading{Name: "lava", Sources: scene.ShadingSources{OpenGLES: lavaSource}}
+	lava.DataTextures[0] = &scene.DataTexture{Columns: 2, Rows: 2, Channels: 1, Values: []float32{0, 1, 1, 0}}
+	world := scene.New()
+	world.Nodes = append(world.Nodes, triangle(&scene.Material{Shading: lava}, nil))
+	sceneRendererOn(test, device).Draw(world, lens, 640, 480)
+	want := map[Enum]int32{TextureMinFilter: int32(Linear), TextureMagFilter: int32(Linear),
+		TextureWrapS: int32(ClampToEdge), TextureWrapT: int32(ClampToEdge)}
+	for name, value := range want {
+		if device.parameters[name] != value {
+			test.Errorf("the data texture's parameter %#x is %#x, want %#x", name, device.parameters[name], value)
+		}
+	}
+}
+
+// halfFloatSampling is a fake context that keeps the texture parameters set after a half-float
+// texture is sent: a data texture's.
+type halfFloatSampling struct {
+	*gpuCounter
+	sentHalfFloats bool
+	parameters     map[Enum]int32
+}
+
+func (device *halfFloatSampling) SetTextureImage(target Enum, level int, internal Enum, width, height int, format, kind Enum, pixels []byte) {
+	device.sentHalfFloats = kind == HalfFloat
+	device.gpuCounter.SetTextureImage(target, level, internal, width, height, format, kind, pixels)
+}
+
+func (device *halfFloatSampling) SetTextureParameter(target Enum, name Enum, value int32) {
+	if device.sentHalfFloats {
+		device.parameters[name] = value
+	}
+	device.gpuCounter.SetTextureParameter(target, name, value)
+}
