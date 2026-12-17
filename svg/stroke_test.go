@@ -222,35 +222,22 @@ func TestManyLongStrokedShapesAreDrawnWithinTheFuzzersShareOfMemory(test *testin
 	}
 }
 
-func TestADetailedDrawingOfTwentyThousandStrokedLinesIsDrawnWhole(test *testing.T) {
-	// A map's coastlines, streets and borders: two hundred lines of a hundred pieces each, about
-	// 190 KB. Drawings like it, a few hundred KB, are drawn whole in a few tens of MiB, so its last
-	// line, a border along the bottom, must still be painted.
-	var lines strings.Builder
-	for line := range 200 {
-		lines.WriteString(`<path d="M0 ` + strconv.Itoa(line%40) + strings.Repeat(" l0.5 0.2 l0.5 -0.2", 50) + `"/>`)
-	}
-	source := `<svg viewBox="0 0 50 50"><g fill="none" stroke="#000" stroke-width="0.5">` + lines.String() +
-		`<path d="M0 48 H50" stroke-width="2"/></g></svg>`
-	picture := pictureOf(test, source, 50).Pixels
-	if border := picture.NRGBAAt(25, 48); border.A != 255 {
-		test.Errorf("the last line of %d KB of stroked lines has an opacity of %d, want 255", len(source)>>10, border.A)
-	}
-}
-
-func TestADetailedDrawingOfFortyThousandStrokedLinesIsDrawnWhole(test *testing.T) {
-	// The same map as above, twice as detailed: four hundred lines of a hundred pieces each, about
-	// 380 KB, still a few hundred KB. Each line's edges take the place of the one before, so no
-	// shape holds more than a hundred pieces at once, and the last line, the border, is painted.
-	var lines strings.Builder
-	for line := range 400 {
-		lines.WriteString(`<path d="M0 ` + strconv.Itoa(line%40) + strings.Repeat(" l0.5 0.2 l0.5 -0.2", 50) + `"/>`)
-	}
-	source := `<svg viewBox="0 0 50 50"><g fill="none" stroke="#000" stroke-width="0.5">` + lines.String() +
-		`<path d="M0 48 H50" stroke-width="2"/></g></svg>`
-	picture := pictureOf(test, source, 50).Pixels
-	if border := picture.NRGBAAt(25, 48); border.A != 255 {
-		test.Errorf("the last line of %d KB of stroked lines has an opacity of %d, want 255", len(source)>>10, border.A)
+// A map's coastlines, streets and borders: two or four hundred lines of a hundred pieces each,
+// about 190 or 380 KB. Drawings like it, a few hundred KB, are drawn whole in a few tens of MiB:
+// each line's edges take the place of the one before, so no shape holds more than a hundred
+// pieces at once, and the last line, a border along the bottom, is still painted.
+func TestADetailedMapOfStrokedLinesIsDrawnWhole(test *testing.T) {
+	for _, count := range []int{200, 400} {
+		var lines strings.Builder
+		for line := range count {
+			lines.WriteString(`<path d="M0 ` + strconv.Itoa(line%40) + strings.Repeat(" l0.5 0.2 l0.5 -0.2", 50) + `"/>`)
+		}
+		source := `<svg viewBox="0 0 50 50"><g fill="none" stroke="#000" stroke-width="0.5">` + lines.String() +
+			`<path d="M0 48 H50" stroke-width="2"/></g></svg>`
+		picture := pictureOf(test, source, 50).Pixels
+		if border := picture.NRGBAAt(25, 48); border.A != 255 {
+			test.Errorf("the last line of %d KB of stroked lines has an opacity of %d, want 255", len(source)>>10, border.A)
+		}
 	}
 }
 
