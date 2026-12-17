@@ -11,15 +11,14 @@ import (
 // window closed takes its context's objects with it, and needs none of this.
 
 // madeObjects are what a renderer made on the GPU and keeps in a scene's things, not in itself:
-// meshes' buffers and instance batches. Release finds them here; each is also deleted at the
-// frame after the program lets go of what it was made for (deleteReleasedMeshes).
+// instance batches. Release finds them here; each is also deleted at the frame after the program
+// lets go of what it was made for (deleteReleasedBatches), or when the planner forgets it.
 type madeObjects struct {
-	meshes  map[*meshBuffers]struct{}
 	batches map[*instanceBatch]struct{}
 }
 
 func newMadeObjects() madeObjects {
-	return madeObjects{meshes: map[*meshBuffers]struct{}{}, batches: map[*instanceBatch]struct{}{}}
+	return madeObjects{batches: map[*instanceBatch]struct{}{}}
 }
 
 // Release deletes everything the renderer made in its context: its programs, its meshes' buffers
@@ -52,9 +51,7 @@ func (renderer *SceneRenderer) deleteMadeObjects() {
 	for batch := range renderer.made.batches {
 		releaseBatch(renderer.self, batch)
 	}
-	for buffers := range renderer.made.meshes {
-		renderer.deleteMesh(buffers)
-	}
+	renderer.meshes.DeleteAll()
 	renderer.shadings.DeleteAll()
 }
 

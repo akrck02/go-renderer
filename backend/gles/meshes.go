@@ -26,11 +26,10 @@ type meshStore struct {
 	limits     Limits   // what the device takes, as the renderer's overlay pass asked it
 	notices    *notices // which tell, once, that a mesh was split
 	self       weak.Pointer[meshStore]
-	// released holds the buffers of meshes the program let go of, to delete at the next frame;
-	// letGo is the slice they are taken into, reused.
-	released *handles.Released[*meshBuffers]
-	letGo    []*meshBuffers
-	made     map[*meshBuffers]struct{} // every mesh's buffers it made and has not deleted, for Release
+	// made is every mesh's buffers it made and has not deleted, deleted at the frame after the
+	// program lets go of their mesh (a program that replaces its meshes again and again would
+	// otherwise fill the GPU's memory with ones it no longer draws), or by Release.
+	made *handles.Made[*meshBuffers]
 	// vertices and shortIndices are where a mesh is written before it is sent, kept between
 	// uploads: a merged batch whose instance moved is sent again every frame, and the GPU copies
 	// what it is sent.
@@ -39,8 +38,8 @@ type meshStore struct {
 }
 
 func newMeshStore(functions Functions, limits Limits, told *notices) *meshStore {
-	store := &meshStore{functions: functions, limits: limits, notices: told, released: &handles.Released[*meshBuffers]{},
-		made: map[*meshBuffers]struct{}{}}
+	store := &meshStore{functions: functions, limits: limits, notices: told}
+	store.made = handles.NewMade(store.deleteBuffers)
 	store.arrays, _ = functions.(VertexArrays) // nil without them: each draw describes its vertices
 	store.self = weak.Make(store)
 	return store
@@ -172,27 +171,9 @@ func (store *meshStore) unbindArray() {
 	}
 }
 
-// deleteReleased deletes the buffers and vertex array objects of the meshes the program let go of
-// since the last frame (and the collector freed): a program that replaces its meshes again and
-// again would otherwise fill the GPU's memory with ones it no longer draws.
-func (store *meshStore) deleteReleased() {
-	store.letGo = store.released.Take(store.letGo)
-	if len(store.letGo) == 0 {
-		return
-	}
-	store.unbindArray() // deleting the bound one would bind the context's own behind its back
-	for _, buffers := range store.letGo {
-		store.deleteBuffers(buffers)
-	}
-	clear(store.letGo)
-}
-
 // deleteBuffers deletes a mesh's pieces from the GPU, those a smaller upload kept too.
 func (store *meshStore) deleteBuffers(buffers *meshBuffers) {
-	if _, made := store.made[buffers]; !made { // Release deleted them already
-		return
-	}
-	delete(store.made, buffers)
+	store.unbindArray() // deleting the bound one would bind the context's own behind its back
 	for _, piece := range buffers.pieces[:cap(buffers.pieces)] {
 		store.deletePiece(piece)
 	}
@@ -201,9 +182,7 @@ func (store *meshStore) deleteBuffers(buffers *meshBuffers) {
 // deleteAll deletes every mesh's buffers the store made, for Release.
 func (store *meshStore) deleteAll() {
 	store.unbindArray()
-	for buffers := range store.made {
-		store.deleteBuffers(buffers)
-	}
+	store.made.DeleteAll()
 }
 
 // deletePiece deletes what a piece made on the GPU.
@@ -236,8 +215,7 @@ func (store *meshStore) upload(mesh *scene.Mesh, material *scene.Material) *mesh
 	}
 	if !found {
 		buffers = &meshBuffers{}
-		store.made[buffers] = struct{}{}
-		handles.ReleaseWhenCollected(mesh, weak.Make(store.released), buffers)
+		handles.Keep(store.made, mesh, buffers)
 	}
 	store.unbindArray() // filling binds index buffers, which a bound vertex array object would keep
 	contexts.Set(store.self, buffers, current)

@@ -17,7 +17,7 @@ func (renderer *SceneRenderer) Release() {
 		return
 	}
 	renderer.planner = sceneplan.NewPlanner(sceneplan.MergingStore{})
-	renderer.meshes.deleteReleased()
+	renderer.meshes.made.DeleteReleased()
 	renderer.meshes.deleteAll()
 	renderer.textures.deleteAll()
 	renderer.dataTextures.deleteAll()

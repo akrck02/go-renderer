@@ -2,7 +2,6 @@ package opengl
 
 import (
 	"unsafe"
-	"weak"
 
 	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
@@ -64,8 +63,7 @@ func uploadMesh(owner contextOwner, mesh *scene.Mesh) *meshBuffers {
 	if !found {
 		buffers = newMeshBuffers()
 		if renderer := owner.Value(); renderer != nil { // it draws, so it lives
-			handles.ReleaseWhenCollected(mesh, weak.Make(renderer.releasedMeshes), buffers)
-			renderer.made.meshes[buffers] = struct{}{}
+			handles.Keep(renderer.meshes, mesh, buffers)
 		}
 	}
 	contexts.Set(owner, buffers, current)
@@ -129,23 +127,8 @@ func ensureUVs(buffers *meshBuffers, mesh *scene.Mesh, material *scene.Material)
 	gl.BindVertexArray(0)
 }
 
-// deleteReleasedMeshes deletes the buffers and vertex arrays of the meshes the program let go of
-// since the last frame (and the collector freed): a program that replaces its meshes again and
-// again would otherwise fill the GPU's memory with ones it no longer draws.
-func (renderer *SceneRenderer) deleteReleasedMeshes() {
-	renderer.letGo = renderer.releasedMeshes.Take(renderer.letGo)
-	for _, buffers := range renderer.letGo {
-		renderer.deleteMesh(buffers)
-	}
-	clear(renderer.letGo)
-}
-
-// deleteMesh deletes a mesh's vertex array and buffers, once: Release may have deleted them.
-func (renderer *SceneRenderer) deleteMesh(buffers *meshBuffers) {
-	if _, made := renderer.made.meshes[buffers]; !made {
-		return
-	}
-	delete(renderer.made.meshes, buffers)
+// deleteMesh deletes a mesh's vertex array and buffers.
+func deleteMesh(buffers *meshBuffers) {
 	gl.DeleteVertexArrays(1, &buffers.vertexArray)
 	gl.DeleteBuffers(1, &buffers.vertexBuffer)
 	gl.DeleteBuffers(1, &buffers.indexBuffer)

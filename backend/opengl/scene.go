@@ -54,10 +54,10 @@ type SceneRenderer struct {
 	lightValues     [2][4 * sceneplan.MaxLightsPerDraw]float32 // the draw's lights as uniforms: positions, colours
 	matrices        sceneplan.CameraMatrices                   // the last DrawIn's camera, which the overlay places labels with
 	interleaved     []float32                                  // the vertices of the mesh last uploaded, packed (interleavedVertices)
-	// releasedMeshes holds the buffers of meshes the program let go of, deleted at the next frame;
-	// letGo is the slice they are taken into, reused.
-	releasedMeshes *handles.Released[*meshBuffers]
-	letGo          []*meshBuffers
+	// meshes are the meshes' buffers it made, deleted at the frame after the program lets go of
+	// their mesh (a program that replaces its meshes again and again would otherwise fill the
+	// GPU's memory with ones it no longer draws), or by Release.
+	meshes *handles.Made[*meshBuffers]
 	// releasedBatches holds the batches of instance sets drawn whole (wholeInstances) that the
 	// program let go of, deleted at the next frame as the meshes are; batchesLetGo is the slice
 	// they are taken into, reused.
@@ -116,7 +116,7 @@ func newSceneRenderer(fonts overlay.Fonts, groundDepthSide int32) (*SceneRendere
 	}
 	made.add(sky.delete)
 	renderer := &SceneRenderer{sceneProgram: sceneProgram, sky: sky, Shadows: DefaultShadowSettings(), profiler: newPassProfiler(),
-		releasedMeshes: &handles.Released[*meshBuffers]{}, releasedBatches: &handles.Released[*instanceBatch]{},
+		meshes: handles.NewMade(deleteMesh), releasedBatches: &handles.Released[*instanceBatch]{},
 		shadings: handles.NewMade(deleteShadingProgram), made: newMadeObjects()}
 	renderer.self = weak.Make(renderer)
 	renderer.planner = sceneplan.NewPlanner(instanceBatches{owner: renderer.self})
@@ -169,7 +169,7 @@ func (renderer *SceneRenderer) DrawOver(world *scene.Scene, camera viewpoint.Len
 // or over what is there.
 func (renderer *SceneRenderer) drawArea(world *scene.Scene, camera viewpoint.Lens, area Area, seconds float64, over bool) {
 	started := time.Now()
-	renderer.deleteReleasedMeshes()
+	renderer.meshes.DeleteReleased()
 	renderer.deleteReleasedBatches()
 	renderer.shadings.DeleteReleased()
 	renderer.dataTextures.made.DeleteReleased()
