@@ -80,7 +80,8 @@ It reads these keys, which files have always used:
 
 A tide's columns and rows are whole numbers from 1 to 2,147,483,647 (what a 32-bit int holds, so
 a grid means the same on a console as on a desktop), each grid holds one value per cell, and its
-accessors are named by whole numbers. Each side is checked on its own, as two negative sides could
+accessors are named by whole numbers; its `maximum` lies past its `minimum` in both x and z, so
+the area has cells to place the values in. Each side is checked on its own, as two negative sides could
 multiply to the right count. A tide that breaks these is refused with `waterfile.invalid-tide`.
 
 ## 🧱 What a file may hold

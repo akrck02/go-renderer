@@ -72,7 +72,7 @@ type Tide struct {
 
 | Function or method | |
 |---|---|
-| `func (tide *Tide) Cells() (int, bool)` | Cells is how many cells the grids have, Columns × Rows, and whether they can be read: false when a side is not positive, or either grid holds fewer heights than that. |
+| `func (tide *Tide) Cells() (int, bool)` | Cells is how many cells the grids have, Columns × Rows, and whether they can be read: false when a side is not positive, either grid holds fewer heights than that, or the area has no width or no depth. |
 | `func (tide *Tide) OffsetAt(x, z, angle float32) float32` | OffsetAt is how far the tide lifts the sea above its level at a point, at an angle. |
 
 ---

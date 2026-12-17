@@ -243,7 +243,8 @@ The visor prints these after `visor.scene-not-loaded: <path>:`, and exits with c
 
 A file read with `waterfile.NewReader()` describes a sea whose tide (the water's `variation`
 extras) cannot be read: its `columns` or `rows` are not whole numbers from 1 on, an accessor it
-names is missing, or a grid does not hold one height per cell. The message says which; the
+names is missing, a grid does not hold one height per cell, or its area from `minimum` to
+`maximum` has no width or no depth. The message says which; the
 layout is in [glTF extras](4-guides/4-gltf-extras.md). Export the tide again, `rows × columns`
 heights in each of `inPhase` and `inQuadrature`.
 

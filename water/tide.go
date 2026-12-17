@@ -31,13 +31,16 @@ func (tide *Tide) OffsetAt(x, z, angle float32) float32 {
 }
 
 // Cells is how many cells the grids have, Columns × Rows, and whether they can be read: false when
-// a side is not positive, or either grid holds fewer heights than that. A tide that cannot be
-// read leaves the sea flat, here and on the GPU.
+// a side is not positive, either grid holds fewer heights than that, or the area has no width or
+// no depth. A tide that cannot be read leaves the sea flat, here and on the GPU.
 func (tide *Tide) Cells() (int, bool) {
 	heights := min(len(tide.InPhase), len(tide.InQuadrature))
 	// each side against the heights before their product, by division: a product of two large
 	// sides wraps any int, 32-bit or 64-bit, to a few cells the grids seem to hold
 	if tide.Columns <= 0 || tide.Rows <= 0 || tide.Columns > heights || tide.Rows > heights/tide.Columns {
+		return 0, false
+	}
+	if !(tide.MaximumX > tide.MinimumX) || !(tide.MaximumZ > tide.MinimumZ) { // NaN too
 		return 0, false
 	}
 	return tide.Columns * tide.Rows, true
@@ -74,11 +77,9 @@ func (tide *Tide) sample(grid []float32, x, z float32) float32 {
 }
 
 // gridCoordinate converts a position to a fractional cell index (cell centres at whole numbers),
-// from 0 to the last cell; 0 for a position that is not a number.
+// from 0 to the last cell; 0 for a position that is not a number. The area must have a width
+// (Tide.Cells).
 func gridCoordinate(value, minimum, maximum float32, cells int) float32 {
-	if maximum <= minimum {
-		return 0
-	}
 	coordinate := (value-minimum)/(maximum-minimum)*float32(cells) - 0.5
 	if !(coordinate > 0) { // NaN too: math.Max and math.Min pass it on, and it has no cell
 		return 0
