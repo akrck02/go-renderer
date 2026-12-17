@@ -270,7 +270,6 @@ func TestAPopClipWithoutAPushDoesNothing(test *testing.T) {
 // out of the window that holds it. A shape under them is left out, but a text is kept, as its line
 // still crosses the empty clip's top edge, and is laid out glyph by glyph only to be thrown away.
 func TestATextUnderClipsThatDoNotMeetIsLeftOut(test *testing.T) {
-	test.Skip("hunter: a text under two clips that do not meet is kept, though nothing of it can show (round 321)")
 	var list List
 	list.PushClip(Rectangle{X: 0, Y: 0, Width: 100, Height: 100})
 	list.PushClip(Rectangle{X: 200, Y: 50, Width: 100, Height: 100})
@@ -299,7 +298,6 @@ func TestAPictureChangedInPlaceChangesTheFingerprint(test *testing.T) {
 // as it was, so a window that draws on demand skips the frame and the change shows only when
 // something else is drawn.
 func TestDrawingAPictureSharpChangesTheFingerprint(test *testing.T) {
-	test.Skip("hunter: a picture turned sharp keeps the list's fingerprint, so a frame drawn on demand is skipped (round 321)")
 	seed := maphash.MakeSeed()
 	picture := NewBlankImage(4, 4)
 	var list List

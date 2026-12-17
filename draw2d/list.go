@@ -97,16 +97,17 @@ func (list *List) add(command Command) {
 }
 
 // isClippedAway tells whether nothing of a command can show inside its clip. A text's width is not
-// known here, so a text goes only when its line misses the clip from above or below, or starts
-// past its right edge: the rows of a scrolled list out of sight, which would otherwise be laid out
-// glyph by glyph only to be thrown away.
+// known here, so a text goes only when the clip is empty (clips that do not meet), or its line
+// misses the clip from above or below, or starts past its right edge: the rows of a scrolled list
+// out of sight, which would otherwise be laid out glyph by glyph only to be thrown away. Its left
+// edge cannot tell, as a line that starts before it may reach in.
 func isClippedAway(command Command) bool {
 	clip := command.Clip
 	if command.Kind != TextKind {
 		return clip.Intersect(command.Area).IsEmpty()
 	}
 	top, bottom := command.Baseline-command.Size, command.Baseline+command.Size/3
-	return bottom <= clip.Y || top >= clip.Bottom() || command.Area.X >= clip.Right()
+	return clip.IsEmpty() || bottom <= clip.Y || top >= clip.Bottom() || command.Area.X >= clip.Right()
 }
 
 // Fingerprint sums up everything the list draws in one number: two lists with the same
@@ -133,10 +134,12 @@ func (list *List) Fingerprint(seed maphash.Seed) uint64 {
 		hash.WriteString(command.Text)
 		hash.WriteByte(0) // so "ab"+"c" and "a"+"bc" differ
 		if command.Picture != nil {
-			// the picture and its version: a video's next frame is a new picture to draw
+			// the picture, its version (a video's next frame is a new picture to draw) and how it
+			// is scaled
 			binary.LittleEndian.PutUint64(buffer[0:], command.Picture.Number())
 			binary.LittleEndian.PutUint64(buffer[8:], command.Picture.version)
-			hash.Write(buffer[:16])
+			buffer[16] = byte(boolNumber(command.Picture.Sharp))
+			hash.Write(buffer[:17])
 		}
 	}
 	return hash.Sum64()
