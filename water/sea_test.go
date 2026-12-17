@@ -60,6 +60,15 @@ func TestTheTideRaisesTheSeaWhereItsGridSays(test *testing.T) {
 	}
 }
 
+// A sea without a tide lies at its level everywhere: the walker stops where the ground is at or
+// under it.
+func TestASeaWithoutATideLiesAtItsLevel(test *testing.T) {
+	sea := NewSea(SeaSettings{Level: 3})
+	if near, far := sea.LevelAt(0, 0), sea.LevelAt(500, -500); near != 3 || far != 3 {
+		test.Errorf("the sea lies at %v and %v, want its level, 3, at both", near, far)
+	}
+}
+
 // A sea whose tide's grids cannot be read stays still, on the processor and on the GPU alike.
 func TestASeaWhoseTideCannotBeReadStaysStill(test *testing.T) {
 	sea := NewSea(SeaSettings{Level: 1, Tide: &Tide{Columns: 3, Rows: 3, InPhase: []float32{1}}})

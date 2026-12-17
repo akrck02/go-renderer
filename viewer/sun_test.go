@@ -74,6 +74,17 @@ func TestTheSunStopsAtItsHighestAndLowest(test *testing.T) {
 	}
 }
 
+// A scene that starts at night has no day to go back to: N brings its sun up above the horizon
+// all the same, rather than leaving it where the night put it.
+func TestNAtTheStartOfANightBringsTheSunUp(test *testing.T) {
+	environment := scene.Environment{SunDirection: sunDirectionFromAngles(0, -30*radiansPerDegree)}
+	night := newSunControl(&environment)
+	night.toggleNight(&environment)
+	if _, elevation := sunAnglesFromDirection(environment.SunDirection); !(elevation > 0) {
+		test.Errorf("N at the start of a night left the sun at %v radians, want it above the horizon", elevation)
+	}
+}
+
 // J and L turn the sun around the sky, each its own way, while they are held.
 func TestJAndLTurnTheSunAround(test *testing.T) {
 	world := sample.Island()

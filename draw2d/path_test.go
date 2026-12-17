@@ -68,6 +68,18 @@ func TestARoundedRectangleKeepsToItsSides(test *testing.T) {
 	}
 }
 
+// A radius larger than half a side is made half of it, whichever side is the shorter: a pill,
+// wide or tall, keeps to its rectangle.
+func TestARoundedRectangleWithTooLargeARadiusKeepsToItsSides(test *testing.T) {
+	for _, side := range []struct{ width, height float32 }{{100, 10}, {10, 100}} {
+		var path Path
+		path.RoundedRectangle(0, 0, side.width, side.height, 20)
+		if bounds := path.Bounds(); bounds != (Rectangle{Width: side.width, Height: side.height}) {
+			test.Errorf("a %g × %g rectangle with a radius of 20 spans %v", side.width, side.height, bounds)
+		}
+	}
+}
+
 func TestDrawingAStrokeKeptAllocatesNothing(test *testing.T) {
 	var path Path
 	path.Circle(10, 10, 10)
