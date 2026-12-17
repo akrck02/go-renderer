@@ -98,6 +98,7 @@ The menu on the left (or the files in `docs/`) follows this order.
 **Guides: how each part works**
 
 - [Architecture](4-guides/1-architecture.md)
+- [The loop, the scene and input](4-guides/20-the-loop-the-scene-and-input.md): the immediate-mode loop, the retained scene, loading, input and cameras
 - [The viewer](4-guides/2-viewer.md): every key and option
 - [The overlay](4-guides/3-overlay.md): labels, header, notices
 - [Drawing over the view](4-guides/19-drawing-over-the-view.md): free drawing, pictures, frosted glass, 2D lights
