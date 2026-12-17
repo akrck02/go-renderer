@@ -39,7 +39,7 @@ rig := viewpoint.Rig{
 ```
 
 Walking in the room changes the poses the headset reports; walking with a stick, or teleporting,
-moves the rig. Turning with the stick changes `YawRadians`. `Scale` above 1 makes you a giant: a
+moves the rig. Turning with the stick changes `YawRadians`. `Scale` above 1 makes you a giant. A
 step crosses more of the scene and your eyes are further apart in it, so the world looks like a
 model on a table. That is a handy way to look over a whole map.
 
@@ -66,8 +66,8 @@ walk.Update(state, seconds, head, &rig)
 - The left stick walks the way the head looks, flat on the ground: looking up does not lift you.
   A full stick is `SpeedMetres` a second (1.5 by default), multiplied by the rig's `Scale`, so a
   giant crosses the map as fast as its size suggests.
-- The right stick turns in steps (`TurnRadians`, π/6 by default): one step each time it is pushed
-  most of the way, the next only after it came back near the middle. The turn is around the head,
+- The right stick turns in steps (`TurnRadians`, π/6 by default). It takes one step each time it
+  is pushed most of the way, and the next only after it came back near the middle. The turn is around the head,
   so the player stays where they stand. A smooth turn the head does not make makes many people
   sick; a step does not.
 - With `Ground`, the room's floor is put on the ground under the head at every update, where there
@@ -97,35 +97,35 @@ and drawn twice.
 ```
 
 It looks the way the head looks, with angles as wide as the widest each eye sees. It stands on the
-line through the middle of the eyes, but a little *behind* them: a camera right between the eyes
+line through the middle of the eyes, but a little *behind* them. A camera right between the eyes
 would need a much wider angle to take in what each eye sees right in front of its nose. A few
 centimetres back (times the rig's scale), both eyes' views fit in the angles they already have, so
 culling stays as tight as for a single eye. The tests check that every corner of each eye's view,
-from the near plane to the far one, is inside the covering lens, also with the head turned, tilted
-or looking up.
+from the near plane to the far one, is inside the covering lens. They check it with the head
+turned, tilted or looking up too.
 
 ### Large worlds: stay near the origin
 
 Positions are `float32`, which keeps about seven digits. Near the origin that is far more than a
-headset needs; kilometres out, the digits left for the last few centimetres run short, and the
+headset needs. Kilometres out, the digits left for the last few centimetres run short. The
 covering lens's margin (0.1% past the angles and depths its corners need) runs short with them:
 
 - **The picture's edges** keep their margin to about 4,000 km from the origin. Further out,
   `float32` rounds a corner 500 m from the eyes by as much as the margin itself (0.5 m).
-- **The near plane** cannot keep its margin far out, whatever the lens: 50 km from the origin,
-  `float32` numbers are about 4 mm apart, so a corner 0.1 m from an eye is rounded by about 4 mm,
+- **The near plane** cannot keep its margin far out, whatever the lens. 50 km from the origin,
+  `float32` numbers are about 4 mm apart. So a corner 0.1 m from an eye is rounded by about 4 mm,
   4% of its distance. What lies right at the eyes' near plane may be clipped by a hair.
 - **The far plane** keeps its margin in distance but hardly in clip depth, which perspective
-  squeezes there: a corner 0.1% inside Far lies only about 2·near·0.001/Far inside it (4e-7 for a
-  near of 0.1 and a far of 500 m), so a hair of what lies exactly at the eyes' far plane may be
+  squeezes there. A corner 0.1% inside Far lies only about 2·near·0.001/Far inside it (4e-7 for a
+  near of 0.1 and a far of 500 m). So a hair of what lies exactly at the eyes' far plane may be
   clipped. This one does not depend on where you stand.
 
 The tests check the first two numbers; the third is the projection's own arithmetic. The practical
 advice for a large world: **keep what the player sees near the origin.** Build the world in tiles
-or areas and load the one around the player with its own origin, or move the origin with the
+or areas, and load the one around the player with its own origin. Or move the origin with the
 player, shifting the scene and the rig back towards zero when the player walks far out.
 
-TODO(akrck02): the module has no way to move the origin with the player yet; a program that needs
+TODO(akrck02): the module has no way to move the origin with the player yet. A program that needs
 it must shift the scene's nodes and the rig's `Position` by the same amount itself.
 
 ## Drawing the views: DrawViews
@@ -148,8 +148,8 @@ renderer.DrawViews(world, covering, aspect, views)
 ```
 
 For each view it binds the target, sets the viewport, clears, and draws the same commands with the
-view's own matrices; lighting, fog and the water's sky reflection are worked out from the view's
-`Eye`. Two views may share one target side by side, each in its own viewport: the target is then
+view's own matrices. Lighting, fog and the water's sky reflection are worked out from the view's
+`Eye`. Two views may share one target side by side, each in its own viewport. The target is then
 cleared only before the first of them, so the second does not wipe the first out.
 
 There is no overlay in `DrawViews`: no labels, header, notices or draw list. They are pinned to
@@ -168,16 +168,17 @@ colour, the horizon, is linear too. Leave it false for a screen, a phone's windo
 framebuffer.
 
 `gles.FlatRenderer` has the same switch for an interface drawn into such a target (a headset's
-panel, in Go for Meta Quest): its colours are a screen's, so with `LinearOutput` the quads' shader
+panel, in Go for Meta Quest). Its colours are a screen's. So with `LinearOutput` the quads' shader
 raises them to the power 2.2, and the background with them, before the target encodes them back.
 
 ## OpenXR: in Go for Meta Quest
 
-The other half, the session that asks the headset's runtime where the eyes are and gives it the
-pictures back, is package `openxr` of [Go for Meta Quest](https://github.com/akrck02/go-meta-quest),
-explained in [its OpenXR guide](https://github.com/akrck02/go-meta-quest/blob/main/docs/4-openxr.md):
-opening a session on the thread `android.RunHeadset` gives ([On Android](6-android.md#without-a-window)),
-its states, a frame, the controllers, panels, vibration and the room behind the scene. It lived
+The other half is the session that asks the headset's runtime where the eyes are and gives it the
+pictures back. It is package `openxr` of [Go for Meta Quest](https://github.com/akrck02/go-meta-quest).
+[Its OpenXR guide](https://github.com/akrck02/go-meta-quest/blob/main/docs/4-openxr.md) explains
+opening a session on the thread `android.RunHeadset` gives ([On Android](6-android.md#without-a-window)).
+It also explains its states, a frame, the controllers, panels, vibration and the room behind the
+scene. It lived
 here until v0.5.0. It needs only this module's public packages, so by the rule of the
 [architecture](1-architecture.md) it lives with the headset it is for, and this page keeps what
 draws.
@@ -189,5 +190,5 @@ keep the headset's 72 a second. A 1024 × 640 panel drawn by `FlatRenderer` in l
 its own colours (not washed out) over the scene. The room behind the scene (`SeeThrough`) has only
 been compiled.
 
-On a computer, unit tests check the maths (poses, fields of view, the covering lens, the rig and
-its walk) and, with the recording fake of `gles`, which calls `DrawViews` makes.
+On a computer, unit tests check the maths: poses, fields of view, the covering lens, the rig and
+its walk. With the recording fake of `gles`, they check which calls `DrawViews` makes.
