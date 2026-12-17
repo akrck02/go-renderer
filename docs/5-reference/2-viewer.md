@@ -163,7 +163,8 @@ type Start struct {
 	SunElevationDegrees float64
 	SunAzimuthDegrees   float64
 	// HeadingDegrees, clockwise from north (-z), is the way the walker starts facing; NaN keeps
-	// the default. PitchDegrees is how far it starts looking up (negative is down).
+	// the default. PitchDegrees is how far it starts looking up (negative is down), kept within how far a
+	// walker looks (camera.WalkPitchLimitRadians).
 	HeadingDegrees float64
 	PitchDegrees   float64
 	// EyeHeight (scene units) and WalkSpeed (scene units a second) of the walker; 0 keeps the

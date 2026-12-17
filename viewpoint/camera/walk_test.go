@@ -31,6 +31,19 @@ func TestAWalkerStaysPutWhereTheWayIsBlocked(test *testing.T) {
 	}
 }
 
+// Blocked keeps a walker out, not in: one that a rising tide or a wall moved by the program left
+// in a blocked place walks out of it, or it would be stranded there.
+func TestAWalkerInABlockedPlaceCanWalkOutOfIt(test *testing.T) {
+	state := input.NewState()
+	state.Feed().SetKey(input.KeyW, true)
+	walk := NewWalk(0, 0, 1.7, 1)
+	walk.Blocked = func(x, z float32) bool { return z > -0.5 } // all but ahead is blocked
+	walk.Update(state, 1, &viewpoint.Lens{})
+	if walk.Z >= 0 {
+		test.Fatalf("stayed in the blocked place, at (%v, %v)", walk.X, walk.Z)
+	}
+}
+
 func TestTheWalkersKeysWalkAndTurn(test *testing.T) {
 	cases := []struct {
 		keys []input.Key
@@ -87,11 +100,11 @@ func TestTheWalkerLooksOnlyWhileAButtonIsHeldAndNotPastItsLimits(test *testing.T
 func TestTurningPastThePitchLimitStopsAtIt(test *testing.T) {
 	walk := NewWalk(0, 0, 2, 1)
 	walk.Turn(0, 1e6)
-	if walk.Pitch != -walkPitchLimitRadians {
+	if walk.Pitch != -WalkPitchLimitRadians {
 		test.Fatalf("a long drag down looks to %v", walk.Pitch)
 	}
 	walk.Turn(0, -1e6)
-	if walk.Pitch != walkPitchLimitRadians {
+	if walk.Pitch != WalkPitchLimitRadians {
 		test.Fatalf("a long drag up looks to %v", walk.Pitch)
 	}
 }

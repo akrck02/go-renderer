@@ -41,7 +41,6 @@ func TestTheWalkerCannotWalkIntoTheSea(test *testing.T) {
 // says it cannot go. Walking back to the dry sand must still work, or the walker is stranded until
 // the tide goes out: Walk refuses every step whose end is blocked, even one towards the shore.
 func TestAWalkerTheTideReachesCanWalkBackToTheShore(test *testing.T) {
-	test.Skip("hunter: a walker the rising tide reaches is stuck, every step back to the sand is blocked (round 320)")
 	world := &scene.Scene{}
 	beach := &scene.Mesh{Name: "beach", Ground: true,
 		Positions: []float32{-10, -2, -10, 10, -2, -10, -10, 2, 10, 10, 2, 10}, // 2 under the sea at z = −10, 2 above it at z = 10

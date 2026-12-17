@@ -20,13 +20,13 @@ type Walk struct {
 	RunFactor     float32
 	LookSpeed     float64 // radians per cursor unit
 	Ground        GroundFunc
-	Blocked       func(x, z float32) bool // optional: true where the walker cannot go (a wall, a cliff, wherever the program says)
+	Blocked       func(x, z float32) bool // optional: true where the walker cannot go (a wall, a cliff, wherever the program says); a walker already there walks freely
 	VerticalScale float32                 // 0 = 1
 }
 
-// walkPitchLimitRadians is how far the walker looks up or down: a little short of straight, where
+// WalkPitchLimitRadians is how far a walker looks up or down: a little short of straight, where
 // the view's up would turn over.
-const walkPitchLimitRadians = 1.3
+const WalkPitchLimitRadians = 1.3
 
 // NewWalk returns a walker at (x, z) with defaults for the given eye height and walking speed.
 func NewWalk(x, z, eyeHeight, speed float32) *Walk {
@@ -99,12 +99,12 @@ func (walk *Walk) Steer(forward, sideways float32, seconds float64) {
 // Turn looks around by a finger's movement, in layout pixels: right turns right, down looks down.
 func (walk *Walk) Turn(deltaX, deltaY float64) {
 	walk.Yaw += deltaX * walk.LookSpeed
-	walk.Pitch = clamp(walk.Pitch-deltaY*walk.LookSpeed, -walkPitchLimitRadians, walkPitchLimitRadians)
+	walk.Pitch = clamp(walk.Pitch-deltaY*walk.LookSpeed, -WalkPitchLimitRadians, WalkPitchLimitRadians)
 }
 
-// step moves by a distance along forward and sideways amounts, unless the way is blocked. Amounts
-// longer than one together, keys held or a stick pushed into a corner, are shortened to one, so
-// walking diagonally is no faster than straight ahead.
+// step moves by a distance along forward and sideways amounts, unless it would go into a blocked
+// place from a free one. Amounts longer than one together, keys held or a stick pushed into a
+// corner, are shortened to one, so walking diagonally is no faster than straight ahead.
 func (walk *Walk) step(forward, sideways, distance float32) {
 	if length := float32(math.Hypot(float64(forward), float64(sideways))); length > 1 {
 		forward, sideways = forward/length, sideways/length
@@ -113,7 +113,7 @@ func (walk *Walk) step(forward, sideways, distance float32) {
 	rightX, rightZ := float32(-aheadZ), float32(aheadX)
 	nextX := walk.X + (float32(aheadX)*forward+rightX*sideways)*distance
 	nextZ := walk.Z + (float32(aheadZ)*forward+rightZ*sideways)*distance
-	if walk.Blocked == nil || !walk.Blocked(nextX, nextZ) {
+	if walk.Blocked == nil || walk.Blocked(walk.X, walk.Z) || !walk.Blocked(nextX, nextZ) { // blocked keeps a walker out, never in: a rising tide must not strand one
 		walk.X, walk.Z = nextX, nextZ
 	}
 }

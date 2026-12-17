@@ -33,6 +33,12 @@ const (
 
 Defaults of a RigWalk, used where its fields are zero.
 
+```go
+const WalkPitchLimitRadians = 1.3
+```
+
+WalkPitchLimitRadians is how far a walker looks up or down: a little short of straight, where the view's up would turn over.
+
 ### GroundFunc
 
 GroundFunc returns the ground height at (x, z) in world units, and false when there is no ground there.
@@ -135,7 +141,7 @@ type Walk struct {
 	RunFactor     float32
 	LookSpeed     float64 // radians per cursor unit
 	Ground        GroundFunc
-	Blocked       func(x, z float32) bool // optional: true where the walker cannot go (a wall, a cliff, wherever the program says)
+	Blocked       func(x, z float32) bool // optional: true where the walker cannot go (a wall, a cliff, wherever the program says); a walker already there walks freely
 	VerticalScale float32                 // 0 = 1
 }
 ```

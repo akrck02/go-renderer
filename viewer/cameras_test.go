@@ -184,7 +184,6 @@ func TestTheOrbitZoomsOutToThreeTimesTheScene(test *testing.T) {
 // to it: the walker starts looking backwards, against its heading, and the first look with the
 // mouse snaps it round to the limit.
 func TestAStartingPitchPastStraightUpKeepsTheWalkerFacingItsHeading(test *testing.T) {
-	test.Skip("hunter: a starting pitch of 120 degrees is not kept to the walker's limit and it looks backwards (round 320)")
 	session := newViewer(scene.New())
 	session.cameras.placeWalker(Start{HeadingDegrees: 0, PitchDegrees: 120}) // facing north, −z
 	var lens viewpoint.Lens

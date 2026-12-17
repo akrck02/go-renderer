@@ -131,7 +131,8 @@ func (modes *cameraModes) placeWalker(options Start) {
 	if !math.IsNaN(options.HeadingDegrees) {
 		modes.walk.Face(options.HeadingDegrees * math.Pi / 180)
 	}
-	modes.walk.Pitch = options.PitchDegrees * math.Pi / 180
+	limit := camera.WalkPitchLimitRadians // past straight up, a walker would look behind it
+	modes.walk.Pitch = min(max(options.PitchDegrees*math.Pi/180, -limit), limit)
 	if options.EyeHeight > 0 {
 		modes.walk.EyeHeight = float32(options.EyeHeight)
 	}
