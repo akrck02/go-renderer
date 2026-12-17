@@ -257,7 +257,7 @@ A few names beside the core changed with it, for any program or script that read
 | the profiler's pass named `"seabed"` | `"ground depth"` |
 | the benchmark's line `GPU seabed` (`visor -benchmark`) | `GPU depth    … (the ground depth map)` |
 | a file's tide that cannot be read: `loaders.invalid-gltf` (`gltf.InvalidGLTF`) | `waterfile.invalid-tide` (`waterfile.InvalidTide`), from the water reader |
-| none: GLES shaders had no time | `gles.SceneRenderer.Seconds`, the time shadings read; set it before each `Draw`, or moving shadings (the sea's waves) stand still |
+| none: GLES shaders had no time | `gles.SceneRenderer.Seconds`, the time shadings read; set it before each `Draw`, or a shading that moves with time stands still (the water package's GLES sea reads none: it has no waves) |
 
 A program that made its sea in the environment and turned its tide:
 
