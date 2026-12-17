@@ -334,14 +334,12 @@ func BenchmarkDrawingTheSampleIslandWithoutWater(benchmark *testing.B) {
 	measureSceneFrame(benchmark, islandWithoutWater())
 }
 
-// islandWithoutWater is the sample island without its sea and without the nodes whose material
-// is water.
+// islandWithoutWater is the sample island without its sea, river and waterfall: the nodes that
+// follow the camera (the sea's) and those whose material carries a shading (all of them water).
 func islandWithoutWater() *scene.Scene {
 	world := sample.Island()
-	world.Environment.Water = nil
 	world.Nodes = slices.DeleteFunc(world.Nodes, func(node *scene.Node) bool {
-		return node.Mesh != nil && node.Mesh.Material != nil &&
-			(node.Mesh.Material.Kind == scene.WaterKind || node.Mesh.Material.Kind == scene.WaterfallKind)
+		return node.FollowsCamera || node.Mesh != nil && node.Mesh.Material != nil && node.Mesh.Material.Shading != nil
 	})
 	return world
 }

@@ -11,6 +11,7 @@ Each folder is one idea, and dependencies point one way: the scene knows nothing
 |---|---|---|
 | `graphics`, `immediate`, `window` | Vectors and matrices, the immediate-mode `Renderer` contract, a program's window and loop | plain Go |
 | `scene`, `scene/sample`, `gltf` | The retained scene, glTF files, the sample island | plain Go |
+| `water`, `water/waterfile` | The sea, rivers and waterfalls, and reading them from glTF files | plain Go |
 | `internal/shading` | What every backend's shaders agree on; the sources live in each backend | plain Go |
 | `internal/sceneplan` | What a frame draws, decided once for every backend; internal, as only the module's backends use it | plain Go |
 | `internal/grapheme` | What Unicode says of where a text may be cut (accents, conjuncts, Hangul, flags), and its compositions of a letter and an accent, for the overlay and dead keys | plain Go |
@@ -207,7 +208,8 @@ direction. In the author's words:
   - in December 2026, fitting uploads to small devices (`internal/fitting`), each renderer's
     own GPU handles (`internal/handles`), Unicode's grapheme cluster rules (`internal/grapheme`)
     and the dead keys' composer, moved out of `android` (now `platform/android/internal/deadkeys`); the viewpoint's
-    maths moved out of `camera` (`viewpoint`).
+    maths moved out of `camera` (`viewpoint`); water moved out of the core into its own packages
+    (`water`, `water/waterfile`).
 - **Hand-written parts, refactored by the AI at the author's request (2026-10-22):** the
   `Renderer` contract and `models` (split into `immediate`, `window` and the camera's `Lens`,
   `viewpoint.Lens` since December 2026), the

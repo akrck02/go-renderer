@@ -38,6 +38,8 @@ scene, and it shows the result.
 | `internal/collectortest` | Helps tests wait for the garbage collector: until what they expect is freed, up to a deadline long enough for a loaded machine, after the cleanups earlier tests left have run |
 | `overlay/internal/fontfiles` | Finds and reads the system's font files: the interface fonts `overlay.SystemFonts` hands out (named by the desktop through fontconfig, or found by name), the fallback fonts for the characters a program's fonts lack, mapped rather than copied, and read through a guard so a file another program writes over costs a glyph, not the program |
 | `scene/sample` | A made-up island that uses every feature the renderers draw, for tests and comparisons |
+| `water` | The sea, rivers and waterfalls, built on the core's generic pieces: a sea of two nodes that follow the camera, with tides; shadings for OpenGL, OpenGL ES and Metal and a simple look for the 3DS; where the walker cannot go (`Sea.Blocks`) |
+| `water/waterfile` | The glTF extension that reads a file's water extras into the `water` package's sea, rivers and waterfalls (`waterfile.NewReader`) |
 | `backend/gles` | Renderers written once for OpenGL ES (WebGL2 in browsers, Android): a flat `FlatRenderer` and a simple `SceneRenderer`, over a small interface each platform implements ([in a browser](5-web.md)). The desktop's OpenGL implements it too, and draws its overlay and `opengl.FlatRenderer` through it |
 | `platform/browser` | Built only for WebAssembly: a canvas as the window, its events as input, WebGL2, and the loop over `requestAnimationFrame` |
 | `platform/nintendo3ds` | Draws through the Nintendo 3DS's graphics chip with citro3d, built only for the `nintendo3ds` target (TinyGo); its matrix conversions are plain Go, tested on any computer ([on the 3DS](8-3ds.md)) |
@@ -86,9 +88,9 @@ and the tags that change the overlay's fonts and icons), and writes the diagram 
 6  cmd/triangle · cmd/web-emoji · cmd/web-island · viewer
 5  backend/opengl · cmd/lamps3ds · cmd/lights3ds · cmd/triangle3ds · platform/android ·
    platform/browser
-4  backend/gles · backend/metal · platform/nintendo3ds
+4  backend/gles · backend/metal · platform/nintendo3ds · scene/sample · water/waterfile
 3  backend/software · backend/vulkan · backend/webgpu · gltf · internal/handles · internal/sceneplan ·
-   overlay · scene/sample · window/desktop
+   overlay · water · window/desktop
 2  platform/android/internal/keyreading · scene · svg · viewpoint/camera · window
 1  draw2d · immediate · overlay/internal/colourfont · overlay/internal/fontfiles ·
    platform/android/internal/deadkeys · platform/android/internal/orientation ·
@@ -314,6 +316,26 @@ The other backends keep the same names, each in its own language:
 
 A GLSL source holds both stages and keeps each in `#ifdef VERTEX_STAGE` or
 `#ifdef FRAGMENT_STAGE`. Fog and gamma always stay in the core's `main`.
+
+### Water, a package built on these pieces
+
+The `water` package is the first real user of all three pieces: a material's own shading, the
+ground depth map and the nodes that follow the camera. It sits beside the core, imports only
+`scene` and `graphics`, and draws nothing itself, as three.js keeps its water among its add-ons.
+`water.Sea` adds two nodes that follow the camera, a surface grid with small cells near the
+camera and a dark floor; its shading reads the ground's depth for the colour and the shore,
+moves its vertices for the tides, and keeps the colours, depths, wave length and tide angle in
+its parameters, the tide's grids in a data texture. `water.River` and `water.Waterfall` are
+shadings for a river's material and a waterfall's. Its sources are in `water/sources_*.go`, one
+file per shading language.
+
+`water/waterfile` reads the same from a glTF file's extras, as an extension a program passes to
+`gltf.LoadScene`; it is a package of its own so that a program that makes its water in code (the
+web island) does not carry the glTF loader. `Sea.Blocks` tells the viewer where the walker cannot
+go (`viewer.Options.Blocked`).
+
+The core's own sea (`scene.Environment.Water`, the `WaterKind` and `WaterfallKind` kinds) still
+draws for a scene that sets it, until it is removed (proposal 7).
 
 ### What each renderer draws of a material
 

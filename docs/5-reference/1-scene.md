@@ -489,7 +489,7 @@ type Scene struct {
 | Function or method | |
 |---|---|
 | `func New() *Scene` | New returns an empty scene with the default environment. |
-| `func (scene *Scene) Bounds() (minimum, maximum graphics.Vector)` | Bounds returns the world-space bounding box of all meshes (instances counted by their origin). |
+| `func (scene *Scene) Bounds() (minimum, maximum graphics.Vector)` | Bounds returns the world-space bounding box of all meshes (instances counted by their origin), but those of nodes that follow the camera (Node.FollowsCamera), which are everywhere the camera goes. |
 | `func (scene *Scene) GroundHeight(x, z float32) (float32, bool)` | GroundHeight returns the highest walkable surface at (x, z), before vertical scaling. |
 | `func (scene *Scene) GroundHeights() (lowest, highest float32, found bool)` | GroundHeights returns the lowest and highest walkable surface anywhere, before vertical scaling, as the ground is now: a search along a ray for the ground (viewpoint.Ray.PointOnGround) covers only those heights, and a program that edits its ground moves them. |
 | `func (scene *Scene) InvalidateGround()` | InvalidateGround drops the ground index; call it after changing walkable meshes' vertices. |

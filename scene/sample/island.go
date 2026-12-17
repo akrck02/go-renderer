@@ -10,6 +10,7 @@ import (
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/water"
 )
 
 // islandRadius is the island's radius in world units; the sea around it is larger.
@@ -22,20 +23,21 @@ func Island() *scene.Scene {
 	environment.FogNear, environment.FogFar = 250, 900
 	environment.Snow = &scene.Snow{Level: 31.5, Blend: 1.5, Color: graphics.Vector{0.92, 0.94, 0.98, 1}}
 	environment.FoliageTint = graphics.Vector{0.75, 0.55, 0.2, 0.25}
-	environment.Water = &scene.Water{Level: 0, Size: 2000, Variation: tide()}
 	environment.Sky.Clouds.Coverage = 0.45
 	environment.Sky.Constellations = []scene.Constellation{plough()}
 
+	sea := water.NewSea(water.SeaSettings{Level: 0, Size: 2000, Tide: tide()})
 	terrain := terrainMesh()
 	world.Nodes = append(world.Nodes,
 		&scene.Node{Name: "terrain", Transform: graphics.Identity(), Mesh: terrain},
-		&scene.Node{Name: "river", Transform: graphics.Translate(graphics.Vector{-30, 0, 0, 0}), Mesh: riverMesh()},
+		&scene.Node{Name: "river", Transform: graphics.Translate(graphics.Vector{-30, 0, 0, 0}), Mesh: riverMesh(sea.WaveLength())},
 		&scene.Node{Name: "trees", Transform: graphics.Identity(), Mesh: treeMesh(), Instances: forest(terrain)},
 	)
 	house := houseNode()
 	world.Nodes = append(world.Nodes, house, squareNode(), lampNode(), waterfallNode(), flagNode(), glassNode())
 	world.Overlay.Labels = append(world.Overlay.Labels,
 		&scene.Label{Node: house, Height: 9, Text: "Harbour house", Icon: "house", Badge: "open"})
+	sea.AddTo(world) // water.SeaIn finds it
 	return world
 }
 
@@ -113,22 +115,23 @@ func groundColour(height float64) [3]float32 {
 }
 
 // tide raises the sea on one side of the island and lowers it on the other.
-func tide() *scene.LevelVariation {
+func tide() *water.Tide {
 	const cells = 4
-	variation := &scene.LevelVariation{MinimumX: -300, MinimumZ: -300, MaximumX: 300, MaximumZ: 300,
+	harmonics := &water.Tide{MinimumX: -300, MinimumZ: -300, MaximumX: 300, MaximumZ: 300,
 		Columns: cells, Rows: cells, Angle: 0.6}
 	for row := range cells {
 		for column := range cells {
-			variation.InPhase = append(variation.InPhase, float32(column)*0.4-0.6)
-			variation.InQuadrature = append(variation.InQuadrature, float32(row)*0.3-0.45)
+			harmonics.InPhase = append(harmonics.InPhase, float32(column)*0.4-0.6)
+			harmonics.InQuadrature = append(harmonics.InQuadrature, float32(row)*0.3-0.45)
 		}
 	}
-	return variation
+	return harmonics
 }
 
-// riverMesh is a thin strip of water running down to the sea, drawn a little closer than the ground.
-func riverMesh() *scene.Mesh {
-	mesh := &scene.Mesh{Name: "river", Material: &scene.Material{Name: "river", Kind: scene.WaterKind,
+// riverMesh is a thin strip of water running down to the sea, drawn a little closer than the
+// ground, its waves as long as the sea's.
+func riverMesh(waveLength float32) *scene.Mesh {
+	mesh := &scene.Mesh{Name: "river", Material: &scene.Material{Name: "river", Shading: water.River(waveLength),
 		BaseColor: graphics.Vector{0.12, 0.35, 0.42, 0.8}, Transparent: true, DoubleSided: true, DepthBias: 0.002}}
 	for step := 0; step <= 12; step++ {
 		x := float64(step) * 5
@@ -281,7 +284,7 @@ func lampNode() *scene.Node {
 
 // waterfallNode is a sheet of falling water down a cliff on the north side.
 func waterfallNode() *scene.Node {
-	sheet := &scene.Mesh{Name: "waterfall", Material: &scene.Material{Name: "falling water", Kind: scene.WaterfallKind,
+	sheet := &scene.Mesh{Name: "waterfall", Material: &scene.Material{Name: "falling water", Shading: water.Waterfall(),
 		BaseColor: graphics.Vector{0.8, 0.9, 0.95, 0.7}, Transparent: true, DoubleSided: true}}
 	top := float32(heightAt(0, -40))
 	sheet.Positions = []float32{-3, top, -40, 3, top, -40, 3, 0, -48, -3, top, -40, 3, 0, -48, -3, 0, -48}

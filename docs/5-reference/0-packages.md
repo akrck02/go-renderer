@@ -18,6 +18,8 @@ root), so they say exactly what `go doc` says; for the whole comment of anything
 | Paint flat shapes, text, icons and pictures over the view | [`draw2d`](5-draw2d.md) |
 | Draw an SVG icon into a picture | [`svg`](23-svg.md) |
 | Vectors, matrices, transforms | [`graphics`](7-graphics.md) |
+| A sea with tides, rivers and waterfalls | [`water`](30-water.md) |
+| Read a file's sea, rivers and waterfalls | [`water/waterfile`](31-water-waterfile.md) |
 | A made-up island to test with | [`scene/sample`](9-scene-sample.md) |
 | Run my own program in a window: its options, update and draw | [`window`](8-window.md) |
 | Draw triangles myself every frame (immediate mode) | [`immediate`](22-immediate.md) |
@@ -37,6 +39,8 @@ root), so they say exactly what `go doc` says; for the whole comment of anything
 | [`graphics`](7-graphics.md) | `Vector`, `Matrix`, transformations and projections |
 | [`window`](8-window.md) | A program in a window: its `Options`, its `Callbacks` (update, draw) and the `Application` they make, and the fixed-step clock every loop shares |
 | [`immediate`](22-immediate.md) | The immediate-mode `Renderer` contract: shapes drawn at once, every frame |
+| [`water`](30-water.md) | The sea, rivers and waterfalls: surfaces that follow the camera, tides, shadings for every backend, where the walker cannot go |
+| [`water/waterfile`](31-water-waterfile.md) | The glTF extension that reads a file's water extras |
 | [`scene/sample`](9-scene-sample.md) | A made-up island that uses every feature, needing no files |
 | [`failure`](18-failure.md) | Error codes: `Define`, `Wrap`, checked with `errors.Is` |
 

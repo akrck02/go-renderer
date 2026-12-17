@@ -26,6 +26,17 @@ func TestBoundsCoverVisibleMeshesAndInstanceOriginsInTheWorld(test *testing.T) {
 	}
 }
 
+// A node that follows the camera (a sea, a sky dome) is everywhere the camera goes: it would
+// stretch the bounds that cameras are fitted to as far as it reaches.
+func TestANodeThatFollowsTheCameraIsLeftOutOfTheBounds(test *testing.T) {
+	world := New()
+	world.Nodes = []*Node{{Mesh: square(1)}, {Mesh: square(1000), FollowsCamera: true}}
+	minimum, maximum := world.Bounds()
+	if minimum != (graphics.Vector{0, 1, 0, 1}) || maximum != (graphics.Vector{10, 1, 10, 1}) {
+		test.Errorf("bounds %v to %v, want the first square's (0, 1, 0) to (10, 1, 10)", minimum, maximum)
+	}
+}
+
 // The built-in textures fade a cell's joints with a step whose high end is below its low end.
 func TestSmoothStepGoesDownWhenHighIsBelowLow(test *testing.T) {
 	if got := smoothStep(1.0, 0.0, 0.25); got != 0.84375 {

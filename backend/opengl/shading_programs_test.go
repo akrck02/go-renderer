@@ -9,6 +9,7 @@ import (
 	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/overlay"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/scene/sample"
 )
 
 // lavaSource is a made-up surface that is not water: it glows with its first parameter where its
@@ -100,4 +101,48 @@ func TestTheLavaShadingDrawsItsGlowThroughGLES(test *testing.T) {
 		test.Fatal(err)
 	}
 	checkPixel(test, "the lava's glow", lightTestSide/2, lightTestSide/2, lightTestSide, [3]uint8{255, 136, 0}, 10)
+}
+
+// A frame of a still scene with the water package's sea allocates nothing, and the sea's, the
+// river's and the waterfall's sources build into programs of their own, through OpenGL and GLES:
+// the sea's nodes are made once, its program is kept in its shading, and its tide uploaded once.
+func TestAFrameWithASeaAllocatesNothing(test *testing.T) {
+	openTestContext(test, lightTestSide, lightTestSide)
+	renderer := newTestSceneRenderer(test)
+	test.Cleanup(renderer.Release)
+	world := sample.Island()
+	draw := func() { renderer.Draw(world, islandCamera(), lightTestSide, lightTestSide, 1) }
+	draw()
+	shadings := islandShadings(world)
+	for _, shading := range shadings {
+		if err := renderer.ShadingError(shading); err != nil {
+			test.Errorf("%s: %v", shading.Name, err)
+		}
+	}
+	if allocations := testing.AllocsPerRun(5, draw); allocations != 0 {
+		test.Errorf("a frame with a sea allocated %v times", allocations)
+	}
+	embedded, err := gles.NewSceneRenderer(newDesktopFunctions(), overlay.Fonts{})
+	if err != nil {
+		test.Fatal(err)
+	}
+	test.Cleanup(embedded.Release)
+	embedded.Draw(world, islandCamera(), lightTestSide, lightTestSide)
+	for _, shading := range shadings {
+		if err := embedded.ShadingError(shading); err != nil {
+			test.Errorf("%s through GLES: %v", shading.Name, err)
+		}
+	}
+}
+
+// islandShadings are the shadings of the sample island's materials: its sea's, its river's and
+// its waterfall's.
+func islandShadings(world *scene.Scene) []*scene.Shading {
+	var shadings []*scene.Shading
+	world.Walk(func(node *scene.Node, _ graphics.Matrix) {
+		if node.Mesh != nil && node.Mesh.Material != nil && node.Mesh.Material.Shading != nil {
+			shadings = append(shadings, node.Mesh.Material.Shading)
+		}
+	})
+	return shadings
 }

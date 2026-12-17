@@ -239,6 +239,14 @@ The visor prints these after `visor.scene-not-loaded: <path>:`, and exits with c
   read (a 2 × 2 or 3 × 3 matrix, or an unknown number type); the message names it. Export again
   with the exporter's default settings.
 
+### `waterfile.invalid-tide`
+
+A file read with `waterfile.NewReader()` describes a sea whose tide (the water's `variation`
+extras) cannot be read: its `columns` or `rows` are not whole numbers from 1 on, an accessor it
+names is missing, or a grid does not hold one height per cell. The message says which; the
+layout is in [glTF extras](4-guides/4-gltf-extras.md). Export the tide again, `rows × columns`
+heights in each of `inPhase` and `inQuadrature`.
+
 ### `loaders.named-file-refused`
 
 A scene given to `ReadScene` as bytes (downloaded, embedded in the program) names a buffer, a

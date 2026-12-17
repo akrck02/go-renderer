@@ -125,13 +125,14 @@ func (scene *Scene) Walk(visit func(node *Node, world graphics.Matrix)) {
 	}
 }
 
-// Bounds returns the world-space bounding box of all meshes (instances counted by their origin).
-// A scene with nothing to measure gives a minimum above its maximum: +Inf to −Inf.
+// Bounds returns the world-space bounding box of all meshes (instances counted by their origin),
+// but those of nodes that follow the camera (Node.FollowsCamera), which are everywhere the camera
+// goes. A scene with nothing to measure gives a minimum above its maximum: +Inf to −Inf.
 func (scene *Scene) Bounds() (minimum, maximum graphics.Vector) {
 	box := newBoundingBox()
 	scene.Walk(func(node *Node, world graphics.Matrix) {
 		switch {
-		case node.Mesh == nil:
+		case node.Mesh == nil, node.FollowsCamera && node.Instances == nil:
 		case node.Instances != nil:
 			for _, transform := range node.Instances.Transforms {
 				box.include(world.Multiply(transform).Apply(graphics.Vector{0, 0, 0, 1}))

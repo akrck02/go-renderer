@@ -110,7 +110,7 @@ func lessonsOneToFour(test *testing.T) map[string]string {
 		return header + strings.Join(append([]string{hill, box}, functions...), "") + mainStart +
 			indented(strings.Join(body, "")) + indented(update) + "}\n"
 	}
-	_, _, three := splitLesson(test, append([]string{""}, lessonBlocks(test, "3-light-sky-and-water.md")...))
+	headerOfThree, _, three := splitLesson(test, lessonBlocks(test, "3-light-sky-and-water.md"))
 	headerOfFour, functionsOfFour, four := splitLesson(test, lessonBlocks(test, "4-labels-and-the-overlay.md"))
 	redraw := four[len(four)-1]
 	if !strings.HasPrefix(redraw, "drawWindCard(") {
@@ -120,7 +120,7 @@ func lessonsOneToFour(test *testing.T) map[string]string {
 	return map[string]string{
 		"lesson-1": header + hill + box + mainOfOne,
 		"lesson-2": program(headerOfTwo, functions, []string{lamp, forest}, turn),
-		"lesson-3": program(headerOfTwo, functions, append([]string{lamp, forest}, three...), turn),
+		"lesson-3": program(headerOfThree, functions, append([]string{lamp, forest}, three...), turn),
 		"lesson-4": program(headerOfFour, append(functions, functionsOfFour...),
 			append(append([]string{lamp, forest}, three...), four[:len(four)-1]...), turnOfFour),
 	}

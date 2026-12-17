@@ -32,6 +32,7 @@ import (
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/viewer"
+	"github.com/akrck02/go-renderer/water"
 )
 ```
 

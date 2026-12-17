@@ -22,6 +22,8 @@ import (
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
 	"github.com/akrck02/go-renderer/viewer"
+	"github.com/akrck02/go-renderer/water"
+	"github.com/akrck02/go-renderer/water/waterfile"
 )
 
 func main() {
@@ -91,6 +93,9 @@ func show(flags *flag.FlagSet, options viewer.Options, sampleName string) int {
 		return usageFailed
 	}
 	options.Measure.LoadingTime = time.Since(loadingStarted)
+	if sea := water.SeaIn(world); sea != nil && options.Blocked == nil {
+		options.Blocked = sea.Blocks(world) // the walker stays out of the sea
+	}
 	if err := viewer.Run(world, options, "Visor · "+name, nil); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return failed
@@ -116,7 +121,7 @@ func openScene(sampleName string, arguments []string) (*scene.Scene, string, err
 		return nil, "", NoScene
 	}
 	path := arguments[0]
-	world, err := gltf.LoadScene(path)
+	world, err := gltf.LoadScene(path, waterfile.NewReader())
 	if err != nil {
 		return nil, "", failure.Wrap(SceneNotLoaded, path, err)
 	}

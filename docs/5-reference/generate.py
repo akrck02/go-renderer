@@ -44,6 +44,8 @@ PACKAGES = [
     ("overlay/lucide", "26-overlay-lucide.md", "", ""),
     ("platform/android/java", "27-platform-android-java.md", "android", "arm64"),
     ("platform/android/callmain", "28-platform-android-callmain.md", "android", "arm64"),
+    ("water", "30-water.md", "", ""),
+    ("water/waterfile", "31-water-waterfile.md", "", ""),
 ]
 
 # The build tags a package is made only with, for go doc to read its files.

@@ -150,14 +150,17 @@ kinds.
   extension reads a material's extras and the scene's accessors`.
 - [x] T10. Add `Options.Blocked` to the viewer. Files: `viewer/cameras.go`, `viewer/options.go`.
   Serves R7. Test: `the walker is stopped where the program says it is blocked`.
-- [ ] T11. Write the water package: sea, river, waterfall, tides and errors. Files: `water/`.
+- [x] T11. Write the water package: sea, river, waterfall, tides and errors. Files: `water/`.
   Serves R2 and R4. Tests: `a sea follows the camera and its floor lies below it`, `the tide
   raises the sea where its grid says`, `a frame with a sea allocates nothing`.
-- [ ] T12. Read water from glTF files, and tell the viewer where the sea is. Files:
+- [x] T12. Read water from glTF files, and tell the viewer where the sea is. Files:
   `water/file_reader.go`, `water/walking.go`. Serves R6 and R7. Tests: `the island file opens
-  with its sea`, `the walker cannot walk into the sea`.
-- [ ] T13. Switch the sample, the viewer's command and the 3DS and web islands to the water
+  with its sea`, `the walker cannot walk into the sea`. Built as `water/waterfile/reader.go`
+  (`waterfile.NewReader()`, its code `waterfile.invalid-tide`): with the reader inside `water`,
+  the web island carried the glTF loader and passed its size limit.
+- [x] T13. Switch the sample, the viewer's command and the 3DS and web islands to the water
   package. Serves R4. Test: captures before and after, the different ones listed for a person.
+  `scene.Bounds` leaves out nodes that follow the camera, or the sea would frame the cameras.
 - [ ] T14. Delete the core's water and update the docs (lesson 3, the glTF extras guide, the
   architecture guide). Serves R1. Test: `go test ./...`.
 - [ ] T15. Add the rules test. Files: `rules/water_outside_the_core_test.go`. Serves R1 and R2.

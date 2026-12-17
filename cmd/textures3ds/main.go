@@ -26,7 +26,12 @@ import (
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
 	"github.com/akrck02/go-renderer/viewpoint"
+	"github.com/akrck02/go-renderer/water"
 )
+
+// seaGridDivisions is how many cells each side of the sea has on the 3DS, as its renderer gave
+// the core's sea.
+const seaGridDivisions = 32
 
 // The camera goes round the village's house, close.
 var village = graphics.Vector{20, 24, 14, 1}
@@ -48,6 +53,8 @@ func main() {
 	defer screen.Close()
 	nintendo3ds.OpenSecondScreenConsole()
 	world := sample.Island()
+	// a coarser sea than the sample's: 256 × 256 cells were most of the island's triangles
+	water.SeaIn(world).SetGridDivisions(seaGridDivisions)
 	textured := texturedMaterials(world)
 	renderer, err := nintendo3ds.NewSceneRenderer(screen)
 	if err != nil {

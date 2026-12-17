@@ -170,6 +170,7 @@ import (
 	"github.com/akrck02/go-renderer/input"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/viewer"
+	"github.com/akrck02/go-renderer/water"
 )
 
 func main() {
@@ -208,12 +209,14 @@ func main() {
 	// Lesson 3: the sea, fog, wind and clouds; the lamp glows and lights around it, the trees sway.
 	lamp.Mesh.Material.Kind = scene.GlowKind
 	forest.Mesh.Material.Sway = 0.1 // 0.3 for a plant one unit tall; the cone is three
-	world.Environment.Water = &scene.Water{
+	sea := water.NewSea(water.SeaSettings{
 		Level:   1,
 		Size:    2000,
 		Shallow: graphics.Vector{0.1, 0.5, 0.55, 1},
 		Deep:    graphics.Vector{0.02, 0.12, 0.25, 1},
-	}
+	})
+	sea.AddTo(world)
+	options.Blocked = sea.Blocks(world)
 	world.Environment.FogColor = graphics.Vector{0.75, 0.8, 0.85, 1}
 	world.Environment.FogNear, world.Environment.FogFar = 80, 400
 	world.Environment.Wind = scene.Wind{Direction: graphics.Vector{1, 0, 0.3, 0}, Strength: 0.5}
