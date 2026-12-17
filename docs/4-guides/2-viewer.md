@@ -45,8 +45,9 @@ frame. `-continuous` draws every frame instead; a program that passes an update 
 simulation) and `-benchmark` always do.
 
 A material whose own shading does not build on this computer (a source the driver refuses) is
-drawn with the core's plain shading. The viewer says so once, in a notice that names the shading
-and gives the driver's reason. It looks for them every 60 frames drawn, starting with the first.
+drawn with the core's plain shading, a mesh's or any of its detail levels'. The viewer says so
+once while the scene holds that shading, in a notice that names it and gives the driver's reason.
+It looks for them every 60 frames drawn, starting with the first.
 
 ### Editing the scene
 

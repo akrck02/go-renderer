@@ -11,9 +11,9 @@ import (
 const framesBetweenShadingChecks = 60
 
 // shadingReports remembers which shadings' errors the session already told, so each is told
-// once, and counts the frames to the next check.
+// once while the scene holds it, and counts the frames to the next check.
 type shadingReports struct {
-	told          map[*scene.Shading]struct{}
+	told          map[*scene.Shading]bool // true when the check under way met the shading in the scene
 	framesToCheck int
 	visit         func(node *scene.Node, world graphics.Matrix) // checkNode, made once: a method value made every check would allocate
 }
@@ -29,24 +29,42 @@ func (session *viewer) reportShadingErrors() {
 	}
 	reports.framesToCheck = framesBetweenShadingChecks - 1
 	if reports.visit == nil {
-		reports.told, reports.visit = map[*scene.Shading]struct{}{}, session.checkNode
+		reports.told, reports.visit = map[*scene.Shading]bool{}, session.checkNode
 	}
 	session.world.Walk(reports.visit)
+	for shading, met := range reports.told { // a shading the scene no longer holds is let go
+		if !met {
+			delete(reports.told, shading)
+			continue
+		}
+		reports.told[shading] = false
+	}
 }
 
-// checkNode tells a node's shading's error, unless it was told already.
+// checkNode tells the errors of the shadings a node's mesh is drawn with: its own material's and
+// its detail levels', each drawn in its own material when it has one (sceneplan's levelMaterial).
 func (session *viewer) checkNode(node *scene.Node, _ graphics.Matrix) {
-	if node.Mesh == nil || node.Mesh.Material == nil || node.Mesh.Material.Shading == nil {
+	if node.Mesh == nil {
 		return
 	}
-	shading := node.Mesh.Material.Shading
-	if _, told := session.shadingReports.told[shading]; told {
+	for index := range node.Mesh.LevelCount() {
+		if level := node.Mesh.Level(index); level != nil && level.Material != nil && level.Material.Shading != nil {
+			session.checkShading(level.Material.Shading)
+		}
+	}
+}
+
+// checkShading tells a shading's error, unless it was told already.
+func (session *viewer) checkShading(shading *scene.Shading) {
+	told := session.shadingReports.told
+	if _, found := told[shading]; found {
+		told[shading] = true
 		return
 	}
 	err := session.renderer.shadingError(shading)
 	if err == nil {
 		return
 	}
-	session.shadingReports.told[shading] = struct{}{}
+	told[shading] = true
 	session.world.Overlay.AddNotice(fallbackIcon, "Shading "+shading.Name+" drawn plain: "+err.Error(), graphics.Vector{})
 }
