@@ -26,15 +26,13 @@ func (measure *sceneMeasure) refresh(walked []Command) bool {
 	return true
 }
 
-// nodeMeasure measures a node's share of the scene's bounds (nodeBounds).
+// nodeMeasure measures a node's share of the scene's bounds.
 type nodeMeasure struct{}
 
-func (nodeMeasure) measure(command Command) box { return nodeBounds(command) }
-
-// nodeBounds is a node's share of the scene's bounds, as Scene.Bounds counts it: its instances by
+// measure is a node's share of the scene's bounds, as Scene.Bounds counts it: its instances by
 // their origins, or else its mesh's vertices, where the node's world matrix puts them, leaving out
 // points that are not finite.
-func nodeBounds(command Command) box {
+func (nodeMeasure) measure(command Command) box {
 	bounds, origin := emptyBox(), graphics.Vector{0, 0, 0, 1}
 	if instances := command.Node.Instances; instances != nil {
 		for _, transform := range instances.Transforms {

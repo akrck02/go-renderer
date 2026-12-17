@@ -100,18 +100,14 @@ func (groundDepth *groundDepthPlanner) casters(commands []Command) []Command {
 	return casters
 }
 
-// casterMeasure measures a ground depth caster's box with the planner's mesh boxes (casterBounds).
+// casterMeasure measures a ground depth caster's box with the planner's mesh boxes.
 type casterMeasure meshBoxes
 
-func (boxes *casterMeasure) measure(command Command) box {
-	return casterBounds(command, (*meshBoxes)(boxes))
-}
-
-// casterBounds returns the world box of one command's mesh: of every instance, when it has them.
-// A place that is not finite (a NaN in a transform) is left out, as scene.Bounds leaves out such
+// measure returns the world box of one command's mesh: of every instance, when it has them. A
+// place that is not finite (a NaN in a transform) is left out, as scene.Bounds leaves out such
 // vertices: the map is fitted to the rest instead of to NaN.
-func casterBounds(command Command, boxes *meshBoxes) box {
-	meshBounds := boxes.of(command.Node.Mesh)
+func (boxes *casterMeasure) measure(command Command) box {
+	meshBounds := (*meshBoxes)(boxes).of(command.Node.Mesh)
 	if command.Node.Instances == nil {
 		return finiteOrEmpty(meshBounds.transformed(command.World, 1))
 	}
