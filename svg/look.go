@@ -77,63 +77,105 @@ func (shown look) with(all *attributes) look {
 	return shown
 }
 
-// set changes one property of the look.
-func (shown *look) set(name, value string) {
+// set changes one property of the look, and tells whether it could read the value: one it cannot
+// read changes nothing. A name the look does not hold is read by others: set takes it as read.
+func (shown *look) set(name, value string) bool {
 	if strings.HasPrefix(name, "stroke-") {
-		shown.setStroke(name, value)
-		return
+		return shown.setStroke(name, value)
 	}
 	switch name {
 	case "fill", "stroke":
-		if colour, reference, found := readPaint(value); found {
+		colour, reference, found := readPaint(value)
+		if found {
 			*shown.paintNamed(name) = paint{colour: colour, reference: reference}
 		}
+		return found
 	case "fill-rule":
-		if value == "evenodd" || value == "nonzero" {
+		found := value == "evenodd" || value == "nonzero"
+		if found {
 			shown.evenOdd = value == "evenodd"
 		}
+		return found
 	case "visibility":
-		if value == "hidden" || value == "collapse" || value == "visible" {
+		found := value == "hidden" || value == "collapse" || value == "visible"
+		if found {
 			shown.invisible = value != "visible"
 		}
+		return found
 	case "opacity":
-		shown.opacity *= alpha(value, 1) // a group's opacity fades what it holds
+		share, found := readAlpha(value, 1)
+		shown.opacity *= share // a group's opacity fades what it holds
+		return found
 	case "fill-opacity":
-		shown.fillOpacity = alpha(value, shown.fillOpacity)
+		var found bool
+		shown.fillOpacity, found = readAlpha(value, shown.fillOpacity)
+		return found
 	}
+	return true
 }
 
-// setStroke applies one of the stroke's own properties, those named stroke-something.
-func (shown *look) setStroke(name, value string) {
+// setStroke applies one of the stroke's own properties, those named stroke-something, and tells
+// whether it could read the value.
+func (shown *look) setStroke(name, value string) bool {
 	switch name {
 	case "stroke-width":
-		width, percent := lengthOrPercent(value, shown.strokeWidth, shown.percents.width)
-		if share, _ := decimal(strings.TrimSuffix(percent, "%")); width >= 0 && share >= 0 { // SVG refuses a negative width
-			shown.strokeWidth, shown.percents.width = width, percent
-		}
+		return shown.setStrokeWidth(value)
 	case "stroke-miterlimit":
-		shown.miterLimit = length(value, shown.miterLimit)
+		limit, found := userUnits(value)
+		if found {
+			shown.miterLimit = limit
+		}
+		return found
 	case "stroke-linecap":
-		if cap, found := lineCaps[value]; found {
+		cap, found := lineCaps[value]
+		if found {
 			shown.cap = cap
 		}
+		return found
 	case "stroke-linejoin":
-		if join, found := lineJoins[value]; found {
+		join, found := lineJoins[value]
+		if found {
 			shown.join = join
 		}
+		return found
 	case "stroke-dasharray":
-		if strings.Contains(value, "%") {
-			shown.dashes, shown.percents.dashes = nil, value
-			break
-		}
-		if lengths, readable := dashes(value); readable { // what cannot be read keeps the dashes before
-			shown.dashes, shown.percents.dashes = lengths, ""
-		}
+		return shown.setDashes(value)
 	case "stroke-dashoffset":
-		shown.dashOffset, shown.percents.offset = lengthOrPercent(value, shown.dashOffset, shown.percents.offset)
+		var found bool
+		shown.dashOffset, shown.percents.offset, found = lengthOrPercent(value, shown.dashOffset, shown.percents.offset)
+		return found
 	case "stroke-opacity":
-		shown.strokeOpacity = alpha(value, shown.strokeOpacity)
+		var found bool
+		shown.strokeOpacity, found = readAlpha(value, shown.strokeOpacity)
+		return found
 	}
+	return true
+}
+
+// setStrokeWidth reads a stroke's width, a length or a percent, and tells whether it could: SVG
+// refuses a negative width, which keeps the width before.
+func (shown *look) setStrokeWidth(value string) bool {
+	width, percent, found := lengthOrPercent(value, shown.strokeWidth, shown.percents.width)
+	share, _ := decimal(strings.TrimSuffix(percent, "%"))
+	found = found && width >= 0 && share >= 0
+	if found {
+		shown.strokeWidth, shown.percents.width = width, percent
+	}
+	return found
+}
+
+// setDashes reads a stroke's dash pattern, in lengths or in percent, and tells whether it could:
+// what cannot be read keeps the dashes before.
+func (shown *look) setDashes(value string) bool {
+	if strings.Contains(value, "%") {
+		shown.dashes, shown.percents.dashes = nil, value
+		return true
+	}
+	lengths, found := dashes(value)
+	if found {
+		shown.dashes, shown.percents.dashes = lengths, ""
+	}
+	return found
 }
 
 func (shown *look) paintNamed(name string) *paint {
@@ -216,18 +258,19 @@ func (shown *look) sameAs(other *look) bool {
 }
 
 // lengthOrPercent reads a length that may be written in percent: a number, or the percent kept
-// as written. What is neither keeps the number and the percent before.
-func lengthOrPercent(value string, number float64, percent string) (float64, string) {
+// as written, and tells whether it is either. What is neither keeps the number and the percent
+// before.
+func lengthOrPercent(value string, number float64, percent string) (float64, string, bool) {
 	if share, isPercent := strings.CutSuffix(value, "%"); isPercent {
 		if _, found := decimal(share); found {
-			return number, value
+			return number, value, true
 		}
-		return number, percent
+		return number, percent, false
 	}
 	if read, found := userUnits(value); found {
-		return read, ""
+		return read, "", true
 	}
-	return number, percent
+	return number, percent, false
 }
 
 // dashLengths reads a dash pattern's lengths, separated by commas or spaces, each in user units
@@ -250,14 +293,24 @@ func isListSeparator(letter rune) bool { return letter == ',' || unicode.IsSpace
 // alpha reads an opacity: a number, or a percentage of a whole one (50% is 0.5), as CSS writes
 // an alpha value; what is neither keeps the value before.
 func alpha(value string, otherwise float64) float64 {
-	share, isPercent := strings.CutSuffix(value, "%")
-	if !isPercent {
-		return length(value, otherwise)
+	share, _ := readAlpha(value, otherwise)
+	return share
+}
+
+// readAlpha reads an opacity as alpha does, and tells whether it could.
+func readAlpha(value string, otherwise float64) (float64, bool) {
+	if share, isPercent := strings.CutSuffix(value, "%"); isPercent {
+		number, found := decimal(share)
+		if !found {
+			return otherwise, false
+		}
+		return number / 100, true
 	}
-	if number, found := decimal(share); found {
-		return number / 100
+	number, found := userUnits(value)
+	if !found {
+		return otherwise, false
 	}
-	return otherwise
+	return number, true
 }
 
 // length reads a number, with "px" after it or not; what is not one keeps the value before.

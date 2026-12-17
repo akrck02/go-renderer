@@ -56,25 +56,37 @@ func attributesOf(element xml.StartElement) attributes {
 	return all
 }
 
-// withoutImportant is a style value without the "!important" after it, which only says the
-// declaration wins over others: the reader lets every style declaration win already.
+// withoutImportant is a style value without the "!important" after it, written in any case as
+// CSS keywords are, which only says the declaration wins over others: the reader lets every style
+// declaration win already.
 func withoutImportant(value string) string {
-	rest, marked := strings.CutSuffix(value, "important")
-	rest = strings.TrimSpace(rest)
-	if !marked || !strings.HasSuffix(rest, "!") {
+	const marker = "important"
+	if len(value) < len(marker) || !strings.EqualFold(value[len(value)-len(marker):], marker) {
+		return value
+	}
+	rest := strings.TrimSpace(value[:len(value)-len(marker)])
+	if !strings.HasSuffix(rest, "!") {
 		return value
 	}
 	return strings.TrimSpace(strings.TrimSuffix(rest, "!"))
 }
 
-// isReadableStyle says whether CSS keeps a style declaration: never one with no value, and a fill
-// or a stroke only when it is a paint. Other values are read later, as attributes are.
+// isReadableStyle says whether CSS keeps a style declaration: one its property's reader can read.
+// CSS drops the rest, so the attribute under it still counts.
 func isReadableStyle(name, value string) bool {
-	if value == "" {
+	probe := startingLook
+	_, isLength := percentAxes[name] // a geometry length, in user units or in percent
+	switch {
+	case value == "" || !probe.set(name, value):
 		return false
-	}
-	if name == "fill" || name == "stroke" {
+	case isLength:
+		_, _, found := lengthOrPercent(value, 0, "")
+		return found
+	case name == "stop-color":
 		_, _, found := readPaint(value)
+		return found
+	case name == "stop-opacity":
+		_, found := readAlpha(value, 1)
 		return found
 	}
 	return true

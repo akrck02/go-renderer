@@ -42,11 +42,11 @@ func redAtTheMiddle(test *testing.T, document string) bool {
 	return got.R == 255 && got.G == 0 && got.B == 0 && got.A == 255
 }
 
-// A style declaration may be marked !important, as stylesheets exported from design tools often
-// are: it is the same value, winning over the rest. Read whole, "#ff0000 !important" would be no
+// A style declaration may be marked !important, in any case as CSS keywords are, as stylesheets
+// exported from design tools often are: it is the same value, winning over the rest. Read whole, "#ff0000 !important" would be no
 // colour, and the shape would be painted black.
 func TestAStyleDeclarationMarkedImportantIsRead(test *testing.T) {
-	for _, style := range []string{"fill: #ff0000 !important", "fill:#ff0000!important", "fill: #ff0000 ! important"} {
+	for _, style := range []string{"fill: #ff0000 !important", "fill:#ff0000!important", "fill: #ff0000 ! important", "fill: #ff0000 !IMPORTANT"} {
 		if !redAtTheMiddle(test, `<rect width="10" height="10" fill="#0000ff" style="`+style+`"/>`) {
 			test.Errorf("style %q does not paint red", style)
 		}
@@ -60,6 +60,20 @@ func TestAStyleDeclarationThatCannotBeReadLeavesTheAttributeUnderIt(test *testin
 	for _, style := range []string{"fill:", "fill: ", "fill: bogus", "fill: #12"} {
 		if !redAtTheMiddle(test, `<rect width="10" height="10" fill="#ff0000" style="`+style+`"/>`) {
 			test.Errorf("style %q hides the red fill attribute", style)
+		}
+	}
+}
+
+// Every property's declaration is dropped when its reader cannot read it, not only a paint's: a
+// width, a height or a radius that is no length leaves the shape's own attribute.
+func TestAnyStyleDeclarationThatCannotBeReadLeavesTheAttributeUnderIt(test *testing.T) {
+	for _, shape := range []string{
+		`<rect width="10" height="10" fill="#ff0000" style="width: wide"/>`,
+		`<rect width="10" height="10" fill="#ff0000" style="height: 10 apples"/>`,
+		`<circle cx="5" cy="5" r="5" fill="#ff0000" style="r: big"/>`,
+	} {
+		if !redAtTheMiddle(test, shape) {
+			test.Errorf("%s lost its attribute to a style it cannot read", shape)
 		}
 	}
 }
