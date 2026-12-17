@@ -7,7 +7,7 @@ import (
 	"github.com/akrck02/go-renderer/scene"
 )
 
-// FlatRenderer draws a 2D draw list on a plain background, with no scene, sky or camera: the
+// FlatRenderer draws a 2D draw list on a plain background, with no scene, sky or camera. It is the
 // window of an application that is only an interface, with one draw call per frame. It also
 // paints a scene's overlay over a frame another renderer drew (DrawOverlay): opengl.SceneRenderer's.
 // Create and use it where the graphics context lives.

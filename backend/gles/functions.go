@@ -1,18 +1,18 @@
 // Package gles draws go-renderer's flat interfaces and a simple 3D scene through OpenGL ES, the
 // graphics interface both browsers (as WebGL2) and Android phones offer. It makes no graphics
-// calls of its own: it talks to a small interface, Functions, that each platform implements (the
-// browser package through syscall/js, the android package through OpenGL ES's C functions). So the
+// calls of its own. It talks to a small interface, Functions, that each platform implements: the
+// browser package through syscall/js, the android package through OpenGL ES's C functions. So the
 // renderers are written once, in plain Go with no cgo, and tested on any computer with a fake.
 //
 // It uses only what OpenGL ES 2.0 has, which every Android phone has and WebGL2 accepts. So the
 // shaders are GLSL ES 1.00 and the atlas is a LUMINANCE texture. What a newer context adds is
-// taken where it is there and done without where it is not: vertex array objects (VertexArrays;
-// without them, each draw describes its vertices) and 32-bit indices (Limits; without them, a
-// large mesh is drawn in pieces). Pictures larger than the device's largest texture are shrunk.
+// taken where it is there, and done without where it is not. Without vertex array objects
+// (VertexArrays), each draw describes its vertices. Without 32-bit indices (Limits), a large mesh
+// is drawn in pieces. Pictures larger than the device's largest texture are shrunk.
 // So a program draws something on the smallest GPU, rather than nothing.
 //
 // On the desktop, the opengl package draws its overlay and its FlatRenderer through this package,
-// with an OpenGL 4.1 implementation of Functions; its 3D scene renderer is its own, as is metal's.
+// with an OpenGL 4.1 implementation of Functions. Its 3D scene renderer is its own, as is metal's.
 package gles
 
 import "unsafe"
@@ -92,7 +92,7 @@ type Uniform int32
 
 // Functions is the part of OpenGL ES 2.0 the renderers need. An implementation must be used from
 // the goroutine (and thread) that owns the graphics context. Its methods are named in words
-// (SetUniformInteger, SetTextureImage), so a reader new to OpenGL can follow the renderers; each
+// (SetUniformInteger, SetTextureImage), so a reader new to OpenGL can follow the renderers. Each
 // comment gives the OpenGL ES function it stands for (glUniform1i, glTexImage2D), for a reader
 // who knows OpenGL or looks it up.
 type Functions interface {
@@ -232,9 +232,9 @@ type Functions interface {
 type VertexArray uint32
 
 // VertexArrays is what a context with vertex array objects (WebGL2, OpenGL ES 3) adds to
-// Functions. A Functions that also has these methods lets the scene renderer describe each mesh's
-// vertices once and bind them in one call a draw, instead of four to six; one without them (an
-// OpenGL ES 2 phone) describes them before every draw.
+// Functions. With them, the scene renderer describes each mesh's vertices once, and binds them in
+// one call a draw instead of four to six. A Functions without them (an OpenGL ES 2 phone)
+// describes them before every draw.
 type VertexArrays interface {
 	// CreateVertexArray is glGenVertexArrays.
 	CreateVertexArray() VertexArray

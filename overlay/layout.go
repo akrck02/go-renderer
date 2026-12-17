@@ -1,9 +1,10 @@
-// Package overlay lays out what is drawn over a scene (scene.Overlay: labels that follow nodes,
-// the header, the notices and a draw2d list) as Quads, rectangles in screen pixels, ready for a
-// backend to draw from two images: the Atlas, grey masks of the glyphs, icons and rounded
-// corners, and the Pictures, the colours of images and emoji. It draws nothing itself and needs no
-// graphics context, so it can be tested anywhere; each backend uploads the two images and draws
-// the quads.
+// Package overlay lays out what is drawn over a scene as Quads, rectangles in screen pixels. What
+// is drawn over a scene is a scene.Overlay: labels that follow nodes, the header, the notices and
+// a draw2d list. A backend draws the quads from two images. The Atlas holds grey masks of the
+// glyphs, icons and rounded corners. The Pictures hold the colours of images and emoji.
+//
+// It draws nothing itself and needs no graphics context, so it can be tested anywhere. Each
+// backend uploads the two images and draws the quads.
 package overlay
 
 import (

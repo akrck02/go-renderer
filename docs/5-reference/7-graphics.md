@@ -68,7 +68,7 @@ type Matrix [16]float32
 
 ### Pose
 
-Pose is where something is and which way it is turned, as a headset tracks an eye, the head or a hand: Position in metres in the headset's space (its w is ignored), Orientation turning the thing's own axes (x right, y up, looking down -z) into that space.
+Pose is where something is and which way it is turned, as a headset tracks an eye, the head or a hand. Position is in metres in the headset's space, and its w is ignored. Orientation turns the thing's own axes (x right, y up, looking down -z) into that space.
 
 ```go
 type Pose struct {
@@ -84,7 +84,7 @@ type Pose struct {
 
 ### Quaternion
 
-Quaternion is a rotation, written as OpenXR (and glTF) give it: x, y and z are the axis times the sine of half the angle, w the cosine of half the angle. It is expected to be of length 1.
+Quaternion is a rotation, written as OpenXR (and glTF) give it. Its x, y and z are the axis times the sine of half the angle, and w is the cosine of half the angle. It is expected to be of length 1.
 
 ```go
 type Quaternion struct{ X, Y, Z, W float32 }

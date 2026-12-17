@@ -2,12 +2,12 @@ package overlay
 
 import "github.com/akrck02/go-renderer/failure"
 
-// FontNotRead is returned by NewPainter and NewMeasurer when one of the fonts (the default ones or
-// those given in Fonts) is not a TrueType or OpenType font.
+// FontNotRead is returned by NewPainter and NewMeasurer when one of the fonts is not a TrueType
+// or OpenType font. It may be a default one or one given in Fonts.
 var FontNotRead = failure.Define("overlay.font-not-read", "a font could not be read")
 
-// FontMissing is returned by NewPainter and NewMeasurer, in a program built with the ownfonts tag
-// (which builds in no text font), when Fonts gives no Regular to draw text with.
+// FontMissing is returned by NewPainter and NewMeasurer when Fonts gives no Regular to draw text
+// with, in a program built with the ownfonts tag. That tag builds in no text font.
 var FontMissing = failure.Define("overlay.font-missing", "built with the ownfonts tag, the overlay needs Fonts.Regular")
 
 // AtlasFull is reported once, through Painter.Report, when a glyph or a picture finds no room in
@@ -15,7 +15,7 @@ var FontMissing = failure.Define("overlay.font-missing", "built with the ownfont
 var AtlasFull = failure.Define("overlay.atlas-full", "the overlay's images are full at the device's largest texture: some text or pictures are not drawn")
 
 // SystemFontNotFound is returned by SystemFonts when none of the system's interface fonts it knows
-// is on this device; the Go fonts are still there to draw with.
+// is on this device. The Go fonts are still there to draw with.
 var SystemFontNotFound = failure.Define("overlay.system-font-not-found", "the system's interface font is not on this device")
 
 // GlyphTooLarge is reported once, through Painter.Report, when a font's glyph is far larger than

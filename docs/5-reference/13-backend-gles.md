@@ -6,22 +6,22 @@ import "github.com/akrck02/go-renderer/backend/gles"
 
 Package gles draws go-renderer's flat interfaces and a simple 3D scene through
 OpenGL ES, the graphics interface both browsers (as WebGL2) and Android phones
-offer. It makes no graphics calls of its own: it talks to a small interface,
-Functions, that each platform implements (the browser package through
-syscall/js, the android package through OpenGL ES's C functions). So the
+offer. It makes no graphics calls of its own. It talks to a small interface,
+Functions, that each platform implements: the browser package through
+syscall/js, the android package through OpenGL ES's C functions. So the
 renderers are written once, in plain Go with no cgo, and tested on any computer
 with a fake.
 
 It uses only what OpenGL ES 2.0 has, which every Android phone has and WebGL2
 accepts. So the shaders are GLSL ES 1.00 and the atlas is a LUMINANCE texture.
-What a newer context adds is taken where it is there and done without where it
-is not: vertex array objects (VertexArrays; without them, each draw describes
-its vertices) and 32-bit indices (Limits; without them, a large mesh is drawn
-in pieces). Pictures larger than the device's largest texture are shrunk.
-So a program draws something on the smallest GPU, rather than nothing.
+What a newer context adds is taken where it is there, and done without where
+it is not. Without vertex array objects (VertexArrays), each draw describes
+its vertices. Without 32-bit indices (Limits), a large mesh is drawn in pieces.
+Pictures larger than the device's largest texture are shrunk. So a program draws
+something on the smallest GPU, rather than nothing.
 
 On the desktop, the opengl package draws its overlay and its FlatRenderer
-through this package, with an OpenGL 4.1 implementation of Functions; its 3D
+through this package, with an OpenGL 4.1 implementation of Functions. Its 3D
 scene renderer is its own, as is metal's.
 
 ### Constants and variables
@@ -133,7 +133,7 @@ The constants the renderers use.
 
 ### FlatRenderer
 
-FlatRenderer draws a 2D draw list on a plain background, with no scene, sky or camera: the window of an application that is only an interface, with one draw call per frame. It also paints a scene's overlay over a frame another renderer drew (DrawOverlay): opengl.SceneRenderer's. Create and use it where the graphics context lives.
+FlatRenderer draws a 2D draw list on a plain background, with no scene, sky or camera. It is the window of an application that is only an interface, with one draw call per frame. It also paints a scene's overlay over a frame another renderer drew (DrawOverlay): opengl.SceneRenderer's. Create and use it where the graphics context lives.
 
 ```go
 type FlatRenderer struct {
@@ -166,7 +166,7 @@ type Framebuffer uint32
 
 ### Functions
 
-Functions is the part of OpenGL ES 2.0 the renderers need. An implementation must be used from the goroutine (and thread) that owns the graphics context. Its methods are named in words (SetUniformInteger, SetTextureImage), so a reader new to OpenGL can follow the renderers; each comment gives the OpenGL ES function it stands for (glUniform1i, glTexImage2D), for a reader who knows OpenGL or looks it up.
+Functions is the part of OpenGL ES 2.0 the renderers need. An implementation must be used from the goroutine (and thread) that owns the graphics context. Its methods are named in words (SetUniformInteger, SetTextureImage), so a reader new to OpenGL can follow the renderers. Each comment gives the OpenGL ES function it stands for (glUniform1i, glTexImage2D), for a reader who knows OpenGL or looks it up.
 
 ```go
 type Functions interface {
@@ -334,7 +334,7 @@ type Program uint32
 
 ### SceneRenderer
 
-SceneRenderer draws a scene.Scene in its simplest form: lit meshes and instances, the light of the time of day, a few point lights a draw, fog, translucent surfaces and, over them, the overlay (labels, header, notices and the program's draw list). What a frame draws (culling, levels of detail, order) is planned by sceneplan, like on the desktop. It is a first step, not the desktop renderer: there are no shadows, sky dome, waves, wind or snow. Of a scene.Material it honours, as the desktop does, the kind, colour, texture, transparency, Additive, AlphaCutoff, DoubleSided and DepthBias; it does not read Sway (there is no wind to bend a plant) or Foliage (leaves keep their colour through the seasons). OpenGL ES 2 cannot draw instances, so each batch of instances is copied into meshes on the processor, each small enough for 16-bit indices, and copied again only when the batch changes.
+SceneRenderer draws a scene.Scene in its simplest form. It draws lit meshes and instances, the light of the time of day, a few point lights a draw, fog and translucent surfaces. Over them it paints the overlay: labels, header, notices and the program's draw list. What a frame draws (culling, levels of detail, order) is planned by sceneplan, like on the desktop. It is a first step, not the desktop renderer: there are no shadows, sky dome, waves, wind or snow. Of a scene.Material it honours, as the desktop does, the kind, colour, texture, transparency, Additive, AlphaCutoff, DoubleSided and DepthBias. It does not read Sway (there is no wind to bend a plant) or Foliage (leaves keep their colour through the seasons). OpenGL ES 2 cannot draw instances. So each batch of instances is copied into meshes on the processor, each small enough for 16-bit indices, and copied again only when the batch changes.
 
 ```go
 type SceneRenderer struct {
@@ -403,7 +403,7 @@ type VertexArray uint32
 
 ### VertexArrays
 
-VertexArrays is what a context with vertex array objects (WebGL2, OpenGL ES 3) adds to Functions. A Functions that also has these methods lets the scene renderer describe each mesh's vertices once and bind them in one call a draw, instead of four to six; one without them (an OpenGL ES 2 phone) describes them before every draw.
+VertexArrays is what a context with vertex array objects (WebGL2, OpenGL ES 3) adds to Functions. With them, the scene renderer describes each mesh's vertices once, and binds them in one call a draw instead of four to six. A Functions without them (an OpenGL ES 2 phone) describes them before every draw.
 
 ```go
 type VertexArrays interface {

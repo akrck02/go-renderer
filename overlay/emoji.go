@@ -85,7 +85,7 @@ func (emoji *emojiFont) glyph(character rune, size int) (*emojiGlyph, bool) {
 
 // SystemEmojiDrawer draws a character as a colour emoji at a size in pixels, with the platform's
 // own emoji. It returns the picture and where it sits, in pixels: left of the pen, top above the
-// baseline, and the pen's move after it; found is false when the platform has no colour emoji of
+// baseline, and the pen's move after it. It returns found as false when the platform has no colour emoji of
 // the character (a letter drawn in one colour is not one).
 type SystemEmojiDrawer func(character rune, pixels int) (picture image.Image, left, top, advance float32, found bool)
 

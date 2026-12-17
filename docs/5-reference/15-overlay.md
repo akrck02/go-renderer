@@ -4,12 +4,14 @@
 import "github.com/akrck02/go-renderer/overlay"
 ```
 
-Package overlay lays out what is drawn over a scene (scene.Overlay: labels that
-follow nodes, the header, the notices and a draw2d list) as Quads, rectangles
-in screen pixels, ready for a backend to draw from two images: the Atlas, grey
-masks of the glyphs, icons and rounded corners, and the Pictures, the colours of
-images and emoji. It draws nothing itself and needs no graphics context, so it
-can be tested anywhere; each backend uploads the two images and draws the quads.
+Package overlay lays out what is drawn over a scene as Quads, rectangles in
+screen pixels. What is drawn over a scene is a scene.Overlay: labels that follow
+nodes, the header, the notices and a draw2d list. A backend draws the quads from
+two images. The Atlas holds grey masks of the glyphs, icons and rounded corners.
+The Pictures hold the colours of images and emoji.
+
+It draws nothing itself and needs no graphics context, so it can be tested
+anywhere. Each backend uploads the two images and draws the quads.
 
 ### Functions
 
@@ -38,7 +40,7 @@ Where each value of a light's corner starts, in floats from the corner's first.
 const CornersPerQuad = 6
 ```
 
-CornersPerQuad is how many corners a rectangle is drawn with: two triangles of three, since OpenGL ES 2 cannot draw one rectangle many times (instancing).
+CornersPerQuad is how many corners a rectangle is drawn with: two triangles of three.
 
 ```go
 const FloatsPerVertex = 11
@@ -71,13 +73,13 @@ AtlasFull is reported once, through Painter.Report, when a glyph or a picture fi
 var FontMissing = failure.Define("overlay.font-missing", "built with the ownfonts tag, the overlay needs Fonts.Regular")
 ```
 
-FontMissing is returned by NewPainter and NewMeasurer, in a program built with the ownfonts tag (which builds in no text font), when Fonts gives no Regular to draw text with.
+FontMissing is returned by NewPainter and NewMeasurer when Fonts gives no Regular to draw text with, in a program built with the ownfonts tag.
 
 ```go
 var FontNotRead = failure.Define("overlay.font-not-read", "a font could not be read")
 ```
 
-FontNotRead is returned by NewPainter and NewMeasurer when one of the fonts (the default ones or those given in Fonts) is not a TrueType or OpenType font.
+FontNotRead is returned by NewPainter and NewMeasurer when one of the fonts is not a TrueType or OpenType font.
 
 ```go
 var GlyphTooLarge = failure.Define("overlay.glyph-too-large", "a font's glyph is far larger than the size it is drawn at: it is not drawn")
@@ -89,11 +91,11 @@ GlyphTooLarge is reported once, through Painter.Report, when a font's glyph is f
 var SystemFontNotFound = failure.Define("overlay.system-font-not-found", "the system's interface font is not on this device")
 ```
 
-SystemFontNotFound is returned by SystemFonts when none of the system's interface fonts it knows is on this device; the Go fonts are still there to draw with.
+SystemFontNotFound is returned by SystemFonts when none of the system's interface fonts it knows is on this device.
 
 ### Atlas
 
-Atlas is one grey image holding the shapes the overlay draws: the glyphs of the text, the icons, and the discs, rings and soft shadows that round the corners of pills and boxes. Every picture is a coverage mask (0 = empty, 255 = covered) that the backend tints when it draws it, so a single texture and a single draw call paint the whole overlay. Pictures are added when first needed and never move. When the image is full during a frame (PaintList, PaintScene), it first starts again, empty, and the frame is painted again: what earlier frames needed (text at the sizes of a zoom passed through) is dropped, and only what this frame needs is drawn again. It doubles in size, keeping what it had in the same place, only when one frame's pictures do not fit it empty, or when the same picture keeps coming back after being dropped (two text sizes in turn), so it does not empty itself every frame. Version changes whenever pixels change, so the backend knows to upload the image again.
+Atlas is one grey image holding the shapes the overlay draws. These are the glyphs of the text, the icons, and the discs, rings and soft shadows that round the corners of pills and boxes. Every picture is a coverage mask (0 = empty, 255 = covered) that the backend tints when it draws it. So a single texture and a single draw call paint the whole overlay. Pictures are added when first needed and never move. The image may be full during a frame (PaintList, PaintScene). Then it first starts again, empty, and the frame is painted again. What earlier frames needed (text at the sizes of a zoom passed through) is dropped, and only what this frame needs is drawn again. It doubles in size, keeping what it had in the same place, in only two cases. One is when a frame's pictures do not fit it empty. The other is when the same picture keeps coming back after being dropped (two text sizes in turn). So it does not empty itself every frame. Version changes whenever pixels change, so the backend knows to upload the image again.
 
 ```go
 type Atlas struct {
@@ -112,7 +114,7 @@ type Atlas struct {
 
 ### Fonts
 
-Fonts are what a Painter or a Measurer draws text with: the TrueType or OpenType fonts, one per weight, and where the system's fonts are, for the characters they lack. The zero value is the default: the Go fonts and the system's usual folders. Built with the ownfonts tag, which embeds no text font, Regular must be given, and each other weight left empty is drawn with it.
+Fonts are what a Painter or a Measurer draws text with. They are the TrueType or OpenType fonts, one per weight, and where the system's fonts are, for the characters they lack. The zero value is the default: the Go fonts and the system's usual folders. The ownfonts tag embeds no text font. Built with it, Regular must be given, and each other weight left empty is drawn with it.
 
 ```go
 type Fonts struct {
@@ -141,7 +143,7 @@ type Fonts struct {
 
 ### LightQuad
 
-LightQuad is a light laid out: a square of the screen it shines on, its colour (alpha: its intensity) and either a picture it shines through (Pictured), or a disc that is full inside Inner (a share of the square's half side) and fades to nothing at its edge. A light added inside a draw2d clip shines only inside it (Clip, when Clipped): its square stays whole, so its disc or picture keeps its shape, and the backend draws only the part of it within the clip (AppendLightVertices does).
+LightQuad is a light laid out: a square of the screen it shines on, and its colour (alpha: its intensity). It shines either through a picture (Pictured), or as a disc. The disc is full inside Inner (a share of the square's half side) and fades to nothing at its edge. A light added inside a draw2d clip shines only inside it (Clip, when Clipped). Its square stays whole, so its disc or picture keeps its shape. The backend draws only the part of it within the clip (AppendLightVertices does).
 
 ```go
 type LightQuad struct {
@@ -161,7 +163,7 @@ type LightQuad struct {
 
 ### Lighting
 
-Lighting asks the backend, before it draws the quad at At, to light everything drawn so far: the lights from First to Last (in Lights) are added over Ambient into a picture of light, which then multiplies what is on screen. Light is kept at half (0.5 leaves a colour as it is), so it can brighten up to twice.
+Lighting asks the backend, before it draws the quad at At, to light everything drawn so far. The lights from First to Last (in Lights) are added over Ambient into a picture of light. That picture then multiplies what is on screen. Light is kept at half (0.5 leaves a colour as it is), so it can brighten up to twice.
 
 ```go
 type Lighting struct {
@@ -175,7 +177,7 @@ type Lighting struct {
 
 ### Measurer
 
-Measurer measures text the way the painter draws it, without an atlas or a graphics context, so an interface library can lay out its controls before the frame is drawn. It implements draw2d.Measurer.
+Measurer measures text the way the painter draws it, without an atlas or a graphics context. So an interface library can lay out its controls before the frame is drawn. It implements draw2d.Measurer.
 
 ```go
 type Measurer struct {
@@ -221,7 +223,7 @@ type Painter struct {
 
 ### Pictures
 
-Pictures is the second atlas: the colours of the images a draw list shows (photos, a video's frames), side by side in one RGBA image. A picture's quads read their colours here and their coverage (the rounded corners) in the grey Atlas, so images are drawn in the same single draw call as everything else. A picture is copied in the first time it is drawn, and copied again into the same place when it changes (draw2d.Image.Changed). When no room is left, the image grows; at its largest, it is emptied and holds only the pictures of the frame being drawn. A backend uploads what changed: the whole image after it grew or was emptied, else only the areas pictures were copied into. The image is made with the first picture: an interface without any needs none.
+Pictures is the second atlas: the colours of the images a draw list shows (photos, a video's frames), side by side in one RGBA image. A picture's quads read their colours here. They read their coverage (the rounded corners) in the grey Atlas. So images are drawn in the same single draw call as everything else. A picture is copied in the first time it is drawn, and copied again into the same place when it changes (draw2d.Image.Changed). When no room is left, the image grows. At its largest, it is emptied and holds only the pictures of the frame being drawn. A backend uploads what changed: the whole image after it grew or was emptied, else only the areas pictures were copied into. The image is made with the first picture: an interface without any needs none.
 
 ```go
 type Pictures struct {
@@ -259,7 +261,7 @@ type Quad struct {
 
 ### Snapshot
 
-Snapshot asks the backend, before it draws the quad at At, to take a picture of everything drawn so far and blur it by Blur screen pixels (a standard deviation): the backdrop quads after it read that picture. There is one per layer that has backdrops, so many glass panels cost one blur.
+Snapshot asks the backend, before it draws the quad at At, to take a picture of everything drawn so far. The backend blurs it by Blur screen pixels (a standard deviation), and the backdrop quads after it read that picture. There is one per layer that has backdrops, so many glass panels cost one blur.
 
 ```go
 type Snapshot struct {
@@ -270,7 +272,7 @@ type Snapshot struct {
 
 ### SystemEmojiDrawer
 
-SystemEmojiDrawer draws a character as a colour emoji at a size in pixels, with the platform's own emoji. It returns the picture and where it sits, in pixels: left of the pen, top above the baseline, and the pen's move after it; found is false when the platform has no colour emoji of the character (a letter drawn in one colour is not one).
+SystemEmojiDrawer draws a character as a colour emoji at a size in pixels, with the platform's own emoji. It returns the picture and where it sits, in pixels: left of the pen, top above the baseline, and the pen's move after it. It returns found as false when the platform has no colour emoji of the character (a letter drawn in one colour is not one).
 
 ```go
 type SystemEmojiDrawer func(character rune, pixels int) (picture image.Image, left, top, advance float32, found bool)

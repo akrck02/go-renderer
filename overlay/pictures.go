@@ -11,12 +11,12 @@ import (
 )
 
 // Pictures is the second atlas: the colours of the images a draw list shows (photos, a video's
-// frames), side by side in one RGBA image. A picture's quads read their colours here and their
-// coverage (the rounded corners) in the grey Atlas, so images are drawn in the same single draw
-// call as everything else.
+// frames), side by side in one RGBA image. A picture's quads read their colours here. They read
+// their coverage (the rounded corners) in the grey Atlas. So images are drawn in the same single
+// draw call as everything else.
 //
 // A picture is copied in the first time it is drawn, and copied again into the same place when it
-// changes (draw2d.Image.Changed). When no room is left, the image grows; at its largest, it is
+// changes (draw2d.Image.Changed). When no room is left, the image grows. At its largest, it is
 // emptied and holds only the pictures of the frame being drawn. A backend uploads what changed:
 // the whole image after it grew or was emptied, else only the areas pictures were copied into.
 // The image is made with the first picture: an interface without any needs none.

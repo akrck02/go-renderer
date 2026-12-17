@@ -4,19 +4,23 @@
 import "github.com/akrck02/go-renderer/window"
 ```
 
-Package window describes a program that draws in a window: what the window is
-(Options), what the program does every frame (Callbacks) and what the two share
-while it runs (Application). A backend (opengl.Window, metal.FlatWindow and
+Package window describes a program that draws in a window. Options is what the
+window is, Callbacks what the program does every frame, and Application what
+the two share while it runs. A backend (opengl.Window, metal.FlatWindow and
 metal.SceneWindow, the Android and browser loops) opens the window and drives
 the application.
 
 It also holds the parts of every window's main loop that do not depend on a
-window system: the fixed-step update clock (Clock), the update step itself,
-SettleForCapture, the frames drawn before a capture until the picture stops
-moving, and Clock.Frame, which runs a frame: its steps, then its painting when
-one is wanted. The desktop's loop (window/desktop, over GLFW), the browser's
-(over a canvas) and Android's share them, so an application advances the same
-way everywhere.
+window system:
+
+  - Clock, the fixed-step update clock, and the update step itself;
+  - SettleForCapture, the frames drawn before a capture until the picture stops
+    moving;
+  - Clock.Frame, which runs a frame: its steps, then its painting when one is
+    wanted.
+
+The desktop's loop (window/desktop, over GLFW), the browser's (over a canvas)
+and Android's share them. So an application advances the same way everywhere.
 
 ### Functions
 
@@ -93,7 +97,7 @@ type Callbacks struct {
 
 ### Clock
 
-Clock runs Application.Update at a fixed time step, independent of the frame rate, so that simulations advance the same way on fast and slow machines. A loop runs each frame through Frame, which keeps its rules for frames on demand, drags and resizes in one place; Step and SleepUntilNextStep are all a loop reads of it.
+Clock runs Application.Update at a fixed time step, independent of the frame rate, so that simulations advance the same way on fast and slow machines. A loop runs each frame through Frame, which keeps its rules for frames on demand, drags and resizes in one place. Step and SleepUntilNextStep are all a loop reads of it.
 
 ```go
 type Clock struct {

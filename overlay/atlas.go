@@ -10,19 +10,20 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-// Atlas is one grey image holding the shapes the overlay draws: the glyphs of the text, the
-// icons, and the discs, rings and soft shadows that round the corners of pills and boxes. Every
-// picture is a coverage mask (0 = empty,
-// 255 = covered) that the backend tints when it draws it, so a single texture and a single draw
-// call paint the whole overlay.
+// Atlas is one grey image holding the shapes the overlay draws. These are the glyphs of the text,
+// the icons, and the discs, rings and soft shadows that round the corners of pills and boxes.
+// Every picture is a coverage mask (0 = empty, 255 = covered) that the backend tints when it
+// draws it. So a single texture and a single draw call paint the whole overlay.
 //
-// Pictures are added when first needed and never move. When the image is full during a frame
-// (PaintList, PaintScene), it first starts again, empty, and the frame is painted again: what
-// earlier frames needed (text at the sizes of a zoom passed through) is dropped, and only what
-// this frame needs is drawn again. It doubles in size, keeping what it had in the same place, only when one
-// frame's pictures do not fit it empty, or when the same picture keeps coming back after being
-// dropped (two text sizes in turn), so it does not empty itself every frame. Version changes whenever pixels change, so the backend knows to upload the
-// image again.
+// Pictures are added when first needed and never move. The image may be full during a frame
+// (PaintList, PaintScene). Then it first starts again, empty, and the frame is painted again.
+// What earlier frames needed (text at the sizes of a zoom passed through) is dropped, and only
+// what this frame needs is drawn again.
+//
+// It doubles in size, keeping what it had in the same place, in only two cases. One is when a
+// frame's pictures do not fit it empty. The other is when the same picture keeps coming back
+// after being dropped (two text sizes in turn). So it does not empty itself every frame. Version changes whenever
+// pixels change, so the backend knows to upload the image again.
 type Atlas struct {
 	Image   *image.Alpha
 	Version int
