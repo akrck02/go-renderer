@@ -12,6 +12,7 @@ import (
 	"github.com/akrck02/go-renderer/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
+	"github.com/akrck02/go-renderer/water"
 	"github.com/go-gl/gl/v4.1-core/gl"
 	"github.com/go-gl/glfw/v3.4/glfw"
 )
@@ -271,4 +272,38 @@ func drawALavaFloorOnce(test *testing.T, renderer *SceneRenderer) (program, text
 		test.Fatal("the lava's data texture was not uploaded")
 	}
 	return (*built)[0].Handle.program.handle, (*uploaded)[0].Handle
+}
+
+// tideOverFloorPixels draws a floor at height 0 over a sea one unit below it, whose tide lifts
+// it by 3 in the grid's second column only, over an area of no width along x, and reads the
+// floor left and right of the middle.
+func tideOverFloorPixels(test *testing.T) (sea *water.Sea, left, right [4]byte) {
+	test.Helper()
+	openTestContext(test, lightTestSide, lightTestSide)
+	renderer := newTestSceneRenderer(test)
+	world, lens := nightGround()
+	tide := &water.Tide{MinimumX: 0, MaximumX: 0, MinimumZ: -50, MaximumZ: 50, Columns: 2, Rows: 1,
+		InPhase: []float32{0, 3}, InQuadrature: []float32{0, 0}}
+	sea = water.NewSea(water.SeaSettings{Level: -1, Size: 100, Tide: tide})
+	sea.AddTo(world)
+	for range framesToSettle {
+		renderer.Draw(world, lens, lightTestSide, lightTestSide, 0)
+	}
+	return sea, floorPixel(lightTestSide/4, lightTestSide/2), floorPixel(3*lightTestSide/4, lightTestSide/2)
+}
+
+// The walker and the eye must agree on where the sea is: the CPU's LevelAt (which Sea.Blocks
+// reads) and the GPU's tide read the same grids. Over an area of no width along x, LevelAt reads
+// the first cell everywhere, so the sea stays a unit under the floor and the walker may cross;
+// the GPU divides by the width, zero, and past x = 0 reads the second cell, lifting the sea two
+// units over the floor where the walker is told there is dry ground.
+func TestATideOverAnAreaOfNoWidthIsDrawnWhereTheWalkerFindsIt(test *testing.T) {
+	test.Skip("hunter: over a tide area of no width the GPU lifts the sea past x = 0 where LevelAt does not (round 308)")
+	sea, left, right := tideOverFloorPixels(test)
+	if level := sea.LevelAt(3, 0); level != -1 {
+		test.Fatalf("LevelAt(3, 0) = %v, want -1: the CPU reads the first cell", level)
+	}
+	if left != right {
+		test.Errorf("the floor reads %v left of x = 0 and %v right of it, where the walker finds the same dry ground", left, right)
+	}
 }
