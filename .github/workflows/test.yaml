@@ -91,7 +91,7 @@ jobs:
           GOOS: android
           GOARCH: arm64
           CGO_ENABLED: "1"
-        run: CC="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang" go vet ./platform/android/...
+        run: CC="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang" go vet ./platform/android/... ./overlay/...
   nintendo3ds:
     # The 3DS programs, built with the author's TinyGo, which has the nintendo3ds target, in
     # devkitPro's image, which has libctru and citro3d. TinyGo is downloaded at a pinned version

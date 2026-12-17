@@ -162,7 +162,7 @@ GOOS=js GOARCH=wasm go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" -c
 GOARCH=386 go test ./backend/gles ./internal/... ./overlay/... ./gltf ./input ./scene/... ./failure
 # Android: vet with the NDK's compiler for 64-bit ARM (API level 29 here; the CI does too)
 CC=<ndk>/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang \
-  GOOS=android GOARCH=arm64 CGO_ENABLED=1 go vet ./platform/android/...
+  GOOS=android GOARCH=arm64 CGO_ENABLED=1 go vet ./platform/android/... ./overlay/...
 # the Nintendo 3DS: build a program with TinyGo's nintendo3ds target (the CI builds all five)
 tinygo build -target=nintendo3ds -o triangle.3dsx ./cmd/triangle3ds
 ```
