@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/akrck02/go-renderer/failure"
@@ -175,5 +176,18 @@ func TestExtensionsRunInTheirOrderAndARefusalStopsTheRest(test *testing.T) {
 	}
 	if want := []string{"first begin", "second begin", "first material"}; !slices.Equal(calls, want) {
 		test.Errorf("with a refusal the extensions were called %v, want %v", calls, want)
+	}
+}
+
+// A file whose JSON cannot be read never begins: Begin comes once the file is read, before its
+// scene is built, so an extension hears nothing of a file the loader refused.
+func TestAnExtensionHearsNothingOfAFileThatCannotBeRead(test *testing.T) {
+	begun := false
+	listening := Extension{Name: "listening", Begin: func() { begun = true }}
+	if _, err := ReadScene(strings.NewReader("{not json"), listening); !errors.Is(err, InvalidGLTF) {
+		test.Fatalf("a file of broken JSON: %v, not %s", err, InvalidGLTF.Name())
+	}
+	if begun {
+		test.Error("the extension began a file that could not be read")
 	}
 }

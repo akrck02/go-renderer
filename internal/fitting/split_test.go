@@ -84,6 +84,16 @@ func checkPieces(test *testing.T, indices []uint32, pieces []Piece, largest int)
 	}
 }
 
+// ceilDivide rounds up: how many pieces of a size it takes to hold a count, a last part piece
+// included. It bounds how many pieces an in-order split may make before it reorders the mesh.
+func TestCeilDivideCountsAPartPieceAsAPiece(test *testing.T) {
+	for _, each := range []struct{ dividend, divisor, pieces int }{{6, 3, 2}, {7, 3, 3}, {8, 3, 3}, {1, 3, 1}, {0, 3, 0}} {
+		if pieces := ceilDivide(each.dividend, each.divisor); pieces != each.pieces {
+			test.Errorf("ceilDivide(%d, %d) = %d, want %d", each.dividend, each.divisor, pieces, each.pieces)
+		}
+	}
+}
+
 func TestEveryTriangleLandsInExactlyOnePieceThatFits(test *testing.T) {
 	indices := grid(60)
 	checkPieces(test, indices, Split(indices, 100, false), 100)

@@ -11,8 +11,9 @@ import "github.com/akrck02/go-renderer/scene"
 // returns that error as it is, with its own code.
 type Extension struct {
 	Name string // which extension this is, for the people reading a program
-	// Begin is called before anything of a file is read, so an extension that keeps what a file's
-	// parts share starts each file afresh, even after a file that failed half-way.
+	// Begin is called once a file's JSON and buffers are read, before the loader builds any of its
+	// scene, so an extension that keeps what a file's parts share starts each file afresh, even
+	// after a file that failed half-way. A file that cannot be read calls none of its functions.
 	Begin func()
 	// Material is called for each material, once the loader has built it from the file (its
 	// colour, texture and kind), with the material's extras.

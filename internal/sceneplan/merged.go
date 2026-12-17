@@ -59,9 +59,10 @@ func (batch *MergedBatch) keepMeshes(meshes int, name string) {
 }
 
 // forgetMesh lets go of the mesh the batch was merged from, keeping its buffers for the next one:
-// a batch kept spare after a sweep must not keep the swept group's mesh alive.
+// a batch kept spare after a sweep must not keep the swept group's mesh alive. No mesh is merged
+// for nil, so the next MergedFor makes the copies again.
 func (batch *MergedBatch) forgetMesh() {
-	batch.mesh, batch.stale = nil, true
+	batch.mesh = nil
 }
 
 // MergeInstances fills into with count copies of mesh, each placed by its instance's matrix,

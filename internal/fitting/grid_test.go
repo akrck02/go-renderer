@@ -39,3 +39,20 @@ func TestAGridOneCellTooLargeStaysFlat(test *testing.T) {
 		}
 	}
 }
+
+// Shrinking 21 cells to 19 reads only the line's own cells: 21/19 × 19 is a hair above 21 in
+// floating point, so the last new cell's area ends just past the line. A cell past it would be the
+// next line's first, or past the grid.
+func TestALineShrunkByAnUnevenFactorReadsOnlyItsOwnCells(test *testing.T) {
+	const columns, rows, largestSide = 21, 2, 19
+	values := make([]float32, columns*rows)
+	for column := range columns {
+		values[columns+column] = 1 // the first line is all 0, the second all 1
+	}
+	shrunk, shrunkColumns, _ := ShrinkGrid(values, 1, columns, rows, largestSide)
+	for column := range shrunkColumns {
+		if first, second := shrunk[column], shrunk[shrunkColumns+column]; first != 0 || second < 0.999 || second > 1.001 {
+			test.Fatalf("new cell %d holds %v and %v, want 0 and 1, each line's own", column, first, second)
+		}
+	}
+}
