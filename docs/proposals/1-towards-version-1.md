@@ -63,21 +63,21 @@ small package, `failure` as in go-engine (`Define`, `Wrap`, codes compared with 
 shared by every package; each declares its codes in its own `errors.go`. The stub backends return
 `<backend>.not-implemented`.
 
-**The audit, before any rewrite.** A reviewer reads each package against llm-guidelines (names,
+**The audit, before any rewrite.** A reviewer reads each package against llm-guidelines: names,
 size of functions, early returns, error codes, generic names, nothing allocated per frame,
-comments, tests that prove behaviour, docs) and against the two imperatives: is the API the
-smallest that does the job, and what does a frame cost. Its findings go in one document,
+comments, tests that prove behaviour, docs. It also reads it against the two imperatives: is the
+API the smallest that does the job, and what does a frame cost. Its findings go in one document,
 `docs/proposals/1-audit.md`, package by package, each finding with a severity and what to do.
 Nothing is changed while auditing: the author reads the findings and the plan of each package
 before it is rewritten.
 
 **Measured performance.** Before rewriting, the benchmarks that exist (34) are run and kept as a
-baseline, with new ones where a frame's hot path has none (the scene renderer's frame, a 2D list
-of three hundred controls, a pad's reading). A change that makes a frame slower or allocate more
+baseline. New ones are added where a frame's hot path has none (the scene renderer's frame, a 2D
+list of three hundred controls, a pad's reading). A change that makes a frame slower or allocate more
 does not merge.
 
 **Frames compared in CI.** A test draws the sample island and a 2D list under Xvfb with Mesa
-(llvmpipe) and compares them with reference pictures in the repository, within a tolerance; a
+(llvmpipe) and compares them with reference pictures in the repository, within a tolerance. A
 pass broken on purpose fails it. The CI installs Mesa and runs it under `xvfb-run`.
 
 **Metal.** The AI-written Metal renderers use `MTLStorageModeShared` where `Managed` is deprecated
@@ -85,16 +85,16 @@ pass broken on purpose fails it. The CI installs Mesa and runs it under `xvfb-ru
 release checklist names the MacBook Air M4.
 
 **1.0's promise.** A page, `docs/6-project/3-version-1.md`, says that every package is stable from
-1.0: what that means (no breaking change without a major version), how a change is deprecated
+1.0. It says what that means (no breaking change without a major version), how a change is deprecated
 first, and that releases carry notes (go-engine's proposal 14).
 
 ## Tasks
 
-- [x] T1 — the `failure` package; the stub backends return `<backend>.not-implemented`; the docs' backend table and each stub's page say they come later · R3 · a test per stub that every function returns its code
+- [x] T1 — the `failure` package. The stub backends return `<backend>.not-implemented`. The docs' backend table and each stub's page say they come later · R3 · a test per stub that every function returns its code
 - [x] T2 — baseline benchmarks, and new ones for a frame's hot paths · `*_bench_test.go` · imperatives · the numbers kept [below](#measurements-the-baseline-2026-10-22)
-- [x] T3 — the audit, every package, findings in [`docs/proposals/1-audit.md`](1-audit.md) (written 2026-10-22; awaits the author) with a plan per package · all · R6, R7 · **stop: the author reads it and approves each package's plan**
-- [ ] T4 — rewrite package by package as the audit's approved plans say, each with its tests and docs, never slower nor allocating more than the baseline · per package · R6, R7 · tests, benchmarks against the baseline
-  - Phases A and B of the [audit's order](1-audit.md#order-proposed) approved by the author for every package (2026-10-22, "Si"): A, no breaking change and a frame's cost first; B, a smaller API that breaks nothing outside. Phases C (breaking, AI-written) and D (his hand-written code) approved too (2026-10-22, "arreglalas todas"), with the decisions recorded in the audit's [phases C and D](1-audit.md#phases-c-and-d-what-was-done-2026-10-22): all of C; in D, `Vector`/`Matrix` and whole words, `models` dissolved by meaning, the contract kept but cleaned, coded errors instead of panics and prints, `LoadModel` in small functions, a `-backend` flag, readable `gles` names; and on the 3DS a warning path that does not link `log/slog`. Never slower nor allocating more than the *After A/B* column.
+- [x] T3 — the audit, every package, findings in [`docs/proposals/1-audit.md`](1-audit.md) (written 2026-10-22; awaits the author) with a plan per package · all · R6, R7. **Stop: the author reads it and approves each package's plan**
+- [ ] T4 — rewrite package by package as the audit's approved plans say, each with its tests and docs, never slower nor allocating more than the baseline · per package · R6, R7. Tests, benchmarks against the baseline
+  - Phases A and B of the [audit's order](1-audit.md#order-proposed) approved by the author for every package (2026-10-22, "Si"). A: no breaking change and a frame's cost first. B: a smaller API that breaks nothing outside. Phases C (breaking, AI-written) and D (his hand-written code) approved too (2026-10-22, "arreglalas todas"). The decisions are recorded in the audit's [phases C and D](1-audit.md#phases-c-and-d-what-was-done-2026-10-22): all of C. In D: `Vector`/`Matrix` and whole words, `models` dissolved by meaning, the contract kept but cleaned. Also coded errors instead of panics and prints, `LoadModel` in small functions, a `-backend` flag, readable `gles` names. And on the 3DS a warning path that does not link `log/slog`. Never slower nor allocating more than the *After A/B* column.
 - [ ] T5 — frames compared in CI under Mesa · `opengl`, `.github/workflows` · R2 · the job; a broken pass fails it
 - [ ] T6 — Metal: `MTLStorageModeShared` where deprecated · `metal` (AI-written parts) · R4 · builds clean on the newest SDK (on the author's Mac); checklist line
 - [ ] T7 — the 1.0 page, error codes in the troubleshooting chapter, the README's status · docs · R5 · the pages
@@ -102,7 +102,7 @@ first, and that releases carry notes (go-engine's proposal 14).
 
 ## Result
 
-Building. R1 is done; T1 added the `failure` package and the stub backends' codes; T2 kept the benchmarks' baseline [below](#measurements-the-baseline-2026-10-22); T3's [audit](1-audit.md) is written; the author approved its phases A and B, which are [done](1-audit.md#phases-a-and-b-what-was-done-2026-10-22): no frame allocates, AI-written errors have codes, and `sceneplan` and the shader sources left the public API. Phases C and D, approved the same day, are [done](1-audit.md#phases-c-and-d-what-was-done-2026-10-22) too, pending his review: the API speaks in whole words, `models` is `window`, `immediate` and `camera.Camera`, `ctr` is `nintendo3ds`, and no library code panics or prints.
+Building. R1 is done. T1 added the `failure` package and the stub backends' codes. T2 kept the benchmarks' baseline [below](#measurements-the-baseline-2026-10-22). T3's [audit](1-audit.md) is written. The author approved its phases A and B, which are [done](1-audit.md#phases-a-and-b-what-was-done-2026-10-22): no frame allocates, AI-written errors have codes, and `sceneplan` and the shader sources left the public API. Phases C and D, approved the same day, are [done](1-audit.md#phases-c-and-d-what-was-done-2026-10-22) too, pending his review. The API speaks in whole words, `models` is `window`, `immediate` and `camera.Camera`, `ctr` is `nintendo3ds`, and no library code panics or prints.
 
 ## Measurements: the baseline (2026-10-22)
 
@@ -145,7 +145,7 @@ runs. The four marked *new* were added for this baseline: a frame's hot paths th
 
 What it says, in short:
 
-* **Planning a frame is cheap** (about 2 µs for the sample island) but still allocates twice; a
+* **Planning a frame is cheap** (about 2 µs for the sample island) but still allocates twice. A
   frame of the 2D overlay allocates once (24 B), and an OpenGL frame three or four times. Those are
   the allocations per frame the rewrite should bring to zero.
 * **A busy interface costs ~31 µs to describe** (300 controls) and ~150–590 µs to lay out: layout,
@@ -153,17 +153,17 @@ What it says, in short:
 * **Rebuilding an instance grid** (36 ms, 9.6 MB) happens when instances change, not every frame;
   moving a thousand instances is 0.37 ms with no allocation.
 * There were 18 benchmarks before (not the 34 the proposal counted: several names repeat with
-  sub-cases); the overlay's were named `Audit…` from an earlier review, and are now named for what
+  sub-cases). The overlay's were named `Audit…` from an earlier review, and are now named for what
   they measure.
 
 ### Measurements after phases A and B (2026-10-22)
 
 The *After A/B* columns are the same benchmarks once [the audit's](1-audit.md)
-phases A and B were done, measured the same way. **No frame allocates any more**: planning the
+phases A and B were done, measured the same way. **No frame allocates any more.** Planning the
 island, laying out the overlay and drawing an OpenGL 2D frame (with lights and a blurred backdrop)
-make no garbage, and a test in each package (`testing.AllocsPerRun`) keeps it so. The times did
+make no garbage. A test in each package (`testing.AllocsPerRun`) keeps it so. The times did
 not move beyond the runs' noise (about 2 % for the OpenGL frames, which measure Mesa's software
-driver). The OpenGL frames still report about 130–390 bytes per frame and no allocation: their
+driver). The OpenGL frames still report about 130–390 bytes per frame and no allocation. Their
 first frame is measured with the rest and grows the vertex buffers once, spread over every frame.
 
 ### Measurements after phases C and D (2026-10-22)
@@ -172,13 +172,13 @@ The *After C/D* columns are the same benchmarks once the audit's phases C and D 
 the same way (`-count 3`, the median). Phases C and D were about names and errors, not speed, but
 the imperative held: nothing may be slower or allocate more than *After A/B*. Two benchmarks had
 grown from changes elsewhere in the binary (ordering commands by layer, +23 %; updating instances,
-+1 %), and three more by under 1 % (painting a frame and a line of text, clipping): each was
-compared with the *After A/B* commit in the same session, and won back with real work rather than
-waved off as noise:
++1 %). Three more grew by under 1 % (painting a frame and a line of text, clipping). Each was
+compared with the *After A/B* commit in the same session. Each was won back with real work rather
+than waved off as noise:
 
 * **Ordering commands** writes the order in place and checks the layers without a branch on the
   index: 488 ns from 639.
-* **Moving a box's corners** skips the matrix's fourth row (a point's w is always 1): updating a
+* **Moving a box's corners** skips the matrix's fourth row (a point's w is always 1). Updating a
   thousand instances takes 352 µs from 364, and rebuilding the grid 35.3 ms from 36.5.
 * **Clipping** keeps a quad wholly inside the clip where it is, instead of copying it twice: 157 µs
   from 268 for 10 000 quads.
@@ -186,10 +186,10 @@ waved off as noise:
   of text paints in 1.28 µs from 1.49, a busy application frame in 124 µs from 149, two thousand
   commands in 400 µs from 590.
 
-The OpenGL frames measure Mesa's software driver and move by about 2 % from run to run either way;
-compared with the *After A/B* build in one session they are the same, as are building a draw list
-and the loading benchmarks (prebuilding a face, a shadow mask, growing the atlas), which move by
-under 1 % either way between runs. The bytes of the benchmarks that make no allocation
-(`UpdateThousandInstances`' 12–14 KB, a frame's 13–14 or 125–134 B) are their setup, or the first
-frame's growth, spread over however many runs the benchmark chose; no frame allocates, and the
+The OpenGL frames measure Mesa's software driver and move by about 2 % from run to run either way.
+Compared with the *After A/B* build in one session they are the same. So are building a draw list
+and the loading benchmarks (prebuilding a face, a shadow mask, growing the atlas). Those move by
+under 1 % either way between runs. Some benchmarks make no allocation but report bytes
+(`UpdateThousandInstances`' 12–14 KB, a frame's 13–14 or 125–134 B). Those bytes are their setup,
+or the first frame's growth, spread over however many runs the benchmark chose. No frame allocates, and the
 `AllocsPerRun` tests still say so.
