@@ -102,6 +102,7 @@ The menu on the left (or the files in `docs/`) follows this order.
 - [The overlay](4-guides/3-overlay.md): labels, header, notices, flat drawing
 - [glTF extras](4-guides/4-gltf-extras.md)
 - [In a web browser](4-guides/5-web.md)
+- [The canvas as a window](4-guides/18-the-canvas-as-a-window.md): size, input, the loop and a lost context in a page
 - [On Android](4-guides/6-android.md)
 - [Metal](4-guides/7-metal.md)
 - [On the Nintendo 3DS](4-guides/8-3ds.md)
