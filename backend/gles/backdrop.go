@@ -38,7 +38,7 @@ func newBackdropBlur(functions Functions) (*backdropBlur, error) {
 	}
 	blur := &backdropBlur{functions: functions, program: shaders, corners: functions.CreateBuffer()}
 	functions.BindBuffer(ArrayBuffer, blur.corners)
-	functions.SetBufferData(ArrayBuffer, floatBytes(cornerFloats), StaticDraw)
+	functions.SetBufferData(ArrayBuffer, bytesOf(cornerFloats), StaticDraw)
 	return blur, nil
 }
 

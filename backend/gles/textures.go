@@ -137,7 +137,7 @@ func (store *textureStore) rows(pixels *image.NRGBA) []byte {
 }
 
 // setSmoothSampling makes the bound 2D texture blend between its texels and stop at its edges:
-// the sampling of every picture drawn whole, at about its size.
+// the sampling of every picture drawn whole, at about its size, and of shadings' data textures.
 func setSmoothSampling(functions Functions) {
 	functions.SetTextureParameter(Texture2D, TextureMinFilter, int32(Linear))
 	functions.SetTextureParameter(Texture2D, TextureMagFilter, int32(Linear))

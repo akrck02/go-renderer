@@ -303,14 +303,14 @@ func (store *meshStore) keepPieces(buffers *meshBuffers, count int) []meshPiece 
 func (store *meshStore) fillPiece(piece *meshPiece, vertices []float32, indices []uint32) {
 	functions := store.functions
 	functions.BindBuffer(ArrayBuffer, piece.vertexBuffer)
-	functions.SetBufferData(ArrayBuffer, floatBytes(vertices), StaticDraw)
+	functions.SetBufferData(ArrayBuffer, bytesOf(vertices), StaticDraw)
 	if len(indices) == 0 {
 		return
 	}
 	if needsLargeIndices(indices) {
 		piece.indexKind = UnsignedInt
 		functions.BindBuffer(ElementArrayBuffer, piece.indexBuffer)
-		functions.SetBufferData(ElementArrayBuffer, indexBytes(indices), StaticDraw)
+		functions.SetBufferData(ElementArrayBuffer, bytesOf(indices), StaticDraw)
 		return
 	}
 	store.shortIndices = slices.Grow(store.shortIndices[:0], len(indices))[:len(indices)]
@@ -324,7 +324,7 @@ func (store *meshStore) fillPiece(piece *meshPiece, vertices []float32, indices 
 func (store *meshStore) fillShortIndices(piece *meshPiece, indices []uint16) {
 	piece.indexKind = UnsignedShort
 	store.functions.BindBuffer(ElementArrayBuffer, piece.indexBuffer)
-	store.functions.SetBufferData(ElementArrayBuffer, shortIndexBytes(indices), StaticDraw)
+	store.functions.SetBufferData(ElementArrayBuffer, bytesOf(indices), StaticDraw)
 }
 
 // uploadUVs fills each piece's UV buffer, making it the first time.
@@ -340,7 +340,7 @@ func (store *meshStore) uploadUVs(buffers *meshBuffers, uvs []float32) {
 			pieceUVs = fitting.Gather(uvs, 2, piece.vertices)
 		}
 		functions.BindBuffer(ArrayBuffer, piece.uvBuffer)
-		functions.SetBufferData(ArrayBuffer, floatBytes(pieceUVs), StaticDraw)
+		functions.SetBufferData(ArrayBuffer, bytesOf(pieceUVs), StaticDraw)
 	}
 	buffers.hasUVs = true
 }

@@ -132,7 +132,7 @@ func (store *dataTextureStore) zeros() Texture {
 	store.made.Add(store.placeholder)
 	store.functions.BindTexture(Texture2D, store.placeholder)
 	store.functions.SetTextureImage(Texture2D, 0, RGBA, 1, 1, RGBA, UnsignedByte, make([]byte, 4))
-	setDataSampling(store.functions)
+	setSmoothSampling(store.functions)
 	return store.placeholder
 }
 
@@ -169,7 +169,7 @@ func (store *dataTextureStore) upload(texture *scene.DataTexture) Texture {
 	store.functions.BindTexture(Texture2D, handle)
 	store.functions.SetPixelStorage(UnpackAlignment, 4)
 	store.functions.SetTextureImage(Texture2D, 0, RGBA16F, columns, rows, RGBA, HalfFloat, store.staging)
-	setDataSampling(store.functions)
+	setSmoothSampling(store.functions)
 	return handle
 }
 
@@ -179,20 +179,12 @@ func (store *dataTextureStore) deleteAll() {
 	store.placeholder = 0
 }
 
-// setDataSampling makes the bound texture read between its cells, clamped at its edges.
-func setDataSampling(functions Functions) {
-	functions.SetTextureParameter(Texture2D, TextureMinFilter, int32(Linear))
-	functions.SetTextureParameter(Texture2D, TextureMagFilter, int32(Linear))
-	functions.SetTextureParameter(Texture2D, TextureWrapS, int32(ClampToEdge))
-	functions.SetTextureParameter(Texture2D, TextureWrapT, int32(ClampToEdge))
-}
-
 // halfFloatChannels is how many half floats a texel of a data texture holds: red, green, blue
 // and alpha, the channels a cell lacks left at zero.
 const halfFloatChannels = 4
 
 // appendHalfFloatTexels appends cells of channels values each as texels of four half floats, in
-// the GPU's byte order (little-endian, as floatBytes says).
+// the GPU's byte order (little-endian, as bytesOf says).
 func appendHalfFloatTexels(texels []byte, values []float32, channels int) []byte {
 	for cell := 0; cell+channels <= len(values); cell += channels {
 		for channel := range halfFloatChannels {

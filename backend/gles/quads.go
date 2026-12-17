@@ -287,7 +287,7 @@ func areaRows(into []byte, picture *image.NRGBA, area image.Rectangle) []byte {
 func (pass *quadPass) fillVertices(quads []overlay.Quad) {
 	pass.vertices = overlay.AppendQuadVertices(pass.vertices[:0], quads)
 	pass.functions.BindBuffer(ArrayBuffer, pass.vertexBuffer)
-	pass.functions.SetBufferData(ArrayBuffer, floatBytes(pass.vertices), StreamDraw)
+	pass.functions.SetBufferData(ArrayBuffer, bytesOf(pass.vertices), StreamDraw)
 }
 
 // outputProgram is the program for the frame's target: a screen's, or one that writes linear

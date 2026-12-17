@@ -244,27 +244,12 @@ type VertexArrays interface {
 	DeleteVertexArray(array VertexArray)
 }
 
-// floatBytes views float32 values as the bytes the GPU reads, without copying. Every platform this
-// package runs on (WebAssembly, arm64, amd64) is little-endian, like the GPUs.
-func floatBytes(values []float32) []byte {
+// bytesOf views vertices (float32) or indices (uint16, uint32) as the bytes the GPU reads, without
+// copying. Every platform this package runs on (WebAssembly, arm64, amd64) is little-endian, like
+// the GPUs.
+func bytesOf[Value float32 | uint16 | uint32](values []Value) []byte {
 	if len(values) == 0 {
 		return nil
 	}
-	return unsafe.Slice((*byte)(unsafe.Pointer(&values[0])), len(values)*4)
-}
-
-// shortIndexBytes views uint16 indices as bytes, without copying.
-func shortIndexBytes(values []uint16) []byte {
-	if len(values) == 0 {
-		return nil
-	}
-	return unsafe.Slice((*byte)(unsafe.Pointer(&values[0])), len(values)*2)
-}
-
-// indexBytes views uint32 indices as bytes, without copying.
-func indexBytes(values []uint32) []byte {
-	if len(values) == 0 {
-		return nil
-	}
-	return unsafe.Slice((*byte)(unsafe.Pointer(&values[0])), len(values)*4)
+	return unsafe.Slice((*byte)(unsafe.Pointer(&values[0])), len(values)*int(unsafe.Sizeof(values[0])))
 }

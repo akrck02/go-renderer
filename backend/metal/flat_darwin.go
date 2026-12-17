@@ -72,9 +72,9 @@ func (renderer *FlatRenderer) Draw(list *draw2d.List, background draw2d.Color, w
 		renderer.capture(&colour[0], width, height)
 		return
 	}
-	C.flatRendererDraw(renderer.handle, renderer.instancePointer(), C.int(len(renderer.instances)),
-		renderer.snapshotPointer(), C.int(len(renderer.snapshots)),
-		renderer.lightPointer(), C.int(len(renderer.lights)), renderer.lightingPointer(), C.int(len(renderer.lightings)),
+	C.flatRendererDraw(renderer.handle, firstOf[C.flatInstance](renderer.instances), C.int(len(renderer.instances)),
+		firstOf[C.flatSnapshot](renderer.snapshots), C.int(len(renderer.snapshots)),
+		firstOf[C.flatLight](renderer.lights), C.int(len(renderer.lights)), firstOf[C.flatLighting](renderer.lightings), C.int(len(renderer.lightings)),
 		&colour[0], C.int(width), C.int(height))
 }
 
@@ -116,40 +116,20 @@ func (renderer *FlatRenderer) uploadPictures() {
 	pictures.Uploaded()
 }
 
-func (renderer *FlatRenderer) snapshotPointer() *C.flatSnapshot {
-	if len(renderer.snapshots) == 0 {
+// firstOf is where a slice's elements start, as the Objective-C side's type, or nil for none.
+func firstOf[Wanted, Element any](elements []Element) *Wanted {
+	if len(elements) == 0 {
 		return nil
 	}
-	return (*C.flatSnapshot)(unsafe.Pointer(&renderer.snapshots[0]))
-}
-
-func (renderer *FlatRenderer) lightPointer() *C.flatLight {
-	if len(renderer.lights) == 0 {
-		return nil
-	}
-	return (*C.flatLight)(unsafe.Pointer(&renderer.lights[0]))
-}
-
-func (renderer *FlatRenderer) lightingPointer() *C.flatLighting {
-	if len(renderer.lightings) == 0 {
-		return nil
-	}
-	return (*C.flatLighting)(unsafe.Pointer(&renderer.lightings[0]))
-}
-
-func (renderer *FlatRenderer) instancePointer() *C.flatInstance {
-	if len(renderer.instances) == 0 {
-		return nil
-	}
-	return (*C.flatInstance)(unsafe.Pointer(&renderer.instances[0]))
+	return (*Wanted)(unsafe.Pointer(&elements[0]))
 }
 
 // capture draws the frame off screen and keeps it as a picture, turning Metal's BGRA into RGBA.
 func (renderer *FlatRenderer) capture(background *C.float, width, height int) {
 	picture := image.NewNRGBA(image.Rect(0, 0, width, height))
-	C.flatRendererCapture(renderer.handle, renderer.instancePointer(), C.int(len(renderer.instances)),
-		renderer.snapshotPointer(), C.int(len(renderer.snapshots)),
-		renderer.lightPointer(), C.int(len(renderer.lights)), renderer.lightingPointer(), C.int(len(renderer.lightings)),
+	C.flatRendererCapture(renderer.handle, firstOf[C.flatInstance](renderer.instances), C.int(len(renderer.instances)),
+		firstOf[C.flatSnapshot](renderer.snapshots), C.int(len(renderer.snapshots)),
+		firstOf[C.flatLight](renderer.lights), C.int(len(renderer.lights)), firstOf[C.flatLighting](renderer.lightings), C.int(len(renderer.lightings)),
 		background, C.int(width), C.int(height), (*C.uint8_t)(unsafe.Pointer(&picture.Pix[0])))
 	swapRedAndBlue(picture)
 	renderer.captured = picture

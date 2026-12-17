@@ -41,7 +41,7 @@ func newLightLayer(functions Functions) (*lightLayer, error) {
 	layer := &lightLayer{functions: functions, addProgram: addProgram, multiplyProgram: multiplyProgram,
 		vertexBuffer: functions.CreateBuffer(), corners: functions.CreateBuffer()}
 	functions.BindBuffer(ArrayBuffer, layer.corners)
-	functions.SetBufferData(ArrayBuffer, floatBytes(cornerFloats), StaticDraw)
+	functions.SetBufferData(ArrayBuffer, bytesOf(cornerFloats), StaticDraw)
 	return layer, nil
 }
 
@@ -49,7 +49,7 @@ func newLightLayer(functions Functions) (*lightLayer, error) {
 func (layer *lightLayer) fillVertices(lights []overlay.LightQuad) {
 	layer.vertices = overlay.AppendLightVertices(layer.vertices[:0], lights)
 	layer.functions.BindBuffer(ArrayBuffer, layer.vertexBuffer)
-	layer.functions.SetBufferData(ArrayBuffer, floatBytes(layer.vertices), StreamDraw)
+	layer.functions.SetBufferData(ArrayBuffer, bytesOf(layer.vertices), StreamDraw)
 }
 
 // light lights what the target framebuffer (width × height pixels) shows with one lighting. The
