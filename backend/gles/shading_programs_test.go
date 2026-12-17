@@ -105,3 +105,35 @@ func drawALavaTriangleOnce(renderer *SceneRenderer, lens viewpoint.Lens) {
 	world.Nodes = append(world.Nodes, triangle(&scene.Material{Shading: lava}, nil))
 	renderer.Draw(world, lens, 640, 480)
 }
+
+// samplerCompiledAway is a device whose compiler dropped shadingDataFirst, as a driver drops a
+// sampler its source never reads: the uniform has no location.
+type samplerCompiledAway struct{ *gpuCounter }
+
+func (device samplerCompiledAway) UniformLocation(program Program, name string) Uniform {
+	if name == "shadingDataFirst" {
+		return -1
+	}
+	return device.gpuCounter.UniformLocation(program, name)
+}
+
+// A data texture its shading's source never reads is not uploaded, as the sea skips its tide grid
+// here; one it reads is.
+func TestADataTextureTheSourceDoesNotReadIsNotUploaded(test *testing.T) {
+	lens := viewpoint.Lens{Position: graphics.Vector{0, 5, 5, 1}, Up: graphics.Vector{0, 1, 0, 0}, FieldOfViewRadians: 1, Near: 0.1, Far: 100}
+	for _, reads := range []bool{true, false} {
+		var device Functions = newGPUCounter()
+		if !reads {
+			device = samplerCompiledAway{newGPUCounter()}
+		}
+		heat := &scene.DataTexture{Columns: 1, Rows: 1, Channels: 1, Values: []float32{1}}
+		lava := &scene.Shading{Name: "lava", Sources: scene.ShadingSources{OpenGLES: lavaSource}}
+		lava.DataTextures[0] = heat
+		world := scene.New()
+		world.Nodes = append(world.Nodes, triangle(&scene.Material{Shading: lava}, nil))
+		sceneRendererOn(test, device).Draw(world, lens, 640, 480)
+		if uploaded := heat.GPU != nil; uploaded != reads {
+			test.Errorf("a source that reads its data texture: %v; uploaded: %v", reads, uploaded)
+		}
+	}
+}

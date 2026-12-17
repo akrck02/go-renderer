@@ -9,11 +9,11 @@ import (
 	"github.com/akrck02/go-renderer/scene"
 )
 
-// The texture units of a shading's data textures (scene.Shading.DataTextures), which its source
-// reads as shadingDataFirst and shadingDataSecond.
-const (
-	shadingDataFirstUnit  = 8
-	shadingDataSecondUnit = 9
+// shadingDataSamplers are the names a shading's source reads its data textures by
+// (scene.Shading.DataTextures), and shadingDataUnits the texture units they are bound to.
+var (
+	shadingDataSamplers = [scene.MaximumDataTextures]string{"shadingDataFirst", "shadingDataSecond"}
+	shadingDataUnits    = [scene.MaximumDataTextures]uint32{8, 9}
 )
 
 // shadingProgram is the scene program built from a scene.Shading's OpenGL source in one renderer's
@@ -80,21 +80,25 @@ func (renderer *SceneRenderer) ShadingError(shading *scene.Shading) error {
 	return built.err
 }
 
-// setShading gives a shading's program its parameters and binds its data textures, uploaded when
-// new or changed.
+// setShading gives a shading's program its parameters and binds the data textures its source
+// reads, uploaded when new or changed.
 func (renderer *SceneRenderer) setShading(program *shaderProgram, shading *scene.Shading) {
 	for index, parameter := range shading.Parameters {
 		copy(renderer.parameterValues[index*4:], parameter[:])
 	}
 	gl.Uniform4fv(program.location("shadingParameters"), scene.MaximumShadingParameters, &renderer.parameterValues[0])
-	renderer.dataTextures.bind(shadingDataFirstUnit, shading.DataTextures[0])
-	renderer.dataTextures.bind(shadingDataSecondUnit, shading.DataTextures[1])
+	for index, texture := range shading.DataTextures {
+		if program.location(shadingDataSamplers[index]) >= 0 {
+			renderer.dataTextures.bind(shadingDataUnits[index], texture)
+		}
+	}
 }
 
 // setShadingSamplers tells a program which units its shading's data textures are bound to.
 func setShadingSamplers(program *shaderProgram) {
-	program.setInteger("shadingDataFirst", shadingDataFirstUnit)
-	program.setInteger("shadingDataSecond", shadingDataSecondUnit)
+	for index, name := range shadingDataSamplers {
+		program.setInteger(name, int32(shadingDataUnits[index]))
+	}
 }
 
 // dataTextureStore uploads shadings' data textures in one renderer's context, and keeps a texture
@@ -107,8 +111,9 @@ type dataTextureStore struct {
 }
 
 func newDataTextureStore(owner contextOwner) *dataTextureStore {
-	return &dataTextureStore{placeholder: uploadFloatTexture(1, 1, 1, []float32{0}), owner: owner,
-		made: handles.NewMade(deleteTexture)}
+	placeholder := newTextureName()
+	fillFloatTexture(placeholder, 1, 1, 1, []float32{0})
+	return &dataTextureStore{placeholder: placeholder, owner: owner, made: handles.NewMade(deleteTexture)}
 }
 
 // bind binds a data texture to a unit, uploading it when new or changed, or the texture of zeros
@@ -162,14 +167,6 @@ var floatFormats = [scene.MaximumDataChannels + 1][2]int32{
 func newTextureName() uint32 {
 	var texture uint32
 	gl.GenTextures(1, &texture)
-	return texture
-}
-
-// uploadFloatTexture creates a float texture of one to four channels, linearly filtered and
-// clamped.
-func uploadFloatTexture(columns, rows, channels int, data []float32) uint32 {
-	texture := newTextureName()
-	fillFloatTexture(texture, columns, rows, channels, data)
 	return texture
 }
 

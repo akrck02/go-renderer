@@ -333,3 +333,24 @@ func TestTheTideLiftsTheDrawnSeaOverTheFloor(test *testing.T) {
 		test.Errorf("the floor reads %v under a sea lifted over it, as under a still sea below it", lifted)
 	}
 }
+
+// A data texture its shading's source never reads is not uploaded: the compiler drops the unread
+// sampler, and the backend sends nothing for it, as the OpenGL ES sea skips the tide its grid has.
+func TestADataTextureTheSourceDoesNotReadIsNotUploaded(test *testing.T) {
+	openTestContext(test, lightTestSide, lightTestSide)
+	renderer := newTestSceneRenderer(test)
+	test.Cleanup(renderer.Release)
+	world, camera := nightGround()
+	glow := lavaShading()
+	glow.Sources.OpenGL = `
+vec4 surfaceShading(vec4 color, vec3 towardsCamera) { return shadingParameters[0]; }
+`
+	world.Nodes[0].Mesh.Material.Shading = glow
+	renderer.Draw(world, camera, lightTestSide, lightTestSide, 0)
+	if err := renderer.ShadingError(glow); err != nil {
+		test.Fatal(err)
+	}
+	if glow.DataTextures[0].GPU != nil {
+		test.Error("the data texture no source reads was uploaded")
+	}
+}

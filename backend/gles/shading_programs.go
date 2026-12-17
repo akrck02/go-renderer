@@ -10,12 +10,12 @@ import (
 	"github.com/akrck02/go-renderer/scene"
 )
 
-// The texture units of a shading's data textures (scene.Shading.DataTextures), which its source
-// reads as shadingDataFirst and shadingDataSecond. OpenGL ES 2 promises eight units to a fragment
-// shader; the surface's texture has the fifth.
-const (
-	shadingDataFirstUnit  = 5
-	shadingDataSecondUnit = 6
+// shadingDataSamplers are the names a shading's source reads its data textures by
+// (scene.Shading.DataTextures), and shadingDataUnits the texture units they are bound to. OpenGL
+// ES 2 promises eight units to a fragment shader; the surface's texture has the fifth.
+var (
+	shadingDataSamplers = [scene.MaximumDataTextures]string{"shadingDataFirst", "shadingDataSecond"}
+	shadingDataUnits    = [scene.MaximumDataTextures]Enum{5, 6}
 )
 
 // shadingParameterNames are the scene shader's shading parameters as OpenGL ES 2 names each
@@ -83,20 +83,24 @@ func (renderer *SceneRenderer) ShadingError(shading *scene.Shading) error {
 }
 
 // setShading gives a shading's program its parameters, in both stages, and binds its data
-// textures.
+// textures, those its source reads.
 func (renderer *SceneRenderer) setShading(program *program, shading *scene.Shading) {
 	for index, parameter := range shading.Parameters {
 		program.setVector4(shadingParameterNames[0][index], parameter)
 		program.setVector4(shadingParameterNames[1][index], parameter)
 	}
-	renderer.dataTextures.bind(shadingDataFirstUnit, shading.DataTextures[0])
-	renderer.dataTextures.bind(shadingDataSecondUnit, shading.DataTextures[1])
+	for index, texture := range shading.DataTextures {
+		if program.location(shadingDataSamplers[index]) >= 0 {
+			renderer.dataTextures.bind(shadingDataUnits[index], texture)
+		}
+	}
 }
 
 // setShadingSamplers tells a program which units its shading's data textures are bound to.
 func setShadingSamplers(program *program) {
-	program.setInteger("shadingDataFirst", shadingDataFirstUnit)
-	program.setInteger("shadingDataSecond", shadingDataSecondUnit)
+	for index, name := range shadingDataSamplers {
+		program.setInteger(name, int32(shadingDataUnits[index]))
+	}
 }
 
 // dataTextureStore uploads shadings' data textures in one renderer's context, as half floats in
