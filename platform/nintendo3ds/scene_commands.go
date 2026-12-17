@@ -139,12 +139,12 @@ func (renderer *SceneRenderer) prepareBaked(command sceneplan.Command) {
 	if !sceneplan.IsTextured(command.Material) {
 		renderer.textures.useNone()
 		renderer.bind(renderer.baked)
-		SetMatrix(renderer.bakedPlaces.model, renderer.modelOf(command))
+		renderer.place(renderer.bakedPlaces.model, renderer.bakedPlaces.viewProjection, command)
 		return
 	}
 	renderer.textures.use(command.Material.Texture)
 	renderer.bind(renderer.textured)
-	SetMatrix(renderer.texturedPlaces.model, renderer.modelOf(command))
+	renderer.place(renderer.texturedPlaces.model, renderer.texturedPlaces.viewProjection, command)
 	setVector(renderer.texturePlacement, graphics.Vector(sceneplan.TexturePlacement(command.Material)))
 }
 
@@ -158,7 +158,7 @@ func (renderer *SceneRenderer) prepareShaded(command sceneplan.Command) {
 	setVector(places.baseColour, sceneplan.BaseColorOf(command.Material))
 	setVector(places.weights, materialWeights(look, renderer.light.brightness))
 	setVector(places.minimumAlpha, graphics.Vector{minimumAlpha(look), 0, 0, 0})
-	SetMatrix(places.model, renderer.modelOf(command))
+	renderer.place(places.model, places.viewProjection, command)
 	normal := sceneplan.NormalMatrix(command.World) // column by column
 	for row := range 3 {
 		setVector(places.normalMatrix+row, graphics.Vector{normal[row], normal[3+row], normal[6+row], 0})
@@ -194,12 +194,20 @@ func (renderer *SceneRenderer) drawBaked(command sceneplan.Command, mesh *scene.
 	}
 }
 
-// modelOf is where a command's vertices are drawn: its world matrix, pulled towards the camera
-// by its material's DepthBias (depthBiased). Its lighting keeps the world matrix.
-func (renderer *SceneRenderer) modelOf(command sceneplan.Command) graphics.Matrix {
+// place sets where the bound shader draws a command: its world matrix, and the view-projection,
+// pulled towards the camera by the material's DepthBias (depthBiasPull). The pull goes into the
+// view-projection, which the shader applies after the vertical scale, as the other renderers pull
+// after it. The world position the shader lights and fogs with stays unpulled, as theirs does.
+func (renderer *SceneRenderer) place(model, viewProjection int, command sceneplan.Command) {
+	SetMatrix(model, command.World)
+	bias := command.Material.DepthBias
+	if bias <= 0 && !renderer.pulled {
+		return
+	}
+	renderer.pulled = bias > 0
 	matrices := &renderer.frame.Matrices
-	axis := sceneplan.DepthBiasAxis(matrices.View, matrices.Projection)
-	return depthBiased(command.World, command.Material.DepthBias, renderer.shading.camera, axis)
+	pull := depthBiasPull(bias, renderer.shading.camera, sceneplan.DepthBiasAxis(matrices.View, matrices.Projection))
+	SetMatrix(viewProjection, renderer.viewProjection.Multiply(pull))
 }
 
 func setVector(location int, value graphics.Vector) {

@@ -183,7 +183,7 @@ func TestADepthBiasPullsASurfaceTowardsTheCamera(test *testing.T) {
 		{"orthographic", graphics.Vector{0, 0, 10, 1}, graphics.Vector{0, 0, -1, 1}, graphics.Vector{5, 0, 0, 1}, graphics.Vector{5, 0, 1, 1}},
 	}
 	for _, each := range cases {
-		moved := depthBiased(graphics.Translate(each.point), 0.1, each.camera, each.axis).Apply(graphics.Vector{0, 0, 0, 1})
+		moved := depthBiasPull(0.1, each.camera, each.axis).Apply(each.point)
 		for axis := range 4 {
 			if math.Abs(float64(moved[axis]-each.wanted[axis])) > 1e-5 {
 				test.Errorf("%s: the point moved to %v, want %v", each.name, moved, each.wanted)
@@ -191,23 +191,22 @@ func TestADepthBiasPullsASurfaceTowardsTheCamera(test *testing.T) {
 			}
 		}
 	}
-	world := graphics.Translate(graphics.Vector{1, 2, 3, 0})
-	if depthBiased(world, 0, graphics.Vector{0, 0, 0, 1}, graphics.Vector{0, 0, -1, 0}) != world {
+	if depthBiasPull(0, graphics.Vector{0, 0, 0, 1}, graphics.Vector{0, 0, -1, 0}) != graphics.Identity() {
 		test.Error("a material without a depth bias was moved")
 	}
 }
 
-// scene.v.pica raises a vertex by the vertical scale after the model matrix, so a pull folded into
-// that matrix (depthBiased) happens before the scale, while the camera it pulls towards stands in
-// the scaled world. The other renderers pull after the scale (backend/opengl's sceneVertexMain):
-// with a scale other than 1, the 3DS moves a biased surface up or down off the line to the eye.
+// scene.v.pica raises a vertex by the vertical scale after the model matrix, and the camera
+// stands in the scaled world. The other renderers pull after the scale (backend/opengl's
+// sceneVertexMain), so the 3DS pulls in the view-projection, which comes after it: a pull before
+// the scale would move a biased surface up or down off the line to the eye (round 310).
 func TestADepthBiasPullsTowardsTheCameraUnderAVerticalScale(test *testing.T) {
-	test.Skip("hunter: the 3DS pulls a biased surface before the vertical scale, the others after it, so it slides off the line to the eye (round 310)")
 	const bias, verticalScale = 0.1, 2
 	camera, axis := graphics.Vector{0, 50, 0, 1}, graphics.Vector{0, 0, -1, 0}
 	point := graphics.Vector{10, 5, -20, 1}
-	drawn := depthBiased(graphics.Translate(point), bias, camera, axis).Apply(graphics.Vector{0, 0, 0, 1})
-	drawn[1] *= verticalScale // as scene.v.pica does after the model matrix
+	world := graphics.Translate(point).Apply(graphics.Vector{0, 0, 0, 1})
+	world[1] *= verticalScale                               // as scene.v.pica does after the model matrix
+	drawn := depthBiasPull(bias, camera, axis).Apply(world) // in the view-projection, after it
 	scaled := graphics.Vector{point[0], point[1] * verticalScale, point[2], 1}
 	var wanted graphics.Vector // as the other renderers pull the scaled point towards the camera
 	for coordinate := range 3 {

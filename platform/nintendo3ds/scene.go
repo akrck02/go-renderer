@@ -82,6 +82,7 @@ type SceneRenderer struct {
 	bound          *Shader
 	frame          sceneplan.Frame
 	viewProjection graphics.Matrix // of the eye being drawn, in the PICA200's clip space
+	pulled         bool            // the bound shader's view-projection holds a depth bias (place)
 	isReleased     bool            // Release ran: a second does nothing
 }
 
@@ -240,7 +241,7 @@ func (renderer *SceneRenderer) bind(shader *Shader) {
 		return
 	}
 	shader.Use()
-	renderer.bound = shader
+	renderer.bound, renderer.pulled = shader, false
 	shading := renderer.shading
 	viewProjection := renderer.viewProjection
 	if shader == renderer.baked || shader == renderer.textured {

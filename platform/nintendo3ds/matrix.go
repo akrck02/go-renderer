@@ -108,15 +108,13 @@ func cameraRight(camera viewpoint.Lens) graphics.Vector {
 	return forward.Cross(camera.UpDirection()).Normalize()
 }
 
-// depthBiased is a world matrix with a material's DepthBias folded in: the share of the distance
-// by which a surface is pulled towards the camera, as the other renderers' vertex shaders pull
-// each vertex. A perspective view pulls it towards the camera's position. An orthographic one
+// depthBiasPull is a material's DepthBias as a matrix of world positions: the share of the
+// distance by which a surface is pulled towards the camera, as the other renderers' vertex shaders
+// pull each vertex. A perspective view pulls it towards the camera's position. An orthographic one
 // pulls it along the way the camera looks (axis, from sceneplan.DepthBiasAxis, whose w is 1
-// then). Both pulls move a point by an affine function of it, so one matrix does either.
-func depthBiased(world graphics.Matrix, bias float32, camera, axis graphics.Vector) graphics.Matrix {
-	if bias <= 0 {
-		return world
-	}
+// then). Both pulls move a point by an affine function of it, so one matrix does either; with no
+// bias it is the identity.
+func depthBiasPull(bias float32, camera, axis graphics.Vector) graphics.Matrix {
 	orthographic := axis[3]
 	perspective := 1 - orthographic
 	cameraAlongAxis := camera[0]*axis[0] + camera[1]*axis[1] + camera[2]*axis[2]
@@ -131,5 +129,5 @@ func depthBiased(world graphics.Matrix, bias float32, camera, axis graphics.Vect
 		}
 		pull[12+row] = bias * (perspective*camera[row] + orthographic*axis[row]*cameraAlongAxis)
 	}
-	return pull.Multiply(world)
+	return pull
 }
