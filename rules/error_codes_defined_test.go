@@ -200,3 +200,33 @@ func TestEveryCodeTheMigrationPageNamesIsDefined(test *testing.T) {
 		}
 	}
 }
+
+// formerPackageNames are the code prefixes kept from a package's old name when it moved: a code
+// is a stable name, and a move that changed no behaviour changed no code.
+var formerPackageNames = map[string]string{
+	"gltf":    "loaders",    // gltf's codes read loaders.… (docs/6-project/3-moving-to-v0.5.md)
+	"desktop": "windowloop", // window/desktop was windowloop
+}
+
+// A code's name starts with the name of the package that defines it, a dot, and words joined by
+// dashes, so a person who searches for "opengl." finds what opengl can fail with. A program's
+// codes (package main) start with the program's folder, as visor.…; a package that moved keeps its
+// former name.
+func TestEveryCodeStartsWithItsPackagesName(test *testing.T) {
+	shape := regexp.MustCompile(`^[a-z0-9]+\.[a-z0-9]+(-[a-z0-9]+)*$`)
+	files := token.NewFileSet()
+	for _, code := range definedCodes(test) {
+		parsed, err := parser.ParseFile(files, code.file, nil, parser.PackageClauseOnly)
+		if err != nil {
+			test.Fatal(err)
+		}
+		owner := parsed.Name.Name
+		if owner == "main" {
+			owner = filepath.Base(filepath.Dir(code.file))
+		}
+		prefix, _, _ := strings.Cut(code.name, ".")
+		if !shape.MatchString(code.name) || (prefix != owner && prefix != formerPackageNames[owner]) {
+			test.Errorf("%s, defined in %s, is not %q followed by words joined by dashes", code.name, code.file, owner+".")
+		}
+	}
+}
