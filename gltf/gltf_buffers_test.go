@@ -195,11 +195,9 @@ func TestASceneReadFromBytesReadsNoFileItNames(test *testing.T) {
 }
 
 // A data URI's ";base64" is a token of RFC 2397's grammar, and ABNF's quoted strings are
-// case-insensitive (RFC 5234, 2.3), as browsers read it too. uriContent looks for ";base64," as
-// written, so a scene whose exporter wrote ";BASE64," has every picture and buffer it carries
-// refused as "not base64".
+// case-insensitive (RFC 5234, 2.3), as browsers read it too: a scene whose exporter wrote
+// ";BASE64," keeps every picture and buffer it carries.
 func TestADataURIIsBase64WhateverTheCaseOfItsToken(test *testing.T) {
-	test.Skip("hunter: a data URI written ;BASE64, is refused as not base64 (round 325)")
 	encoded := base64.StdEncoding.EncodeToString(twoPixelPNG(test))
 	for _, token := range []string{";BASE64,", ";Base64,"} {
 		for what, content := range namedFileDocuments(test, "data:image/png"+token+encoded) {

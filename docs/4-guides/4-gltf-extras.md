@@ -117,8 +117,8 @@ breaks its rules instead of drawing something half broken:
   exporters write besides the registered ones are read as that format: `image/jpg` and
   `image/pjpeg` for a JPEG, `image/x-png` for a PNG. Only a picture of another format than the one
   declared is refused.
-* **Buffers and pictures** are in the .glb, or in a base64 data URI (`data:`, in any case). They
-  can also be in a file beside the document, named by a percent-encoded URI (`my%20plan.bin` for
+* **Buffers and pictures** are in the .glb, or in a base64 data URI (`data:` and `;base64`, in
+  any case). They can also be in a file beside the document, named by a percent-encoded URI (`my%20plan.bin` for
   `my plan.bin`). `ReadScene` has no folder, so
   it reads only the first two. Which files a scene may name follows who chose it. A file the
   program opened with `LoadScene` was chosen, so its names are read wherever they lead: exporters

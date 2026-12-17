@@ -8,8 +8,9 @@ import (
 	"strings"
 )
 
-// dataURIBase64Start is where a data URI's base64 bytes begin, after its media type.
-const dataURIBase64Start = ";base64,"
+// base64Token ends a base64 data URI's header, before the comma its bytes follow. Like the
+// scheme, it is case-insensitive (RFC 2397's grammar, RFC 5234, 2.3), so ";BASE64" is one too.
+const base64Token = ";base64"
 
 // dataScheme is a data URI's scheme; schemes are case-insensitive (RFC 3986, 3.1), so "DATA:" is one too.
 const dataScheme = "data:"
@@ -27,11 +28,11 @@ func (content *gltfContent) uriContent(uri, what string) ([]byte, error) {
 		return nil, wrap(InvalidGLTF, what+": names no file", nil)
 	}
 	if isDataURI(uri) {
-		start := strings.Index(uri, dataURIBase64Start)
-		if start < 0 {
+		comma := strings.IndexByte(uri, ',') // the header ends at the first comma
+		if comma < len(base64Token) || !strings.EqualFold(uri[comma-len(base64Token):comma], base64Token) {
 			return nil, wrap(InvalidGLTF, what+": a data URI that is not base64", nil)
 		}
-		decoded, err := base64.StdEncoding.DecodeString(uri[start+len(dataURIBase64Start):])
+		decoded, err := base64.StdEncoding.DecodeString(uri[comma+1:])
 		if err != nil {
 			return nil, wrap(InvalidGLTF, what+"'s data URI", err)
 		}
