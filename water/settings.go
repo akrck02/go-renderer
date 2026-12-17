@@ -45,30 +45,21 @@ func waveLengthOf(settings SeaSettings) float32 {
 	return length
 }
 
-// floorDepthOf is how deep the floor lies under the surface: as given, or Size / 500.
-func floorDepthOf(settings SeaSettings) float32 {
-	if settings.FloorDepth > 0 {
-		return settings.FloorDepth
+// depthsOf is how deep the floor lies under the surface, the depth at which the colour is two
+// thirds of the way to the deep one, and the depth over which the sea fades into the shore: each
+// as given, or else Size / 500, an eighth of the floor's depth and a twentieth of the colour's.
+func depthsOf(settings SeaSettings) (floor, color, shore float32) {
+	floor, color, shore = settings.FloorDepth, settings.ColorDepth, settings.ShoreFade
+	if !(floor > 0) { // NaN too
+		floor = settings.Size / 500
 	}
-	return settings.Size / 500
-}
-
-// colorDepthOf is the depth at which the colour is two thirds of the way to the deep one: as
-// given, or an eighth of the floor's depth.
-func colorDepthOf(settings SeaSettings) float32 {
-	if settings.ColorDepth > 0 {
-		return settings.ColorDepth
+	if !(color > 0) {
+		color = floor / 8
 	}
-	return floorDepthOf(settings) / 8
-}
-
-// shoreFadeOf is the depth over which the sea fades into the shore: as given, or a twentieth of
-// the colour depth.
-func shoreFadeOf(settings SeaSettings) float32 {
-	if settings.ShoreFade > 0 {
-		return settings.ShoreFade
+	if !(shore > 0) {
+		shore = color / 20
 	}
-	return colorDepthOf(settings) / 20
+	return floor, color, shore
 }
 
 // orDefault is a colour, or a default when it is unset.

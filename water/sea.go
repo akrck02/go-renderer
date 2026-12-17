@@ -27,7 +27,8 @@ func NewSea(settings SeaSettings) *Sea {
 	sea.surface = &scene.Node{Name: "water", Transform: graphics.Translate(graphics.Vector{0, settings.Level, 0, 0}),
 		Mesh: newSurfaceGrid(settings.Size, settings.GridDivisions, surfaceMaterial), FollowsCamera: true,
 		Tags: map[string]any{seaTag: sea}}
-	sea.floor = &scene.Node{Name: "water floor", Transform: graphics.Translate(graphics.Vector{0, settings.Level - floorDepthOf(settings), 0, 0}),
+	floorDepth, _, _ := depthsOf(settings)
+	sea.floor = &scene.Node{Name: "water floor", Transform: graphics.Translate(graphics.Vector{0, settings.Level - floorDepth, 0, 0}),
 		Mesh: newFloorPlane(settings.Size, sea.floorMaterial()), FollowsCamera: true}
 	return sea
 }

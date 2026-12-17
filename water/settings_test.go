@@ -1,20 +1,21 @@
 package water
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 // A sea given only its size has every length and depth worked out from it, as the settings'
-// comments say, and one of no size still has waves.
+// comments say, whether the others are left at zero or are not numbers; one of no size still has
+// waves.
 func TestEachMeasureLeftAtZeroTakesItsDefault(test *testing.T) {
-	settings := SeaSettings{Size: 4000}
-	measures := map[string][2]float32{
-		"wave length": {waveLengthOf(settings), 2},
-		"floor depth": {floorDepthOf(settings), 8},
-		"color depth": {colorDepthOf(settings), 1},
-		"shore fade":  {shoreFadeOf(settings), 0.05},
-	}
-	for name, measure := range measures {
-		if measure[0] != measure[1] {
-			test.Errorf("the %s is %v, want %v", name, measure[0], measure[1])
+	notANumber := float32(math.NaN())
+	for name, settings := range map[string]SeaSettings{"left at zero": {Size: 4000},
+		"not a number": {Size: 4000, WaveLength: notANumber, FloorDepth: notANumber, ColorDepth: notANumber, ShoreFade: notANumber}} {
+		floor, color, shore := depthsOf(settings)
+		if length := waveLengthOf(settings); length != 2 || floor != 8 || color != 1 || shore != 0.05 {
+			test.Errorf("measures %s: wave %v, floor %v, colour %v, shore %v; want 2, 8, 1 and 0.05",
+				name, length, floor, color, shore)
 		}
 	}
 	if length := waveLengthOf(SeaSettings{}); length != 1 {

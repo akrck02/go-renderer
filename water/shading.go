@@ -37,7 +37,8 @@ func newSeaShading(settings SeaSettings) *scene.Shading {
 		Sources: scene.ShadingSources{OpenGL: seaOpenGL, OpenGLES: seaOpenGLES, Metal: seaMetal},
 		Simple:  waterLook, ReadsGroundDepth: true, MovesVertices: true, OpaqueInFog: true}
 	shading.Parameters[shallowColorParameter] = orDefault(settings.Shallow, defaultShallowColor)
-	shading.Parameters[measuresParameter] = graphics.Vector{waveLengthOf(settings), colorDepthOf(settings), shoreFadeOf(settings), 0}
+	_, colorDepth, shoreFade := depthsOf(settings)
+	shading.Parameters[measuresParameter] = graphics.Vector{waveLengthOf(settings), colorDepth, shoreFade, 0}
 	tide := settings.Tide
 	if tide == nil {
 		return shading
