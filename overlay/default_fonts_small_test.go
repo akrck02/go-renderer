@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/overlay/lucide"
 	"github.com/akrck02/go-renderer/scene"
@@ -88,8 +89,8 @@ func TestASmallBuildDrawsWhatTheCutFontsLackWithTheSystemsFonts(test *testing.T)
 // once, as one asking for an icon Lucide never had.
 func TestASmallBuildReportsAnIconItLeftOutOnce(test *testing.T) {
 	painter := newTestPainter(test)
-	var warnings []string
-	painter.Warn = func(message string) { warnings = append(warnings, message) }
+	var warnings []error
+	painter.Warn = func(problem error) { warnings = append(warnings, problem) }
 	overlay := &scene.Overlay{}
 	overlay.AddLabel(&scene.Label{Icon: "bike", Point: graphics.Vector{0, 0, 0, 1}})
 	for range 3 {
@@ -97,7 +98,7 @@ func TestASmallBuildReportsAnIconItLeftOutOnce(test *testing.T) {
 			test.Fatalf("a left-out icon alone draws nothing, got %d quads", len(quads))
 		}
 	}
-	if len(warnings) != 1 || !strings.Contains(warnings[0], "bike") {
+	if len(warnings) != 1 || !failure.Is(warnings[0], IconNotInFont) || !strings.Contains(warnings[0].Error(), "bike") {
 		test.Errorf("want one warning naming the icon, got %v", warnings)
 	}
 }

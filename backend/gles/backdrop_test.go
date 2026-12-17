@@ -45,7 +45,7 @@ func TestABackdropOverAFrameLargerThanTheDeviceIsLeftUnblurredAndToldOnce(test *
 	if shown := fake.floats[fake.uniforms["blurShown"]]; shown != 0 {
 		test.Errorf("the backdrops read a blur that was never made (blurShown %v)", shown)
 	}
-	if !slices.Equal(*reported, []string{BackdropUnblurred.Error()}) {
+	if !slices.Equal(*reported, []error{BackdropUnblurred}) {
 		test.Errorf("the program was told %q, want the unblurred backdrop once", *reported)
 	}
 }
@@ -68,7 +68,7 @@ func TestABackdropBlursUpToExactlyTheDevicesSideAcrossResizes(test *testing.T) {
 	if shown := fake.floats[fake.uniforms["blurShown"]]; shown == 0 {
 		test.Error("the last frame fits, yet its backdrops read no blur")
 	}
-	if !slices.Equal(*reported, []string{BackdropUnblurred.Error()}) {
+	if !slices.Equal(*reported, []error{BackdropUnblurred}) {
 		test.Errorf("the program was told %q, want the unblurred backdrop once", *reported)
 	}
 }

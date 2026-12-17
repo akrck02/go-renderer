@@ -46,6 +46,12 @@ var (
 	// BackdropUnblurred is a frame wider or taller than the device's largest texture, whose
 	// backdrops leave the pixels under them unblurred: the blur copies the whole frame.
 	BackdropUnblurred = failure.Define("gles.backdrop-unblurred", "the frame was larger than the device's largest texture, so its backdrops are not blurred")
+	// LightsUnavailable is the overlay's 2D lights, whose shaders the device would not make: the
+	// overlay is drawn without them. The error underneath is the shader's.
+	LightsUnavailable = failure.Define("gles.lights-unavailable", "the device could not make the 2D lights' shaders, so the overlay is drawn unlit")
+	// BlurUnavailable is the backdrops' blur, whose shaders the device would not make: backdrops
+	// leave the pixels under them unblurred. The error underneath is the shader's.
+	BlurUnavailable = failure.Define("gles.blur-unavailable", "the device could not make the backdrop blur's shaders, so backdrops are not blurred")
 )
 ```
 

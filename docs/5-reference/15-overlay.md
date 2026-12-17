@@ -47,6 +47,27 @@ const FloatsPerVertex = 11
 FloatsPerVertex is how many floats one corner of a quad or a light takes.
 
 ```go
+var (
+	// IconUnknown is a name that is no Lucide icon.
+	IconUnknown = failure.Define("overlay.icon-unknown", "no icon has this name")
+	// IconFontMissing is any icon in a program built with the ownicons tag that gives no
+	// Fonts.Icons: there is no icon font to draw with. It is reported once for all icons.
+	IconFontMissing = failure.Define("overlay.icon-font-missing", "no icon font: built with the ownicons tag, icons come only from Fonts.Icons")
+	// IconNotInFont is a Lucide icon the icon font lacks: it holds a part of Lucide (the
+	// smallfonts tag keeps lucide.SmallIcons).
+	IconNotInFont = failure.Define("overlay.icon-not-in-font", "the icon font has no icon of this name: it holds a part of Lucide")
+)
+```
+
+Codes of the icons a frame asks for in vain, each reported once through Painter.Report with the icon's name in its details; the icon is not drawn.
+
+```go
+var AtlasFull = failure.Define("overlay.atlas-full", "the overlay's images are full at the device's largest texture: some text or pictures are not drawn")
+```
+
+AtlasFull is reported once, through Painter.Report, when a glyph or a picture finds no room in the atlas or the pictures image at the largest side the device takes; it is then not drawn.
+
+```go
 var FontMissing = failure.Define("overlay.font-missing", "built with the ownfonts tag, the overlay needs Fonts.Regular")
 ```
 
@@ -57,6 +78,12 @@ var FontNotRead = failure.Define("overlay.font-not-read", "a font could not be r
 ```
 
 FontNotRead is returned by NewPainter and NewMeasurer when one of the fonts (the default ones or those given in Fonts) is not a TrueType or OpenType font.
+
+```go
+var GlyphTooLarge = failure.Define("overlay.glyph-too-large", "a font's glyph is far larger than the size it is drawn at: it is not drawn")
+```
+
+GlyphTooLarge is reported once, through Painter.Report, when a font's glyph is far larger than the size it is drawn at (largestGlyphInEms), as only a broken or hostile font's is; it is not drawn, and the text around it keeps its place.
 
 ```go
 var SystemFontNotFound = failure.Define("overlay.system-font-not-found", "the system's interface font is not on this device")
@@ -169,10 +196,11 @@ Painter lays out overlays frame after frame, keeping the atlas and the fonts bet
 ```go
 type Painter struct {
 
-	// Warn hears of a problem once (an unknown icon name, lights a GPU cannot draw); nil = the
+	// Warn hears of a problem once (an unknown icon name, lights a GPU cannot draw), as an error
+	// whose code a program checks with failure.Is (overlay.IconUnknown, gles.MeshSplit). Nil = the
 	// default slog logger, which the program sets with slog.SetDefault (on the Nintendo 3DS, a line
 	// on the console).
-	Warn func(message string)
+	Warn func(problem error)
 
 	// Has unexported fields.
 }
@@ -187,7 +215,7 @@ type Painter struct {
 | `func (painter *Painter) PaintList(list *draw2d.List, width, height int, scale float32) []Quad` | PaintList lays out a draw list for a frame of width × height pixels with nothing in a world to anchor labels to: a flat interface. |
 | `func (painter *Painter) PaintScene(world *scene.Scene, viewProjection graphics.Matrix, width, height int, scale float32) []Quad` | PaintScene lays out a scene's overlay for a frame of width × height pixels seen through viewProjection, its labels following their nodes: only the transforms of those nodes are worked out. |
 | `func (painter *Painter) Pictures() *Pictures` | Pictures returns the image pictured quads read their colours from. |
-| `func (painter *Painter) Report(message string)` | Report tells the program of a problem a frame works around: through Warn when the program set it, otherwise through warnByDefault (the default slog logger; a line on the console on the Nintendo 3DS, where slog would cost about 42 KB of every program). |
+| `func (painter *Painter) Report(problem error)` | Report tells the program of a problem a frame works around: through Warn when the program set it, otherwise through warnByDefault (the default slog logger; a line on the console on the Nintendo 3DS, where slog would cost about 42 KB of every program). |
 | `func (painter *Painter) SetLargestTextureSide(side int)` | SetLargestTextureSide keeps the atlas and the pictures image within side pixels a side: the largest texture the device takes (gles.Limits). |
 | `func (painter *Painter) Snapshots() []Snapshot` | Snapshots lists where, in the quads PaintList or PaintScene just gave, the backend takes and blurs a picture of the frame so far; empty when nothing on screen is frosted, which then costs nothing. |
 

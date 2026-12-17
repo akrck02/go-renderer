@@ -114,6 +114,12 @@ keep meshes under that size.
 A frosted backdrop blurs a copy of the frame, and the frame was bigger than the chip's largest
 texture, so the backdrop is drawn clear instead. Draw a smaller frame, or accept the clear glass.
 
+### `WARN gles.lights-unavailable` or `WARN gles.blur-unavailable`
+
+The chip would not build the shaders of the overlay's 2D lights or of the backdrops' blur. The
+overlay is then drawn unlit, or its backdrops clear, and the renderer does not try again. The
+message ends with the driver's own words: update the driver, and open an issue with them.
+
 ### `WARN overlay.atlas-full: the overlay's images are full at the device's largest texture, …`
 
 The overlay keeps its letters and pictures in one image, and it has grown as large as the chip
@@ -128,6 +134,14 @@ is more than eight times the text's size across. It may be yours, or a system fo
 for a character yours lack. No real font's letters are, so the file is broken or made to harm:
 drawn, one such letter could take gigabytes. The overlay leaves it out and keeps its place in the
 line. Find which font draws the missing character and replace or remove the file.
+
+### `WARN overlay.icon-unknown`, `overlay.icon-not-in-font` or `overlay.icon-font-missing`
+
+A label or a draw list asked for an icon that is not drawn. The first says the name is no Lucide
+icon: check it at lucide.dev/icons. The second says the icon font given holds only a part of
+Lucide, without this icon (the `smallfonts` tag keeps `lucide.SmallIcons`). The third says the
+program was built with the `ownicons` tag and gave no `overlay.Fonts.Icons`. Each is told once,
+and the message names the icon.
 
 Why each one happens, and what it costs, is in [when the device is
 small](../4-guides/15-when-the-device-is-small.md).

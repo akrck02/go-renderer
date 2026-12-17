@@ -2,6 +2,7 @@ package overlay
 
 import (
 	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/overlay/lucide"
 	"github.com/akrck02/go-renderer/scene"
@@ -73,10 +74,11 @@ type layoutFrame struct {
 type Painter struct {
 	labelPainter
 	warned map[string]bool
-	// Warn hears of a problem once (an unknown icon name, lights a GPU cannot draw); nil = the
+	// Warn hears of a problem once (an unknown icon name, lights a GPU cannot draw), as an error
+	// whose code a program checks with failure.Is (overlay.IconUnknown, gles.MeshSplit). Nil = the
 	// default slog logger, which the program sets with slog.SetDefault (on the Nintendo 3DS, a line
 	// on the console).
-	Warn func(message string)
+	Warn func(problem error)
 
 	shown    []*draw2d.Image                 // the pictures the frame shows, reused
 	anchored map[*scene.Node]bool            // the nodes PaintScene's labels follow, reused
@@ -111,15 +113,15 @@ func (painter *Painter) SetLargestTextureSide(side int) {
 }
 
 // reportProblems tells the program, once each, of what the frame could not draw: something the
-// atlas or the pictures image had no room for (atlasFull), a glyph far too large (glyphTooLarge)
-// and the icons the frame's list asked for in vain. Each is checked before its message is made,
-// so a frame that meets a problem already told allocates nothing.
+// atlas or the pictures image had no room for (AtlasFull), a glyph far too large (GlyphTooLarge)
+// and the icons the frame's list asked for in vain. Each is checked before its error is made, so
+// a frame that meets a problem already told allocates nothing.
 func (painter *Painter) reportProblems() {
-	if (painter.atlas.full || painter.pictures.full) && !painter.warned[atlasFull.Name()] {
-		painter.reportOnce(atlasFull.Name(), atlasFull.Error())
+	if (painter.atlas.full || painter.pictures.full) && !painter.warned[AtlasFull.Name()] {
+		painter.reportOnce(AtlasFull.Name(), AtlasFull)
 	}
 	if painter.atlas.refusedGlyph != nil {
-		painter.reportOnce(glyphTooLarge.Name(), painter.atlas.refusedGlyph.Error())
+		painter.reportOnce(GlyphTooLarge.Name(), painter.atlas.refusedGlyph)
 		painter.atlas.refusedGlyph = nil
 	}
 	for _, missing := range painter.missingIcons {
@@ -281,11 +283,11 @@ func (painter *Painter) reportIcon(name string, problem iconProblem) {
 	}
 	switch problem {
 	case iconUnknown:
-		painter.reportOnce(name, "overlay: no icon named "+quote(name)+" (see https://lucide.dev/icons)")
+		painter.reportOnce(name, failure.Wrap(IconUnknown, quote(name)+" (see https://lucide.dev/icons)", nil))
 	case iconFontAbsent:
-		painter.reportOnce(noIconFont, "overlay: no icon font: built with the ownicons tag, icons come only from Fonts.Icons")
+		painter.reportOnce(noIconFont, IconFontMissing)
 	case iconNotInFont:
-		painter.reportOnce(name, "overlay: the icon font has no "+quote(name)+": it holds a part of Lucide (the smallfonts tag keeps lucide.SmallIcons)")
+		painter.reportOnce(name, failure.Wrap(IconNotInFont, quote(name), nil))
 	}
 }
 
@@ -293,25 +295,25 @@ func (painter *Painter) reportIcon(name string, problem iconProblem) {
 // font is what is missing. No icon name is empty, so it cannot clash with one.
 const noIconFont = ""
 
-// reportOnce reports message the first time key is warned about.
-func (painter *Painter) reportOnce(key, message string) {
+// reportOnce reports a problem the first time key is warned about.
+func (painter *Painter) reportOnce(key string, problem error) {
 	if painter.warned[key] {
 		return
 	}
 	painter.warned[key] = true
-	painter.Report(message)
+	painter.Report(problem)
 }
 
 // Report tells the program of a problem a frame works around: through Warn when the program set
 // it, otherwise through warnByDefault (the default slog logger; a line on the console on the
 // Nintendo 3DS, where slog would cost about 42 KB of every program). Backends that draw with the painter
 // report through it too, so a program hears of every problem in one place.
-func (painter *Painter) Report(message string) {
+func (painter *Painter) Report(problem error) {
 	if painter.Warn != nil {
-		painter.Warn(message)
+		painter.Warn(problem)
 		return
 	}
-	warnByDefault(message)
+	warnByDefault(problem)
 }
 
 func quote(text string) string { return "\"" + text + "\"" }

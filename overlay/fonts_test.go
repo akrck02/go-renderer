@@ -22,8 +22,8 @@ import (
 // frames neither draw it again nor warn again, and the frame allocates nothing for it.
 func TestAGlyphThatCannotFitIsTriedOnceAndRemembered(test *testing.T) {
 	painter := newTestPainter(test)
-	var warnings []string
-	painter.Warn = func(message string) { warnings = append(warnings, message) }
+	var warnings []error
+	painter.Warn = func(problem error) { warnings = append(warnings, problem) }
 	painter.SetLargestTextureSide(64)
 	var list draw2d.List
 	list.Text("W", 0, 150, 120, draw2d.Bold, white)

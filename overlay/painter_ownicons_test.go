@@ -3,9 +3,9 @@
 package overlay
 
 import (
-	"strings"
 	"testing"
 
+	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -21,8 +21,8 @@ func TestAnOwnIconsBuildDrawsIconsOnlyFromTheFontItIsGiven(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	var warnings []string
-	painter.Warn = func(message string) { warnings = append(warnings, message) }
+	var warnings []error
+	painter.Warn = func(problem error) { warnings = append(warnings, problem) }
 	overlay := &scene.Overlay{}
 	overlay.AddLabel(&scene.Label{Icon: "anchor", Point: graphics.Vector{0, 0, 0, 1}})
 	overlay.AddLabel(&scene.Label{Icon: "clock", Point: graphics.Vector{0, 0, 0, 1}})
@@ -31,8 +31,8 @@ func TestAnOwnIconsBuildDrawsIconsOnlyFromTheFontItIsGiven(test *testing.T) {
 			test.Fatalf("icons with no icon font draw nothing, got %d quads", len(quads))
 		}
 	}
-	if len(warnings) != 1 || !strings.Contains(warnings[0], "Fonts.Icons") {
-		test.Errorf("want one warning pointing at Fonts.Icons, got %v", warnings)
+	if len(warnings) != 1 || !failure.Is(warnings[0], IconFontMissing) {
+		test.Errorf("want one %s warning, got %v", IconFontMissing.Name(), warnings)
 	}
 	given, err := NewPainter(Fonts{Regular: regular, Icons: readFontFile(test, "lucide/lucide-small.ttf")})
 	if err != nil {

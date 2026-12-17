@@ -419,8 +419,8 @@ func TestAGlyphFarLargerThanItsSizeIsNotRasterised(test *testing.T) {
 	if !entry.Bounds.Empty() || entry.Advance != size {
 		test.Errorf("the huge a was placed at %v, advancing %v; want nothing drawn, advancing one em", entry.Bounds, entry.Advance)
 	}
-	if !errors.Is(atlas.refusedGlyph, glyphTooLarge) {
-		test.Errorf("the atlas kept %v, not %s", atlas.refusedGlyph, glyphTooLarge.Name())
+	if !errors.Is(atlas.refusedGlyph, GlyphTooLarge) {
+		test.Errorf("the atlas kept %v, not %s", atlas.refusedGlyph, GlyphTooLarge.Name())
 	}
 }
 

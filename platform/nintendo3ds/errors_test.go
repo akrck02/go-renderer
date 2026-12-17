@@ -33,13 +33,13 @@ func TestEachCodeHasItsOwnName(test *testing.T) {
 // interface missing with nothing said.
 func TestAListWithNoRoomIsToldOnceThroughThePainter(test *testing.T) {
 	painter := newTestFlatPainter(test)
-	var warnings []string
-	painter.Warn = func(message string) { warnings = append(warnings, message) }
+	var warnings []error
+	painter.Warn = func(problem error) { warnings = append(warnings, problem) }
 	var unpainted toldOnce
 	for range 3 {
 		unpainted.tell(painter, FlatUnpainted)
 	}
-	if len(warnings) != 1 || !strings.HasPrefix(warnings[0], "nintendo3ds.flat-unpainted") {
+	if len(warnings) != 1 || !failure.Is(warnings[0], FlatUnpainted) {
 		test.Errorf("a list with no room was told as %q, want nintendo3ds.flat-unpainted once", warnings)
 	}
 }

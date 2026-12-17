@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/shading"
 	"github.com/akrck02/go-renderer/overlay"
@@ -177,7 +178,7 @@ func (pass *quadPass) prepareLights() bool {
 	if pass.lights == nil {
 		lights, err := newLightLayer(pass.functions)
 		if err != nil {
-			pass.painter.Report("2D lights unavailable: " + err.Error())
+			pass.painter.Report(failure.Wrap(LightsUnavailable, "", err))
 			lights = &lightLayer{}
 		}
 		pass.lights = lights
@@ -200,7 +201,7 @@ func (pass *quadPass) takeSnapshot(width, height int, deviation float32) bool {
 	if pass.blur == nil {
 		blur, err := newBackdropBlur(pass.functions)
 		if err != nil {
-			pass.painter.Report("backdrop blur unavailable: " + err.Error())
+			pass.painter.Report(failure.Wrap(BlurUnavailable, "", err))
 			blur = &backdropBlur{}
 		}
 		pass.blur = blur

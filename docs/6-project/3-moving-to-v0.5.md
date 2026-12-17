@@ -175,13 +175,13 @@ Paths outside Go files are yours to change by hand. They are scripts and CI that
 `go test ./browser` or `go run github.com/akrck02/go-renderer`. And a build of the cut fonts now runs from
 `overlay/smallfonts`.
 
-## A newer Go, and six changes besides names
+## A newer Go, and changes besides names
 
 v0.4.0 asked for Go 1.25.6; v0.5.0 asks for Go 1.27.4. `go get` raises the `go` line of your
 `go.mod` to match. An older `go` command (from Go 1.21 on) then fetches Go 1.27.4 on its own,
 unless `GOTOOLCHAIN=local` tells it not to. Then it stops and names the version it needs.
 
-Six changes are not a removed name, so the table below cannot show them:
+These changes are not a removed name, so the table below cannot show them:
 
 - `gles.Functions` asks for three more methods: `DeleteBuffer`, `DeleteProgram` and `Limits`. The
   module's own (`android.GL`, `browser.WebGL`) have them; a program with its own implementation
@@ -222,6 +222,10 @@ Six changes are not a removed name, so the table below cannot show them:
   Height: height, Scale: scale})`, becomes `painter.PaintList(list, width, height, scale)`.
   `Frame`, which only `Paint` took, is gone with it. So are `Project` and `Projection`, which
   placed a world point on screen for the labels and had no caller outside the overlay.
+- `overlay.Painter`'s `Warn` and `Report` take an error, not a string, so a program tells the
+  problems apart by their codes: `failure.Is(problem, overlay.AtlasFull)`, `gles.MeshSplit`, and
+  the rest on the troubleshooting page. `painter.Warn = func(message string) {…}` becomes
+  `func(problem error) {…}`, and `problem.Error()` is the text it had before.
 
 ## Water moved out of the core
 
