@@ -2,7 +2,6 @@ package opengl
 
 import (
 	"strings"
-	"unsafe"
 
 	"github.com/go-gl/gl/v4.1-core/gl"
 
@@ -78,14 +77,6 @@ func desktopInternalFormat(format gles.Enum) int32 {
 		return gl.R8
 	}
 	return int32(format)
-}
-
-// bytesAt is where a slice's bytes start, for OpenGL; nil for none.
-func bytesAt(data []byte) unsafe.Pointer {
-	if len(data) == 0 {
-		return nil
-	}
-	return unsafe.Pointer(&data[0])
 }
 
 func (functions *desktopFunctions) CreateShader(stage gles.Enum) gles.Shader {
@@ -187,7 +178,7 @@ func (functions *desktopFunctions) BindBuffer(target gles.Enum, buffer gles.Buff
 }
 
 func (functions *desktopFunctions) SetBufferData(target gles.Enum, data []byte, usage gles.Enum) {
-	gl.BufferData(uint32(target), len(data), bytesAt(data), uint32(usage))
+	gl.BufferData(uint32(target), len(data), firstValue(data), uint32(usage))
 }
 
 func (functions *desktopFunctions) EnableVertexAttribute(index uint32) {
@@ -226,7 +217,7 @@ func (functions *desktopFunctions) SetPixelStorage(name gles.Enum, value int32) 
 
 func (functions *desktopFunctions) SetTextureImage(target gles.Enum, level int, internalFormat gles.Enum, width, height int, format, kind gles.Enum, pixels []byte) {
 	gl.TexImage2D(uint32(target), int32(level), desktopInternalFormat(internalFormat), int32(width), int32(height), 0,
-		desktopFormat(format), uint32(kind), bytesAt(pixels))
+		desktopFormat(format), uint32(kind), firstValue(pixels))
 }
 
 func (functions *desktopFunctions) GenerateMipmap(target gles.Enum) {
@@ -235,7 +226,7 @@ func (functions *desktopFunctions) GenerateMipmap(target gles.Enum) {
 
 func (functions *desktopFunctions) ReplaceTexturePart(target gles.Enum, level, x, y, width, height int, format, kind gles.Enum, pixels []byte) {
 	gl.TexSubImage2D(uint32(target), int32(level), int32(x), int32(y), int32(width), int32(height),
-		desktopFormat(format), uint32(kind), bytesAt(pixels))
+		desktopFormat(format), uint32(kind), firstValue(pixels))
 }
 
 func (functions *desktopFunctions) CopyFramebufferToTexture(target gles.Enum, level, xOffset, yOffset, x, y, width, height int) {
