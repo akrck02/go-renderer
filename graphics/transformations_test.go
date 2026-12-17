@@ -187,3 +187,22 @@ func TestANodesQuaternionTurnsAsTheSameAxisAndAngleDo(test *testing.T) {
 		}
 	}
 }
+
+// Add sums w too: a point plus a direction is a point, and two directions are a direction.
+func TestAddingADirectionToAPointGivesAPoint(test *testing.T) {
+	if sum := (Vector{1, 1, 1, 0}).Add(Vector{1, 2, 3, 1}); sum != (Vector{2, 3, 4, 1}) {
+		test.Errorf("sum = %v, want {2 3 4 1}", sum)
+	}
+}
+
+// Vulkan's clip space has y pointing down, unlike OpenGL's and Metal's: a point above the line of
+// sight lands below the middle of a Vulkan frame.
+func TestVulkansPerspectiveTurnsYDown(test *testing.T) {
+	above := Vector{0, 1, -5, 1}
+	if clip := PerspectiveVulkan(math.Pi/2, 1, 1, 10).Apply(above); !(clip[1] < 0) {
+		test.Errorf("Vulkan put a point above the line of sight at y = %v, want below 0", clip[1])
+	}
+	if clip := PerspectiveOpenGL(math.Pi/2, 1, 1, 10).Apply(above); !(clip[1] > 0) {
+		test.Errorf("OpenGL put a point above the line of sight at y = %v, want above 0", clip[1])
+	}
+}

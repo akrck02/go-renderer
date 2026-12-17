@@ -87,3 +87,11 @@ func TestAnAsymmetricFieldOfViewPutsItsEdgesAtTheEdgesOfThePicture(test *testing
 		test.Fatalf("depth runs from %v to %v, want -1 to 1", near[2]/near[3], far[2]/far[3])
 	}
 }
+
+// A quaternion turns a point as it turns a direction, and the point stays a point: its w is kept,
+// so a translation applied after still moves it.
+func TestAQuaternionKeepsAPointAPoint(test *testing.T) {
+	if turned := QuaternionAroundY(math.Pi / 2).Rotate(Vector{0, 0, -1, 1}); !vectorsApproximatelyEqual(turned, Vector{-1, 0, 0, 1}) {
+		test.Errorf("turned = %v, want -x and still a point", turned)
+	}
+}

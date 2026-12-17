@@ -190,3 +190,17 @@ func TestAConstellationLineToAStarThatDoesNotExistIsInvalid(test *testing.T) {
 		}
 	}
 }
+
+// A sky's extras may take the moon away ("moon": false) and set how its stars twinkle.
+func TestASkysExtrasTakeTheMoonAwayAndSetTheTwinkle(test *testing.T) {
+	sky := map[string]any{"moon": false, "stars": map[string]any{"twinkle": 0.7}}
+	document := map[string]any{"asset": map[string]any{"version": "2.0"}, "scene": 0,
+		"scenes": []any{map[string]any{"nodes": []any{}, "extras": map[string]any{"environment": map[string]any{"sky": sky}}}}}
+	world, err := LoadScene(writeGLB(test, document, nil))
+	if err != nil {
+		test.Fatal(err)
+	}
+	if read := world.Environment.Sky; read.Moon != nil || read.Stars.Twinkle != 0.7 {
+		test.Errorf("the sky has the moon %+v and stars that twinkle %v; want no moon and 0.7", read.Moon, read.Stars.Twinkle)
+	}
+}

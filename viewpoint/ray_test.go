@@ -81,6 +81,17 @@ func TestARayLookingUpMissesTheGround(test *testing.T) {
 	}
 }
 
+// A level ray never meets a plane above or below it: PointAtHeight says so, rather than giving a
+// point infinitely far away.
+func TestALevelRayNeverMeetsAPlane(test *testing.T) {
+	level := Ray{Origin: graphics.Vector{0, 5, 0, 1}, Direction: graphics.Vector{0, 0, -1, 0}}
+	for _, height := range []float32{0, 10} {
+		if point, hit := level.PointAtHeight(height); hit {
+			test.Errorf("a level ray met the plane at height %v at %v", height, point)
+		}
+	}
+}
+
 // The ray through the middle of a window finds what the camera looks at whatever the window's
 // shape, perspective or flat, from a pixel square to a strip 100,000 pixels by 1: a phone turned
 // on its side, a window being dragged thin. Its tolerance is float32's, after inverting a matrix.

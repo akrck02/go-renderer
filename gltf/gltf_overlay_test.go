@@ -34,6 +34,20 @@ func TestNodeExtrasBecomeTheOverlay(test *testing.T) {
 	}
 }
 
+// A pinned node's line in the header keeps its label's colour.
+func TestAPinnedLineKeepsItsLabelsColour(test *testing.T) {
+	document := map[string]any{"asset": map[string]any{"version": "2.0"}, "scene": 0,
+		"scenes": []any{map[string]any{"nodes": []int{0}}},
+		"nodes":  []any{map[string]any{"name": "tide", "extras": map[string]any{"label": "Tide", "pinned": 1, "label_color": "#2563eb"}}}}
+	loaded, err := LoadScene(writeGLB(test, document, nil))
+	if err != nil {
+		test.Fatal(err)
+	}
+	if header := loaded.Overlay.Header; len(header) != 1 || header[0].Tint[2] < 0.9 {
+		test.Errorf("the pinned line is %+v, want one tinted blue", header)
+	}
+}
+
 // TestANodesExtrasReachItsTagsAsTheTutorialSays holds the harbour example of
 // docs/3-the-quest/6-scenes-from-files.md: a label with an anchor, and
 // node.Tags["berths"] holding 12 as a float64, as JSON numbers are.

@@ -48,3 +48,12 @@ func TestAGradientWithoutStopsPaintsNothingWhateverTheFallback(test *testing.T) 
 		}
 	}
 }
+
+// A stop without a stop-color is black, as SVG says, so a gradient of one such stop paints black.
+func TestAStopWithoutAColourIsBlack(test *testing.T) {
+	drawing := mustRead(test, document(
+		`<path fill="url(#plain)" d="M0 0 L1 1"/><defs><linearGradient id="plain"><stop offset="0"/></linearGradient></defs>`))
+	if fill := drawing.shapes[0].fill.colour; fill != (draw2d.Color{0, 0, 0, 1}) {
+		test.Errorf("the gradient is drawn in %v, want black", fill)
+	}
+}
