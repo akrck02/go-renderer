@@ -265,3 +265,88 @@ func TestAPopClipWithoutAPushDoesNothing(test *testing.T) {
 		test.Errorf("after a lone PopClip the list holds %+v", list.Commands)
 	}
 }
+
+// Two clips pushed one inside the other that do not meet leave nothing to show: a panel scrolled
+// out of the window that holds it. A shape under them is left out, but a text is kept, as its line
+// still crosses the empty clip's top edge, and is laid out glyph by glyph only to be thrown away.
+func TestATextUnderClipsThatDoNotMeetIsLeftOut(test *testing.T) {
+	test.Skip("hunter: a text under two clips that do not meet is kept, though nothing of it can show (round 321)")
+	var list List
+	list.PushClip(Rectangle{X: 0, Y: 0, Width: 100, Height: 100})
+	list.PushClip(Rectangle{X: 200, Y: 50, Width: 100, Height: 100})
+	list.Text("out of sight", 10, 60, 16, Regular, ink)
+	list.Rectangle(Rectangle{X: 10, Y: 10, Width: 50, Height: 50}, 0, ink, Transparent, 0)
+	if !list.IsEmpty() {
+		test.Fatalf("nothing can show under clips that do not meet, yet %d commands were kept", len(list.Commands))
+	}
+}
+
+// A window that draws on demand skips a frame whose fingerprint is the last one's, so a picture
+// changed in place (Changed: a video's next frame) must change it.
+func TestAPictureChangedInPlaceChangesTheFingerprint(test *testing.T) {
+	seed := maphash.MakeSeed()
+	picture := NewBlankImage(4, 4)
+	var list List
+	list.Image(picture, Rectangle{Width: 40, Height: 40}, 0, Color{1, 1, 1, 1})
+	before := list.Fingerprint(seed)
+	picture.Changed()
+	if list.Fingerprint(seed) == before {
+		test.Fatal("a picture changed in place keeps the fingerprint")
+	}
+}
+
+// Drawing a picture sharp (Image.Sharp, for pixel art) looks different, yet leaves the fingerprint
+// as it was, so a window that draws on demand skips the frame and the change shows only when
+// something else is drawn.
+func TestDrawingAPictureSharpChangesTheFingerprint(test *testing.T) {
+	test.Skip("hunter: a picture turned sharp keeps the list's fingerprint, so a frame drawn on demand is skipped (round 321)")
+	seed := maphash.MakeSeed()
+	picture := NewBlankImage(4, 4)
+	var list List
+	list.Image(picture, Rectangle{Width: 40, Height: 40}, 0, Color{1, 1, 1, 1})
+	blended := list.Fingerprint(seed)
+	picture.Sharp = true
+	if list.Fingerprint(seed) == blended {
+		test.Error("a picture drawn sharp instead of blended keeps the fingerprint")
+	}
+}
+
+// A colour is drawn as given: only an alpha of 0 or less adds no command, the faintest above it
+// does, and channels past 1 are kept, as a light's alpha is its intensity, up to 2.
+func TestOnlyAColourOfNoAlphaAddsNoCommand(test *testing.T) {
+	faint, bright := Color{1, 1, 1, 1e-6}, Color{2, 1.5, 1, 2}
+	for _, color := range []Color{faint, bright} {
+		var list List
+		area := Rectangle{Width: 10, Height: 10}
+		list.Rectangle(area, 0, color, Transparent, 0)
+		list.Text("Faro", 0, 10, 12, Regular, color)
+		list.Icon("anchor", 0, 0, 16, color)
+		list.PointLight(5, 5, 1, 5, color)
+		if len(list.Commands) != 4 {
+			test.Fatalf("%v draws, yet %d of 4 commands were added", color, len(list.Commands))
+		}
+		for _, command := range list.Commands {
+			if command.Fill != color {
+				test.Errorf("a %v command keeps %v as given, got %v", command.Kind, color, command.Fill)
+			}
+		}
+	}
+	var list List
+	list.Rectangle(Rectangle{Width: 10, Height: 10}, 0, Color{1, 1, 1, -1}, Color{1, 1, 1, 0}, 2)
+	list.Text("Faro", 0, 10, 12, Regular, Color{1, 1, 1, -1})
+	if !list.IsEmpty() {
+		test.Fatalf("an alpha of 0 or less draws nothing, got %d commands", len(list.Commands))
+	}
+}
+
+// Shapes far out, past what float32 counts in whole pixels, are still kept or left out by the
+// clip: one far past it goes, one that reaches across it from far away stays.
+func TestAShapeFarAwayIsClippedAsANearOneIs(test *testing.T) {
+	var list List
+	list.PushClip(Rectangle{Width: 100, Height: 100})
+	list.Rectangle(Rectangle{X: 1e30, Y: 1e30, Width: 1e30, Height: 1e30}, 0, ink, Transparent, 0)
+	list.Rectangle(Rectangle{X: -1e30, Y: -1e30, Width: 2e30, Height: 2e30}, 0, ink, Transparent, 0)
+	if len(list.Commands) != 1 || list.Commands[0].Area.X != -1e30 {
+		test.Fatalf("only the rectangle across the clip is kept, got %+v", list.Commands)
+	}
+}
