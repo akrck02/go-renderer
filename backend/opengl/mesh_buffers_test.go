@@ -16,7 +16,8 @@ import (
 const framesUntilPlannerLetsGo = 2*60 + 2
 
 // A mesh the program replaced is deleted from the GPU once it is collected: its vertex array and
-// buffers name nothing any more, rather than staying for as long as the context lives.
+// buffers name nothing any more, rather than staying for as long as the context lives, and the
+// renderer forgets them.
 func TestAReplacedMeshIsDeletedFromTheGPU(test *testing.T) {
 	collectortest.Settle(test) // cleanups left by earlier tests do not eat into this one's wait
 	renderer := newTextureTestRenderer(test)
@@ -40,14 +41,18 @@ func TestAReplacedMeshIsDeletedFromTheGPU(test *testing.T) {
 	if old.uvBuffer != 0 && gl.IsBuffer(old.uvBuffer) {
 		test.Error("a replaced mesh's UV buffer is still on the GPU")
 	}
+	for _, kept := range renderer.meshesByAddress {
+		if kept == buffers {
+			test.Error("the renderer still finds a deleted mesh's buffers by its address")
+		}
+	}
 }
 
 // A program that builds a mesh again writes the new value over the old one (*terrain =
-// *rebuilt), keeping the pointer its nodes hold. The value written carries no handles, or another
-// mesh's, so the next draw makes new buffers for it; the ones made before stay on the GPU, owed
-// only to the collection of a mesh that is still in use, and every rebuild adds a set.
+// *rebuilt), keeping the pointer its nodes hold. The value written carries no handles, so the
+// renderer finds its buffers by the mesh's address and fills them again: new ones would stay
+// beside the old until the mesh, still in use, is collected, a set more for every rebuild.
 func TestAMeshWrittenOverInPlaceLetsGoOfItsOldBuffers(test *testing.T) {
-	test.Skip("hunter: a mesh written over in place keeps its old buffers on the GPU until it is collected (round 206)")
 	owner := handlesTestOwner(test)
 	terrain := &scene.Mesh{Positions: []float32{0, 0, 0, 1, 0, 0, 0, 0, 1}, Indices: []uint32{0, 1, 2}}
 	before := uploadMesh(owner, terrain)
