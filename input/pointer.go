@@ -56,10 +56,6 @@ func (feed Feed) SetButton(button MouseButton, isDown bool) {
 	feed.setButton(button, isDown, mouseReach)
 }
 
-// pressWithFinger presses a mouse button for a finger put down, which may wander farther than a
-// mouse and still click, and land farther off for a double tap.
-func (feed Feed) pressWithFinger(button MouseButton) { feed.setButton(button, true, fingerReach) }
-
 // pointerReach is how far a pointer may stray and still click: from its press to its release,
 // and from one press to the next of a double click.
 type pointerReach struct{ click, multiClick float64 }
