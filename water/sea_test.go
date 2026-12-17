@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
 )
 
@@ -111,5 +112,14 @@ func TestASeaWithoutColoursTakesTheDefaultDeepColour(test *testing.T) {
 	surface, _ := NewSea(SeaSettings{}).Nodes()
 	if color := surface.Mesh.Material.BaseColor; color != defaultDeepColor {
 		test.Errorf("the surface of a sea without colours is %v, want the default deep %v", color, defaultDeepColor)
+	}
+}
+
+// The sea's floor is opaque whatever the deep water's opacity: nothing behind the scene shows
+// through it.
+func TestTheSeasFloorIsOpaque(test *testing.T) {
+	_, floor := NewSea(SeaSettings{Deep: graphics.Vector{0.1, 0.2, 0.3, 0.4}}).Nodes()
+	if opacity := floor.Mesh.Material.BaseColor[3]; opacity != 1 {
+		test.Errorf("the floor's opacity is %v, want 1", opacity)
 	}
 }

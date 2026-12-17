@@ -23,3 +23,11 @@ func TestRiversAndWaterfallsCarryTheirOwnShading(test *testing.T) {
 		test.Error("the 3DS draws the river unlike the sea")
 	}
 }
+
+// A sea starts at its tide's own angle.
+func TestASeaStartsAtItsTidesAngle(test *testing.T) {
+	tide := &Tide{MaximumX: 1, MaximumZ: 1, Columns: 1, Rows: 1, InPhase: []float32{0}, InQuadrature: []float32{0}, Angle: 0.5}
+	if angle := NewSea(SeaSettings{Tide: tide}).TideAngle(); angle != 0.5 {
+		test.Errorf("the tide starts at %v radians, want 0.5", angle)
+	}
+}

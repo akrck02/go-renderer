@@ -132,10 +132,8 @@ func (overlay *Overlay) AppendVisibleNotices(visible []VisibleNotice) []VisibleN
 }
 
 // noticeOpacity is 1 for most of a notice's life and falls linearly to 0 over its last second.
+// A notice from the clock's future (age below 0) has more than its whole duration left: it is 1.
 func noticeOpacity(age, duration float64) float32 {
-	if age < 0 {
-		return 1
-	}
 	remaining := duration - age
 	if remaining <= 0 {
 		return 0

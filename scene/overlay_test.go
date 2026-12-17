@@ -89,3 +89,26 @@ func TestAppendingVisibleNoticesAgainAllocatesNothing(test *testing.T) {
 		test.Fatalf("listing the notices again allocated %v times", allocations)
 	}
 }
+
+// A label or an overlay is empty only when it has nothing at all: a badge alone is drawn, and so
+// is a header alone.
+func TestABadgeOrAHeaderAloneIsNotEmpty(test *testing.T) {
+	if (&Label{Badge: "3"}).IsEmpty() {
+		test.Error("a label with only a badge says it is empty")
+	}
+	if (&Overlay{Header: []HeaderLine{{Text: "12:00"}}}).IsEmpty() {
+		test.Error("an overlay with only a header says it is empty")
+	}
+}
+
+// A notice shorter than the fade fades over its whole life: halfway through it is half clear.
+// A notice from the clock's future is still shown whole.
+func TestANoticeShorterThanTheFadeFadesFromTheStart(test *testing.T) {
+	short := noticeFadeSeconds / 2
+	if opacity := noticeOpacity(short/2, short); opacity != 0.5 {
+		test.Errorf("halfway through a short notice its opacity is %v, want 0.5", opacity)
+	}
+	if opacity := noticeOpacity(-1, DefaultNoticeSeconds); opacity != 1 {
+		test.Errorf("a notice from the future has an opacity of %v, want 1", opacity)
+	}
+}

@@ -124,3 +124,17 @@ func FuzzAColourReadWritesBackAsItself(f *testing.F) {
 		}
 	})
 }
+
+// Inset past half a side leaves an empty rectangle, never one of negative size; WithAlpha
+// multiplies the colour's own opacity, so a half-clear colour made half clear is a quarter.
+func TestInsetNeverGoesNegativeAndWithAlphaMultiplies(test *testing.T) {
+	for _, side := range []struct{ width, height, wantWidth, wantHeight float32 }{{10, 4, 4, 0}, {4, 10, 0, 4}} {
+		inset := (Rectangle{Width: side.width, Height: side.height}).Inset(3)
+		if inset.Width != side.wantWidth || inset.Height != side.wantHeight {
+			test.Errorf("a %g × %g rectangle inset by 3 is %v, want %g × %g", side.width, side.height, inset, side.wantWidth, side.wantHeight)
+		}
+	}
+	if color := (Color{1, 1, 1, 0.5}).WithAlpha(0.5); color[3] != 0.25 {
+		test.Errorf("alpha = %v, want 0.25", color[3])
+	}
+}

@@ -170,3 +170,11 @@ func TestWithoutBlockedTheWalkerIsStoppedOnlyWhereThereIsNoGround(test *testing.
 		test.Error("free past the floor's edge, want blocked")
 	}
 }
+
+// The orbit may zoom out to three times the scene's size, and no further: far enough to see the
+// whole scene, near enough that it does not shrink to a dot.
+func TestTheOrbitZoomsOutToThreeTimesTheScene(test *testing.T) {
+	if far := newOrbitFor(flatGround(), graphics.Vector{}, 100).MaximumDistance; far != 300 {
+		test.Errorf("the orbit zooms out to %v, want 300", far)
+	}
+}

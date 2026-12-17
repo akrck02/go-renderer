@@ -255,3 +255,13 @@ func TestAListRefilledWithEveryKindOfCommandAllocatesNothing(test *testing.T) {
 		test.Errorf("refilling a list with every kind of command allocated %v times", allocations)
 	}
 }
+
+// A PopClip with no clip pushed does nothing: a list's commands stay unclipped.
+func TestAPopClipWithoutAPushDoesNothing(test *testing.T) {
+	var list List
+	list.PopClip()
+	list.Rectangle(Rectangle{Width: 10, Height: 10}, 0, Color{1, 1, 1, 1}, Color{}, 0)
+	if len(list.Commands) != 1 || list.Commands[0].HasClip {
+		test.Errorf("after a lone PopClip the list holds %+v", list.Commands)
+	}
+}

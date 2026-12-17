@@ -68,6 +68,23 @@ func TestAFilesSeaWithoutASizeIsAThousandWide(test *testing.T) {
 	}
 }
 
+// A material whose kind is waterfall takes the waterfall's shading, and a sea's shoreFade is read.
+func TestAFilesWaterfallAndShoreFadeAreRead(test *testing.T) {
+	document := waterGLTF(make([]byte, 44))
+	document["materials"] = []any{map[string]any{"name": "fall", "extras": map[string]any{"kind": "waterfall"}}, map[string]any{"name": "rock"}}
+	waterOf(document)["shoreFade"] = 0.25
+	world, err := gltf.LoadScene(writeDocument(test, document), NewReader())
+	if err != nil {
+		test.Fatal(err)
+	}
+	if shading := world.Nodes[0].Mesh.Material.Shading; shading == nil || shading.Name != water.Waterfall().Name {
+		test.Errorf("the waterfall's material is shaded with %+v, want the waterfall's shading", shading)
+	}
+	if fade := water.SeaIn(world).Shading().Parameters[1][2]; fade != 0.25 { // the measures: wave, colour depth, shore fade
+		test.Errorf("the sea's shore fades over %v, want 0.25", fade)
+	}
+}
+
 // waterDocument writes a made-up glTF file, and gives its path: two river triangles and a sea
 // whose tide has one cell.
 func waterDocument(test *testing.T) string {
