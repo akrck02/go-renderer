@@ -11,7 +11,7 @@ import (
 // follow the camera (scene.Node.FollowsCamera), so the sea has no edge in sight. A program makes
 // one with NewSea and adds it to its scene with AddTo.
 type Sea struct {
-	settings       SeaSettings // as given
+	settings       SeaSettings // as given, but a Size not above zero is defaultSize
 	shading        *scene.Shading
 	surface, floor *scene.Node
 }
@@ -21,6 +21,9 @@ const seaTag = "water.sea"
 
 // NewSea makes a sea, its nodes and its shading.
 func NewSea(settings SeaSettings) *Sea {
+	if !(settings.Size > 0) { // NaN too; before any measure, as they follow from the size
+		settings.Size = defaultSize
+	}
 	sea := &Sea{settings: settings, shading: newSeaShading(settings)}
 	surfaceMaterial := &scene.Material{Name: "water", BaseColor: orDefault(settings.Deep, defaultDeepColor),
 		Transparent: true, DoubleSided: true, Shading: sea.shading}

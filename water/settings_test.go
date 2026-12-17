@@ -6,8 +6,8 @@ import (
 )
 
 // A sea given only its size has every length and depth worked out from it, as the settings'
-// comments say, whether the others are left at zero or are not numbers; one of no size still has
-// waves.
+// comments say, whether the others are left at zero or are not numbers; one of no size has the
+// waves of one 1000 wide.
 func TestEachMeasureLeftAtZeroTakesItsDefault(test *testing.T) {
 	notANumber := float32(math.NaN())
 	for name, settings := range map[string]SeaSettings{"left at zero": {Size: 4000},
@@ -18,7 +18,7 @@ func TestEachMeasureLeftAtZeroTakesItsDefault(test *testing.T) {
 				name, length, floor, color, shore)
 		}
 	}
-	if length := waveLengthOf(SeaSettings{}); length != 1 {
-		test.Errorf("a sea of no size has waves %v long, want 1", length)
+	if length := NewSea(SeaSettings{}).WaveLength(); length != 0.5 {
+		test.Errorf("a sea of no size has waves %v long, want 0.5", length)
 	}
 }
