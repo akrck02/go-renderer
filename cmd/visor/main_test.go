@@ -3,17 +3,20 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"image"
 	"image/draw"
 	"image/png"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -317,6 +320,12 @@ func capture(test *testing.T, program, directory, backend, sample string) *image
 	if output, err := command.CombinedOutput(); err != nil {
 		test.Fatalf("capturing through %s: %v\n%s", backend, err, output)
 	}
+	return decodedCapture(test, path)
+}
+
+// decodedCapture reads the PNG a capture wrote at path.
+func decodedCapture(test *testing.T, path string) *image.NRGBA {
+	test.Helper()
 	file, err := os.Open(path)
 	if err != nil {
 		test.Fatal(err)
@@ -366,5 +375,131 @@ func TestASecondSceneIsNamedAndTheFirstIsNot(test *testing.T) {
 	_, _, err := openScene("", []string{"first.glb", "second.glb"})
 	if !errors.Is(err, ExtraArguments) || !strings.Contains(err.Error(), "second.glb") || strings.Contains(err.Error(), "first.glb") {
 		test.Errorf("two scenes give %v, want ExtraArguments naming only second.glb", err)
+	}
+}
+
+// A capture into a place that cannot be written (a folder that does not exist, a file that may
+// only be read) fails as a session with the frame-not-saved code, and leaves what was there as it
+// was.
+func TestACaptureThatCannotBeWrittenFailsWithItsCodeAndKeepsWhatWasThere(test *testing.T) {
+	binary := builtVisor(test)
+	folder := test.TempDir()
+	readOnly := filepath.Join(folder, "read-only.png")
+	if err := os.WriteFile(readOnly, []byte("kept"), 0o444); err != nil {
+		test.Fatal(err)
+	}
+	for _, path := range []string{filepath.Join(folder, "missing", "frame.png"), readOnly} {
+		code, printed := runVisor(test, binary, "-sample", "island", "-capture", path)
+		if code != failed || !strings.Contains(printed, "opengl.frame-not-saved") {
+			test.Errorf("a capture into %s ended with %d and printed:\n%s", path, code, printed)
+		}
+	}
+	if kept, err := os.ReadFile(readOnly); err != nil || string(kept) != "kept" {
+		test.Errorf("the read-only file now holds %q (%v)", kept, err)
+	}
+}
+
+// A capture is exactly the size asked for, odd sizes and a single pixel too: rows whose bytes are
+// not a multiple of 4 come back unshifted.
+func TestACaptureIsTheSizeAskedForEvenWhenItIsOdd(test *testing.T) {
+	binary := builtVisor(test)
+	folder := test.TempDir()
+	for _, size := range [][2]int{{1, 1}, {333, 77}, {3, 1000}} {
+		width, height := strconv.Itoa(size[0]), strconv.Itoa(size[1])
+		path := filepath.Join(folder, width+"x"+height+".png")
+		if code, printed := runVisor(test, binary, "-sample", "island", "-width", width, "-height", height, "-capture", path); code != 0 {
+			test.Fatalf("visor -width %s -height %s ended with %d and printed:\n%s", width, height, code, printed)
+		}
+		if bounds := decodedCapture(test, path).Bounds(); bounds.Dx() != size[0] || bounds.Dy() != size[1] {
+			test.Errorf("a capture asked at %sx%s is %v", width, height, bounds)
+		}
+	}
+}
+
+// triangleBytes is a buffer of one triangle's three positions.
+func triangleBytes() []byte {
+	var data []byte
+	for _, value := range []float32{-1, -1, 0, 1, -1, 0, 0, 1, 0} {
+		data = binary.LittleEndian.AppendUint32(data, math.Float32bits(value))
+	}
+	return data
+}
+
+// writeTriangle writes a .gltf text document of one triangle whose buffer is at uri.
+func writeTriangle(test *testing.T, path, uri string) {
+	test.Helper()
+	document := map[string]any{"asset": map[string]any{"version": "2.0"}, "scene": 0,
+		"scenes":      []any{map[string]any{"nodes": []int{0}}},
+		"nodes":       []any{map[string]any{"mesh": 0}},
+		"meshes":      []any{map[string]any{"primitives": []any{map[string]any{"attributes": map[string]any{"POSITION": 0}}}}},
+		"accessors":   []any{map[string]any{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": []float32{-1, -1, 0}, "max": []float32{1, 1, 0}}},
+		"bufferViews": []any{map[string]any{"buffer": 0, "byteLength": 36}},
+		"buffers":     []any{map[string]any{"uri": uri, "byteLength": 36}},
+	}
+	text, err := json.Marshal(document)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if err := os.WriteFile(path, text, 0o644); err != nil {
+		test.Fatal(err)
+	}
+}
+
+// A .gltf's external buffer is found from the document's folder, not from where the visor runs:
+// in a folder below it, with a space written as %20, or in the folder above. Each is drawn as the
+// same triangle carried inside the document.
+func TestABufferBesideTheDocumentIsFoundFromTheDocumentsFolder(test *testing.T) {
+	binary := builtVisor(test)
+	top := test.TempDir()
+	folder := filepath.Join(top, "scene")
+	if err := os.MkdirAll(filepath.Join(folder, "data"), 0o755); err != nil {
+		test.Fatal(err)
+	}
+	for _, path := range []string{filepath.Join(folder, "data", "triangle.bin"), filepath.Join(folder, "my triangle.bin"), filepath.Join(top, "above.bin")} {
+		if err := os.WriteFile(path, triangleBytes(), 0o644); err != nil {
+			test.Fatal(err)
+		}
+	}
+	uris := map[string]string{
+		"inline":  "data:application/octet-stream;base64," + base64.StdEncoding.EncodeToString(triangleBytes()),
+		"below":   "data/triangle.bin",
+		"encoded": "my%20triangle.bin",
+		"above":   "../above.bin",
+	}
+	captures := map[string]*image.NRGBA{}
+	for name, uri := range uris {
+		scene, capture := filepath.Join(folder, name+".gltf"), filepath.Join(top, name+".png")
+		writeTriangle(test, scene, uri)
+		if code, printed := runVisor(test, binary, "-width", "160", "-height", "120", "-capture", capture, scene); code != 0 {
+			test.Fatalf("visor %s (buffer %q) ended with %d and printed:\n%s", name, uri, code, printed)
+		}
+		captures[name] = decodedCapture(test, capture)
+	}
+	for name, picture := range captures {
+		if differing := countBeyondRounding(test, captures["inline"], picture); differing != 0 {
+			test.Errorf("the triangle with its buffer %s differs from the inline one in %d pixels", name, differing)
+		}
+	}
+}
+
+// A capture path that names the scene being shown overwrites the scene with the PNG and ends with
+// 0: "visor -capture scene.gltf scene.gltf", a slip of the shell's history, loses the scene. The
+// capture is refused with a code before anything is written, and the scene stays as it was.
+func TestACaptureThatNamesTheSceneLeavesTheSceneAsItWas(test *testing.T) {
+	test.Skip("hunter: a capture onto the scene file overwrites the scene and ends with 0 (round 327)")
+	binary := builtVisor(test)
+	scene := filepath.Join(test.TempDir(), "scene.gltf")
+	writeTriangle(test, scene, "data:application/octet-stream;base64,"+base64.StdEncoding.EncodeToString(triangleBytes()))
+	before, err := os.ReadFile(scene)
+	if err != nil {
+		test.Fatal(err)
+	}
+	code, printed := runVisor(test, binary, "-capture", scene, scene)
+	after, err := os.ReadFile(scene)
+	if err != nil {
+		test.Fatal(err)
+	}
+	if code == 0 || !errorCode.MatchString(printed) || !bytes.Equal(before, after) {
+		test.Errorf("visor -capture onto its own scene ended with %d, printed %q, and the scene now starts %q", code, printed, after[:min(len(after), 8)])
 	}
 }
