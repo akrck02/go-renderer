@@ -191,3 +191,23 @@ func TestAPageOfScrollBeforeAnySizeIsNotLost(test *testing.T) {
 		test.Errorf("a page down with no size yet scrolled %v notches, want some down", state.ScrollDelta)
 	}
 }
+
+// The page loses the focus in the middle of a drag (a system dialog opens). The drag ends with no
+// click, and the release that arrives later, through the canvas's capture, presses nothing again.
+func TestLosingTheFocusInADragEndsItWithoutAClick(test *testing.T) {
+	element := fakePage(test)
+	state := input.NewState()
+	canvas := &Canvas{element: element, state: state}
+	canvas.pointerPressed(mouseEvent(0, 1))
+	state.Feed().EndFrame()
+	canvas.lostFocus()
+	if state.Button(input.MouseLeft) || state.Clicked(input.MouseLeft) {
+		test.Fatalf("after the focus went: held %v, clicked %v; want neither", state.Button(input.MouseLeft), state.Clicked(input.MouseLeft))
+	}
+	state.Feed().EndFrame()
+	canvas.pointerMoved(mouseEvent(-1, 1))
+	canvas.pointerReleased(mouseEvent(0, 0))
+	if state.Button(input.MouseLeft) || state.Clicked(input.MouseLeft) || state.ButtonPressed(input.MouseLeft) {
+		test.Error("the drag's late moves and release pressed or clicked the button again")
+	}
+}

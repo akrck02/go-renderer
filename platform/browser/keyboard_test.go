@@ -221,3 +221,50 @@ func TestAKeyAllocatesOnlyWhatReadingItsEventCosts(test *testing.T) {
 		test.Errorf("a key release allocated %v times, more than reading its event's %d", allocations, readingARelease)
 	}
 }
+
+// The page loses the focus while W is held (a walker walking), and gets it back while W is still
+// down. Its keydowns now come as repeats, with no first press, and the input reads a repeat only
+// as typing again: the key stays up, and the walker stands still while the key is held.
+func TestAKeyStillHeldWhenTheFocusComesBackIsHeld(test *testing.T) {
+	test.Skip("hunter: a key repeated after the focus came back is typed but never held (round 322)")
+	canvas, state := keyboardCanvas(test)
+	canvas.keyPressed(keyEvent("KeyW", "w", false, false, false))
+	state.Feed().EndFrame()
+	canvas.lostFocus()
+	state.Feed().EndFrame()
+	repeat := keyEvent("KeyW", "w", false, false, false)
+	repeat.Set("repeat", true)
+	canvas.keyPressed(repeat)
+	if !state.Down(input.KeyW) {
+		test.Fatal("W is held and repeating, yet the input reads it as up")
+	}
+	canvas.keyReleased(keyEvent("KeyW", "w", false, false, false))
+	state.Feed().EndFrame()
+	if state.Down(input.KeyW) {
+		test.Error("W let go is still down")
+	}
+}
+
+// A key may write more than one character: an Indic layout's conjunct (क्ष, three code points),
+// or a letter and its accent kept apart. KeyboardEvent.key holds them all, but typedCharacter takes
+// only a key of one character, so these are not typed at all.
+func TestAKeyThatWritesSeveralCharactersTypesThemAll(test *testing.T) {
+	test.Skip("hunter: a key whose key value is more than one code point types nothing (round 322)")
+	canvas, state := keyboardCanvas(test)
+	canvas.keyPressed(keyEvent("KeyQ", "क्ष", false, false, false))
+	canvas.keyPressed(keyEvent("KeyE", "é", false, false, false))
+	if typed := state.TypedText(); typed != "क्षé" {
+		test.Errorf("typed %q, want %q", typed, "क्षé")
+	}
+}
+
+// A character past the basic plane, two UTF-16 halves in the browser's string, is typed as one
+// character, whole: an emoji from the keyboard is not two broken halves.
+func TestAKeyWritingACharacterPastTheBasicPlaneTypesItWhole(test *testing.T) {
+	canvas, state := keyboardCanvas(test)
+	canvas.keyPressed(keyEvent("KeyE", "😀", false, false, false))
+	canvas.keyPressed(keyEvent("KeyM", "𝄞", false, false, false))
+	if typed := state.TypedText(); typed != "😀𝄞" {
+		test.Errorf("typed %q, want %q", typed, "😀𝄞")
+	}
+}
