@@ -3,6 +3,7 @@ package draw2d
 import (
 	"image"
 	"math"
+	"slices"
 )
 
 // A path is a line of straight pieces and curves, in a program's own units, that a list draws as
@@ -148,14 +149,7 @@ func (path *Path) Bounds() Rectangle {
 func drawsLine(run []Point) bool { return len(run) >= 2 }
 
 // drawsAnything tells whether any run of the path draws a line.
-func (path *Path) drawsAnything() bool {
-	for _, run := range path.runs {
-		if drawsLine(run) {
-			return true
-		}
-	}
-	return false
-}
+func (path *Path) drawsAnything() bool { return slices.ContainsFunc(path.runs, drawsLine) }
 
 // Stroke draws a path's line, width layout pixels wide, in a colour: the path's point (0, 0) goes
 // at (x, y) of the screen and each of its units is scale layout pixels. The whole path is drawn,
