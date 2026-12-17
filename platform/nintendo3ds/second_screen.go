@@ -3,7 +3,6 @@
 package nintendo3ds
 
 /*
-#cgo CFLAGS: -Wno-ignored-attributes
 #include <3ds.h>
 #include <citro3d.h>
 

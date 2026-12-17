@@ -3,6 +3,7 @@
 package nintendo3ds
 
 /*
+// The package's flags, for the C of every one of its files: cgo gathers them from all.
 #cgo CFLAGS: -Wno-ignored-attributes
 #cgo LDFLAGS: -lcitro3d
 #include <3ds.h>
