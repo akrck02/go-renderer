@@ -47,9 +47,9 @@ processor. Our lamp turns all the time, so it asks for the next frame at every s
 
 A drag that turns the camera also ends with the button let go, so `ButtonReleased` cannot tell a
 click from the end of a drag. Checking that the pointer did not move on the step of the release is
-not enough either: a person who drags the map stops before letting go, and that last step has no
-motion at all. `Clicked` remembers where the button went down instead, and says yes only when the
-pointer stayed within a few pixels of it, whatever happened on the last step: 4 for a mouse
+not enough either. A person who drags the map stops before letting go, and that last step has no
+motion at all. `Clicked` remembers where the button went down instead. It says yes only when the
+pointer stayed within a few pixels of it, whatever happened on the last step. That is 4 for a mouse
 (`input.ClickDistancePixels`) and 8 for a finger (`input.TapDistancePixels`), which wobbles more:
 
 ```go
@@ -61,7 +61,7 @@ func clicked(state *input.State) bool { return state.Clicked(input.MouseLeft) }
 ## From a pixel to the ground
 
 `view.PointOnGround(x, y)` follows the ray from the camera through a pixel until it meets a
-walkable mesh, and returns that point with its true height; `view.PointOnPlane(x, y, height)` does
+walkable mesh. It returns that point with its true height. `view.PointOnPlane(x, y, height)` does
 the same with a flat floor. They work with every camera: the orbit, walking, and the maps (press
 `M`), where clicking is easiest.
 
@@ -100,7 +100,8 @@ a rectangle of ground whole, and `view.ZoomBy(2)` comes twice as close, as zoom 
 
 #### Checkpoint
 
-On the map (`M`), a click on the island plants a tree there, the header counts one more and *A tree was planted* appears; a drag still moves the map without planting.
+On the map (`M`), a click on the island plants a tree there. The header counts one more and
+*A tree was planted* appears. A drag still moves the map without planting.
 
 ![Achievement unlocked: Gardener](../images/tutorial/quest/achievement-gardener.svg)
 
