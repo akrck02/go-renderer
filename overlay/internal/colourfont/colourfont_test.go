@@ -307,11 +307,9 @@ func TestARuneOutsideUnicodeHasNoPicture(test *testing.T) {
 
 // In index formats 1 and 3 a glyph's picture runs from its offset to the next glyph's, and the
 // OpenType specification says a glyph whose two offsets are equal has no picture (a gap in the
-// range the subtable covers). The reader reads only the first offset, so such a glyph shows the
-// next glyph's picture: the second of three characters, given no picture, is drawn blue, as the
-// third.
+// range the subtable covers). Read from its first offset alone, such a glyph would show the next
+// glyph's picture: here the second of three characters, given none.
 func TestAGlyphWhoseOffsetsAreEqualHasNoPicture(test *testing.T) {
-	test.Skip("hunter: a glyph with no picture in index formats 1 and 3 shows the next glyph's (round 330)")
 	const bodyStart = 8 + 48 + 8 + 8 // CBLC's header, its strike, the index array, the subtable's header
 	characters := []rune{'🌊', '🌋', '🌌'}
 	for indexFormat, offsetSize := range map[uint16]int{1: 4, 3: 2} {
@@ -332,11 +330,10 @@ func TestAGlyphWhoseOffsetsAreEqualHasNoPicture(test *testing.T) {
 }
 
 // A format 12 group maps a run of characters to glyphs from its first, and glyphs are 16-bit:
-// a run from 0xFFFF goes past the last glyph there is. The reader cuts the sum to 16 bits, so
-// the third character of a run starting at glyph 0xFFFF becomes glyph 1 and is drawn with another
-// character's picture, where the textbook gives it none.
+// a run from 0xFFFF goes past the last glyph there is. Cut to 16 bits, the third character of a
+// run starting at glyph 0xFFFF would become glyph 1 and be drawn with another character's
+// picture, where the textbook gives it none.
 func TestACharacterPastTheLastGlyphHasNoPicture(test *testing.T) {
-	test.Skip("hunter: a cmap group past glyph 0xFFFF wraps round to another character's picture (round 330)")
 	whole := colourfonttest.Font(wave)
 	big := binary.BigEndian
 	characterMap := []byte{0, 0, 0, 1, 0, 3, 0, 10, 0, 0, 0, 12}

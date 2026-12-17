@@ -2,6 +2,7 @@ package colourfont
 
 import (
 	"encoding/binary"
+	"math"
 
 	"github.com/akrck02/go-renderer/failure"
 )
@@ -76,10 +77,20 @@ func groupGlyph(groups []byte, character uint32) uint16 {
 		case character > end:
 			low = middle + 1
 		default:
-			return uint16(binary.BigEndian.Uint32(group[8:]) + character - start)
+			return glyphInGroup(binary.BigEndian.Uint32(group[8:]), character-start)
 		}
 	}
 	return 0
+}
+
+// glyphInGroup is the glyph a format 12 group gives the character at a place in its run, from its
+// first glyph, or 0 past the last glyph there is (glyphs are 16-bit).
+func glyphInGroup(first, place uint32) uint16 {
+	glyph := uint64(first) + uint64(place)
+	if glyph > math.MaxUint16 {
+		return 0
+	}
+	return uint16(glyph)
 }
 
 // segmentGlyph reads format 4: segments of characters, each with a delta or a range of glyphs.

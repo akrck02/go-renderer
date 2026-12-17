@@ -168,15 +168,17 @@ func glyphOffset(indexFormat uint16, body []byte, first, glyph uint16) (offset u
 	position := int(glyph - first)
 	switch indexFormat {
 	case 1:
-		if 4*position+4 > len(body) {
+		if 4*position+8 > len(body) {
 			return 0, nil, false
 		}
-		return uint64(binary.BigEndian.Uint32(body[4*position:])), nil, true
+		start, end := binary.BigEndian.Uint32(body[4*position:]), binary.BigEndian.Uint32(body[4*position+4:])
+		return uint64(start), nil, start != end // equal offsets: a glyph with no picture
 	case 3:
-		if 2*position+2 > len(body) {
+		if 2*position+4 > len(body) {
 			return 0, nil, false
 		}
-		return uint64(binary.BigEndian.Uint16(body[2*position:])), nil, true
+		start, end := binary.BigEndian.Uint16(body[2*position:]), binary.BigEndian.Uint16(body[2*position+2:])
+		return uint64(start), nil, start != end
 	case 2:
 		if len(body) < 12 {
 			return 0, nil, false
