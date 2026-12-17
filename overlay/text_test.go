@@ -322,7 +322,8 @@ func TestOnlyTextThatReachesTheFramePaints(test *testing.T) {
 // Marks typed out of Unicode's order, or past a mark with no composed letter, still compose with
 // their letter as NFC composes them: appendRunes promises that "a letter and an accent written
 // apart are appended as one character when Unicode has it", and NFC reorders a mark below typed
-// after one above (as some keyboards type ệ) and composes past a mark it cannot compose.
+// after one above (as some keyboards type ệ), composes past a mark it cannot compose, and splits
+// a letter written whole (ê) to put a mark typed after it among its own.
 // Done again in a kept slice, it allocates nothing, as every frame does it.
 func TestMarksOutOfOrderComposeAsUnicodeHasThem(test *testing.T) {
 	cases := []struct {
@@ -331,14 +332,16 @@ func TestMarksOutOfOrderComposeAsUnicodeHasThem(test *testing.T) {
 	}{
 		{"e\u0302\u0323", []rune{0x1EC7}},         // circumflex, then dot below: NFC gives ệ
 		{"e\u0331\u0301", []rune{0x00E9, 0x0331}}, // macron below has no composed e, the acute does
+		{"\u00EA\u0323", []rune{0x1EC7}},          // ê written whole, then dot below: NFC gives ệ
+		{"\u00E9\u0323", []rune{0x1EB9, 0x0301}},  // é written whole, then dot below: ẹ and the acute
 	}
 	for _, testCase := range cases {
 		if got := appendRunes(nil, testCase.text); !slices.Equal(got, testCase.want) {
 			test.Errorf("%+q is appended as %U, want %U as NFC writes it", testCase.text, got, testCase.want)
 		}
 	}
-	kept := appendRunes(nil, "e\u0302\u0323 e\u0331\u0301")
-	if allocations := testing.AllocsPerRun(10, func() { kept = appendRunes(kept[:0], "e\u0302\u0323 e\u0331\u0301") }); allocations != 0 {
+	kept := appendRunes(nil, "e\u0302\u0323 e\u0331\u0301 \u00EA\u0323")
+	if allocations := testing.AllocsPerRun(10, func() { kept = appendRunes(kept[:0], "e\u0302\u0323 e\u0331\u0301 \u00EA\u0323") }); allocations != 0 {
 		test.Errorf("ordering and composing marks again in a kept slice allocates %v times, want 0", allocations)
 	}
 }

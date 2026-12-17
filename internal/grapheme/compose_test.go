@@ -38,6 +38,23 @@ func TestALetterAndAMarkComposeAsUnicodeWritesThem(test *testing.T) {
 	}
 }
 
+// A character written whole decomposes into the letter and the mark it is composed from, and
+// composing them back gives it again; a character that is not composed decomposes into nothing.
+func TestAComposedCharacterDecomposesIntoItsLetterAndMark(test *testing.T) {
+	letter, mark, found := Decomposed('ệ')
+	if letter != 'ẹ' || mark != 0x0302 || !found {
+		test.Errorf("Decomposed(ệ) = %q, %U, %v; want ẹ, U+0302, true", letter, mark, found)
+	}
+	if _, _, found := Decomposed('e'); found {
+		test.Error("e decomposes, though it is not composed")
+	}
+	for pair, composed := range compositions {
+		if letter, mark, _ := Decomposed(composed); letter != pair[0] || mark != pair[1] {
+			test.Errorf("%U decomposes into %U and %U, want %U and %U", composed, letter, mark, pair[0], pair[1])
+		}
+	}
+}
+
 // Marks carry Unicode's canonical combining class, the order NFC puts them in after a letter:
 // below (220) before above (230). Letters and characters that are no mark have class 0.
 func TestAMarkHasTheCombiningClassUnicodeGivesIt(test *testing.T) {

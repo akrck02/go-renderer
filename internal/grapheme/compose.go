@@ -14,6 +14,23 @@ func Composed(letter, mark rune) (rune, bool) {
 	return composed, found
 }
 
+// Decomposed is the letter and the mark Unicode composes a character from (ẹ and U+0302 for ệ),
+// and whether it is composed: Composed undone. A mark typed after a letter written whole is put
+// among the letter's own marks this way, as NFC does.
+func Decomposed(character rune) (letter, mark rune, found bool) {
+	pair, found := decompositions[character]
+	return pair[0], pair[1], found
+}
+
+// decompositions are the compositions the other way round, made once from them.
+var decompositions = func() map[rune][2]rune {
+	reversed := make(map[rune][2]rune, len(compositions))
+	for pair, composed := range compositions {
+		reversed[composed] = pair
+	}
+	return reversed
+}()
+
 // CombiningClass is a mark's canonical combining class, the number NFC orders marks by (220 for
 // U+0323, the dot below, 230 for U+0302, the circumflex), or 0 for a letter and most characters.
 // Two marks after a letter are put in the order of their classes before they compose, so a dot

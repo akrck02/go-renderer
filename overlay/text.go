@@ -181,9 +181,9 @@ func (painter *listPainter) runesOf(text string) []rune {
 // cost no allocation once a longer one has been seen. A letter and an accent written apart are
 // appended as one character when Unicode has it (grapheme.Composed): the fonts hold «é» whole
 // more often than a combining acute, and measuring, painting and cutting to fit all read the
-// text through here. The marks after a letter are put in Unicode's canonical order first, and
-// each composes unless a mark of the same class stays between, as NFC does. An accent joins only
-// a letter of the same text, not what into held before.
+// text through here. The marks after a letter, its own among them, are put in Unicode's canonical
+// order first. Each composes unless a mark of the same class stays between, as NFC does. An
+// accent joins only a letter of the same text, not what into held before.
 func appendRunes(into []rune, text string) []rune {
 	letter := -1 // where the letter the marks after it may join is; none before the text's first
 	for _, character := range text {
@@ -211,6 +211,9 @@ func composeMarks(into []rune, letter int) []rune {
 	if letter < 0 {
 		return into
 	}
+	if len(into) > letter+1 { // marks follow: they may go among the letter's own
+		into = decomposeLetter(into, letter)
+	}
 	marks := into[letter+1:]
 	orderCanonically(marks)
 	kept := letter + 1
@@ -228,6 +231,21 @@ func composeMarks(into []rune, letter int) []rune {
 		keptClass = class
 	}
 	return into[:kept]
+}
+
+// decomposeLetter writes into[letter] as its letter followed by its marks (ệ as e, U+0323 and
+// U+0302), as NFC does first, so the marks typed after it are ordered among them. A spacing mark
+// (class 0) stays composed: NFC would compose it back at once. It allocates only when into is full.
+func decomposeLetter(into []rune, letter int) []rune {
+	for {
+		base, mark, found := grapheme.Decomposed(into[letter])
+		if !found || grapheme.CombiningClass(mark) == 0 {
+			return into
+		}
+		into = append(into, 0) // room for the mark, in a slice kept from text to text
+		copy(into[letter+2:], into[letter+1:])
+		into[letter], into[letter+1] = base, mark
+	}
 }
 
 // orderCanonically sorts marks by their combining class, keeping marks of one class in the order
