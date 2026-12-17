@@ -260,3 +260,100 @@ func TestAPictureLargerThanItsMetricsCanSayIsRefused(test *testing.T) {
 		}
 	}
 }
+
+// tableOf is a copy of a font's table of a tag, as its directory says.
+func tableOf(test *testing.T, data []byte, tag string) []byte {
+	test.Helper()
+	for index := range int(binary.BigEndian.Uint16(data[4:])) {
+		record := 12 + 16*index
+		if string(data[record:record+4]) == tag {
+			offset, length := binary.BigEndian.Uint32(data[record+8:]), binary.BigEndian.Uint32(data[record+12:])
+			return slices.Clone(data[offset : offset+length])
+		}
+	}
+	test.Fatalf("the font has no %s table", tag)
+	return nil
+}
+
+// A font whose picture index (CBLC) or character map is empty, as a directory record of length 0
+// leaves it, is invalid, with the package's code.
+func TestAColourFontWithAnEmptyIndexOrCharacterMapIsInvalid(test *testing.T) {
+	whole := colourfonttest.Font(wave)
+	for _, empty := range []string{"CBLC", "cmap"} {
+		tables := map[string][]byte{}
+		for _, tag := range []string{"CBDT", "CBLC", "cmap"} {
+			if tag != empty {
+				tables[tag] = tableOf(test, whole, tag)
+			}
+		}
+		if _, err := Parse(colourfonttest.FileOf(tables)); !errors.Is(err, invalid) {
+			test.Errorf("with an empty %s: %v, not %s", empty, err, invalid.Name())
+		}
+	}
+}
+
+// Numbers that are no Unicode character (below 0, past U+10FFFF) have no picture.
+func TestARuneOutsideUnicodeHasNoPicture(test *testing.T) {
+	font, err := Parse(colourfonttest.Font(wave))
+	if err != nil {
+		test.Fatal(err)
+	}
+	for _, character := range []rune{-1, 0x110000, math.MaxInt32, wave + 0x110000} {
+		if picture, found := font.Picture(character); found {
+			test.Errorf("%#x has a picture: %+v", character, picture)
+		}
+	}
+}
+
+// In index formats 1 and 3 a glyph's picture runs from its offset to the next glyph's, and the
+// OpenType specification says a glyph whose two offsets are equal has no picture (a gap in the
+// range the subtable covers). The reader reads only the first offset, so such a glyph shows the
+// next glyph's picture: the second of three characters, given no picture, is drawn blue, as the
+// third.
+func TestAGlyphWhoseOffsetsAreEqualHasNoPicture(test *testing.T) {
+	test.Skip("hunter: a glyph with no picture in index formats 1 and 3 shows the next glyph's (round 330)")
+	const bodyStart = 8 + 48 + 8 + 8 // CBLC's header, its strike, the index array, the subtable's header
+	characters := []rune{'🌊', '🌋', '🌌'}
+	for indexFormat, offsetSize := range map[uint16]int{1: 4, 3: 2} {
+		font := colourfonttest.FontIndexedBy(indexFormat, characters...)
+		offsets := font[tableOffset(test, font, "CBLC")+bodyStart:]
+		copy(offsets[offsetSize:2*offsetSize], offsets[2*offsetSize:3*offsetSize]) // the second glyph ends where it starts
+		parsed, err := Parse(font)
+		if err != nil {
+			test.Fatal(err)
+		}
+		if _, found := parsed.Picture(characters[1]); found {
+			test.Errorf("format %d: a glyph with no picture has one", indexFormat)
+		}
+		if _, found := parsed.Picture(characters[2]); !found {
+			test.Errorf("format %d: the glyph after it lost its picture", indexFormat)
+		}
+	}
+}
+
+// A format 12 group maps a run of characters to glyphs from its first, and glyphs are 16-bit:
+// a run from 0xFFFF goes past the last glyph there is. The reader cuts the sum to 16 bits, so
+// the third character of a run starting at glyph 0xFFFF becomes glyph 1 and is drawn with another
+// character's picture, where the textbook gives it none.
+func TestACharacterPastTheLastGlyphHasNoPicture(test *testing.T) {
+	test.Skip("hunter: a cmap group past glyph 0xFFFF wraps round to another character's picture (round 330)")
+	whole := colourfonttest.Font(wave)
+	big := binary.BigEndian
+	characterMap := []byte{0, 0, 0, 1, 0, 3, 0, 10, 0, 0, 0, 12}
+	subtable := make([]byte, 16+12)
+	big.PutUint16(subtable, 12)
+	big.PutUint32(subtable[4:], uint32(len(subtable)))
+	big.PutUint32(subtable[12:], 1)
+	big.PutUint32(subtable[16:], 0x10000)
+	big.PutUint32(subtable[20:], 0x10002)
+	big.PutUint32(subtable[24:], 0xFFFF)
+	font, err := Parse(colourfonttest.FileOf(map[string][]byte{
+		"CBDT": tableOf(test, whole, "CBDT"), "CBLC": tableOf(test, whole, "CBLC"), "cmap": append(characterMap, subtable...),
+	}))
+	if err != nil {
+		test.Fatal(err)
+	}
+	if picture, found := font.Picture(0x10002); found {
+		test.Errorf("U+10002, mapped past the last glyph, has a picture: %+v", picture)
+	}
+}
