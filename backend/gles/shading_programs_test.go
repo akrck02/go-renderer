@@ -61,6 +61,11 @@ func TestADataTextureIsSentAsTheNearestHalfFloats(test *testing.T) {
 		{1e-9, 0x0000},                    // below it: zero
 		{1 + 1.0/2048 + 1.0/8192, 0x3c01}, // rounded to the nearest
 		{float32(math.NaN()), 0x7e00},
+		{65530, 0x7c00},           // rounded up past the largest: infinity
+		{1.5 / 33554432, 0x0001},  // three quarters of the smallest subnormal: rounded up to it
+		{-1.0 / 16777216, 0x8001}, // a subnormal keeps its sign
+		{2.75 / 16777216, 0x0003}, // a subnormal rounded to the nearest
+		{1.5 / 32768, 0x0300},     // just under the smallest normal: still a subnormal
 	}
 	for _, each := range cases {
 		if bits := halfFloatBits(each.value); bits != each.bits {
