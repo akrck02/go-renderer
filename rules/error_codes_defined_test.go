@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"cmp"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -228,5 +229,40 @@ func TestEveryCodeStartsWithItsPackagesName(test *testing.T) {
 		if !shape.MatchString(code.name) || (prefix != owner && prefix != formerPackageNames[owner]) {
 			test.Errorf("%s, defined in %s, is not %q followed by words joined by dashes", code.name, code.file, owner+".")
 		}
+	}
+}
+
+// A person who reads a code in the docs and searches the code for it must find it: every code a
+// page outside the proposals names, in backticks or not, is one failure.Define makes. A name is
+// taken for a code when it starts with a prefix some code has (opengl., loaders.…) and its words
+// are joined by dashes. Proposals are records of their time and may name codes since renamed.
+func TestEveryCodeTheDocsNameIsDefined(test *testing.T) {
+	defined, prefixes := map[string]bool{}, map[string]bool{}
+	for _, code := range definedCodes(test) {
+		defined[code.name] = true
+		prefix, _, _ := strings.Cut(code.name, ".")
+		prefixes[prefix] = true
+	}
+	named := regexp.MustCompile(`\b([a-z0-9]+)\.([a-z0-9]+(?:-[a-z0-9]+)+)\b`)
+	err := filepath.WalkDir("docs", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() && path == filepath.Join("docs", "proposals") {
+			return cmp.Or(err, filepath.SkipDir)
+		}
+		if entry.IsDir() || filepath.Ext(path) != ".md" {
+			return nil
+		}
+		page, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for _, match := range named.FindAllStringSubmatch(string(page), -1) {
+			if prefixes[match[1]] && !defined[match[0]] {
+				test.Errorf("%s names %s, which no failure.Define makes", path, match[0])
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		test.Fatal(err)
 	}
 }
