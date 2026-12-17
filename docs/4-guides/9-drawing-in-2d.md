@@ -79,7 +79,7 @@ A few things to notice:
 - **`FlatOnly`** asks for a window without a depth buffer: a flat interface does not need one.
 
 Over a 3D scene, the same list goes in `world.Overlay.Drawing` instead (see
-[the overlay](3-overlay.md#free-drawing-overlaydrawing)). In a browser, `gles.FlatRenderer` paints
+[the overlay](19-drawing-over-the-view.md)). In a browser, `gles.FlatRenderer` paints
 it, and on the 3DS `nintendo3ds.FlatRenderer`.
 
 ## Rectangles, shadows, text and icons
@@ -171,7 +171,7 @@ a GIF's is its first frame's, not its screen's (the canvas an animation plays on
 39 bytes can declare 12,336 pixels square), and a picture with a side of 0 is refused as damaged
 (`draw2d.image-not-decoded`).
 
-Lights over images and frosted glass are in [the overlay](3-overlay.md#pictures).
+Lights over images and frosted glass are in [the overlay](19-drawing-over-the-view.md#pictures).
 
 ## Paths and strokes
 

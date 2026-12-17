@@ -99,7 +99,8 @@ The menu on the left (or the files in `docs/`) follows this order.
 
 - [Architecture](4-guides/1-architecture.md)
 - [The viewer](4-guides/2-viewer.md): every key and option
-- [The overlay](4-guides/3-overlay.md): labels, header, notices, flat drawing
+- [The overlay](4-guides/3-overlay.md): labels, header, notices
+- [Drawing over the view](4-guides/19-drawing-over-the-view.md): free drawing, pictures, frosted glass, 2D lights
 - [glTF extras](4-guides/4-gltf-extras.md)
 - [In a web browser](4-guides/5-web.md)
 - [The canvas as a window](4-guides/18-the-canvas-as-a-window.md): size, input, the loop and a lost context in a page
