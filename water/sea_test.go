@@ -79,3 +79,21 @@ func TestASeaCanBeMadeCoarser(test *testing.T) {
 		test.Errorf("the coarser surface has %d vertices, want 25, and the sea's shading", surface.Mesh.VertexCount())
 	}
 }
+
+// SeaSettings promise that a Size left at zero is 1000, and that the wave length and depths left
+// at zero follow from the size: a sea of zero settings must look as one 1000 wide. The surface and
+// floor grids do take 1000, but the wave length and the depths are worked out from the size as
+// given, 0: the floor then lies in the surface itself and the colour turns deep at once.
+func TestASeaOfZeroSizeTakesTheDefaultSizesMeasures(test *testing.T) {
+	test.Skip("hunter: a sea of Size 0 works out its wave length and depths from 0, not from its default 1000 (round 306)")
+	zero, sized := NewSea(SeaSettings{}), NewSea(SeaSettings{Size: defaultSize})
+	if zero.Shading().Parameters[measuresParameter] != sized.Shading().Parameters[measuresParameter] {
+		test.Errorf("a sea of zero settings has the measures %v, one %d wide %v",
+			zero.Shading().Parameters[measuresParameter], defaultSize, sized.Shading().Parameters[measuresParameter])
+	}
+	_, zeroFloor := zero.Nodes()
+	_, sizedFloor := sized.Nodes()
+	if zeroFloor.Transform != sizedFloor.Transform {
+		test.Errorf("a sea of zero settings has its floor at %v, one %d wide at %v", zeroFloor.Transform, defaultSize, sizedFloor.Transform)
+	}
+}
