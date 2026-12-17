@@ -11,6 +11,7 @@ import (
 	"unsafe"
 
 	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/overlay/lucide"
 	"github.com/akrck02/go-renderer/scene"
@@ -21,11 +22,11 @@ const smallDeviceSide = 256
 
 // paintOnASmallDevice paints a list for a few frames with a painter kept within smallDeviceSide,
 // and returns the painter and every warning it gave.
-func paintOnASmallDevice(test *testing.T, list *draw2d.List, frames int) (*Painter, []string) {
+func paintOnASmallDevice(test *testing.T, list *draw2d.List, frames int) (*Painter, []error) {
 	test.Helper()
 	painter := newTestPainter(test)
-	var warnings []string
-	painter.Warn = func(message string) { warnings = append(warnings, message) }
+	var warnings []error
+	painter.Warn = func(problem error) { warnings = append(warnings, problem) }
 	painter.SetLargestTextureSide(smallDeviceSide)
 	for range frames {
 		painter.paint(&scene.Overlay{Drawing: list}, nil, layoutFrame{Width: 800, Height: 600})
@@ -71,8 +72,8 @@ func TestAFullAtlasIsReportedOnceWithItsCode(test *testing.T) {
 	var list draw2d.List
 	writeMoreThanTheSmallAtlasHolds(&list)
 	_, warnings := paintOnASmallDevice(test, &list, 3)
-	if len(warnings) != 1 || !strings.HasPrefix(warnings[0], atlasFull.Name()) {
-		test.Fatalf("three frames past a full atlas warned %q; want one warning starting %s", warnings, atlasFull.Name())
+	if len(warnings) != 1 || !failure.Is(warnings[0], AtlasFull) {
+		test.Fatalf("three frames past a full atlas warned %q; want one warning starting %s", warnings, AtlasFull.Name())
 	}
 }
 
@@ -83,15 +84,15 @@ func TestAGlyphTooLargeIsReportedOnceWithItsCode(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	var warnings []string
-	painter.Warn = func(message string) { warnings = append(warnings, message) }
+	var warnings []error
+	painter.Warn = func(problem error) { warnings = append(warnings, problem) }
 	var list draw2d.List
 	list.Text("a", 0, 100, 16, draw2d.Regular, white)
 	for range 3 {
 		painter.paint(&scene.Overlay{Drawing: &list}, nil, layoutFrame{Width: 800, Height: 600})
 	}
-	if len(warnings) != 1 || !strings.HasPrefix(warnings[0], glyphTooLarge.Name()) {
-		test.Fatalf("three frames with the huge a warned %q; want one warning starting %s", warnings, glyphTooLarge.Name())
+	if len(warnings) != 1 || !failure.Is(warnings[0], GlyphTooLarge) {
+		test.Fatalf("three frames with the huge a warned %q; want one warning starting %s", warnings, GlyphTooLarge.Name())
 	}
 }
 
@@ -101,8 +102,8 @@ func TestAFullPicturesImageIsReportedOnceWithItsCode(test *testing.T) {
 		list.Image(stripes(smallDeviceSide, smallDeviceSide), draw2d.Rectangle{X: float32(number * 100), Width: 100, Height: 100}, 0, white)
 	}
 	_, warnings := paintOnASmallDevice(test, &list, 3)
-	if len(warnings) != 1 || !strings.HasPrefix(warnings[0], atlasFull.Name()) {
-		test.Fatalf("two pictures that cannot share the image warned %q; want one %s", warnings, atlasFull.Name())
+	if len(warnings) != 1 || !failure.Is(warnings[0], AtlasFull) {
+		test.Fatalf("two pictures that cannot share the image warned %q; want one %s", warnings, AtlasFull.Name())
 	}
 }
 
@@ -121,8 +122,8 @@ func TestANegativeSideHoldsNothing(test *testing.T) {
 	var list draw2d.List
 	list.Text("Harbour", 0, 40, 20, draw2d.Regular, white)
 	painter := newTestPainter(test)
-	var warnings []string
-	painter.Warn = func(message string) { warnings = append(warnings, message) }
+	var warnings []error
+	painter.Warn = func(problem error) { warnings = append(warnings, problem) }
 	painter.SetLargestTextureSide(-64)
 	painter.paint(&scene.Overlay{Drawing: &list}, nil, layoutFrame{Width: 800, Height: 600})
 	if side := painter.Atlas().Size(); side != 0 || len(warnings) != 1 {
@@ -179,7 +180,7 @@ func textQuads(test *testing.T, painter *Painter, list *draw2d.List) int {
 // next frame draws the same text from it.
 func TestTextDrawnBeforeTheLimitIsDrawnAgainWithinIt(test *testing.T) {
 	painter := newTestPainter(test)
-	painter.Warn = func(string) {}
+	painter.Warn = func(error) {}
 	var list draw2d.List
 	list.Text("Harbour", 0, 40, 20, draw2d.Regular, white)
 	before := textQuads(test, painter, &list)
@@ -198,8 +199,8 @@ func TestTextDrawnBeforeTheLimitIsDrawnAgainWithinIt(test *testing.T) {
 func TestASideSmallerThanAGlyphOrAPictureWarnsOnceAndGoesOn(test *testing.T) {
 	for _, side := range []int{1, 2, 8} {
 		painter := newTestPainter(test)
-		var warnings []string
-		painter.Warn = func(message string) { warnings = append(warnings, message) }
+		var warnings []error
+		painter.Warn = func(problem error) { warnings = append(warnings, problem) }
 		painter.SetLargestTextureSide(side)
 		var list draw2d.List
 		list.Text("Harbour", 0, 40, 20, draw2d.Regular, white)
@@ -216,7 +217,7 @@ func TestASideSmallerThanAGlyphOrAPictureWarnsOnceAndGoesOn(test *testing.T) {
 // A device that answers no largest side at all (Limits' zero value) must not stop the program.
 func TestASideOfZeroDoesNotHangThePainter(test *testing.T) {
 	painter := newTestPainter(test)
-	painter.Warn = func(string) {}
+	painter.Warn = func(error) {}
 	painter.SetLargestTextureSide(0)
 	var list draw2d.List
 	list.Text("Harbour", 0, 40, 20, draw2d.Regular, white)
@@ -245,8 +246,8 @@ func TestTitlesInSeveralFacesAndSizesAreDrawnWhole(test *testing.T) {
 	unlimited := newTestPainter(test)
 	want := textQuads(test, unlimited, &list)
 	painter := newTestPainter(test)
-	var warnings []string
-	painter.Warn = func(message string) { warnings = append(warnings, message) }
+	var warnings []error
+	painter.Warn = func(problem error) { warnings = append(warnings, problem) }
 	painter.SetLargestTextureSide(2048)
 	for frame := range 2 {
 		if drawn := textQuads(test, painter, &list); drawn != want || len(warnings) != 0 {
@@ -270,8 +271,8 @@ func TestIconsAreFoundByName(test *testing.T) {
 
 func TestUnknownIconsWarnOnceAndDrawNothing(test *testing.T) {
 	painter := newTestPainter(test)
-	var warnings []string
-	painter.Warn = func(message string) { warnings = append(warnings, message) }
+	var warnings []error
+	painter.Warn = func(problem error) { warnings = append(warnings, problem) }
 	overlay := &scene.Overlay{}
 	overlay.AddLabel(&scene.Label{Icon: "sea-serpent", Point: graphics.Vector{0, 0, 0, 1}})
 	frame := testFrame()
@@ -280,7 +281,7 @@ func TestUnknownIconsWarnOnceAndDrawNothing(test *testing.T) {
 			test.Fatalf("an unknown icon alone draws nothing, got %d quads", len(quads))
 		}
 	}
-	if len(warnings) != 1 || !strings.Contains(warnings[0], "sea-serpent") {
+	if len(warnings) != 1 || !failure.Is(warnings[0], IconUnknown) || !strings.Contains(warnings[0].Error(), "sea-serpent") {
 		test.Fatalf("expected one warning, got %v", warnings)
 	}
 }
@@ -289,7 +290,7 @@ func TestUnknownIconsWarnOnceAndDrawNothing(test *testing.T) {
 // the frame could not draw starts empty in every frame, rather than growing by one each frame.
 func TestTheIconsAFrameCouldNotDrawAreForgottenOnceTold(test *testing.T) {
 	painter := newTestPainter(test)
-	painter.Warn = func(string) {}
+	painter.Warn = func(error) {}
 	overlay := &scene.Overlay{}
 	overlay.AddLabel(&scene.Label{Icon: "sea-serpent", Point: graphics.Vector{0, 0, 0, 1}})
 	for range 3 {
@@ -306,8 +307,8 @@ func TestWithoutWarnAProblemGoesToTheDefaultLogger(test *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
 	defer slog.SetDefault(previous)
 	painter := newTestPainter(test)
-	painter.Report("the lights are off")
-	if !strings.Contains(logged.String(), "level=WARN") || !strings.Contains(logged.String(), "the lights are off") {
+	painter.Report(AtlasFull)
+	if !strings.Contains(logged.String(), "level=WARN") || !strings.Contains(logged.String(), AtlasFull.Name()) {
 		test.Fatalf("logged %q", logged.String())
 	}
 }
@@ -348,13 +349,13 @@ func TestOnlyTheNodesOfShownLabelsAreFollowed(test *testing.T) {
 
 // paintedIcon paints one label with an icon, with the Go Regular and an icon font of the
 // overlay's files, and returns how many quads it drew and the warnings it gave.
-func paintedIcon(test *testing.T, iconFont, icon string) (quads int, warnings []string) {
+func paintedIcon(test *testing.T, iconFont, icon string) (quads int, warnings []error) {
 	test.Helper()
 	painter, err := NewPainter(withBuiltInFonts(test, Fonts{Regular: readFontFile(test, "smallfonts/Go-Regular.ttf"), Icons: readFontFile(test, iconFont)}))
 	if err != nil {
 		test.Fatal(err)
 	}
-	painter.Warn = func(message string) { warnings = append(warnings, message) }
+	painter.Warn = func(problem error) { warnings = append(warnings, problem) }
 	overlay := &scene.Overlay{}
 	overlay.AddLabel(&scene.Label{Icon: icon, Point: graphics.Vector{0, 0, 0, 1}})
 	return len(painter.paint(overlay, nil, testFrame())), warnings
@@ -363,7 +364,7 @@ func paintedIcon(test *testing.T, iconFont, icon string) (quads int, warnings []
 // An icon the given font lacks draws nothing, as an unknown name does, and so it is reported once,
 // as an unknown name is: a program that gave a part of Lucide learns which icon it left out.
 func TestAnIconTheGivenFontLacksIsReported(test *testing.T) {
-	if _, warnings := paintedIcon(test, "lucide/lucide-small.ttf", "ship"); len(warnings) != 1 {
+	if _, warnings := paintedIcon(test, "lucide/lucide-small.ttf", "ship"); len(warnings) != 1 || !failure.Is(warnings[0], IconNotInFont) {
 		test.Errorf("an icon the given font lacks gave the warnings %q, want one", warnings)
 	}
 }

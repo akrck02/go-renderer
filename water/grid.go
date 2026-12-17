@@ -4,12 +4,8 @@ import "github.com/akrck02/go-renderer/scene"
 
 // newSurfaceGrid makes the sea's surface, size wide, as a grid whose cells are small near its
 // centre (under the camera, which it follows) and large far away, so a surface the tide lifts
-// meets the coast accurately nearby. A size not above zero is defaultSize; divisions not above
-// zero, defaultGridDivisions.
+// meets the coast accurately nearby. Divisions not above zero are defaultGridDivisions.
 func newSurfaceGrid(size float32, divisions int, material *scene.Material) *scene.Mesh {
-	if !(size > 0) {
-		size = defaultSize
-	}
 	if divisions <= 0 {
 		divisions = defaultGridDivisions
 	}
@@ -45,11 +41,8 @@ func denseNearCentre(index, count int) float32 {
 	return linear * linear
 }
 
-// newFloorPlane makes the sea's floor: one square, size wide (defaultSize when not above zero).
+// newFloorPlane makes the sea's floor: one square, size wide.
 func newFloorPlane(size float32, material *scene.Material) *scene.Mesh {
-	if !(size > 0) {
-		size = defaultSize
-	}
 	half := size / 2
 	return &scene.Mesh{
 		Name:      "water floor",

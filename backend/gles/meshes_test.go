@@ -214,13 +214,13 @@ func (fake *pieceRecorder) DrawElements(mode Enum, count int, kind Enum, offset 
 }
 
 // newFittedScene is a renderer on a device with these limits, and the notices it reports.
-func newFittedScene(test *testing.T, limits Limits) (*pieceRecorder, *SceneRenderer, *[]string) {
+func newFittedScene(test *testing.T, limits Limits) (*pieceRecorder, *SceneRenderer, *[]error) {
 	test.Helper()
 	fake := &pieceRecorder{recorder: newRecorder()}
 	fake.limits = limits
 	renderer := sceneRendererOn(test, fake)
-	reported := &[]string{}
-	renderer.quads.painter.Warn = func(message string) { *reported = append(*reported, message) }
+	reported := &[]error{}
+	renderer.quads.painter.Warn = func(problem error) { *reported = append(*reported, problem) }
 	return fake, renderer, reported
 }
 
@@ -283,7 +283,7 @@ func TestAMeshTooLargeForTheDevicesIndicesIsDrawnInPiecesThatFit(test *testing.T
 			test.Errorf("a piece of %d indices uploads %d vertices", piece.count, len(piece.vertices))
 		}
 	}
-	if !slices.Equal(*reported, []string{MeshSplit.Error()}) {
+	if !slices.Equal(*reported, []error{MeshSplit}) {
 		test.Errorf("the program was told %q, want the split once", *reported)
 	}
 }
@@ -335,7 +335,7 @@ func TestAnUnchangedFrameOfFittedMeshesAndPicturesAllocatesNothing(test *testing
 	fake := quietRecorder{newRecorder()}
 	fake.limits = smallDevice
 	renderer := sceneRendererOn(test, fake)
-	renderer.quads.painter.Warn = func(string) {}
+	renderer.quads.painter.Warn = func(error) {}
 	_, _, lens := newTexturedScene(test)
 	world := scene.New()
 	picture := &scene.Texture{Picture: draw2d.NewBlankImage(256, 256)}
@@ -490,7 +490,7 @@ func TestEveryPieceOfAChangedSplitMeshReadsItsOwnVerticesUVs(test *testing.T) {
 	pieces.limits = smallDevice
 	fake := &uvRecorder{pieceRecorder: pieces, data: map[Buffer][]byte{}}
 	renderer := sceneRendererOn(test, fake)
-	renderer.quads.painter.Warn = func(string) {}
+	renderer.quads.painter.Warn = func(error) {}
 	texture := &scene.Texture{Picture: draw2d.NewBlankImage(8, 8)}
 	mesh := gridMesh(260)
 	mesh.Material = &scene.Material{Texture: texture}

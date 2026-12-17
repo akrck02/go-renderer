@@ -5,17 +5,17 @@ import "github.com/akrck02/go-renderer/overlay/lucide"
 ```
 
 Package lucide embeds the Lucide icon font (https://lucide.dev, ISC licence,
-see LICENSE) and the table from icon names ("anchor", "sailboat", "clock"…) to
-its characters, so the overlay can draw icons by name. The font and the table
-are copied from the lucide-static npm package; generate.go explains how to
-update them.
+see LICENSE). It also embeds the table from icon names ("anchor", "sailboat",
+"clock"…) to its characters, so the overlay can draw icons by name. The font and
+the table are copied from the lucide-static npm package; generate.go explains
+how to update them.
 
 The whole font is about 900 KB (416 KB compressed). A program that must download
-little (a web page) can be built with the smallfonts tag, which embeds only
-SmallIcons, cut from it by ../smallfonts/cut.go: every other icon then draws
-nothing. A program that brings its own icon font, or draws none, can be built
-with the ownicons tag, which embeds none: it gives the font itself in the
-overlay's Fonts.Icons.
+little (a web page) can be built with the smallfonts tag. It embeds only
+SmallIcons, cut from the font by ../smallfonts/cut.go, and every other icon
+then draws nothing. A program that brings its own icon font, or draws none,
+can be built with the ownicons tag, which embeds none: it gives the font itself
+in the overlay's Fonts.Icons.
 
 ### Functions
 

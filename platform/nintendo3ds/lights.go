@@ -162,7 +162,7 @@ func (pass *lightPass) prepare(painter *overlay.Painter) bool {
 		pass.target = C.newLightTarget(pass.texture)
 	}
 	if pass.target == nil {
-		painter.Report(LightsUnlit.Error())
+		painter.Report(LightsUnlit)
 		pass.releaseTextures() // never drawn with, so they may go inside a frame
 		pass.failed = true
 		return false

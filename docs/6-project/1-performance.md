@@ -22,7 +22,7 @@ a procedural scene generator (terrain, towns, rivers, 87,069 instanced trees, fl
   whole whether they are visible, far away or behind the camera. The terrain is 0.63 M, the sky
   islands 0.21 M, the rest below 0.1 M.
 * The cost does not change at 640×400: the renderer is **bound by geometry, not by pixels**.
-* With shadows the CPU time jumps from 2.6 to ~21 ms: the driver stalls on the second full-scene
+* With shadows the CPU time jumps from 2.6 to ~21 ms. The driver stalls on the second full-scene
   pass (and the profiler waits for the GPU), so CPU time follows the GPU work.
 * Loading takes 55–140 ms and the first frame 25–90 ms (uploads): not a problem today.
 * The ground depth map (how deep the sea is, for the `water` package) costs nothing after the first frame (rendered
@@ -40,8 +40,8 @@ baseline table; the rows are in the results.
 * `scene.Mesh.Details` holds simpler versions with the apparent size (fraction of the screen
   height) below which each one is used; glTF mesh extras `"detail": [{"mesh", "screenSize"}]`.
 * Every instanced node is sorted into a grid of cells (about 64 instances each). Each pass (main
-  and shadows) keeps the cells inside its frustum, chooses a level per cell from the apparent size
-  of its largest instance at its nearest point, and draws one call per level. Instance buffers are
+  and shadows) keeps the cells inside its frustum. It chooses a level per cell from the apparent
+  size of its largest instance at its nearest point, and draws one call per level. Instance buffers are
   uploaded again only when the chosen cells change. Single meshes are culled by their box and use
   their levels too.
 * The shadow pass culls against the light's frustum and uses the same level as the main pass: one
@@ -56,12 +56,12 @@ baseline table; the rows are in the results.
 * **Steady measurements first.** With vsync the GPU idles between frames and lowers its speed,
   so the same configuration measured 10–16 ms. Benchmarks now disable vsync and add a second
   round without timer queries; its time between frames is the figure to compare (below).
-* **Terrain in chunks**, done in the exporter since the renderer already culls single
-  meshes by their box and picks their levels: the scene's exporter cuts the height grid into 64×64-cell
-  chunks, each with versions keeping one vertex in 2, 4 and 8 (used below 34 %, 17 % and 8.5 %
-  of the screen height), and skirts under the edges, deep enough for the largest difference
-  between a full and a coarsest edge, so neighbours of different detail leave no cracks. A
-  generic quadtree in the renderer was not needed.
+* **Terrain in chunks**, done in the exporter, since the renderer already culls single
+  meshes by their box and picks their levels. The scene's exporter cuts the height grid into
+  64×64-cell chunks. Each has versions keeping one vertex in 2, 4 and 8 (used below 34 %, 17 % and
+  8.5 % of the screen height). Each also has skirts under the edges, deep enough for the largest
+  difference between a full and a coarsest edge. So neighbours of different detail leave no
+  cracks. A generic quadtree in the renderer was not needed.
 * **Partial uploads**: `Instances.MarkChanged(indices...)` updates only those instances
   in the grid (their cell box grows if they move away) and rewrites only their slot in each batch
   holding them (`glBufferSubData`). Updating 1,000 of 87,000 instances costs 1.3 ms on the
@@ -70,21 +70,21 @@ baseline table; the rows are in the results.
 * **Processor side**: without timers it takes 0.7–1.4 ms per frame, so caching the
   command list is not worth it yet.
 * **Sky**: instead of a lower resolution (stars are one pixel wide), the sky is drawn
-  after the opaque scene with the depth test, so covered pixels cost nothing: 1.1 → 0.2 ms in the
+  after the opaque scene with the depth test. So covered pixels cost nothing: 1.1 → 0.2 ms in the
   overview, 1.5 → 0.6 ms walking. Transparent things (water, waterfalls) are drawn after it.
 
 ## Phase 3: size and loading
 
-* **Smaller files.** The exporter's glTF writer quantizes (`KHR_mesh_quantization`): colors in
-   one byte per channel, normals in one byte per component, 16-bit indices when they fit, and
-   positions in 16-bit integers with the center and the scale in the node; instance rotations and
-   colors are integers too. Meshes that are instanced keep float positions (the node scale would
-   distort every instance), and the levels of a terrain chunk share its box, since they are drawn
-   with the same node. The island goes from **76 MB to 33 MB** (19 → 10 MB zipped for sharing).
+* **Smaller files.** The exporter's glTF writer quantizes (`KHR_mesh_quantization`). Colors take
+   one byte per channel, normals one byte per component, and indices 16 bits when they fit.
+   Positions are 16-bit integers, with the center and the scale in the node. Instance rotations and
+   colors are integers too. Meshes that are instanced keep float positions, as the node scale would
+   distort every instance. The levels of a terrain chunk share its box, since they are drawn with
+   the same node. The island goes from **76 MB to 33 MB** (19 → 10 MB zipped for sharing).
    * Two fixes came with it. The renderer transformed normals with the model matrix itself,
      wrong for scales that differ per axis; it now uses the inverse transpose (no measurable
      cost). And with quantized positions the writer must store normals in the mesh's own
-     coordinates (world normals multiplied by the node scale, normalized): with world normals the
+     coordinates (world normals multiplied by the node scale, normalized). With world normals the
      terrain looked flatter. After both, renders differ from the float file by under one colour
      level on average.
    * Speed does not change (the loader expands to floats) and loading goes from ~60–100 ms to
@@ -97,15 +97,15 @@ baseline table; the rows are in the results.
 ## Small devices: nothing allocated per frame
 
 A phone, a browser tab and the 3DS have little memory, and Go's collector runs when allocations
-add up: a frame that allocates a little makes a pause every few seconds, which shows as a stutter.
-So what runs every frame or every key allocates nothing once its buffers have grown: the frame
-loop's clock, the input state, the 3DS's baking and layouts, Android's and the browser's frames
-and keys, and a headset's frame. A test beside each measures it with `testing.AllocsPerRun`, so a
+add up. A frame that allocates a little makes a pause every few seconds, which shows as a stutter.
+So what runs every frame or every key allocates nothing once its buffers have grown. That is the
+frame loop's clock, the input state, the 3DS's baking and layouts, Android's and the browser's
+frames and keys, and a headset's frame. A test beside each measures it with `testing.AllocsPerRun`, so a
 regression fails.
 
 Two allocations were hard to see because Go made them, not the code. Handing C the address of a
-Go variable moves the variable to the heap at every call (`go build -gcflags=-m` shows it), so
-Android passes small values by value and the headset's calls are marked `#cgo noescape`. And
+Go variable moves the variable to the heap at every call (`go build -gcflags=-m` shows it). So
+Android passes small values by value, and the headset's calls are marked `#cgo noescape`. And
 in a browser, every string read from a JavaScript event costs a couple of allocations in
 `syscall/js` itself: those are measured and bounded, not removed.
 

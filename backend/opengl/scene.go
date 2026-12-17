@@ -58,6 +58,9 @@ type SceneRenderer struct {
 	// their mesh (a program that replaces its meshes again and again would otherwise fill the
 	// GPU's memory with ones it no longer draws), or by Release.
 	meshes *handles.Made[*meshBuffers]
+	// meshesByAddress finds the buffers of a mesh the program wrote over in place (*mesh =
+	// rebuilt): its GPU slot then holds nothing of them, but its address is the same.
+	meshesByAddress map[weak.Pointer[scene.Mesh]]*meshBuffers
 	// batches are the instance batches it made: the planner's, deleted when it forgets them
 	// (ForgetBatch), and those of instance sets drawn whole (wholeInstances), deleted at the frame
 	// after the program lets go of their set, as the meshes are; all of them by Release.
@@ -114,8 +117,9 @@ func newSceneRenderer(fonts overlay.Fonts, groundDepthSide int32) (*SceneRendere
 	}
 	made.add(sky.delete)
 	renderer := &SceneRenderer{sceneProgram: sceneProgram, sky: sky, Shadows: DefaultShadowSettings(), profiler: newPassProfiler(),
-		meshes: handles.NewMade(deleteMesh), batches: handles.NewMade(deleteBatch),
+		meshesByAddress: map[weak.Pointer[scene.Mesh]]*meshBuffers{}, batches: handles.NewMade(deleteBatch),
 		shadings: handles.NewMade(deleteShadingProgram)}
+	renderer.meshes = handles.NewMade(renderer.deleteMesh)
 	renderer.self = weak.Make(renderer)
 	renderer.planner = sceneplan.NewPlanner(instanceBatches{owner: renderer.self})
 	sky.owner = renderer.self

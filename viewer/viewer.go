@@ -1,14 +1,15 @@
 // Package viewer is an interactive explorer for a scene.Scene: orbit and walking cameras, sun,
 // fog, shadows and vertical exaggeration controls, headless captures and benchmarks. Programs pass
-// an optional update function, called at every fixed step, to change the scene while it is shown
-// (a simulation, for example); the viewer itself knows nothing about what changes it.
+// an optional update function to change the scene while it is shown (a simulation, for example).
+// It is called at every fixed step; the viewer itself knows nothing about what changes it.
 //
 // Controls: left drag rotates, right drag pans, scroll zooms (orbit camera). Tab switches to
-// walking on the ground: WASD or the up and down arrows move, the left and right arrows turn, the
-// mouse looks while a button is held, shift runs, [ and ] change the walking speed. J/L turn the sun, I/K raise or lower it (below the horizon it is night), N jumps between
-// day and night, Z/X change the vertical exaggeration, F toggles fog, O toggles shadows. M switches
-// to a map: the ground from straight above without perspective, then an isometric view, then back;
-// on the map a left or right drag moves it, scroll zooms and Q/E turn it a quarter.
+// walking on the ground. There WASD or the up and down arrows move, and the left and right arrows
+// turn. The mouse looks while a button is held, shift runs, and [ and ] change the walking speed.
+// J/L turn the sun and I/K raise or lower it (below the horizon it is night). N jumps between day
+// and night, Z/X change the vertical exaggeration, F toggles fog and O toggles shadows. M switches
+// to a map: the ground from straight above without perspective, then an isometric view, then back.
+// On the map a left or right drag moves it, scroll zooms and Q/E turn it a quarter.
 package viewer
 
 import (
@@ -64,7 +65,7 @@ func Run(world *scene.Scene, options Options, title string, update UpdateFunc) e
 }
 
 // EditFunc changes the scene in answer to the user, at every step the viewer runs, before the
-// viewer's own controls; view tells where the camera that drew the last frame was, so the program
+// viewer's own controls. View tells where the camera that drew the last frame was, so the program
 // can find what the pointer is on (View.PointOnPlane, View.PointOnGround).
 type EditFunc func(world *scene.Scene, state *input.State, step float64, view View)
 
@@ -90,9 +91,7 @@ func (session *viewer) run(options Options, title string) error {
 // configure applies the options that do not need a window: where the view starts, how frames are
 // drawn, what is measured.
 func (session *viewer) configure(options Options) {
-	if options.Blocked != nil {
-		session.cameras.walk.Blocked = blockedWhereTheProgramSays(session.world, options.Blocked)
-	}
+	session.cameras.walk.Blocked = blockedFor(session.world, options.Blocked)
 	session.start(options.Start)
 	session.fixedTime = options.Rendering.FixedSeconds
 	session.shadowsEnabled = !options.Rendering.NoShadows

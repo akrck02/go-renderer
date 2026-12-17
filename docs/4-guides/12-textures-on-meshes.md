@@ -1,8 +1,9 @@
 # 🧱 Textures on meshes
 
-This guide is for a program that wants pictures on its 3D surfaces: a tiling detail (stones,
-panels, a grid), a picture it makes at run time, or the textures a model brings. At the end you
-will know how to give a material a texture, how it repeats, and what each target does with it.
+This guide is for a program that wants pictures on its 3D surfaces. That may be a tiling detail
+(stones, panels, a grid), a picture it makes at run time, or the textures a model brings. At the
+end you will know how to give a material a texture, how it repeats, and what each target does with
+it.
 
 <p align="center">
   <img alt="The sample island's village drawn by OpenGL: cobbles on the square, brick walls, a slate roof, a plank door and mottled ground, each a built-in texture" src="../images/textures-village.jpg" width="640">
@@ -26,19 +27,19 @@ grey one.
 
 **Where the texture lies** comes from the mesh's `UVs`, two numbers per vertex, as `Positions`
 has three: (0, 0) is the picture's top-left corner and (1, 1) its bottom-right. A mesh without UVs
-takes them from where its vertices are, one unit of the model a repeat: x and z on what faces up,
-along the wall and up on walls (`Mesh.SurfaceUVs`). That is how a terrain or a box made in code
+takes them from where its vertices are, one unit of the model a repeat. That is x and z on what
+faces up, and along the wall and up on walls (`Mesh.SurfaceUVs`). That is how a terrain or a box made in code
 can wear a tiling texture with no UVs at all.
 
 **How often it repeats** is `TextureScale`, the repeats for each unit of UV along u and v (0
-counts as 1), and `TextureOffset` slides it, in repeats.
+counts as 1). `TextureOffset` slides it, in repeats.
 
 ## The built-in textures
 
 `scene.BuiltInTexture(name)` makes a texture in Go the first time it is asked for and keeps it,
 so every material that asks for one shares it. Each is a square, 64 or 128 pixels a side, that
 repeats without a seam (a test checks each edge runs into the other). Each has a `Gain` that
-brings its average to white, so a cobbled square is as bright as its `BaseColor`; give a
+brings its average to white, so a cobbled square is as bright as its `BaseColor`. Give a
 picture of your own a `Gain` for the same:
 
 | Surfaces | Details |
@@ -61,7 +62,7 @@ poster := &scene.Texture{Picture: picture}
 
 Give it to as many materials as you like: each renderer uploads its pixels once for each way it is
 sampled (its `Wrap` and `Sharp`). To show other pixels, write them into `picture.Pixels` and call
-`picture.Changed()`: each renderer uploads it again, once, and every mesh that shows it changes. A
+`picture.Changed()`. Each renderer uploads it again, once, and every mesh that shows it changes. A
 picture's colours are sRGB, as a PNG's are, and come out as they went in under white light.
 
 | Setting | Values | Default |
@@ -76,11 +77,12 @@ picture's colours are sRGB, as a PNG's are, and come out as they went in under w
 
 ## Models that bring their own
 
-`gltf.LoadScene` and `ReadScene` read a glTF's materials' base colour texture: a PNG or JPEG
-inside the `.glb`, in a data URI (`data:`, in any case), or beside a `.gltf` (`LoadScene` only, as
-a scene read from bytes has no folder to look in). A mesh may carry several sets of UVs, and the
-texture says which one it is laid by (its `texCoord`, `TEXCOORD_0` when it names none), so that is
-the set read; a texture transform (`KHR_texture_transform`) is applied to it as the scene loads.
+`gltf.LoadScene` and `ReadScene` read a glTF's materials' base colour texture. It may be a PNG
+or JPEG inside the `.glb`, in a data URI (`data:`, in any case), or beside a `.gltf`. Beside is
+`LoadScene` only, as a scene read from bytes has no folder to look in. A mesh may carry several
+sets of UVs, and the texture says which one it is laid by (its `texCoord`, `TEXCOORD_0` when it
+names none). So that is the set read. A texture transform (`KHR_texture_transform`) is applied to
+it as the scene loads.
 The sampler's wrapping along u becomes `Wrap`, and a nearest magnification `Sharp`. Two
 materials that name the same texture share one `scene.Texture`, and two textures that name the
 same image share one picture: it is decoded once.
@@ -89,8 +91,8 @@ same image share one picture: it is decoded once.
 
 A texture that cannot be shown as the file says is refused, with an error whose code says why,
 rather than drawn some other way. `draw2d.DecodeImage` refuses a picture it cannot decode
-(`draw2d.image-not-decoded`) and one that declares more than 16,384 × 16,384 pixels
-(`draw2d.picture-too-large`), before it decodes a single one. The glTF loader holds a model's
+(`draw2d.image-not-decoded`). It refuses one that declares more than 16,384 × 16,384 pixels
+(`draw2d.picture-too-large`) before it decodes a single one. The glTF loader holds a model's
 textures to more:
 
 | What the file does | Code |
@@ -113,5 +115,5 @@ The numbers and the `mimeType` rules are the same for every part of a glTF file:
 | Metal | The same as the desktop; written without a Mac, still to be built and looked at on one |
 | Nintendo 3DS | Sides scaled to powers of two from 8 to 1024; RGBA8, RGB565 or ETC1; the texture multiplies the baked light. Water and moving nodes draw without it. See [the 3DS guide](8-3ds.md#textures) |
 
-A scene without textures costs what it did before them: UVs live in a buffer of their own, made
+A scene without textures costs what it did before them. UVs live in a buffer of their own, made
 only for meshes drawn with a texture (see [the measurements](../proposals/2-textures-on-meshes.md#measurements-2026-10-26)).

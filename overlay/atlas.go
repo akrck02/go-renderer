@@ -10,19 +10,20 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-// Atlas is one grey image holding the shapes the overlay draws: the glyphs of the text, the
-// icons, and the discs, rings and soft shadows that round the corners of pills and boxes. Every
-// picture is a coverage mask (0 = empty,
-// 255 = covered) that the backend tints when it draws it, so a single texture and a single draw
-// call paint the whole overlay.
+// Atlas is one grey image holding the shapes the overlay draws. These are the glyphs of the text,
+// the icons, and the discs, rings and soft shadows that round the corners of pills and boxes.
+// Every picture is a coverage mask (0 = empty, 255 = covered) that the backend tints when it
+// draws it. So a single texture and a single draw call paint the whole overlay.
 //
-// Pictures are added when first needed and never move. When the image is full during a frame
-// (PaintList, PaintScene), it first starts again, empty, and the frame is painted again: what
-// earlier frames needed (text at the sizes of a zoom passed through) is dropped, and only what
-// this frame needs is drawn again. It doubles in size, keeping what it had in the same place, only when one
-// frame's pictures do not fit it empty, or when the same picture keeps coming back after being
-// dropped (two text sizes in turn), so it does not empty itself every frame. Version changes whenever pixels change, so the backend knows to upload the
-// image again.
+// Pictures are added when first needed and never move. The image may be full during a frame
+// (PaintList, PaintScene). Then it first starts again, empty, and the frame is painted again.
+// What earlier frames needed (text at the sizes of a zoom passed through) is dropped, and only
+// what this frame needs is drawn again.
+//
+// It doubles in size, keeping what it had in the same place, in only two cases. One is when a
+// frame's pictures do not fit it empty. The other is when the same picture keeps coming back
+// after being dropped (two text sizes in turn). So it does not empty itself every frame. Version changes whenever
+// pixels change, so the backend knows to upload the image again.
 type Atlas struct {
 	Image   *image.Alpha
 	Version int
@@ -30,7 +31,7 @@ type Atlas struct {
 	shelves shelves
 	entries map[entryKey]atlasEntry
 	full    bool // a picture found no room at the largest side: it is not drawn
-	// refusedGlyph is why a glyph was last not drawn (glyphTooLarge), until the painter reports it
+	// refusedGlyph is why a glyph was last not drawn (GlyphTooLarge), until the painter reports it
 	refusedGlyph error
 	// restartable says the atlas may start again, empty, rather than grow, for a picture that
 	// finds no room (the painter's first pass over a frame); restarted says it did
@@ -353,7 +354,7 @@ func (atlas *Atlas) glyph(loaded *fonts, name faceName, size int, character rune
 // rasteriseGlyph draws a character of a face of size pixels into a mask of its own, and says
 // where it sits. A character the face lacks draws nothing and takes no room (face.Glyph would
 // rasterise the font's .notdef first, of any size). A glyph larger than largestGlyphInEms is not
-// drawn (glyphTooLarge), but keeps its advance, so the text around it keeps its place.
+// drawn (GlyphTooLarge), but keeps its advance, so the text around it keeps its place.
 func rasteriseGlyph(face font.Face, size int, character rune) (*image.Alpha, atlasEntry, error) {
 	if face == nil {
 		return nil, atlasEntry{}, nil
@@ -363,7 +364,7 @@ func rasteriseGlyph(face font.Face, size int, character rune) (*image.Alpha, atl
 		return nil, atlasEntry{}, nil
 	}
 	if isTooLarge(outline, size) {
-		return nil, atlasEntry{Advance: toPixels(advance)}, glyphTooLarge
+		return nil, atlasEntry{Advance: toPixels(advance)}, GlyphTooLarge
 	}
 	bounds, mask, maskPoint, advance, _ := face.Glyph(fixed.Point26_6{}, character) // found, as its bounds were
 	entry := atlasEntry{Offset: bounds.Min, Advance: toPixels(advance)}

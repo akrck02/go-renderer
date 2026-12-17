@@ -2,10 +2,10 @@ package nintendo3ds
 
 import (
 	"image"
-	"strings"
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/overlay"
 )
 
@@ -30,7 +30,7 @@ func paintList(painter *overlay.Painter, list *draw2d.List) {
 func TestTheFlatPainterKeepsItsImagesWithinTheLargestTexture(test *testing.T) {
 	const pictureSide = 900
 	painter := newTestFlatPainter(test)
-	painter.Warn = func(string) {} // atlas-full is expected here
+	painter.Warn = func(error) {} // atlas-full is expected here
 	list := &draw2d.List{}
 	for index := range 3 {
 		picture := draw2d.NewImage(image.NewNRGBA(image.Rect(0, 0, pictureSide, pictureSide)))
@@ -51,8 +51,8 @@ func TestTheFlatPainterKeepsItsImagesWithinTheLargestTexture(test *testing.T) {
 func TestPicturesPastTheLargestTextureAreToldAsTheOverlayFull(test *testing.T) {
 	const pictureSide = 900
 	painter := newTestFlatPainter(test)
-	var warnings []string
-	painter.Warn = func(message string) { warnings = append(warnings, message) }
+	var warnings []error
+	painter.Warn = func(problem error) { warnings = append(warnings, problem) }
 	list := &draw2d.List{}
 	for index := range 3 {
 		picture := draw2d.NewImage(image.NewNRGBA(image.Rect(0, 0, pictureSide, pictureSide)))
@@ -60,7 +60,7 @@ func TestPicturesPastTheLargestTextureAreToldAsTheOverlayFull(test *testing.T) {
 	}
 	paintList(painter, list)
 	paintList(painter, list)
-	if len(warnings) != 1 || !strings.HasPrefix(warnings[0], "overlay.atlas-full") {
+	if len(warnings) != 1 || !failure.Is(warnings[0], overlay.AtlasFull) {
 		test.Errorf("pictures past the largest texture were told as %q, want overlay.atlas-full once", warnings)
 	}
 }

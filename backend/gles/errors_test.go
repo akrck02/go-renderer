@@ -22,8 +22,8 @@ func TestAPictureTooLargeForTheDeviceIsReportedAsShrunkOnce(test *testing.T) {
 	for range 2 {
 		renderer.Draw(world, lens, 640, 480)
 	}
-	if !slices.Equal(*reported, []string{PictureShrunk.Error()}) {
+	if !slices.Equal(*reported, []error{PictureShrunk}) {
 		test.Errorf("two frames of a %d px wide picture on a %d px device reported %q, want %q once",
-			tooLarge.Pixels.Rect.Dx(), smallDevice.LargestTextureSide, *reported, PictureShrunk.Error())
+			tooLarge.Pixels.Rect.Dx(), smallDevice.LargestTextureSide, *reported, PictureShrunk.Name())
 	}
 }

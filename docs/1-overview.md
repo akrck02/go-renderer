@@ -98,13 +98,17 @@ The menu on the left (or the files in `docs/`) follows this order.
 **Guides: how each part works**
 
 - [Architecture](4-guides/1-architecture.md)
+- [The loop, the scene and input](4-guides/20-the-loop-the-scene-and-input.md): the immediate-mode loop, the retained scene, loading, input and cameras
 - [The viewer](4-guides/2-viewer.md): every key and option
-- [The overlay](4-guides/3-overlay.md): labels, header, notices, flat drawing
+- [The overlay](4-guides/3-overlay.md): labels, header, notices
+- [Drawing over the view](4-guides/19-drawing-over-the-view.md): free drawing, pictures, frosted glass, 2D lights
 - [glTF extras](4-guides/4-gltf-extras.md)
 - [In a web browser](4-guides/5-web.md)
+- [The canvas as a window](4-guides/18-the-canvas-as-a-window.md): size, input, the loop and a lost context in a page
 - [On Android](4-guides/6-android.md)
 - [Metal](4-guides/7-metal.md)
 - [On the Nintendo 3DS](4-guides/8-3ds.md)
+- [The 3DS's second screen, controls and memory](4-guides/21-3ds-screens-controls-and-memory.md)
 - [Drawing in 2D](4-guides/9-drawing-in-2d.md): shapes, text, images, paths and strokes
 - [Scenes in areas of the window](4-guides/10-scenes-in-areas.md): two views, a radar
 - [Reading pads and keys, and filling the screen](4-guides/11-pads-keys-and-the-whole-screen.md)
@@ -112,7 +116,8 @@ The menu on the left (or the files in `docs/`) follows this order.
 - [Drawing an SVG icon](4-guides/13-svg-icons.md): reading icon sets, and how a path becomes pixels
 - [Drawing for a headset](4-guides/14-headsets.md): OpenXR on Android, each eye's picture, the controllers
 - [When the device is small](4-guides/15-when-the-device-is-small.md): what is shrunk, split and said when a GPU takes less
-- [Text, notifications and access on Android](4-guides/16-android-text-and-access.md): the keyboard's text, notifications, TalkBack, emoji, choosing files
+- [Typing and pointing on Android](4-guides/16-android-text-and-access.md): the keyboard's text, mice, touchpads and pens
+- [Notifications, access and files on Android](4-guides/22-android-notifications-access-and-files.md): notifications, the phone's services, TalkBack, emoji, choosing files
 - [Text and fonts](4-guides/17-text-and-fonts.md): which fonts draw, other scripts, emoji, icons, smaller builds
 
 **Reference**
@@ -121,7 +126,11 @@ The menu on the left (or the files in `docs/`) follows this order.
 
 **When something goes wrong**
 
-- [Troubleshooting](7-troubleshooting.md): the errors people meet, and the fix
+- [Troubleshooting](7-troubleshooting/1-building-and-opening-a-window.md): the errors people meet, and the fix, in four pages:
+  [building and opening a window](7-troubleshooting/1-building-and-opening-a-window.md),
+  [messages while it runs](7-troubleshooting/2-messages-while-it-runs.md),
+  [files a program reads](7-troubleshooting/3-files-a-program-reads.md) and
+  [drivers and other platforms](7-troubleshooting/4-drivers-and-other-platforms.md)
 
 **The project**
 

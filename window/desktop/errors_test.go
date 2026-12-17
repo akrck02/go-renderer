@@ -13,7 +13,7 @@ func TestNotOnMainThreadIsNamedForItsPackage(test *testing.T) {
 }
 
 // troubleshootingPage is the page that tells a person what windowloop.not-on-main-thread means.
-const troubleshootingPage = "../../docs/7-troubleshooting.md"
+const troubleshootingPage = "../../docs/7-troubleshooting/1-building-and-opening-a-window.md"
 
 // The troubleshooting page and OnMainThread tell the same truth: only macOS checks the thread,
 // because only macOS needs the first one.

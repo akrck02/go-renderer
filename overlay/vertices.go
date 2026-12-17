@@ -6,8 +6,8 @@ import (
 	"github.com/akrck02/go-renderer/internal/shading"
 )
 
-// CornersPerQuad is how many corners a rectangle is drawn with: two triangles of three, since
-// OpenGL ES 2 cannot draw one rectangle many times (instancing).
+// CornersPerQuad is how many corners a rectangle is drawn with: two triangles of three. OpenGL
+// ES 2 cannot draw one rectangle many times (instancing).
 const CornersPerQuad = 6
 
 // FloatsPerVertex is how many floats one corner of a quad or a light takes. A quad's: screen position 2, atlas

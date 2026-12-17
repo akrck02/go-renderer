@@ -63,8 +63,9 @@ func TestATideWiderThanFloat32sWholeNumbersReadsItsLastCell(test *testing.T) {
 	}
 }
 
-// Cells counts a tide's cells only when both grids hold that many heights: the processor's
-// OffsetAt and the GPU's data texture read the same grids, or leave the sea still alike.
+// Cells counts a tide's cells only when both grids hold that many heights over an area of some
+// width and depth: the processor's OffsetAt and the GPU's data texture read the same grids, or
+// leave the sea still alike.
 func TestATidesCellsAreCountedOnlyWhenItsGridsHoldThem(test *testing.T) {
 	four := []float32{1, 2, 3, 4}
 	cases := []struct {
@@ -73,12 +74,14 @@ func TestATidesCellsAreCountedOnlyWhenItsGridsHoldThem(test *testing.T) {
 		cells    int
 		readable bool
 	}{
-		{"two by two", Tide{Columns: 2, Rows: 2, InPhase: four, InQuadrature: four}, 4, true},
-		{"no columns", Tide{Rows: 2, InPhase: four, InQuadrature: four}, 0, false},
-		{"sides below zero", Tide{Columns: -2, Rows: -2, InPhase: four, InQuadrature: four}, 0, false},
-		{"a short grid", Tide{Columns: 2, Rows: 2, InPhase: four, InQuadrature: four[:3]}, 0, false},
-		{"sides past an int", Tide{Columns: 1<<16 + 1, Rows: 1<<16 + 1, InPhase: four, InQuadrature: four}, 0, false},
-		{"sides whose product wraps 64 bits", Tide{Columns: sideThatWraps64, Rows: sideThatWraps64, InPhase: four, InQuadrature: four}, 0, false},
+		{"two by two", Tide{MaximumX: 1, MaximumZ: 1, Columns: 2, Rows: 2, InPhase: four, InQuadrature: four}, 4, true},
+		{"an area of no width", Tide{MinimumX: 1, MaximumX: 1, MaximumZ: 1, Columns: 2, Rows: 2, InPhase: four, InQuadrature: four}, 0, false},
+		{"an area of no depth", Tide{MaximumX: 1, MaximumZ: -1, Columns: 2, Rows: 2, InPhase: four, InQuadrature: four}, 0, false},
+		{"no columns", Tide{MaximumX: 1, MaximumZ: 1, Rows: 2, InPhase: four, InQuadrature: four}, 0, false},
+		{"sides below zero", Tide{MaximumX: 1, MaximumZ: 1, Columns: -2, Rows: -2, InPhase: four, InQuadrature: four}, 0, false},
+		{"a short grid", Tide{MaximumX: 1, MaximumZ: 1, Columns: 2, Rows: 2, InPhase: four, InQuadrature: four[:3]}, 0, false},
+		{"sides past an int", Tide{MaximumX: 1, MaximumZ: 1, Columns: 1<<16 + 1, Rows: 1<<16 + 1, InPhase: four, InQuadrature: four}, 0, false},
+		{"sides whose product wraps 64 bits", Tide{MaximumX: 1, MaximumZ: 1, Columns: sideThatWraps64, Rows: sideThatWraps64, InPhase: four, InQuadrature: four}, 0, false},
 	}
 	for _, each := range cases {
 		if cells, readable := each.tide.Cells(); cells != each.cells || readable != each.readable {

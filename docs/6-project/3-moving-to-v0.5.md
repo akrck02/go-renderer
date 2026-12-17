@@ -8,7 +8,7 @@ new paths, its code the new names, and `go vet` is clean.
 
 ## Why the folders changed
 
-Up to v0.4.0, every package sat at the root, side by side: a graphics API (`opengl`), a device
+Up to v0.4.0, every package sat at the root, side by side. A graphics API (`opengl`), a device
 (`android`), a helper of the window (`frameloop`) and a file format (`loaders`) all looked alike.
 A newcomer had to open each one to learn what it was.
 
@@ -158,30 +158,30 @@ other systems also print what the recipe does not read, such as C files that do 
 them; only the unused imports matter. The 3DS's own package needs TinyGo to be checked, so a
 package built for the 3DS that imports it keeps an unused camera import until
 `tinygo build -target=nintendo3ds` names it. The recipe was tried on copies of Go UI, Go Engine
-and a program written to hold the cases below: each vets clean for the desktop, the web page and
+and a program written to hold the cases below. Each vets clean for the desktop, the web page and
 Android.
 
 What the recipe cannot know, which the compiler then names:
 
-- A variable or parameter named like a renamed package (`window`, `desktop`, `gltf`, or
-  `viewpoint` in a file that used camera's aliases) hides the package where it lives, so
+- A variable or parameter named like a renamed package hides the package where it lives. That is
+  `window`, `desktop`, `gltf`, or `viewpoint` in a file that used camera's aliases. So
   `window.NewClock` or `gltf.ReadScene` stops compiling there: rename the variable (`glfwWindow`,
   `modelFile`, say).
 - An import of `camera` under another name (`cam "github.com/akrck02/go-renderer/camera"`) keeps
   its aliases (`cam.Lens`), which no longer exist: write them as `viewpoint.Lens` and import
   `viewpoint`.
 
-Paths outside Go files are yours to change by hand: scripts and CI that run `go test ./browser`
-or `go run github.com/akrck02/go-renderer`, and a build of the cut fonts, which now runs from
+Paths outside Go files are yours to change by hand. They are scripts and CI that run
+`go test ./browser` or `go run github.com/akrck02/go-renderer`. And a build of the cut fonts now runs from
 `overlay/smallfonts`.
 
-## A newer Go, and six changes besides names
+## A newer Go, and changes besides names
 
 v0.4.0 asked for Go 1.25.6; v0.5.0 asks for Go 1.27.4. `go get` raises the `go` line of your
-`go.mod` to match, and an older `go` command (from Go 1.21 on) then fetches Go 1.27.4 on its own,
-unless `GOTOOLCHAIN=local` tells it not to: then it stops and names the version it needs.
+`go.mod` to match. An older `go` command (from Go 1.21 on) then fetches Go 1.27.4 on its own,
+unless `GOTOOLCHAIN=local` tells it not to. Then it stops and names the version it needs.
 
-Six changes are not a removed name, so the table below cannot show them:
+These changes are not a removed name, so the table below cannot show them:
 
 - `gles.Functions` asks for three more methods: `DeleteBuffer`, `DeleteProgram` and `Limits`. The
   module's own (`android.OpenGL`, `browser.WebGL`) have them; a program with its own implementation
@@ -204,8 +204,8 @@ Six changes are not a removed name, so the table below cannot show them:
 - The backends not built yet (`software`, `vulkan`, `webgpu`, and Metal's immediate-mode
   `metal.Window` and `metal.Renderer`) name one `window.Unbuilt` value instead of two empty types
   each. `&software.Window{}` becomes `software.Window`, and `software.Renderer{}` becomes
-  `software.Renderer`; the same for the other three. All four now share one type, so a type
-  switch or assertion on `*software.Window` no longer compiles and cannot tell them apart: compare
+  `software.Renderer`; the same for the other three. All four now share one type. So a type
+  switch or assertion on `*software.Window` no longer compiles, and cannot tell them apart. Compare
   the value (`backend == software.Window`), or the error its methods return (`errors.Is(err,
   software.NotImplemented)`).
 - A window loop runs a frame with one call, `clock.Frame(app, window.Surface{Resized: resized},
@@ -220,13 +220,17 @@ Six changes are not a removed name, so the table below cannot show them:
   with `PaintScene` as before. `Paint(overlay, anchors, frame)` is gone. A call that wrapped a list
   in an overlay, `painter.Paint(&scene.Overlay{Drawing: list}, nil, overlay.Frame{Width: width,
   Height: height, Scale: scale})`, becomes `painter.PaintList(list, width, height, scale)`.
-  `Frame`, which only `Paint` took, is gone with it, and so are `Project` and `Projection`, which
+  `Frame`, which only `Paint` took, is gone with it. So are `Project` and `Projection`, which
   placed a world point on screen for the labels and had no caller outside the overlay.
+- `overlay.Painter`'s `Warn` and `Report` take an error, not a string, so a program tells the
+  problems apart by their codes: `failure.Is(problem, overlay.AtlasFull)`, `gles.MeshSplit`, and
+  the rest on the troubleshooting page. `painter.Warn = func(message string) {…}` becomes
+  `func(problem error) {…}`, and `problem.Error()` is the text it had before.
 
 ## Water moved out of the core
 
 The core no longer knows what a sea is. The sea, its tides, rivers and waterfalls are now the
-`water` package's, which sits beside the core and is built on pieces any surface can use: a
+`water` package's, which sits beside the core. It is built on pieces any surface can use: a
 material's own shading (`scene.Shading`), the ground's depth below a surface, and nodes that
 follow the camera. Reading them from a glTF file is `water/waterfile`'s. The recipe does not
 touch these names, and the compiler names each one a program still uses.

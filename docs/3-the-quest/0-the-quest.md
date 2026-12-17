@@ -2,9 +2,9 @@
 
 ![The quest map: Mason, Clockmaker, Weatherman, Herald, Gardener, Librarian, then the final challenge, Lighthouse keeper](../images/tutorial/quest/quest-map.svg)
 
-In six short lessons you build one program, a step at a time: a hill rising out of the sea, a
-lighthouse whose lamp turns, a forest that sways in the wind, the sky by day and by night, labels
-over things, and trees you plant with a click. Each lesson adds a little to the program of the one
+In six short lessons you build one program, a step at a time. It starts as a hill rising out of
+the sea. Then come a lighthouse whose lamp turns and a forest that sways in the wind. Then the sky
+by day and by night, labels over things, and trees you plant with a click. Each lesson adds a little to the program of the one
 before it and ends with something you can run.
 
 ![The island at the end of lesson 4: a lighthouse among trees, a label over it, a header, a notice and a card of the program's own](../images/tutorial/tutorial-4.jpg)
@@ -12,7 +12,9 @@ before it and ends with something you can run.
 **Before you start**, follow [Get started](../2-get-started.md): Go, a C compiler and Go Renderer
 cloned beside your module. Each lesson takes ten to twenty minutes.
 
-Every lesson has the same shape, as in a quest: **the idea** in everyday words, **the code**, a **checkpoint** to know it works, a **bonus** with its solution folded, and an **achievement** to unlock. A final challenge waits at the end of lesson 6.
+Every lesson has the same shape, as in a quest. It gives **the idea** in everyday words, then
+**the code**, and a **checkpoint** to know it works. Then come a **bonus** with its solution
+folded, and an **achievement** to unlock. A final challenge waits at the end of lesson 6.
 
 | Lesson | You learn | You end with |
 |---|---|---|
@@ -28,10 +30,10 @@ under it. The [complete program](5-editing-with-the-pointer.md#the-whole-program
 of lesson 5.
 
 > 💡 **Captures.** From lesson 1 on, your program registers the viewer's flags (`options.RegisterFlags`). `-capture shot.png`
-> draws one frame into a picture and exits, which is how the pictures in these lessons were made;
+> draws one frame into a picture and exits. That is how the pictures in these lessons were made.
 > `-time 3` draws it as if three seconds had passed, so two captures can be compared. Every
-> picture of a lesson's program is `go run . -width 800 -height 450 -time 2 -capture shot.png`
-> (with `-night` or `-map` where the page says so), drawn from the code on its page; a test in
+> picture of a lesson's program is `go run . -width 800 -height 450 -time 2 -capture shot.png`,
+> drawn from the code on its page. Where the page says so, it adds `-night` or `-map`. A test in
 > `rules/lesson_pictures_test.go` checks they still match, so what you see is what you will get.
 
 ---

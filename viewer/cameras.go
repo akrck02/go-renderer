@@ -47,22 +47,19 @@ func newMapFor(world *scene.Scene, center graphics.Vector, size float32) *camera
 func newWalkFor(world *scene.Scene, center graphics.Vector, size float32) *camera.Walk {
 	walk := camera.NewWalk(center[0], center[2], size*0.00004, size*0.00075)
 	walk.Ground = world.GroundHeight
-	walk.Blocked = func(x, z float32) bool { return hasNoGround(world, x, z) }
+	walk.Blocked = blockedFor(world, nil)
 	return walk
 }
 
-// blockedWhereTheProgramSays stops the walker where a program's Blocked says, and wherever there
-// is no ground.
-func blockedWhereTheProgramSays(world *scene.Scene, blocked func(x, z float32) bool) func(x, z float32) bool {
+// blockedFor stops the walker wherever there is no ground, and where a program's blocked says
+// (nil says nowhere).
+func blockedFor(world *scene.Scene, blocked func(x, z float32) bool) func(x, z float32) bool {
 	return func(x, z float32) bool {
-		return hasNoGround(world, x, z) || blocked(x, z)
+		if _, found := world.GroundHeight(x, z); !found {
+			return true
+		}
+		return blocked != nil && blocked(x, z)
 	}
-}
-
-// hasNoGround reports whether a point has no ground to walk on.
-func hasNoGround(world *scene.Scene, x, z float32) bool {
-	_, found := world.GroundHeight(x, z)
-	return !found
 }
 
 // walkingSpeedLimits keeps [ and ] within a range around both the scene's size and the speed walking starts at, so

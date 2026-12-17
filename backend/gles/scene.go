@@ -13,16 +13,16 @@ import (
 	"github.com/akrck02/go-renderer/viewpoint"
 )
 
-// SceneRenderer draws a scene.Scene in its simplest form: lit meshes and instances, the light of
-// the time of day, a few point lights a draw, fog, translucent surfaces and, over them, the overlay
-// (labels, header, notices and the program's draw list). What a frame draws (culling, levels of detail, order) is planned by
-// sceneplan, like on the desktop.
+// SceneRenderer draws a scene.Scene in its simplest form. It draws lit meshes and instances, the
+// light of the time of day, a few point lights a draw, fog and translucent surfaces. Over them it
+// paints the overlay: labels, header, notices and the program's draw list. What a frame draws
+// (culling, levels of detail, order) is planned by sceneplan, like on the desktop.
 //
 // It is a first step, not the desktop renderer: there are no shadows, sky dome, waves, wind or
 // snow. Of a scene.Material it honours, as the desktop does, the kind, colour, texture,
-// transparency, Additive, AlphaCutoff, DoubleSided and DepthBias; it does not read Sway (there
+// transparency, Additive, AlphaCutoff, DoubleSided and DepthBias. It does not read Sway (there
 // is no wind to bend a plant) or Foliage (leaves keep their colour through the seasons). OpenGL
-// ES 2 cannot draw instances, so each batch of instances is copied into meshes on the processor,
+// ES 2 cannot draw instances. So each batch of instances is copied into meshes on the processor,
 // each small enough for 16-bit indices, and copied again only when the batch changes.
 type SceneRenderer struct {
 	// OverlayScale is framebuffer pixels per layout pixel, so labels and interfaces keep their

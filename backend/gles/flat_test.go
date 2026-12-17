@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/shading"
 	"github.com/akrck02/go-renderer/overlay"
@@ -268,8 +269,8 @@ func drawnCorners(draws []recordedDraw) int {
 func TestWhenTheEffectShadersFailTheFrameIsDrawnPlainAndTheyAreNotTriedAgain(test *testing.T) {
 	fake := newRecorder()
 	renderer := flatRendererOn(test, fake)
-	var warnings []string
-	renderer.quads.painter.Warn = func(message string) { warnings = append(warnings, message) }
+	var warnings []error
+	renderer.quads.painter.Warn = func(problem error) { warnings = append(warnings, problem) }
 	fake.failCompile = true // the blur and the lights are made on the first frame that needs them
 	renderer.Draw(litPanelFrame(), draw2d.MustHex("#202020"), 800, 600, 1)
 	if fake.snapshots != 0 {
@@ -278,8 +279,8 @@ func TestWhenTheEffectShadersFailTheFrameIsDrawnPlainAndTheyAreNotTriedAgain(tes
 	if corners := drawnCorners(fake.draws); corners != 4*overlay.CornersPerQuad {
 		test.Errorf("the ground, glass, panel and card drew %d corners, wanted %d", corners, 4*overlay.CornersPerQuad)
 	}
-	if len(warnings) != 2 {
-		test.Errorf("warnings %q, wanted one for the blur and one for the lights", warnings)
+	if len(warnings) != 2 || !failure.Is(warnings[0], LightsUnavailable) || !failure.Is(warnings[1], BlurUnavailable) {
+		test.Errorf("warnings %q, wanted %s and %s", warnings, LightsUnavailable.Name(), BlurUnavailable.Name())
 	}
 	compiled := len(fake.sources)
 	renderer.Draw(litPanelFrame(), draw2d.MustHex("#202020"), 800, 600, 1)
@@ -307,13 +308,13 @@ func TestABackdropThenALightingCutTheDrawingInTheirOrder(test *testing.T) {
 
 // newSmallFlatRenderer is a FlatRenderer on a device of textures side texels a side at most, and
 // the notices it reports.
-func newSmallFlatRenderer(test *testing.T, side int) (*recorder, *FlatRenderer, *[]string) {
+func newSmallFlatRenderer(test *testing.T, side int) (*recorder, *FlatRenderer, *[]error) {
 	test.Helper()
 	fake := newRecorder()
 	fake.limits = Limits{LargestTextureSide: side, ReadsLargeIndices: true}
 	renderer := flatRendererOn(test, fake)
-	reported := &[]string{}
-	renderer.quads.painter.Warn = func(message string) { *reported = append(*reported, message) }
+	reported := &[]error{}
+	renderer.quads.painter.Warn = func(problem error) { *reported = append(*reported, problem) }
 	return fake, renderer, reported
 }
 

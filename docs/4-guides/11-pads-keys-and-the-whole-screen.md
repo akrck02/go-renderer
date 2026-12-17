@@ -1,8 +1,8 @@
 # 🎮 Reading pads and keys, and filling the screen
 
 This guide is for a Go programmer writing a game or a tool with Go Renderer. At the end you will
-read keys (F1 to F12 too), a game pad's buttons and sticks, name its buttons the way its maker
-does, and put the window on the whole screen.
+read keys (F1 to F12 too) and a game pad's buttons and sticks. You will name its buttons the way
+its maker does, and put the window on the whole screen.
 
 ## The shortest program: F11 for the whole screen
 
@@ -22,7 +22,7 @@ state.Feed().EndFrame() // the backend, after the step: a press lasts one step
 fmt.Println(state.Down(input.KeyF11), state.Pressed(input.KeyF11)) // true false
 ```
 
-In a real program the first `SetKey` and the `EndFrame` belong to the backend: they are on the
+In a real program the first `SetKey` and the `EndFrame` belong to the backend. They are on the
 state's `Feed()`, the side backends write, so `go doc input.State` shows only what a program
 reads. You write the `if`. This is `ExampleState_Pressed` in `input/example_test.go`, and `go test ./input` checks what
 it prints. In a window it looks like this:
@@ -47,12 +47,12 @@ app.Update = func(app *window.Application, seconds float64) error {
 
 `input.Key` holds letters, digits, arrows, Space, Tab, Enter, Escape, Shift, Control, Alt, the
 Command or Windows key (`KeySuper`), and `KeyF1` to `KeyF12`. Two keys that pull opposite ways (Left and
-Right for turning, Minus and Plus for zoom) make an axis like a stick's: `KeyAxis(negative,
-positive)` is -1 or 1 while one is held, and 0 with neither or both, so a camera written for a
+Right for turning, Minus and Plus for zoom) make an axis like a stick's. `KeyAxis(negative,
+positive)` is -1 or 1 while one is held, and 0 with neither or both. So a camera written for a
 stick reads the keys with the same code (`ExampleState_KeyAxis`). Characters typed (an "ñ", an "€")
 come from `TypedText()`, after the keyboard layout. A field of many lines reads
 `TypedTextWithLineBreaks()` instead: the same characters with a `'\n'` for each Enter, where it came
-among them, so a fast typist's lines keep their order even when several arrive in one step. When an interface has the keyboard (a text
+among them. So a fast typist's lines keep their order even when several arrive in one step. When an interface has the keyboard (a text
 field), it calls `ClaimKeyboard`, and `Unclaimed()` gives the rest of the program a state without
 those keys.
 
@@ -119,8 +119,8 @@ backend applies it after the frame, in its own way:
 - **A desktop window** (`window/desktop`) moves to the screen that holds most of it, at that screen's
   size. Asked no more, it goes back to its place and size. Without a screen (a headless display),
   the request is dropped and `Fullscreen()` turns false. The system gives the new size when it
-  likes, on Wayland not always with a size event, so for half a second after the change the
-  window draws a frame every 16 ms, reading the size as it arrives: a window that draws on demand
+  likes, on Wayland not always with a size event. So for half a second after the change the
+  window draws a frame every 16 ms, reading the size as it arrives. A window that draws on demand
   does not sleep on its old size.
 - **A web page** (`browser`) can take the whole screen only while it answers a key or a click: the
   browser forbids it otherwise. So the request waits for the next press. When the person leaves

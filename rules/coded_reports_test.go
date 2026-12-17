@@ -14,7 +14,6 @@ import (
 // reports carry no code at all. A report is coded when what it passes is not text: no string
 // literal, no joined text and no flattened error (code.Error(), err.Error()).
 func TestEveryProblemAFrameReportsCarriesACode(test *testing.T) {
-	test.Skip("hunter: the painter's Report and Warn carry text, and the reports of overlay, gles and nintendo3ds can be told apart only by it (round 229)")
 	for _, path := range moduleSources(test) {
 		if isAuthors(path) {
 			continue

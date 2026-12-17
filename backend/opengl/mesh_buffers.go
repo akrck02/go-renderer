@@ -2,6 +2,7 @@ package opengl
 
 import (
 	"unsafe"
+	"weak"
 
 	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
@@ -14,6 +15,7 @@ type meshBuffers struct {
 	uvBuffer                               uint32 // 0 until the mesh is drawn with a texture or has UVs
 	elementCount                           int32
 	indexed                                bool
+	mesh                                   weak.Pointer[scene.Mesh] // whose they are, to forget by when deleted
 }
 
 const bytesPerFloat = 4
@@ -61,10 +63,7 @@ func uploadMesh(owner contextOwner, mesh *scene.Mesh) *meshBuffers {
 		return buffers
 	}
 	if !found {
-		buffers = newMeshBuffers()
-		if renderer := owner.Value(); renderer != nil { // it draws, so it lives
-			handles.Keep(renderer.meshes, mesh, buffers)
-		}
+		buffers = buffersMadeFor(owner, mesh)
 	}
 	contexts.Set(owner, buffers, current)
 	gl.BindVertexArray(buffers.vertexArray)
@@ -80,6 +79,25 @@ func uploadMesh(owner contextOwner, mesh *scene.Mesh) *meshBuffers {
 		attachUVs(buffers.vertexArray, buffers.uvBuffer)
 	}
 	gl.BindVertexArray(0)
+	return buffers
+}
+
+// buffersMadeFor are the buffers the owner made for a mesh before its GPU slot was written over
+// (*mesh = rebuilt), so a rebuild fills them again rather than leaving them on the GPU until the
+// mesh is collected; or new buffers, deleted once it is.
+func buffersMadeFor(owner contextOwner, mesh *scene.Mesh) *meshBuffers {
+	renderer := owner.Value()
+	if renderer == nil { // only a renderer that draws uploads, so it lives
+		return newMeshBuffers()
+	}
+	address := weak.Make(mesh)
+	if buffers, made := renderer.meshesByAddress[address]; made {
+		return buffers
+	}
+	buffers := newMeshBuffers()
+	buffers.mesh = address
+	renderer.meshesByAddress[address] = buffers
+	handles.Keep(renderer.meshes, mesh, buffers)
 	return buffers
 }
 
@@ -127,8 +145,9 @@ func ensureUVs(buffers *meshBuffers, mesh *scene.Mesh, material *scene.Material)
 	gl.BindVertexArray(0)
 }
 
-// deleteMesh deletes a mesh's vertex array and buffers.
-func deleteMesh(buffers *meshBuffers) {
+// deleteMesh deletes a mesh's vertex array and buffers, and forgets them.
+func (renderer *SceneRenderer) deleteMesh(buffers *meshBuffers) {
+	delete(renderer.meshesByAddress, buffers.mesh)
 	gl.DeleteVertexArrays(1, &buffers.vertexArray)
 	gl.DeleteBuffers(1, &buffers.vertexBuffer)
 	gl.DeleteBuffers(1, &buffers.indexBuffer)

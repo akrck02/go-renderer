@@ -21,5 +21,5 @@ func (told *notices) reportOnce(code *failure.Code) {
 		return
 	}
 	told.reported = append(told.reported, code)
-	told.painter.Report(code.Error())
+	told.painter.Report(code)
 }

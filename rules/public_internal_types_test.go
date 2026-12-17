@@ -100,13 +100,12 @@ func aliasedIn(file *ast.File, internal map[string]bool) []string {
 
 // A program outside the module cannot import an internal package, so it cannot name a type of
 // one: it can read the fields of what it is handed, but not declare a variable of its type, write
-// a function that takes it, or set the whole value. opengl gives each internal type it hands out a
-// name of its own (ShadowSettings, FrameStatistics, PassTimes are aliases of sceneplan's); metal's
-// SceneRenderer.Shadows and .Statistics and nintendo3ds's Statistics hand out sceneplan's types
-// bare, so a program on those backends cannot write "var last X = renderer.Statistics". Every
-// internal type a public package hands out has a name in that package.
+// a function that takes it, or set the whole value. So each backend gives every internal type it
+// hands out a name of its own: opengl's and metal's ShadowSettings, FrameStatistics and PassTimes,
+// and nintendo3ds's FrameStatistics, are aliases of sceneplan's. Then a program on any backend can
+// write "var last X = renderer.Statistics". Every internal type a public package hands out has a
+// name in that package.
 func TestEveryInternalTypeAPublicPackageHandsOutHasANameThere(test *testing.T) {
-	test.Skip("hunter: metal, the author's, is the last to hand out sceneplan's types (SceneRenderer.Shadows, .Statistics) with no name a program can write (round 213)")
 	handed, aliased := map[string][]string{}, map[string]map[string]bool{}
 	for _, path := range moduleSources(test) {
 		folder := filepath.Dir(path)

@@ -127,11 +127,13 @@ const (
 
 // A tide's heights are accessors named by numbers in the extras, where JSON allows 1.5 as well as
 // 1, and its grid must hold one height per cell: an accessor number that is not whole names no
-// accessor, and sides whose product wraps a 32-bit int do not match their heights. Each is
-// refused with InvalidTide, where it was read past its heights, or cut to accessor 1.
+// accessor, sides whose product wraps a 32-bit int do not match their heights, and an area of no
+// width has no cells to place them in. Each is refused with InvalidTide, where it was read past
+// its heights, cut to accessor 1, or drawn apart from where the walker finds it.
 func TestAFilesTideThatCannotBeReadIsRefused(test *testing.T) {
 	cases := map[string]func(document map[string]any){
 		"an accessor number that is not whole": func(document map[string]any) { tideOf(document)["inPhase"] = 1.5 },
+		"an area of no width":                  func(document map[string]any) { tideOf(document)["maximum"] = []any{-1, 1} },
 		"sides whose cells wrap 32 bits": func(document map[string]any) {
 			tide := tideOf(document)
 			tide["columns"], tide["rows"] = sidesThatWrap, sidesThatWrap

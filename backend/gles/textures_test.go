@@ -153,7 +153,7 @@ func TestOnePictureUnderTwoSamplersIsShrunkOnceAndSentOnceASampling(test *testin
 	fake := &pictureUploadRecorder{recorder: newRecorder()}
 	fake.limits = smallDevice
 	renderer := sceneRendererOn(test, fake)
-	renderer.quads.painter.Warn = func(string) {}
+	renderer.quads.painter.Warn = func(error) {}
 	_, _, lens := newTexturedScene(test)
 	picture := draw2d.NewBlankImage(256, 256)
 	sharp := &scene.Texture{Picture: picture, Sharp: true}
@@ -202,7 +202,7 @@ func TestEachShrunkPictureUploadsItsOwnLatestColours(test *testing.T) {
 	fake := &pixelRecorder{recorder: newRecorder()}
 	fake.limits = smallDevice
 	renderer := sceneRendererOn(test, fake)
-	renderer.quads.painter.Warn = func(string) {}
+	renderer.quads.painter.Warn = func(error) {}
 	_, _, lens := newTexturedScene(test)
 	red, blue := filledPicture(256, 255, 0, 0), filledPicture(256, 0, 0, 255)
 	world := scene.New()
@@ -230,7 +230,7 @@ func TestAPictureChangedAfterBeingDrawnTwoWaysIsSentOnceMoreASampling(test *test
 	fake := &pictureUploadRecorder{recorder: newRecorder()}
 	fake.limits = smallDevice
 	renderer := sceneRendererOn(test, fake)
-	renderer.quads.painter.Warn = func(string) {}
+	renderer.quads.painter.Warn = func(error) {}
 	_, _, lens := newTexturedScene(test)
 	picture := draw2d.NewBlankImage(256, 256)
 	world := scene.New()

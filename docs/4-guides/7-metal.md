@@ -10,20 +10,22 @@ live resizing by dragging an edge, and a second screen with another scale.
 
 OpenGL has been **deprecated on macOS since 2018** and is frozen at version 4.1. On Apple silicon it
 runs as a translation layer over Metal (the driver reports "4.1 Metal"). It still ships in macOS 26.
-Apple has announced no removal, but there are warning signs: a report from a macOS 27 beta of an
-OpenGL application that would not start, and Chrome, which dropped its OpenGL backend on macOS and
+Apple has announced no removal, but there are warning signs. A report from a macOS 27 beta tells
+of an OpenGL application that would not start. And Chrome dropped its OpenGL backend on macOS, and
 draws only through Metal.
 
 It is **not** needed for performance or battery today. An interface that draws on demand sleeps
-while idle, and each frame it does draw is a few draw calls; the translation layer costs about
+while idle, and each frame it does draw is a few draw calls. The translation layer costs about
 0.1–0.2 ms of such a frame. Metal is insurance, plus a few things OpenGL cannot do on macOS:
-smooth live resizing (`presentsWithTransaction`, with AppKit asking for a frame at every new
-size and a late frame pinned to the top-left corner rather than stretched), choosing the low-power GPU, and pacing frames
-with the display.
+
+- smooth live resizing (`presentsWithTransaction`), with AppKit asking for a frame at every new
+  size, and a late frame pinned to the top-left corner rather than stretched;
+- choosing the low-power GPU;
+- pacing frames with the display.
 
 ## Why native Metal
 
-cgo is already needed by GLFW, so Objective-C through cgo adds nothing new; it is the smallest and
+cgo is already needed by GLFW, so Objective-C through cgo adds nothing new. It is the smallest and
 most direct way, and how Gio draws on Apple systems. `purego` (Ebitengine's way) gains nothing while
 GLFW needs cgo. WebGPU through wgpu-native would give one renderer for Metal, Vulkan, OpenGL ES and
 Direct3D, but brings a large native library and young Go bindings.
@@ -88,36 +90,35 @@ the author's decision.
 
 ## The 3D scene renderer
 
-- **One plan, two backends.** What a frame draws (commands in order, culling, levels of detail,
-  instance batches, the shadow and ground depth regions) is decided in `internal/sceneplan`, which makes
-  no graphics calls; `opengl.SceneRenderer` and `metal.SceneRenderer` draw the same plan.
+- **One plan, two backends.** What a frame draws is decided in `internal/sceneplan`, which makes
+  no graphics calls: commands in order, culling, levels of detail, instance batches, the shadow and
+  ground depth regions. `opengl.SceneRenderer` and `metal.SceneRenderer` draw the same plan.
 - **Shaders translated one to one** (`backend/metal/scene_shaders.go`), compiled at start with
-  precise maths: the noise behind the stars and clouds takes sines of large numbers, and fast maths
+  precise maths. The noise behind the stars and clouds takes sines of large numbers, and fast maths
   would round them differently. The uniform blocks are mirrored in Go byte for byte, checked by
   tests on both sides.
 - **A thin Objective-C layer** (`scene_darwin.m`): buffers, textures, pipelines, passes and draw
   calls; the logic stays in Go. A frame waits for the previous one, so buffers can be rewritten in
   place (a simulation moving instances).
-- **Textures** (`backend/metal/scene_textures_darwin.go`): uploaded once per picture and version, in
-  RGBA8 as stored, with their smaller copies, and turned linear in the shader by the power 2.2, as
-  OpenGL does (an sRGB format would use another curve and filter in linear light); UVs in a
-  buffer of their own. Metal's samplers are declared in the shader, so the six ways of reading a
-  texture (repeated, clamped or mirrored; smooth or sharp) are six samplers, and each draw names
-  one. Written without a Mac: still to be built and looked at on
-  one.
-- **Shadings in libraries of their own** (`backend/metal/shading_pipelines_darwin.go`): a material
-  whose `Shading.Sources.Metal` is set gets a library built from the scene shader's parts around
-  its `surfaceShading` (and `displaced`), and three pipelines (opaque, blended, added), the first
-  time it is drawn. Its parameters go in a buffer of their own (`ShadingUniforms`, 128 bytes) and
+- **Textures** (`backend/metal/scene_textures_darwin.go`) are uploaded once per picture and
+  version, in RGBA8 as stored, with their smaller copies. They are turned linear in the shader by
+  the power 2.2, as OpenGL does; an sRGB format would use another curve and filter in linear light.
+  UVs go in a buffer of their own. Metal's samplers are declared in the shader. So the six ways of
+  reading a texture (repeated, clamped or mirrored; smooth or sharp) are six samplers, and each
+  draw names one. Written without a Mac: still to be built and looked at on one.
+- **Shadings in libraries of their own** (`backend/metal/shading_pipelines_darwin.go`). A material
+  whose `Shading.Sources.Metal` is set gets a library the first time it is drawn. The library is
+  built from the scene shader's parts around its `surfaceShading` (and `displaced`), with three
+  pipelines (opaque, blended, added). Its parameters go in a buffer of their own (`ShadingUniforms`, 128 bytes) and
   its data textures in RGBA32Float. A library that does not compile is drawn by the core's
   shading (`SceneRenderer.ShadingError`). Written without a Mac: still to be checked on one by
   `TestALavaShadingsLibraryCompiles`, `TestTheSceneShadersCompile` and the visor's
   `TestMetalDrawsTheSceneLikeOpenGL`.
 - **Memoryless depth buffer** where the GPU allows it (Apple silicon): nothing reads it after the
   frame, so it takes no memory.
-- **The viewer** chooses with `-backend` (Metal on macOS, falling back to OpenGL), and the visor
-  opens a built-in sample island (`-sample island`) and draws at a fixed time (`-time`) for captures
-  that can be compared.
+- **The viewer** chooses with `-backend` (Metal on macOS, falling back to OpenGL). The visor
+  opens a built-in sample island (`-sample island`) and draws at a fixed time (`-time`), for
+  captures that can be compared.
 
 <table>
 <tr><th width="50%">OpenGL</th><th width="50%">Metal</th></tr>
@@ -149,8 +150,8 @@ On a laptop with an Apple M4 and a 60 Hz screen, macOS 26, a 1280 × 800 window 
 screen.
 
 **Captures:** the register application captured through both backends differs in fewer than 1 %
-of its pixels, by at most 1/255 in a channel (the colour rounded to a byte), light and dark. Go UI's
-`cmd/app` test `TestMetalDrawsLikeOpenGL` checks it.
+of its pixels. It differs by at most 1/255 in a channel (the colour rounded to a byte), light and
+dark. Go UI's `cmd/app` test `TestMetalDrawsLikeOpenGL` checks it.
 
 **The register application, idle (drawing on demand):**
 
@@ -169,7 +170,7 @@ still** (a probe with 30 lines of text, `-continuous`):
 | Memory while changing | 163 MB | **107 MB** |
 | Memory once still | 109 MB | **60 MB** |
 
-Most of the memory saved is the window's buffers and the driver's caches: OpenGL on macOS runs on
+Most of the memory saved is the window's buffers and the driver's caches. OpenGL on macOS runs on
 a translation layer over Metal, which keeps more buffers and caches of its own.
 
 **Where a still window's memory goes.** An inventory application of about a dozen pages, after a
@@ -184,8 +185,8 @@ minute through all of them, on an Apple M4 with a 2560 × 1664 screen, measured 
 | The GPU's buffers (IOAccelerator) | 5 MB | 5 MB |
 
 The two drawables are the floor of a Retina window: each is the whole window at four bytes a
-pixel. What the program can still shape is Go's part (see `window/desktop`, which gives freed memory
-back after three idle seconds, and the overlay guide, on mapped fonts).
+pixel. What the program can still shape is Go's part. See `window/desktop`, which gives freed
+memory back after three idle seconds, and the overlay guide, on mapped fonts.
 
 ---
 

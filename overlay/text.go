@@ -127,7 +127,7 @@ func faceForWeight(weight draw2d.Weight) faceName {
 	}
 }
 
-// Measurer measures text the way the painter draws it, without an atlas or a graphics context, so
+// Measurer measures text the way the painter draws it, without an atlas or a graphics context. So
 // an interface library can lay out its controls before the frame is drawn. It implements
 // draw2d.Measurer.
 type Measurer struct {

@@ -5,13 +5,13 @@ import (
 	"github.com/akrck02/go-renderer/scene"
 )
 
-// Sea is an animated sea: a translucent surface with waves, whose colour deepens with the water
-// under it, that fades into the shore with a line of foam and rises and falls with its tide, over
-// a dark opaque floor, so nothing behind the scene shows through where the ground ends. Both
-// follow the camera (scene.Node.FollowsCamera), so the sea has no edge in sight. A program makes
+// Sea is an animated sea: a translucent surface with waves over a dark opaque floor. The
+// surface's colour deepens with the water under it, and it fades into the shore with a line of
+// foam and rises and falls with its tide. The floor keeps anything behind the scene from showing
+// through where the ground ends. Both follow the camera (scene.Node.FollowsCamera), so the sea has no edge in sight. A program makes
 // one with NewSea and adds it to its scene with AddTo.
 type Sea struct {
-	settings       SeaSettings // as given
+	settings       SeaSettings // as given, but a Size not above zero is defaultSize
 	shading        *scene.Shading
 	surface, floor *scene.Node
 }
@@ -21,6 +21,9 @@ const seaTag = "water.sea"
 
 // NewSea makes a sea, its nodes and its shading.
 func NewSea(settings SeaSettings) *Sea {
+	if !(settings.Size > 0) { // NaN too; before any measure, as they follow from the size
+		settings.Size = defaultSize
+	}
 	sea := &Sea{settings: settings, shading: newSeaShading(settings)}
 	surfaceMaterial := &scene.Material{Name: "water", BaseColor: orDefault(settings.Deep, defaultDeepColor),
 		Transparent: true, DoubleSided: true, Shading: sea.shading}

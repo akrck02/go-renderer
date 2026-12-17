@@ -150,6 +150,9 @@ func tideFrom(variation map[string]any, file gltf.File) (*water.Tide, error) {
 	if tide.InQuadrature, err = grid(variation, "inQuadrature", tide, file); err != nil {
 		return nil, err
 	}
+	if _, readable := tide.Cells(); !readable { // the grids match their sides: the area is empty
+		return nil, failure.Wrap(InvalidTide, fmt.Sprintf("an area from %v to %v, want some width and depth", minimum, maximum), nil)
+	}
 	return tide, nil
 }
 

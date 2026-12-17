@@ -32,17 +32,12 @@ const (
 	floorDarkening = 0.6
 )
 
-// waveLengthOf is the main wave's length: as given, or Size / 2000, or 1 when that is not
-// positive either (a sea of no size).
+// waveLengthOf is the main wave's length: as given, or Size / 2000.
 func waveLengthOf(settings SeaSettings) float32 {
-	length := settings.WaveLength
-	if !(length > 0) { // NaN too
-		length = settings.Size / 2000
+	if !(settings.WaveLength > 0) { // NaN too
+		return settings.Size / 2000
 	}
-	if !(length > 0) {
-		return 1
-	}
-	return length
+	return settings.WaveLength
 }
 
 // depthsOf is how deep the floor lies under the surface, the depth at which the colour is two

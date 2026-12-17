@@ -9,7 +9,7 @@ import (
 
 // Clock runs Application.Update at a fixed time step, independent of the frame rate, so that
 // simulations advance the same way on fast and slow machines. A loop runs each frame through
-// Frame, which keeps its rules for frames on demand, drags and resizes in one place; Step and
+// Frame, which keeps its rules for frames on demand, drags and resizes in one place. Step and
 // SleepUntilNextStep are all a loop reads of it.
 type Clock struct {
 	step        float64

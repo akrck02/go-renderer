@@ -293,12 +293,11 @@ func tideOverFloorPixels(test *testing.T) (sea *water.Sea, left, right [4]byte) 
 }
 
 // The walker and the eye must agree on where the sea is: the CPU's LevelAt (which Sea.Blocks
-// reads) and the GPU's tide read the same grids. Over an area of no width along x, LevelAt reads
-// the first cell everywhere, so the sea stays a unit under the floor and the walker may cross;
-// the GPU divides by the width, zero, and past x = 0 reads the second cell, lifting the sea two
-// units over the floor where the walker is told there is dry ground.
+// reads) and the GPU's tide read the same grids. A tide over an area of no width along x cannot be
+// read (Tide.Cells), so the sea stays a unit under the floor on both: were the GPU to divide by
+// the zero width, it would lift the sea over the floor past x = 0, where the walker finds dry
+// ground.
 func TestATideOverAnAreaOfNoWidthIsDrawnWhereTheWalkerFindsIt(test *testing.T) {
-	test.Skip("hunter: over a tide area of no width the GPU lifts the sea past x = 0 where LevelAt does not (round 308)")
 	sea, left, right := tideOverFloorPixels(test)
 	if level := sea.LevelAt(3, 0); level != -1 {
 		test.Fatalf("LevelAt(3, 0) = %v, want -1: the CPU reads the first cell", level)

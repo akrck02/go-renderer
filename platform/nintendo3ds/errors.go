@@ -50,5 +50,5 @@ func (once *toldOnce) tell(painter *overlay.Painter, err error) {
 		return
 	}
 	once.told = true
-	painter.Report(err.Error())
+	painter.Report(err)
 }

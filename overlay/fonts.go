@@ -26,10 +26,10 @@ const (
 	displayFace                 // the display font, else the labels': a theme's titles (scene.Label.Display)
 )
 
-// Fonts are what a Painter or a Measurer draws text with: the TrueType or OpenType fonts, one per
-// weight, and where the system's fonts are, for the characters they lack. The zero value is the
-// default: the Go fonts and the system's usual folders. Built with the ownfonts tag, which embeds
-// no text font, Regular must be given, and each other weight left empty is drawn with it.
+// Fonts are what a Painter or a Measurer draws text with. They are the TrueType or OpenType fonts,
+// one per weight, and where the system's fonts are, for the characters they lack. The zero value
+// is the default: the Go fonts and the system's usual folders. The ownfonts tag embeds no text
+// font. Built with it, Regular must be given, and each other weight left empty is drawn with it.
 type Fonts struct {
 	// Regular, Medium, Bold and Mono are a font file's bytes each; an empty one keeps the Go font
 	// of that weight. A Bold that is the Regular's own file (a variable font, which holds every

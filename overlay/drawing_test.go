@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/scene"
 )
 
@@ -341,8 +342,8 @@ func TestLightsLightingsAndSnapshotsLastOnlyTheirFrame(test *testing.T) {
 // Painter, which holds Warn, tells the program.
 func TestAnUnknownIconInADrawListWarnsOnce(test *testing.T) {
 	painter := newTestPainter(test)
-	var warnings []string
-	painter.Warn = func(message string) { warnings = append(warnings, message) }
+	var warnings []error
+	painter.Warn = func(problem error) { warnings = append(warnings, problem) }
 	var list draw2d.List
 	list.Icon("sea-serpent", 10, 10, 16, draw2d.Color{1, 1, 1, 1})
 	overlay := &scene.Overlay{Drawing: &list}
@@ -351,7 +352,7 @@ func TestAnUnknownIconInADrawListWarnsOnce(test *testing.T) {
 	if allocations := testing.AllocsPerRun(3, func() { painter.paint(overlay, nil, frame) }); allocations != 0 {
 		test.Errorf("painting the unknown icon again allocates %v times", allocations)
 	}
-	if len(warnings) != 1 || !strings.Contains(warnings[0], "sea-serpent") {
+	if len(warnings) != 1 || !failure.Is(warnings[0], IconUnknown) || !strings.Contains(warnings[0].Error(), "sea-serpent") {
 		test.Errorf("expected one warning, got %v", warnings)
 	}
 }

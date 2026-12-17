@@ -71,16 +71,16 @@ func treeCount(forest *scene.Instances) string {
 }
 ```
 
-> 💡 **Without code.** A glTF file can carry labels too: a node with `"label"`, `"icon"` or
-> `"badge"` in its extras gets one, and `"pinned": 1` makes it a line of the header instead
+> 💡 **Without code.** A glTF file can carry labels too. A node with `"label"`, `"icon"` or
+> `"badge"` in its extras gets one. `"pinned": 1` makes it a line of the header instead
 > ([glTF extras](../4-guides/4-gltf-extras.md)).
 
 ## Drawing your own: `draw2d`
 
 Labels and notices are fixed shapes. For anything else, `Overlay.Drawing` takes a `draw2d.List`:
-rounded rectangles, soft shadows, lines of text, icons and pictures, in **layout pixels** from the
-window's top-left corner (the renderer multiplies them on a high-density screen, so text stays
-sharp). It is the same list Go UI fills with its panels and buttons.
+rounded rectangles, soft shadows, lines of text, icons and pictures. They are in **layout pixels**
+from the window's top-left corner. The renderer multiplies them on a high-density screen, so text
+stays sharp. It is the same list Go UI fills with its panels and buttons.
 
 ```go
 card := &draw2d.List{}
@@ -105,8 +105,8 @@ func drawWindCard(drawing *draw2d.List, strength, windowHeight float32) {
 }
 ```
 
-The card is drawn from the update function, after the lamp, at every step: the bottom-left
-corner is measured from the window's height (`state.WindowHeight`, in layout pixels), which
+The card is drawn from the update function, after the lamp, at every step. The bottom-left
+corner is measured from the window's height (`state.WindowHeight`, in layout pixels). That height
 changes when the window is resized, and the wind's strength may change too:
 
 ```go
@@ -124,7 +124,8 @@ rectangle. `Reset` keeps the list's memory, so drawing the card again at every s
 
 #### Checkpoint
 
-*North Point* floats over the lighthouse with a *lit* badge, the header counts the trees, *A boat came in* fades after six seconds, and the wind card sits in the bottom-left corner.
+*North Point* floats over the lighthouse with a *lit* badge, and the header counts the trees.
+*A boat came in* fades after six seconds, and the wind card sits in the bottom-left corner.
 
 ![Achievement unlocked: Herald](../images/tutorial/quest/achievement-herald.svg)
 

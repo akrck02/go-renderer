@@ -78,7 +78,7 @@ func TestAFileRequiringAnUnreadExtensionIsExtensionRequired(test *testing.T) {
 }
 
 // troubleshootingPage is the page a person searches for the message they were shown.
-const troubleshootingPage = "../docs/7-troubleshooting.md"
+const troubleshootingPage = "../docs/7-troubleshooting/2-messages-while-it-runs.md"
 
 // The page heads each entry with the message as a person sees it, so the message a file gives is
 // a heading of the page, word for word: a small file declaring millions of instances, and a file
