@@ -178,3 +178,34 @@ func TestTheOrbitZoomsOutToThreeTimesTheScene(test *testing.T) {
 		test.Errorf("the orbit zooms out to %v, want 300", far)
 	}
 }
+
+// The walker looks up and down no further than its limit, a little short of straight, so the way it
+// faces is never lost. A starting pitch past straight up (Start.PitchDegrees of 120) is not kept
+// to it: the walker starts looking backwards, against its heading, and the first look with the
+// mouse snaps it round to the limit.
+func TestAStartingPitchPastStraightUpKeepsTheWalkerFacingItsHeading(test *testing.T) {
+	test.Skip("hunter: a starting pitch of 120 degrees is not kept to the walker's limit and it looks backwards (round 320)")
+	session := newViewer(scene.New())
+	session.cameras.placeWalker(Start{HeadingDegrees: 0, PitchDegrees: 120}) // facing north, −z
+	var lens viewpoint.Lens
+	session.cameras.walk.Update(nil, 0, &lens)
+	if direction := lens.Direction(); direction[2] >= 0 {
+		test.Errorf("the walker faces north and looks up, yet looks along %v", direction)
+	}
+}
+
+// Looking straight up or down from the start (90 degrees either way) still gives a view of the
+// scene: the line of sight never quite meets the up direction, so the view matrix is a number.
+func TestAStartingPitchOfStraightUpOrDownGivesAFiniteView(test *testing.T) {
+	for _, pitch := range []float64{90, -90} {
+		session := newViewer(scene.New())
+		session.cameras.placeWalker(Start{HeadingDegrees: 0, PitchDegrees: pitch})
+		var lens viewpoint.Lens
+		session.cameras.walk.Update(nil, 0, &lens)
+		for _, value := range lens.ViewMatrix() {
+			if math.IsNaN(float64(value)) || math.IsInf(float64(value), 0) {
+				test.Fatalf("a pitch of %v gives a view of %v", pitch, lens.ViewMatrix())
+			}
+		}
+	}
+}
