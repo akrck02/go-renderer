@@ -83,6 +83,67 @@ func TestADashPatternWithUnitsIsTheSamePatternInUserUnits(test *testing.T) {
 	}
 }
 
+// A dash pattern with a negative length, or with no length at all, draws the stroke solid, as
+// SVG says: a negative value is an error, and a sum of zero is as "none".
+func TestADashPatternWithANegativeLengthOrNoLengthIsSolid(test *testing.T) {
+	for _, pattern := range []string{"4 -1", "-4", "0", "0 0", "none"} {
+		source := `<svg viewBox="0 0 20 20"><path d="M0 10 H20" stroke="#000" stroke-width="2" stroke-dasharray="` + pattern + `"/></svg>`
+		if area, _ := coveredArea(test, source, 20); math.Abs(area-40) > 0.5 {
+			test.Errorf("the pattern %q covers %.1f pixels of the line's 40, want it solid", pattern, area)
+		}
+	}
+}
+
+// A property whose value cannot be read is ignored, as CSS ignores an invalid value: the shape
+// keeps what it had before, its group's or the default. Every bad value here, read as some value,
+// would hide the square, or fill the ring by the rule its group does not say.
+func TestAPropertyThatCannotBeReadKeepsTheValueBefore(test *testing.T) {
+	ring := `d="M0 0 H4 V4 H0 Z M1 1 H3 V3 H1 Z"` // a square and one inside it, turning the same way
+	cases := []struct {
+		name, element string
+		area          float64
+	}{
+		{"fill-rule", `<g fill-rule="evenodd"><path fill-rule="sideways" ` + ring + `/></g>`, 12},
+		{"visibility", `<rect width="4" height="4" visibility="sometimes"/>`, 16},
+		{"opacity", `<rect width="4" height="4" opacity="half"/>`, 16},
+		{"a fallback that is a url", `<rect width="4" height="4" fill="url(#shade) url(#other)"/>`, 16},
+		{"a stroke width of no number", `<g stroke-width="4"><path d="M0 2 H4" stroke="#000" stroke-width="fourmm" fill="none"/></g>`, 16},
+		{"a stroke width past the largest", `<g stroke-width="4"><path d="M0 2 H4" stroke="#000" stroke-width="1e308in" fill="none"/></g>`, 16},
+	}
+	for _, each := range cases {
+		source := `<svg viewBox="0 0 4 4">` + each.element + `</svg>`
+		if area, _ := coveredArea(test, source, 4); math.Abs(area-each.area) > 0.5 {
+			test.Errorf("%s: the shape covers %.1f pixels, want %v", each.name, area, each.area)
+		}
+	}
+}
+
+// A dash pattern that cannot be read is an invalid value, which CSS ignores: the stroke keeps the
+// dashes it had before, its group's or none, as every other stroke property here keeps its value.
+// Reading the numbers up to the first bad one turns "4 x 2" into dashes of 4, and "inherit" (or
+// any word) drops the group's dashes for a solid line.
+func TestADashPatternThatCannotBeReadKeepsTheOneBefore(test *testing.T) {
+	test.Skip("hunter: an unreadable dash pattern is read up to its first bad item, or drops the group's (round 315)")
+	line := func(group, own string) string {
+		return `<svg viewBox="0 0 20 20"><g ` + group + `><path d="M0 10 H20" stroke="#000" stroke-width="2" ` + own + `/></g></svg>`
+	}
+	cases := []struct {
+		name, source string
+		solid        bool
+	}{
+		{"a bad item in the middle", line(``, `stroke-dasharray="4 x 2"`), true},
+		{"a bad item at the end", line(``, `stroke-dasharray="4 2 x"`), true},
+		{"inherit", line(`stroke-dasharray="4"`, `stroke-dasharray="inherit"`), false},
+		{"a word", line(`stroke-dasharray="4"`, `stroke-dasharray="dotted"`), false},
+	}
+	for _, each := range cases {
+		area, _ := coveredArea(test, each.source, 20)
+		if solid := math.Abs(area-40) < 0.5; solid != each.solid {
+			test.Errorf("%s: the line covers %.1f pixels of 40; solid %v, want %v", each.name, area, solid, each.solid)
+		}
+	}
+}
+
 // Opacities may be written in percent (SVG 2 takes them from CSS Color 4, an <alpha-value> is a
 // number or a percentage): a square of opacity 50% is half seen, as one of 0.5 is, and so is a
 // gradient's stop of opacity 50%.
