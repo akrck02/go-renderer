@@ -7,6 +7,7 @@ import (
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // A group of instances removed from the scene for good (a level left behind) must not leave its
@@ -291,5 +292,40 @@ func BenchmarkTwoRenderersApplyingAThousandMovedInstances(benchmark *testing.B) 
 		}
 		first.instancedDetailFor(node)
 		second.instancedDetailFor(node)
+	}
+}
+
+// A simulation that moves all its instances every frame (a flock, traffic) marks them Dirty, as
+// the tutorial's table says to when most of them moved. The planner then builds the node's grid
+// anew: buildInstanceGrid, a new instancedDetail, nonEmptyCells, levelEditsOf and the selections'
+// fill: 22 allocations a frame for a forest of a thousand with shadows (15 through gles' Draw),
+// where every other steady frame allocates nothing. Rebuilding the grid into what the old one
+// held would cost none.
+func TestAForestMarkedDirtyEveryFrameAllocatesNothing(test *testing.T) {
+	test.Skip("hunter: instances marked Dirty every frame cost 22 allocations a frame (round 334)")
+	instances := forest(1000)
+	world := scene.New()
+	world.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: cubeWithASimplerVersion(), Instances: instances}}
+	camera := viewpoint.Lens{Position: graphics.Vector{50, 30, 120, 1}, Target: graphics.Vector{50, 0, 50, 1},
+		Up: graphics.Vector{0, 1, 0, 0}, Near: 0.5, Far: 2000}
+	planner := NewPlanner(MergingStore{})
+	step := 0
+	frame := func() {
+		for index := range instances.Transforms {
+			instances.Transforms[index][13] = float32(step%10) * 0.01 // every instance rises and falls
+		}
+		instances.Dirty = true
+		step++
+		planned := planner.Plan(world, camera, benchmarkWidth, benchmarkHeight, DefaultShadowSettings())
+		for _, command := range planned.Commands {
+			planner.InstanceBatches(command, planned.View, MainPass)
+			planner.InstanceBatches(command, planned.Shadow.View, ShadowPass)
+		}
+	}
+	for range 100 {
+		frame()
+	}
+	if allocations := testing.AllocsPerRun(50, frame); allocations != 0 {
+		test.Errorf("a frame with its instances marked Dirty allocated %v times", allocations)
 	}
 }
