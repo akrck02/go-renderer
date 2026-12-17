@@ -2,7 +2,6 @@ package opengl
 
 import (
 	"unsafe"
-	"weak"
 
 	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
@@ -15,7 +14,6 @@ type meshBuffers struct {
 	uvBuffer                               uint32 // 0 until the mesh is drawn with a texture or has UVs
 	elementCount                           int32
 	indexed                                bool
-	mesh                                   weak.Pointer[scene.Mesh] // whose they are, to forget by when deleted
 }
 
 const bytesPerFloat = 4
@@ -90,13 +88,10 @@ func buffersMadeFor(owner contextOwner, mesh *scene.Mesh) *meshBuffers {
 	if renderer == nil { // only a renderer that draws uploads, so it lives
 		return newMeshBuffers()
 	}
-	address := weak.Make(mesh)
-	if buffers, made := renderer.meshesByAddress[address]; made {
+	if buffers, made := handles.Find(renderer.meshes, mesh); made {
 		return buffers
 	}
 	buffers := newMeshBuffers()
-	buffers.mesh = address
-	renderer.meshesByAddress[address] = buffers
 	handles.Keep(renderer.meshes, mesh, buffers)
 	return buffers
 }
@@ -145,9 +140,8 @@ func ensureUVs(buffers *meshBuffers, mesh *scene.Mesh, material *scene.Material)
 	gl.BindVertexArray(0)
 }
 
-// deleteMesh deletes a mesh's vertex array and buffers, and forgets them.
-func (renderer *SceneRenderer) deleteMesh(buffers *meshBuffers) {
-	delete(renderer.meshesByAddress, buffers.mesh)
+// deleteMesh deletes a mesh's vertex array and buffers.
+func deleteMesh(buffers *meshBuffers) {
 	gl.DeleteVertexArrays(1, &buffers.vertexArray)
 	gl.DeleteBuffers(1, &buffers.vertexBuffer)
 	gl.DeleteBuffers(1, &buffers.indexBuffer)

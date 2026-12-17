@@ -1173,3 +1173,24 @@ func TestAMeshCutIntoPiecesAndSentAgainReadsEachPiecesBuffers(test *testing.T) {
 		}
 	})
 }
+
+// A program that builds a mesh again writes the new value over the old one (*terrain =
+// *rebuilt), keeping the pointer its nodes hold. The value written carries no handles, so the
+// store finds the mesh's buffers by its address and fills them again: new ones would stay beside
+// the old until the mesh, still in use, is collected, a set more for every rebuild.
+func TestAMeshWrittenOverInPlaceIsFilledIntoItsOwnBuffersAgain(test *testing.T) {
+	store := newMeshStore(newRecorder(), Limits{}, &notices{})
+	terrain := &scene.Mesh{Positions: []float32{0, 0, 0, 1, 0, 0, 0, 0, 1}, Indices: []uint32{0, 1, 2}}
+	before := store.upload(terrain, &scene.Material{})
+	*terrain = scene.Mesh{Positions: []float32{0, 0, 0, 2, 0, 0, 0, 0, 2}, Indices: []uint32{0, 1, 2}, Dirty: true}
+	if after := store.upload(terrain, &scene.Material{}); after != before {
+		test.Errorf("the rebuilt mesh got new buffers %p beside its old %p", after, before)
+	}
+	kept := 0
+	for range store.made.All() {
+		kept++
+	}
+	if kept != 1 {
+		test.Errorf("the store keeps %d meshes' buffers, want the one mesh's", kept)
+	}
+}

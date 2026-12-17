@@ -123,3 +123,29 @@ func TestAnObjectDeletedNowIsDeletedOnceAndNoLongerKept(test *testing.T) {
 		test.Errorf("deleted %v, want [1 2], each once", deleted)
 	}
 }
+
+// A thing written over in place (*mesh = rebuilt) keeps its address but not its GPU field, so its
+// object is found by the address, to be filled again; once deleted, it is found no more, and a
+// thing given another object finds that one.
+func TestAnObjectIsFoundByItsThingsAddressUntilDeleted(test *testing.T) {
+	made := NewMade(func(int) {})
+	thing := new([16]byte)
+	Keep(made, thing, 1)
+	*thing = [16]byte{1} // written over in place
+	if handle, found := Find(made, thing); !found || handle != 1 {
+		test.Fatalf("found %v, %v; want the object kept for the thing", handle, found)
+	}
+	Keep(made, thing, 2) // a renderer that made it again, before the first was deleted
+	made.Delete(1)
+	if handle, found := Find(made, thing); !found || handle != 2 {
+		test.Errorf("after deleting the old object, found %v, %v; want the new one", handle, found)
+	}
+	made.Delete(2)
+	if _, found := Find(made, thing); found {
+		test.Error("a deleted object is still found by its thing")
+	}
+	if _, found := Find(made, new([16]byte)); found {
+		test.Error("a thing never kept found an object")
+	}
+	runtime.KeepAlive(thing)
+}

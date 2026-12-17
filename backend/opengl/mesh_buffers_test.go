@@ -41,9 +41,9 @@ func TestAReplacedMeshIsDeletedFromTheGPU(test *testing.T) {
 	if old.uvBuffer != 0 && gl.IsBuffer(old.uvBuffer) {
 		test.Error("a replaced mesh's UV buffer is still on the GPU")
 	}
-	for _, kept := range renderer.meshesByAddress {
+	for kept := range renderer.meshes.All() {
 		if kept == buffers {
-			test.Error("the renderer still finds a deleted mesh's buffers by its address")
+			test.Error("the renderer still keeps a deleted mesh's buffers")
 		}
 	}
 }

@@ -171,6 +171,18 @@ func (store *meshStore) unbindArray() {
 	}
 }
 
+// buffersMadeFor are the buffers the store made for a mesh before its GPU slot was written over
+// (*mesh = rebuilt), so a rebuild fills them again rather than leaving them on the GPU until the
+// mesh is collected; or new buffers, deleted once it is.
+func (store *meshStore) buffersMadeFor(mesh *scene.Mesh) *meshBuffers {
+	if buffers, made := handles.Find(store.made, mesh); made {
+		return buffers
+	}
+	buffers := &meshBuffers{}
+	handles.Keep(store.made, mesh, buffers)
+	return buffers
+}
+
 // deleteBuffers deletes a mesh's pieces from the GPU, those a smaller upload kept too.
 func (store *meshStore) deleteBuffers(buffers *meshBuffers) {
 	store.unbindArray() // deleting the bound one would bind the context's own behind its back
@@ -214,8 +226,7 @@ func (store *meshStore) upload(mesh *scene.Mesh, material *scene.Material) *mesh
 		return buffers
 	}
 	if !found {
-		buffers = &meshBuffers{}
-		handles.Keep(store.made, mesh, buffers)
+		buffers = store.buffersMadeFor(mesh)
 	}
 	store.unbindArray() // filling binds index buffers, which a bound vertex array object would keep
 	contexts.Set(store.self, buffers, current)

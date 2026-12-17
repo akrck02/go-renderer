@@ -11,26 +11,38 @@ import (
 // the collector frees it (DeleteReleased), or when the owner is released (DeleteAll), whichever
 // comes first. Without it, a program that makes such things again and again would fill the GPU
 // with objects it no longer draws.
+//
+// It also finds a thing's object by the thing's address (Find). A program that rebuilds a thing
+// writes the new value over the old one (*mesh = rebuilt): the thing's GPU field then holds none
+// of its objects, but its address is the same, and its objects can be filled again.
 type Made[Handle comparable] struct {
 	delete   func(Handle)
-	made     map[Handle]struct{}
+	made     map[Handle]any // each object, and the weak pointer of its thing (nil when added alone)
+	byThing  map[any]Handle // each object by its thing's weak pointer
 	released *Released[Handle]
 	letGo    []Handle // what DeleteReleased takes into, reused from frame to frame
 }
 
 // NewMade is an empty Made whose objects are deleted by delete, in the owner's context.
 func NewMade[Handle comparable](delete func(Handle)) *Made[Handle] {
-	return &Made[Handle]{delete: delete, made: map[Handle]struct{}{}, released: &Released[Handle]{}}
+	return &Made[Handle]{delete: delete, made: map[Handle]any{}, byThing: map[any]Handle{}, released: &Released[Handle]{}}
 }
 
 // Keep adds a handle made for thing, to be deleted once the program lets go of thing.
 func Keep[Thing any, Handle comparable](made *Made[Handle], thing *Thing, handle Handle) {
-	made.Add(handle)
+	address := weak.Make(thing)
+	made.made[handle], made.byThing[address] = address, handle
 	ReleaseWhenCollected(thing, weak.Make(made.released), handle)
 }
 
+// Find is the object kept for thing (Keep), found by its address, and whether there is one.
+func Find[Thing any, Handle comparable](made *Made[Handle], thing *Thing) (handle Handle, found bool) {
+	handle, found = made.byThing[weak.Make(thing)]
+	return handle, found
+}
+
 // Add adds a handle that is deleted only by DeleteAll, such as an owner's own placeholder.
-func (made *Made[Handle]) Add(handle Handle) { made.made[handle] = struct{}{} }
+func (made *Made[Handle]) Add(handle Handle) { made.made[handle] = nil }
 
 // DeleteReleased deletes the objects of the things collected since the last call. A frame with
 // nothing collected allocates nothing.
@@ -66,9 +78,13 @@ func (made *Made[Handle]) All() iter.Seq[Handle] { return maps.Keys(made.made) }
 // Delete deletes an object now, unless it was deleted already: Release, or a release queued
 // before it, may have deleted it, and the context may have given its name to another object since.
 func (made *Made[Handle]) Delete(handle Handle) {
-	if _, kept := made.made[handle]; !kept {
+	address, kept := made.made[handle]
+	if !kept {
 		return
 	}
 	delete(made.made, handle)
+	if made.byThing[address] == handle { // a thing given another object since keeps that one
+		delete(made.byThing, address)
+	}
 	made.delete(handle)
 }
