@@ -116,14 +116,14 @@ const fileSize = 1000
 // seaSettingsFrom reads a sea from its extras, with the defaults files have always had.
 func seaSettingsFrom(definition map[string]any) water.SeaSettings {
 	return water.SeaSettings{
-		Level:      number(definition, "level", 0),
-		Deep:       vector(definition, "deep", fileDeepColor),
-		Shallow:    vector(definition, "shallow", fileShallowColor),
-		Size:       number(definition, "size", fileSize),
-		WaveLength: number(definition, "waveLength", 0),
-		FloorDepth: number(definition, "floorDepth", 0),
-		ColorDepth: number(definition, "colorDepth", 0),
-		ShoreFade:  number(definition, "shoreFade", 0),
+		Level:      gltf.ExtraNumber(definition, "level", 0),
+		Deep:       gltf.ExtraVector(definition, "deep", fileDeepColor),
+		Shallow:    gltf.ExtraVector(definition, "shallow", fileShallowColor),
+		Size:       gltf.ExtraNumber(definition, "size", fileSize),
+		WaveLength: gltf.ExtraNumber(definition, "waveLength", 0),
+		FloorDepth: gltf.ExtraNumber(definition, "floorDepth", 0),
+		ColorDepth: gltf.ExtraNumber(definition, "colorDepth", 0),
+		ShoreFade:  gltf.ExtraNumber(definition, "shoreFade", 0),
 	}
 }
 
@@ -134,7 +134,7 @@ func seaSettingsFrom(definition map[string]any) water.SeaSettings {
 //
 // The accessors hold rows×columns heights, row by row from the minimum z.
 func tideFrom(variation map[string]any, file gltf.File) (*water.Tide, error) {
-	minimum, maximum := vector(variation, "minimum", graphics.Vector{}), vector(variation, "maximum", graphics.Vector{})
+	minimum, maximum := gltf.ExtraVector(variation, "minimum", graphics.Vector{}), gltf.ExtraVector(variation, "maximum", graphics.Vector{})
 	columns, columnsCounted := count(variation, "columns")
 	rows, rowsCounted := count(variation, "rows")
 	if !columnsCounted || !rowsCounted {
@@ -142,7 +142,7 @@ func tideFrom(variation map[string]any, file gltf.File) (*water.Tide, error) {
 		return nil, failure.Wrap(InvalidTide, fmt.Sprintf("%.20v×%.20v cells, want whole numbers from 1 to %d", variation["columns"], variation["rows"], largestGridSide), nil)
 	}
 	tide := &water.Tide{MinimumX: minimum[0], MinimumZ: minimum[1], MaximumX: maximum[0], MaximumZ: maximum[1],
-		Columns: columns, Rows: rows, Angle: number(variation, "angle", 0)}
+		Columns: columns, Rows: rows, Angle: gltf.ExtraNumber(variation, "angle", 0)}
 	var err error
 	if tide.InPhase, err = grid(variation, "inPhase", tide, file); err != nil {
 		return nil, err
@@ -177,25 +177,4 @@ func count(extras map[string]any, key string) (int, bool) {
 		return 0, false
 	}
 	return int(value), true
-}
-
-// number reads the number under a key, or fallback when it is missing or not a number.
-func number(extras map[string]any, key string, fallback float32) float32 {
-	if value, isNumber := extras[key].(float64); isNumber {
-		return float32(value)
-	}
-	return fallback
-}
-
-// vector reads up to four numbers under a key over a fallback: those missing, or not numbers,
-// keep the fallback's.
-func vector(extras map[string]any, key string, fallback graphics.Vector) graphics.Vector {
-	values, _ := extras[key].([]any) // none: the loop below leaves the fallback
-	result := fallback
-	for component := 0; component < len(values) && component < len(result); component++ {
-		if value, isNumber := values[component].(float64); isNumber {
-			result[component] = float32(value)
-		}
-	}
-	return result
 }

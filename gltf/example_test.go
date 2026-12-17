@@ -9,6 +9,7 @@ import (
 
 	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/gltf"
+	"github.com/akrck02/go-renderer/graphics"
 )
 
 // triangleDocument is a glTF document with one triangle, laid flat on the ground. Its buffer is
@@ -106,4 +107,15 @@ func TestReadScenesRefusalOfANamedFileIsToldApartByItsCode(test *testing.T) {
 	if failure.CodeOf(refused) == failure.CodeOf(broken) {
 		test.Errorf("a named file is refused as %v, as a buffer missing altogether is (%v)", refused, broken)
 	}
+}
+
+// ExampleExtraVector reads an extension's own extras as the loader reads its: what is missing,
+// or not a number, keeps the fallback.
+func ExampleExtraVector() {
+	extras := map[string]any{"color": []any{0.5, "red"}, "glow": 2.0}
+	fmt.Println(gltf.ExtraVector(extras, "color", graphics.Vector{1, 1, 1, 1}))
+	fmt.Println(gltf.ExtraNumber(extras, "glow", 1), gltf.ExtraNumber(extras, "size", 1))
+	// Output:
+	// [0.5 1 1 1]
+	// 2 1
 }

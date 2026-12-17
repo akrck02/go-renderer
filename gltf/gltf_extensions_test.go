@@ -39,7 +39,7 @@ func lavaExtension() Extension {
 		Material: func(material *scene.Material, extras map[string]any, _ File) error {
 			if extras["kind"] == "lava" {
 				material.Shading = &scene.Shading{Name: "lava"}
-				material.Shading.Parameters[0][0] = extraNumber(extras, "glow", 1)
+				material.Shading.Parameters[0][0] = ExtraNumber(extras, "glow", 1)
 			}
 			return nil
 		},

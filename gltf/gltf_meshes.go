@@ -67,7 +67,7 @@ func detailLevels(definition gltfMeshDefinition, meshes [][]*scene.Mesh) ([]scen
 			return nil, err
 		}
 		if simpler := meshes[meshNumber]; len(simpler) > 0 {
-			levels = append(levels, scene.DetailLevel{Mesh: simpler[0], ScreenSize: extraNumber(level, "screenSize", 0)})
+			levels = append(levels, scene.DetailLevel{Mesh: simpler[0], ScreenSize: ExtraNumber(level, "screenSize", 0)})
 		}
 	}
 	return levels, nil

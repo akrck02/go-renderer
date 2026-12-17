@@ -41,11 +41,11 @@ func (file *gltfFile) applySky(environment *scene.Environment, extras map[string
 }
 
 func applySkyColors(sky *scene.Sky, definition map[string]any) {
-	sky.NightZenith = extraVector(definition, "nightZenith", sky.NightZenith)
-	sky.NightHorizon = extraVector(definition, "nightHorizon", sky.NightHorizon)
-	sky.NightAmbient = extraVector(definition, "nightAmbient", sky.NightAmbient)
-	sky.TwilightColor = extraVector(definition, "twilightColor", sky.TwilightColor)
-	sky.CelestialPole = extraVector(definition, "celestialPole", sky.CelestialPole).Normalize()
+	sky.NightZenith = ExtraVector(definition, "nightZenith", sky.NightZenith)
+	sky.NightHorizon = ExtraVector(definition, "nightHorizon", sky.NightHorizon)
+	sky.NightAmbient = ExtraVector(definition, "nightAmbient", sky.NightAmbient)
+	sky.TwilightColor = ExtraVector(definition, "twilightColor", sky.TwilightColor)
+	sky.CelestialPole = ExtraVector(definition, "celestialPole", sky.CelestialPole).Normalize()
 }
 
 func applyStars(stars *scene.Stars, definition map[string]any) {
@@ -53,10 +53,10 @@ func applyStars(stars *scene.Stars, definition map[string]any) {
 	if !found {
 		return
 	}
-	stars.Density = extraNumber(values, "density", stars.Density)
-	stars.Brightness = extraNumber(values, "brightness", stars.Brightness)
-	stars.Twinkle = extraNumber(values, "twinkle", stars.Twinkle)
-	stars.DaytimeVisibility = extraNumber(values, "daytimeVisibility", stars.DaytimeVisibility)
+	stars.Density = ExtraNumber(values, "density", stars.Density)
+	stars.Brightness = ExtraNumber(values, "brightness", stars.Brightness)
+	stars.Twinkle = ExtraNumber(values, "twinkle", stars.Twinkle)
+	stars.DaytimeVisibility = ExtraNumber(values, "daytimeVisibility", stars.DaytimeVisibility)
 }
 
 func applyMoon(sky *scene.Sky, definition map[string]any) {
@@ -69,11 +69,11 @@ func applyMoon(sky *scene.Sky, definition map[string]any) {
 		return
 	}
 	moon := sky.Moon
-	moon.Direction = extraVector(values, "direction", moon.Direction)
-	moon.AngularSize = extraNumber(values, "size", moon.AngularSize*180/math.Pi) * math.Pi / 180
-	moon.Color = extraVector(values, "color", moon.Color)
-	moon.Phase = extraNumber(values, "phase", moon.Phase)
-	moon.LightIntensity = extraNumber(values, "light", moon.LightIntensity)
+	moon.Direction = ExtraVector(values, "direction", moon.Direction)
+	moon.AngularSize = ExtraNumber(values, "size", moon.AngularSize*180/math.Pi) * math.Pi / 180
+	moon.Color = ExtraVector(values, "color", moon.Color)
+	moon.Phase = ExtraNumber(values, "phase", moon.Phase)
+	moon.LightIntensity = ExtraNumber(values, "light", moon.LightIntensity)
 }
 
 func applyClouds(clouds *scene.Clouds, definition map[string]any) {
@@ -81,10 +81,10 @@ func applyClouds(clouds *scene.Clouds, definition map[string]any) {
 	if !found {
 		return
 	}
-	clouds.Coverage = extraNumber(values, "coverage", clouds.Coverage)
-	clouds.Color = extraVector(values, "color", clouds.Color)
-	clouds.Speed = extraNumber(values, "speed", clouds.Speed)
-	clouds.Scale = extraNumber(values, "scale", clouds.Scale)
+	clouds.Coverage = ExtraNumber(values, "coverage", clouds.Coverage)
+	clouds.Color = ExtraVector(values, "color", clouds.Color)
+	clouds.Speed = ExtraNumber(values, "speed", clouds.Speed)
+	clouds.Scale = ExtraNumber(values, "scale", clouds.Scale)
 }
 
 func constellationsFromExtras(value any) ([]scene.Constellation, error) {
@@ -103,7 +103,7 @@ func constellationsFromExtras(value any) ([]scene.Constellation, error) {
 		}
 		constellations = append(constellations, scene.Constellation{
 			Name: name, Stars: stars, Lines: lines,
-			Color: extraVector(values, "color", graphics.Vector{0.75, 0.85, 1, 1}),
+			Color: ExtraVector(values, "color", graphics.Vector{0.75, 0.85, 1, 1}),
 		})
 	}
 	return constellations, nil
@@ -113,7 +113,7 @@ func directionsFromExtras(value any) []graphics.Vector {
 	list, _ := value.([]any)
 	directions := make([]graphics.Vector, 0, len(list))
 	for _, entry := range list {
-		directions = append(directions, extraVector(map[string]any{"direction": entry}, "direction", graphics.Vector{}).Normalize())
+		directions = append(directions, ExtraVector(map[string]any{"direction": entry}, "direction", graphics.Vector{}).Normalize())
 	}
 	return directions
 }

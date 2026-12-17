@@ -27,8 +27,8 @@ func (file *gltfFile) buildMaterials() ([]*scene.Material, error) {
 			DoubleSided: definition.DoubleSided,
 			Transparent: definition.AlphaMode == "BLEND",
 			AlphaCutoff: alphaCutoffOf(definition),
-			Sway:        extraNumber(definition.Extras, "sway", 0),
-			DepthBias:   extraNumber(definition.Extras, "depthBias", 0),
+			Sway:        ExtraNumber(definition.Extras, "sway", 0),
+			DepthBias:   ExtraNumber(definition.Extras, "depthBias", 0),
 		}
 		materials[materialNumber].Foliage = definition.Extras["foliage"] == true
 		if err := file.applyBaseColorTexture(materials[materialNumber], definition.PbrMetallicRoughness.BaseColorTexture); err != nil {
@@ -54,7 +54,7 @@ func applyBuiltInTexture(material *scene.Material, extras map[string]any) {
 		return
 	}
 	material.Texture, _ = scene.BuiltInTexture(name) // an unknown name leaves the material plain
-	scale := extraNumber(extras, "textureScale", 0)
+	scale := ExtraNumber(extras, "textureScale", 0)
 	material.TextureScale = [2]float32{scale, scale}
 }
 
@@ -71,7 +71,7 @@ func applyPatternExtras(material *scene.Material, extras map[string]any) {
 		return
 	}
 	material.Texture, _ = scene.BuiltInTexture(name) // an unknown name leaves the material plain
-	cellSize := extraNumber(extras, "patternScale", 0)
+	cellSize := ExtraNumber(extras, "patternScale", 0)
 	if material.Texture == nil || cellSize <= 0 {
 		return
 	}
