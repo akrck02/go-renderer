@@ -38,6 +38,38 @@ func TestALetterAndAMarkComposeAsUnicodeWritesThem(test *testing.T) {
 	}
 }
 
+// Marks carry Unicode's canonical combining class, the order NFC puts them in after a letter:
+// below (220) before above (230). Letters and characters that are no mark have class 0.
+func TestAMarkHasTheCombiningClassUnicodeGivesIt(test *testing.T) {
+	cases := []struct {
+		character rune
+		class     uint8
+	}{
+		{0x0323, 220}, // dot below
+		{0x0331, 220}, // macron below
+		{0x0302, 230}, // circumflex
+		{0x0301, 230}, // acute
+		{0x093C, 7},   // Devanagari nukta
+		{'e', 0},
+		{0x09BE, 0}, // Bengali aa, a spacing mark
+	}
+	for _, testCase := range cases {
+		if class := CombiningClass(testCase.character); class != testCase.class {
+			test.Errorf("CombiningClass(%U) = %d, want %d", testCase.character, class, testCase.class)
+		}
+	}
+}
+
+// Every character with a combining class of its own sits at or past firstCombiningMark, which
+// CombiningClass answers below without the table.
+func TestEveryClassOfTheTableIsPastTheFirstCombiningMark(test *testing.T) {
+	for character := range combiningClasses {
+		if character < firstCombiningMark {
+			test.Errorf("%U has a combining class but CombiningClass answers 0 for it", character)
+		}
+	}
+}
+
 // The table holds only what NFC composes: not a character Unicode excludes from composition
 // (CompositionExclusions.txt, as क़ for क and a nukta, kept apart in NFC), nor one whose own
 // decomposition starts with a combining mark (U+0344, the Greek dialytika with tonos).

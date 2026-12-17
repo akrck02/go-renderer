@@ -44,7 +44,9 @@ the desktop's usual folders.
   kept, shared by every painter and measurer.
 - **Accents first.** A letter and an accent written apart (`e` and `U+0301`) become the one
   character Unicode has for them (`é`) before any font is asked, as Unicode's NFC writes them.
-  The Go fonts hold `é` whole, so the accent stays on its letter without a system font.
+  The Go fonts hold `é` whole, so the accent stays on its letter without a system font. Two
+  accents typed in either order give the same letter: a dot below typed after a circumflex still
+  makes `ệ`, as NFC puts the marks in order first.
 - **Cut between whole characters.** A text too long for its place is cut with "…" only between
   grapheme clusters, so a flag, a Hangul syllable or an Indic conjunct is never cut in half.
 

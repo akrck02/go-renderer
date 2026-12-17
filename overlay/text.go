@@ -181,19 +181,63 @@ func (painter *listPainter) runesOf(text string) []rune {
 // cost no allocation once a longer one has been seen. A letter and an accent written apart are
 // appended as one character when Unicode has it (grapheme.Composed): the fonts hold «é» whole
 // more often than a combining acute, and measuring, painting and cutting to fit all read the
-// text through here. An accent joins only a letter of the same text, not what into held before.
+// text through here. The marks after a letter are put in Unicode's canonical order first, and
+// each composes unless a mark of the same class stays between, as NFC does. An accent joins only
+// a letter of the same text, not what into held before.
 func appendRunes(into []rune, text string) []rune {
-	first := len(into)
+	letter := -1 // where the letter the marks after it may join is; none before the text's first
 	for _, character := range text {
-		if last := len(into) - 1; last >= first {
-			if composed, found := grapheme.Composed(into[last], character); found {
-				into[last] = composed
+		if grapheme.CombiningClass(character) != 0 {
+			into = append(into, character)
+			continue
+		}
+		into = composeMarks(into, letter)
+		if letter >= 0 && letter == len(into)-1 { // the letter took every mark: a spacing mark may join it too
+			if composed, found := grapheme.Composed(into[letter], character); found {
+				into[letter] = composed
 				continue
 			}
 		}
+		letter = len(into)
 		into = append(into, character)
 	}
-	return into
+	return composeMarks(into, letter)
+}
+
+// composeMarks puts the marks after into[letter] in canonical order and joins each to the letter
+// that Unicode composes with it, keeping the rest in order. A mark is blocked from the letter by
+// a kept mark of the same class, as NFC blocks it. No letter (-1) leaves into as it is.
+func composeMarks(into []rune, letter int) []rune {
+	if letter < 0 {
+		return into
+	}
+	marks := into[letter+1:]
+	orderCanonically(marks)
+	kept := letter + 1
+	var keptClass uint8 // the class of the last mark kept, 0 while none is
+	for _, mark := range marks {
+		class := grapheme.CombiningClass(mark)
+		if keptClass < class {
+			if composed, found := grapheme.Composed(into[letter], mark); found {
+				into[letter] = composed
+				continue
+			}
+		}
+		into[kept] = mark // kept never passes the mark being read
+		kept++
+		keptClass = class
+	}
+	return into[:kept]
+}
+
+// orderCanonically sorts marks by their combining class, keeping marks of one class in the order
+// they were written: Unicode's canonical ordering. Marks are few, so an insertion sort does.
+func orderCanonically(marks []rune) {
+	for index := 1; index < len(marks); index++ {
+		for at := index; at > 0 && grapheme.CombiningClass(marks[at-1]) > grapheme.CombiningClass(marks[at]); at-- {
+			marks[at-1], marks[at] = marks[at], marks[at-1]
+		}
+	}
 }
 
 // isASCII tells whether a text is plain ASCII, without looking at it character by character.
