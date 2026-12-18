@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"math"
 	"slices"
 	"testing"
 
@@ -110,5 +111,43 @@ func TestANoticeShorterThanTheFadeFadesFromTheStart(test *testing.T) {
 	}
 	if opacity := noticeOpacity(-1, DefaultNoticeSeconds); opacity != 1 {
 		test.Errorf("a notice from the future has an opacity of %v, want 1", opacity)
+	}
+}
+
+// The overlay's clock is moved by the program's frame times, and one that is not a number (a
+// time worked out from 0/0) or is infinite must not stop the clock for good: the notices added
+// after it still fade and go, and every notice is drawn at an opacity from 0 to 1.
+func TestAFrameTimeThatIsNotANumberLeavesLaterNoticesToFadeAndGo(test *testing.T) {
+	test.Skip("hunter: Advance adds NaN or +Inf to Clock, which stays so: later notices are aged NaN, never removed, and drawn at a NaN opacity (round 349)")
+	for _, broken := range []float64{math.NaN(), math.Inf(1)} {
+		overlay := &Overlay{NoticeDuration: 4}
+		overlay.Advance(broken)
+		overlay.AddNotice("anchor", "boat in", graphics.Vector{})
+		overlay.Advance(1)
+		for _, notice := range overlay.VisibleNotices() {
+			if !(notice.Opacity >= 0 && notice.Opacity <= 1) {
+				test.Errorf("after a frame time of %v, a notice is drawn at opacity %v", broken, notice.Opacity)
+			}
+		}
+		overlay.Advance(5)
+		if len(overlay.Notices) != 0 {
+			test.Errorf("after a frame time of %v, a notice 6 s old of 4 is still kept", broken)
+		}
+	}
+}
+
+// A notice that reaches its end in the step a new one comes in gives its place to it: with room
+// for one, the new notice shows at once, whole, and the old one is gone rather than kept at 0.
+func TestANoticeEndingAsANewOneArrivesGivesItItsPlace(test *testing.T) {
+	overlay := &Overlay{NoticeDuration: 4, MaximumNotices: 1}
+	overlay.AddNotice("anchor", "first boat in", graphics.Vector{})
+	overlay.Advance(4)
+	overlay.AddNotice("sailboat", "second boat in", graphics.Vector{})
+	visible := overlay.VisibleNotices()
+	if len(visible) != 1 || visible[0].Text != "second boat in" || visible[0].Opacity != 1 {
+		test.Errorf("the new notice should show whole in the old one's place: %+v", visible)
+	}
+	if len(overlay.Notices) != 1 {
+		test.Errorf("the ended notice is still kept: %+v", overlay.Notices)
 	}
 }
