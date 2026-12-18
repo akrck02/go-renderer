@@ -407,6 +407,32 @@ func TestWithoutAHeaderTheFirstNoticeSitsInTheCorner(test *testing.T) {
 	}
 }
 
+// A header whose lines show nothing (no icon, no text, as a clock's line before its first tick)
+// draws no card: an empty card in the corner would push the notices down for nothing, where an
+// empty notice or label is already left out.
+func TestAHeaderOfLinesThatShowNothingDrawsNoCard(test *testing.T) {
+	test.Skip("hunter: paintHeader draws its card whenever it has lines, even lines with no icon and no text, so an empty card is drawn and claimed (round 358)")
+	painter := newTestPainter(test)
+	overlay := &scene.Overlay{Header: []scene.HeaderLine{{}, {Text: ""}}}
+	if quads := painter.paint(overlay, nil, testFrame()); len(quads) != 0 || len(painter.occupied) != 0 {
+		test.Errorf("a header of empty lines drew %d quads and took %v; want nothing", len(quads), painter.occupied)
+	}
+}
+
+// A label whose text writes nothing (spaces, a tab, line breaks), with no icon or badge, is
+// drawn as an empty one is: not as a blank pill, which shows nothing to read and still keeps
+// the labels behind it from showing.
+func TestALabelOfBlankTextIsNotDrawnAndTakesNoRoom(test *testing.T) {
+	test.Skip("hunter: paintLabel sizes the pill from the blank text's width, so ' ', '\\t' and '\\n\\n' each draw a blank pill and claim its area (round 358)")
+	for _, text := range []string{" ", "\t", "\n\n"} {
+		painter := newTestPainter(test)
+		overlay := &scene.Overlay{Labels: []*scene.Label{{Text: text, Point: graphics.Vector{0, 0, 0, 1}}}}
+		if quads := painter.paint(overlay, nil, testFrame()); len(quads) != 0 || len(painter.occupied) != 0 {
+			test.Errorf("a label of %q drew %d quads and took %v; want nothing", text, len(quads), painter.occupied)
+		}
+	}
+}
+
 // A label's icon is drawn beside its text: one glyph more than the text alone. A row with no icon
 // draws none, not the icon font's empty glyph.
 func TestALabelsIconIsDrawnBesideItsText(test *testing.T) {
