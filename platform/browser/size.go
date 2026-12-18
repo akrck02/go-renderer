@@ -31,8 +31,9 @@ func (canvas *Canvas) watchDensity() {
 	var query js.Value
 	var densityChanged js.Func
 	watch := func() {
-		density := js.Global().Get("devicePixelRatio").Float()
-		query = js.Global().Call("matchMedia", "(resolution: "+strconv.FormatFloat(density, 'g', -1, 64)+"dppx)")
+		// the density the buffer uses: a browser never matches "(resolution: NaNdppx)", so a raw
+		// ratio that is no number would stop the watch for good
+		query = js.Global().Call("matchMedia", "(resolution: "+strconv.FormatFloat(screenDensity(), 'g', -1, 64)+"dppx)")
 		query.Call("addEventListener", "change", densityChanged)
 	}
 	densityChanged = js.FuncOf(func(js.Value, []js.Value) any {
