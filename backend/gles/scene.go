@@ -298,13 +298,12 @@ func (renderer *SceneRenderer) setMaterial(program *program, material *scene.Mat
 	program.setFloat("depthBias", material.DepthBias)
 	renderer.textures.setTexture(program, material)
 	if program != renderer.program {
-		program.setInteger("fogMakesOpaque", boolToInteger(material.Shading.OpaqueInFog))
+		program.setInteger("fogMakesOpaque", boolToInteger(sceneplan.OpaqueInFog(material, true)))
 		renderer.setShading(program, material.Shading)
 		return
 	}
 	program.setInteger("kind", int32(material.Kind))
-	// glows turn opaque in thick fog, as a shading that asks for it does
-	program.setInteger("fogMakesOpaque", boolToInteger(material.Kind == scene.GlowKind))
+	program.setInteger("fogMakesOpaque", boolToInteger(sceneplan.OpaqueInFog(material, false)))
 }
 
 // setModel sets the model matrix, and the normal matrix and handedness that go with it.

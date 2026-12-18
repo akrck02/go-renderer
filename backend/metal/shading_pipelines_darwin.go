@@ -10,6 +10,7 @@ import (
 	"unsafe"
 
 	"github.com/akrck02/go-renderer/failure"
+	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/scene"
 )
 
@@ -29,7 +30,7 @@ const (
 func (drawer *commandDrawer) useShadingOf(material *scene.Material) {
 	renderer := drawer.renderer
 	pipelines := renderer.pipelinesFor(material)
-	drawer.uniforms.fogMakesOpaque = boolean(fogMakesOpaque(material, pipelines != &renderer.pipelines.scene))
+	drawer.uniforms.fogMakesOpaque = boolean(sceneplan.OpaqueInFog(material, pipelines != &renderer.pipelines.scene))
 	if pipelines == drawer.pipelines {
 		return
 	}

@@ -330,12 +330,11 @@ func (renderer *SceneRenderer) setMaterial(program *shaderProgram, material *sce
 	program.setInteger("singleSided", boolToInteger(!material.DoubleSided))
 	renderer.textures.setTexture(program, material)
 	if program != renderer.sceneProgram {
-		program.setInteger("fogMakesOpaque", boolToInteger(material.Shading.OpaqueInFog))
+		program.setInteger("fogMakesOpaque", boolToInteger(sceneplan.OpaqueInFog(material, true)))
 		renderer.setShading(program, material.Shading)
 		return
 	}
 	program.setInteger("kind", int32(material.Kind))
 	program.setInteger("foliage", boolToInteger(material.Foliage))
-	// glows turn opaque in thick fog, as a shading that asks for it does
-	program.setInteger("fogMakesOpaque", boolToInteger(material.Kind == scene.GlowKind))
+	program.setInteger("fogMakesOpaque", boolToInteger(sceneplan.OpaqueInFog(material, false)))
 }

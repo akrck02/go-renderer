@@ -266,3 +266,27 @@ func TestAMeshsFirstLevelOfEachKindIsItsFinest(test *testing.T) {
 		test.Errorf("a mesh with no opaque version has the opaque material %p", opaque)
 	}
 }
+
+// Thick fog makes a surface opaque when its shading says so; drawn by the core's pipelines,
+// as the core's glows are, which is also how a shading that failed to build is fogged: every
+// renderer asks this one rule.
+func TestFogMakesASurfaceOpaqueAsThePipelinesThatDrawItSay(test *testing.T) {
+	cases := []struct {
+		name              string
+		material          *scene.Material
+		drawnByItsShading bool
+		opaque            bool
+	}{
+		{"a lit material", &scene.Material{}, false, false},
+		{"the core's glow", &scene.Material{Kind: scene.GlowKind}, false, true},
+		{"a shading opaque in fog", &scene.Material{Shading: &scene.Shading{OpaqueInFog: true}}, true, true},
+		{"a shading clear in fog, of a glow", &scene.Material{Kind: scene.GlowKind, Shading: &scene.Shading{}}, true, false},
+		{"a glow whose shading failed", &scene.Material{Kind: scene.GlowKind, Shading: &scene.Shading{}}, false, true},
+		{"a shading opaque in fog that failed", &scene.Material{Shading: &scene.Shading{OpaqueInFog: true}}, false, false},
+	}
+	for _, each := range cases {
+		if opaque := OpaqueInFog(each.material, each.drawnByItsShading); opaque != each.opaque {
+			test.Errorf("%s: opaque in fog %v, want %v", each.name, opaque, each.opaque)
+		}
+	}
+}

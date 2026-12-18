@@ -202,16 +202,6 @@ func (uniforms *drawUniforms) setMaterial(material *scene.Material, main bool) {
 	}
 }
 
-// fogMakesOpaque tells whether thick fog makes a material opaque, by the pipelines that draw it:
-// its shading's say so themselves (scene.Shading.OpaqueInFog); of the core's kinds, glows are,
-// which is also the rule for a material whose shading failed and is drawn by the core.
-func fogMakesOpaque(material *scene.Material, drawnByItsShading bool) bool {
-	if drawnByItsShading {
-		return material.Shading.OpaqueInFog
-	}
-	return material.Kind == scene.GlowKind
-}
-
 // hasMetalShading tells whether a material carries a shading with a Metal source, which draws it
 // with pipelines of its own.
 func hasMetalShading(material *scene.Material) bool {

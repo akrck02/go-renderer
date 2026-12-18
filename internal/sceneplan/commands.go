@@ -50,6 +50,16 @@ func IsTransparent(material *scene.Material) bool {
 	return material.Transparent || material.Additive
 }
 
+// OpaqueInFog tells whether thick fog makes a material opaque, by the programs that draw it: its
+// shading's say so themselves (scene.Shading.OpaqueInFog); of the core's kinds, glows are, which
+// is also the rule for a material whose shading failed and is drawn by the core.
+func OpaqueInFog(material *scene.Material, drawnByItsShading bool) bool {
+	if drawnByItsShading {
+		return material.Shading.OpaqueInFog
+	}
+	return material.Kind == scene.GlowKind
+}
+
 // Blending is how a surface is mixed with what is behind it.
 type Blending int
 
