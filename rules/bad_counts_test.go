@@ -33,6 +33,13 @@ type badCountCase struct {
 	broken map[string]string
 }
 
+// panics tells whether calling do panics.
+func panics(do func()) (panicked bool) {
+	defer func() { panicked = recover() != nil }()
+	do()
+	return false
+}
+
 // countLabel names a bad count in the table's messages and broken maps.
 func countLabel(value int) string {
 	switch value {
@@ -42,11 +49,6 @@ func countLabel(value int) string {
 		return "one past the end"
 	}
 	return fmt.Sprint(value)
-}
-
-// pastTheEnds marks every index outside what is held (-1, one past the end, MaxInt) as one bug.
-func pastTheEnds(bug string) map[string]string {
-	return map[string]string{"-1": bug, "one past the end": bug, "MaxInt": bug}
 }
 
 // threeVertices is a mesh of countedLength vertices with countedLength - 1 simpler versions.
@@ -66,12 +68,18 @@ func meshCountCases() []badCountCase {
 			return ""
 		}},
 		{name: "scene.Mesh.Vertex (index)", check: func(value int) string {
-			vertex := threeVertices().Vertex(uint32(value))
-			if vertex[3] != 1 {
+			mesh := threeVertices()
+			if value < 0 || value >= mesh.VertexCount() { // its comment says such an index panics
+				if !panics(func() { mesh.Vertex(uint32(value)) }) {
+					return "an index past the vertices does not panic, as Vertex's comment says"
+				}
+				return ""
+			}
+			if vertex := mesh.Vertex(uint32(value)); vertex[3] != 1 {
 				return fmt.Sprintf("the vertex is %v", vertex)
 			}
 			return ""
-		}, broken: pastTheEnds("hunter: Vertex indexes Positions without a check, so an index past the last vertex panics, which its comment never says (round 352)")},
+		}},
 	}
 }
 
@@ -154,9 +162,11 @@ func otherCountCases() []badCountCase {
 			return ""
 		}},
 		{name: "grapheme.StartsCluster (index)", check: func(value int) string {
-			grapheme.StartsCluster([]rune("sea"), value)
+			if starts := grapheme.StartsCluster([]rune("sea"), value); starts != (value == 0) {
+				return fmt.Sprintf("it says %v", starts)
+			}
 			return ""
-		}, broken: pastTheEnds("hunter: StartsCluster reads text[index] and text[index-1] unchecked, so an index outside the text panics, which its comment never says (round 352)")},
+		}},
 	}
 }
 

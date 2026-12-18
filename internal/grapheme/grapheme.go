@@ -73,10 +73,11 @@ func isRegionalIndicator(character rune) bool { return character >= 0x1F1E6 && c
 // (UAX #29): a character joins the one before it when that is a zero-width joiner, when it is a
 // mark, a spacing mark or a skin tone, when it ends a conjunct, when the one before is a
 // prepended mark, and inside a Hangul syllable. A regional indicator joins the one before it when
-// it is the second of a flag: an odd one in a row. The first character always starts one.
+// it is the second of a flag: an odd one in a row. The first character always starts one; an
+// index outside the text starts none.
 func StartsCluster(text []rune, index int) bool {
-	if index == 0 {
-		return true
+	if index <= 0 || index >= len(text) {
+		return index == 0
 	}
 	character, previous := text[index], text[index-1]
 	if previous == ZeroWidthJoiner || IsMark(character) || isSpacingMark(character) || isSkinTone(character) ||

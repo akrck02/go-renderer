@@ -22,6 +22,20 @@ func TestNoMarkLiesBeforeTheFastPaths(test *testing.T) {
 	}
 }
 
+// An index outside the text starts no cluster, rather than reading past it: a caller that cuts
+// one too far gets "no" back, not a panic deep in a frame. The first character starts one.
+func TestAnIndexOutsideTheTextStartsNoCluster(test *testing.T) {
+	text := []rune("sea")
+	for _, index := range []int{-1, len(text), len(text) + 5} {
+		if StartsCluster(text, index) {
+			test.Errorf("index %d of a text of %d starts a cluster", index, len(text))
+		}
+	}
+	if !StartsCluster(text, 0) || !StartsCluster(nil, 0) {
+		test.Error("the first character, even of an empty text, should start one")
+	}
+}
+
 // Carriage return and line feed, which stay together as one line break (UAX #29, GB3).
 const (
 	carriageReturn = '\r'

@@ -63,7 +63,9 @@ type Mesh struct {
 // VertexCount returns the number of vertices.
 func (mesh *Mesh) VertexCount() int { return len(mesh.Positions) / 3 }
 
-// Vertex returns the position of a vertex.
+// Vertex returns the position of a vertex. The index must be below VertexCount: past it Vertex
+// panics, as indexing a slice does. Its callers walk the mesh's own indices in hot loops, which a
+// check and a found flag on each vertex would slow for a mistake the loader already refuses.
 func (mesh *Mesh) Vertex(index uint32) graphics.Vector {
 	return graphics.Vector{mesh.Positions[3*index], mesh.Positions[3*index+1], mesh.Positions[3*index+2], 1}
 }
