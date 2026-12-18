@@ -287,3 +287,20 @@ func TestAddingOrRemovingInstancesPreparesEveryInstanceAgain(test *testing.T) {
 		test.Errorf("after instances were removed unmarked: got %v, want every instance", changed)
 	}
 }
+
+// Lesson 2's table of marks says instances added or removed need nothing more: a new number of
+// them prepares everything again. A step that removes one instance and adds another keeps the
+// number, so nothing is prepared again, and a renderer goes on drawing the removed instance where
+// the new one should be. The table must ask for Dirty there, or the record must see the change.
+func TestAnInstanceRemovedAndAnotherAddedInOneStepPreparesEveryInstanceAgain(test *testing.T) {
+	test.Skip("hunter: TakeChanges sees only a new number of instances, so one removed and one added in a step, unmarked as lesson 2 allows, is never prepared (round 366)")
+	instances := tenInstances()
+	seen := instances.TakeChanges()
+	moved := graphics.Identity()
+	moved[12] = 5 // the new instance stands elsewhere
+	instances.Transforms = append(instances.Transforms[1:], moved)
+	instances.TakeChanges()
+	if changed, whole := instances.ChangedSince(seen); !whole && !slices.Contains(changed, 9) {
+		test.Errorf("after one instance was removed and another added: got %v, want every instance, or the new one", changed)
+	}
+}

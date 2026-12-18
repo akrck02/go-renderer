@@ -463,6 +463,32 @@ func TestALightingOfNoUsableAmbientIsLeftOut(test *testing.T) {
 	}
 }
 
+// The guards leave out a lighting and lights whose intensity is not a number, so that none
+// reaches the GPU's blend. A colour channel that is not a number reaches it all the same: an
+// ambient multiplies everything it lights, so a NaN red there turns the whole lit scene's red to
+// nothing a GPU agrees on. A lighting, a point light or a sprite light of such a colour must be
+// left out too.
+func TestALightOfAColourThatIsNotANumberIsLeftOut(test *testing.T) {
+	test.Skip("hunter: Lighting, PointLight and SpriteLight check only the alpha, so a NaN red, green or blue reaches the light layer (round 366)")
+	notANumber := float32(math.NaN())
+	picture := NewBlankImage(4, 4)
+	for channel := range 3 {
+		colour := Color{1, 1, 1, 1}
+		colour[channel] = notANumber
+		for name, add := range map[string]func(*List){
+			"a lighting":     func(list *List) { list.Lighting(colour) },
+			"a point light":  func(list *List) { list.PointLight(10, 10, 0, 20, colour) },
+			"a sprite light": func(list *List) { list.SpriteLight(picture, Rectangle{Width: 10, Height: 10}, colour) },
+		} {
+			var list List
+			add(&list)
+			if !list.IsEmpty() {
+				test.Errorf("%s of colour %v was added", name, colour)
+			}
+		}
+	}
+}
+
 // A layer is a whole number a program may count up as far as it likes: two lists that differ only
 // in a layer above 2^24, where a float32 can no longer tell neighbours apart, still differ.
 func TestListsOnNeighbouringHighLayersHaveDifferentFingerprints(test *testing.T) {
