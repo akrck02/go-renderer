@@ -66,7 +66,8 @@ func TestAMaterialOfKHRMaterialsUnlitIsUnlit(test *testing.T) {
 	err := json.Unmarshal([]byte(`[
 		{"name": "sign", "extensions": {"KHR_materials_unlit": {}}},
 		{"name": "lamp", "extensions": {"KHR_materials_unlit": {}}, "extras": {"kind": "glow"}},
-		{"name": "plain"}
+		{"name": "plain"},
+		{"name": "board", "extensions": {"KHR_materials_unlit": {}}, "extras": {"kind": "lit"}}
 	]`), &definitions)
 	if err != nil {
 		test.Fatal(err)
@@ -76,7 +77,7 @@ func TestAMaterialOfKHRMaterialsUnlitIsUnlit(test *testing.T) {
 	if err != nil {
 		test.Fatal(err)
 	}
-	for index, want := range []scene.MaterialKind{scene.UnlitKind, scene.GlowKind, scene.LitKind} {
+	for index, want := range []scene.MaterialKind{scene.UnlitKind, scene.GlowKind, scene.LitKind, scene.LitKind} {
 		if materials[index].Kind != want {
 			test.Errorf("material %d is of kind %v, want %v", index, materials[index].Kind, want)
 		}

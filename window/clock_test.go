@@ -847,22 +847,25 @@ func TestAFrameAStepApartWithVsyncJitterRunsOneStep(test *testing.T) {
 }
 
 // Snapping a frame to one step must not change the program's pace: a display whose frames come
-// a little slower than the steps, always within the jitter, still runs the steps its time holds.
+// a little slower or a little faster than the steps, always within the jitter, still runs the
+// steps its time holds, not one a frame.
 func TestFramesSnappedToAStepStillKeepTheClocksPace(test *testing.T) {
-	const step, slower, frames = time.Second / 60, 300 * time.Microsecond, 600 // clockAt's step
-	at := time.Unix(1000, 0)
-	clock := clockAt(&at)
-	updates := 0
-	app := countingApplication(&updates)
-	for range frames {
-		at = at.Add(step + slower)
-		if _, err := clock.stepFrame(app, false); err != nil {
-			test.Fatal(err)
+	const step, frames = time.Second / 60, 600 // clockAt's step
+	for _, off := range []time.Duration{300 * time.Microsecond, -300 * time.Microsecond} {
+		at := time.Unix(1000, 0)
+		clock := clockAt(&at)
+		updates := 0
+		app := countingApplication(&updates)
+		for range frames {
+			at = at.Add(step + off)
+			if _, err := clock.stepFrame(app, false); err != nil {
+				test.Fatal(err)
+			}
 		}
-	}
-	held := int(float64(frames) * (step + slower).Seconds() * 60)
-	if updates < held-1 || updates > held {
-		test.Errorf("%d frames of %v ran %d steps, want the %d their time holds", frames, step+slower, updates, held)
+		held := int(float64(frames) * (step + off).Seconds() * 60)
+		if updates < held-1 || updates > held {
+			test.Errorf("%d frames of %v ran %d steps, want the %d their time holds", frames, step+off, updates, held)
+		}
 	}
 }
 
@@ -885,5 +888,30 @@ func TestATinyStepDoesNotHangTheFrame(test *testing.T) {
 		}
 	case <-time.After(time.Second):
 		test.Fatalf("a frame with a step of 1e-20 s still runs after a second, %d updates so far", updates)
+	}
+}
+
+// The limit cuts only steps no program means. A frame after a stall with a step of a millisecond
+// still catches up its quarter of a second, 250 steps; and the time a limited frame could not run
+// is dropped, so the next frame, with no time passed, runs none instead of another thousand.
+func TestTheStepLimitCutsOnlyTinyStepsAndDropsTheirTimeLeft(test *testing.T) {
+	updates := 0
+	app := countingApplication(&updates)
+	clock := stoppedClock(0.001)
+	clock.previous = clock.now().Add(-time.Second)
+	if err := clock.advance(app); err != nil || updates < 249 || updates > 250 { // 249: the last step's rounding
+		test.Fatalf("a stall with steps of 1 ms ran %d steps (%v), want 250, a quarter of a second", updates, err)
+	}
+	updates = 0
+	tiny := stoppedClock(1e-9)
+	tiny.previous = tiny.now().Add(-time.Second)
+	for range 2 {
+		if err := tiny.advance(app); err != nil {
+			test.Fatal(err)
+		}
+	}
+	// the second frame may run one: a step shorter than a jitter snaps any frame to one step
+	if updates > mostStepsPerFrame+1 {
+		test.Errorf("two frames with steps of 1e-9 s, the second with no time passed, ran %d steps, want %d", updates, mostStepsPerFrame)
 	}
 }

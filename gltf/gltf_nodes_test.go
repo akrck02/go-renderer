@@ -532,7 +532,11 @@ func TestANodeTransformOfTheWrongLengthIsInvalidGLTF(test *testing.T) {
 		"a translation of two":     {"translation": []float32{5, 5}},
 		"a rotation of three":      {"rotation": []float32{0, 1, 0}},
 		"a scale of two":           {"scale": []float32{2, 2}},
+		"a scale of four":          {"scale": []float32{2, 2, 2, 2}},
+		"an empty translation":     {"translation": []float32{}},
 		"a projective matrix":      {"matrix": []float32{1, 0, 0, 0.5, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}},
+		"a perspective matrix":     {"matrix": []float32{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -1, 0, 0, 0, 1}},
+		"a matrix scaled by its w": {"matrix": []float32{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2}},
 	} {
 		test.Run(name, func(test *testing.T) {
 			expectInvalidGLTF(test, func(document map[string]any) {
