@@ -30,8 +30,9 @@ func (rect Rectangle) Right() float32 { return rect.X + rect.Width }
 // Bottom is the y of the rectangle's bottom edge.
 func (rect Rectangle) Bottom() float32 { return rect.Y + rect.Height }
 
-// IsEmpty tells whether the rectangle covers no area.
-func (rect Rectangle) IsEmpty() bool { return rect.Width <= 0 || rect.Height <= 0 }
+// IsEmpty tells whether the rectangle covers no area. A side that is not a number covers none
+// either: asked whether it is at most 0 it says no, so it is asked whether it is more.
+func (rect Rectangle) IsEmpty() bool { return !(rect.Width > 0 && rect.Height > 0) }
 
 // Contains tells whether a point is inside the rectangle (left and top edges included).
 func (rect Rectangle) Contains(x, y float32) bool {

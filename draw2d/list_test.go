@@ -490,3 +490,17 @@ func TestASpriteLightOfNoUsableIntensityShinesNothing(test *testing.T) {
 		}
 	}
 }
+
+// A clip whose size is not a number (a layout that divided by zero) covers nothing, so what is
+// drawn inside it is left out, as inside an empty clip, rather than drawn unclipped.
+func TestAClipOfNoNumberSizeLeavesOutWhatIsDrawnInIt(test *testing.T) {
+	notANumber := float32(math.NaN())
+	for _, clip := range []Rectangle{{Width: notANumber, Height: 10}, {Width: 10, Height: notANumber}} {
+		var list List
+		list.PushClip(clip)
+		list.Rectangle(Rectangle{Width: 5, Height: 5}, 0, Color{1, 1, 1, 1}, Color{}, 0)
+		if !list.IsEmpty() {
+			test.Errorf("a rectangle inside the clip %+v was kept", clip)
+		}
+	}
+}

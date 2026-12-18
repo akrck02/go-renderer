@@ -11,6 +11,7 @@ import (
 	"cmp"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
@@ -187,12 +188,9 @@ const screenMargin = 16
 const noticeGap = 6
 
 // paintHeader draws the header lines in a card at the top-left corner and returns the bottom of
-// what it drew (the top margin when there is no header).
+// what it drew (the top margin when there is no header, or no line shows anything).
 func (painter *labelPainter) paintHeader(lines []scene.HeaderLine, scale float32) int {
 	margin := pixels(screenMargin, scale)
-	if len(lines) == 0 {
-		return margin - pixels(noticeGap, scale)
-	}
 	rows := painter.headerRows[:0]
 	widest := 0
 	for index, line := range lines {
@@ -200,6 +198,9 @@ func (painter *labelPainter) paintHeader(lines []scene.HeaderLine, scale float32
 		widest = max(widest, rows[index].width)
 	}
 	painter.headerRows = rows
+	if widest == 0 { // no card, so the first notice's gap lands it on the margin
+		return margin - pixels(noticeGap, scale)
+	}
 	padding, rowHeight := pixels(headerPadding, scale), pixels(headerRowHeight, scale)
 	card := rectangle{margin, margin, margin + widest + 2*padding, margin + len(rows)*rowHeight + 2*padding}
 	painter.paintRoundedBox(card, pixels(headerRadius, scale), panelFill, panelBorder, 1, scale)
@@ -262,8 +263,11 @@ type measuredPill struct {
 }
 
 // measureContent measures an icon and a text side by side, cutting the text with an ellipsis
-// when it is too long.
+// when it is too long. A text of only white space writes nothing, so it is measured as none.
 func (painter *labelPainter) measureContent(content pillContent, style pillStyle, scale float32) measuredContent {
+	if strings.TrimSpace(content.text) == "" {
+		content.text = ""
+	}
 	measured := measuredContent{style: style, scale: scale, tint: content.tint, textFace: style.face,
 		textSize: pixels(style.textSize, scale), iconSize: pixels(style.iconSize, scale)}
 	measured.icon = painter.iconFor(content.icon)
