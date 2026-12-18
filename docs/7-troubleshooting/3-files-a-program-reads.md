@@ -87,6 +87,16 @@ There are two cases. In the first, a font given in `overlay.Fonts` is not a True
 file, or one x/image cannot read. A few CJK fonts put a table off the four-byte boundary it asks
 for. Give a `.ttf`, `.otf` or collection (`.ttc`, of which the first font is drawn with).
 
+The words after the code say which font of `overlay.Fonts` it was (`Fonts.Regular`), and end with
+the cause, from the reader of font files under it:
+
+- `fontfiles.not-a-font`: the file holds no font that can be read, or none at the index asked for
+  in a collection.
+- `fontfiles.file-not-read`: the file could not be opened or mapped into memory.
+- `fontfiles.file-changed`: the file changed on disk while it was read; read it again.
+- `colourfont.invalid`: a colour emoji font that cannot be read. It is passed over, not printed,
+  and its emoji come from the next font that has them, or are drawn as text.
+
 In the second, `SystemFonts` found none of the interface fonts it knows on this computer. The Go
 fonts still draw. `SystemFonts` hands out only fonts a painter reads, passing over a file it
 cannot for the next one. Of a collection fontconfig names, it hands out the font fontconfig means.

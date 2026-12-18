@@ -355,7 +355,6 @@ func readFontFile(test testing.TB, path string) []byte {
 // searches for either; the rules' guard passes over the second, as a code in an unexported name,
 // on the belief that it never leaves its package.
 func TestEveryCodeABadFontsErrorPrintsIsOnTheTroubleshootingPage(test *testing.T) {
-	test.Skip("hunter: fontfiles.not-a-font reaches NewPainter's error text and is not on the troubleshooting page (round 364)")
 	_, failed := NewPainter(Fonts{Regular: []byte("not a font at all")})
 	if failed == nil {
 		test.Fatal("a Regular that is no font was read")
@@ -376,5 +375,14 @@ func TestEveryCodeABadFontsErrorPrintsIsOnTheTroubleshootingPage(test *testing.T
 		if !strings.Contains(chapter.String(), code) {
 			test.Errorf("the error %q prints %s, which the troubleshooting chapter does not name", failed, code)
 		}
+	}
+}
+
+// A font that cannot be read is named as the program gave it, by its field of Fonts, so the error
+// says which file to look at rather than a number of the painter's own.
+func TestAFontThatCannotBeReadIsNamedByItsFieldOfFonts(test *testing.T) {
+	_, err := NewPainter(Fonts{Regular: []byte("not a font at all")})
+	if err == nil || !strings.Contains(err.Error(), "Fonts.Regular") {
+		test.Errorf("a Regular that is no font gave %v; want it named Fonts.Regular", err)
 	}
 }

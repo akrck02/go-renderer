@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/binary"
 	"math"
-	"strconv"
 
 	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/overlay/internal/fontfiles"
@@ -25,6 +24,14 @@ const (
 	monoFace                    // Go Mono Bold: codes and keys (draw2d.Mono)
 	displayFace                 // the display font, else the labels': a theme's titles (scene.Label.Display)
 )
+
+// faceFields are the Fonts fields each face is read from, in the faces' order, so an error names
+// the font the program gave (Fonts.Regular), not a number of the painter's own.
+var faceFields = [...]string{textFace: "Fonts.Medium", strongFace: "Fonts.Bold", iconFace: "Fonts.Icons",
+	regularFace: "Fonts.Regular", monoFace: "Fonts.Mono", displayFace: "Fonts.Display"}
+
+// field is the Fonts field a face is read from.
+func (name faceName) field() string { return faceFields[name] }
 
 // Fonts are what a Painter or a Measurer draws text with. They are the TrueType or OpenType fonts,
 // one per weight, and where the system's fonts are, for the characters they lack. The zero value
@@ -194,7 +201,7 @@ func loadFonts(chosen Fonts) (*fonts, error) {
 		}
 		parsed, err := parseFont(source)
 		if err != nil {
-			return nil, failure.Wrap(FontNotRead, "face "+strconv.Itoa(int(name)), err)
+			return nil, failure.Wrap(FontNotRead, name.field(), err)
 		}
 		loaded.parsed[name] = parsed
 		if hasKerning(source) {

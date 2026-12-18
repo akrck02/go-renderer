@@ -282,6 +282,9 @@ func (painter *Painter) reportIcon(name string, problem iconProblem) {
 	if problem == iconFound || painter.warned[key] {
 		return // told already: the message is not made again every frame
 	}
+	if len(painter.warned) >= mostWarnedNames {
+		return // a program that makes up names (from a file, from input) keeps no list without end
+	}
 	switch problem {
 	case iconUnknown:
 		painter.reportOnce(name, failure.Wrap(IconUnknown, quote(name)+" (see https://lucide.dev/icons)", nil))
@@ -291,6 +294,11 @@ func (painter *Painter) reportIcon(name string, problem iconProblem) {
 		painter.reportOnce(name, failure.Wrap(IconNotInFont, quote(name), nil))
 	}
 }
+
+// mostWarnedNames is how many problems a painter remembers telling: past them, a new icon name it
+// cannot draw is not told. Each is told once, so a program meets the first few hundred, which is
+// what a person reads.
+const mostWarnedNames = 256
 
 // noIconFont is the warned key of the missing icon font: one warning for every icon, since the
 // font is what is missing. No icon name is empty, so it cannot clash with one.

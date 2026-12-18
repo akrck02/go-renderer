@@ -78,9 +78,11 @@ func (file *emojiFile) read() {
 	file.size, file.modified = information.Size(), information.ModTime()
 	data, release, err := fontfiles.MapFile(file.path) // kept for as long as the program draws once read
 	if err != nil {
-		return
+		return // an emoji file that cannot be opened is passed over, as one that is gone; tried again once it changes
 	}
 	if !fontfiles.ReadMapped(func() { file.font, err = colourfont.Parse(data) }) || err != nil {
+		// colourfont.invalid, or the file cut short under the read: its emoji come from the next
+		// file, or are drawn as text, which is the fallback, not a fault to tell
 		file.font = nil
 		release()
 	}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"hash/maphash"
 	"log/slog"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -734,5 +735,21 @@ func TestAViewWithNoWidthOrNoHeightPaintsNothing(test *testing.T) {
 	}
 	if len(painter.paint(overlay, nil, testFrame())) == 0 {
 		test.Fatal("the same overlay in a whole view is painted")
+	}
+}
+
+// A program that asks for icons by names it makes up (read from a file, typed by a person) meets
+// a warning for each of the first few hundred, and then no more: the painter's list of names it
+// has warned about stays bounded, rather than growing with every new name for as long as it draws.
+func TestThePainterRemembersABoundedNumberOfIconNames(test *testing.T) {
+	painter := newTestPainter(test)
+	warnings := 0
+	painter.Warn = func(error) { warnings++ }
+	for index := range 2 * mostWarnedNames {
+		painter.reportIcon("made-up-"+strconv.Itoa(index), iconUnknown)
+	}
+	if len(painter.warned) > mostWarnedNames || warnings != mostWarnedNames {
+		test.Errorf("%d made-up names: %d remembered and %d warnings; want %d of each",
+			2*mostWarnedNames, len(painter.warned), warnings, mostWarnedNames)
 	}
 }

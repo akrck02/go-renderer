@@ -114,13 +114,11 @@ func TestEveryCodeIsNamedByATestOfItsPackage(test *testing.T) {
 
 // The troubleshooting chapter says searching it for a code finds the code. It may name codes by a
 // package (`opengl.…`) or an ending (`…shader-not-compiled`) shared by several. A code kept in an
-// unexported name never leaves its package, so no person meets it.
+// unexported name is on the page too: wrapped as the cause of an exported one, it is printed
+// after it (overlay.font-not-read: …: fontfiles.not-a-font: …), and a person searches for it.
 func TestEveryCodeIsFoundOnTheTroubleshootingPage(test *testing.T) {
 	page := troubleshootingChapter(test)
 	for _, code := range definedCodes(test) {
-		if !ast.IsExported(code.variable) {
-			continue
-		}
 		if !pageCovers(page, code.name) {
 			test.Errorf("%s (%s) is not on the troubleshooting page", code.name, code.file)
 		}
