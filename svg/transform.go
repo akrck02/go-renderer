@@ -3,6 +3,8 @@ package svg
 import (
 	"math"
 	"regexp"
+	"slices"
+	"strings"
 )
 
 // transform places a shape: a point (x, y) goes to (a·x + c·y + e, b·x + d·y + f), with
@@ -54,12 +56,30 @@ var transformPattern = regexp.MustCompile(`([a-zA-Z]+)\s*\(([^)]*)\)`)
 func readTransform(text string) transform {
 	result := identity
 	for _, function := range transformPattern.FindAllStringSubmatch(text, -1) {
-		result = result.then(transformFunction(function[1], numbers(function[2])))
+		result = result.then(transformFunction(function[1], arguments(function[2])))
 	}
 	return result
 }
 
-// transformFunction is one function of a transform list, from its name and numbers.
+// arguments are the numbers of one transform function, or none when one is left out between
+// commas ("(,5)", "(1,,2)", "(1,)"): read as they are, translate(,5) would move 5 across.
+func arguments(text string) []float64 {
+	for _, argument := range strings.Split(text, ",") {
+		if strings.TrimSpace(argument) == "" {
+			return nil
+		}
+	}
+	return numbers(text)
+}
+
+// numberCounts are the counts of numbers SVG allows each transform function; any other count
+// leaves the shape where it is.
+var numberCounts = map[string][]int{
+	"matrix": {6}, "translate": {1, 2}, "scale": {1, 2}, "rotate": {1, 3}, "skewX": {1}, "skewY": {1},
+}
+
+// transformFunction is one function of a transform list, from its name and numbers: a name SVG
+// does not have, or a count of numbers it does not allow, leaves the shape where it is.
 func transformFunction(name string, values []float64) transform {
 	value := func(index int, otherwise float64) float64 {
 		if index < len(values) {
@@ -67,11 +87,12 @@ func transformFunction(name string, values []float64) transform {
 		}
 		return otherwise
 	}
+	if !slices.Contains(numberCounts[name], len(values)) {
+		return identity
+	}
 	switch name {
 	case "matrix":
-		if len(values) == 6 {
-			return transform(values)
-		}
+		return transform(values)
 	case "translate":
 		return transform{1, 0, 0, 1, value(0, 0), value(1, 0)}
 	case "scale":

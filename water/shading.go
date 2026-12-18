@@ -62,7 +62,7 @@ func River(waveLength float32) *scene.Shading {
 	shading := &scene.Shading{Name: "river",
 		Sources: scene.ShadingSources{OpenGL: riverOpenGL, OpenGLES: riverOpenGLES, Metal: riverMetal},
 		Simple:  waterLook, OpaqueInFog: true}
-	if !(waveLength > 0) {
+	if !isUsableLength(waveLength) {
 		waveLength = 1
 	}
 	shading.Parameters[measuresParameter][0] = waveLength

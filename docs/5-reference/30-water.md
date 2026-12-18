@@ -36,7 +36,7 @@ type Sea struct {
 
 ### SeaSettings
 
-SeaSettings say what a sea looks like. Each length and depth left at zero takes its default, as its comment says, and so do the colours.
+SeaSettings say what a sea looks like. Each length and depth left at zero takes its default, as its comment says, and so do the colours; one that is negative, not a number or infinite takes it too (isUsableLength).
 
 ```go
 type SeaSettings struct {

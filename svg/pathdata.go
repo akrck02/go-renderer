@@ -67,7 +67,7 @@ func (reader *pathReader) read() ([]step, error) {
 			command = letter
 			reader.at++
 		} else if command == 0 {
-			return nil, BadPath
+			return reader.steps, BadPath // a number with no command: what came before still stands
 		}
 		if reader.stepCount == 0 && command != 'M' && command != 'm' {
 			return nil, BadPath // a path starts with a move

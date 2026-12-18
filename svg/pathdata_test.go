@@ -85,7 +85,6 @@ func TestAPathThatCannotBeReadHasItsCode(test *testing.T) {
 // a browser draws it and as read promises: "M0 0 L10 10 Z 5 5" is the move, the line and the
 // close, with BadPath.
 func TestNumbersAfterACloseKeepWhatWasReadBeforeThem(test *testing.T) {
-	test.Skip("hunter: read returns nil steps when a number comes with no command, so a close followed by a number loses the whole path (round 357)")
 	steps, err := readPathData("M0 0 L10 10 Z 5 5")
 	if !errors.Is(err, BadPath) || len(steps) != 3 {
 		test.Errorf("a close and then a number gave %d steps, %v; want 3 and %s", len(steps), err, BadPath.Name())

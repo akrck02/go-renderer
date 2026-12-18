@@ -110,7 +110,6 @@ func TestASeaOfZeroSizeTakesTheDefaultSizesMeasures(test *testing.T) {
 // default size, so the grid's vertices and the floor's depth are numbers. Built as it is, the
 // grid's centre is infinity times 0, NaN, and the floor lies infinitely deep.
 func TestASeaOfInfiniteSizeTakesTheDefaultSize(test *testing.T) {
-	test.Skip("hunter: NewSea replaces a Size that is not above 0 (NaN too) but keeps +Inf, so the surface's positions are NaN and Inf (round 357)")
 	surface, floor := NewSea(SeaSettings{Size: float32(math.Inf(1))}).Nodes()
 	for index, value := range surface.Mesh.Positions {
 		if math.IsNaN(float64(value)) || math.IsInf(float64(value), 0) {
@@ -151,5 +150,15 @@ func TestTheFloorIsTheDeepColourDarkenedAndBothAreSeenFromBelow(test *testing.T)
 	}
 	if !surface.Mesh.Material.DoubleSided || !floor.Mesh.Material.DoubleSided {
 		test.Error("the surface or the floor is drawn from one side only")
+	}
+}
+
+// A tide height that is not a number leaves the sea at its level there: compared with NaN, every
+// ground would seem dry, and the walker would be let into the sea.
+func TestATideHeightThatIsNoNumberLeavesTheSeaAtItsLevel(test *testing.T) {
+	tide := &Tide{MaximumX: 10, MaximumZ: 10, Columns: 1, Rows: 1,
+		InPhase: []float32{float32(math.NaN())}, InQuadrature: []float32{0}}
+	if level := NewSea(SeaSettings{Level: 2, Tide: tide}).LevelAt(5, 5); level != 2 {
+		test.Errorf("under a tide height of NaN the sea stands at %v; want its level, 2", level)
 	}
 }

@@ -2,6 +2,7 @@ package water
 
 import (
 	"cmp"
+	"math"
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
@@ -13,7 +14,7 @@ import (
 // through where the ground ends. Both follow the camera (scene.Node.FollowsCamera), so the sea has no edge in sight. A program makes
 // one with NewSea and adds it to its scene with AddTo.
 type Sea struct {
-	settings       SeaSettings // as given, but a Size not above zero is defaultSize
+	settings       SeaSettings // as given, but a Size that is not a usable length is defaultSize
 	shading        *scene.Shading
 	surface, floor *scene.Node
 }
@@ -23,7 +24,7 @@ const seaTag = "water.sea"
 
 // NewSea makes a sea, its nodes and its shading.
 func NewSea(settings SeaSettings) *Sea {
-	if !(settings.Size > 0) { // NaN too; before any measure, as they follow from the size
+	if !isUsableLength(settings.Size) { // before any measure, as they follow from the size
 		settings.Size = defaultSize
 	}
 	sea := &Sea{settings: settings, shading: newSeaShading(settings)}
@@ -57,12 +58,18 @@ func (sea *Sea) Nodes() (surface, floor *scene.Node) { return sea.surface, sea.f
 // Shading is the shading the sea's surface is drawn with.
 func (sea *Sea) Shading() *scene.Shading { return sea.shading }
 
-// LevelAt is the height of the sea's surface at a point, with its tide.
+// LevelAt is the height of the sea's surface at a point, with its tide. A tide height there that
+// is not a number or is infinite leaves the sea at its level: compared with NaN, every ground
+// would seem dry, and Blocks would let a walker into the sea.
 func (sea *Sea) LevelAt(x, z float32) float32 {
 	if sea.settings.Tide == nil {
 		return sea.settings.Level
 	}
-	return sea.settings.Level + sea.settings.Tide.OffsetAt(x, z, sea.TideAngle())
+	offset := sea.settings.Tide.OffsetAt(x, z, sea.TideAngle())
+	if math.IsNaN(float64(offset)) || math.IsInf(float64(offset), 0) {
+		return sea.settings.Level
+	}
+	return sea.settings.Level + offset
 }
 
 // SetTideAngle turns the tide to an angle, in radians: a full turn is one tidal period. It
