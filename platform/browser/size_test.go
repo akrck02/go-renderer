@@ -76,6 +76,24 @@ func TestADensityThatIsNoNumberLeavesTheBufferARealSize(test *testing.T) {
 	}
 }
 
+// After a density that is no number, the next media query is asked at the density the buffer
+// uses: a browser never matches "(resolution: NaNdppx)" or "(resolution: +Infdppx)", so no later
+// change of screen or zoom would reach the buffer again.
+func TestTheDensityWatchedAfterOneThatIsNoNumberIsTheOneTheBufferUses(test *testing.T) {
+	test.Skip("hunter: watchDensity asks matchMedia with the raw devicePixelRatio, not screenDensity, so after 0, NaN or Inf it watches a query that never changes (round 354)")
+	for _, density := range []float64{0, math.NaN(), math.Inf(1)} {
+		element := fakePage(test)
+		canvas, state := &Canvas{element: element, changed: func() {}}, input.NewState()
+		canvas.attach(state)
+		js.Global().Call("changeDensity", density)
+		lists := js.Global().Get("mediaQueries")
+		if query := lists.Index(lists.Length() - 1).Get("query").String(); query != "(resolution: 1dppx)" {
+			test.Errorf("at density %v the next change is watched with %q; want (resolution: 1dppx), the density the buffer uses", density, query)
+		}
+		canvas.Detach()
+	}
+}
+
 // A canvas laid out 0 pixels wide (a hidden panel) gives a buffer and a window of 0 without
 // failing; it is drawn again once it has a size.
 func TestACanvasOfNoSizeGetsItsSizeBack(test *testing.T) {
