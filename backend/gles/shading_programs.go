@@ -106,7 +106,10 @@ func setShadingSamplers(program *program) {
 // dataTextureStore uploads shadings' data textures in one renderer's context, as half floats in
 // four channels, which OpenGL ES 3 and WebGL2 filter; a device without them
 // (Limits.ReadsHalfFloatTextures), and a shading without a texture, read a texture of zeros. A
-// data texture the program let go of has its texture deleted at the next frame.
+// half float keeps 11 significant bits, about three decimal digits: between 512 and 1024 its
+// values are half a unit apart, so a tide height of 1000.37 is read as 1000.5, where opengl's
+// 32-bit floats keep it. A data texture the program let go of has its texture deleted at the next
+// frame.
 type dataTextureStore struct {
 	functions   Functions
 	limits      Limits

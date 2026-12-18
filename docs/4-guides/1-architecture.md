@@ -200,7 +200,7 @@ The other backends keep the same names, each in its own language:
 | Backend | Source it reads | What differs |
 |---|---|---|
 | `opengl` | `Sources.OpenGL`, GLSL 4.1 | data textures in 32-bit floats |
-| `gles` | `Sources.OpenGLES`, GLSL ES 1.00 | data textures in half floats (zeros on OpenGL ES 2); no ground depth map, so `groundDepthAvailable` is false; the time is `SceneRenderer.Seconds` |
+| `gles` | `Sources.OpenGLES`, GLSL ES 1.00 | data textures in half floats, about three digits (1000.37 is read as 1000.5; zeros on OpenGL ES 2); no ground depth map, so `groundDepthAvailable` is false; the time is `SceneRenderer.Seconds` |
 | `metal` | `Sources.Metal` | the inputs are function arguments (`frame`, `draw`, `shading`, the textures), listed at the top of `backend/metal/scene_shaders.go`; each shading gets three pipelines (opaque, blended, added) |
 | `nintendo3ds` | none: no fragment shaders | draws `Shading.Simple`, a `SimpleLook`, baked or on the GPU (the sky sheen) |
 

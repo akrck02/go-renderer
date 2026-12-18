@@ -16,6 +16,7 @@ func (renderer *SceneRenderer) Release() {
 	if renderer.quads.deleted {
 		return
 	}
+	renderer.functions.UseProgram(0) // a program in use is only marked for deletion, and stays while it is
 	renderer.planner = sceneplan.NewPlanner(sceneplan.MergingStore{})
 	renderer.meshes.made.DeleteReleased()
 	renderer.meshes.deleteAll()
@@ -40,6 +41,7 @@ func (pass *quadPass) deleteAll() {
 	}
 	pass.deleted = true
 	functions := pass.functions
+	functions.UseProgram(0) // as in SceneRenderer.Release: none of the pass's may be in use
 	pass.program.deleteProgram()
 	pass.linearProgram.deleteProgram()
 	functions.DeleteBuffer(pass.vertexBuffer)

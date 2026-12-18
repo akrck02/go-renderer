@@ -47,6 +47,40 @@ func TestAReleasedRendererLeavesNothingOnTheContext(test *testing.T) {
 	}
 }
 
+// programWatcher is a fake context that knows the program in use, and counts the programs
+// deleted while they were.
+type programWatcher struct {
+	*recorder
+	inUse        Program
+	deletedInUse int
+}
+
+func (watcher *programWatcher) UseProgram(program Program) { watcher.inUse = program }
+func (watcher *programWatcher) DeleteProgram(program Program) {
+	if program != 0 && program == watcher.inUse {
+		watcher.deletedInUse++
+	}
+}
+
+// A program in use when it is deleted is only marked for deletion, and stays on the context
+// while it is in use: Release switches away from the renderers' programs first, as opengl's does.
+func TestReleaseDeletesNoProgramStillInUse(test *testing.T) {
+	watcher := &programWatcher{recorder: newRecorder()}
+	renderer := sceneRendererOn(test, watcher)
+	world := scene.New()
+	world.Nodes = []*scene.Node{triangle(&scene.Material{}, nil)}
+	world.Overlay.Drawing = overlayWithEverything()
+	_, _, lens := newTexturedScene(test)
+	renderer.Draw(world, lens, 640, 480)
+	renderer.Release()
+	flat := flatRendererOn(test, watcher)
+	flat.Draw(overlayWithEverything(), draw2d.MustHex("#202020"), 640, 480, 1)
+	flat.Release()
+	if watcher.deletedInUse != 0 {
+		test.Errorf("%d programs were deleted while in use", watcher.deletedInUse)
+	}
+}
+
 // A renderer made and let go of on a context that lives on (a page that swaps its scene for a
 // flat view, a program that makes its renderer again with other fonts) leaves nothing on the
 // context once released (Release): its programs, atlas textures, buffers and blur targets are

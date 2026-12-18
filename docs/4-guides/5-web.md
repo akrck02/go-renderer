@@ -179,6 +179,8 @@ usually compress it on the fly. The fonts and icons are inside it, so the page l
   and wind. Textures, snow and the season's foliage tint are drawn already, as on the desktop. It is a translation of the desktop
   shaders to GLSL ES, a larger piece of work.
 - True instanced drawing, so that very large forests do not cost a copy of each mesh.
+- Data textures in 32-bit floats. WebGL2 filters half floats, which keep about three digits:
+  a tide height of 1000.37 is read as 1000.5. Keep a shading's numbers small, or relative.
 - Fetching a `.glb` from the page. `gltf.ReadScene` reads its bytes, but `browser` has no
   `fetch` for them yet. So a program brings its own (`syscall/js`) or embeds the file.
 - The on-screen keyboard, and the system clipboard at any time.
