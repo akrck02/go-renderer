@@ -325,7 +325,7 @@ func tutorialModule(test *testing.T) string {
 		test.Fatal(err)
 	}
 	module := test.TempDir()
-	goModule := "module example.com/island\n\ngo 1.25\n\nrequire github.com/akrck02/go-renderer v0.0.0\n\n" +
+	goModule := "module example.com/island\n\ngo " + rootGoVersion(test, repository) + "\n\nrequire github.com/akrck02/go-renderer v0.0.0\n\n" +
 		"replace github.com/akrck02/go-renderer => " + repository + "\n"
 	sums, err := os.ReadFile(filepath.Join(repository, "go.sum"))
 	if err != nil {

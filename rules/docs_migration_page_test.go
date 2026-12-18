@@ -2,6 +2,7 @@ package rules
 
 import (
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -61,23 +62,31 @@ func TestEveryOldPathTheMigrationPageListsIsToldInAGuide(test *testing.T) {
 // goDirective is the go line of a go.mod: the least Go a module that requires this one builds with.
 var goDirective = regexp.MustCompile(`(?m)^go ([0-9.]+)$`)
 
+// rootGoVersion is the go version the repository's go.mod asks for: a module a test makes asks for
+// the same, as go mod tidy would raise a lower one to it.
+func rootGoVersion(test *testing.T, repository string) string {
+	test.Helper()
+	module, err := os.ReadFile(filepath.Join(repository, "go.mod"))
+	if err != nil {
+		test.Fatal(err)
+	}
+	found := goDirective.FindSubmatch(module)
+	if found == nil {
+		test.Fatal("the repository's go.mod has no go line")
+	}
+	return string(found[1])
+}
+
 // The migration page tells a program which Go v0.5.0 needs, which go get then writes into the
 // program's go.mod; a go.mod that asks for a newer Go than the page says (hunter q, round 273)
 // stops a program the page told it would build.
 func TestTheMigrationPageNamesTheGoTheModuleAsksFor(test *testing.T) {
-	module, err := os.ReadFile("go.mod")
-	if err != nil {
-		test.Fatal(err)
-	}
-	version := goDirective.FindSubmatch(module)
-	if version == nil {
-		test.Fatal("go.mod has no go line")
-	}
+	version := rootGoVersion(test, ".")
 	page, err := os.ReadFile(migrationPage)
 	if err != nil {
 		test.Fatal(err)
 	}
-	if want := "v0.5.0 asks for Go " + string(version[1]) + "."; !strings.Contains(string(page), want) {
+	if want := "v0.5.0 asks for Go " + version + "."; !strings.Contains(string(page), want) {
 		test.Errorf("%s does not say %q, the go line of go.mod", migrationPage, want)
 	}
 }

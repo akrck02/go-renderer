@@ -42,17 +42,25 @@ const (
 	terminated  = 143
 )
 
+// visorFlags are the visor's flags: the viewer's options, and the visor's own -cpu-profile and
+// -sample, which fill the options and the two strings as they are parsed.
+func visorFlags() (flags *flag.FlagSet, options *viewer.Options, cpuProfile, sampleName *string) {
+	flags = flag.NewFlagSet("visor", flag.ContinueOnError)
+	flags.SetOutput(io.Discard) // the visor says what was wrong itself, with a code (InvalidFlag)
+	flags.Usage = func() {}     // and lists the flags after it (printUsage)
+	defaults := viewer.DefaultOptions()
+	options = &defaults
+	options.RegisterFlags(flags)
+	cpuProfile = flags.String("cpu-profile", "", "write a CPU profile of the session to this file (go tool pprof)")
+	sampleName = flags.String("sample", "", "open a built-in scene instead of a file: island or night")
+	return flags, options, cpuProfile, sampleName
+}
+
 // run reads the command line's arguments, opens the scene and explores it, and gives the exit
 // code. It is apart from main so that its deferred work, the CPU profile's end, is done before the
 // program exits.
 func run(arguments []string) int {
-	flags := flag.NewFlagSet("visor", flag.ContinueOnError)
-	flags.SetOutput(io.Discard) // the visor says what was wrong itself, with a code (InvalidFlag)
-	flags.Usage = func() {}     // and lists the flags after it, below
-	options := viewer.DefaultOptions()
-	options.RegisterFlags(flags)
-	cpuProfile := flags.String("cpu-profile", "", "write a CPU profile of the session to this file (go tool pprof)")
-	sampleName := flags.String("sample", "", "open a built-in scene instead of a file: island or night")
+	flags, options, cpuProfile, sampleName := visorFlags()
 	err := flags.Parse(arguments)
 	if errors.Is(err, flag.ErrHelp) || err == nil && asksForHelpAfterTheScene(flags.Args()) {
 		printUsage(flags)
@@ -81,7 +89,7 @@ func run(arguments []string) int {
 		}
 		defer stop()
 	}
-	return show(flags, options, *sampleName)
+	return show(flags, *options, *sampleName)
 }
 
 // show opens the scene the flags name (a sample, or a file among the arguments) and shows it

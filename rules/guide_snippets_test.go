@@ -197,7 +197,7 @@ func snippetModule(test *testing.T) string {
 		test.Fatal(err)
 	}
 	module := test.TempDir()
-	write(test, filepath.Join(module, "go.mod"), "module example.com/snippets\n\ngo 1.25\n\nrequire github.com/akrck02/go-renderer v0.0.0\n\n"+
+	write(test, filepath.Join(module, "go.mod"), "module example.com/snippets\n\ngo "+rootGoVersion(test, repository)+"\n\nrequire github.com/akrck02/go-renderer v0.0.0\n\n"+
 		"replace github.com/akrck02/go-renderer => "+repository+"\n")
 	sums, err := os.ReadFile(filepath.Join(repository, "go.sum"))
 	if err != nil {
