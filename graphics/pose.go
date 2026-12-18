@@ -2,8 +2,9 @@ package graphics
 
 import "math"
 
-// Quaternion is a rotation, written as OpenXR (and glTF) give it: x, y and z are the axis times
-// the sine of half the angle, w the cosine of half the angle. It is expected to be of length 1.
+// Quaternion is a rotation, written as OpenXR (and glTF) give it. Its x, y and z are the axis
+// times the sine of half the angle, and w is the cosine of half the angle. It is expected to be of
+// length 1.
 type Quaternion struct{ X, Y, Z, W float32 }
 
 // IdentityQuaternion is the rotation that turns nothing.
@@ -16,15 +17,10 @@ func QuaternionAroundY(radians float64) Quaternion {
 	return Quaternion{Y: float32(math.Sin(half)), W: float32(math.Cos(half))}
 }
 
-// Matrix returns the matrix that turns points as the quaternion does.
+// Matrix returns the matrix that turns points as the quaternion does: a node's matrix that
+// neither scales nor moves.
 func (rotation Quaternion) Matrix() Matrix {
-	x, y, z, w := rotation.X, rotation.Y, rotation.Z, rotation.W
-	return Matrix{
-		1 - 2*(y*y+z*z), 2 * (x*y + z*w), 2 * (x*z - y*w), 0,
-		2 * (x*y - z*w), 1 - 2*(x*x+z*z), 2 * (y*z + x*w), 0,
-		2 * (x*z + y*w), 2 * (y*z - x*w), 1 - 2*(x*x+y*y), 0,
-		0, 0, 0, 1,
-	}
+	return FromTranslationRotationScale(Vector{}, Vector{rotation.X, rotation.Y, rotation.Z, rotation.W}, Vector{1, 1, 1, 1})
 }
 
 // Rotate returns vector turned by the quaternion; its w is kept, so points stay points.
@@ -50,8 +46,8 @@ func (rotation Quaternion) Conjugate() Quaternion {
 }
 
 // Pose is where something is and which way it is turned, as a headset tracks an eye, the head or
-// a hand: Position in metres in the headset's space (its w is ignored), Orientation turning the
-// thing's own axes (x right, y up, looking down -z) into that space.
+// a hand. Position is in metres in the headset's space, and its w is ignored. Orientation turns
+// the thing's own axes (x right, y up, looking down -z) into that space.
 type Pose struct {
 	Orientation Quaternion
 	Position    Vector

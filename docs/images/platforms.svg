@@ -57,5 +57,5 @@
   <text class="text" x="704.0" y="180" text-anchor="middle">FlatRenderer and SceneRenderer,</text>
   <text class="text" x="704.0" y="197" text-anchor="middle">GLSL ES 1.00, over gles.Functions</text>
   <text class="text" x="704.0" y="214" text-anchor="middle">(WebGL2 in a browser, ES on a phone)</text>
-  <text class="text" x="262" y="342">The clock and update step are shared with the desktop (frameloop).</text>
+  <text class="text" x="262" y="342">The clock and update step are shared with the desktop (window).</text>
 </svg>

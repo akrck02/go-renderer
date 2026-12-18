@@ -18,14 +18,14 @@ import (
 	"log"
 	"runtime"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
-	"github.com/akrck02/go-renderer/opengl"
-	"github.com/akrck02/go-renderer/opengl/overlay"
+	"github.com/akrck02/go-renderer/backend/opengl"
+	"github.com/akrck02/go-renderer/overlay"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
 	"github.com/akrck02/go-renderer/window"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 func init() { runtime.LockOSThread() } // windows live on the main thread
@@ -59,9 +59,9 @@ func main() {
 }
 
 // mapCamera looks straight down on the whole scene, without perspective.
-func mapCamera(world *scene.Scene) camera.Lens {
+func mapCamera(world *scene.Scene) viewpoint.Lens {
 	centre, size := middleAndSize(world)
-	return camera.Lens{
+	return viewpoint.Lens{
 		Position:           graphics.Vector{centre[0], size, centre[2], 1},
 		Target:             centre,
 		Up:                 graphics.Vector{0, 0, -1, 0}, // north at the top
@@ -71,9 +71,9 @@ func mapCamera(world *scene.Scene) camera.Lens {
 }
 
 // shoreCamera looks at the middle of the scene from above its southern shore.
-func shoreCamera(world *scene.Scene) camera.Lens {
+func shoreCamera(world *scene.Scene) viewpoint.Lens {
 	centre, size := middleAndSize(world)
-	return camera.Lens{
+	return viewpoint.Lens{
 		Position: graphics.Vector{centre[0], size / 4, centre[2] + size*0.7, 1},
 		Target:   centre,
 		Up:       graphics.Vector{0, 1, 0, 0},
@@ -89,8 +89,8 @@ func middleAndSize(world *scene.Scene) (graphics.Vector, float32) {
 }
 ```
 
-The body of `main` is `ExampleSceneRenderer_DrawIn` in `opengl/example_test.go`, with the three
-helpers next to it; `go test ./opengl` checks that it compiles.
+The body of `main` is `ExampleSceneRenderer_DrawIn` in `backend/opengl/example_test.go`, with the
+three helpers next to it; `go test ./backend/opengl` checks that it compiles.
 
 ## What an area is
 

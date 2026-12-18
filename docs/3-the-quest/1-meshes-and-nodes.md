@@ -17,6 +17,27 @@ Go Renderer's world has **y up**. The ground lies in the x–z plane, and north 
 viewer's map shows it at the top). Units are whatever you decide: in this tutorial one unit is a
 metre, so the tower is eight metres tall.
 
+## The file
+
+The whole lesson goes in one file, `main.go`, in a module of your own (see
+[Get started](../2-get-started.md)). It begins with its package and what it imports:
+
+```go
+package main
+
+import (
+	"flag"
+	"log"
+	"math"
+
+	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/viewer"
+)
+```
+
+The functions below follow it, in any order: Go does not mind.
+
 ## A mesh is a list of triangles
 
 A `scene.Mesh` keeps its numbers in flat slices, the way the graphics card wants them:
@@ -31,8 +52,9 @@ A `scene.Mesh` keeps its numbers in flat slices, the way the graphics card wants
 | `Ground` | Whether people can walk on it | `true` for the hill |
 
 Triangles are **counter-clockwise when seen from the side they face**: the order of the three
-indices decides which side is the front. Get it backwards and the light falls on the wrong side
-(or `Material.DoubleSided` shades both).
+indices decides which side is the front, and only the front is drawn. Get it backwards and the
+surface vanishes: you see the sky through your hill. `Material.DoubleSided` draws both sides, lit
+alike.
 
 ### The hill
 

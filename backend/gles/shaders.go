@@ -1,0 +1,216 @@
+package gles
+
+// The shaders are GLSL ES 1.00, which OpenGL ES 2 and 3 and WebGL2 all read; the desktop's OpenGL
+// reads the overlay's too, rewritten as GLSL 4.10 when they are compiled (opengl's
+// desktopShaderSource). The scene's translate opengl's scene_shaders.go in its simplest form
+// (sun and sky light, textures, fog, translucency; no shadows or wind). Attributes get
+// their indices from the program, in the order of their lists (quadAttributes, sceneAttributes and
+// the others), since GLSL ES 1.00 has no layout qualifiers.
+
+// glslVersion opens every shader: GLSL ES 1.00.
+const glslVersion = "#version 100"
+
+// linearOutputDefinition, put after a shader's version line, compiles its LINEAR_OUTPUT parts: the
+// quads' colours raised to the gamma, for a target that encodes sRGB itself. A screen's program
+// leaves them out rather than skipping them at a uniform's branch, which a processor-drawn
+// OpenGL (llvmpipe) pays for at every pixel all the same: a quarter of a flat frame.
+const linearOutputDefinition = "\n#define LINEAR_OUTPUT"
+
+// The attributes both programs read, by index.
+var (
+	quadAttributes     = []string{"screenPosition", "atlasPosition", "vertexColor", "picturePosition", "backdropFlag"}
+	backdropAttributes = []string{"corner"}
+	sceneAttributes    = []string{"vertexPosition", "vertexNormal", "vertexColor", "vertexUV"}
+)
+
+// quadVertexShader places the overlay's rectangles, given in screen pixels from the top-left
+// corner, and passes on where they read the atlas and the pictures (in their pixels; a picture
+// position below zero reads no picture) and their colour.
+const quadVertexShader = `#version 100
+attribute vec2 screenPosition;
+attribute vec2 atlasPosition;
+attribute vec4 vertexColor;
+attribute vec2 picturePosition;
+attribute float backdropFlag;
+uniform vec2 screenSize;
+uniform vec2 atlasSize;
+uniform vec2 picturesSize;
+varying vec2 atlasCoordinate;
+varying vec2 pictureCoordinate;
+varying float sharp;
+varying vec2 pictureTexel;
+varying vec4 color;
+varying float backdrop;
+
+void main() {
+    vec2 normalized = screenPosition / screenSize;
+    gl_Position = vec4(normalized.x * 2.0 - 1.0, 1.0 - normalized.y * 2.0, 0.0, 1.0);
+    atlasCoordinate = atlasPosition / atlasSize;
+    vec2 picture = picturePosition;
+    sharp = picture.x >= 65536.0 ? 1.0 : 0.0; // shading.SharpPictureOffset: read at the nearest pixel
+    picture.x -= sharp * 65536.0;
+    pictureCoordinate = picture.x < 0.0 ? vec2(-1.0) : picture / picturesSize;
+    pictureTexel = 1.0 / picturesSize; // a uniform of the fragment shader would get another precision: the program would not link
+    color = vertexColor;
+    backdrop = backdropFlag;
+}
+`
+
+// quadFragmentShader paints the colour where the atlas (a grey coverage mask: glyphs, icons,
+// rounded corners) covers; an image's quads take their colours from the pictures, tinted by it,
+// and a backdrop's from the blurred snapshot of the frame, where the quad is on screen.
+const quadFragmentShader = `#version 100
+precision mediump float;
+// The atlases are thousands of pixels wide: mediump (about 11 bits on phones) reads them a pixel
+// or two off, cutting and shifting glyphs. Where to read them is highp when the phone has it.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+varying highp vec2 atlasCoordinate;
+varying highp vec2 pictureCoordinate;
+#else
+varying vec2 atlasCoordinate;
+varying vec2 pictureCoordinate;
+#endif
+varying float sharp;
+varying vec2 pictureTexel;
+varying vec4 color;
+varying float backdrop;
+uniform sampler2D atlas;
+uniform sampler2D pictures;
+uniform sampler2D blurred;
+uniform vec2 frameSize; // the screen's size: screenSize is highp to the vertex stage, so not shared
+uniform float blurShown; // 1 when the blurred snapshot was taken; 0 leaves a backdrop's pixels as they are
+#ifdef LINEAR_OUTPUT
+uniform float colorExponent; // the gamma that turns the colours linear (FlatRenderer.LinearOutput)
+#endif
+
+void main() {
+    float coverage = texture2D(atlas, atlasCoordinate).r;
+    vec4 painted = color;
+    if (pictureCoordinate.x >= 0.0) {
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+        highp vec2 read = pictureCoordinate;
+#else
+        vec2 read = pictureCoordinate;
+#endif
+        if (sharp > 0.5) {
+            read = (floor(read / pictureTexel) + 0.5) * pictureTexel; // the middle of the nearest pixel
+        }
+        painted *= texture2D(pictures, read);
+    }
+#ifdef LINEAR_OUTPUT
+    painted.rgb = pow(max(painted.rgb, vec3(0.0)), vec3(colorExponent));
+#endif
+    if (backdrop > 0.5) {
+        painted = vec4(texture2D(blurred, gl_FragCoord.xy / frameSize).rgb, 1.0) * blurShown;
+    }
+    gl_FragColor = vec4(painted.rgb, painted.a * coverage);
+}
+`
+
+// backdropVertexShader covers the target with two triangles, their corners from 0 to 1.
+const backdropVertexShader = `#version 100
+attribute vec2 corner;
+varying vec2 coordinate;
+
+void main() {
+    coordinate = corner;
+    gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
+}
+`
+
+// backdropBlurShader is one pass of a separable Gaussian blur along step: a texel is the weighted
+// sum of itself and four texels on each side (shading.BackdropTaps). With the centre's weight one
+// and the others zero, read between texels, it averages four texels into one: a halving.
+const backdropBlurShader = `#version 100
+precision mediump float;
+varying vec2 coordinate;
+uniform sampler2D source;
+uniform vec2 step;
+uniform float weights[5];
+
+void main() {
+    vec4 sum = texture2D(source, coordinate) * weights[0];
+    for (int tap = 1; tap <= 4; tap++) {
+        sum += texture2D(source, coordinate + step * float(tap)) * weights[tap];
+        sum += texture2D(source, coordinate - step * float(tap)) * weights[tap];
+    }
+    gl_FragColor = sum;
+}
+`
+
+// lightAttributes are what the lights' program reads, by index.
+var lightAttributes = []string{"screenPosition", "cornerPosition", "lightColor", "picturePosition", "innerShare"}
+
+// lightVertexShader places a light's square, given in screen pixels from the top-left corner.
+const lightVertexShader = `#version 100
+attribute vec2 screenPosition;
+attribute vec2 cornerPosition;
+attribute vec4 lightColor;
+attribute vec2 picturePosition;
+attribute float innerShare;
+uniform vec2 screenSize;
+uniform vec2 picturesSize;
+varying vec2 offset;
+varying vec4 color;
+varying vec2 pictureCoordinate;
+varying float inner;
+
+void main() {
+    vec2 normalized = screenPosition / screenSize;
+    gl_Position = vec4(normalized.x * 2.0 - 1.0, 1.0 - normalized.y * 2.0, 0.0, 1.0);
+    offset = cornerPosition;
+    color = lightColor;
+    pictureCoordinate = picturePosition.x < 0.0 ? vec2(-1.0) : picturePosition / picturesSize;
+    inner = innerShare;
+}
+`
+
+// lightFragmentShader is how much light a light adds, at half.
+const lightFragmentShader = `#version 100
+precision mediump float;
+varying vec2 offset;
+varying vec4 color;
+varying vec2 pictureCoordinate;
+varying float inner;
+uniform sampler2D pictures;
+
+void main() {
+    vec3 shape;
+    if (pictureCoordinate.x >= 0.0) {
+        vec4 picture = texture2D(pictures, pictureCoordinate);
+        shape = picture.rgb * picture.a;
+    } else {
+        shape = vec3(1.0 - smoothstep(min(inner, 0.999), 1.0, length(offset)));
+    }
+    gl_FragColor = vec4(color.rgb * color.a * shape * 0.5, 1.0);
+}
+`
+
+// lightAreaVertexShader stretches the corners (from 0 to 1) over the area a lighting lights, in
+// screen pixels from the top-left corner (left, top, right, bottom), and passes on where the
+// picture of light is read there.
+const lightAreaVertexShader = `#version 100
+attribute vec2 corner;
+uniform vec4 area;
+uniform vec2 screenSize;
+varying vec2 coordinate;
+
+void main() {
+    vec2 normalized = mix(area.xy, area.zw, corner) / screenSize;
+    coordinate = vec2(normalized.x, 1.0 - normalized.y);
+    gl_Position = vec4(normalized.x * 2.0 - 1.0, 1.0 - normalized.y * 2.0, 0.0, 1.0);
+}
+`
+
+// lightMultiplyShader reads the picture of light over the area lit (drawn with
+// lightAreaVertexShader); the blend multiplies the frame by it twice over.
+const lightMultiplyShader = `#version 100
+precision mediump float;
+varying vec2 coordinate;
+uniform sampler2D light;
+
+void main() {
+    float noise = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5; // breaks the bands of a dark fade
+    gl_FragColor = vec4(texture2D(light, coordinate).rgb + noise / 255.0, 1.0);
+}
+`

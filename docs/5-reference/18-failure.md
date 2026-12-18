@@ -5,11 +5,11 @@ import "github.com/akrck02/go-renderer/failure"
 ```
 
 Package failure gives every error Go Renderer returns a code: a stable name, as
-"loaders.model-not-found", that a program can check and a person can search for.
+"loaders.file-not-read", that a program can check and a person can search for.
 
 A code is declared once, as a package-level variable, and is itself an error:
 
-    var ModelNotFound = failure.Define("loaders.model-not-found", "the model file does not exist")
+    var FileNotRead = failure.Define("loaders.file-not-read", "a file of the scene could not be read")
 
 Returning the code alone allocates nothing and comparing it is comparing two
 pointers, as cheap as Go's own sentinel errors. When the error needs its details
@@ -18,7 +18,7 @@ that happens while loading or building, never in a frame.
 
 Callers check an error by its code, wrapped or not:
 
-    if failure.Is(err, loaders.ModelNotFound) { … }
+    if failure.Is(err, gltf.FileNotRead) { … }
 
 errors.Is works the same way, since an error made by Wrap answers to its code.
 
@@ -44,7 +44,7 @@ type Code struct {
 | `func CodeOf(err error) *Code` | CodeOf is the code of an error, the outermost one that has one; nil for an error without a code (one from outside Go Renderer). |
 | `func Define(name, meaning string) *Code` | Define declares a code. |
 | `func (code *Code) Error() string` | Error is the code's name and meaning: a code is an error on its own. |
-| `func (code *Code) Name() string` | Name is the code's stable name, as "loaders.model-not-found". |
+| `func (code *Code) Name() string` | Name is the code's stable name, as "loaders.file-not-read". |
 
 ### Error
 

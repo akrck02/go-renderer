@@ -7,6 +7,9 @@ type ellipse struct {
 	radiusX, radiusY, turnDegrees float64
 }
 
+// largestArcPieces is the most cubic curves an arc is drawn with: a whole turn in quarters.
+const largestArcPieces = 4
+
 // arcSteps are the cubic curves that draw an arc from one point to another, following SVG's
 // implementation notes (https://www.w3.org/TR/SVG11/implnote.html#ArcImplementationNotes): find
 // the ellipse's centre from the two ends and the flags, then draw it in pieces of at most a

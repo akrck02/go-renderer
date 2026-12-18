@@ -1,6 +1,6 @@
 module github.com/akrck02/go-renderer
 
-go 1.25.6
+go 1.27.4
 
 require github.com/go-gl/glfw/v3.4/glfw v0.1.0-pre.1
 

@@ -41,7 +41,7 @@
   <text class="text" x="114.0" y="110" text-anchor="middle">what go-ui draws</text>
   <path class="arrow" d="M204,82 H252" marker-end="url(#arrow)"/>
   <rect class="box" x="256" y="40" width="220" height="84" rx="10" stroke-width="1.2"/>
-  <text class="code" x="366.0" y="66" text-anchor="middle">opengl/overlay</text>
+  <text class="code" x="366.0" y="66" text-anchor="middle">overlay</text>
   <text class="title" x="366.0" y="88" text-anchor="middle">The painter</text>
   <text class="text" x="366.0" y="110" text-anchor="middle">quads of one atlas, plain Go</text>
   <path class="arrow" d="M476,70 C510,70 510,52 548,52" marker-end="url(#arrow)"/>
@@ -53,6 +53,6 @@
   <text class="code" x="570" y="126" text-anchor="start">opengl.FlatRenderer</text>
   <text class="title" x="570" y="148" text-anchor="start">OpenGL, elsewhere</text>
   <rect class="box" x="24" y="196" width="832" height="64" rx="10" stroke-width="1.2"/>
-  <text class="code" x="440.0" y="222" text-anchor="middle">windowloop</text>
+  <text class="code" x="440.0" y="222" text-anchor="middle">window/desktop</text>
   <text class="title" x="440.0" y="244" text-anchor="middle">One window loop for both: GLFW events, drawing on demand, resizing</text>
 </svg>

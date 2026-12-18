@@ -13,7 +13,7 @@ type Mesh struct {
 	Indices  []uint32
 }
 
-// Model is a set of meshes drawn together, as a file loaded with loaders.LoadModel.
+// Model is a set of meshes drawn together, as a file loaded with gltf.LoadModel.
 type Model struct {
 	Meshes []Mesh
 }

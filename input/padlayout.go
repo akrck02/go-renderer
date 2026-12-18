@@ -1,6 +1,10 @@
 package input
 
-import "strings"
+import (
+	"math/bits"
+	"strconv"
+	"strings"
+)
 
 // A pad's face buttons are read by position (PadA is always the bottom one), but each maker prints
 // other names on them: the bottom button is A on an Xbox pad, ✕ on a PlayStation pad and B on a
@@ -34,10 +38,10 @@ const guidVendorStart = 8
 const browserVendorLabel = "Vendor: "
 
 // PadLayout is the layout of the pad being read; XboxLayout until the backend sets another.
-func (state *State) PadLayout() PadLayout { return state.padLayout }
+func (state *State) PadLayout() PadLayout { return state.pad.layout }
 
 // SetPadLayout records the layout of the pad being read; the backend sets it when a pad connects.
-func (feed Feed) SetPadLayout(layout PadLayout) { feed.state.padLayout = layout }
+func (feed Feed) SetPadLayout(layout PadLayout) { feed.state.pad.layout = layout }
 
 // PadLayoutFromVendor is the layout of a pad made by a USB vendor.
 func PadLayoutFromVendor(vendor uint16) PadLayout {
@@ -57,12 +61,11 @@ func PadLayoutFromGUID(guid string) PadLayout {
 	if len(guid) < guidVendorStart+4 {
 		return XboxLayout
 	}
-	low, lowFound := parseHexadecimal(guid[guidVendorStart : guidVendorStart+2])
-	high, highFound := parseHexadecimal(guid[guidVendorStart+2 : guidVendorStart+4])
-	if !lowFound || !highFound {
-		return XboxLayout
+	littleEndian, err := strconv.ParseUint(guid[guidVendorStart:guidVendorStart+4], 16, 16)
+	if err != nil {
+		return XboxLayout // not hexadecimal: a GUID it cannot read
 	}
-	return PadLayoutFromVendor(uint16(high<<8 | low))
+	return PadLayoutFromVendor(bits.ReverseBytes16(uint16(littleEndian)))
 }
 
 // PadLayoutFromName is the layout of a pad from the name a browser gives it (the Gamepad API's
@@ -78,38 +81,9 @@ func PadLayoutFromName(name string) PadLayout {
 // layoutFromLeadingVendor reads the vendor as the hexadecimal digits text starts with, up to end.
 func layoutFromLeadingVendor(text, end string) PadLayout {
 	digits, _, _ := strings.Cut(text, end)
-	vendor, isNumber := parseHexadecimal(digits)
-	if !isNumber || vendor > 0xffff {
-		return XboxLayout
+	vendor, err := strconv.ParseUint(digits, 16, 16)
+	if err != nil {
+		return XboxLayout // no vendor where the name keeps it
 	}
 	return PadLayoutFromVendor(uint16(vendor))
-}
-
-// parseHexadecimal reads up to 4 hexadecimal digits without allocating; found is false for
-// anything else.
-func parseHexadecimal(digits string) (value uint32, found bool) {
-	if len(digits) == 0 || len(digits) > 4 {
-		return 0, false
-	}
-	for index := 0; index < len(digits); index++ {
-		digit, isDigit := hexadecimalDigit(digits[index])
-		if !isDigit {
-			return 0, false
-		}
-		value = value<<4 | digit
-	}
-	return value, true
-}
-
-// hexadecimalDigit is the value of one hexadecimal digit, in either case.
-func hexadecimalDigit(character byte) (uint32, bool) {
-	switch {
-	case character >= '0' && character <= '9':
-		return uint32(character - '0'), true
-	case character >= 'a' && character <= 'f':
-		return uint32(character-'a') + 10, true
-	case character >= 'A' && character <= 'F':
-		return uint32(character-'A') + 10, true
-	}
-	return 0, false
 }

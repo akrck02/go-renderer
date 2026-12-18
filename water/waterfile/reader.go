@@ -1,0 +1,180 @@
+// Package waterfile reads the water package's sea, rivers and waterfalls from a glTF file's
+// extras (docs/4-guides/4-gltf-extras.md), as a glTF extension. It is a package of its own so a
+// program that builds its water in code does not carry the glTF loader with it.
+package waterfile
+
+import (
+	"fmt"
+	"math"
+
+	"github.com/akrck02/go-renderer/failure"
+	"github.com/akrck02/go-renderer/gltf"
+	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/scene"
+	"github.com/akrck02/go-renderer/water"
+)
+
+// NewReader is the glTF extension that reads water from a file's extras: a material whose "kind"
+// is "water" is a river (water.River), one whose kind is "waterfall" a waterfall
+// (water.Waterfall), and the scene's "environment"."water" is a sea (water.NewSea), added to the
+// scene, where water.SeaIn finds it. A program passes it to the loader:
+//
+//	world, err := gltf.LoadScene(path, waterfile.NewReader())
+//
+// The rivers of one file share one shading, whose waves are as long as its sea's, and so do its
+// waterfalls; one reader can read many files, each with shadings of its own.
+func NewReader() gltf.Extension {
+	reader := &fileReader{}
+	return gltf.Extension{Name: "water", Begin: reader.forget, Material: reader.readMaterial, Scene: reader.readScene}
+}
+
+// fileReader keeps what a file's materials and its scene share: the rivers met, which take their
+// shading once the sea's waves are known, and the waterfalls' shading. It forgets them as each
+// file begins, so a file that failed half-way leaves nothing to the next.
+type fileReader struct {
+	rivers    []*scene.Material
+	waterfall *scene.Shading
+}
+
+// readMaterial gives a material whose kind is water or a waterfall its shading.
+func (reader *fileReader) readMaterial(material *scene.Material, extras map[string]any, _ gltf.File) error {
+	switch extras["kind"] {
+	case "water":
+		reader.rivers = append(reader.rivers, material)
+		becomeWater(material, nil) // its shading comes with the scene (readScene)
+	case "waterfall":
+		if reader.waterfall == nil {
+			reader.waterfall = water.Waterfall()
+		}
+		becomeWater(material, reader.waterfall)
+	}
+	return nil
+}
+
+// becomeWater draws a material with a water shading: translucent, and not shaded by the core.
+func becomeWater(material *scene.Material, shading *scene.Shading) {
+	material.Shading, material.Transparent = shading, true
+}
+
+// readScene adds the sea the environment's extras describe, with its tide, and gives the file's
+// rivers one shading, with the sea's waves.
+func (reader *fileReader) readScene(world *scene.Scene, extras map[string]any, file gltf.File) error {
+	defer reader.forget()    // the file's materials are not kept from the collector until the next file
+	waveLength := float32(1) // a river with no sea beside it
+	environment, _ := extras["environment"].(map[string]any)
+	if definition, found := environment["water"].(map[string]any); found {
+		sea, err := seaFrom(definition, file)
+		if err != nil {
+			return err
+		}
+		sea.AddTo(world)
+		waveLength = sea.WaveLength()
+	}
+	reader.shadeRivers(waveLength)
+	return nil
+}
+
+// shadeRivers gives every river met one shading, its waves waveLength long.
+func (reader *fileReader) shadeRivers(waveLength float32) {
+	if len(reader.rivers) == 0 {
+		return
+	}
+	river := water.River(waveLength)
+	for _, material := range reader.rivers {
+		material.Shading = river
+	}
+}
+
+// forget lets go of what a file's materials took.
+func (reader *fileReader) forget() {
+	reader.rivers, reader.waterfall = nil, nil
+}
+
+// seaFrom makes the sea its extras describe, with its tide.
+func seaFrom(definition map[string]any, file gltf.File) (*water.Sea, error) {
+	settings := seaSettingsFrom(definition)
+	if variation, varies := definition["variation"].(map[string]any); varies {
+		tide, err := tideFrom(variation, file)
+		if err != nil {
+			return nil, err
+		}
+		settings.Tide = tide
+	}
+	return water.NewSea(settings), nil
+}
+
+// The defaults files have always had, which a sea made in code need not share: a file's sea
+// without a deep colour has a dark teal floor, where water.SeaSettings' zero gives a black one.
+var (
+	fileDeepColor    = graphics.Vector{0.05, 0.22, 0.28, 0.85}
+	fileShallowColor = graphics.Vector{0.3, 0.62, 0.6, 0.5}
+)
+
+// seaSettingsFrom reads a sea from its extras, with the defaults files have always had.
+func seaSettingsFrom(definition map[string]any) water.SeaSettings {
+	return water.SeaSettings{
+		Level:      gltf.ExtraNumber(definition, "level", 0),
+		Deep:       gltf.ExtraVector(definition, "deep", fileDeepColor),
+		Shallow:    gltf.ExtraVector(definition, "shallow", fileShallowColor),
+		Size:       gltf.ExtraNumber(definition, "size", 0), // 0: water.NewSea's 1000
+		WaveLength: gltf.ExtraNumber(definition, "waveLength", 0),
+		FloorDepth: gltf.ExtraNumber(definition, "floorDepth", 0),
+		ColorDepth: gltf.ExtraNumber(definition, "colorDepth", 0),
+		ShoreFade:  gltf.ExtraNumber(definition, "shoreFade", 0),
+	}
+}
+
+// tideFrom reads a tide from the water's "variation":
+//
+//	{"minimum": [x, z], "maximum": [x, z], "columns": c, "rows": r,
+//	 "inPhase": accessor, "inQuadrature": accessor, "angle": radians}
+//
+// The accessors hold rows×columns heights, row by row from the minimum z.
+func tideFrom(variation map[string]any, file gltf.File) (*water.Tide, error) {
+	minimum, maximum := gltf.ExtraVector(variation, "minimum", graphics.Vector{}), gltf.ExtraVector(variation, "maximum", graphics.Vector{})
+	columns, columnsCounted := count(variation, "columns")
+	rows, rowsCounted := count(variation, "rows")
+	if !columnsCounted || !rowsCounted {
+		// %.20v: a side that is a long text is named in a few words, not quoted whole
+		return nil, failure.Wrap(InvalidTide, fmt.Sprintf("%.20v×%.20v cells, want whole numbers from 1 to %d", variation["columns"], variation["rows"], largestGridSide), nil)
+	}
+	tide := &water.Tide{MinimumX: minimum[0], MinimumZ: minimum[1], MaximumX: maximum[0], MaximumZ: maximum[1],
+		Columns: columns, Rows: rows, Angle: gltf.ExtraNumber(variation, "angle", 0)}
+	var err error
+	if tide.InPhase, err = grid(variation, "inPhase", tide, file); err != nil {
+		return nil, err
+	}
+	if tide.InQuadrature, err = grid(variation, "inQuadrature", tide, file); err != nil {
+		return nil, err
+	}
+	if _, readable := tide.Cells(); !readable { // the grids match their sides: the area is empty
+		return nil, failure.Wrap(InvalidTide, fmt.Sprintf("an area from %v to %v, want some width and depth", minimum, maximum), nil)
+	}
+	return tide, nil
+}
+
+// grid reads the accessor named by a key, and checks it holds one height per cell.
+func grid(variation map[string]any, key string, tide *water.Tide, file gltf.File) ([]float32, error) {
+	values, _, err := file.AccessorNamed(variation, key)
+	if err != nil {
+		return nil, failure.Wrap(InvalidTide, key, err)
+	}
+	if int64(len(values)) != int64(tide.Columns)*int64(tide.Rows) { // in 64 bits: two sides past 65,536 wrap a 32-bit int
+		return nil, failure.Wrap(InvalidTide, fmt.Sprintf("%s: %d values for %d×%d cells", key, len(values), tide.Columns, tide.Rows), nil)
+	}
+	return values, nil
+}
+
+// largestGridSide is the most columns or rows a tide's grid may have: what a 32-bit int holds,
+// so a side is the same number on every machine.
+const largestGridSide = math.MaxInt32
+
+// count reads a count from the extras: a whole number from 1 to largestGridSide, and false for
+// anything else.
+func count(extras map[string]any, key string) (int, bool) {
+	value, isNumber := extras[key].(float64)
+	if !isNumber || value != math.Trunc(value) || value < 1 || value > largestGridSide {
+		return 0, false
+	}
+	return int(value), true
+}

@@ -21,11 +21,11 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
-	"github.com/akrck02/go-renderer/nintendo3ds"
+	"github.com/akrck02/go-renderer/platform/nintendo3ds"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // The orbit stays well inside the island's fog, which is total at 900 units.
@@ -46,7 +46,7 @@ func main() {
 	nintendo3ds.OpenSecondScreenConsole()
 	println("sample island through nintendo3ds")
 
-	world := sample.Island()
+	world := sample.IslandWith(sample.SmallDeviceSettings())
 	renderer, err := nintendo3ds.NewSceneRenderer(screen)
 	if err != nil {
 		println(err.Error())
@@ -59,7 +59,7 @@ func main() {
 // flyAround draws the island from a camera going round it, until START is pressed or the system
 // asks to close.
 func flyAround(world *scene.Scene, renderer *nintendo3ds.SceneRenderer) {
-	view := camera.Lens{Target: graphics.Vector{0, 0, 0, 1}, Up: graphics.Vector{0, 1, 0, 0}, Far: 20000}
+	view := viewpoint.Lens{Target: graphics.Vector{0, 0, 0, 1}, Up: graphics.Vector{0, 1, 0, 0}, Far: 20000}
 	started := time.Now()
 	report := frameReport{last: started}
 	for nintendo3ds.Running() {

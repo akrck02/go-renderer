@@ -17,7 +17,7 @@ import (
 	"time"
 
 	"github.com/akrck02/go-renderer/graphics"
-	"github.com/akrck02/go-renderer/nintendo3ds"
+	"github.com/akrck02/go-renderer/platform/nintendo3ds"
 )
 
 //go:embed triangle.shbin

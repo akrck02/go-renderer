@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"math"
 	"slices"
 
 	"github.com/akrck02/go-renderer/draw2d"
@@ -95,8 +96,14 @@ func (overlay *Overlay) AddNotice(icon, text string, tint graphics.Vector) {
 	overlay.Notices = append(overlay.Notices, Notice{Icon: icon, Text: text, Tint: tint, Added: overlay.Clock})
 }
 
-// Advance moves the overlay's clock on and forgets the notices that have faded out.
+// Advance moves the overlay's clock on and forgets the notices that have faded out. A frame time
+// that is not a number, infinite or negative (one worked out from 0/0, or from a clock that went
+// back) moves nothing, as window.NewClock refuses such a step: added to Clock, it would stop it for
+// good, and the notices would never fade.
 func (overlay *Overlay) Advance(seconds float64) {
+	if !(seconds >= 0) || math.IsInf(seconds, 1) { // NaN compares false, so it is refused too
+		return
+	}
 	overlay.Clock += seconds
 	duration := overlay.noticeDuration()
 	overlay.Notices = slices.DeleteFunc(overlay.Notices, func(notice Notice) bool {
@@ -112,9 +119,15 @@ type VisibleNotice struct {
 
 // VisibleNotices returns the notices to draw now, newest first, at most MaximumNotices.
 func (overlay *Overlay) VisibleNotices() []VisibleNotice {
-	duration := overlay.noticeDuration()
-	var visible []VisibleNotice
-	for index := len(overlay.Notices) - 1; index >= 0 && len(visible) < overlay.maximumNotices(); index-- {
+	return overlay.AppendVisibleNotices(nil)
+}
+
+// AppendVisibleNotices appends the notices to draw now to visible, as VisibleNotices gives them,
+// and returns the longer slice. A renderer passes last frame's slice cut to length 0, so that
+// once it is long enough a frame allocates nothing.
+func (overlay *Overlay) AppendVisibleNotices(visible []VisibleNotice) []VisibleNotice {
+	duration, start := overlay.noticeDuration(), len(visible)
+	for index := len(overlay.Notices) - 1; index >= 0 && len(visible)-start < overlay.maximumNotices(); index-- {
 		notice := overlay.Notices[index]
 		opacity := noticeOpacity(overlay.Clock-notice.Added, duration)
 		if opacity <= 0 {
@@ -126,10 +139,8 @@ func (overlay *Overlay) VisibleNotices() []VisibleNotice {
 }
 
 // noticeOpacity is 1 for most of a notice's life and falls linearly to 0 over its last second.
+// A notice from the clock's future (age below 0) has more than its whole duration left: it is 1.
 func noticeOpacity(age, duration float64) float32 {
-	if age < 0 {
-		return 1
-	}
 	remaining := duration - age
 	if remaining <= 0 {
 		return 0

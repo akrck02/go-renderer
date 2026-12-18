@@ -2,9 +2,10 @@ package sceneplan
 
 import "github.com/akrck02/go-renderer/scene"
 
-// IsTextured tells whether a material lays a picture over its surfaces.
+// IsTextured tells whether a material lays a picture over its surfaces: one that has pixels, as
+// draw2d's List.Image also asks (a picture still being decoded has none).
 func IsTextured(material *scene.Material) bool {
-	return material != nil && material.Texture != nil && material.Texture.Picture != nil
+	return material != nil && material.Texture != nil && material.Texture.Picture != nil && material.Texture.Picture.Pixels != nil
 }
 
 // TexturePlacement is how a material lays its texture: the scale along u and v (0 taken as 1),
@@ -20,7 +21,7 @@ func textureOrder(material *scene.Material) uint64 {
 	if !IsTextured(material) {
 		return 0
 	}
-	return material.Texture.Picture.ID()
+	return material.Texture.Picture.Number()
 }
 
 // UVsToDraw are the UVs a mesh is uploaded with when drawn with a material: its own when it has

@@ -1,6 +1,9 @@
 package scene
 
-import "github.com/akrck02/go-renderer/draw2d"
+import (
+	"cmp"
+	"github.com/akrck02/go-renderer/draw2d"
+)
 
 // Texture is a picture a material lays over its surfaces: a tiling detail (panels, stones, a
 // weave) or a whole picture. A program makes one, keeps it, and can give it to any number of
@@ -10,15 +13,17 @@ type Texture struct {
 	Wrap    Wrap          // what the surface shows past the picture's edges
 	// Sharp shows the nearest pixel, as pixel art wants, instead of blending between pixels (and
 	// between smaller copies of the picture far away).
-	Sharp  bool
-	Format TextureFormat // how the 3DS keeps it in its memory; other targets keep RGBA8
+	Sharp bool
+	// Format is the pixel layout the texture asks to be kept in, which a backend short of memory
+	// may honour. The 3DS does; the others keep RGBA8 whatever it says.
+	Format TextureFormat
 	// Gain multiplies the texture's colour (0 = 1): a picture darker on average than white, as a
 	// pattern with dark joints is, would darken every surface that wears it. The built-in
 	// textures set it so that, on average, they keep the material's brightness.
 	Gain float32
 }
 
-// EffectiveGain is the texture's Gain, 1 when unset.
+// EffectiveGain is the texture's Gain, 1 when it is zero or below.
 func (texture *Texture) EffectiveGain() float32 {
 	if texture.Gain <= 0 {
 		return 1
@@ -36,8 +41,9 @@ const (
 	Mirror             // the picture again, flipped every other time, so its edges always meet
 )
 
-// TextureFormat is how the 3DS keeps a texture's pixels: in full, in half the memory, or in an
-// eighth. Other targets keep every texture in RGBA8.
+// TextureFormat is a pixel layout a texture may ask a backend to keep it in: in full, in half the
+// memory, or in an eighth. A backend short of memory honours it, as the 3DS's does; one that
+// keeps every texture in RGBA8 reads none of them.
 type TextureFormat int
 
 // The texture formats.
@@ -93,11 +99,5 @@ func abs(value float32) float32 {
 // EffectiveTextureScale is how many times the texture repeats for each unit of UV, along each
 // side, with 0 meaning 1.
 func (material *Material) EffectiveTextureScale() [2]float32 {
-	scale := material.TextureScale
-	for side := range scale {
-		if scale[side] == 0 {
-			scale[side] = 1
-		}
-	}
-	return scale
+	return [2]float32{cmp.Or(material.TextureScale[0], 1), cmp.Or(material.TextureScale[1], 1)}
 }

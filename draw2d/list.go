@@ -1,7 +1,6 @@
 package draw2d
 
 import (
-	"encoding/binary"
 	"hash/maphash"
 	"math"
 )
@@ -97,52 +96,90 @@ func (list *List) add(command Command) {
 }
 
 // isClippedAway tells whether nothing of a command can show inside its clip. A text's width is not
-// known here, so a text goes only when its line misses the clip from above or below, or starts
-// past its right edge: the rows of a scrolled list out of sight, which would otherwise be laid out
-// glyph by glyph only to be thrown away.
+// known here, so a text goes only when the clip is empty (clips that do not meet), or its line
+// misses the clip from above or below, or starts past its right edge: the rows of a scrolled list
+// out of sight, which would otherwise be laid out glyph by glyph only to be thrown away. Its left
+// edge cannot tell, as a line that starts before it may reach in.
 func isClippedAway(command Command) bool {
 	clip := command.Clip
 	if command.Kind != TextKind {
 		return clip.Intersect(command.Area).IsEmpty()
 	}
 	top, bottom := command.Baseline-command.Size, command.Baseline+command.Size/3
-	return bottom <= clip.Y || top >= clip.Bottom() || command.Area.X >= clip.Right()
+	return clip.IsEmpty() || bottom <= clip.Y || top >= clip.Bottom() || command.Area.X >= clip.Right()
 }
 
 // Fingerprint sums up everything the list draws in one number: two lists with the same
 // fingerprint draw the same picture (barring a hash collision). A window that draws on demand
-// compares it with the last frame's to skip drawing a frame that would look the same.
+// compares it with the last frame's to skip drawing a frame that would look the same. The seed
+// starts the sum somewhere else in each run of the program; PlainFingerprint starts it nowhere.
 func (list *List) Fingerprint(seed maphash.Seed) uint64 {
-	var hash maphash.Hash
-	hash.SetSeed(seed)
-	var buffer [4 * 28]byte
-	for index := range list.Commands {
-		command := &list.Commands[index]
-		values := [...]float32{
-			float32(command.Kind), float32(command.Layer), float32(command.Weight), boolNumber(command.HasClip),
-			command.Area.X, command.Area.Y, command.Area.Width, command.Area.Height,
-			command.Clip.X, command.Clip.Y, command.Clip.Width, command.Clip.Height,
-			command.Radius, command.BorderWidth, command.Blur, command.Size, command.Baseline,
-			command.Fill[0], command.Fill[1], command.Fill[2], command.Fill[3],
-			command.Border[0], command.Border[1], command.Border[2], command.Border[3],
-		}
-		for position, value := range values {
-			binary.LittleEndian.PutUint32(buffer[position*4:], math.Float32bits(value))
-		}
-		hash.Write(buffer[:len(values)*4])
-		hash.WriteString(command.Text)
-		hash.WriteByte(0) // so "ab"+"c" and "a"+"bc" differ
-		if command.Picture != nil {
-			// the picture and its version: a video's next frame is a new picture to draw
-			binary.LittleEndian.PutUint64(buffer[0:], command.Picture.id)
-			binary.LittleEndian.PutUint64(buffer[8:], command.Picture.version)
-			hash.Write(buffer[:16])
-		}
-	}
-	return hash.Sum64()
+	return list.fingerprintFrom(fingerprintStart ^ maphash.String(seed, ""))
 }
 
-func boolNumber(value bool) float32 {
+// PlainFingerprint is Fingerprint without a seed: the same list gives the same number in every
+// run. It allocates nothing, so a console can afford it every frame.
+func (list *List) PlainFingerprint() uint64 {
+	return list.fingerprintFrom(fingerprintStart)
+}
+
+// The fingerprint is FNV-1a (www.isthe.com/chongo/tech/comp/fnv, public domain), mixing in a
+// 32-bit word at a time instead of a byte: fingerprintStart is its 64-bit offset basis and
+// fingerprintPrime its 64-bit prime. Each command's own words come before its text, so they also
+// mark where one text ends and the next begins: "ab"+"c" and "a"+"bc" differ.
+const (
+	fingerprintStart uint64 = 14695981039346656037
+	fingerprintPrime uint64 = 1099511628211
+)
+
+// fingerprintFrom mixes every command of the list into a sum that starts at start.
+func (list *List) fingerprintFrom(start uint64) uint64 {
+	hash := start
+	for index := range list.Commands {
+		hash = mixedCommand(hash, &list.Commands[index])
+	}
+	return hash
+}
+
+// mixedCommand is a fingerprint with everything one command draws mixed in.
+func mixedCommand(hash uint64, command *Command) uint64 {
+	// the whole numbers whole: as a float32, a layer above 2^24 would round onto its neighbour
+	for _, whole := range [...]uint64{uint64(command.Kind), uint64(command.Layer), uint64(command.Weight), bit(command.HasClip)} {
+		hash = mixedWide(hash, whole)
+	}
+	for _, value := range [...]float32{
+		command.Area.X, command.Area.Y, command.Area.Width, command.Area.Height,
+		command.Clip.X, command.Clip.Y, command.Clip.Width, command.Clip.Height,
+		command.Radius, command.BorderWidth, command.Blur, command.Size, command.Baseline,
+		command.Fill[0], command.Fill[1], command.Fill[2], command.Fill[3],
+		command.Border[0], command.Border[1], command.Border[2], command.Border[3],
+	} {
+		hash = mixed(hash, math.Float32bits(value))
+	}
+	for position := range len(command.Text) {
+		hash = mixed(hash, uint32(command.Text[position]))
+	}
+	if command.Picture == nil {
+		return hash
+	}
+	// the picture, its version (a video's next frame is a new picture to draw) and how it is scaled
+	hash = mixedWide(hash, command.Picture.Number())
+	hash = mixedWide(hash, command.Picture.version)
+	return mixedWide(hash, bit(command.Picture.Sharp))
+}
+
+// mixed is a fingerprint with one more word mixed in.
+func mixed(hash uint64, value uint32) uint64 {
+	return (hash ^ uint64(value)) * fingerprintPrime
+}
+
+// mixedWide is a fingerprint with a 64-bit value mixed in, one half after the other.
+func mixedWide(hash uint64, value uint64) uint64 {
+	return mixed(mixed(hash, uint32(value)), uint32(value>>32))
+}
+
+// bit is 1 for true and 0 for false.
+func bit(value bool) uint64 {
 	if value {
 		return 1
 	}
@@ -190,17 +227,20 @@ func (list *List) Backdrop(area Rectangle, radius, blur float32) {
 // PointLight adds a disc of light round a point (x, y): full inside inner, fading to nothing at
 // outer, in layout pixels, of a colour whose alpha is its intensity.
 func (list *List) PointLight(x, y, inner, outer float32, color Color) {
-	if outer <= 0 || color[3] <= 0 {
+	if !(outer > 0) || !isFinite(outer) || !color.IsVisible() || !color.hasFiniteChannels() { // NaN compares false: it goes too
 		return
 	}
+	if !(inner > 0) { // max would pass a NaN through
+		inner = 0
+	}
 	area := Rectangle{X: x - outer, Y: y - outer, Width: 2 * outer, Height: 2 * outer}
-	list.add(Command{Kind: PointLightKind, Area: area, Radius: min(max(inner, 0), outer), Fill: color})
+	list.add(Command{Kind: PointLightKind, Area: area, Radius: min(inner, outer), Fill: color})
 }
 
 // SpriteLight adds a picture shining as a light over an area, tinted by a colour whose alpha is
 // its intensity: a lamp's glow, a sign that shines.
 func (list *List) SpriteLight(picture *Image, area Rectangle, color Color) {
-	if picture == nil || picture.Pixels == nil || area.IsEmpty() || color[3] <= 0 {
+	if picture == nil || picture.Pixels == nil || area.IsEmpty() || !color.IsVisible() || !color.hasFiniteChannels() {
 		return
 	}
 	list.add(Command{Kind: SpriteLightKind, Area: area, Picture: picture, Fill: color})
@@ -209,8 +249,12 @@ func (list *List) SpriteLight(picture *Image, area Rectangle, color Color) {
 // Lighting lights what was drawn before it in the list, in its layer and those under it, with the
 // lights added since the last Lighting, over an ambient colour (its alpha, the ambient's intensity:
 // 1 is plain daylight, less dims what no light reaches). Inside a clip it lights only the clip:
-// a scene's view lit inside an interface leaves the interface around it as it is.
+// a scene's view lit inside an interface leaves the interface around it as it is. An ambient with
+// a channel that is not a number or is infinite adds nothing.
 func (list *List) Lighting(ambient Color) {
+	if !ambient.hasFiniteChannels() { // 0 is a fair ambient, the dark; a colour or intensity that is no number is not
+		return
+	}
 	// not list.add: a clip that hides everything still lights nothing, but is no reason to drop it
 	clip, clipped := list.currentClip()
 	list.Commands = append(list.Commands, Command{Kind: LightingKind, Fill: ambient, Layer: list.layer, Clip: clip, HasClip: clipped})

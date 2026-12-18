@@ -1,6 +1,9 @@
 package shading
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 func TestBackdropWeightsAddUpToOne(test *testing.T) {
 	for _, deviation := range []float32{0.5, 1, 2, 3} {
@@ -33,6 +36,17 @@ func TestASnapshotIsHalvedUntilTheTapsCoverTheBlur(test *testing.T) {
 	}{{1, 0}, {2, 0}, {4, 1}, {24, 4}, {48, 5}, {1000, 5}} {
 		if got := BackdropHalvings(example.deviation); got != example.halvings {
 			test.Errorf("a deviation of %v pixels: %d halvings, wanted %d", example.deviation, got, example.halvings)
+		}
+	}
+}
+
+// gles and the 3DS both turn linear colours into the screen's gamma with GammaOf, so the same
+// linear colour is the same byte on both: the screen's mid grey is linear 0.5^2.2, black stays
+// black, white stays white, and a channel below black (a light that took away) is black.
+func TestGammaOfUndoesTheScreensGamma(test *testing.T) {
+	for linear, want := range map[float32]float64{0: 0, -0.5: 0, 1: 1, float32(math.Pow(0.5, ScreenGamma)): 0.5} {
+		if got := GammaOf(linear); math.Abs(got-want) > 1e-6 {
+			test.Errorf("GammaOf(%v) = %v, want %v", linear, got, want)
 		}
 	}
 }

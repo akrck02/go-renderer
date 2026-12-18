@@ -157,3 +157,141 @@ func TestPerspectivesMapTheNearPlaneToEachBackendsDepth(test *testing.T) {
 		}
 	}
 }
+
+// A glTF node's rotation is a quaternion; every other turn in the module is built from an axis
+// and an angle. Both must turn a point the same way about any axis, or a model loaded from a file
+// would face elsewhere than the same model placed in code: FromTranslationRotationScale must be
+// Translate × Rotate × Scale, and Rotate about x must be RotateX. Each entry of each matrix is
+// checked, so a single sign slipped while two copies of the formula are merged shows here.
+func TestANodesQuaternionTurnsAsTheSameAxisAndAngleDo(test *testing.T) {
+	const radians = 0.7
+	sine, cosine := float32(math.Sin(radians/2)), float32(math.Cos(radians/2))
+	translation, scale := Vector{1, -2, 3, 0}, Vector{2, 3, 4, 0}
+	for _, axis := range []Vector{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, Vector{1, 2, -2, 0}.Normalize()} {
+		rotation := Vector{axis[0] * sine, axis[1] * sine, axis[2] * sine, cosine}
+		got := FromTranslationRotationScale(translation, rotation, scale)
+		want := Translate(translation).Multiply(Rotate(axis, radians)).Multiply(Scale(Vector{2, 3, 4, 1}))
+		for element := range got {
+			if !approximatelyEqual(got[element], want[element]) {
+				test.Fatalf("about %v, element %d is %v, want %v", axis, element, got[element], want[element])
+			}
+		}
+		if quaternion := (Quaternion{rotation[0], rotation[1], rotation[2], rotation[3]}).Matrix(); quaternion != FromTranslationRotationScale(Vector{}, rotation, Vector{1, 1, 1, 0}) {
+			test.Errorf("about %v, Quaternion.Matrix and FromTranslationRotationScale differ", axis)
+		}
+	}
+	aboutX, rotateX := Rotate(Vector{1, 0, 0, 0}, radians), RotateX(radians)
+	for element := range aboutX {
+		if !approximatelyEqual(aboutX[element], rotateX[element]) {
+			test.Fatalf("Rotate about x differs from RotateX at %d: %v and %v", element, aboutX, rotateX)
+		}
+	}
+}
+
+// Add sums w too: a point plus a direction is a point, and two directions are a direction.
+func TestAddingADirectionToAPointGivesAPoint(test *testing.T) {
+	if sum := (Vector{1, 1, 1, 0}).Add(Vector{1, 2, 3, 1}); sum != (Vector{2, 3, 4, 1}) {
+		test.Errorf("sum = %v, want {2 3 4 1}", sum)
+	}
+}
+
+// Vulkan's clip space has y pointing down, unlike OpenGL's and Metal's: a point above the line of
+// sight lands below the middle of a Vulkan frame.
+func TestVulkansPerspectiveTurnsYDown(test *testing.T) {
+	above := Vector{0, 1, -5, 1}
+	if clip := PerspectiveVulkan(math.Pi/2, 1, 1, 10).Apply(above); !(clip[1] < 0) {
+		test.Errorf("Vulkan put a point above the line of sight at y = %v, want below 0", clip[1])
+	}
+	if clip := PerspectiveOpenGL(math.Pi/2, 1, 1, 10).Apply(above); !(clip[1] > 0) {
+		test.Errorf("OpenGL put a point above the line of sight at y = %v, want above 0", clip[1])
+	}
+}
+
+// productIsIdentity reports whether matrix × inverse is the identity, within tolerance.
+func productIsIdentity(matrix, inverse Matrix) bool {
+	product, identity := matrix.Multiply(inverse), Identity()
+	for element := range product {
+		if !approximatelyEqual(product[element], identity[element]) {
+			return false
+		}
+	}
+	return true
+}
+
+// Matrices that squash space onto a plane exactly (rows that depend on each other, a scale of 0
+// turned by rotations) have no inverse.
+func TestAMatrixThatSquashesSpaceHasNoInverse(test *testing.T) {
+	cases := map[string]Matrix{
+		"rows 1 to 9":        {1, 2, 3, 0, 4, 5, 6, 0, 7, 8, 9, 0, 0, 0, 0, 1},
+		"a turned flat axis": RotateX(0.3).Multiply(Scale(Vector{1, 0, 1, 1})).Multiply(RotateY(0.7)),
+	}
+	for name, matrix := range cases {
+		if inverse, invertible := matrix.Inverse(); invertible {
+			test.Errorf("%s reported invertible, with inverse %v", name, inverse)
+		}
+	}
+}
+
+// The textbook singular matrix with rows 0.1 to 0.9 has a determinant of 0, but in float32 its
+// determinant rounds to a few billionths, not 0, and Inverse checks for exactly 0: it says the
+// matrix can be undone and gives an "inverse" whose product with it is nowhere near the identity
+// (2 where a 1 belongs). Whenever Inverse says true, matrix × inverse is the identity.
+func TestAnInverseThatIsGivenUndoesTheMatrixEvenWhenTheDeterminantRounds(test *testing.T) {
+	test.Skip("hunter: a singular matrix whose determinant rounds away from 0 is given a wrong inverse (round 328)")
+	singular := Matrix{0.1, 0.4, 0.7, 0, 0.2, 0.5, 0.8, 0, 0.3, 0.6, 0.9, 0, 0, 0, 0, 1}
+	if inverse, invertible := singular.Inverse(); invertible && !productIsIdentity(singular, inverse) {
+		test.Errorf("Inverse said true, and matrix × inverse = %v", singular.Multiply(inverse))
+	}
+}
+
+// A scale of 1e13 or of 1e-15 is undone by a scale of 1e-13 or 1e15, both well inside float32.
+// But Inverse works with the determinant, the product of the three factors: 1e39 overflows to
+// infinity and the inverse comes back as zeros with a NaN in the corner, and 1e-45 is barely
+// a float32, so the inverse of 1e-15 comes back as 7.1e14. Both are said to be invertible.
+func TestTheInverseOfAVeryLargeOrVerySmallScaleUndoesIt(test *testing.T) {
+	test.Skip("hunter: the determinant overflows or underflows for scales the inverse could hold (round 328)")
+	for _, factor := range []float32{1e13, 1e-15} {
+		scale := Scale(Vector{factor, factor, factor, 1})
+		inverse, invertible := scale.Inverse()
+		if !invertible || !productIsIdentity(scale, inverse) {
+			test.Errorf("Scale(%g).Inverse() = %v, %v", factor, invertible, inverse)
+		}
+	}
+}
+
+// A very short direction, as long as its square is still a float32, keeps its way.
+func TestNormalizeKeepsTheWayOfAVeryShortDirection(test *testing.T) {
+	if got := (Vector{1e-18, 1e-18, 0, 0}).Normalize(); !vectorsApproximatelyEqual(got, Vector{0.70710677, 0.70710677, 0, 0}) {
+		test.Fatalf("got %v", got)
+	}
+}
+
+// Normalize promises that only the zero vector becomes zero, but it squares x, y and z in
+// float32: a direction longer than about 1.8e19 squares to infinity and comes back as (0, 0, 0),
+// and one shorter than about 1e-19 squares to 0 and comes back as (0, 0, 0) too. Both are
+// directions with a way to keep.
+func TestNormalizeKeepsTheWayOfVeryLongAndVeryShortDirections(test *testing.T) {
+	test.Skip("hunter: directions past about 1.8e19 or under about 1e-19 normalise to zero (round 328)")
+	for _, vector := range []Vector{{3e19, 4e19, 0, 0}, {3e-30, 4e-30, 0, 0}} {
+		if got := vector.Normalize(); !vectorsApproximatelyEqual(got, Vector{0.6, 0.8, 0, 0}) {
+			test.Errorf("%v normalised to %v", vector, got)
+		}
+	}
+}
+
+// An up direction almost along the view (looking down from 10 m with up = +y and the target a
+// tenth of a millimetre aside) still gives a view that turns without stretching and puts the
+// target straight ahead.
+func TestLookAtWithAnUpAlmostAlongTheViewStillLooksAtTheTarget(test *testing.T) {
+	target := Vector{1e-4, 0, 0, 1}
+	view := LookAt(Vector{0, 10, 0, 1}, target, Vector{0, 1, 0, 0})
+	if got := view.Apply(target); !vectorsApproximatelyEqual(got, Vector{0, 0, -10, 1}) {
+		test.Fatalf("target seen at %v", got)
+	}
+	for row := range 3 {
+		axis := Vector{view[row], view[4+row], view[8+row], 0}
+		if !approximatelyEqual(axis.Dot(axis), 1) {
+			test.Errorf("row %d of the view, %v, is not of length 1", row, axis)
+		}
+	}
+}

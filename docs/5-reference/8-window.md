@@ -4,10 +4,31 @@
 import "github.com/akrck02/go-renderer/window"
 ```
 
-Package window describes a program that draws in a window: what the window is
-(Options), what the program does every frame (Callbacks) and what the two share
-while it runs (Application). A backend (opengl.Window, metal.Window, the Android
-and browser loops) opens the window and drives the application.
+Package window describes a program that draws in a window. Options is what the
+window is, Callbacks what the program does every frame, and Application what
+the two share while it runs. A backend (opengl.Window, metal.FlatWindow and
+metal.SceneWindow, the Android and browser loops) opens the window and drives
+the application.
+
+It also holds the parts of every window's main loop that do not depend on a
+window system:
+
+  - Clock, the fixed-step update clock, and the update step itself;
+  - SettleForCapture, the frames drawn before a capture until the picture stops
+    moving;
+  - Clock.Frame, which runs a frame: its steps, then its painting when one is
+    wanted.
+
+The desktop's loop (window/desktop, over GLFW), the browser's (over a canvas)
+and Android's share them. So an application advances the same way everywhere.
+
+### Functions
+
+| Function | |
+|---|---|
+| `func FollowedAtOnce(drawsOnDemand, hadInput bool) bool` | FollowedAtOnce tells whether a frame is followed by another at once, whatever the program asked for: every frame of a program that draws continuously, and a frame that had input in one that draws on demand, so what depends on where things were just laid out (the look of the control under the pointer) catches up. |
+| `func RunUpdateStep(app *Application, step float64) error` | RunUpdateStep calls the application update once and clears the per-step input deltas. |
+| `func SettleForCapture(app *Application, drawFrame func() error) error` | SettleForCapture draws the frames a Headless application shows before its capture: settlingFrames of them, then more while the program still moves (settle). |
 
 ### Constants and variables
 
@@ -30,7 +51,7 @@ type Application struct {
 	// Renderer draws immediate-mode shapes; the backend fills it.
 	Renderer immediate.Renderer
 	// Camera is where the immediate-mode shapes are seen from.
-	Camera camera.Lens
+	Camera viewpoint.Lens
 	// Stop, when set by Update or Draw, ends the application after the current frame.
 	Stop bool
 	// ModelMatrix, ViewMatrix and ProjectionMatrix are the immediate-mode matrices: the backend
@@ -44,7 +65,7 @@ type Application struct {
 
 ### Backend
 
-Backend opens a window (or a hidden one, for a Headless application) and drives an Application in it: opengl.Window, metal.Window and the software, Vulkan and WebGPU stubs.
+Backend opens a window (or a hidden one, for a Headless application) and drives an Application in it: opengl.Window, and the backends not built yet (Unbuilt).
 
 ```go
 type Backend interface {
@@ -73,6 +94,23 @@ type Callbacks struct {
 	Unchanged func(app *Application) bool
 }
 ```
+
+### Clock
+
+Clock runs Application.Update at a fixed time step, independent of the frame rate, so that simulations advance the same way on fast and slow machines. A loop runs each frame through Frame, which keeps its rules for frames on demand, drags and resizes in one place. Step and SleepUntilNextStep are all a loop reads of it.
+
+```go
+type Clock struct {
+	// Has unexported fields.
+}
+```
+
+| Function or method | |
+|---|---|
+| `func NewClock(step float64) *Clock` | NewClock makes a clock of step seconds (1/60 when it is 0 or less, or not a finite number). |
+| `func (clock *Clock) Frame(app *Application, surface Surface, paint func() error) (stepped, painted bool, err error)` | Frame runs one frame of a loop by the clock: the update steps due, then paint when the frame is wanted, and a look at what the drawing asked for, so a frame asked for from Draw counts as one asked for from Update. |
+| `func (clock *Clock) SleepUntilNextStep()` | SleepUntilNextStep waits until the next update step is due. |
+| `func (clock *Clock) Step() float64` | Step is the clock's time step in seconds. |
 
 ### Kind
 
@@ -116,7 +154,12 @@ type Options struct {
 	// DrawOnDemand draws only when something happens (input, a resize, a frame asked for with
 	// Input.RequestFrame, or opengl.Wake from another goroutine) instead of every frame: the
 	// program sleeps in between, which an interface that is mostly still needs for the battery.
-	// Each frame runs exactly one update step. Needs Application.Input.
+	// A frame the program asked for soon (from Update or Draw: the next of an animation) runs
+	// the steps its time holds, so the animation keeps its pace; a frame that answers input, or
+	// one asked for a wait ahead (a caret's blink, 100 ms or more), runs one step, however often
+	// it repeats: a caret blinks every half second too. An animation slower than ten frames a
+	// second asks for its frames sooner and draws the same picture until it moves, or moves by
+	// the time (Input.Time), not by the steps. Needs Application.Input.
 	DrawOnDemand bool
 	// FlatOnly asks for a window with no depth or stencil buffer: a program that only draws flat
 	// shapes (an interface, see opengl.FlatRenderer) saves a buffer the size of the window, about
@@ -135,6 +178,43 @@ type Options struct {
 | Function or method | |
 |---|---|
 | `func (options Options) CapturePathOrDefault() string` | CapturePathOrDefault returns where a Headless application saves its frame. |
+
+### Surface
+
+Surface is what a platform knows of the surface a frame is painted on.
+
+```go
+type Surface struct {
+	Resized bool // its size changed since the last frame: a step runs now, so the frame fits it
+	Fresh   bool // new (back from the background) and empty: painted even if the frame repeats
+	Behind  bool // behind its window's new size (a rotation), which it takes once a frame is shown
+	// Exposed: the system asked to see it again (a desktop window's refresh while it is resized),
+	// so it is painted even when no step ran, unless the picture repeats the last
+	Exposed bool
+}
+```
+
+### Unbuilt
+
+Unbuilt is a backend not built yet: its window (Backend) and its immediate-mode renderer (immediate.Renderer) in one value, every method returning the backend's NotImplemented code, and SetMatrices doing nothing. The software, Vulkan and WebGPU backends are Unbuilt, and so is Metal's immediate-mode window, so a program can name them before they draw: var Window = window.Unbuilt{NotImplemented: NotImplemented}
+
+```go
+type Unbuilt struct {
+	NotImplemented error // the backend's code, which errors.Is finds
+}
+```
+
+| Function or method | |
+|---|---|
+| `func (backend Unbuilt) Draw(app *Application) error` | Draw returns NotImplemented. |
+| `func (backend Unbuilt) RenderImage(space graphics.CoordinateSpace, bytes []byte, centre graphics.Vector, width float32, height float32, shader *string) error` | RenderImage returns NotImplemented. |
+| `func (backend Unbuilt) RenderModel(space graphics.CoordinateSpace, model *immediate.Model, shader *string) error` | RenderModel returns NotImplemented. |
+| `func (backend Unbuilt) RenderObject(space graphics.CoordinateSpace, vertices []graphics.Vector, shader *string) error` | RenderObject returns NotImplemented. |
+| `func (backend Unbuilt) RenderPolygon(space graphics.CoordinateSpace, coordinates []graphics.Vector, shader *string, fill bool) error` | RenderPolygon returns NotImplemented. |
+| `func (backend Unbuilt) RenderRectangle(space graphics.CoordinateSpace, centre graphics.Vector, width float32, height float32, shader *string, fill bool) error` | RenderRectangle returns NotImplemented. |
+| `func (backend Unbuilt) RenderTriangle(space graphics.CoordinateSpace, coordinates []graphics.Vector, shader *string, fill bool) error` | RenderTriangle returns NotImplemented. |
+| `func (backend Unbuilt) Run(app *Application) error` | Run returns NotImplemented. |
+| `func (Unbuilt) SetMatrices(projection, view, model graphics.Matrix)` | SetMatrices does nothing yet: it has no error to return. |
 
 ---
 

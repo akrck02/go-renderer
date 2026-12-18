@@ -3,8 +3,8 @@ package sceneplan
 import (
 	"math"
 
-	"github.com/akrck02/go-renderer/camera"
 	"github.com/akrck02/go-renderer/graphics"
+	"github.com/akrck02/go-renderer/viewpoint"
 )
 
 // ShadowSettings controls the sun shadows.
@@ -13,11 +13,8 @@ import (
 // distance between the camera and its target, so a far view shadows the whole scene coarsely and
 // a close (or walking) view gets sharp shadows nearby.
 type ShadowSettings struct {
-	Enabled                 bool
-	Resolution              int32   // texels per side of the shadow map (0 = 4096)
-	MinimumExtent           float32 // smallest half-size of the region in world units (0 = 1% of the scene)
-	MaximumExtent           float32 // largest half-size (0 = the whole scene)
-	ExtentPerCameraDistance float32 // half-size per unit of camera distance (0 = 1.2)
+	Enabled    bool
+	Resolution int32 // texels per side of the shadow map (0 = 4096)
 }
 
 // DefaultShadowSettings returns enabled shadows with automatic sizes.
@@ -31,48 +28,49 @@ func (settings ShadowSettings) EffectiveResolution() int32 {
 	return settings.Resolution
 }
 
-// extent returns the half-size of the shadowed region for this camera and scene size.
-func (settings ShadowSettings) extent(camera camera.Lens, sceneSize float32) float32 {
-	perDistance := settings.ExtentPerCameraDistance
-	if perDistance <= 0 {
-		perDistance = 1.2
-	}
-	minimum, maximum := settings.MinimumExtent, settings.MaximumExtent
-	if minimum <= 0 {
-		minimum = sceneSize * 0.01
-	}
-	if maximum <= 0 {
-		maximum = sceneSize * 0.75
-	}
-	reach := distance(camera.Position, camera.Target) * perDistance
+// The shadowed region's half-size follows how far ahead the camera looks (Lens.FocusDistance: an
+// orbit's distance to its target, a walker's unit), between a share of the scene's size at the
+// smallest and at the largest. Never the distance to Target itself: a lens aimed with Facing has
+// its Target as far ahead as it stands from the origin.
+const (
+	shadowReachPerCameraDistance = 1.2
+	smallestShadowShareOfScene   = 0.01
+	largestShadowShareOfScene    = 0.75
+)
+
+// shadowExtent returns the half-size of the shadowed region for this camera and scene size.
+func shadowExtent(camera viewpoint.Lens, sceneSize float32) float32 {
+	reach := camera.FocusDistance() * shadowReachPerCameraDistance
 	if camera.IsOrthographic() {
 		// without perspective the camera stands far away whatever it shows: what counts is the
 		// ground on screen, about this wide on a wide window
 		reach = camera.OrthographicHeight * orthographicShadowReach
 	}
-	return clampFloat(reach, minimum, float32(math.Max(float64(minimum), float64(maximum))))
+	return min(max(reach, sceneSize*smallestShadowShareOfScene), sceneSize*largestShadowShareOfScene)
 }
 
 // orthographicShadowReach is the half-size of the shadow box, as a share of the height an
 // orthographic camera shows: enough for the corners of a 16:10 screen.
 const orthographicShadowReach = 0.95
 
-// shadowCenter places the shadowed region in front of the camera: half an extent ahead along the
-// view direction, or at the target when it is nearer. The region then covers what is closest to
-// the viewer, including the ground under a walking camera whose target is only a direction.
-func shadowCenter(camera camera.Lens, extent float32) graphics.Vector {
-	if camera.IsOrthographic() {
-		return camera.Target // the middle of the screen
-	}
-	targetDistance := distance(camera.Position, camera.Target)
-	if targetDistance == 0 {
+// shadowCenter places the shadowed region in front of the camera, along its view direction: half
+// an extent ahead, or at its focus (what it looks at) when that is nearer. The region then covers
+// what is closest to the viewer, including the ground under a walking camera. An orthographic
+// camera centres it on its focus whatever the extent: its Target when it looks at one (Focus 0),
+// or the point Focus ahead when it is aimed with Facing, a unit unless it was given another.
+func shadowCenter(camera viewpoint.Lens, extent float32) graphics.Vector {
+	if camera.IsOrthographic() && camera.Focus == 0 {
 		return camera.Target
 	}
-	ahead := float32(math.Min(float64(targetDistance), float64(extent*0.5))) / targetDistance
+	ahead := camera.FocusDistance()
+	if !camera.IsOrthographic() {
+		ahead = min(ahead, extent*0.5)
+	}
+	direction := camera.Direction()
 	return graphics.Vector{
-		camera.Position[0] + (camera.Target[0]-camera.Position[0])*ahead,
-		camera.Position[1] + (camera.Target[1]-camera.Position[1])*ahead,
-		camera.Position[2] + (camera.Target[2]-camera.Position[2])*ahead,
+		camera.Position[0] + direction[0]*ahead,
+		camera.Position[1] + direction[1]*ahead,
+		camera.Position[2] + direction[2]*ahead,
 		1,
 	}
 }
@@ -80,10 +78,6 @@ func shadowCenter(camera camera.Lens, extent float32) graphics.Vector {
 func distance(first, second graphics.Vector) float32 {
 	deltaX, deltaY, deltaZ := first[0]-second[0], first[1]-second[1], first[2]-second[2]
 	return float32(math.Sqrt(float64(deltaX*deltaX + deltaY*deltaY + deltaZ*deltaZ)))
-}
-
-func clampFloat(value, minimum, maximum float32) float32 {
-	return float32(math.Max(float64(minimum), math.Min(float64(maximum), float64(value))))
 }
 
 // ShadowRegion is what the lighting pass needs to look up the shadow map.

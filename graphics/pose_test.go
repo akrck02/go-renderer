@@ -87,3 +87,26 @@ func TestAnAsymmetricFieldOfViewPutsItsEdgesAtTheEdgesOfThePicture(test *testing
 		test.Fatalf("depth runs from %v to %v, want -1 to 1", near[2]/near[3], far[2]/far[3])
 	}
 }
+
+// A quaternion turns a point as it turns a direction, and the point stays a point: its w is kept,
+// so a translation applied after still moves it.
+func TestAQuaternionKeepsAPointAPoint(test *testing.T) {
+	if turned := QuaternionAroundY(math.Pi / 2).Rotate(Vector{0, 0, -1, 1}); !vectorsApproximatelyEqual(turned, Vector{-1, 0, 0, 1}) {
+		test.Errorf("turned = %v, want -x and still a point", turned)
+	}
+}
+
+// A quaternion and its negative are the same rotation: two half turns around y come to a full
+// turn, w = -1, which leaves every point where it was.
+func TestTwoHalfTurnsLeaveEveryPointWhereItWas(test *testing.T) {
+	fullTurn := QuaternionAroundY(math.Pi).Multiply(QuaternionAroundY(math.Pi))
+	point := Vector{1, 2, 3, 1}
+	if got := fullTurn.Rotate(point); !vectorsApproximatelyEqual(got, point) {
+		test.Fatalf("a full turn (%v) moved %v to %v", fullTurn, point, got)
+	}
+	rotation := QuaternionAroundY(0.8)
+	negative := Quaternion{X: -rotation.X, Y: -rotation.Y, Z: -rotation.Z, W: -rotation.W}
+	if first, second := rotation.Rotate(point), negative.Rotate(point); !vectorsApproximatelyEqual(first, second) {
+		test.Fatalf("a quaternion turns %v to %v, its negative to %v", point, first, second)
+	}
+}

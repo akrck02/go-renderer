@@ -56,7 +56,7 @@
   <text class="title" x="24" y="226">A retained scene</text>
   <text class="text" x="24" y="246">loaded once, drawn as fast as it can, changed by other programs</text>
   <rect class="box" x="24" y="264" width="190" height="96" rx="10" stroke-width="1.2"/>
-  <text class="code" x="119.0" y="290" text-anchor="middle">loaders</text>
+  <text class="code" x="119.0" y="290" text-anchor="middle">gltf</text>
   <text class="title" x="119.0" y="312" text-anchor="middle">glTF 2.0</text>
   <text class="text" x="119.0" y="334" text-anchor="middle">.glb, .gltf, extras</text>
   <path class="arrow" d="M214,312 H262" marker-end="url(#arrow)"/>
