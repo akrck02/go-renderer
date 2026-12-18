@@ -812,3 +812,59 @@ func TestFramesOnDemandFasterThanStepsWaitForTheNextStep(test *testing.T) {
 		test.Errorf("the frame without a step asked for the next at %v (asked: %v), want when the next step is due, in about a second", delay, wanted)
 	}
 }
+
+// A display's frames come a step apart on average but not exactly: the loop wakes a little early
+// or late after each vsync, and the next frame makes up for it. When the time left over from the
+// last step sits close to a step's edge, as it does for about one start in ten with a jitter of a
+// millisecond, a frame that came 0.5 ms early runs no step and is not painted, and the next runs
+// two: half the frames shown, and the motion judders for as long as the program runs. Snapping a
+// frame's time to the step when it is within the jitter of one would keep one step a frame.
+func TestAFrameAStepApartWithVsyncJitterRunsOneStep(test *testing.T) {
+	test.Skip("hunter: a 60 Hz display with ±0.5 ms jitter runs 0 and 2 steps in turn, all 120 frames off (round 336)")
+	const step, jitter = time.Second / 60, 500 * time.Microsecond // clockAt's step
+	at := time.Unix(1000, 0)
+	clock := clockAt(&at)
+	clock.accumulated = 0.0001 // left over from the steps so far, just past a step's edge
+	updates := 0
+	app := countingApplication(&updates)
+	offOneStep := 0
+	for frame := range 120 {
+		elapsed := step - jitter
+		if frame%2 == 1 {
+			elapsed += 2 * jitter
+		}
+		at = at.Add(elapsed)
+		before := updates
+		if _, err := clock.stepFrame(app, false); err != nil {
+			test.Fatal(err)
+		}
+		if updates-before != 1 {
+			offOneStep++
+		}
+	}
+	if offOneStep > 2 {
+		test.Errorf("%d of 120 frames a step apart, give or take %v, ran no step or two", offOneStep, jitter)
+	}
+}
+
+// A step is any positive number of seconds, and a frame runs the steps its time holds, with no
+// limit on how many. A program that gave its step in the wrong unit (nanoseconds as seconds)
+// runs 250 million updates in a frame after a stall, 2.7 s each frame. Below about 3e-17 s,
+// taking a step from the time left no longer changes the number, and the frame never ends.
+func TestATinyStepDoesNotHangTheFrame(test *testing.T) {
+	test.Skip("hunter: a step of 1e-20 s never ends its frame; one of 1e-9 s takes 2.7 s a frame (round 336)")
+	updates := 0
+	app := countingApplication(&updates)
+	clock := stoppedClock(1e-20)
+	clock.previous = clock.now().Add(-time.Second)
+	done := make(chan error, 1)
+	go func() { done <- clock.advance(app) }()
+	select {
+	case err := <-done:
+		if err != nil {
+			test.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		test.Fatalf("a frame with a step of 1e-20 s still runs after a second, %d updates so far", updates)
+	}
+}
