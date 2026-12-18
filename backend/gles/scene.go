@@ -203,15 +203,17 @@ func (renderer *SceneRenderer) useProgram(program *program) {
 	program.setFloat("vertexTime", float32(renderer.Seconds))
 	program.setInteger("surfaceTexture", surfaceTextureUnit)
 	setShadingSamplers(program)
-	setSnow(program, environment.Snow)
+	setSeason(program, environment)
 }
 
 // minimumSnowBlend is the narrowest band, in world units, snow blends over: smoothstep over a
 // band of no width is undefined in GLSL.
 const minimumSnowBlend = 1e-6
 
-// setSnow sets the environment's snow, or that there is none.
-func setSnow(program *program, snow *scene.Snow) {
+// setSeason sets the colour of the foliage and the snow, or that there is none.
+func setSeason(program *program, environment *scene.Environment) {
+	program.setVector4("foliageTint", environment.FoliageTint)
+	snow := environment.Snow
 	if snow == nil {
 		program.setInteger("snowEnabled", 0)
 		return
@@ -320,6 +322,7 @@ func (renderer *SceneRenderer) setMaterial(program *program, material *scene.Mat
 		return
 	}
 	program.setInteger("kind", int32(material.Kind))
+	program.setInteger("foliage", boolToInteger(material.Foliage))
 	program.setInteger("fogMakesOpaque", boolToInteger(sceneplan.OpaqueInFog(material, false)))
 }
 

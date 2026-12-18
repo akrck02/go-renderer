@@ -252,7 +252,7 @@ compared with some of its values honours only the fields they stand for
 | `Additive` | its light added to what is behind | `sceneplan.BlendingOf` | yes | yes | yes | yes |
 | `Sway` | the mesh bent by the wind | each renderer | yes | no | yes | no |
 | `DepthBias` | the surface pulled towards the camera along its line of sight, over the ground's far versions, in the camera's view only | each renderer | yes | yes | yes | yes |
-| `Foliage` | the environment's foliage tint | each renderer | yes | no | yes | no |
+| `Foliage` | the environment's foliage tint | each renderer | yes | yes | yes | no |
 | `Texture` | a picture laid over the surface | `sceneplan.IsTextured` | yes | yes | yes | yes |
 | `TextureScale` | the texture repeated so many times for each unit of UV | `sceneplan.TexturePlacement` | yes | yes | yes | yes |
 | `TextureOffset` | the texture moved along u and v | `sceneplan.TexturePlacement` | yes | yes | yes | yes |

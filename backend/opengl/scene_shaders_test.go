@@ -267,7 +267,7 @@ func TestSnowCoversAFloorAboveItsLevelInBothRenderers(test *testing.T) {
 			world.Environment.Snow = &scene.Snow{Level: level, Blend: 0.5, Color: graphics.Vector{0, 0, 1, 1}}
 			renderer.draw(world, lens)
 			shown := middlePixel()
-			covered := shown[2] > shown[0]+snowTestMargin
+			covered := shown[2] > shown[0]+blueMargin
 			if wantCovered := level < 0; covered != wantCovered {
 				test.Errorf("%s: a floor at 0 under snow from %v shows %v; covered %v, want %v", renderer.name, level, shown, covered, wantCovered)
 			}
@@ -275,5 +275,25 @@ func TestSnowCoversAFloorAboveItsLevelInBothRenderers(test *testing.T) {
 	}
 }
 
-// snowTestMargin is how much bluer than red a pixel must be to count as snowed on, in steps of 255.
-const snowTestMargin = 40
+// blueMargin is how much bluer than red a pixel must be to count as blue snow or a blue tint, in
+// steps of 255.
+const blueMargin = 40
+
+// Environment.FoliageTint colours the materials marked Foliage, and only them: leaves turn with
+// the season in the browser, on a phone and in a headset as on the desktop. The tint here is
+// blue, so it cannot be taken for the lit grey floor.
+func TestTheFoliageTintColoursOnlyFoliageInBothRenderers(test *testing.T) {
+	for _, renderer := range desktopRenderers(test) {
+		for _, foliage := range []bool{true, false} {
+			world, lens := nightGround()
+			world.Environment.SunDirection = graphics.Vector{0, 1, 0, 0}
+			world.Environment.FoliageTint = graphics.Vector{0, 0, 1, 1}
+			world.Nodes[0].Mesh.Material.Foliage = foliage
+			renderer.draw(world, lens)
+			shown := middlePixel()
+			if tinted := shown[2] > shown[0]+blueMargin; tinted != foliage {
+				test.Errorf("%s: a floor whose Foliage is %v shows %v; tinted %v, want %v", renderer.name, foliage, shown, tinted, foliage)
+			}
+		}
+	}
+}

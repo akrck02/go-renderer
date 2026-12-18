@@ -191,9 +191,12 @@ vec4 textureColor(vec2 uv) {
 `
 
 // defaultSurfaceShading is the core's surfaceShading, by kind: 0 lit, 1 unlit, 2 glow (the
-// values of scene.MaterialKind), with the environment's snow on what is lit, as opengl's.
+// values of scene.MaterialKind), with the season's foliage tint and snow on what is lit, as
+// opengl's.
 const defaultSurfaceShading = `
 uniform int kind;
+uniform int foliage;               // 1: the material takes the season's foliage tint
+uniform vec4 foliageTint;          // colour and amount (alpha) of the season's foliage
 uniform int snowEnabled;
 uniform float snowLevel;           // world units, before vertical scaling
 uniform float snowBlend;
@@ -209,8 +212,17 @@ vec4 snowy(vec4 color) {
     return color;
 }
 
+// tinted gives foliage the season's colour, keeping its light and dark.
+vec4 tinted(vec4 color) {
+    float lightness = 0.6 + 0.8 * dot(color.rgb, vec3(0.333));
+    color.rgb = mix(color.rgb, foliageTint.rgb * lightness, foliageTint.a);
+    return color;
+}
+
 vec4 surfaceShading(vec4 color, vec3 towardsCamera) {
-    if (snowEnabled == 1 && (kind == 0 || kind == 2)) color = snowy(color);
+    bool lit = kind == 0 || kind == 2;
+    if (lit && foliage == 1 && foliageTint.a > 0.0) color = tinted(color);
+    if (lit && snowEnabled == 1) color = snowy(color);
     if (kind == 0) {
         color.rgb = shadeLit(color.rgb);
     } else if (kind == 2) {
