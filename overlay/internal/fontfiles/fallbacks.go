@@ -68,9 +68,10 @@ func (fallback *Fallbacks) list() {
 			if err != nil || entry.IsDir() || !isFontFile(path) {
 				return nil // an entry that cannot be read is skipped, and the walk goes on
 			}
-			information, err := entry.Info()
+			// Stat follows a link to the font it names: the entry's own size would be the link's.
+			information, err := os.Stat(path)
 			if err != nil {
-				return nil // a file removed since it was listed is no fallback
+				return nil // a file removed since it was listed, or a broken link, is no fallback
 			}
 			fallback.files = append(fallback.files, fontFile{path: path, name: PlainName(path), size: information.Size()})
 			return nil

@@ -188,7 +188,6 @@ func TestAFontFileIsToldByItsExtension(test *testing.T) {
 // last resort skips files past largestFallbackFile by their size, so a link must count as the
 // file it opens, not as the few bytes of the link itself.
 func TestALinkedFontFileIsListedWithTheSizeOfTheFileItLinksTo(test *testing.T) {
-	test.Skip("hunter: list sizes a link by entry.Info, the link's own size, so a big linked font is read in the last resort (round 367)")
 	folder := test.TempDir()
 	target := filepath.Join(folder, "big.ttf")
 	if err := os.WriteFile(target, make([]byte, largestFallbackFile+1), 0o600); err != nil {
