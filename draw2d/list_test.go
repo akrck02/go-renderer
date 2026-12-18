@@ -469,7 +469,6 @@ func TestALightingOfNoUsableAmbientIsLeftOut(test *testing.T) {
 // nothing a GPU agrees on. A lighting, a point light or a sprite light of such a colour must be
 // left out too.
 func TestALightOfAColourThatIsNotANumberIsLeftOut(test *testing.T) {
-	test.Skip("hunter: Lighting, PointLight and SpriteLight check only the alpha, so a NaN red, green or blue reaches the light layer (round 366)")
 	notANumber := float32(math.NaN())
 	picture := NewBlankImage(4, 4)
 	for channel := range 3 {

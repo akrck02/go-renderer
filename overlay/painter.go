@@ -282,7 +282,7 @@ func (painter *Painter) reportIcon(name string, problem iconProblem) {
 	if problem == iconFound || painter.warned[key] {
 		return // told already: the message is not made again every frame
 	}
-	if len(painter.warned) >= mostWarnedNames {
+	if len(painter.warned) >= mostWarnedNames && problem != iconFontAbsent {
 		return // a program that makes up names (from a file, from input) keeps no list without end
 	}
 	switch problem {
@@ -297,7 +297,8 @@ func (painter *Painter) reportIcon(name string, problem iconProblem) {
 
 // mostWarnedNames is how many problems a painter remembers telling: past them, a new icon name it
 // cannot draw is not told. Each is told once, so a program meets the first few hundred, which is
-// what a person reads.
+// what a person reads. The icon font missing is one key whatever the names, so it is told past
+// them.
 const mostWarnedNames = 256
 
 // noIconFont is the warned key of the missing icon font: one warning for every icon, since the

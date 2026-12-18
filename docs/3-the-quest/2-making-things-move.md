@@ -169,7 +169,7 @@ say so, or it keeps drawing the old ones:
 |---|---|
 | A node's `Transform` or `Hidden` | Nothing: read every frame |
 | Most of the instances moved | `instances.Dirty = true` |
-| Instances added or removed | Nothing more: a new number of them prepares everything again, as `Dirty` does |
+| Instances added or removed | Nothing more when their number changed: that prepares everything again, as `Dirty` does. One removed and another added in the same step keeps the number: set `instances.Dirty = true` |
 | A few instances | `instances.MarkChanged(3, 17)`: only those are uploaded |
 | A mesh's positions, colours or indices | `mesh.Dirty = true` |
 | A walkable mesh's positions or indices | Also `world.InvalidateGround()`, so `GroundHeight` sees it (a walkable node moved, hidden or added needs nothing) |

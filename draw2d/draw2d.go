@@ -129,6 +129,12 @@ func (color Color) Mix(other Color, amount float32) Color {
 // is not a number or is infinite (a sum gone wrong) paints nothing a GPU could blend.
 func (color Color) IsVisible() bool { return color[3] > 0 && isFinite(color[3]) }
 
+// hasFiniteChannels tells whether each of the colour's red, green, blue and alpha is a number and
+// not infinite: a light adds its colour to what it lights, so one NaN channel turns it all NaN.
+func (color Color) hasFiniteChannels() bool {
+	return isFinite(color[0]) && isFinite(color[1]) && isFinite(color[2]) && isFinite(color[3])
+}
+
 // isFinite tells whether a value is a number and not infinite.
 func isFinite(value float32) bool {
 	return !math.IsNaN(float64(value)) && !math.IsInf(float64(value), 0)

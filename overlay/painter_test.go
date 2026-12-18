@@ -753,3 +753,18 @@ func TestThePainterRemembersABoundedNumberOfIconNames(test *testing.T) {
 			2*mostWarnedNames, len(painter.warned), warnings, mostWarnedNames)
 	}
 }
+
+// The icon font missing is one problem whatever the names asked for, so it is told even after a
+// painter has told all the made-up names it remembers: it is what explains every icon not drawn.
+func TestAMissingIconFontIsToldPastTheBoundOfNames(test *testing.T) {
+	painter := newTestPainter(test)
+	var warnings []error
+	painter.Warn = func(problem error) { warnings = append(warnings, problem) }
+	for index := range mostWarnedNames {
+		painter.reportIcon("made-up-"+strconv.Itoa(index), iconUnknown)
+	}
+	painter.reportIcon("anchor", iconFontAbsent)
+	if last := warnings[len(warnings)-1]; !failure.Is(last, IconFontMissing) {
+		test.Errorf("after %d names the last warning is %v; want %s", mostWarnedNames, last, IconFontMissing.Name())
+	}
+}

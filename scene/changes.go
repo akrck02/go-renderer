@@ -54,7 +54,8 @@ type changeRecord struct {
 // TakeChanges moves the Dirty mark and the instances marked changed into the instances' record, which every
 // renderer reads (ChangedSince), and returns the version they reach. Dirty clears the record:
 // every instance is prepared again, as it is when more instances are marked than there are (one
-// marked many times), and when their number changed, Dirty set or not. The record keeps no more indices than there are instances, beyond which
+// marked many times), and when their number changed, Dirty set or not. The same number with other
+// instances (one removed, another added) is not seen: that needs Dirty. The record keeps no more indices than there are instances, beyond which
 // preparing them all again costs no more.
 func (instances *Instances) TakeChanges() uint64 {
 	record := &instances.changes

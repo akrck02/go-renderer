@@ -288,17 +288,17 @@ func TestAddingOrRemovingInstancesPreparesEveryInstanceAgain(test *testing.T) {
 	}
 }
 
-// Lesson 2's table of marks says instances added or removed need nothing more: a new number of
-// them prepares everything again. A step that removes one instance and adds another keeps the
-// number, so nothing is prepared again, and a renderer goes on drawing the removed instance where
-// the new one should be. The table must ask for Dirty there, or the record must see the change.
+// A step that removes one instance and adds another keeps the number, which the record cannot tell
+// from no change without reading every transform each frame (slices.Delete keeps the array, so not
+// even its address moves). Lesson 2's table and Instances' comment ask for Dirty there, and with it
+// every instance is prepared again, so a renderer does not go on drawing the removed one.
 func TestAnInstanceRemovedAndAnotherAddedInOneStepPreparesEveryInstanceAgain(test *testing.T) {
-	test.Skip("hunter: TakeChanges sees only a new number of instances, so one removed and one added in a step, unmarked as lesson 2 allows, is never prepared (round 366)")
 	instances := tenInstances()
 	seen := instances.TakeChanges()
 	moved := graphics.Identity()
 	moved[12] = 5 // the new instance stands elsewhere
-	instances.Transforms = append(instances.Transforms[1:], moved)
+	instances.Transforms = append(slices.Delete(instances.Transforms, 0, 1), moved)
+	instances.Dirty = true // as the table asks: the number is the same
 	instances.TakeChanges()
 	if changed, whole := instances.ChangedSince(seen); !whole && !slices.Contains(changed, 9) {
 		test.Errorf("after one instance was removed and another added: got %v, want every instance, or the new one", changed)

@@ -39,9 +39,11 @@ import (
 // Instances draws a mesh many times with a transform and a color per instance.
 //
 // After changing instances, a simulation either sets Dirty (most of them changed: everything is
-// prepared again) or lists the changed ones with MarkChanged (only those are uploaded). Adding or
-// removing instances prepares everything again whatever the marks say. Renderers take both with TakeChanges, which keeps them for every
-// renderer that draws the instances.
+// prepared again) or lists the changed ones with MarkChanged (only those are uploaded). A new
+// number of instances prepares everything again whatever the marks say; one removed and another
+// added in the same step keeps the number, so it needs Dirty, as the record cannot see it without
+// reading every transform each frame. Renderers take the marks with TakeChanges, which keeps them
+// for every renderer that draws the instances.
 type Instances struct {
 	Transforms []graphics.Matrix
 	Colors     []graphics.Vector
