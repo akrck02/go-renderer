@@ -44,8 +44,10 @@ compares `draw2d.List.Fingerprint`). The loop then neither draws nor presents it
 
 Every loop (the desktop's, the browser's and Android's) runs each frame with `window.Clock.Frame`.
 So its pace follows the clock and not the frame rate. A frame runs as many fixed steps as the time
-since the last one requires. After a stall, that is at most a quarter of a second's worth. In the
-default, continuous mode a frame is drawn only after an update step. So a display faster than the
+since the last one requires. After a stall, that is at most a quarter of a second's worth, and
+never more than a thousand steps. A frame within a millisecond of one step runs exactly one, so a
+display's jitter never runs none and then two; the time it leaves out is given back later, so the
+pace stays the clock's. In the default, continuous mode a frame is drawn only after an update step. So a display faster than the
 updates does not draw the same picture twice. Two kinds of frame borrow a step from the next ones'
 time when none is due. A frame of a new size does, so a layout made in `Update` is made for the
 size it is drawn at. A window dragged larger frame after frame borrows until a quarter of a second

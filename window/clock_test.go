@@ -817,10 +817,9 @@ func TestFramesOnDemandFasterThanStepsWaitForTheNextStep(test *testing.T) {
 // or late after each vsync, and the next frame makes up for it. When the time left over from the
 // last step sits close to a step's edge, as it does for about one start in ten with a jitter of a
 // millisecond, a frame that came 0.5 ms early runs no step and is not painted, and the next runs
-// two: half the frames shown, and the motion judders for as long as the program runs. Snapping a
-// frame's time to the step when it is within the jitter of one would keep one step a frame.
+// two: half the frames shown, and the motion judders for as long as the program runs. A frame
+// within the jitter of one step counts as exactly one step, so each frame runs one.
 func TestAFrameAStepApartWithVsyncJitterRunsOneStep(test *testing.T) {
-	test.Skip("hunter: a 60 Hz display with ±0.5 ms jitter runs 0 and 2 steps in turn, all 120 frames off (round 336)")
 	const step, jitter = time.Second / 60, 500 * time.Microsecond // clockAt's step
 	at := time.Unix(1000, 0)
 	clock := clockAt(&at)
@@ -847,12 +846,32 @@ func TestAFrameAStepApartWithVsyncJitterRunsOneStep(test *testing.T) {
 	}
 }
 
-// A step is any positive number of seconds, and a frame runs the steps its time holds, with no
-// limit on how many. A program that gave its step in the wrong unit (nanoseconds as seconds)
-// runs 250 million updates in a frame after a stall, 2.7 s each frame. Below about 3e-17 s,
-// taking a step from the time left no longer changes the number, and the frame never ends.
+// Snapping a frame to one step must not change the program's pace: a display whose frames come
+// a little slower than the steps, always within the jitter, still runs the steps its time holds.
+func TestFramesSnappedToAStepStillKeepTheClocksPace(test *testing.T) {
+	const step, slower, frames = time.Second / 60, 300 * time.Microsecond, 600 // clockAt's step
+	at := time.Unix(1000, 0)
+	clock := clockAt(&at)
+	updates := 0
+	app := countingApplication(&updates)
+	for range frames {
+		at = at.Add(step + slower)
+		if _, err := clock.stepFrame(app, false); err != nil {
+			test.Fatal(err)
+		}
+	}
+	held := int(float64(frames) * (step + slower).Seconds() * 60)
+	if updates < held-1 || updates > held {
+		test.Errorf("%d frames of %v ran %d steps, want the %d their time holds", frames, step+slower, updates, held)
+	}
+}
+
+// A step is any positive number of seconds, and a frame runs the steps its time holds, up to
+// mostStepsPerFrame. Without that limit a program that gave its step in the wrong unit
+// (nanoseconds as seconds) ran 250 million updates in a frame after a stall, 2.7 s each frame,
+// and below about 3e-17 s, taking a step from the time left no longer changed the number, and
+// the frame never ended.
 func TestATinyStepDoesNotHangTheFrame(test *testing.T) {
-	test.Skip("hunter: a step of 1e-20 s never ends its frame; one of 1e-9 s takes 2.7 s a frame (round 336)")
 	updates := 0
 	app := countingApplication(&updates)
 	clock := stoppedClock(1e-20)

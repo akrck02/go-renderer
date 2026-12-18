@@ -20,6 +20,10 @@ type Clock struct {
 	// forgiven is how far ahead of its clock the program runs by the debts forgiven after drags,
 	// less what stalls have since left it behind; borrowing for a drag counts it as owed
 	forgiven float64
+	// unsnapped is the time the frames snapped to one step (snapToStep) have left out, given back
+	// once it is more than a jitter, so a display a little slower or faster than the steps still
+	// keeps the clock's pace
+	unsnapped float64
 	// waitedForInput tells that the last frame was of a program on demand that asked for no other:
 	// the time until this frame was spent waiting for input, with nothing moving, and is not owed
 	waitedForInput bool
@@ -41,21 +45,35 @@ func (clock *Clock) Step() float64 { return clock.step }
 // running seconds of steps in a burst.
 const mostSecondsCaughtUp = 0.25
 
+// vsyncJitterSeconds is how far from a step apart a display's frames come when they are meant to
+// be one step apart: the loop wakes a little early or late after each vsync.
+const vsyncJitterSeconds = 0.001
+
+// mostStepsPerFrame is the most update steps one frame runs. Only a step far shorter than any
+// program means (nanoseconds given as seconds) reaches it; the time left over is dropped, as a
+// stall's is, so the frame ends.
+const mostStepsPerFrame = 1000
+
 // advance runs as many update steps as the elapsed time requires (at most mostSecondsCaughtUp
-// worth, so a stall does not trigger a long catch-up). After a wait for input
+// worth, so a stall does not trigger a long catch-up, and at most mostStepsPerFrame). A frame
+// about one step after the last runs one (snapToStep). After a wait for input
 // (noteFrameRequest), the time only pays back what is owed: a program idle on demand had
 // nothing moving, and a press after 400 ms of it ran 14 steps where one answers it.
 func (clock *Clock) advance(app *Application) error {
 	now := clock.now()
 	elapsed := now.Sub(clock.previous).Seconds()
 	clock.previous = now
-	credit := min(elapsed, mostSecondsCaughtUp)
+	credit := clock.snapToStep(min(elapsed, mostSecondsCaughtUp))
 	if clock.waitedForInput {
 		credit = min(credit, max(-clock.accumulated, 0))
 	}
 	clock.accumulated += credit
 	clock.forgiven = max(clock.forgiven-max(elapsed-mostSecondsCaughtUp, 0), 0) // a stall's dropped time takes back the lead
-	for clock.accumulated >= clock.step {
+	for stepsThisFrame := 0; clock.accumulated >= clock.step; stepsThisFrame++ {
+		if stepsThisFrame == mostStepsPerFrame {
+			clock.accumulated = 0
+			break
+		}
 		if err := RunUpdateStep(app, clock.step); err != nil {
 			return err
 		}
@@ -63,6 +81,22 @@ func (clock *Clock) advance(app *Application) error {
 		clock.steps++
 	}
 	return nil
+}
+
+// snapToStep counts a frame that came within vsyncJitterSeconds of one step as exactly one step,
+// so a display's jitter never runs no step one frame and two the next. The time it leaves out
+// is kept in unsnapped and given back once it is more than a jitter: the jitter of frames a step
+// apart cancels out there, and a real difference of pace still reaches the clock.
+func (clock *Clock) snapToStep(credit float64) float64 {
+	if math.Abs(credit-clock.step) > vsyncJitterSeconds {
+		return credit
+	}
+	clock.unsnapped += credit - clock.step
+	if math.Abs(clock.unsnapped) <= vsyncJitterSeconds {
+		return clock.step
+	}
+	credit, clock.unsnapped = clock.step+clock.unsnapped, 0
+	return credit
 }
 
 // stepFrame runs a frame's update steps by the clock and tells whether any ran: as many as the time
