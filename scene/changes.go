@@ -68,6 +68,9 @@ func (instances *Instances) TakeChanges() uint64 {
 	if len(record.indices)+len(instances.changed) > len(instances.Transforms) {
 		record.oldest, record.indices = record.version, record.indices[:0]
 	}
+	if record.indices == nil { // room for one index per instance at once, not a doubling every few frames
+		record.indices = make([]int, 0, len(instances.Transforms))
+	}
 	record.indices = append(record.indices, instances.changed...)
 	record.version += uint64(len(instances.changed))
 	instances.changed = instances.changed[:0]

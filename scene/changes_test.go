@@ -135,25 +135,21 @@ func TestTakingChangesEveryFrameAllocatesNothing(test *testing.T) {
 }
 
 // A forest where one tree moves each frame keeps the index of each move in its record, which
-// grows until it holds one index for each instance. From then on it starts again in the room it
-// has, so a program that runs for hours stops allocating once that many frames have passed.
-func TestOneInstanceMovingEachFrameStopsAllocatingOnceTheRecordIsFull(test *testing.T) {
+// holds one index for each instance. The record makes that room the first time it grows, so a
+// new forest allocates twice (its list of marks and its record) however many frames it runs,
+// not once more each time the record doubles.
+func TestOneInstanceMovingEachFrameMakesItsRecordOnlyOnce(test *testing.T) {
 	const forestSize = 1000
-	instances := &Instances{Transforms: make([]graphics.Matrix, forestSize)}
-	frame := func() {
-		instances.MarkChanged(0)
-		instances.TakeChanges()
-	}
-	for range forestSize + 1 {
-		frame()
-	}
-	allocations := testing.AllocsPerRun(3, func() {
+	transforms := make([]graphics.Matrix, forestSize)
+	allocations := testing.AllocsPerRun(3, func() { // a new forest in each run, so the warm-up fills none
+		instances := Instances{Transforms: transforms}
 		for range 3 * forestSize {
-			frame()
+			instances.MarkChanged(0)
+			instances.TakeChanges()
 		}
 	})
-	if allocations != 0 {
-		test.Errorf("after the record filled, %d frames allocated %v times", 3*forestSize, allocations)
+	if allocations > 2 {
+		test.Errorf("a new forest running %d frames allocated %v times, want 2", 3*forestSize, allocations)
 	}
 }
 
