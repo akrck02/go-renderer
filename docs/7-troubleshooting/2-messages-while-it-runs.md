@@ -83,7 +83,8 @@ issue with it.
 
 The file lists in `extensionsRequired` an extension the loader does not read, here Draco
 compression. So its meshes could not be read; glTF says such a file must not be loaded. The
-loader reads `KHR_mesh_quantization`, `EXT_mesh_gpu_instancing` and `KHR_texture_transform`.
+loader reads `KHR_mesh_quantization`, `EXT_mesh_gpu_instancing`, `KHR_texture_transform` and
+`KHR_materials_unlit`.
 Export the file again without the extension (Blender: untick *Compression*). `LoadModel` also
 refuses a `KHR_mesh_quantization` file this way, as it reads no nodes: load it with `LoadScene`.
 

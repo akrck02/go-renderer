@@ -51,10 +51,15 @@ That is the heart of `cmd/visor`: from the Go Renderer folder,
 The loader reads the node tree, positions, normals, vertex colours (`COLOR_0`), UVs
 (`TEXCOORD_0`, or the set the texture names), indices, the base colour of materials and its
 texture (a PNG or JPEG in the file or beside it, with its sampler's wrapping, moved or turned by
-`KHR_texture_transform`), `doubleSided` and `alphaMode`, compressed attributes
-(`KHR_mesh_quantization`) and instancing (`EXT_mesh_gpu_instancing`). Other maps (normals,
-roughness, emission) are not read, and a file that *requires* an extension the loader does not
-know is refused with an error rather than drawn wrong.
+`KHR_texture_transform`), `doubleSided` and `alphaMode`, unlit materials
+(`KHR_materials_unlit`), compressed attributes (`KHR_mesh_quantization`) and instancing
+(`EXT_mesh_gpu_instancing`).
+
+It passes over the rest, and the file still opens. It skips cameras, animations, skins and
+morph targets, and lights (`KHR_lights_punctual`). It skips the other `KHR_materials_`
+extensions and maps (normals, roughness, emission). It skips extra UV or colour sets too
+(`TEXCOORD_1` when no texture names it, `COLOR_1`). A file that *requires* an extension the loader does not know is refused with an
+error rather than drawn wrong.
 
 `alphaMode` says how a surface's opacity is used. `BLEND` makes it see-through: it is drawn after
 everything else, mixed over what is behind it. `MASK` cuts it instead, which is how leaves, grass

@@ -80,7 +80,7 @@ func partNumber(kind string, number float64, count int) (int, error) {
 
 // readExtensions are the extensions the loader reads, which a file may require.
 var readExtensions = map[string]bool{"KHR_mesh_quantization": true, "EXT_mesh_gpu_instancing": true,
-	"KHR_texture_transform": true}
+	"KHR_texture_transform": true, "KHR_materials_unlit": true}
 
 // quantizationExtension stores positions as integers that the nodes' transforms scale back.
 const quantizationExtension = "KHR_mesh_quantization"
@@ -144,7 +144,8 @@ type gltfTextures struct {
 // trees with matrix or TRS; sparse accessors; material base colour, its texture (PNG or JPEG, in
 // the file or beside it; its sampler's wrapping along u, and nearest magnification as sharp),
 // doubleSided, alphaMode and alphaCutoff; EXT_mesh_gpu_instancing (TRANSLATION, ROTATION, SCALE and a custom
-// _COLOR); KHR_mesh_quantization; KHR_texture_transform on the base colour texture. A file that requires any other extension is refused with
+// _COLOR); KHR_mesh_quantization; KHR_texture_transform on the base colour texture;
+// KHR_materials_unlit as scene.UnlitKind. A file that requires any other extension is refused with
 // ExtensionRequired. The extras the renderer reads (sky, ground, labels…), and what makes a file
 // invalid-gltf, are in docs/4-guides/4-gltf-extras.md. Extras the loader does not know are read by
 // the extensions passed in, in their order (Extension).

@@ -1,6 +1,7 @@
 package gltf
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/akrck02/go-renderer/scene"
@@ -56,6 +57,30 @@ func maskedTriangle() (map[string]any, []byte) {
 		"bufferViews": []any{map[string]any{"buffer": 0, "byteLength": len(positions)}},
 		"buffers":     []any{map[string]any{"byteLength": len(positions)}},
 	}, positions
+}
+
+// KHR_materials_unlit is how exporters write a material that ignores the light (Blender's
+// "Background" shader, a baked look): it reads as unlit, unless the extras name another kind.
+func TestAMaterialOfKHRMaterialsUnlitIsUnlit(test *testing.T) {
+	var definitions []gltfMaterialDefinition
+	err := json.Unmarshal([]byte(`[
+		{"name": "sign", "extensions": {"KHR_materials_unlit": {}}},
+		{"name": "lamp", "extensions": {"KHR_materials_unlit": {}}, "extras": {"kind": "glow"}},
+		{"name": "plain"}
+	]`), &definitions)
+	if err != nil {
+		test.Fatal(err)
+	}
+	file := &gltfFile{content: gltfContent{document: gltfDocument{Materials: definitions}}}
+	materials, err := file.buildMaterials()
+	if err != nil {
+		test.Fatal(err)
+	}
+	for index, want := range []scene.MaterialKind{scene.UnlitKind, scene.GlowKind, scene.LitKind} {
+		if materials[index].Kind != want {
+			test.Errorf("material %d is of kind %v, want %v", index, materials[index].Kind, want)
+		}
+	}
 }
 
 func TestMaterialExtrasGiveBuiltInTexturesAndGlow(test *testing.T) {

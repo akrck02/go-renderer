@@ -26,7 +26,7 @@ our own would make those viewers refuse it.
   * `dayImage`, `nightImage`: `"panorama.png"` or `{faces: [+X, -X, +Y, -Y, +Z, -Z]}`. The paths are relative to the glTF file (PNG or JPEG), and read as a texture's are. *Buffers and pictures* below says which files a scene may name. A scene read from bytes (`ReadScene`) has no folder, so it can name none. The night image turns with the stars
 * scene `extras.environment` also: `snow {level, blend, color}`. Lit surfaces facing up above `level` turn white, fading in over `blend`.
 * scene `extras.environment` also: `foliageTint [r, g, b, amount]`, the colour foliage materials take (a season's)
-* material `extras.kind`: `lit` | `unlit` | `glow` (lit by day, shining with its own colour in the dark). It may also be `water` | `waterfall` when the [water reader](#-water-read-by-the-water-package) is passed in. Without the reader, they are lit.
+* material `extras.kind`: `lit` | `unlit` | `glow` (lit by day, shining with its own colour in the dark). Without it, a material of `KHR_materials_unlit` is unlit. It may also be `water` | `waterfall` when the [water reader](#-water-read-by-the-water-package) is passed in. Without the reader, they are lit.
 * material `extras.foliage: true` takes the environment's `foliageTint`
 * material `extras.depthBias`: the share of its distance the surface is pulled towards the camera. Rivers and roads lying on the terrain then stay visible over its simpler far versions.
 * material `extras.sway`: how much the wind bends it (plants modelled with height 1 and the base at the origin)

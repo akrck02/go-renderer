@@ -22,7 +22,7 @@ func (file *gltfFile) buildMaterials() ([]*scene.Material, error) {
 	for materialNumber, definition := range file.content.document.Materials {
 		materials[materialNumber] = &scene.Material{
 			Name:        definition.Name,
-			Kind:        materialKindFromExtras(definition.Extras),
+			Kind:        materialKindOf(definition),
 			BaseColor:   vectorOrDefault(definition.PbrMetallicRoughness.BaseColorFactor, graphics.Vector{1, 1, 1, 1}),
 			DoubleSided: definition.DoubleSided,
 			Transparent: definition.AlphaMode == "BLEND",
@@ -79,12 +79,19 @@ func applyPatternExtras(material *scene.Material, extras map[string]any) {
 	material.TextureScale = [2]float32{scale, scale}
 }
 
-func materialKindFromExtras(extras map[string]any) scene.MaterialKind {
-	switch extras["kind"] {
+// materialKindOf is a material's kind: the one its extras name (extras.kind), or else unlit for a
+// material of KHR_materials_unlit, as exporters write a material that ignores the light, or lit.
+func materialKindOf(definition gltfMaterialDefinition) scene.MaterialKind {
+	switch definition.Extras["kind"] {
+	case "lit":
+		return scene.LitKind
 	case "unlit":
 		return scene.UnlitKind
 	case "glow":
 		return scene.GlowKind
+	}
+	if definition.Extensions.Unlit != nil {
+		return scene.UnlitKind
 	}
 	return scene.LitKind
 }
@@ -99,6 +106,9 @@ type gltfMaterialDefinition struct {
 	AlphaMode   string         `json:"alphaMode"`
 	AlphaCutoff *float32       `json:"alphaCutoff"`
 	Extras      map[string]any `json:"extras"`
+	Extensions  struct {
+		Unlit *struct{} `json:"KHR_materials_unlit"` // present, even empty, for an unlit material
+	} `json:"extensions"`
 }
 
 // defaultAlphaCutoff is the opacity a material of alphaMode MASK is cut under when it gives none,

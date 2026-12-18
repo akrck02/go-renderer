@@ -691,7 +691,6 @@ const scenesFromFilesLesson = "../docs/3-the-quest/6-scenes-from-files.md"
 // (KHR_materials_unlit, _emissive_strength…) a file uses without requiring them. Someone whose
 // file comes out still, unskinned or unlit learns why only from the lesson, so it names each.
 func TestTheLessonOnFilesNamesWhatTheLoaderPassesOver(test *testing.T) {
-	test.Skip("hunter: lesson 6 lists what the loader reads and that other maps are not, but never cameras, animations, skins, morph targets, KHR_lights_punctual or the KHR_materials_ extensions (round 347)")
 	lesson, err := os.ReadFile(scenesFromFilesLesson)
 	if err != nil {
 		test.Fatal(err)
@@ -729,6 +728,24 @@ func TestAFileWithPartsTheLoaderDoesNotReadStillOpens(test *testing.T) {
 		test.Fatalf("a file with parts the loader passes over: %v", err)
 	}
 	if len(world.Nodes) != 1 || world.Nodes[0].Mesh == nil {
-		test.Errorf("its triangle is not there: %d nodes", len(world.Nodes))
+		test.Fatalf("its triangle is not there: %d nodes", len(world.Nodes))
+	}
+	if kind := world.Nodes[0].Mesh.Material.Kind; kind != scene.UnlitKind {
+		test.Errorf("its KHR_materials_unlit material is of kind %v, want unlit", kind)
+	}
+}
+
+// The loader reads KHR_materials_unlit, so a file may require it and still open.
+func TestAFileThatRequiresUnlitMaterialsOpens(test *testing.T) {
+	positions := littleEndianFloats(0, 0, 0, 10, 0, 0, 0, 10, 10)
+	document := triangleDocument(positions)
+	document["extensionsUsed"] = []string{"KHR_materials_unlit"}
+	document["extensionsRequired"] = []string{"KHR_materials_unlit"}
+	content, err := os.ReadFile(writeGLB(test, document, positions))
+	if err != nil {
+		test.Fatal(err)
+	}
+	if _, err := ReadScene(bytes.NewReader(content)); err != nil {
+		test.Errorf("a file that requires KHR_materials_unlit: %v", err)
 	}
 }
