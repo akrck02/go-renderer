@@ -109,6 +109,39 @@ func TestEveryLooksStyleThatCannotBeReadDrawsAsItsAttributeAlone(test *testing.T
 	}
 }
 
+// Only CSS properties can be styled: an element's id and references, a line's ends, a polygon's
+// points, its transform and a view box are attributes alone, so a style naming them changes
+// nothing, as in a browser. Each document draws as it does without the style.
+func TestAStyleCannotSetWhatIsNoCSSProperty(test *testing.T) {
+	picture := func(root, inside string) string { return `<svg viewBox="0 0 20 20" ` + root + `>` + inside + `</svg>` }
+	defined := `<defs><rect id="square" width="10" height="10"/><circle id="dot" cx="15" cy="15" r="5"/></defs>`
+	line := func(style string) string {
+		return picture(``, `<line x1="0" y1="10" x2="20" y2="10" stroke="#000" stroke-width="4" `+style+`/>`)
+	}
+	cases := map[string][2]string{
+		"x1":   {line(`style="x1: 15"`), line(``)},
+		"x2":   {line(`style="x2: 5"`), line(``)},
+		"y1":   {line(`style="y1: 0"`), line(``)},
+		"y2":   {line(`style="y2: 0"`), line(``)},
+		"href": {picture(``, defined+`<use href="#square" style="href: #dot"/>`), picture(``, defined+`<use href="#square"/>`)},
+		"id": {picture(``, `<defs><rect id="square" width="10" height="10" style="id: other"/></defs><use href="#square"/>`),
+			picture(``, `<defs><rect id="square" width="10" height="10"/></defs><use href="#square"/>`)},
+		"points": {picture(``, `<polygon points="0 0 20 0 0 20" style="points: 0 0"/>`), picture(``, `<polygon points="0 0 20 0 0 20"/>`)},
+		"transform": {picture(``, `<rect width="10" height="10" transform="translate(10 10)" style="transform: none"/>`),
+			picture(``, `<rect width="10" height="10" transform="translate(10 10)"/>`)},
+		"viewBox": {picture(`style="viewBox: 0 0 40 40"`, `<rect width="10" height="10"/>`), picture(``, `<rect width="10" height="10"/>`)},
+		"preserveAspectRatio": {`<svg viewBox="0 0 20 10" style="preserveAspectRatio: none"><rect width="10" height="10"/></svg>`,
+			`<svg viewBox="0 0 20 10"><rect width="10" height="10"/></svg>`},
+	}
+	for name, sources := range cases {
+		styledArea, styledMiddle := coveredArea(test, sources[0], 40)
+		area, middle := coveredArea(test, sources[1], 40)
+		if styledArea != area || styledMiddle != middle {
+			test.Errorf("%s in a style: it covers %.1f pixels, %v in the middle; without it %.1f, %v", name, styledArea, styledMiddle, area, middle)
+		}
+	}
+}
+
 // A dash pattern in percent can be read, though only where the shape is drawn: written in a
 // style, it dashes the stroke as the same pattern written as an attribute does.
 func TestADashPatternInPercentInAStyleDashesTheStroke(test *testing.T) {

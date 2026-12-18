@@ -71,13 +71,21 @@ func withoutImportant(value string) string {
 	return strings.TrimSpace(strings.TrimSuffix(rest, "!"))
 }
 
-// isReadableStyle says whether CSS keeps a style declaration: one its property's reader can read.
-// CSS drops the rest, so the attribute under it still counts.
+// attributeOnlyNames are the known names that are no CSS property, so a style cannot set them: an
+// element's identity and references, a line's ends, a polygon's points and a view box. transform
+// is a CSS property too, but in CSS's own syntax (rotate(45deg)), which the reader does not read.
+var attributeOnlyNames = map[string]bool{
+	"id": true, "href": true, "transform": true, "points": true, "viewBox": true, "preserveAspectRatio": true,
+	"x1": true, "x2": true, "y1": true, "y2": true,
+}
+
+// isReadableStyle says whether CSS keeps a style declaration: one of a property its reader can
+// read. CSS drops the rest, so the attribute under it still counts.
 func isReadableStyle(name, value string) bool {
 	probe := startingLook
 	_, isLength := percentAxes[name] // a geometry length, in user units or in percent
 	switch {
-	case value == "" || !probe.set(name, value):
+	case attributeOnlyNames[name] || value == "" || !probe.set(name, value):
 		return false
 	case isLength:
 		_, _, found := lengthOrPercent(value, 0, "")
