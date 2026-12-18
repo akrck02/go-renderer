@@ -325,7 +325,6 @@ func addAttribute(document map[string]any, attribute, kind string, count int) {
 // An attribute of a type or a count glTF forbids is a broken document, refused as InvalidGLTF,
 // as an accessor past its view is, rather than a mesh whose vertices do not line up.
 func TestAnAttributeOfTheWrongTypeOrCountIsInvalidGLTF(test *testing.T) {
-	test.Skip("hunter: buildPrimitive drops each accessor's number of components and never compares counts, so these load as meshes of 6, 8 or 9 floats with 3 normals or 4 or 8 colours (round 356)")
 	positions := littleEndianFloats(0, 0, 0, 10, 0, 0, 0, 0, 10)
 	for name, breakIt := range brokenAttributes {
 		document := triangleDocument(positions)

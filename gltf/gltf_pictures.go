@@ -92,6 +92,9 @@ func (content *gltfContent) reservePixels(encoded []byte, name string) error {
 func (content *gltfContent) imageContent(definition gltfImageDefinition) ([]byte, string, error) {
 	if definition.BufferView != nil {
 		name := "in buffer view " + strconv.Itoa(*definition.BufferView)
+		if definition.URI != "" { // glTF: bufferView "MUST NOT be defined when uri is defined"
+			return nil, name, wrap(InvalidGLTF, "a texture's picture "+name+" also names a uri", nil)
+		}
 		if definition.MimeType == "" { // glTF requires it: nothing else says what the bytes are
 			return nil, name, wrap(InvalidGLTF, "a texture's picture "+name+" declares no mimeType", nil)
 		}

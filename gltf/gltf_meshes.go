@@ -3,7 +3,9 @@ package gltf
 import (
 	"log/slog"
 	"math"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -78,6 +80,9 @@ func (file *gltfFile) buildPrimitive(mesh gltfMeshDefinition, primitive gltfPrim
 	if !hasPositions || (primitive.Mode != nil && *primitive.Mode != trianglesMode) {
 		return nil, nil
 	}
+	if err := file.checkAttributes(primitive); err != nil {
+		return nil, err
+	}
 	positions, _, err := file.content.ownedAccessor(positionAccessor)
 	if err != nil {
 		return nil, err
@@ -106,6 +111,32 @@ func (file *gltfFile) buildPrimitive(mesh gltfMeshDefinition, primitive gltfPrim
 		return nil, err
 	}
 	return result, nil
+}
+
+// attributeTypes are the accessor types glTF allows for the attributes whose type the loader
+// relies on ("Meshes", attribute types): a position and a normal are xyz, a colour rgb or rgba.
+var attributeTypes = map[string][]string{"POSITION": {"VEC3"}, "NORMAL": {"VEC3"}, "COLOR_0": {"VEC3", "VEC4"}}
+
+// checkAttributes refuses a primitive whose attributes glTF forbids: one of a type attributeTypes
+// does not allow, or one whose count is not its positions', which would build a mesh whose
+// vertices do not line up (8 position floats are no whole vertex).
+func (file *gltfFile) checkAttributes(primitive gltfPrimitiveDefinition) error {
+	accessors := file.content.document.Accessors
+	vertexCount := -1
+	for name, number := range primitive.Attributes {
+		if err := checkNumber("accessor", number, len(accessors)); err != nil {
+			return err
+		}
+		accessor := accessors[number]
+		if allowed, checked := attributeTypes[name]; checked && !slices.Contains(allowed, accessor.Type) {
+			return wrap(InvalidGLTF, "attribute "+name+" is "+accessor.Type+", not "+strings.Join(allowed, " or "), nil)
+		}
+		if vertexCount >= 0 && accessor.Count != vertexCount {
+			return wrap(InvalidGLTF, "the attributes of a primitive have counts "+strconv.Itoa(vertexCount)+" and "+strconv.Itoa(accessor.Count), nil)
+		}
+		vertexCount = accessor.Count
+	}
+	return nil
 }
 
 // primitiveMaterial is the material a primitive names; nil, the renderer's default, if it names

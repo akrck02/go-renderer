@@ -97,7 +97,6 @@ func TestAPictureInABufferViewMustDeclareItsOwnFormat(test *testing.T) {
 // broken document, refused as one with neither is, not read from whichever the loader looks at
 // first (the other may be the picture its author meant).
 func TestAnImageWithBothAURIAndABufferViewIsInvalidGLTF(test *testing.T) {
-	test.Skip("hunter: imageContent reads the buffer view whenever there is one and never looks at uri, so an image with both loads (round 356)")
 	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
 	uvs := littleEndianFloats(0, 0, 1, 0, 0, 1)
 	picture := twoPixelPNG(test)

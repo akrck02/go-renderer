@@ -30,7 +30,6 @@ var failureCode = regexp.MustCompile(`\b[a-z]+\.[a-z]+(-[a-z]+)+\b`)
 // as if the triangle opened one, a mistyped flag after a word) are both mistakes, not something
 // to pass over in silence. The software backend is named so that nothing opens a window.
 func TestAWrongCommandLineEndsWithTheUsageCodeAndAFailureCode(test *testing.T) {
-	test.Skip("hunter: main prints 'no backend named' with no code, and never looks at flag.Args, so extra arguments are passed over (round 356)")
 	binary := filepath.Join(test.TempDir(), "triangle")
 	if output, err := exec.Command("go", "build", "-o", binary, ".").CombinedOutput(); err != nil {
 		test.Fatalf("building the triangle: %v\n%s", err, output)
@@ -40,6 +39,19 @@ func TestAWrongCommandLineEndsWithTheUsageCodeAndAFailureCode(test *testing.T) {
 		if code != usageCode || !failureCode.MatchString(printed) {
 			test.Errorf("triangle %s ended with %d and printed %q; want %d and a failure code", strings.Join(arguments, " "), code, printed, usageCode)
 		}
+	}
+}
+
+// Each refusal has its own code, which programs and people check, and names what was refused.
+func TestAnUnknownBackendAndLeftOverWordsHaveTheirOwnCodes(test *testing.T) {
+	if _, _, err := backendOfCommandLine("nowhere", nil); !errors.Is(err, UnknownBackend) || !strings.Contains(err.Error(), "nowhere") {
+		test.Errorf("an unknown backend gave %v; want %s naming it", err, UnknownBackend.Name())
+	}
+	if _, _, err := backendOfCommandLine("software", []string{"scene.glb"}); !errors.Is(err, ExtraArguments) || !strings.Contains(err.Error(), "scene.glb") {
+		test.Errorf("a word after the flags gave %v; want %s naming it", err, ExtraArguments.Name())
+	}
+	if _, _, err := backendOfCommandLine("software", nil); err != nil {
+		test.Errorf("the software backend gave %v", err)
 	}
 }
 

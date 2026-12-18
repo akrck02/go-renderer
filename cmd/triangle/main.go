@@ -11,12 +11,15 @@ import (
 	"log"
 	"os"
 	"runtime"
+	"strconv"
+	"strings"
 
 	"github.com/akrck02/go-renderer/backend/metal"
 	"github.com/akrck02/go-renderer/backend/opengl"
 	"github.com/akrck02/go-renderer/backend/software"
 	"github.com/akrck02/go-renderer/backend/vulkan"
 	"github.com/akrck02/go-renderer/backend/webgpu"
+	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/immediate"
 	"github.com/akrck02/go-renderer/viewpoint"
@@ -26,14 +29,17 @@ import (
 // The window opens on the main thread, which macOS needs for its events.
 func init() { runtime.LockOSThread() }
 
+// usageExitCode is the exit code of a command line the triangle refuses, as Go's flag package's.
+const usageExitCode = 2
+
 func main() {
 	backendName := flag.String("backend", "opengl", "drawing backend: opengl, software, vulkan, metal or webgpu")
 	flag.Parse()
-	backend, renderer, found := backendNamed(*backendName)
-	if !found {
-		fmt.Fprintf(os.Stderr, "no backend named %q\n", *backendName)
+	backend, renderer, err := backendOfCommandLine(*backendName, flag.Args())
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
 		flag.Usage()
-		os.Exit(2)
+		os.Exit(usageExitCode)
 	}
 	app := &window.Application{
 		Options: window.Options{
@@ -50,6 +56,20 @@ func main() {
 	if err := backend.Run(app); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// backendOfCommandLine is the backend a command line names, once its flags are read: refused as
+// UnknownBackend for a name no backend has, and as ExtraArguments when words are left after the
+// flags.
+func backendOfCommandLine(name string, leftOver []string) (window.Backend, immediate.Renderer, error) {
+	if len(leftOver) > 0 {
+		return nil, nil, failure.Wrap(ExtraArguments, strings.Join(leftOver, " "), nil)
+	}
+	backend, renderer, found := backendNamed(name)
+	if !found {
+		return nil, nil, failure.Wrap(UnknownBackend, strconv.Quote(name), nil)
+	}
+	return backend, renderer, nil
 }
 
 // backendNamed returns the window and the renderer of the backend called name.

@@ -23,6 +23,14 @@ Go reads flags only up to the first argument that is not one, so in `visor islan
 `-walk` is one more file. The words name what was left over; the visor exits with code 2. Put the
 flags first and name one scene: `go run ./cmd/visor -walk island.glb`.
 
+### `triangle.unknown-backend: "nowhere"` or `triangle.extra-arguments: scene.glb`
+
+The triangle draws with the backend `-backend` names, and takes nothing else. A name no backend
+has is `triangle.unknown-backend`; a word after the flags (a file, or a flag after a word, which
+Go reads as one more word) is `triangle.extra-arguments`. Either way it prints its usage and
+exits with code 2. Name one of opengl, software, vulkan, metal or webgpu, and no file:
+`go run ./cmd/triangle -backend software`.
+
 ### `visor.capture-is-the-scene: scene.gltf`
 
 `-capture` names the PNG to write, and it named the scene being opened, itself or through a link.
