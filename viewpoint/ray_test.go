@@ -342,3 +342,24 @@ func TestANearlyLevelRayMeetsAPlaneFarAhead(test *testing.T) {
 		test.Errorf("a ray lying on the plane met it at %v", point)
 	}
 }
+
+// Where the ground ends, outside it there is none (ground answers false), and a ray that meets
+// the ground just past its edge must give a point on it, which a program can then place on. Below
+// height 0 the search took the none outside for ground at height 0, so the ray seemed under it
+// there, and the crossing was narrowed to the wrong side of the edge.
+func TestAPointFoundAtTheGroundsEdgeIsOnTheGround(test *testing.T) {
+	test.Skip("hunter: at the edge of ground below height 0, refine treats the missing ground outside as height 0 and returns a point just outside the ground (round 345)")
+	for _, height := range []float32{10, -10} {
+		ground := func(x, _ float32) (float32, bool) {
+			if x < 0 {
+				return 0, false // no ground west of x = 0
+			}
+			return height, true
+		}
+		ray := Ray{Origin: graphics.Vector{-1, height + 0.01, 0, 1}, Direction: graphics.Vector{1, -0.01, 0, 0}.Normalize()}
+		point, hit := ray.PointOnGround(ground, 1, height, height)
+		if _, onGround := ground(point[0], point[2]); !hit || !onGround {
+			test.Errorf("ground at %v: the ray found %v (%v), which is not on the ground", height, point, hit)
+		}
+	}
+}
