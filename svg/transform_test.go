@@ -33,6 +33,19 @@ func TestEveryKindOfTransformPlacesAShape(test *testing.T) {
 	}
 }
 
+// A transform function given a count of numbers SVG does not allow it, or a missing one, leaves
+// the shape where it is, as matrix with five numbers does and as readTransform promises of what
+// it cannot read: rotate takes one or three, translate and scale one or two, a skew one.
+// Read as they are, rotate(90 10) turns around (10, 0) and translate(,5) moves 5 across.
+func TestATransformFunctionWithAWrongCountOfNumbersLeavesTheShapeWhereItIs(test *testing.T) {
+	test.Skip("hunter: transformFunction checks the count only for matrix; the others take the numbers there are and fill the rest with defaults (round 357)")
+	for _, text := range []string{"rotate(90 10)", "translate(1 2 3)", "translate(,5)", "scale(2 3 4)", "skewX(10 20)", "rotate(90 10 10 10)"} {
+		if got := readTransform(text); got != identity {
+			test.Errorf("%s gave %v; want the shape left where it is", text, got)
+		}
+	}
+}
+
 func TestNumbersOfATransformMayRunTogether(test *testing.T) {
 	moved := tenUnits(`<rect width="2" height="2" transform="translate(4-0)"/>`)
 	if got := opacityAt(test, moved, 10, 10, 5, 1); got < 0.99 {

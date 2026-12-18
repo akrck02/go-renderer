@@ -106,6 +106,22 @@ func TestASeaOfZeroSizeTakesTheDefaultSizesMeasures(test *testing.T) {
 	}
 }
 
+// A sea of infinite size is no size the surface can be built at: like a NaN one, it takes the
+// default size, so the grid's vertices and the floor's depth are numbers. Built as it is, the
+// grid's centre is infinity times 0, NaN, and the floor lies infinitely deep.
+func TestASeaOfInfiniteSizeTakesTheDefaultSize(test *testing.T) {
+	test.Skip("hunter: NewSea replaces a Size that is not above 0 (NaN too) but keeps +Inf, so the surface's positions are NaN and Inf (round 357)")
+	surface, floor := NewSea(SeaSettings{Size: float32(math.Inf(1))}).Nodes()
+	for index, value := range surface.Mesh.Positions {
+		if math.IsNaN(float64(value)) || math.IsInf(float64(value), 0) {
+			test.Fatalf("the surface's position number %d is %v; want a number", index, value)
+		}
+	}
+	if _, sizedFloor := NewSea(SeaSettings{Size: defaultSize}).Nodes(); floor.Transform != sizedFloor.Transform {
+		test.Errorf("an infinite sea has its floor at %v; want %v, as one %d wide", floor.Transform, sizedFloor.Transform, defaultSize)
+	}
+}
+
 // A sea given no colours takes the defaults SeaSettings promise: its surface is a dark,
 // translucent teal, not a black one that shows nothing.
 func TestASeaWithoutColoursTakesTheDefaultDeepColour(test *testing.T) {
