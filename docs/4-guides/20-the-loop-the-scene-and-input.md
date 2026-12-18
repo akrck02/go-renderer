@@ -94,7 +94,10 @@ nothing. A program may set one of those callbacks itself. It should then call th
 Meshes and instances can be marked `Dirty` so a simulation changes them and the backend uploads
 them again; `Instances.MarkChanged(indices...)` uploads only the instances that changed. One scene
 may be drawn by several renderers (two windows, a view and a small map), so the marks are counted
-rather than cleared away. Every reader of a mark, a backend or a planner, calls `TakeChanges` on
+rather than cleared away. They draw it one after the other, on one goroutine: drawing writes the
+renderers' handles and takes the marks without a lock, so two goroutines drawing one scene race.
+A simulation on a goroutine of its own sends its results to the drawing one, which writes them
+into the scene between frames. Every reader of a mark, a backend or a planner, calls `TakeChanges` on
 the mesh, instances or data texture. It counts any pending mark into a version and returns it. A
 version other than the one the reader kept is a change. Instances also keep the indices marked,
 which each planner reads from the version it last applied (`ChangedSince`). Each renderer's GPU

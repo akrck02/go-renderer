@@ -32,6 +32,36 @@ func TestTheSceneRendererDrawsTheSampleIsland(test *testing.T) {
 	}
 }
 
+// One scene drawn by two renderers is the supported way: on the drawing goroutine, one after the
+// other, with a simulation on its own goroutine handing its changes over a channel, which the
+// drawing goroutine writes into the scene between frames (the scene package's goroutine rule).
+// Run with -race, this shows that path is clean: the renderers write the meshes' handles and take
+// their marks with no lock, which two goroutines drawing at once would race on.
+func TestTwoRenderersDrawingOneSceneOnOneGoroutineWhileASimulationHandsOverChanges(test *testing.T) {
+	const frames = 20
+	window, smallMap := sceneRendererOn(test, newRecorder()), sceneRendererOn(test, newRecorder())
+	world := scene.New()
+	moving := triangle(&scene.Material{}, nil)
+	world.Nodes = []*scene.Node{moving}
+	_, _, lens := newTexturedScene(test)
+	heights := make(chan float32)
+	go func() { // the simulation: it works out each height, and touches nothing of the scene
+		for frame := range frames {
+			heights <- float32(frame) / 10
+		}
+		close(heights)
+	}()
+	for height := range heights {
+		moving.Mesh.Positions[1] = height // the drawing goroutine writes the result in
+		moving.Mesh.Dirty = true
+		window.Draw(world, lens, 640, 480)
+		smallMap.Draw(world, lens, 160, 120)
+	}
+	if untaken := world.UntakenMarks(); len(untaken) != 0 {
+		test.Errorf("after the frames, marks are left: %v", untaken)
+	}
+}
+
 func TestASecondFrameSendsOnlyWhatChanged(test *testing.T) {
 	fake := newRecorder()
 	renderer := sceneRendererOn(test, fake)

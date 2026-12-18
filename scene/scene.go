@@ -7,6 +7,13 @@
 // that contract (which marks there are, who sets and who takes them), and Scene.UntakenMarks
 // lists what a frame left.
 //
+// A scene belongs to one goroutine at a time: the one that draws it. Drawing writes into it, even
+// when the program only reads: each renderer keeps its handles in the GPU fields and takes the
+// marks (TakeChanges), with no lock, which a frame could not afford. Several renderers may draw
+// one scene (two windows, a view and a small map), one after the other on that goroutine; on two
+// goroutines at once they race. A simulation on a goroutine of its own hands its results to the
+// drawing goroutine (over a channel), which writes them into the scene between frames.
+//
 // Where each part is declared:
 //   - scene.go: the Scene, its tree of Nodes with their Instances, point lights and bounds
 //   - walk.go: walking the tree in order, without allocating
