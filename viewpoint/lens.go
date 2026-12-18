@@ -48,8 +48,12 @@ type Lens struct {
 func (camera Lens) IsOrthographic() bool { return camera.OrthographicHeight > 0 }
 
 // ProjectionMatrix returns the camera's projection for OpenGL, perspective or orthographic, for a
-// screen of this width over height.
+// screen of this width over height. An aspect that is not above 0 (a frame of no size) is taken
+// as 1, as Aspect gives, so the projection stays made of numbers.
 func (camera Lens) ProjectionMatrix(aspect float64) graphics.Matrix {
+	if !(aspect > 0) {
+		aspect = 1
+	}
 	fieldOfView, near, far := camera.Projection()
 	if !camera.IsOrthographic() {
 		return graphics.PerspectiveOpenGL(float64(fieldOfView), aspect, float64(near), float64(far))
@@ -129,6 +133,16 @@ func aimedTarget(from, direction graphics.Vector) graphics.Vector {
 		target[axis] += direction[axis] * ahead
 	}
 	return target
+}
+
+// UsableSeconds returns a frame's time if a camera can step by it, finite and at least 0, and 0
+// otherwise: a time worked out from 0/0, an overflow or a clock that went back is taken for a frame
+// that took no time, rather than left to turn a camera's place and aim into NaN for good.
+func UsableSeconds(seconds float64) float64 {
+	if !(seconds >= 0) || math.IsInf(seconds, 1) { // NaN compares false, so it is refused too
+		return 0
+	}
+	return seconds
 }
 
 // Aspect returns a frame's width over its height, or 1 for a frame of no size (a minimized

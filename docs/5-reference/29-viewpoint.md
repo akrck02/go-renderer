@@ -15,6 +15,7 @@ so what plans or draws a frame from a Lens takes in no input.
 | Function | |
 |---|---|
 | `func Aspect(width, height int) float64` | Aspect returns a frame's width over its height, or 1 for a frame of no size (a minimized window): nothing is drawn into it, but the projection stays made of numbers a GPU can take. |
+| `func UsableSeconds(seconds float64) float64` | UsableSeconds returns a frame's time if a camera can step by it, finite and at least 0, and 0 otherwise: a time worked out from 0/0, an overflow or a clock that went back is taken for a frame that took no time, rather than left to turn a camera's place and aim into NaN for good. |
 
 ### Constants and variables
 

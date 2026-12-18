@@ -35,6 +35,7 @@ func NewWalk(x, z, eyeHeight, speed float32) *Walk {
 
 // Update applies this frame's input and places the camera at eye height.
 func (walk *Walk) Update(state *input.State, seconds float64, camera *viewpoint.Lens) {
+	seconds = viewpoint.UsableSeconds(seconds)
 	if state != nil {
 		walk.look(state)
 		walk.turnWithArrows(state, seconds)
@@ -93,7 +94,7 @@ func (walk *Walk) Steer(forward, sideways float32, seconds float64) {
 	if forward == 0 && sideways == 0 {
 		return
 	}
-	walk.step(forward, sideways, walk.Speed*float32(seconds))
+	walk.step(forward, sideways, walk.Speed*float32(viewpoint.UsableSeconds(seconds)))
 }
 
 // Turn looks around by a finger's movement, in layout pixels: right turns right, down looks down.

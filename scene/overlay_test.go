@@ -115,13 +115,15 @@ func TestANoticeShorterThanTheFadeFadesFromTheStart(test *testing.T) {
 }
 
 // The overlay's clock is moved by the program's frame times, and one that is not a number (a
-// time worked out from 0/0) or is infinite must not stop the clock for good: the notices added
+// time worked out from 0/0), infinite or negative must not stop or turn back the clock: the notices added
 // after it still fade and go, and every notice is drawn at an opacity from 0 to 1.
 func TestAFrameTimeThatIsNotANumberLeavesLaterNoticesToFadeAndGo(test *testing.T) {
-	test.Skip("hunter: Advance adds NaN or +Inf to Clock, which stays so: later notices are aged NaN, never removed, and drawn at a NaN opacity (round 349)")
-	for _, broken := range []float64{math.NaN(), math.Inf(1)} {
+	for _, broken := range []float64{math.NaN(), math.Inf(1), -1} {
 		overlay := &Overlay{NoticeDuration: 4}
 		overlay.Advance(broken)
+		if overlay.Clock != 0 {
+			test.Errorf("a frame time of %v moved the clock to %v", broken, overlay.Clock)
+		}
 		overlay.AddNotice("anchor", "boat in", graphics.Vector{})
 		overlay.Advance(1)
 		for _, notice := range overlay.VisibleNotices() {

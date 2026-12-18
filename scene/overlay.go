@@ -1,6 +1,7 @@
 package scene
 
 import (
+	"math"
 	"slices"
 
 	"github.com/akrck02/go-renderer/draw2d"
@@ -95,8 +96,14 @@ func (overlay *Overlay) AddNotice(icon, text string, tint graphics.Vector) {
 	overlay.Notices = append(overlay.Notices, Notice{Icon: icon, Text: text, Tint: tint, Added: overlay.Clock})
 }
 
-// Advance moves the overlay's clock on and forgets the notices that have faded out.
+// Advance moves the overlay's clock on and forgets the notices that have faded out. A frame time
+// that is not a number, infinite or negative (one worked out from 0/0, or from a clock that went
+// back) moves nothing, as window.NewClock refuses such a step: added to Clock, it would stop it for
+// good, and the notices would never fade.
 func (overlay *Overlay) Advance(seconds float64) {
+	if !(seconds >= 0) || math.IsInf(seconds, 1) { // NaN compares false, so it is refused too
+		return
+	}
 	overlay.Clock += seconds
 	duration := overlay.noticeDuration()
 	overlay.Notices = slices.DeleteFunc(overlay.Notices, func(notice Notice) bool {

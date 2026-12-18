@@ -121,19 +121,16 @@ func timeCases() []badNumberCase {
 				return "a notice older than its duration is kept forever"
 			}
 			return ""
-		}, broken: map[string]string{
-			"NaN":  "hunter: Advance(NaN) leaves Clock NaN for good (round 349)",
-			"+Inf": "hunter: Advance(+Inf) leaves Clock infinite for good (round 349)",
-			"-Inf": "hunter: a clock of -Inf ages every later notice NaN, as NaN and +Inf do (round 350)"}},
+		}},
 		{name: "camera.Orbit.Update (seconds)", check: func(value float64) string {
 			return cameraStep(camera.NewOrbit(graphics.Vector{0, 0, 0, 1}, 100).Update, value)
-		}, broken: everyNonFinite("hunter: the arrows' and the stick's steps multiply the time, so a NaN or infinite one leaves the orbit's angles NaN for good (round 350)")},
+		}},
 		{name: "camera.Map.Update (seconds)", check: func(value float64) string {
 			return cameraStep(camera.NewMap(graphics.Vector{0, 0, 0, 1}, 100).Update, value)
 		}},
 		{name: "camera.Walk.Update (seconds)", check: func(value float64) string {
 			return cameraStep(camera.NewWalk(0, 0, 1.7, 1.4).Update, value)
-		}, broken: everyNonFinite("hunter: the walker's turn multiplies the time, so a NaN or infinite one leaves its heading NaN for good (round 350)")},
+		}},
 		{name: "camera.Walk.Steer (seconds)", check: func(value float64) string {
 			walk := camera.NewWalk(0, 0, 1.7, 1.4)
 			walk.Steer(1, 0, value)
@@ -142,7 +139,7 @@ func timeCases() []badNumberCase {
 				return fmt.Sprintf("the walker stands at (%v, %v)", walk.X, walk.Z)
 			}
 			return ""
-		}, broken: everyNonFinite("hunter: Steer walks Speed × seconds, so a NaN or infinite time puts the walker at NaN for good (round 350)")},
+		}},
 	}
 }
 
@@ -156,7 +153,7 @@ func sizeCases() []badNumberCase {
 				return fmt.Sprintf("the span is %v, outside %v to %v", view.Span, view.MinimumSpan, view.MaximumSpan)
 			}
 			return ""
-		}, broken: map[string]string{"NaN": "hunter: clamp passes NaN through, so SetSpan(NaN) leaves a span that no later Update brings back (round 350)"}},
+		}},
 		{name: "scene.Mesh.LevelForScreenSize (size)", check: func(value float64) string {
 			mesh := &scene.Mesh{Details: []scene.DetailLevel{{ScreenSize: 0.5}, {ScreenSize: 0.1}}}
 			if level := mesh.LevelForScreenSize(float32(value)); level < 0 || level > len(mesh.Details) {
@@ -176,7 +173,7 @@ func sizeCases() []badNumberCase {
 				}
 			}
 			return ""
-		}, broken: map[string]string{"0": "hunter: ProjectionMatrix(0) divides by the aspect, where viewpoint.Aspect gives 1 for a frame of no size (round 350)"}},
+		}},
 	}
 }
 

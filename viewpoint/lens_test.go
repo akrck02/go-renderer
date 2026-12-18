@@ -87,3 +87,25 @@ func TestALensFocusesOnItsTargetUnlessItIsGivenAFocus(test *testing.T) {
 		}
 	}
 }
+
+// A camera steps by a frame's time; one that is not a number, infinite or negative is taken for
+// a frame that took no time, and every usable one is kept as it is.
+func TestAFrameTimeACameraCannotStepByIsTakenForNoTime(test *testing.T) {
+	for seconds, want := range map[float64]float64{
+		math.NaN(): 0, math.Inf(1): 0, math.Inf(-1): 0, -1: 0, 0: 0, 1.0 / 60: 1.0 / 60, 2: 2,
+	} {
+		if got := UsableSeconds(seconds); got != want {
+			test.Errorf("UsableSeconds(%v) = %v, want %v", seconds, got, want)
+		}
+	}
+}
+
+// A frame of no size gives an aspect of 0 when worked out by hand; the projection takes it as 1,
+// as Aspect does, so a perspective or orthographic projection stays made of numbers.
+func TestAProjectionForAnAspectOfNothingIsTheSquareOne(test *testing.T) {
+	for _, lens := range []Lens{{FieldOfViewRadians: 1, Near: 0.1, Far: 100}, {OrthographicHeight: 10, Near: 0.1, Far: 100}} {
+		if lens.ProjectionMatrix(0) != lens.ProjectionMatrix(1) {
+			test.Errorf("%+v: an aspect of 0 does not give the square projection", lens)
+		}
+	}
+}

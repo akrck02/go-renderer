@@ -67,8 +67,12 @@ func (view *Map) Update(state *input.State, seconds float64, camera *viewpoint.L
 }
 
 // SetSpan makes the map show a span of ground, held between MinimumSpan and MaximumSpan: set
-// straight away, so what reads Span before the next Update reads a span the map can show.
+// straight away, so what reads Span before the next Update reads a span the map can show. A span
+// that is not a number leaves the span as it was: clamp would pass it through.
 func (view *Map) SetSpan(span float64) {
+	if math.IsNaN(span) {
+		return
+	}
 	view.Span = clamp(span, view.MinimumSpan, view.MaximumSpan)
 }
 
