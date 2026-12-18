@@ -83,10 +83,7 @@ func (session *viewer) draw(app *window.Application) error {
 		}
 		session.renderer = renderer
 	}
-	width, height := app.Input.FramebufferWidth, app.Input.FramebufferHeight
-	if width == 0 || height == 0 {
-		width, height = app.Width, app.Height
-	}
+	width, height := session.frameSize(app)
 	settings := drawSettings{shadows: session.shadowsEnabled, overlayScale: overlayScale(app.Input.WindowWidth, app.Width, width),
 		profiling: session.benchmark != nil && session.benchmark.timing()}
 	statistics := session.renderer.draw(session.world, app.Camera, width, height, session.seconds(), settings)
@@ -96,6 +93,20 @@ func (session *viewer) draw(app *window.Application) error {
 		app.Stop = true
 	}
 	return nil
+}
+
+// frameSize is the size to draw the frame at: the framebuffer's. Before the window has told it, a
+// framebuffer of 0 is one not known yet, and the frame is drawn at the size asked for; after, it
+// is a window minimised, drawn at no size, which the renderers skip.
+func (session *viewer) frameSize(app *window.Application) (width, height int) {
+	width, height = app.Input.FramebufferWidth, app.Input.FramebufferHeight
+	if width > 0 && height > 0 {
+		session.sizeKnown = true
+	}
+	if !session.sizeKnown {
+		return app.Width, app.Height
+	}
+	return width, height
 }
 
 // seconds is the time the frame is drawn at: since the session started, or the fixed time.

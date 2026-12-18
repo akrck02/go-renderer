@@ -70,3 +70,25 @@ func TestAnAnimatingProgramOnDemandGetsTheTimeThatPassed(test *testing.T) {
 		test.Errorf("%d frames over %.2f s ran %d steps, %.2f s of the program's time", frames, passed, updates, stepped)
 	}
 }
+
+// A window minimised has a framebuffer of 0 by 0, and the follower keeps that as the size the last
+// step saw, so the window restored is a new size: its first frame runs a step, and the viewer
+// lays itself out again for it.
+func TestAWindowRestoredFromMinimisedRunsAStepForItsSize(test *testing.T) {
+	updates := 0
+	size := [2]int{800, 500}
+	follower := followerOf(countingApplication(&updates), &size)
+	follower.width, follower.height = size[0], size[1]
+	size = [2]int{0, 0}
+	if _, _, err := follower.frame(window.Surface{}, func() error { return nil }); err != nil {
+		test.Fatal(err)
+	}
+	if follower.width != 0 || follower.height != 0 {
+		test.Fatalf("the minimised window's size is kept as %d by %d; want 0 by 0", follower.width, follower.height)
+	}
+	follower.clock = window.NewClock(1) // left minimised long enough that the borrowed step is paid back
+	size = [2]int{800, 500}
+	if stepped, _, _ := follower.frame(window.Surface{}, func() error { return nil }); !stepped {
+		test.Error("the restored window's first frame ran no step for its size")
+	}
+}

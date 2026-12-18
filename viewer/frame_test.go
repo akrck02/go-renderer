@@ -185,7 +185,6 @@ func (recorder sizeRecorder) shadingError(*scene.Shading) error { return nil }
 // and the next frame of the restored window at its own size. Drawn at the window's starting
 // size instead, a minimised continuous program renders whole frames no one sees.
 func TestAMinimisedWindowsFrameIsDrawnAtNoSize(test *testing.T) {
-	test.Skip("hunter: viewer.draw takes a framebuffer of 0 for one not known yet and draws at Application.Width and Height (round 359)")
 	session, app := newOnDemandSession(test)
 	var sizes [][2]int
 	session.renderer = sizeRecorder{&sizes}
@@ -196,6 +195,24 @@ func TestAMinimisedWindowsFrameIsDrawnAtNoSize(test *testing.T) {
 		}
 	}
 	if want := [][2]int{{800, 500}, {0, 0}, {800, 500}}; !slices.Equal(sizes, want) {
+		test.Errorf("the frames were drawn at %v; want %v", sizes, want)
+	}
+}
+
+// Before the window has told its framebuffer's size, a size of 0 is one not known yet: the first
+// frames are drawn at the size the program asked for, and the window's own size once it is told.
+func TestAFrameBeforeTheWindowsSizeIsKnownIsDrawnAtTheSizeAskedFor(test *testing.T) {
+	session, app := newOnDemandSession(test)
+	var sizes [][2]int
+	session.renderer = sizeRecorder{&sizes}
+	app.Width, app.Height = 640, 480
+	for _, size := range [][2]int{{0, 0}, {0, 0}, {800, 500}} {
+		app.Input.FramebufferWidth, app.Input.FramebufferHeight = size[0], size[1]
+		if err := session.draw(app); err != nil {
+			test.Fatal(err)
+		}
+	}
+	if want := [][2]int{{640, 480}, {640, 480}, {800, 500}}; !slices.Equal(sizes, want) {
 		test.Errorf("the frames were drawn at %v; want %v", sizes, want)
 	}
 }

@@ -43,6 +43,7 @@ type viewer struct {
 	fixedTime      float64        // seconds every frame is drawn at; NaN = the real time
 	shown          drawnFrame     // what the window shows, when drawing on demand
 	anyShown       bool           // whether a frame was shown yet: shown means nothing before
+	sizeKnown      bool           // whether the window has told its framebuffer's size yet (frameSize)
 	framing        *[4]float32    // a rectangle of ground the program asked to show (View.FrameGround)
 	zoom           float64        // how much nearer the program asked the cameras to come (View.ZoomBy); 1 = no change
 	shadingReports shadingReports // the shadings whose errors were told (reportShadingErrors)
