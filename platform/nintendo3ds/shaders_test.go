@@ -143,6 +143,36 @@ func TestEveryShaderThatFogsFogsWithASmoothstep(test *testing.T) {
 	}
 }
 
+// In gles, opengl and metal thick fog makes a glow opaque, and a shading that asks for it
+// (scene.Shading.OpaqueInFog, as the water does): alpha moves towards one by how much fog, so
+// what lies behind a translucent glow far away does not show through the fog's colour. Each 3DS
+// shader that fogs would then write the colour's alpha between reading the fog's colour and
+// giving out the colour; today they fog red, green and blue only, and nothing on the 3DS reads
+// OpaqueInFog.
+func TestEveryShaderThatFogsMakesWhatAsksOpaqueInThickFog(test *testing.T) {
+	test.Skip("hunter: the 3DS's shaders fog only red, green and blue, so a translucent glow or water stays translucent in thick fog, where the other backends make it opaque (round 342)")
+	sources, err := filepath.Glob("shaders/*.v.pica")
+	if err != nil || len(sources) == 0 {
+		test.Fatalf("no shader sources (%v)", err)
+	}
+	readsFogColour := regexp.MustCompile(`(?m)^\s*mov r\d+\.xyz, fogColour`)
+	writesAlpha := regexp.MustCompile(`(?m)^\s*[a-z0-9]+ r\d+(\.[xyz]*w)?,`)
+	for _, source := range sources {
+		text, err := os.ReadFile(source)
+		if err != nil {
+			test.Fatal(err)
+		}
+		if _, fogs := fogBlock(string(text)); !fogs {
+			continue
+		}
+		afterFog := string(text)[readsFogColour.FindStringIndex(string(text))[1]:]
+		afterFog = afterFog[:strings.Index(afterFog, "outColour")] // up to the colour's output
+		if !writesAlpha.MatchString(afterFog) {
+			test.Errorf("%s never moves alpha towards one with the fog", filepath.Base(source))
+		}
+	}
+}
+
 // fogBlock is the part of a shader's source that works out how much fog: from the line after
 // the fog is read (mov …, fog) to the line that reads the fog's colour; fogs is false for a shader
 // that never reads it.
