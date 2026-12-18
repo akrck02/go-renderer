@@ -155,6 +155,54 @@ func TestAFingerprintChangesWithWhatIsDrawn(test *testing.T) {
 	}
 }
 
+// Lists that differ in any one thing they draw differ in their fingerprint, so a window that
+// draws on demand never skips a frame that looks different: a text's weight, a backdrop's blur, a
+// border's opacity, which picture is drawn, and where one text ends and the next begins.
+func TestListsThatDrawDifferentlyHaveDifferentFingerprints(test *testing.T) {
+	seed := maphash.MakeSeed()
+	area := Rectangle{Width: 40, Height: 40}
+	first, second := NewBlankImage(4, 4), NewBlankImage(4, 4)
+	pairs := map[string][2]func(list *List){
+		"a weight": {func(list *List) { list.Text("Faro", 0, 20, 12, Regular, ink) },
+			func(list *List) { list.Text("Faro", 0, 20, 12, Medium, ink) }},
+		"a blur": {func(list *List) { list.Backdrop(area, 4, 2) }, func(list *List) { list.Backdrop(area, 4, 3) }},
+		"a border's opacity": {func(list *List) { list.Rectangle(area, 0, Transparent, Color{1, 1, 1, 1}, 2) },
+			func(list *List) { list.Rectangle(area, 0, Transparent, Color{1, 1, 1, 0.5}, 2) }},
+		"a picture": {func(list *List) { list.Image(first, area, 0, Color{1, 1, 1, 1}) },
+			func(list *List) { list.Image(second, area, 0, Color{1, 1, 1, 1}) }},
+		"where a text ends": {func(list *List) { list.Text("ab", 0, 20, 12, Regular, ink); list.Text("c", 0, 20, 12, Regular, ink) },
+			func(list *List) { list.Text("a", 0, 20, 12, Regular, ink); list.Text("bc", 0, 20, 12, Regular, ink) }},
+	}
+	for name, pair := range pairs {
+		var one, other List
+		pair[0](&one)
+		pair[1](&other)
+		if one.Fingerprint(seed) == other.Fingerprint(seed) {
+			test.Errorf("lists that differ in %s have the same fingerprint", name)
+		}
+	}
+}
+
+// A text's line reaches below its baseline (a descender, a third of its size) and up to its size
+// above it, so a text whose letters cross into the clip from above or below is kept.
+func TestATextWhoseLettersReachIntoTheClipIsKept(test *testing.T) {
+	cases := map[string]struct {
+		clip     Rectangle
+		baseline float32
+	}{
+		"a descender from above": {Rectangle{X: 0, Y: 50, Width: 100, Height: 50}, 48},
+		"letters from below":     {Rectangle{X: 0, Y: 0, Width: 100, Height: 50}, 55},
+	}
+	for name, each := range cases {
+		var list List
+		list.PushClip(each.clip)
+		list.Text("Faro", 10, each.baseline, 12, Regular, ink)
+		if list.IsEmpty() {
+			test.Errorf("%s: a text of size 12 on a baseline at %v is left out of a clip from %v to %v", name, each.baseline, each.clip.Y, each.clip.Bottom())
+		}
+	}
+}
+
 func TestEachLightIsACommandWithWhatItWasGiven(test *testing.T) {
 	var list List
 	picture := NewBlankImage(4, 4)

@@ -52,6 +52,18 @@ func TestADirtyMarkPreparesEveryInstanceAgainInEveryRenderer(test *testing.T) {
 	}
 }
 
+// A Dirty mark takes the instances marked changed with it, as preparing every instance covers
+// them: none is left untaken, and the next look finds nothing new.
+func TestADirtyMarkTakesTheInstancesMarkedWithIt(test *testing.T) {
+	instances := tenInstances()
+	instances.MarkChanged(2, 5)
+	instances.Dirty = true
+	version := instances.TakeChanges()
+	if again := instances.TakeChanges(); again != version || len(instances.changed) != 0 {
+		test.Errorf("after a Dirty mark, the next look moves from version %d to %d, with %v still marked", version, again, instances.changed)
+	}
+}
+
 // The record keeps no more changes than there are instances: a renderer that fell further behind
 // prepares them all again, and one that kept up still finds only the new ones.
 func TestTheRecordKeepsNoMoreChangesThanInstances(test *testing.T) {
