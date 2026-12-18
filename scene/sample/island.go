@@ -85,7 +85,15 @@ func naturalHeightAt(x, z float64) float64 {
 	return cone + ridges - 4
 }
 
+// smoothStep goes smoothly from 0 at low to 1 at high, and steps from 0 to 1 at high when the two
+// are the same.
 func smoothStep(low, high, value float64) float64 {
+	if high == low { // no range to ease across: a step at high, not 0/0
+		if value >= high {
+			return 1
+		}
+		return 0
+	}
 	share := math.Max(0, math.Min(1, (value-low)/(high-low)))
 	return share * share * (3 - 2*share)
 }

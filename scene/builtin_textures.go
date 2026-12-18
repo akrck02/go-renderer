@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/internal/shading"
 )
 
 // builtInTexture is how one built-in texture is made: its side in pixels and its brightness at
@@ -93,7 +94,7 @@ func (recipe builtInTexture) paint() *image.NRGBA {
 }
 
 // gainToAverageOne is the gain that makes a grey picture average 1 in linear light, as the GPU
-// reads it (its pixels are sRGB). It counts the pixels of each grey first, so it works out 256
+// reads it (linearOf). It counts the pixels of each grey first, so it works out 256
 // powers, not one for each pixel: those were half the time of making a texture.
 func gainToAverageOne(pixels *image.NRGBA) float32 {
 	var counts [256]int
@@ -109,11 +110,9 @@ func gainToAverageOne(pixels *image.NRGBA) float32 {
 	return float32(float64(len(pixels.Pix)/4) / total)
 }
 
-// linearOf is an sRGB channel's value in linear light, from 0 to 1.
+// linearOf is a channel's value in linear light, from 0 to 1, as every backend's shaders read a
+// picture: with the screen's power (shading.ScreenGamma), not sRGB's exact curve, so the gain
+// brings the mean to 1 where it is drawn.
 func linearOf(channel uint8) float64 {
-	value := float64(channel) / 255
-	if value <= 0.04045 {
-		return value / 12.92
-	}
-	return math.Pow((value+0.055)/1.055, 2.4)
+	return math.Pow(float64(channel)/255, shading.ScreenGamma)
 }

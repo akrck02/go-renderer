@@ -47,6 +47,16 @@ func TestSmoothStepGoesDownWhenHighIsBelowLow(test *testing.T) {
 	}
 }
 
+// A step whose ends are the same has no range to ease across: it is a step at that point, 0
+// before it and 1 from it on, as the other copies of smoothStep give, never 0/0's NaN.
+func TestSmoothStepOfNoRangeIsAStep(test *testing.T) {
+	for value, want := range map[float64]float64{0.4: 0, 0.5: 1, 0.6: 1} {
+		if got := smoothStep(0.5, 0.5, value); got != want {
+			test.Errorf("smoothStep(0.5, 0.5, %v) = %v, want %v", value, got, want)
+		}
+	}
+}
+
 // A vertex that is not finite (NaN, or infinite) is left out of a mesh's and a scene's bounds,
 // which the others decide: one broken vertex must not make every camera framed by them NaN.
 func TestVerticesThatAreNotFiniteAreLeftOutOfTheBounds(test *testing.T) {

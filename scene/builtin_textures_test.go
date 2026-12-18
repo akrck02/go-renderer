@@ -103,13 +103,12 @@ func TestABuiltInTexturesGainBringsItsMeanToOne(test *testing.T) {
 	}
 }
 
-// The gain is worked out with the exact sRGB curve (linearOf), but every backend reads a picture
-// into linear light with the screen's power (shading.ScreenGamma, pow(texel, 2.2) in the shaders,
-// which upload pictures as plain RGBA8 on purpose). Two copies of one rule: read as the GPU reads
-// it, each built-in texture with its gain averages from 1.004 (masonry) to 1.015 (camouflage), a
-// surface up to 1.5 % brighter than its BaseColor.
+// Every backend reads a picture into linear light with the screen's power (shading.ScreenGamma,
+// pow(texel, 2.2) in the shaders, which upload pictures as plain RGBA8 on purpose), so the gain
+// is worked out with that power too. With sRGB's exact curve instead, each built-in texture with
+// its gain averaged from 1.004 (masonry) to 1.015 (camouflage) as the GPU reads it: a surface up
+// to 1.5 % brighter than its BaseColor.
 func TestABuiltInTexturesGainBringsItsMeanToOneAsTheShadersReadIt(test *testing.T) {
-	test.Skip("hunter: the gain reads pixels with the sRGB curve, the shaders with the power 2.2: means of 1.004 to 1.015 (round 341)")
 	const tolerance = 1e-4
 	for _, name := range BuiltInTextureNames() {
 		texture, _ := BuiltInTexture(name)

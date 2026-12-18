@@ -8,6 +8,16 @@ import (
 	"github.com/akrck02/go-renderer/water"
 )
 
+// The island's colours ease between heights with smoothStep; ends that are the same give a step
+// there, 0 before and 1 from it on, never 0/0's NaN.
+func TestTheIslandsSmoothStepOfNoRangeIsAStep(test *testing.T) {
+	for value, want := range map[float64]float64{0.4: 0, 0.5: 1, 0.6: 1} {
+		if got := smoothStep(0.5, 0.5, value); got != want {
+			test.Errorf("smoothStep(0.5, 0.5, %v) = %v, want %v", value, got, want)
+		}
+	}
+}
+
 // sampleMeshes are the meshes of the sample scenes, with their coarser levels.
 func sampleMeshes() []*scene.Mesh {
 	var meshes []*scene.Mesh

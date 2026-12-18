@@ -210,9 +210,16 @@ func isFinite(point graphics.Vector) bool {
 	return true
 }
 
-// smoothStep goes smoothly from 0 at low to 1 at high (high may be below low, to go down). The
-// sky works in float32 and the built-in textures in float64, so it takes either.
+// smoothStep goes smoothly from 0 at low to 1 at high (high may be below low, to go down), and
+// steps from 0 to 1 at high when the two are the same. The sky works in float32 and the built-in
+// textures in float64, so it takes either.
 func smoothStep[Number float32 | float64](low, high, value Number) Number {
+	if high == low { // no range to ease across: a step at high, not 0/0
+		if value >= high {
+			return 1
+		}
+		return 0
+	}
 	share := clampToUnit((value - low) / (high - low))
 	return share * share * (3 - 2*share)
 }
