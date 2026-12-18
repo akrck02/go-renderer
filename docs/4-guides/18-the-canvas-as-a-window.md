@@ -63,7 +63,8 @@ a program for a page is in [in a web browser](5-web.md).
   remake theirs. A program that sets nothing has its page reloaded instead: it draws again, but
   starts over. A renderer may be made while the context is lost (lost again during the remake, or
   already lost when the page opened). It fails with `gles.shader-not-compiled`, saying the context
-  is lost. The next time the context comes back, `OnRestored` runs again.
+  is lost. The next time the context comes back, `OnRestored` runs again. Until then, an old
+  renderer the program kept draws nothing, without failing.
 
 ---
 

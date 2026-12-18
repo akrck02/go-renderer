@@ -69,10 +69,16 @@ func (canvas *Canvas) WebGL(antialias bool) (*WebGL, error) {
 func (webgl *WebGL) OnRestored(remake func()) { webgl.remake = remake }
 
 // restored forgets the objects of the context that was lost, then remakes the renderers, or
-// reloads the page when nothing was set to.
+// reloads the page when nothing was set to. A renderer from before can still be asked to draw (a
+// remake that failed keeps it), so its handles must still mean something, and nothing: the
+// object handles go on counting, so its own find no object, and its uniform places are kept as
+// null, which WebGL ignores, rather than emptied. It then draws nothing, at no cost to a frame,
+// until a remake gives a renderer of the new context.
 func (webgl *WebGL) restored() {
 	webgl.objects = map[uint32]js.Value{}
-	webgl.uniforms = nil
+	for index := range webgl.uniforms {
+		webgl.uniforms[index] = js.Null()
+	}
 	if webgl.remake == nil {
 		js.Global().Get("location").Call("reload")
 		return
