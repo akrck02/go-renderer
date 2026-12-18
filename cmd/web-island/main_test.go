@@ -295,6 +295,32 @@ func TestTheGuidesGiveWhatTheFontTagsSaveAPage(test *testing.T) {
 	}
 }
 
+// Each page's program tells, in its first comment, what the smallfonts tag saves it: the first
+// thing a reader of the code sees, and it should weigh what the guides say it weighs.
+func TestEachPagesCommentGivesWhatTheSmallFontsTagSavesIt(test *testing.T) {
+	test.Skip("hunter: both pages' comments are stale: island 1.7 and 2.4 MB compressed, built 2.17 and 2.82; emoji 5.9 and 7.3 MB (1.6 and 2.3 compressed), built 7.16 and 8.60 (1.96 and 2.61) (round 339)")
+	if testing.Short() {
+		test.Skip("builds the island and the emoji page for the browser, with and without the font tags")
+	}
+	whole, cut := wasmSizes(test, ".", ""), wasmSizes(test, ".", "smallfonts")
+	emojiWhole, emojiCut := wasmSizes(test, "../web-emoji", ""), wasmSizes(test, "../web-emoji", "smallfonts")
+	claims := []struct {
+		claim []float64
+		sizes []int
+	}{
+		{guideNumbers(test, "main.go", `([0-9.]+) MB to download, compressed, instead of ([0-9]+\.[0-9]+)`), []int{cut.compressed, whole.compressed}},
+		{guideNumbers(test, "../web-emoji/main.go", `from ([0-9.]+) MB instead of ([0-9.]+) \(([0-9.]+) MB compressed, not ([0-9.]+)\)`),
+			[]int{emojiCut.program, emojiWhole.program, emojiCut.compressed, emojiWhole.compressed}},
+	}
+	for _, each := range claims {
+		for index, size := range each.sizes {
+			if !roundsTo(size, each.claim[index]) {
+				test.Errorf("a program's comment gives %v MB where it is %d bytes", each.claim[index], size)
+			}
+		}
+	}
+}
+
 // bytesPerKilobyte is the guides' KB, and kilobytesTolerance how far an "about" may be from it.
 const (
 	bytesPerKilobyte   = 1_000

@@ -74,6 +74,69 @@ func addBuildTags(path string, known, found map[string]bool) error {
 	return nil
 }
 
+// The floors, the package table and every import rule read the packages that go list finds in
+// one of the builds. A package none of them finds is in none of the three: it imports what it
+// likes, and the architecture chapter never names it. go list leaves out a folder whose files no
+// build can compile; cgo is off when a build crosses to another processor, unless it is turned on,
+// so a program for the 3DS whose main uses C itself (island3ds, textures3ds) is such a folder.
+// Each folder of code is found by one build.
+func TestEveryFolderOfCodeIsFoundByABuildOfTheFloors(test *testing.T) {
+	test.Skip("hunter: cmd/island3ds and cmd/textures3ds are found by no build: the 3DS build lacks CGO_ENABLED=1, here and in floors.py (round 339)")
+	found := modulePackages(test)
+	for _, folder := range foldersOfCode(test) {
+		if found[folder] == nil {
+			test.Errorf("%s holds code that no build of the floors finds", folder)
+		}
+	}
+}
+
+// foldersOfCode are the module's folders holding Go files that are not tests, as paths in the
+// module ("." for the root), testdata and hidden folders left out, and so are scripts run with
+// go run (//go:build ignore), which belong to no package.
+func foldersOfCode(test *testing.T) []string {
+	test.Helper()
+	folders := map[string]bool{}
+	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() && path != "." && (entry.Name() == "testdata" || strings.HasPrefix(entry.Name(), ".")) {
+			return filepath.SkipDir
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		script, err := isScript(path)
+		if err == nil && !script {
+			folders[filepath.ToSlash(filepath.Dir(path))] = true
+		}
+		return err
+	})
+	if err != nil {
+		test.Fatal(err)
+	}
+	var names []string
+	for folder := range folders {
+		names = append(names, folder)
+	}
+	slices.Sort(names)
+	return names
+}
+
+// isScript tells whether a Go file is a script, built by no build: its //go:build line says ignore.
+func isScript(path string) (bool, error) {
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return false, err
+	}
+	for _, line := range strings.Split(string(content), "\n") {
+		if strings.TrimSpace(line) == "//go:build ignore" {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // The floors are read from the imports of each build in builds. A file written for a build tag
 // no build sets (the fonts given by the program, ownfonts; the small built-in fonts, smallfonts)
 // is never listed, so an import it adds, even one that turns the floors upside down, passes every
