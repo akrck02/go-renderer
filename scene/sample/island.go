@@ -1,9 +1,11 @@
-// Package sample builds a small made-up island that uses every feature the renderers draw. It has
-// relief with snow, the sea with a tide, a river and instanced trees with levels of detail that
-// sway. A house has stone, shingle and plank textures, beside a paved square and a glowing lamp.
-// There are a waterfall, an unlit flag and a glass box. Over them are the sky with clouds, moon
-// and a constellation, and a label. It needs no files, so tests and backend comparisons can draw
-// the same scene anywhere.
+// Package sample builds a small made-up island that uses most features the renderers draw. It has
+// relief with a snowy peak, the sea with a tide, a river and instanced trees with levels of detail
+// that sway. A house has stone, shingle and plank textures, beside a paved square and a glowing
+// lamp, which lights the square at night. There are a waterfall, an unlit flag and a glass box.
+// Over them are the sky with clouds, moon and a constellation, and a label. Cut-out cards
+// (Material.AlphaCutoff) and additive light (Material.Additive) are not in it: nothing on a quiet
+// island calls for them. It needs no files, so tests and backend comparisons can draw the same
+// scene anywhere.
 package sample
 
 import (
@@ -37,7 +39,7 @@ func IslandWith(settings Settings) *scene.Scene {
 	world := &scene.Scene{Environment: scene.DefaultEnvironment()}
 	environment := &world.Environment
 	environment.FogNear, environment.FogFar = 250, 900
-	environment.Snow = &scene.Snow{Level: 31.5, Blend: 1.5, Color: graphics.Vector{0.92, 0.94, 0.98, 1}}
+	environment.Snow = &scene.Snow{Level: snowLevel, Blend: snowBlend, Color: graphics.Vector{0.92, 0.94, 0.98, 1}}
 	environment.FoliageTint = graphics.Vector{0.75, 0.55, 0.2, 0.25}
 	environment.Sky.Clouds.Coverage = 0.45
 	environment.Sky.Constellations = []scene.Constellation{plough()}
@@ -57,12 +59,19 @@ func IslandWith(settings Settings) *scene.Scene {
 	return world
 }
 
-// Night returns the island an hour before midnight, under the moon and the stars.
+// Night returns the island an hour before midnight, under the moon and the stars, its lamp
+// lighting the square.
 func Night() *scene.Scene {
 	world := Island()
 	world.Environment.SunDirection = graphics.Vector{0.3, -0.45, -0.8, 0}.Normalize()
+	world.Lights = append(world.Lights, lampLight())
 	return world
 }
+
+// The snow line, in scene units: snow fades in from snowLevel - snowBlend to snowLevel + snowBlend.
+// The peak reaches about 30.7 and the village's terrace about 25, so the peak is white and the
+// terrace is not.
+const snowLevel, snowBlend = 28.5, 1.5
 
 // The village stands on a flat terrace around this point.
 const villageX, villageZ, villageRadius = 20, 15, 20
@@ -295,15 +304,28 @@ func squareNode() *scene.Node {
 	return square
 }
 
+// The lamp stands at lampX, lampZ on the village's ground, its lantern lanternMiddle above it.
+const lampX, lampZ, lanternMiddle = 28, 20, 3.3
+
 // lampNode is a post with a glowing lantern.
 func lampNode() *scene.Node {
 	post := boxMesh("post", [3]float32{-0.1, 0, -0.1}, [3]float32{0.1, 3, 0.1},
 		&scene.Material{Name: "iron", BaseColor: graphics.Vector{0.15, 0.15, 0.16, 1}})
 	lantern := boxMesh("lantern", [3]float32{-0.3, 3, -0.3}, [3]float32{0.3, 3.6, 0.3},
 		&scene.Material{Name: "light", Kind: scene.GlowKind, BaseColor: graphics.Vector{1, 0.8, 0.4, 1}})
-	lamp := &scene.Node{Name: "lamp", Transform: graphics.Translate(graphics.Vector{28, villageGround(), 20, 0}), Mesh: post}
+	lamp := &scene.Node{Name: "lamp", Transform: graphics.Translate(graphics.Vector{lampX, villageGround(), lampZ, 0}), Mesh: post}
 	lamp.Children = append(lamp.Children, &scene.Node{Name: "lantern", Transform: graphics.Identity(), Mesh: lantern})
 	return lamp
+}
+
+// The lamp's light: full within lampLightInner of the lantern, gone at lampLightOuter (scene
+// units), as warm as the lantern.
+const lampLightInner, lampLightOuter = 2, 12
+
+// lampLight is the light of the lamp's lantern, for the night.
+func lampLight() scene.PointLight {
+	return scene.PointLight{Position: graphics.Vector{lampX, villageGround() + lanternMiddle, lampZ, 1},
+		Color: graphics.Vector{1, 0.8, 0.4, 1}, Inner: lampLightInner, Outer: lampLightOuter}
 }
 
 // waterfallNode is a sheet of falling water down a cliff on the north side.

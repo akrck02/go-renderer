@@ -4,13 +4,15 @@
 import "github.com/akrck02/go-renderer/scene/sample"
 ```
 
-Package sample builds a small made-up island that uses every feature the
-renderers draw. It has relief with snow, the sea with a tide, a river and
-instanced trees with levels of detail that sway. A house has stone, shingle and
-plank textures, beside a paved square and a glowing lamp. There are a waterfall,
-an unlit flag and a glass box. Over them are the sky with clouds, moon and a
-constellation, and a label. It needs no files, so tests and backend comparisons
-can draw the same scene anywhere.
+Package sample builds a small made-up island that uses most features the
+renderers draw. It has relief with a snowy peak, the sea with a tide,
+a river and instanced trees with levels of detail that sway. A house has stone,
+shingle and plank textures, beside a paved square and a glowing lamp, which
+lights the square at night. There are a waterfall, an unlit flag and a glass
+box. Over them are the sky with clouds, moon and a constellation, and a label.
+Cut-out cards (Material.AlphaCutoff) and additive light (Material.Additive)
+are not in it: nothing on a quiet island calls for them. It needs no files,
+so tests and backend comparisons can draw the same scene anywhere.
 
 ### Functions
 
@@ -18,7 +20,7 @@ can draw the same scene anywhere.
 |---|---|
 | `func Island() *scene.Scene` | Island returns the scene, with the sun in the afternoon. |
 | `func IslandWith(settings Settings) *scene.Scene` | IslandWith returns the island made lighter as the settings say, with the sun in the afternoon. |
-| `func Night() *scene.Scene` | Night returns the island an hour before midnight, under the moon and the stars. |
+| `func Night() *scene.Scene` | Night returns the island an hour before midnight, under the moon and the stars, its lamp lighting the square. |
 
 ### Settings
 
