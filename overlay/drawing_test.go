@@ -398,3 +398,44 @@ func TestAShapeWithNoWidthOrNoHeightDrawsNothing(test *testing.T) {
 		}
 	}
 }
+
+// covers tells whether a quad covers a point on screen.
+func covers(quad Quad, x, y float32) bool {
+	return quad.Screen[0] <= x && x < quad.Screen[2] && quad.Screen[1] <= y && y < quad.Screen[3]
+}
+
+// A square border is its width all round, inside its area: its edges cover the ring once each,
+// with no gap and no corner drawn twice (which a translucent border would show darker), and leave
+// the middle empty.
+func TestASquareBorderCoversItsRingOnceAndLeavesTheMiddle(test *testing.T) {
+	var list draw2d.List
+	list.Rectangle(draw2d.Rectangle{X: 10, Y: 10, Width: 40, Height: 30}, 0, draw2d.Transparent, white, 2)
+	quads, _ := paintWithSnapshots(test, &list, 1)
+	covered := float32(0)
+	for _, quad := range quads {
+		if quad.Screen[0] < 10 || quad.Screen[1] < 10 || quad.Screen[2] > 50 || quad.Screen[3] > 40 {
+			test.Errorf("an edge at %v leaves the border's area", quad.Screen)
+		}
+		if covers(quad, 30, 25) {
+			test.Errorf("an edge at %v covers the middle", quad.Screen)
+		}
+		covered += (quad.Screen[2] - quad.Screen[0]) * (quad.Screen[3] - quad.Screen[1])
+	}
+	if ring := float32(40*30 - 36*26); covered != ring {
+		test.Errorf("the edges cover %v pixels, want the ring's %v", covered, ring)
+	}
+}
+
+// A shadow is soft only at its edges: its middle is filled too, or a panel over a translucent
+// shadow would show a hole.
+func TestAShadowFillsItsMiddle(test *testing.T) {
+	var list draw2d.List
+	list.Shadow(draw2d.Rectangle{X: 100, Y: 100, Width: 100, Height: 100}, 8, 6, 0, draw2d.Color{0, 0, 0, 0.5})
+	quads, _ := paintWithSnapshots(test, &list, 1)
+	for _, quad := range quads {
+		if covers(quad, 150, 150) {
+			return
+		}
+	}
+	test.Errorf("no quad of the shadow's %d covers its middle", len(quads))
+}

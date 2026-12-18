@@ -436,3 +436,47 @@ func TestAHiddenLabelAtAPointIsNotDrawn(test *testing.T) {
 		test.Errorf("a hidden label drew %d quads", quads)
 	}
 }
+
+// A rounded box is filled in the middle too, under its text, and so is its shadow: without them
+// the header's card would be a frame round see-through words. (A pill, as tall as its corners
+// are wide twice, has no middle row to fill.)
+func TestTheHeadersCardAndItsShadowAreFilledInTheMiddle(test *testing.T) {
+	painter := newTestPainter(test)
+	header := &scene.Overlay{Header: []scene.HeaderLine{{Icon: "clock", Text: "Morning"}, {Text: "Calm sea"}, {Text: "Light wind"}}}
+	quads := painter.paint(header, nil, testFrame())
+	if len(painter.occupied) != 1 {
+		test.Fatalf("the header claims %d areas, want 1", len(painter.occupied))
+	}
+	card := painter.occupied[0]
+	x, y := float32(card.left+card.right)/2, float32(card.top+card.bottom)/2
+	filled, shadowed := false, false
+	for _, quad := range quads {
+		if !covers(quad, x, y) {
+			continue
+		}
+		filled = filled || quad.Color == panelFill
+		shadowed = shadowed || [3]float32(quad.Color[:3]) == [3]float32(shadowColour[:3])
+	}
+	if !filled || !shadowed {
+		test.Errorf("at the card's middle: filled %v, shadowed %v; want both", filled, shadowed)
+	}
+}
+
+// A point exactly on an edge of the view (x, y or depth at ±1 once projected) is inside it, and a
+// point just past one is not: a label anchored at the frame's very edge is still drawn.
+func TestAPointOnTheViewsEdgeIsVisibleAndOnePastItIsNot(test *testing.T) {
+	frame := layoutFrame{ViewProjection: graphics.Identity(), Width: 800, Height: 600, Scale: 1}
+	for axis := range 3 {
+		for _, side := range []float32{-1, 1} {
+			var point graphics.Vector
+			point[axis] = side
+			if !project(point, frame).Visible {
+				test.Errorf("a point at %v is on the view's edge, yet hidden", point)
+			}
+			point[axis] = side * 1.001
+			if project(point, frame).Visible {
+				test.Errorf("a point at %v is past the view's edge, yet visible", point)
+			}
+		}
+	}
+}
