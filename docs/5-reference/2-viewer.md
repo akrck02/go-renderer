@@ -33,8 +33,11 @@ scroll zooms and Q/E turn it a quarter.
 var (
 	// InvalidPoint is a point flag (-look-at) not written as two numbers, "x,z".
 	InvalidPoint = failure.Define("viewer.invalid-point", "a point is written as two numbers, x,z")
-	// NotPositive is a -width, -height or -benchmark that is not a whole number above 0.
+	// NotPositive is a -width, -height or -benchmark of 0 or less.
 	NotPositive = failure.Define("viewer.not-positive", "a window side or a count of frames is a whole number above 0")
+	// NotWholeNumber is a -width, -height or -benchmark not written in digits: a word, a fraction
+	// (800.5), a decimal point (800.0) or an exponent (8e2).
+	NotWholeNumber = failure.Define("viewer.not-a-whole-number", "a window side or a count of frames is written in digits, as 800")
 	// TooLarge is a -width or -height wider than the visor asks a window system for (16384
 	// pixels), or a -benchmark too large to count.
 	TooLarge = failure.Define("viewer.too-large", "a window side is at most 16384 pixels, and a count of frames fits an int")

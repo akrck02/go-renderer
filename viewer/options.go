@@ -229,7 +229,9 @@ func (number positiveFlag) String() string {
 	return strconv.Itoa(*number.value)
 }
 
+// Set reads the number with the spaces around it trimmed, as the decimal flags read theirs.
 func (number positiveFlag) Set(text string) error {
+	text = strings.TrimSpace(text)
 	value, err := strconv.Atoi(text)
 	if err == nil && value > 0 && value <= number.largest {
 		*number.value = value
@@ -237,6 +239,9 @@ func (number positiveFlag) Set(text string) error {
 	}
 	if isAboveLargest(text, number.largest) {
 		return failure.Wrap(TooLarge, strconv.Quote(text)+" (at most "+strconv.Itoa(number.largest)+")", nil)
+	}
+	if err != nil && !errors.Is(err, strconv.ErrRange) { // a whole number too far below 0 is still one
+		return failure.Wrap(NotWholeNumber, strconv.Quote(text), nil)
 	}
 	return failure.Wrap(NotPositive, strconv.Quote(text), nil)
 }

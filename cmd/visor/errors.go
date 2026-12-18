@@ -18,6 +18,12 @@ var (
 	// CaptureIsTheScene is a -capture path that names the scene file shown, itself or through a
 	// link: the PNG would be written over the scene.
 	CaptureIsTheScene = failure.Define("visor.capture-is-the-scene", "the capture would be written over the scene")
+	// ProfileIsTheScene is a -cpu-profile path that names the scene file to open, itself or
+	// through a link: the profile would be written over the scene before it is read.
+	ProfileIsTheScene = failure.Define("visor.profile-is-the-scene", "the CPU profile would be written over the scene")
+	// ProfileIsTheCapture is a -cpu-profile path that is the -capture path: one file would be
+	// written twice, and the frame would lose to the profile or the profile to the frame.
+	ProfileIsTheCapture = failure.Define("visor.profile-is-the-capture", "the CPU profile and the capture would be one file")
 	// SceneNotLoaded is a scene file gltf could not read; its cause says why.
 	SceneNotLoaded = failure.Define("visor.scene-not-loaded", "the scene file cannot be loaded")
 	// ProfileNotStarted is a -cpu-profile that cannot be written or started.

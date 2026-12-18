@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -69,6 +70,10 @@ func run(arguments []string) int {
 		return usageFailed
 	}
 	if *cpuProfile != "" {
+		if err := profileClash(*cpuProfile, flags.Args(), options.Measure.CapturePath); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return usageFailed
+		}
 		stop, err := startProfile(*cpuProfile)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -105,6 +110,22 @@ func show(flags *flag.FlagSet, options viewer.Options, sampleName string) int {
 		return failed
 	}
 	return 0
+}
+
+// profileClash tells what a -cpu-profile path would be written over, before anything is: a file
+// the arguments name (ProfileIsTheScene), even one refused later as extra, as the profile starts
+// first; or the capture's PNG (ProfileIsTheCapture), which may not be there yet, so the paths
+// are compared as well as the files.
+func profileClash(profile string, arguments []string, capture string) error {
+	for _, argument := range arguments {
+		if isSameFile(profile, argument) {
+			return failure.Wrap(ProfileIsTheScene, profile, nil)
+		}
+	}
+	if capture != "" && (filepath.Clean(profile) == filepath.Clean(capture) || isSameFile(profile, capture)) {
+		return failure.Wrap(ProfileIsTheCapture, profile, nil)
+	}
+	return nil
 }
 
 // isSameFile tells whether two paths name one file that is there, through a link or not.

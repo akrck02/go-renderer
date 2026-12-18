@@ -518,3 +518,32 @@ func TestALinkToTheSceneIsTheSameFile(test *testing.T) {
 		test.Error("a link to the scene is not the scene, or a new capture is")
 	}
 }
+
+// A CPU profile is written to a file of its own: not over the scene to open, itself or through a
+// link, and not over the PNG -capture writes, which is not there yet, so its path is compared too.
+func TestAProfileThatWouldOverwriteTheSceneOrTheCaptureIsRefused(test *testing.T) {
+	folder := test.TempDir()
+	scene, link := filepath.Join(folder, "scene.gltf"), filepath.Join(folder, "link.gltf")
+	if err := os.WriteFile(scene, []byte("{}"), 0o600); err != nil {
+		test.Fatal(err)
+	}
+	if err := os.Symlink(scene, link); err != nil {
+		test.Fatal(err)
+	}
+	capture := filepath.Join(folder, "frame.png")
+	for _, each := range []struct {
+		profile string
+		want    error
+	}{
+		{scene, ProfileIsTheScene},
+		{link, ProfileIsTheScene},
+		{capture, ProfileIsTheCapture},
+		{filepath.Join(folder, ".", "frame.png"), ProfileIsTheCapture},
+		{filepath.Join(folder, "cpu.out"), nil},
+	} {
+		err := profileClash(each.profile, []string{scene}, capture)
+		if each.want == nil && err != nil || each.want != nil && !errors.Is(err, each.want) {
+			test.Errorf("-cpu-profile %s: %v, want %v", each.profile, err, each.want)
+		}
+	}
+}

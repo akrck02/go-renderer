@@ -23,9 +23,20 @@ func TestABackendNotKnownIsUnknownBackend(test *testing.T) {
 
 func TestASideOrFrameCountOfZeroOrLessIsNotPositive(test *testing.T) {
 	var number int
-	for _, text := range []string{"0", "-0", "-5", "1.5", "", "-99999999999999999999", "many"} {
+	for _, text := range []string{"0", "-0", "-5", "-99999999999999999999"} {
 		if err := (positiveFlag{&number, largestWindowSide}).Set(text); !errors.Is(err, NotPositive) {
 			test.Errorf("%s: %v, not %s", text, err, NotPositive.Name())
+		}
+	}
+}
+
+// A side or a count not written in digits says so, rather than call 800.0 or 8e2 not positive:
+// the number may be right, and only its writing is refused.
+func TestASideOrFrameCountNotInDigitsIsNotAWholeNumber(test *testing.T) {
+	var number int
+	for _, text := range []string{"1.5", "800.0", "8e2", "", "many"} {
+		if err := (positiveFlag{&number, largestWindowSide}).Set(text); !errors.Is(err, NotWholeNumber) {
+			test.Errorf("%q: %v, not %s", text, err, NotWholeNumber.Name())
 		}
 	}
 }

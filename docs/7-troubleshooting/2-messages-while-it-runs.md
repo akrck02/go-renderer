@@ -29,6 +29,13 @@ flags first and name one scene: `go run ./cmd/visor -walk island.glb`.
 Writing the frame would lose the scene, so the visor writes nothing and exits with code 2. Give
 the PNG its own name: `go run ./cmd/visor -capture frame.png scene.gltf`.
 
+### `visor.profile-is-the-scene: scene.gltf` or `visor.profile-is-the-capture: frame.png`
+
+`-cpu-profile` names the file to write the profile to, and it named the scene being opened or the
+PNG `-capture` writes. The profile would lose the scene, or one of the two files the other, so the
+visor writes nothing and exits with code 2. Give the profile its own name:
+`go run ./cmd/visor -cpu-profile cpu.out scene.gltf`.
+
 ### `visor.invalid-flag: flag provided but not defined: -scene.glb`
 
 A file whose name starts with `-` is read as a flag. When the file is there, the visor says so
@@ -41,7 +48,10 @@ under the error; put `--` before it, which ends the flags: `go run ./cmd/visor -
 zero. The visor prints its usage and exits with code 2. Give a positive number, or leave the flag
 out for its default. A side wider than 16384 pixels is `viewer.too-large` instead: OpenGL 4.1
 promises framebuffers that wide, and X11 ends a program that asks for much more (`BadValue`).
-An unknown flag gives `visor.invalid-flag` alone. It has three cousins:
+An unknown flag gives `visor.invalid-flag` alone. It has four cousins:
+
+- `viewer.not-a-whole-number`: those three flags are written in digits, as `800`; `800.0`, `8e2`
+  and words are refused. Spaces around the number are fine.
 
 - `viewer.invalid-point`: `-look-at` wants two finite numbers, `x,z`.
 - `viewer.not-finite`: `-sun-elevation`, `-pitch`, `-zoom` and the other number flags take no

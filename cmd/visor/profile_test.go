@@ -201,7 +201,6 @@ func TestASignalEndsTheVisorWithTheShellsCodeForIt(test *testing.T) {
 // "visor -cpu-profile scene.gltf scene.gltf" loses the scene before it is even read. It is refused
 // before anything is written, and the scene stays as it was.
 func TestAProfileThatNamesTheSceneLeavesTheSceneAsItWas(test *testing.T) {
-	test.Skip("hunter: run starts the CPU profile with os.Create before it opens the scene, and only -capture is checked against the scene, so the scene file is emptied (round 355)")
 	scene := filepath.Join(test.TempDir(), "scene.gltf")
 	const document = `{"asset": {"version": "2.0"}}`
 	if err := os.WriteFile(scene, []byte(document), 0o600); err != nil {

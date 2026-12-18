@@ -129,7 +129,6 @@ func TestTheSizeFlagsReadWhatTheyReadBefore(test *testing.T) {
 // read as the other number flags read theirs: -zoom ' 2' is 2, so -width ' 800' must not be
 // refused as a width that is not positive.
 func TestASizeWithSpacesAroundItIsReadAsTheOtherNumbersAre(test *testing.T) {
-	test.Skip("hunter: positiveFlag.Set calls strconv.Atoi on the text as it is, while finiteNumber trims spaces, so ' 800' is refused as viewer.not-positive (round 355)")
 	if options, err := parsedOptions("-zoom", " 2"); err != nil || options.Start.Zoom != 2 {
 		test.Fatalf("-zoom ' 2' gave %v, %v; want 2, as the guide's number flags read", options.Start.Zoom, err)
 	}
@@ -147,7 +146,7 @@ func TestARefusedFlagsCodeReachesParsesWordsButNotItsChain(test *testing.T) {
 	for _, each := range []struct {
 		flag, value string
 		code        *failure.Code
-	}{{"-width", "x", NotPositive}, {"-width", "16385", TooLarge}, {"-look-at", "x", InvalidPoint}} {
+	}{{"-width", "0", NotPositive}, {"-width", "x", NotWholeNumber}, {"-width", "16385", TooLarge}, {"-look-at", "x", InvalidPoint}} {
 		_, err := parsedOptions(each.flag, each.value)
 		if err == nil || failure.Is(err, each.code) || !strings.Contains(err.Error(), each.code.Name()) {
 			test.Errorf("%s %s parsed with %v; want the words of %s without its chain", each.flag, each.value, err, each.code.Name())

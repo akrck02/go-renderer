@@ -198,12 +198,14 @@ The visor exits with 2 when the scene could not be opened. That happens with:
 - an unknown `-backend`, no file or sample named, or an unknown sample
 - anything after the scene, or a file that fails to load
 - a `-capture` path that is the scene file itself, which the PNG would overwrite
+- a `-cpu-profile` path that is the scene file or the `-capture` path, which it would overwrite
 
 It exits with 1 when the session itself, or its CPU profile, fails. Each failure is printed with
 its code, to search for. Only a missing scene prints just the usage. The codes are
 `visor.invalid-flag`, `visor.unknown-sample`, `visor.extra-arguments`,
-`visor.capture-is-the-scene`, `visor.scene-not-loaded`, `visor.profile-not-started`,
-`viewer.not-positive`, `viewer.too-large`, `viewer.invalid-point`, `viewer.not-finite`,
+`visor.capture-is-the-scene`, `visor.profile-is-the-scene`, `visor.profile-is-the-capture`,
+`visor.scene-not-loaded`, `visor.profile-not-started`, `viewer.not-positive`,
+`viewer.not-a-whole-number`, `viewer.too-large`, `viewer.invalid-point`, `viewer.not-finite`,
 `viewer.unknown-backend` and `loaders.…`. A refused flag names its own code
 after the visor's (`visor.invalid-flag: invalid value "0" for flag -width: viewer.not-positive:
 "0"`). Go's flag package keeps only an error's words. So a program that registers the viewer's
