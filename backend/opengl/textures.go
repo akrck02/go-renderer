@@ -1,9 +1,13 @@
 package opengl
 
 import (
+	"image"
+	"log/slog"
+
 	"github.com/go-gl/gl/v4.1-core/gl"
 
 	"github.com/akrck02/go-renderer/draw2d"
+	"github.com/akrck02/go-renderer/internal/fitting"
 	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/scene"
@@ -12,17 +16,40 @@ import (
 // surfaceTextureUnit is the texture unit of the texture a draw lays over its surface.
 const surfaceTextureUnit = 12
 
-// textureStore keeps the scene's textures on the GPU (handles.Textures keeps the account of them)
-// and the white pixel bound when a draw has none.
+// textureStore keeps the scene's textures on the GPU (handles.Textures keeps the account of them),
+// the white pixel bound when a draw has none, and the copies of pictures shrunk to fit the device.
 type textureStore struct {
 	textures    *handles.Textures[uint32]
 	placeholder uint32 // a white pixel, bound when no texture is: drivers check every sampler
-	uploads     int    // pictures uploaded so far, which tests count
-	samplings   int    // samplings set so far, which tests count
+	largestSide int    // the device's largest texture side: a larger picture is shrunk to it
+	// warn tells of the first picture shrunk, through log/slog's default logger as gles's
+	// renderers do; tests listen instead.
+	warn   func(problem error)
+	warned bool
+	// shrunk are the pictures shrunk to fit, by picture: one shrink a version.
+	shrunk    map[uint64]shrunkPicture
+	shrinks   int // pictures shrunk so far, which tests count
+	uploads   int // pictures uploaded so far, which tests count
+	samplings int // samplings set so far, which tests count
 }
 
-func newTextureStore() *textureStore {
-	store := &textureStore{textures: handles.NewTextures(deleteTexture)}
+// shrunkPicture is a picture's pixels shrunk to fit the device, and which version of it.
+type shrunkPicture struct {
+	pixels  *image.NRGBA
+	version uint64
+}
+
+// largestTextureSide asks the driver for the longest side a texture may have.
+func largestTextureSide() int {
+	var largestSide int32
+	gl.GetIntegerv(gl.MAX_TEXTURE_SIZE, &largestSide)
+	return int(largestSide)
+}
+
+// newTextureStore makes a store that shrinks a picture longer than largestSide on either side.
+func newTextureStore(largestSide int) *textureStore {
+	store := &textureStore{textures: handles.NewTextures(deleteTexture), largestSide: largestSide,
+		warn: warnThroughLog, shrunk: map[uint64]shrunkPicture{}}
 	gl.GenTextures(1, &store.placeholder)
 	white := [4]uint8{255, 255, 255, 255}
 	gl.BindTexture(gl.TEXTURE_2D, store.placeholder)
@@ -34,10 +61,14 @@ func newTextureStore() *textureStore {
 
 func deleteTexture(handle uint32) { gl.DeleteTextures(1, &handle) }
 
-// beginFrame deletes the textures of pictures the program let go of, and binds the placeholder:
-// other passes may have used the unit since the last frame.
+func warnThroughLog(problem error) { slog.Warn(problem.Error()) }
+
+// beginFrame deletes the textures and shrunk copies of the pictures the program let go of, and
+// binds the placeholder: other passes may have used the unit since the last frame.
 func (store *textureStore) beginFrame() {
-	store.textures.DeleteReleased()
+	for _, picture := range store.textures.DeleteReleased() {
+		delete(store.shrunk, picture)
+	}
 	gl.ActiveTexture(gl.TEXTURE0 + surfaceTextureUnit)
 	gl.BindTexture(gl.TEXTURE_2D, store.placeholder)
 	gl.ActiveTexture(gl.TEXTURE0)
@@ -70,7 +101,7 @@ func (store *textureStore) upload(texture *scene.Texture, uploaded *handles.Uplo
 		uploaded = store.textures.Add(texture, handle)
 	}
 	gl.BindTexture(gl.TEXTURE_2D, uploaded.Handle)
-	uploadPixels(texture.Picture)
+	uploadPixels(store.fit(texture.Picture))
 	store.uploads++
 	setSampling(texture)
 	store.samplings++
@@ -78,14 +109,33 @@ func (store *textureStore) upload(texture *scene.Texture, uploaded *handles.Uplo
 	return uploaded
 }
 
-// uploadPixels fills the bound texture with a picture, and its smaller copies for smooth sampling
+// fit is a picture's pixels shrunk to the device's largest texture, when they are larger, which
+// is told once; the pixels themselves otherwise. A version is shrunk once, for every sampling.
+func (store *textureStore) fit(picture *draw2d.Image) *image.NRGBA {
+	pixels, largest := picture.Pixels, store.largestSide
+	if pixels.Rect.Dx() <= largest && pixels.Rect.Dy() <= largest {
+		return pixels
+	}
+	if kept, found := store.shrunk[picture.Number()]; found && kept.version == picture.Version() {
+		return kept.pixels
+	}
+	if !store.warned {
+		store.warned = true
+		store.warn(PictureShrunk)
+	}
+	shrunk := fitting.Shrink(pixels, largest)
+	store.shrunk[picture.Number()] = shrunkPicture{pixels: shrunk, version: picture.Version()}
+	store.shrinks++
+	return shrunk
+}
+
+// uploadPixels fills the bound texture with a picture's pixels, and its smaller copies for smooth sampling
 // far away. A picture's colours are as the screen shows them, as a PNG's are: they are kept as
 // they are, and the shader turns them into linear light by the power 2.2 the frame's end undoes
 // (pictureColor), so they come out as they went in. The GPU's sRGB decoding would follow another
 // curve, and a dark picture would come out lighter than the same colour given as a material.
-func uploadPixels(picture *draw2d.Image) {
-	width, height := picture.Size()
-	pixels := picture.Pixels
+func uploadPixels(pixels *image.NRGBA) {
+	width, height := pixels.Rect.Dx(), pixels.Rect.Dy()
 	gl.PixelStorei(gl.UNPACK_ALIGNMENT, 1)
 	gl.PixelStorei(gl.UNPACK_ROW_LENGTH, int32(pixels.Stride/bytesPerPixel))
 	gl.TexImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, int32(width), int32(height), 0, gl.RGBA, gl.UNSIGNED_BYTE, firstValue(pixels.Pix)) // empty for a 0 × 0 picture

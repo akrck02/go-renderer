@@ -127,7 +127,7 @@ func newSceneRenderer(fonts overlay.Fonts, groundDepthSide int32) (*SceneRendere
 		return nil, made.undo(err)
 	}
 	made.add(renderer.groundDepth.delete)
-	renderer.textures = newTextureStore()
+	renderer.textures = newTextureStore(largestTextureSide())
 	made.add(renderer.textures.deleteAll)
 	renderer.dataTextures = newDataTextureStore(renderer.self)
 	made.add(renderer.dataTextures.deleteAll)

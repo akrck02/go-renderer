@@ -21,7 +21,7 @@ renderers, so they ask the new context.
 
 | You give | On a small device | Said once as |
 |---|---|---|
-| A picture wider or taller than the largest texture | shrunk to fit, keeping its shape: each new pixel averages the pixels it covers, weighted by their opacity | `gles.picture-shrunk` |
+| A picture wider or taller than the largest texture | shrunk to fit, keeping its shape: each new pixel averages the pixels it covers, weighted by their opacity | `gles.picture-shrunk` (`opengl.picture-shrunk` from the desktop's scene renderer) |
 | A mesh with an index of 65,535 or more, on a device without 32-bit indices | drawn in pieces whose indices fit: more draws, the whole mesh | `gles.mesh-split` |
 | More text and overlay pictures than the largest texture holds | the atlas and the pictures sheet stop growing at that side (`Painter.SetLargestTextureSide`) and make room by letting go of what earlier frames drew; what a frame still finds no room for is not drawn | `overlay.atlas-full` |
 | A frame wider or taller than the largest texture, with a blurred backdrop | the backdrop's tint is drawn over the pixels as they are, without the blur | `gles.backdrop-unblurred` |
@@ -73,6 +73,7 @@ at the size it is drawn at.
 
 The fitting lives in the `gles` renderers. They draw for the browser (WebGL2), Android and the
 desktop's flat renderer (`opengl.FlatRenderer`). The desktop's scene renderer draws through
-OpenGL 4.1, which promises textures of at least 16,384 pixels and 32-bit indices, so the only
-thing it fits is a shading's data texture, which can be larger than any texture. The Nintendo 3DS fits with its own fixed limits: 1024-pixel textures and 16-bit indices
+OpenGL 4.1, which promises 32-bit indices and textures of at least 16,384 pixels: it fits only
+what can still be larger, a picture (shrunk as gles does, told once as `opengl.picture-shrunk`)
+and a shading's data texture. Its picture store reads the largest side once, when it is made. The Nintendo 3DS fits with its own fixed limits: 1024-pixel textures and 16-bit indices
 (see [On the Nintendo 3DS](8-3ds.md)). Metal does not fit yet.

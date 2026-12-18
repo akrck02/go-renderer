@@ -110,6 +110,12 @@ the frame still draws. This one means a picture was wider or taller than the gra
 hold, so it was shrunk to fit, and looks softer. Give pictures at the size they are drawn: a
 phone's or a browser's chip may hold far fewer pixels a side than a desktop's.
 
+### `WARN opengl.picture-shrunk: a picture was larger than the device's largest texture, …`
+
+The same, from the desktop's scene renderer: a picture longer than the graphics card's largest
+texture (16,384 pixels a side or more) was shrunk to fit. Such a picture is rarely what you meant
+to draw; save it at the size it is drawn.
+
 ### `WARN gles.mesh-split: a mesh had more vertices than the device's indices can number, …`
 
 Some devices number vertices only with 16 bits, so a mesh of more than 65,535 vertices is drawn in

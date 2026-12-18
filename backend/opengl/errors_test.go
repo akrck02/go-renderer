@@ -16,6 +16,7 @@ func TestEachCodeIsNamedForItsPackage(test *testing.T) {
 		ProgramNotLinked:      "opengl.program-not-linked",
 		FrameNotSaved:         "opengl.frame-not-saved",
 		NotImplemented:        "opengl.not-implemented",
+		PictureShrunk:         "opengl.picture-shrunk",
 	}
 	for code, want := range names {
 		if code.Name() != want {

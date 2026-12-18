@@ -1,6 +1,7 @@
 package opengl
 
 import (
+	"errors"
 	"image/color"
 	"math"
 	"testing"
@@ -81,6 +82,8 @@ func TestATintedTextureRepeatsAcrossItsSurface(test *testing.T) {
 // uploaded once, and once more after it changes, however many frames are drawn.
 func TestATextureOnAHundredMeshesIsUploadedOnce(test *testing.T) {
 	renderer := newTextureTestRenderer(test)
+	renderer.textures.largestSide = 8 // each picture is shrunk too, and its copy goes with it
+	renderer.textures.warn = func(error) {}
 	world, lens := twoTintedQuads()
 	material := world.Nodes[0].Mesh.Material
 	world.Nodes = nil
@@ -168,9 +171,9 @@ func TestAPicturesGreyShowsAsTheSameGreyGivenAsAColour(test *testing.T) {
 }
 
 // A program that gives a material a new picture again and again keeps one texture on the GPU:
-// the texture of each picture it let go of is deleted once the picture is collected, rather than
-// kept by its picture's ID for as long as the renderer lives.
-func TestAMaterialGivenNewPicturesDeletesTheTexturesItLetGoOf(test *testing.T) {
+// the texture of each picture it let go of, and its shrunk copy, are deleted once the picture is
+// collected, rather than kept by its picture's ID for as long as the renderer lives.
+func TestAMaterialGivenNewPicturesDeletesTheTexturesAndCopiesItLetGoOf(test *testing.T) {
 	const pictures, spare = 50, 2
 	collectortest.Settle(test)
 	renderer := newTextureTestRenderer(test)
@@ -187,6 +190,9 @@ func TestAMaterialGivenNewPicturesDeletesTheTexturesItLetGoOf(test *testing.T) {
 		func() { renderer.Draw(world, lens, texturedWidth, texturedHeight, 0) })
 	if live := liveTextures(textureHandles); live > spare {
 		test.Errorf("%d of the %d pictures' textures are still on the GPU", live, pictures)
+	}
+	if kept := len(renderer.textures.shrunk); kept > spare+1 { // and the checker picture's
+		test.Errorf("%d of the %d pictures' shrunk copies are still kept", kept, pictures)
 	}
 }
 
@@ -215,4 +221,65 @@ func TestAMaterialWithAPictureOfNoPixelsDoesNotStopTheFrame(test *testing.T) {
 	world, lens := twoTintedQuads()
 	world.Nodes[0].Mesh.Material.Texture = &scene.Texture{Picture: draw2d.NewBlankImage(0, 0)}
 	renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
+}
+
+// A picture longer than the device's largest texture is uploaded shrunk to fit, as gles does,
+// instead of being refused and drawn white. The device's limit is read once, at start; here it
+// is set small, so a 64-pixel picture stands for a 16k one. One picture drawn two ways is shrunk
+// once, however many frames draw it; a picture only too wide is shrunk too, keeping its shape;
+// and the program is told once, with a code.
+func TestAPictureLargerThanTheDeviceAllowsIsShrunkOnceAndToldOnce(test *testing.T) {
+	renderer := newTextureTestRenderer(test)
+	store := renderer.textures
+	if store.largestSide != largestTextureSide() {
+		test.Fatalf("the store's largest side is %d, the driver's %d", store.largestSide, largestTextureSide())
+	}
+	const smallLargestSide = 16
+	store.largestSide = smallLargestSide
+	var warnings []error
+	store.warn = func(problem error) { warnings = append(warnings, problem) }
+	world, lens := twoTintedQuads() // one 64-pixel picture, smooth and sharp
+	for range 3 {
+		renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
+	}
+	if store.shrinks != 1 {
+		test.Errorf("after three frames of one picture drawn two ways: %d shrinks; want 1", store.shrinks)
+	}
+	checkTextureSize(test, findTexture(renderer, world.Nodes[0].Mesh.Material.Texture), smallLargestSide, smallLargestSide)
+	wide := &scene.Texture{Picture: draw2d.NewBlankImage(64, 8)}
+	world.Nodes[1].Mesh.Material.Texture = wide
+	renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
+	checkTextureSize(test, findTexture(renderer, wide), smallLargestSide, 2)
+	if len(warnings) != 1 || !errors.Is(warnings[0], PictureShrunk) {
+		test.Errorf("after two pictures shrunk the program was told %v; want one PictureShrunk", warnings)
+	}
+}
+
+// checkTextureSize checks the size of an uploaded texture's picture, as the driver keeps it.
+func checkTextureSize(test *testing.T, uploaded *handles.Uploaded[uint32], wantWidth, wantHeight int32) {
+	test.Helper()
+	var width, height int32
+	gl.BindTexture(gl.TEXTURE_2D, uploaded.Handle)
+	gl.GetTexLevelParameteriv(gl.TEXTURE_2D, 0, gl.TEXTURE_WIDTH, &width)
+	gl.GetTexLevelParameteriv(gl.TEXTURE_2D, 0, gl.TEXTURE_HEIGHT, &height)
+	if width != wantWidth || height != wantHeight {
+		test.Errorf("the texture is %d × %d; want %d × %d", width, height, wantWidth, wantHeight)
+	}
+}
+
+// A picture that changes is shrunk again, its new copy kept in place of the old.
+func TestAChangedPictureIsShrunkAgainInPlaceOfItsOldCopy(test *testing.T) {
+	renderer := newTextureTestRenderer(test)
+	store := renderer.textures
+	store.largestSide = 16
+	store.warn = func(error) {} // told once, which the test above checks
+	world, lens := twoTintedQuads()
+	renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
+	picture := world.Nodes[0].Mesh.Material.Texture.Picture
+	picture.Pixels.SetNRGBA(0, 0, color.NRGBA{255, 0, 0, 255})
+	picture.Changed()
+	renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
+	if store.shrinks != 2 || len(store.shrunk) != 1 {
+		test.Errorf("after the picture changed: %d shrinks, %d copies kept; want 2 and 1", store.shrinks, len(store.shrunk))
+	}
 }

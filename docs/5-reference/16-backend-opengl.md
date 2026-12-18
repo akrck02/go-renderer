@@ -37,6 +37,8 @@ var (
 	ProgramNotLinked = failure.Define("opengl.program-not-linked", "OpenGL could not link a shader program")
 	// FrameNotSaved is a captured frame that could not be written to its file.
 	FrameNotSaved = failure.Define("opengl.frame-not-saved", "the frame could not be saved")
+	// PictureShrunk is a picture wider or taller than the device's largest texture, drawn smaller.
+	PictureShrunk = failure.Define("opengl.picture-shrunk", "a picture was larger than the device's largest texture, and is drawn shrunk to fit")
 	// NotImplemented is an immediate-mode shape the OpenGL renderer cannot draw yet.
 	NotImplemented = failure.Define("opengl.not-implemented", "the OpenGL renderer cannot draw this shape yet")
 )

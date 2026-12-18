@@ -141,11 +141,9 @@ func (store *dataTextureStore) upload(texture *scene.DataTexture) uint32 {
 		handle = newTextureName()
 		handles.Keep(store.made, texture, handle)
 	}
-	var largestSide int32
-	gl.GetIntegerv(gl.MAX_TEXTURE_SIZE, &largestSide)
 	cells := texture.Columns * texture.Rows * texture.Channels
 	// fitted to the device, as every picture uploaded is: a wider grid would be refused
-	data, columns, rows := fitting.ShrinkGrid(texture.Values[:cells], texture.Channels, texture.Columns, texture.Rows, int(largestSide))
+	data, columns, rows := fitting.ShrinkGrid(texture.Values[:cells], texture.Channels, texture.Columns, texture.Rows, largestTextureSide())
 	fillFloatTexture(handle, columns, rows, texture.Channels, data)
 	contexts.Set(store.owner, handle, current)
 	return handle
