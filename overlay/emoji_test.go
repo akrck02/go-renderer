@@ -2,6 +2,7 @@ package overlay
 
 import (
 	"image"
+	"sync"
 	"testing"
 	"unicode"
 
@@ -43,6 +44,33 @@ func TestAnEmojiIsMadeOncePerSize(test *testing.T) {
 	}
 	if _, found := emoji.glyph('a', 16); found {
 		test.Fatal("a letter is no emoji")
+	}
+}
+
+// Measurers and painters on several goroutines share one emoji font (the system's): asked for the
+// same emoji at once, it still makes each once per size, and hands every caller the same picture.
+// Run under -race, this also shows the source is only ever called with the font's lock held.
+func TestEmojiAskedForOnSeveralGoroutinesAreMadeOncePerSize(test *testing.T) {
+	const goroutines, sizes = 8, 4
+	source := &countingEmoji{}
+	emoji := newEmojiFont(source)
+	pictures := make([][sizes]*emojiGlyph, goroutines)
+	var waiting sync.WaitGroup
+	for index := range goroutines {
+		waiting.Go(func() {
+			for size := range sizes {
+				pictures[index][size], _ = emoji.glyph(wave, 16+size) // found is checked below, by the picture
+			}
+		})
+	}
+	waiting.Wait()
+	if source.made != sizes {
+		test.Fatalf("%d goroutines asking for the wave at %d sizes made it %d times", goroutines, sizes, source.made)
+	}
+	for index := range goroutines {
+		if pictures[index] != pictures[0] || pictures[index][0] == nil {
+			test.Fatalf("goroutine %d was handed other pictures (%v) than the first (%v)", index, pictures[index], pictures[0])
+		}
 	}
 }
 
