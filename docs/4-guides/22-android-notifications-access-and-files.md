@@ -63,7 +63,7 @@ a OnePlus 7 Pro the decoder then writes its pictures compressed in its maker's o
 no processor reads: green noise. The sound is not played yet.
 
 **The back gesture.** Android's back (the gesture from a side, or the button) is the program's.
-The window records it (`State.PressBack`), and the part of the program the person is in answers it
+The window records it (`input.Feed.PressBack`), and the part of the program the person is in answers it
 (`State.TakeBack`, Go UI's `Context.Back`): a dialog closes, a screen goes back to the one before.
 A back nobody answers sends the program to the background (`moveTaskToBack`), as a phone's own
 applications do at their first screen; it comes back as it was. When the on-screen keyboard is up,
@@ -140,6 +140,9 @@ opened := android.ChooseFiles(16<<20, func(chosen []android.ChosenFile) {
 		log.Println(file.Name, file.Size, file.Read) // notes.txt 23 true
 	}
 })
+if !opened {
+	log.Println("no file chooser to open") // hide the button that asked for it
+}
 ```
 
 `chosen` is called once when the person is done, never on Android's main thread, so it takes the

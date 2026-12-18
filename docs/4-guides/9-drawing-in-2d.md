@@ -109,9 +109,9 @@ optional opacity as the last two digits.
 
 `MustHex` panics on a colour it cannot read. That is on purpose: it is for colours written in the
 program, such as a theme's, where a typo should stop the program the first time it runs. A colour
-a person typed (a settings file, a field) is read with `ParseHex` instead, which also takes the
-short `#rgb` form and gives `draw2d.invalid-colour` when it cannot read one. `ExampleParseHex` shows
-both.
+a person typed (a settings file, a field) is read with `ParseHex` instead. It takes the same forms
+(`#rrggbb`, `#rrggbbaa` and the short `#rgb` and `#rgba`) and gives `draw2d.invalid-colour` when it
+cannot read one. `ExampleParseHex` shows both.
 
 ## Clips and layers
 

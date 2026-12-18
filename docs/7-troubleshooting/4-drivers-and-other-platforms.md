@@ -48,7 +48,7 @@ pictures are not drawn yet. The other backends are stubs, to be built later (see
 
 `backend/opengl`, `window/desktop` and `viewer` need GLFW, which does not exist in a browser. A web
 page uses `browser` and `backend/gles` instead; see [in a web browser](../4-guides/5-web.md). The
-CI vets every package a page can use with `GOOS=js GOARCH=wasm`.
+CI builds every package a page can use with `GOOS=js GOARCH=wasm`, vetting or testing each.
 
 ### In a browser: `browser.canvas-not-found` or `browser.webgl2-missing`
 

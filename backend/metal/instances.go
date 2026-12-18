@@ -7,7 +7,7 @@ import (
 	"github.com/akrck02/go-renderer/overlay"
 )
 
-// instance is one quad as the Metal shader reads it: 52 bytes, against the 240 of the OpenGL
+// instance is one quad as the Metal shader reads it: 52 bytes, against the 264 of the OpenGL
 // path's six vertices. Its layout matches flatInstance in flat_darwin.h and OverlayInstance in the
 // scene's shaders.
 type instance struct {

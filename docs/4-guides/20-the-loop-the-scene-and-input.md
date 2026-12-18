@@ -58,7 +58,7 @@ quarter of a second's. While a window is being resized, it is redrawn from GLFW'
 callback, since macOS holds the loop until the mouse is let go.
 
 This loop lives in `window/desktop` and knows nothing about the graphics interface: `desktop.Run`
-takes the window, the application and a function that draws and shows one frame. The OpenGL
+takes the window, the application, its clock and a function that draws and shows one frame. The OpenGL
 backend and the Metal flat window both use it, so they behave the same way.
 
 The loop needs the window's sizes at every frame, and each of GLFW's getters costs an allocation

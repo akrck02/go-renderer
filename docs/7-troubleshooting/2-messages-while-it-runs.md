@@ -94,7 +94,7 @@ A picture (a texture, a sky, one you decode with `draw2d.DecodeImage`) declares 
 before its pixels are made. Save it smaller: a larger one would be shrunk to fit anyway. Under the
 loader it comes as `loaders.image-not-decoded`.
 
-### `WARN loaders.vertex-not-finite: a vertex's position is not a number or is infinite, …`
+### `WARN loaders.vertex-not-finite: a vertex's position is not a number or is infinite: …`
 
 A warning, printed once for the file, which is still read: some vertices are NaN or infinite, a
 broken export. The cameras frame the rest; what the chip draws of those triangles is up to it.

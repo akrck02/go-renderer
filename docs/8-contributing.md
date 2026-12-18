@@ -63,7 +63,7 @@ and reads the whole module from its root:
 | A test checks an error's code with `errors.Is`, as a program would, not with `==` | `rules/error_codes_compared_test.go` |
 | A problem a frame reports (the painter's `Report`) is a coded error, not text | `rules/coded_reports_test.go` |
 | Every relative link of the README and `docs/` leads to its file, and to its heading | `rules/docs_links_test.go` |
-| No source file passes 400 lines (a test file may), no package 25 files; an exported name of an `internal/` package is used by another package | `rules/structure_rules_test.go` |
+| No source file passes 400 lines (a test file may), no package 25 files, outside the author's hand-written folders and files (`rules/function_length_test.go` lists them); an exported name of an `internal/` package is used by another package | `rules/structure_rules_test.go` |
 | Names are whole words: none of one or two letters but the axes (`x`, `y`, `z` and a quaternion's `w`), `err`, `_` and short English words (`at`, `to`, `up`), and no abbreviations (`pos`, `config`, `id`) | `rules/structure_rules_test.go` |
 | What runs every frame or every key allocates nothing (frame loops, input, the 3DS, Android, browser and headset frames) | `AllocsPerRun` tests beside each path |
 
@@ -113,7 +113,7 @@ at what they wrote before committing it:
 
 | Flag | Writes |
 |---|---|
-| `go test ./backend/opengl -run Texture -update` | the reference pictures in `backend/opengl/testdata` |
+| `go test ./backend/opengl -run 'Texture\|LavaShading' -update` | the reference pictures in `backend/opengl/testdata`: the tinted textures and the lava shading |
 | `go test ./gltf -run TutorialsIsland -update-island` | lesson 6's `docs/3-the-quest/island.glb` |
 | `GO_RENDERER_TUTORIAL_TESTS=1 xvfb-run -a go test ./rules -run Tutorial -update-tutorial-pictures` | every lesson's picture, drawn from its code |
 
@@ -154,12 +154,14 @@ in the platform's guide.
 
 ```sh
 # a web page: vet what a page can import, then run its tests under Node (the CI does both)
-GOOS=js GOARCH=wasm go vet ./platform/browser ./cmd/web-island ./backend/gles ./input ./draw2d ./graphics \
-  ./viewpoint/... ./gltf ./immediate ./window ./scene/... ./internal/... ./overlay/...
+GOOS=js GOARCH=wasm go vet ./platform/browser ./cmd/web-island ./cmd/web-emoji ./backend/gles ./input \
+  ./draw2d ./graphics ./viewpoint/... ./failure ./gltf ./immediate ./window ./scene/... ./internal/... \
+  ./overlay/... ./water/...
 GOOS=js GOARCH=wasm go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" -count=2 ./platform/browser ./backend/gles \
-  ./input ./draw2d ./window ./graphics ./viewpoint/... ./scene/... ./internal/... ./overlay/... ./svg ./failure
+  ./input ./draw2d ./window ./graphics ./viewpoint/... ./scene/... ./internal/... ./overlay/... ./svg ./failure ./water
 # 32-bit: the 3DS and old phones have a 32-bit int (the CI runs this too)
-GOARCH=386 go test ./backend/gles ./internal/... ./overlay/... ./gltf ./input ./scene/... ./failure
+GOARCH=386 go test ./backend/gles ./internal/... ./overlay/... ./gltf ./water/... ./input ./scene/... ./failure \
+  ./platform/nintendo3ds/... ./platform/android/internal/...
 # Android: vet with the NDK's compiler for 64-bit ARM (API level 29 here; the CI does too)
 CC=<ndk>/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang \
   GOOS=android GOARCH=arm64 CGO_ENABLED=1 go vet ./platform/android/... ./overlay/...

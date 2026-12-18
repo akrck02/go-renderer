@@ -93,7 +93,7 @@ So it opens as many times larger as the screen's scale (`Xft.dpi`, which GNOME s
 XWayland scales natively). Its size and the cursor reach the program in layout pixels, as they
 do on Wayland and macOS.
 
-### `windowloop.not-on-main-thread: the window loop must run on the main thread`
+### `windowloop.not-on-main-thread: the window loop must run on the main thread; call runtime.LockOSThread …`
 
 Only macOS gives a window its events on the program's first thread alone. So only macOS checks
 it, and only there does this code appear. Linux and Windows give a window its events on

@@ -119,8 +119,9 @@ The interesting part is the drawing, and it fits in a few ideas.
 arcs of ellipses. The reader turns them all into moves, lines and cubic curves (`pathdata.go`,
 `arc.go`); even a circle is four cubic curves. What draws them then only knows those three.
 
-**Curves become straight pieces.** A cubic curve is cut into pieces about a pixel long
-(`rasterise.go`). At that length nobody can tell the pieces from the curve.
+**Curves become straight pieces.** A cubic curve is cut into straight pieces that stray at most a
+hundredth of a pixel from it, 256 at the most (`rasterise.go`). So close, nobody can tell the
+pieces from the curve.
 
 **A shape is filled row by row.** Each row of pixels is sampled 16 times, at 16 heights. At each
 height, every edge of the shape either crosses it or not; where it crosses is a single number, the
@@ -131,9 +132,9 @@ each pixel the part of it that it covers, a sixteenth at most. Add the 16 height
 covered by the shape ends up half opaque: the edges come out smooth.
 
 **A stroke is a shape too.** A line two pixels wide is a long thin rectangle around it
-(`stroke.go`). There is one rectangle for each straight piece, and a circle at each end for round
-caps. A small triangle or a circle goes at each corner for the joins. Filled together by the non-zero rule, they are
-the stroke. They must all go round the same way, or where two overlap they would cancel out and
+(`stroke.go`). There is one polygon for each straight piece, and a circle at each end for round
+caps. The join at a corner is part of the piece's polygon, its outer corner; a round join is a
+circle of its own. Filled together by the non-zero rule, they are the stroke. They must all go round the same way, or where two overlap they would cancel out and
 leave a hole.
 
 **Colours are laid one over another.** Each shape is painted in its colour, as opaque as its

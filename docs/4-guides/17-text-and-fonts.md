@@ -34,7 +34,7 @@ Give the measurer the fonts the renderer draws with. Then what is measured is wh
 
 The Go fonts (or a program's own) have Latin, Greek and Cyrillic. A character they lack (Chinese,
 Arabic, Devanagari, a symbol) is drawn with one of the system's fonts, as the system's own text
-is. `Fonts.Folders`, by default `overlay.DefaultFontFolders()`, are Android's `/system/fonts`, or
+is. `Fonts.Folders`, by default `overlay.DefaultFontFolders()`, are Android's `/system/fonts` and `/product/fonts`, or
 the desktop's usual folders.
 
 - **Found by its file's name.** A font's file name names its script (`NotoNaskhArabic`,

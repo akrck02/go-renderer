@@ -60,9 +60,9 @@ know is refused with an error rather than drawn wrong.
 everything else, mixed over what is behind it. `MASK` cuts it instead, which is how leaves, grass
 and fences are drawn as flat cards with a picture on them: where the opacity is under
 `alphaCutoff` (0.5 if the file gives none) nothing is drawn, and the rest is drawn solid, sorted
-and casting shadows as any opaque surface does (`scene.Material.AlphaCutoff`). gles, opengl and
-the 3DS cut it; the software, Vulkan, Metal and WebGPU backends draw such a card whole for now.
-In opengl its shadow, and what a sea sees of it as ground, is cut as the card is: the shadow
+and casting shadows as any opaque surface does (`scene.Material.AlphaCutoff`). gles, opengl, Metal
+and the 3DS cut it; the software, Vulkan and WebGPU backends draw such a card whole for now.
+In opengl and Metal its shadow, and what a sea sees of it as ground, is cut as the card is: the shadow
 and ground depth passes read the card's opacity, picture included, and only a masked caster binds its
 texture there. Those passes draw the whole casters first and the masked ones after, so a forest
 that mixes them switches its depth program once a pass, not once a tree.

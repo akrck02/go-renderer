@@ -37,8 +37,9 @@ the author. Its aim is trust, not new features: a 1.0 that promises every packag
   sources. Also done: the [audit](../proposals/1-audit.md) of every package and its phases A to D,
   which await the author's review.
 - **Done, and checked by tests:** the structure, and a code on every problem a frame reports.
-  Packages import down the floors, none holds more than 25 files nor a file more than 400 lines,
-  and what runs every frame allocates nothing. The rules and the test that checks each are in
+  Packages import down the floors, none holds more than 25 files nor a file more than 400 lines
+  (the author's hand-written folders and files are left as they were written), and what runs every
+  frame allocates nothing. The rules and the test that checks each are in
   [contributing](../8-contributing.md).
 - **Open:**
   - frames of the sample island drawn under Mesa in CI and compared with reference pictures (the
