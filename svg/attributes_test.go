@@ -55,9 +55,10 @@ func TestAStyleDeclarationMarkedImportantIsRead(test *testing.T) {
 
 // CSS drops a declaration it cannot read, so what is under it still counts: here the shape's own
 // fill attribute. Written over the attribute of its name, an empty or unknown value would wipe out
-// the red attribute and the shape would be painted black.
+// the red attribute and the shape would be painted black. "important" with no "!" is no marker
+// but a word that spoils the colour.
 func TestAStyleDeclarationThatCannotBeReadLeavesTheAttributeUnderIt(test *testing.T) {
-	for _, style := range []string{"fill:", "fill: ", "fill: bogus", "fill: #12"} {
+	for _, style := range []string{"fill:", "fill: ", "fill: bogus", "fill: #12", "fill: #00ff00 important"} {
 		if !redAtTheMiddle(test, `<rect width="10" height="10" fill="#ff0000" style="`+style+`"/>`) {
 			test.Errorf("style %q hides the red fill attribute", style)
 		}
@@ -75,6 +76,49 @@ func TestAnyStyleDeclarationThatCannotBeReadLeavesTheAttributeUnderIt(test *test
 		if !redAtTheMiddle(test, shape) {
 			test.Errorf("%s lost its attribute to a style it cannot read", shape)
 		}
+	}
+}
+
+// The same holds for each property of a look: a style the reader cannot read draws the shape just
+// as its attribute alone does. Each attribute differs from SVG's default, so a style that wiped it
+// out would show. An empty display is dropped too, so the attribute still hides the shape.
+func TestEveryLooksStyleThatCannotBeReadDrawsAsItsAttributeAlone(test *testing.T) {
+	corner := func(attributes string) string {
+		return `<svg viewBox="0 0 20 20"><path d="M2 18 L10 2 L18 18" fill="none" stroke="#000" stroke-width="3" ` + attributes + `/></svg>`
+	}
+	stop := func(attributes string) string {
+		return `<svg viewBox="0 0 20 20"><linearGradient id="shade"><stop ` + attributes + `/></linearGradient>` +
+			`<rect width="20" height="20" fill="url(#shade)"/></svg>`
+	}
+	cases := map[string][2]string{
+		"a cap":         {corner(`stroke-linecap="round" style="stroke-linecap: bogus"`), corner(`stroke-linecap="round"`)},
+		"a join":        {corner(`stroke-linejoin="round" style="stroke-linejoin: bogus"`), corner(`stroke-linejoin="round"`)},
+		"a miter limit": {corner(`stroke-miterlimit="1" style="stroke-miterlimit: high"`), corner(`stroke-miterlimit="1"`)},
+		"a visibility":  {corner(`visibility="collapse" style="visibility: gone"`), corner(`visibility="collapse"`)},
+		"a display":     {corner(`display="none" style="display:"`), corner(`display="none"`)},
+		"a stop colour": {stop(`stop-color="#0000ff" style="stop-color: nonsense"`), stop(`stop-color="#0000ff"`)},
+		"a stop opacity": {stop(`stop-color="#0000ff" stop-opacity="0.5" style="stop-opacity: half"`),
+			stop(`stop-color="#0000ff" stop-opacity="0.5"`)},
+	}
+	for name, sources := range cases {
+		styledArea, styledMiddle := coveredArea(test, sources[0], 40)
+		area, middle := coveredArea(test, sources[1], 40)
+		if styledArea != area || styledMiddle != middle {
+			test.Errorf("%s: styled it covers %.1f pixels, %v in the middle; alone %.1f, %v", name, styledArea, styledMiddle, area, middle)
+		}
+	}
+}
+
+// A dash pattern in percent can be read, though only where the shape is drawn: written in a
+// style, it dashes the stroke as the same pattern written as an attribute does.
+func TestADashPatternInPercentInAStyleDashesTheStroke(test *testing.T) {
+	line := func(attributes string) string {
+		return `<svg viewBox="0 0 20 20"><path d="M0 10 H20" stroke="#000" stroke-width="2" ` + attributes + `/></svg>`
+	}
+	styledArea, _ := coveredArea(test, line(`style="stroke-dasharray: 10%"`), 20)
+	area, _ := coveredArea(test, line(`stroke-dasharray="10%"`), 20)
+	if styledArea != area || area > 30 {
+		test.Errorf("a dash pattern of 10%% covers %.1f pixels written in a style and %.1f as an attribute, of 40 solid", styledArea, area)
 	}
 }
 

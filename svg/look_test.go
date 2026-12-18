@@ -208,6 +208,13 @@ func TestAStyleAttributeColoursAShape(test *testing.T) {
 	}
 }
 
+// visibility: collapse hides a shape as hidden does (SVG draws no table rows to collapse).
+func TestAShapeOfCollapsedVisibilityIsNotDrawn(test *testing.T) {
+	if area, _ := coveredArea(test, `<svg viewBox="0 0 10 10"><rect width="10" height="10" visibility="collapse"/></svg>`, 10); area != 0 {
+		test.Errorf("a collapsed square covers %.1f pixels, want none", area)
+	}
+}
+
 // Opacity fades what it is on, and a group's fades what the group holds.
 func TestOpacityFadesAShapeAndWhatAGroupHolds(test *testing.T) {
 	alone := tenUnits(`<rect width="10" height="10" opacity="0.5"/>`)
