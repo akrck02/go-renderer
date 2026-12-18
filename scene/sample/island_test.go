@@ -180,3 +180,46 @@ func seaGridBytes(world *scene.Scene) uint64 {
 	const bytesPerNumber = 4 // float32 and uint32 alike
 	return uint64(bytesPerNumber * (len(surface.Mesh.Positions) + len(surface.Mesh.Normals) + len(surface.Mesh.Indices)))
 }
+
+// snowCover is how white the renderers make a lit vertex (opengl's and metal's seasonal): fading
+// in from Level - Blend to Level + Blend, on what faces up.
+func snowCover(snow *scene.Snow, height, normalUp float32) float64 {
+	return smoothStep(float64(snow.Level-snow.Blend), float64(snow.Level+snow.Blend), float64(height)) *
+		smoothStep(0.45, 0.8, float64(normalUp))
+}
+
+// The package promises "relief with snow": the island's peak is white. The snow line must lie
+// below the top of the terrain, not above it, where only the village's roofs reach.
+func TestTheIslandsReliefHasSnowOnItsPeak(test *testing.T) {
+	test.Skip("hunter: the snow line (31.5 ± 1.5) is above the terrain's top (30.7): its peak is 13 % white at most, while the harbour house's roof, at 33, is 94 % white (round 348)")
+	world := Island()
+	terrain := world.Nodes[0].Mesh
+	whitest := 0.0
+	for vertex := range terrain.VertexCount() {
+		height, normalUp := terrain.Positions[3*vertex+1], terrain.Normals[3*vertex+1]
+		whitest = max(whitest, snowCover(world.Environment.Snow, height, normalUp))
+	}
+	if whitest < 0.5 {
+		test.Errorf("the terrain is at most %.0f %% white under the snow", whitest*100)
+	}
+}
+
+// The package says the island uses every feature the renderers draw, so a backend drawn against
+// it is checked on all of them. Point lights (scene.Lights), cut-out cards (AlphaCutoff) and
+// additive light are drawn by gles, opengl and metal; the glowing lamp of the night scene would
+// be the place for a point light.
+func TestTheSampleScenesUseEveryFeatureTheirPackageSays(test *testing.T) {
+	test.Skip("hunter: neither Island nor Night has a point light, a material with AlphaCutoff or an Additive one, though the package says it uses every feature the renderers draw (round 348)")
+	for name, world := range map[string]*scene.Scene{"Island": Island(), "Night": Night()} {
+		cut, additive := false, false
+		world.Walk(func(node *scene.Node, _ graphics.Matrix) {
+			if node.Mesh != nil {
+				cut = cut || node.Mesh.Material.AlphaCutoff > 0
+				additive = additive || node.Mesh.Material.Additive
+			}
+		})
+		if len(world.Lights) == 0 || !cut || !additive {
+			test.Errorf("%s: %d point lights, a cut-out card %v, additive light %v", name, len(world.Lights), cut, additive)
+		}
+	}
+}
