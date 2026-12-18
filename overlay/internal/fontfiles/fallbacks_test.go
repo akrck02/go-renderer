@@ -183,3 +183,25 @@ func TestAFontFileIsToldByItsExtension(test *testing.T) {
 		}
 	}
 }
+
+// A system often links a font file from another folder (Debian links its Japanese fonts so). The
+// last resort skips files past largestFallbackFile by their size, so a link must count as the
+// file it opens, not as the few bytes of the link itself.
+func TestALinkedFontFileIsListedWithTheSizeOfTheFileItLinksTo(test *testing.T) {
+	test.Skip("hunter: list sizes a link by entry.Info, the link's own size, so a big linked font is read in the last resort (round 367)")
+	folder := test.TempDir()
+	target := filepath.Join(folder, "big.ttf")
+	if err := os.WriteFile(target, make([]byte, largestFallbackFile+1), 0o600); err != nil {
+		test.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(folder, "linked.ttf")); err != nil {
+		test.Skip("this system cannot make links:", err)
+	}
+	fallback := NewFallbacks([]string{folder})
+	fallback.list()
+	for _, file := range fallback.files {
+		if file.size <= largestFallbackFile {
+			test.Errorf("%s is listed with %d bytes, but the file it opens has %d", filepath.Base(file.path), file.size, largestFallbackFile+1)
+		}
+	}
+}
