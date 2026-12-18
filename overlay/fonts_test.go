@@ -4,6 +4,8 @@ import (
 	"encoding/binary"
 	"math"
 	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -345,4 +347,34 @@ func readFontFile(test testing.TB, path string) []byte {
 		test.Fatal(err)
 	}
 	return data
+}
+
+// The troubleshooting chapter promises that searching it for a code finds the code. A font given
+// in Fonts that is no font fails NewPainter with overlay.font-not-read, and its text goes on with
+// the code of the internal reader underneath (fontfiles.not-a-font). A person reads both and
+// searches for either; the rules' guard passes over the second, as a code in an unexported name,
+// on the belief that it never leaves its package.
+func TestEveryCodeABadFontsErrorPrintsIsOnTheTroubleshootingPage(test *testing.T) {
+	test.Skip("hunter: fontfiles.not-a-font reaches NewPainter's error text and is not on the troubleshooting page (round 364)")
+	_, failed := NewPainter(Fonts{Regular: []byte("not a font at all")})
+	if failed == nil {
+		test.Fatal("a Regular that is no font was read")
+	}
+	pages, err := filepath.Glob("../docs/7-troubleshooting/*.md")
+	if err != nil || len(pages) == 0 {
+		test.Fatalf("no troubleshooting pages: %v", err)
+	}
+	var chapter strings.Builder
+	for _, page := range pages {
+		content, err := os.ReadFile(page)
+		if err != nil {
+			test.Fatal(err)
+		}
+		chapter.Write(content)
+	}
+	for _, code := range regexp.MustCompile(`\b[a-z0-9]+\.[a-z0-9]+(?:-[a-z0-9]+)+\b`).FindAllString(failed.Error(), -1) {
+		if !strings.Contains(chapter.String(), code) {
+			test.Errorf("the error %q prints %s, which the troubleshooting chapter does not name", failed, code)
+		}
+	}
 }
