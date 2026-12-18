@@ -119,3 +119,38 @@ func uniformsOfBinary(test *testing.T, assembled []byte) map[string]int {
 	}
 	return uniforms
 }
+
+// Fog is a smoothstep from the fog's near distance to its far one in every backend's shaders (gles,
+// opengl, metal) and in scene.v.pica, the 3DS's shader for what is lit on the GPU. The baked
+// shaders, which draw everything that stands still, fog linearly: at a quarter of the way a baked
+// mesh is 25 % fog and a moving one beside it 16 %. Each shader that fogs works t² (3 - 2t) out
+// between reading how much fog and moving towards the fog's colour.
+func TestEveryShaderThatFogsFogsWithASmoothstep(test *testing.T) {
+	test.Skip("hunter: baked.v.pica and bakedtextured.v.pica fog linearly (the 3DS guide says so, to save instructions), scene.v.pica and the other backends with a smoothstep (round 341)")
+	sources, err := filepath.Glob("shaders/*.v.pica")
+	if err != nil || len(sources) == 0 {
+		test.Fatalf("no shader sources (%v)", err)
+	}
+	for _, source := range sources {
+		text, err := os.ReadFile(source)
+		if err != nil {
+			test.Fatal(err)
+		}
+		block, fogs := fogBlock(string(text))
+		if fogs && !strings.Contains(block, "threes") {
+			test.Errorf("%s fogs without a smoothstep (no 3 - 2t between how much fog and the fog's colour)", filepath.Base(source))
+		}
+	}
+}
+
+// fogBlock is the part of a shader's source that works out how much fog: from the line after
+// the fog is read (mov …, fog) to the line that reads the fog's colour; fogs is false for a shader
+// that never reads it.
+func fogBlock(source string) (block string, fogs bool) {
+	start := regexp.MustCompile(`(?m)^\s*mov r\d+, fog\s*$`).FindStringIndex(source)
+	end := regexp.MustCompile(`(?m)^\s*mov r\d+\.xyz, fogColour`).FindStringIndex(source)
+	if start == nil || end == nil || end[0] < start[1] {
+		return "", false
+	}
+	return source[start[1]:end[0]], true
+}

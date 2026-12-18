@@ -10,6 +10,8 @@ import (
 	"slices"
 	"sync"
 	"testing"
+
+	"github.com/akrck02/go-renderer/internal/shading"
 )
 
 // The names every program can ask BuiltInTexture for.
@@ -97,6 +99,27 @@ func TestABuiltInTexturesGainBringsItsMeanToOne(test *testing.T) {
 		texture, _ := BuiltInTexture(name)
 		if mean := float64(texture.EffectiveGain()) * meanLinearBrightness(texture); math.Abs(mean-1) > float32Precision {
 			test.Errorf("%s averages %.9f with its gain, want 1", name, mean)
+		}
+	}
+}
+
+// The gain is worked out with the exact sRGB curve (linearOf), but every backend reads a picture
+// into linear light with the screen's power (shading.ScreenGamma, pow(texel, 2.2) in the shaders,
+// which upload pictures as plain RGBA8 on purpose). Two copies of one rule: read as the GPU reads
+// it, each built-in texture with its gain averages from 1.004 (masonry) to 1.015 (camouflage), a
+// surface up to 1.5 % brighter than its BaseColor.
+func TestABuiltInTexturesGainBringsItsMeanToOneAsTheShadersReadIt(test *testing.T) {
+	test.Skip("hunter: the gain reads pixels with the sRGB curve, the shaders with the power 2.2: means of 1.004 to 1.015 (round 341)")
+	const tolerance = 1e-4
+	for _, name := range BuiltInTextureNames() {
+		texture, _ := BuiltInTexture(name)
+		pixels := texture.Picture.Pixels
+		total := 0.0
+		for index := 0; index < len(pixels.Pix); index += 4 {
+			total += math.Pow(float64(pixels.Pix[index+1])/255, shading.ScreenGamma)
+		}
+		if mean := float64(texture.EffectiveGain()) * total / float64(len(pixels.Pix)/4); math.Abs(mean-1) > tolerance {
+			test.Errorf("%s averages %.4f with its gain as the shaders read it, want 1", name, mean)
 		}
 	}
 }
