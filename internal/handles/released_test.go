@@ -41,8 +41,13 @@ func TestTakingWhatWasReleasedIntoTheSameSliceAllocatesNothing(test *testing.T) 
 		into = released.Take(into)
 	}
 	frame()
-	if allocations := testing.AllocsPerRun(10, frame); allocations != 0 {
-		test.Errorf("a frame's Take into the slice it passed back allocated %v times", allocations)
+	allocations := testing.AllocsPerRun(1, func() { // a hundred frames in one run, so none hides
+		for range 100 {
+			frame()
+		}
+	})
+	if allocations != 0 {
+		test.Errorf("a hundred frames' Take into the slice they passed back allocated %v times", allocations)
 	}
 	if len(into) != 2 {
 		test.Errorf("took %v, want the two released", into)

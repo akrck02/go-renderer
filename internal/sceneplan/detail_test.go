@@ -241,8 +241,8 @@ func TestAFrameWhoseCameraTurnsInAForestAllocatesNothing(test *testing.T) {
 	for range 100 {
 		frame()
 	}
-	if allocations := testing.AllocsPerRun(100, frame); allocations != 0 {
-		test.Fatalf("a frame of a turning camera allocates %v times", allocations)
+	if allocations := framesAllocations(frame); allocations != 0 {
+		test.Fatalf("%d frames of a turning camera allocate %v times", framesCounted, allocations)
 	}
 }
 

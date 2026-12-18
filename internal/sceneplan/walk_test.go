@@ -136,8 +136,8 @@ func TestWalkingAFrameAllocatesNothing(test *testing.T) {
 	frame := planner.Plan(world, lookingDownMinusZ, 800, 600, ShadowSettings{})
 	drawer := &idleDrawer{}
 	planner.Walk(frame.Commands, frame.View, drawer)
-	allocations := testing.AllocsPerRun(100, func() { planner.Walk(frame.Commands, frame.View, drawer) })
+	allocations := framesAllocations(func() { planner.Walk(frame.Commands, frame.View, drawer) })
 	if allocations != 0 {
-		test.Fatalf("a walk allocates %v times", allocations)
+		test.Fatalf("%d walks allocate %v times", framesCounted, allocations)
 	}
 }

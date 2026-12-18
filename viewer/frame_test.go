@@ -121,14 +121,27 @@ func TestAViewersStepAndItsUnchangedQuestionAllocateNothing(test *testing.T) {
 		app.Unchanged(app)
 	}
 	frame() // the ground's index is built once, at the first look
-	if allocations := testing.AllocsPerRun(10, frame); allocations != 0 {
-		test.Errorf("a still view's frame allocated %v times, want 0", allocations)
+	if allocations := framesAllocations(frame); allocations != 0 {
+		test.Errorf("%d still frames allocated %v times, want 0", framesCounted, allocations)
 	}
 	app.Input.Feed().SetKey(input.KeyW, true)
 	frame()
-	if allocations := testing.AllocsPerRun(10, frame); allocations != 0 {
-		test.Errorf("a frame moving forward allocated %v times, want 0", allocations)
+	if allocations := framesAllocations(frame); allocations != 0 {
+		test.Errorf("%d frames moving forward allocated %v times, want 0", framesCounted, allocations)
 	}
+}
+
+// framesCounted are the frames counted together in one run: AllocsPerRun divides what it counts
+// by its runs, rounding down, so one frame a run would hide an allocation made every few frames.
+const framesCounted = 100
+
+// framesAllocations counts what framesCounted frames allocate, all of them together.
+func framesAllocations(frame func()) float64 {
+	return testing.AllocsPerRun(1, func() {
+		for range framesCounted {
+			frame()
+		}
+	})
 }
 
 func TestTheOverlayScaleIsFramebufferPixelsPerWindowPixel(test *testing.T) {

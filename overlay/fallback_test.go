@@ -219,7 +219,7 @@ func TestTextFromAMappedFallbackFontDrawnAgainAllocatesNothing(test *testing.T) 
 	if width := measurer.MeasureText(string(bolt), 16, draw2d.Regular, 1).Width; width <= 0 {
 		test.Fatalf("the bolt measures %v: the fallback font was not found", width)
 	}
-	if allocations := testing.AllocsPerRun(10, frameWithBolt); allocations != 0 {
-		test.Errorf("a frame with a fallback font's character allocated %v times", allocations)
+	if allocations := framesAllocations(frameWithBolt); allocations != 0 {
+		test.Errorf("%d frames with a fallback font's character allocated %v times", framesCounted, allocations)
 	}
 }

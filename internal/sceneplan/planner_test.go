@@ -64,12 +64,25 @@ func TestPlanningAFrameAfterTheFirstAllocatesNothing(test *testing.T) {
 		Up: graphics.Vector{0, 1, 0, 0}, Near: 0.5, Far: 2000}
 	planner := NewPlanner(MergingStore{})
 	planner.Plan(world, camera, benchmarkWidth, benchmarkHeight, DefaultShadowSettings())
-	allocations := testing.AllocsPerRun(100, func() {
+	allocations := framesAllocations(func() {
 		planner.Plan(world, camera, benchmarkWidth, benchmarkHeight, DefaultShadowSettings())
 	})
 	if allocations != 0 {
-		test.Fatalf("a frame allocates %v times", allocations)
+		test.Fatalf("%d frames allocate %v times", framesCounted, allocations)
 	}
+}
+
+// framesCounted are the frames counted together in one run: AllocsPerRun divides what it counts
+// by its runs, rounding down, so one frame a run would hide an allocation made every few frames.
+const framesCounted = 100
+
+// framesAllocations counts what framesCounted frames allocate, all of them together.
+func framesAllocations(frame func()) float64 {
+	return testing.AllocsPerRun(1, func() {
+		for range framesCounted {
+			frame()
+		}
+	})
 }
 
 // BenchmarkPlanningAFrameWhereACasterMoves measures the island with nothing marked as ground, so

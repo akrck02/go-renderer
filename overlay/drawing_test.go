@@ -349,8 +349,8 @@ func TestAnUnknownIconInADrawListWarnsOnce(test *testing.T) {
 	overlay := &scene.Overlay{Drawing: &list}
 	frame := testFrame()
 	painter.paint(overlay, nil, frame)
-	if allocations := testing.AllocsPerRun(3, func() { painter.paint(overlay, nil, frame) }); allocations != 0 {
-		test.Errorf("painting the unknown icon again allocates %v times", allocations)
+	if allocations := framesAllocations(func() { painter.paint(overlay, nil, frame) }); allocations != 0 {
+		test.Errorf("painting the unknown icon %d times again allocates %v times", framesCounted, allocations)
 	}
 	if len(warnings) != 1 || !failure.Is(warnings[0], IconUnknown) || !strings.Contains(warnings[0].Error(), "sea-serpent") {
 		test.Errorf("expected one warning, got %v", warnings)
@@ -369,8 +369,8 @@ func TestSortingALayeredListAgainAllocatesNothing(test *testing.T) {
 	list.Rectangle(draw2d.Rectangle{Width: 200, Height: 100}, 0, draw2d.Color{0, 0, 0, 1}, draw2d.Transparent, 0)
 	overlay := &scene.Overlay{Drawing: &list}
 	painter.paint(overlay, nil, testFrame())
-	if allocations := testing.AllocsPerRun(10, func() { painter.paint(overlay, nil, testFrame()) }); allocations != 0 {
-		test.Errorf("painting a list whose layers are out of order allocated %v times a frame", allocations)
+	if allocations := framesAllocations(func() { painter.paint(overlay, nil, testFrame()) }); allocations != 0 {
+		test.Errorf("painting a list whose layers are out of order %d times allocated %v times", framesCounted, allocations)
 	}
 }
 

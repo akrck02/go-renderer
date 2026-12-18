@@ -221,8 +221,13 @@ func BenchmarkBuildingAListOfThreeHundredControls(benchmark *testing.B) {
 func TestBuildingAListAgainAllocatesNothing(test *testing.T) {
 	list := &List{}
 	buildControls(list)
-	if allocations := testing.AllocsPerRun(100, func() { buildControls(list) }); allocations != 0 {
-		test.Fatalf("building three hundred controls again allocates %v times", allocations)
+	allocations := testing.AllocsPerRun(1, func() { // a hundred frames in one run, so none hides
+		for range 100 {
+			buildControls(list)
+		}
+	})
+	if allocations != 0 {
+		test.Fatalf("building three hundred controls a hundred times again allocates %v times", allocations)
 	}
 }
 
@@ -251,8 +256,13 @@ func TestAListRefilledWithEveryKindOfCommandAllocatesNothing(test *testing.T) {
 		list.PopClip()
 	}
 	fill()
-	if allocations := testing.AllocsPerRun(20, fill); allocations != 0 {
-		test.Errorf("refilling a list with every kind of command allocated %v times", allocations)
+	allocations := testing.AllocsPerRun(1, func() { // a hundred frames in one run, so none hides
+		for range 100 {
+			fill()
+		}
+	})
+	if allocations != 0 {
+		test.Errorf("refilling a list a hundred times with every kind of command allocated %v times", allocations)
 	}
 }
 

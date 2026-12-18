@@ -172,8 +172,13 @@ func TestAFrameOfTheClockAllocatesNothing(test *testing.T) {
 		_ = paintWanted(app, Surface{Fresh: true}, true)
 	}
 	frame()
-	if allocations := testing.AllocsPerRun(100, frame); allocations != 0 {
-		test.Errorf("a frame of the clock allocated %v times", allocations)
+	allocations := testing.AllocsPerRun(1, func() { // a hundred frames in one run, so none hides
+		for range 100 {
+			frame()
+		}
+	})
+	if allocations != 0 {
+		test.Errorf("a hundred frames of the clock allocated %v times", allocations)
 	}
 }
 

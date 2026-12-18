@@ -196,11 +196,24 @@ func TestATurnOfTheLoopAllocatesNothing(test *testing.T) {
 			test.Fatal(err)
 		}
 	}
-	if allocations := testing.AllocsPerRun(20, func() { _ = running.frame() }); allocations != 0 {
-		test.Errorf("a turn of the loop allocated %v times", allocations)
+	if allocations := turnsAllocations(func() { _ = running.frame() }); allocations != 0 {
+		test.Errorf("%d turns of the loop allocated %v times", turnsCounted, allocations)
 	}
 	running.onDemand = true
-	if allocations := testing.AllocsPerRun(20, func() { app.Input.RequestFrame(0); _ = running.frame() }); allocations != 0 {
-		test.Errorf("a turn of the loop on demand allocated %v times", allocations)
+	if allocations := turnsAllocations(func() { app.Input.RequestFrame(0); _ = running.frame() }); allocations != 0 {
+		test.Errorf("%d turns of the loop on demand allocated %v times", turnsCounted, allocations)
 	}
+}
+
+// turnsCounted are the loop's turns counted together in one run: AllocsPerRun divides what it
+// counts by its runs, rounding down, so one turn a run would hide an allocation made every few.
+const turnsCounted = 100
+
+// turnsAllocations counts what turnsCounted turns of a loop allocate, all of them together.
+func turnsAllocations(turn func()) float64 {
+	return testing.AllocsPerRun(1, func() {
+		for range turnsCounted {
+			turn()
+		}
+	})
 }

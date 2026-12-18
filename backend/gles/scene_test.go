@@ -254,13 +254,23 @@ func (quietRecorder) SetClearColor(float32, float32, float32, float32) {}
 
 func (quietRecorder) Clear(Enum) {}
 
-// unchangedFrameAllocations draws a world twice, then counts what a third unchanged frame allocates.
+// framesCounted are the frames drawn in the one run AllocsPerRun counts. It divides what it
+// counts by its runs, rounding down, so ten runs of one frame would hide an allocation made
+// every few frames; one run of ten frames shows each.
+const framesCounted = 10
+
+// unchangedFrameAllocations draws a world twice, then counts what the next unchanged frames
+// allocate, all of them together.
 func unchangedFrameAllocations(test *testing.T, world *scene.Scene, lens viewpoint.Lens) float64 {
 	test.Helper()
 	renderer := sceneRendererOn(test, quietRecorder{newRecorder()})
 	renderer.Draw(world, lens, 640, 480)
 	renderer.Draw(world, lens, 640, 480)
-	return testing.AllocsPerRun(10, func() { renderer.Draw(world, lens, 640, 480) })
+	return testing.AllocsPerRun(1, func() {
+		for range framesCounted {
+			renderer.Draw(world, lens, 640, 480)
+		}
+	})
 }
 
 // The plan promises no cost per frame: a second frame of a scene that did not change allocates
@@ -291,14 +301,23 @@ func TestASecondUnchangedOverlayFrameAllocatesNothing(test *testing.T) {
 	list, background := litPanelFrame(), draw2d.MustHex("#202020")
 	renderer.Draw(list, background, 800, 600, 1)
 	renderer.Draw(list, background, 800, 600, 1)
-	if allocations := testing.AllocsPerRun(10, func() { renderer.Draw(list, background, 800, 600, 1) }); allocations != 0 {
-		test.Errorf("an unchanged overlay frame allocated %v times", allocations)
+	allocations := testing.AllocsPerRun(1, func() {
+		for range framesCounted {
+			renderer.Draw(list, background, 800, 600, 1)
+		}
+	})
+	if allocations != 0 {
+		test.Errorf("%d unchanged overlay frames allocated %v times", framesCounted, allocations)
 	}
 }
 
 // framesBeforeCounting are drawn before allocations are counted: past the planner's first sweeps,
 // so what it settles once is not counted as a frame's cost.
 const framesBeforeCounting = 200
+
+// changedFramesCounted are the changing frames counted in one run, a few hundred so an
+// allocation made once every hundred frames shows.
+const changedFramesCounted = 300
 
 // frameChange is one way a living scene changes between frames, made on its world and camera.
 type frameChange struct {
@@ -328,6 +347,10 @@ func commonFrameChanges() []frameChange {
 		{"one instance of a forest moving", forestOnly(), func(world *scene.Scene, _ *viewpoint.Lens, step int) {
 			instances := world.Nodes[0].Instances
 			instances.Transforms[0] = graphics.Translate(graphics.Vector{float32(step % 7), 0, 0, 0})
+			if step == 0 {
+				markEveryInstance(instances)
+				return
+			}
 			instances.MarkChanged(0)
 		}},
 	}
@@ -347,8 +370,13 @@ func TestCommonChangesBetweenFramesAllocateNothing(test *testing.T) {
 		for range framesBeforeCounting {
 			frame()
 		}
-		if allocations := testing.AllocsPerRun(20, frame); allocations != 0 {
-			test.Errorf("%s allocated %v times a frame", each.name, allocations)
+		allocations := testing.AllocsPerRun(1, func() {
+			for range changedFramesCounted {
+				frame()
+			}
+		})
+		if allocations != 0 {
+			test.Errorf("%s allocated %v times in %d frames", each.name, allocations, changedFramesCounted)
 		}
 	}
 }
@@ -360,6 +388,16 @@ func forestOnly() *scene.Scene {
 		return cmp.Compare(boolToInteger(second.Instances != nil), boolToInteger(first.Instances != nil))
 	})
 	return world
+}
+
+// markEveryInstance marks all of a set of instances changed at once, as a program that places a
+// whole forest does. The set's record of changes grows once to its full size, which it would
+// otherwise reach only after as many frames as there are instances, allocating on the way (a
+// cost that scene's TakeChanges accepts once), so the frames counted after it are steady.
+func markEveryInstance(instances *scene.Instances) {
+	for index := range instances.Transforms {
+		instances.MarkChanged(index)
+	}
 }
 
 // A window shrunk to nothing (minimised, or a pane dragged shut) has no frame to draw: the renderer

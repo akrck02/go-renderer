@@ -145,8 +145,8 @@ func TestPaintingASceneAgainAllocatesNothingAndForgetsRemovedNodes(test *testing
 		return painter.PaintScene(world, frame.ViewProjection, frame.Width, frame.Height, frame.Scale)
 	}
 	paint()
-	if allocations := testing.AllocsPerRun(10, func() { paint() }); allocations != 0 {
-		test.Errorf("painting the scene again allocated %v times a frame", allocations)
+	if allocations := framesAllocations(func() { paint() }); allocations != 0 {
+		test.Errorf("painting the scene %d times again allocated %v times", framesCounted, allocations)
 	}
 	world.Nodes = nil
 	if quads := paint(); len(quads) != 0 {
@@ -547,9 +547,9 @@ func TestPaintingAFrameAfterTheFirstAllocatesNothing(test *testing.T) {
 		{Text: "Far boat", Point: graphics.Vector{3, 0, -2, 1}},
 	}}
 	painter.paint(layer, nil, busyFrame()) // the first frame fills the atlas
-	allocations := testing.AllocsPerRun(20, func() { painter.paint(layer, nil, busyFrame()) })
+	allocations := framesAllocations(func() { painter.paint(layer, nil, busyFrame()) })
 	if allocations != 0 {
-		test.Fatalf("a frame allocates %v times", allocations)
+		test.Fatalf("%d frames allocate %v times", framesCounted, allocations)
 	}
 }
 
@@ -652,9 +652,22 @@ func TestADrawListFilledAnewEveryFrameAllocatesNothing(test *testing.T) {
 	}
 	frame()
 	frame()
-	if allocations := testing.AllocsPerRun(10, frame); allocations != 0 {
-		test.Errorf("a draw list filled anew allocated %v times a frame", allocations)
+	if allocations := framesAllocations(frame); allocations != 0 {
+		test.Errorf("a draw list filled anew %d times allocated %v times", framesCounted, allocations)
 	}
+}
+
+// framesCounted are the frames counted together in one run: AllocsPerRun divides what it counts
+// by its runs, rounding down, so one frame a run would hide an allocation made every few frames.
+const framesCounted = 100
+
+// framesAllocations counts what framesCounted frames allocate, all of them together.
+func framesAllocations(frame func()) float64 {
+	return testing.AllocsPerRun(1, func() {
+		for range framesCounted {
+			frame()
+		}
+	})
 }
 
 // newTestPainter is a painter with the built-in fonts (withBuiltInFonts), failing the test if it

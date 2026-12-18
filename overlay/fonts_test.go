@@ -30,8 +30,8 @@ func TestAGlyphThatCannotFitIsTriedOnceAndRemembered(test *testing.T) {
 	overlay, frame := &scene.Overlay{Drawing: &list}, layoutFrame{Width: 800, Height: 600}
 	painter.paint(overlay, nil, frame)
 	painter.paint(overlay, nil, frame)
-	if allocations := testing.AllocsPerRun(10, func() { painter.paint(overlay, nil, frame) }); allocations != 0 {
-		test.Errorf("a frame with a glyph that never fits allocated %v times", allocations)
+	if allocations := framesAllocations(func() { painter.paint(overlay, nil, frame) }); allocations != 0 {
+		test.Errorf("%d frames with a glyph that never fits allocated %v times", framesCounted, allocations)
 	}
 	if len(warnings) != 1 || textQuads(test, painter, &list) != 0 {
 		test.Errorf("warned %q; the glyph that does not fit must draw nothing and warn once", warnings)

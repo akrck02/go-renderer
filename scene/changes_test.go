@@ -124,8 +124,36 @@ func TestTakingChangesEveryFrameAllocatesNothing(test *testing.T) {
 		seen = version
 	}
 	frame()
-	if allocations := testing.AllocsPerRun(100, frame); allocations != 0 {
-		test.Errorf("a frame allocates %v times, want 0", allocations)
+	allocations := testing.AllocsPerRun(1, func() { // a hundred frames in one run, so none hides
+		for range 100 {
+			frame()
+		}
+	})
+	if allocations != 0 {
+		test.Errorf("a hundred frames allocate %v times, want 0", allocations)
+	}
+}
+
+// A forest where one tree moves each frame keeps the index of each move in its record, which
+// grows until it holds one index for each instance. From then on it starts again in the room it
+// has, so a program that runs for hours stops allocating once that many frames have passed.
+func TestOneInstanceMovingEachFrameStopsAllocatingOnceTheRecordIsFull(test *testing.T) {
+	const forestSize = 1000
+	instances := &Instances{Transforms: make([]graphics.Matrix, forestSize)}
+	frame := func() {
+		instances.MarkChanged(0)
+		instances.TakeChanges()
+	}
+	for range forestSize + 1 {
+		frame()
+	}
+	allocations := testing.AllocsPerRun(1, func() {
+		for range 3 * forestSize {
+			frame()
+		}
+	})
+	if allocations != 0 {
+		test.Errorf("after the record filled, %d frames allocated %v times", 3*forestSize, allocations)
 	}
 }
 

@@ -343,8 +343,13 @@ func TestAnUnchangedFrameOfFittedMeshesAndPicturesAllocatesNothing(test *testing
 		triangle(&scene.Material{Texture: picture}, []float32{0, 0, 1, 0, 0, 1})}
 	renderer.Draw(world, lens, 640, 480)
 	renderer.Draw(world, lens, 640, 480)
-	if allocations := testing.AllocsPerRun(10, func() { renderer.Draw(world, lens, 640, 480) }); allocations != 0 {
-		test.Errorf("an unchanged frame allocated %v times", allocations)
+	allocations := testing.AllocsPerRun(1, func() {
+		for range framesCounted {
+			renderer.Draw(world, lens, 640, 480)
+		}
+	})
+	if allocations != 0 {
+		test.Errorf("%d unchanged frames allocated %v times", framesCounted, allocations)
 	}
 }
 
@@ -886,8 +891,13 @@ func TestAMeshSharedByTwoRenderersIsDrawnWithoutAllocating(test *testing.T) {
 	second := sceneRendererOn(test, quietRecorder{newRecorder()})
 	first.Draw(world, lens, 640, 480)
 	second.Draw(world, lens, 640, 480)
-	if allocations := testing.AllocsPerRun(10, func() { second.Draw(world, lens, 640, 480) }); allocations != 0 {
-		test.Errorf("a frame of a shared mesh allocates %v times, want 0", allocations)
+	allocations := testing.AllocsPerRun(1, func() {
+		for range framesCounted {
+			second.Draw(world, lens, 640, 480)
+		}
+	})
+	if allocations != 0 {
+		test.Errorf("%d frames of a shared mesh allocate %v times, want 0", framesCounted, allocations)
 	}
 	runtime.KeepAlive(first)
 }

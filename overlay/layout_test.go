@@ -343,8 +343,8 @@ func TestPaintingTheSameOverlayAgainAllocatesNothing(test *testing.T) {
 	overlay.AddNotice("anchor", "A boat came in", graphics.Vector{})
 	frame := testFrame()
 	painter.paint(overlay, nil, frame)
-	if allocations := testing.AllocsPerRun(10, func() { painter.paint(overlay, nil, frame) }); allocations != 0 {
-		test.Fatalf("painting the overlay again allocated %v times a frame", allocations)
+	if allocations := framesAllocations(func() { painter.paint(overlay, nil, frame) }); allocations != 0 {
+		test.Fatalf("painting the overlay %d times again allocated %v times", framesCounted, allocations)
 	}
 }
 
