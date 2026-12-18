@@ -113,7 +113,6 @@ func TestALightOfNoIntensityAddsNothing(test *testing.T) {
 // light away) take no place among a draw's MaxLightsPerDraw: four of them nearer the crate than a
 // lit lamp leave the crate lit by it, not dark.
 func TestLightsThatGiveNoLightLeaveTheirPlacesToOnesThatDo(test *testing.T) {
-	test.Skip("hunter: prepareLights keeps a light of intensity 0 or below in reach, so nearestLights gives it a place and the lit lamp behind it is left out (round 360)")
 	var lights []scene.PointLight
 	for index, intensity := range []float32{0, -1, 0, -0.5} {
 		off := lamp(float32(index+1), 0, 0, 20)

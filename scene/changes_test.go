@@ -268,3 +268,22 @@ func TestADirtySecondDataTextureIsNamedByItsIndex(test *testing.T) {
 		test.Errorf("taken, the mark is gone, got %q", untaken)
 	}
 }
+
+// A program that adds an instance and marks only it (MarkChanged rather than Dirty) has every
+// instance prepared again, as Dirty would: a renderer's lists were made for the old number, and
+// the new instance would otherwise never be drawn. Removing one does the same.
+func TestAddingOrRemovingInstancesPreparesEveryInstanceAgain(test *testing.T) {
+	instances := tenInstances()
+	seen := instances.TakeChanges()
+	instances.Transforms = append(instances.Transforms, graphics.Identity())
+	instances.MarkChanged(10)
+	seen = instances.TakeChanges()
+	if changed, whole := instances.ChangedSince(seen - 1); !whole {
+		test.Errorf("after an instance was added and marked: got %v, want every instance", changed)
+	}
+	instances.Transforms = instances.Transforms[:5]
+	instances.TakeChanges()
+	if changed, whole := instances.ChangedSince(seen); !whole {
+		test.Errorf("after instances were removed unmarked: got %v, want every instance", changed)
+	}
+}

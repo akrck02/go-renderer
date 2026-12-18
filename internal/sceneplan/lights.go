@@ -44,7 +44,9 @@ func (planner *Planner) prepareLights(world *scene.Scene) []FrameLight {
 		colour := graphics.Vector{light.Color[0] * intensity, light.Color[1] * intensity, light.Color[2] * intensity, 1}
 		// the inner radius stays short of the outer one: a fade over no distance is undefined in GLSL
 		inner, outer := min(max(light.Inner, 0), light.Outer*innerShareMost), light.Outer
-		if !isLight(colour, inner) {
+		// a lamp switched off, or one that would take light away, lights nothing either, and must
+		// not take a place among a draw's few from a lamp that is lit
+		if intensity <= 0 || !isLight(colour, inner) {
 			colour, inner, outer = graphics.Vector{}, 0, 0 // kept, so the lights after it keep their indices, but in no one's reach
 		}
 		lights = append(lights, FrameLight{Position: position, Color: colour, Inner: inner, Outer: outer})

@@ -65,8 +65,8 @@ baseline table; the rows are in the results.
 * **Partial uploads**: `Instances.MarkChanged(indices...)` updates only those instances
   in the grid (their cell box grows if they move away) and rewrites only their slot in each batch
   holding them (`glBufferSubData`). Updating 1,000 of 87,000 instances costs 1.3 ms on the
-  processor against 20.3 ms to prepare the grid again (plus a full upload). `Dirty` still
-  prepares everything again when instances are added or removed.
+  processor against 20.3 ms to prepare the grid again (plus a full upload). `Dirty`
+  prepares everything again, as a change in the number of instances does by itself.
 * **Processor side**: without timers it takes 0.7–1.4 ms per frame, so caching the
   command list is not worth it yet.
 * **Sky**: instead of a lower resolution (stars are one pixel wide), the sky is drawn

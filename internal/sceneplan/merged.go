@@ -15,9 +15,11 @@ type MergedBatch struct {
 	packed []float32
 	merged []*scene.Mesh // the copies, largestMergedVertices at most in each; stale when the batch changed
 	stale  bool
-	// mesh and count are what merged was made from
-	mesh  *scene.Mesh
-	count int
+	// mesh and count are what merged was made from, and textured whether its material was:
+	// copies merged untextured have no UVs, so a texture given later merges them again
+	mesh     *scene.Mesh
+	count    int
+	textured bool
 }
 
 // largestMergedVertices is the most vertices a merged mesh holds: as many as 16-bit indices can
@@ -29,7 +31,8 @@ const largestMergedVertices = math.MaxUint16
 // largestMergedVertices vertices at most, making them when needed. The mesh's Dirty mark is taken
 // already: InstanceBatches takes every level's.
 func (batch *MergedBatch) MergedFor(mesh *scene.Mesh, count int) []*scene.Mesh {
-	if len(batch.merged) > 0 && !batch.stale && batch.mesh == mesh && batch.count == count {
+	textured := IsTextured(mesh.Material)
+	if len(batch.merged) > 0 && !batch.stale && batch.mesh == mesh && batch.count == count && batch.textured == textured {
 		return batch.merged
 	}
 	copiesPerMesh := max(largestMergedVertices/max(mesh.VertexCount(), 1), 1)
@@ -39,7 +42,7 @@ func (batch *MergedBatch) MergedFor(mesh *scene.Mesh, count int) []*scene.Mesh {
 		MergeInstances(merged, mesh, batch.packed[first*FloatsPerInstance:], min(copiesPerMesh, count-first))
 		merged.Dirty = true // upload it again, into the same buffers
 	}
-	batch.stale, batch.mesh, batch.count = false, mesh, count
+	batch.stale, batch.mesh, batch.count, batch.textured = false, mesh, count, textured
 	return batch.merged
 }
 

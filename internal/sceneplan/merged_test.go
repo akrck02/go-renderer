@@ -354,7 +354,6 @@ func editedNode(simpler bool) (*scene.Node, *scene.Scene) {
 // Without them a backend projects UVs from the copies' placed vertices, and the texture runs
 // across the forest instead of over each tree.
 func TestMergedCopiesTakeUVsWhenTheirMaterialIsGivenATextureLater(test *testing.T) {
-	test.Skip("hunter: MergedFor merges again only when the batch, its mesh or its count changed, and MergeInstances asks UVsToDraw then, so a texture given later finds copies with no UVs (round 360)")
 	node, world := editedNode(false)
 	node.Mesh.Material = &scene.Material{}
 	planner := NewPlanner(MergingStore{})
@@ -383,4 +382,21 @@ func firstCopyDiffers(merged []*scene.Mesh, node *scene.Node) string {
 		return fmt.Sprintf("the first vertex is coloured %v, want %v", colour, drawn.Colors[0:4])
 	}
 	return ""
+}
+
+// An instance a program adds and marks with MarkChanged alone, not Dirty, is drawn: the
+// instances' record takes a new number of them as Dirty, so the planner sorts them again.
+func TestAnInstanceAddedAndOnlyMarkedIsDrawn(test *testing.T) {
+	node, world := editedNode(false)
+	planner := NewPlanner(MergingStore{})
+	mergedCopies(planner, world, node) // two copies
+	node.Instances.Transforms = inFront(3)
+	node.Instances.MarkChanged(2)
+	drawn := 0
+	for _, merged := range mergedCopies(planner, world, node) {
+		drawn += merged.VertexCount() / node.Mesh.VertexCount()
+	}
+	if drawn != 3 {
+		test.Errorf("after a third instance was added and marked, %d copies are drawn; want 3", drawn)
+	}
 }
