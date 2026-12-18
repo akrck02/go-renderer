@@ -31,6 +31,8 @@ Commands wholly outside the current clip are left out as they are added. So the 
 scrolled list out of sight cost nothing to paint. A text goes when its line misses the clip above
 or below, or starts past its right edge. `Fingerprint(seed)` sums up a list in one number. A window
 that draws on demand compares it with the last frame's, to skip a frame that would look the same.
+`PlainFingerprint()` is the same sum without a seed. It allocates nothing, so the 3DS works it out
+for every list, every frame.
 
 Coordinates are **layout pixels** from the top-left corner, the same units as the cursor in
 `input.State`. On a high-density screen the renderer doubles them. So sizes match on every screen,

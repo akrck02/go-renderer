@@ -126,18 +126,3 @@ func TestQuadsBecomeFourCornersInRunsOfPicturesOrNone(test *testing.T) {
 		test.Fatalf("pictured corner %v", pictured)
 	}
 }
-
-// A list that draws the same as the frame before is drawn from its kept corners, read sharp or
-// blended as they were kept (paintedList.sharp). A picture switched to Image.Sharp (pixel art) is
-// drawn differently, as draw2d's own Fingerprint knows, so the quick fingerprint must change too,
-// or the picture stays blended until something else in the list changes.
-func TestDrawingAPictureSharpChangesTheQuickFingerprint(test *testing.T) {
-	picture := draw2d.NewBlankImage(4, 4)
-	var list draw2d.List
-	list.Image(picture, draw2d.Rectangle{Width: 40, Height: 40}, 0, draw2d.Color{1, 1, 1, 1})
-	blended := quickFingerprint(&list)
-	picture.Sharp = true
-	if quickFingerprint(&list) == blended {
-		test.Error("a picture drawn sharp instead of blended keeps the quick fingerprint")
-	}
-}

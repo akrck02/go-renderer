@@ -64,7 +64,7 @@ func drawingPaths(test *testing.T) []framePath {
 			_ = lampUniformsOf(draws, frameLights)
 			_ = lightKeyOf(shadingFor(environment, daylight, viewpoint.Lens{})).closeTo(key.light)
 		}},
-		{"fingerprinting and laying out a list", func() { _ = layoutOf(quickFingerprint(list), 320, 240, painter, 0) }},
+		{"fingerprinting and laying out a list", func() { _ = layoutOf(list.PlainFingerprint(), 320, 240, painter, 0) }},
 		{"writing rectangles and lights", func() {
 			runs = writeQuadVertices(quadVertices, runs[:0], quads, 512, 1024)
 			runs = writeLightVertices(lightVertices, runs[:0], lights, lightings, 64)

@@ -158,6 +158,7 @@ type List struct {
 | `func (list *List) Image(picture *Image, area Rectangle, radius float32, tint Color)` | Image draws a picture covering a rounded rectangle: scaled to fill it, and cropped evenly at the sides or at the top and bottom when their shapes differ, as photos fill cards and avatars. |
 | `func (list *List) IsEmpty() bool` | IsEmpty tells whether the list has nothing to draw. |
 | `func (list *List) Lighting(ambient Color)` | Lighting lights what was drawn before it in the list, in its layer and those under it, with the lights added since the last Lighting, over an ambient colour (its alpha, the ambient's intensity: 1 is plain daylight, less dims what no light reaches). |
+| `func (list *List) PlainFingerprint() uint64` | PlainFingerprint is Fingerprint without a seed: the same list gives the same number in every run. |
 | `func (list *List) PointLight(x, y, inner, outer float32, color Color)` | PointLight adds a disc of light round a point (x, y): full inside inner, fading to nothing at outer, in layout pixels, of a colour whose alpha is its intensity. |
 | `func (list *List) PopClip()` | PopClip returns to the clip before the last PushClip. |
 | `func (list *List) PushClip(area Rectangle)` | PushClip limits the following commands to a rectangle, inside the current clip if there is one. |

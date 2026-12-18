@@ -202,7 +202,7 @@ func (renderer *FlatRenderer) PaintOver(surface Surface, list *draw2d.List) {
 		return
 	}
 	painted := renderer.nextPaintedList()
-	fingerprint := quickFingerprint(list)
+	fingerprint := list.PlainFingerprint()
 	same := painted.vertices.data != nil && painted.made == layoutOf(fingerprint, width, height, renderer.painter, renderer.picturesSize)
 	if !same {
 		if !renderer.paintList(painted, list, width, height) {

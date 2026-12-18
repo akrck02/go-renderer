@@ -165,6 +165,8 @@ func TestListsThatDrawDifferentlyHaveDifferentFingerprints(test *testing.T) {
 	pairs := map[string][2]func(list *List){
 		"a weight": {func(list *List) { list.Text("Faro", 0, 20, 12, Regular, ink) },
 			func(list *List) { list.Text("Faro", 0, 20, 12, Medium, ink) }},
+		"a letter": {func(list *List) { list.Text("Faro", 0, 20, 12, Regular, ink) },
+			func(list *List) { list.Text("Fara", 0, 20, 12, Regular, ink) }},
 		"a blur": {func(list *List) { list.Backdrop(area, 4, 2) }, func(list *List) { list.Backdrop(area, 4, 3) }},
 		"a border's opacity": {func(list *List) { list.Rectangle(area, 0, Transparent, Color{1, 1, 1, 1}, 2) },
 			func(list *List) { list.Rectangle(area, 0, Transparent, Color{1, 1, 1, 0.5}, 2) }},
@@ -179,6 +181,9 @@ func TestListsThatDrawDifferentlyHaveDifferentFingerprints(test *testing.T) {
 		pair[1](&other)
 		if one.Fingerprint(seed) == other.Fingerprint(seed) {
 			test.Errorf("lists that differ in %s have the same fingerprint", name)
+		}
+		if one.PlainFingerprint() == other.PlainFingerprint() {
+			test.Errorf("lists that differ in %s have the same plain fingerprint", name)
 		}
 	}
 }
@@ -360,10 +365,28 @@ func TestDrawingAPictureSharpChangesTheFingerprint(test *testing.T) {
 	picture := NewBlankImage(4, 4)
 	var list List
 	list.Image(picture, Rectangle{Width: 40, Height: 40}, 0, Color{1, 1, 1, 1})
-	blended := list.Fingerprint(seed)
+	blended, plainBlended := list.Fingerprint(seed), list.PlainFingerprint()
 	picture.Sharp = true
 	if list.Fingerprint(seed) == blended {
 		test.Error("a picture drawn sharp instead of blended keeps the fingerprint")
+	}
+	if list.PlainFingerprint() == plainBlended {
+		test.Error("a picture drawn sharp instead of blended keeps the plain fingerprint")
+	}
+}
+
+// A console works out the plain fingerprint of each list every frame, where a heap allocation
+// costs a pause, so it must allocate nothing; and the same list must give the same number.
+func TestAPlainFingerprintIsSteadyAndAllocatesNothing(test *testing.T) {
+	var list List
+	list.Rectangle(Rectangle{Width: 30, Height: 40}, 4, Color{1, 1, 1, 1}, Color{}, 0)
+	list.Text("Faro", 5, 20, 12, Medium, ink)
+	list.Image(NewBlankImage(4, 4), Rectangle{Width: 40, Height: 40}, 0, Color{1, 1, 1, 1})
+	if list.PlainFingerprint() != list.PlainFingerprint() {
+		test.Fatal("the same list gives two plain fingerprints")
+	}
+	if allocations := testing.AllocsPerRun(20, func() { _ = list.PlainFingerprint() }); allocations != 0 {
+		test.Errorf("a plain fingerprint allocates %v times", allocations)
 	}
 }
 

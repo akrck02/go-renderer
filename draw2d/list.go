@@ -1,7 +1,6 @@
 package draw2d
 
 import (
-	"encoding/binary"
 	"hash/maphash"
 	"math"
 )
@@ -112,37 +111,68 @@ func isClippedAway(command Command) bool {
 
 // Fingerprint sums up everything the list draws in one number: two lists with the same
 // fingerprint draw the same picture (barring a hash collision). A window that draws on demand
-// compares it with the last frame's to skip drawing a frame that would look the same.
+// compares it with the last frame's to skip drawing a frame that would look the same. The seed
+// starts the sum somewhere else in each run of the program; PlainFingerprint starts it nowhere.
 func (list *List) Fingerprint(seed maphash.Seed) uint64 {
-	var hash maphash.Hash
-	hash.SetSeed(seed)
-	var buffer [4 * 28]byte
+	return list.fingerprintFrom(fingerprintStart ^ maphash.String(seed, ""))
+}
+
+// PlainFingerprint is Fingerprint without a seed: the same list gives the same number in every
+// run. It allocates nothing, so a console can afford it every frame.
+func (list *List) PlainFingerprint() uint64 {
+	return list.fingerprintFrom(fingerprintStart)
+}
+
+// The fingerprint is FNV-1a (www.isthe.com/chongo/tech/comp/fnv, public domain), mixing in a
+// 32-bit word at a time instead of a byte: fingerprintStart is its 64-bit offset basis and
+// fingerprintPrime its 64-bit prime. Each command's own words come before its text, so they also
+// mark where one text ends and the next begins: "ab"+"c" and "a"+"bc" differ.
+const (
+	fingerprintStart uint64 = 14695981039346656037
+	fingerprintPrime uint64 = 1099511628211
+)
+
+// fingerprintFrom mixes every command of the list into a sum that starts at start.
+func (list *List) fingerprintFrom(start uint64) uint64 {
+	hash := start
 	for index := range list.Commands {
-		command := &list.Commands[index]
-		values := [...]float32{
-			float32(command.Kind), float32(command.Layer), float32(command.Weight), boolNumber(command.HasClip),
-			command.Area.X, command.Area.Y, command.Area.Width, command.Area.Height,
-			command.Clip.X, command.Clip.Y, command.Clip.Width, command.Clip.Height,
-			command.Radius, command.BorderWidth, command.Blur, command.Size, command.Baseline,
-			command.Fill[0], command.Fill[1], command.Fill[2], command.Fill[3],
-			command.Border[0], command.Border[1], command.Border[2], command.Border[3],
-		}
-		for position, value := range values {
-			binary.LittleEndian.PutUint32(buffer[position*4:], math.Float32bits(value))
-		}
-		hash.Write(buffer[:len(values)*4])
-		hash.WriteString(command.Text)
-		hash.WriteByte(0) // so "ab"+"c" and "a"+"bc" differ
-		if command.Picture != nil {
-			// the picture, its version (a video's next frame is a new picture to draw) and how it
-			// is scaled
-			binary.LittleEndian.PutUint64(buffer[0:], command.Picture.Number())
-			binary.LittleEndian.PutUint64(buffer[8:], command.Picture.version)
-			buffer[16] = byte(boolNumber(command.Picture.Sharp))
-			hash.Write(buffer[:17])
-		}
+		hash = mixedCommand(hash, &list.Commands[index])
 	}
-	return hash.Sum64()
+	return hash
+}
+
+// mixedCommand is a fingerprint with everything one command draws mixed in.
+func mixedCommand(hash uint64, command *Command) uint64 {
+	for _, value := range [...]float32{
+		float32(command.Kind), float32(command.Layer), float32(command.Weight), boolNumber(command.HasClip),
+		command.Area.X, command.Area.Y, command.Area.Width, command.Area.Height,
+		command.Clip.X, command.Clip.Y, command.Clip.Width, command.Clip.Height,
+		command.Radius, command.BorderWidth, command.Blur, command.Size, command.Baseline,
+		command.Fill[0], command.Fill[1], command.Fill[2], command.Fill[3],
+		command.Border[0], command.Border[1], command.Border[2], command.Border[3],
+	} {
+		hash = mixed(hash, math.Float32bits(value))
+	}
+	for position := range len(command.Text) {
+		hash = mixed(hash, uint32(command.Text[position]))
+	}
+	if command.Picture == nil {
+		return hash
+	}
+	// the picture, its version (a video's next frame is a new picture to draw) and how it is scaled
+	hash = mixedWide(hash, command.Picture.Number())
+	hash = mixedWide(hash, command.Picture.version)
+	return mixed(hash, math.Float32bits(boolNumber(command.Picture.Sharp)))
+}
+
+// mixed is a fingerprint with one more word mixed in.
+func mixed(hash uint64, value uint32) uint64 {
+	return (hash ^ uint64(value)) * fingerprintPrime
+}
+
+// mixedWide is a fingerprint with a 64-bit value mixed in, one half after the other.
+func mixedWide(hash uint64, value uint64) uint64 {
+	return mixed(mixed(hash, uint32(value)), uint32(value>>32))
 }
 
 func boolNumber(value bool) float32 {
