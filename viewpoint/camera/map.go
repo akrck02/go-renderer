@@ -61,9 +61,15 @@ func (view *Map) Update(state *input.State, seconds float64, camera *viewpoint.L
 		stickX, stickY := finiteStick(state.Stick())
 		view.move(stickX*view.Span*mapStickSpanPerSecond*seconds, stickY*view.Span*mapStickSpanPerSecond*seconds) // the stick moves the map as the arrows do
 	}
-	view.Span = clamp(view.Span, view.MinimumSpan, view.MaximumSpan)
+	view.SetSpan(view.Span)
 	view.Target = targetOnGround(view.Target, view.TargetLimits, view.Ground, view.VerticalScale)
 	view.place(camera)
+}
+
+// SetSpan makes the map show a span of ground, held between MinimumSpan and MaximumSpan: set
+// straight away, so what reads Span before the next Update reads a span the map can show.
+func (view *Map) SetSpan(span float64) {
+	view.Span = clamp(span, view.MinimumSpan, view.MaximumSpan)
 }
 
 // isometricHeading is how far the isometric view is turned from the top view's: its top faces

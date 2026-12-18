@@ -97,20 +97,21 @@ func (ray Ray) PointOnGround(ground func(x, z float32) (float32, bool), vertical
 	if !crosses {
 		return graphics.Vector{}, false
 	}
-	above := func(distance float32) (bool, bool) {
+	// where there is no ground, the ray counts as above it: else the search, and refine's narrowing,
+	// would take the missing ground for ground at height 0
+	above := func(distance float32) bool {
 		point := ray.At(distance)
 		height, found := ground(point[0], point[2])
-		return point[1] > height*verticalScale, found
+		return !found || point[1] > height*verticalScale
 	}
-	previous := start
-	wasAbove, _ := above(start)
+	previous, wasAbove := start, above(start)
 	for sample := 1; sample <= groundSamples; sample++ {
 		distance := start + (end-start)*float32(sample)/groundSamples
-		isAbove, found := above(distance)
-		if found && wasAbove && !isAbove {
+		isAbove := above(distance)
+		if wasAbove && !isAbove {
 			return ray.refine(above, previous, distance, verticalScale), true
 		}
-		previous, wasAbove = distance, isAbove || !found
+		previous, wasAbove = distance, isAbove
 	}
 	return graphics.Vector{}, false
 }
@@ -128,10 +129,10 @@ func (ray Ray) slab(lowest, highest float32) (start, end float32, crosses bool) 
 }
 
 // refine narrows the crossing between a distance above the ground and one below it.
-func (ray Ray) refine(above func(float32) (bool, bool), over, under, verticalScale float32) graphics.Vector {
+func (ray Ray) refine(above func(float32) bool, over, under, verticalScale float32) graphics.Vector {
 	for range 40 {
 		middle := (over + under) / 2
-		if isAbove, _ := above(middle); isAbove {
+		if above(middle) {
 			over = middle
 		} else {
 			under = middle

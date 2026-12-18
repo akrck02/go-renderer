@@ -132,3 +132,15 @@ func TestTheEKeyTurnsTheMapAQuarterSoEastIsUp(test *testing.T) {
 		test.Errorf("after E: %d turns, screen up %v; want east up", view.Turns, seen.Up)
 	}
 }
+
+// A span set from outside (a starting zoom, a program's zoom) is held to what the map can show at
+// once, not at the next Update: whatever reads Span in between reads a span the map shows.
+func TestASpanSetIsHeldToTheMapsLimitsAtOnce(test *testing.T) {
+	view := NewMap(graphics.Vector{0, 0, 0, 1}, 10)
+	for _, span := range []float64{view.MaximumSpan * 10, view.MinimumSpan / 10, (view.MinimumSpan + view.MaximumSpan) / 2} {
+		view.SetSpan(span)
+		if want := min(max(span, view.MinimumSpan), view.MaximumSpan); view.Span != want {
+			test.Errorf("a span set to %v is %v; want %v", span, view.Span, want)
+		}
+	}
+}

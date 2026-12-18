@@ -67,6 +67,7 @@ func (view View) PointOnGround(x, y float64) (graphics.Vector, bool) {
 // maximum): they aim at its middle and the map's span fits it in the window. It takes effect after
 // this step, as when a program opens another part of what it edits. A rectangle of nothing (a
 // minimum past its maximum, as the bounds of nothing are) or not finite leaves the cameras as they were.
+// It moves the orbit and the map, not the walker: someone walking stays where they stand.
 func (view View) FrameGround(minimumX, minimumZ, maximumX, maximumZ float32) {
 	if view.session != nil { // a View a program made itself has no session to ask
 		view.session.framing = &[4]float32{minimumX, minimumZ, maximumX, maximumZ}
@@ -94,7 +95,7 @@ func (session *viewer) applyFraming(app *window.Application) {
 		span = max(depth, width*float64(pixelsHigh)/float64(pixelsWide))
 	}
 	if span > 0 {
-		session.cameras.mapView.Span = min(max(span, session.cameras.mapView.MinimumSpan), session.cameras.mapView.MaximumSpan)
+		session.cameras.mapView.SetSpan(span)
 	}
 	app.Input.RequestFrame(0)
 }
@@ -113,7 +114,8 @@ func framesGround(rectangle *[4]float32) bool {
 }
 
 // ZoomBy asks the cameras to come nearer by a factor (2 shows half as much, 0.5 twice as much),
-// keeping what they aim at, as a zoom button does. It takes effect after this step.
+// keeping what they aim at, as a zoom button does. It takes effect after this step. Like
+// FrameGround it moves the orbit and the map, not the walker.
 func (view View) ZoomBy(factor float64) {
 	if view.session != nil && factor > 0 {
 		view.session.zoom *= factor
@@ -131,7 +133,7 @@ func (session *viewer) applyZoom(app *window.Application) {
 		return
 	}
 	session.zoom = 1
-	session.cameras.mapView.Span = min(max(session.cameras.mapView.Span/factor, session.cameras.mapView.MinimumSpan), session.cameras.mapView.MaximumSpan)
+	session.cameras.mapView.SetSpan(session.cameras.mapView.Span / factor)
 	session.cameras.orbit.Distance /= factor
 	app.Input.RequestFrame(0)
 }

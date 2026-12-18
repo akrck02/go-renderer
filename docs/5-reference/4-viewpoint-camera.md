@@ -72,6 +72,7 @@ type Map struct {
 | `func NewMap(target graphics.Vector, sceneSize float32) *Map` | NewMap returns a map of a scene of the given size (in world units), showing all of it. |
 | `func (view *Map) Face(heading float64)` | Face turns the map by quarter turns so that the screen's top faces as near heading as it can. |
 | `func (view *Map) Heading() float64` | Heading is the way the screen's top faces along the ground: north in the top view, north-east in the isometric one, a quarter turn further for each of Turns. |
+| `func (view *Map) SetSpan(span float64)` | SetSpan makes the map show a span of ground, held between MinimumSpan and MaximumSpan: set straight away, so what reads Span before the next Update reads a span the map can show. |
 | `func (view *Map) Update(state *input.State, seconds float64, camera *viewpoint.Lens)` | Update applies this frame's input and places the camera. |
 
 ### Orbit

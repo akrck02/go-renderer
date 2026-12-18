@@ -268,7 +268,6 @@ func TestFramingGroundNoCameraCanAimAtLeavesTheCamerasFinite(test *testing.T) {
 // A program shows its zoom from View.Span, so the span it reads is always one the map can show:
 // a starting zoom past the widest span is held to it before the first step, not after it.
 func TestTheSpanAProgramReadsIsWithinTheMapsLimitsFromTheFirstStep(test *testing.T) {
-	test.Skip("hunter: Start.Zoom multiplies the map's span, which is only held to MaximumSpan by the map's first Update, after the first step's edit has read it: the island reads 2520 where the map shows 756 (round 345)")
 	session := newViewer(sample.Island())
 	options := DefaultOptions()
 	options.Start.Map, options.Start.Zoom = true, 10

@@ -113,7 +113,7 @@ func (session *viewer) start(options Start) {
 	}
 	if options.Map || options.Isometric {
 		session.enterMap(options.Isometric)
-		session.cameras.mapView.Span *= zoomOrOne(options.Zoom)
+		session.cameras.mapView.SetSpan(session.cameras.mapView.Span * zoomOrOne(options.Zoom))
 	}
 	session.cameras.orbit.Distance *= zoomOrOne(options.Zoom)
 	session.sun.place(&session.world.Environment, options.SunAzimuthDegrees, options.SunElevationDegrees)

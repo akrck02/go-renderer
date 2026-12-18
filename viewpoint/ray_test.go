@@ -348,7 +348,6 @@ func TestANearlyLevelRayMeetsAPlaneFarAhead(test *testing.T) {
 // height 0 the search took the none outside for ground at height 0, so the ray seemed under it
 // there, and the crossing was narrowed to the wrong side of the edge.
 func TestAPointFoundAtTheGroundsEdgeIsOnTheGround(test *testing.T) {
-	test.Skip("hunter: at the edge of ground below height 0, refine treats the missing ground outside as height 0 and returns a point just outside the ground (round 345)")
 	for _, height := range []float32{10, -10} {
 		ground := func(x, _ float32) (float32, bool) {
 			if x < 0 {
