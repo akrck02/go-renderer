@@ -21,6 +21,8 @@ var (
 	FrameNotSaved = failure.Define("metal.frame-not-saved", "the frame could not be saved")
 	// NothingCaptured is a capture to a picture that drew nothing.
 	NothingCaptured = failure.Define("metal.nothing-captured", "the capture drew nothing")
+	// PictureShrunk is a picture wider or taller than the GPU's largest texture, drawn smaller.
+	PictureShrunk = failure.Define("metal.picture-shrunk", "a picture was larger than the device's largest texture, and is drawn shrunk to fit")
 	// NotImplemented is what the immediate-mode Window and Renderer return until they are built.
 	NotImplemented = failure.Define("metal.not-implemented", "the Metal immediate-mode renderer is not implemented yet")
 )

@@ -11,6 +11,7 @@ import (
 	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/internal/collectortest"
+	"github.com/akrck02/go-renderer/internal/fitting"
 	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/viewpoint"
@@ -82,7 +83,7 @@ func TestATintedTextureRepeatsAcrossItsSurface(test *testing.T) {
 // uploaded once, and once more after it changes, however many frames are drawn.
 func TestATextureOnAHundredMeshesIsUploadedOnce(test *testing.T) {
 	renderer := newTextureTestRenderer(test)
-	renderer.textures.largestSide = 8 // each picture is shrunk too, and its copy goes with it
+	renderer.textures.shrunk = fitting.NewPictures(8) // each picture is shrunk too, and its copy goes with it
 	renderer.textures.warn = func(error) {}
 	world, lens := twoTintedQuads()
 	material := world.Nodes[0].Mesh.Material
@@ -191,7 +192,7 @@ func TestAMaterialGivenNewPicturesDeletesTheTexturesAndCopiesItLetGoOf(test *tes
 	if live := liveTextures(textureHandles); live > spare {
 		test.Errorf("%d of the %d pictures' textures are still on the GPU", live, pictures)
 	}
-	if kept := len(renderer.textures.shrunk); kept > spare+1 { // and the checker picture's
+	if kept := renderer.textures.shrunk.Kept(); kept > spare+1 { // and the checker picture's
 		test.Errorf("%d of the %d pictures' shrunk copies are still kept", kept, pictures)
 	}
 }
@@ -231,19 +232,19 @@ func TestAMaterialWithAPictureOfNoPixelsDoesNotStopTheFrame(test *testing.T) {
 func TestAPictureLargerThanTheDeviceAllowsIsShrunkOnceAndToldOnce(test *testing.T) {
 	renderer := newTextureTestRenderer(test)
 	store := renderer.textures
-	if store.largestSide != largestTextureSide() {
-		test.Fatalf("the store's largest side is %d, the driver's %d", store.largestSide, largestTextureSide())
+	if store.shrunk.LargestSide() != largestTextureSide() {
+		test.Fatalf("the store's largest side is %d, the driver's %d", store.shrunk.LargestSide(), largestTextureSide())
 	}
 	const smallLargestSide = 16
-	store.largestSide = smallLargestSide
+	store.shrunk = fitting.NewPictures(smallLargestSide)
 	var warnings []error
 	store.warn = func(problem error) { warnings = append(warnings, problem) }
 	world, lens := twoTintedQuads() // one 64-pixel picture, smooth and sharp
 	for range 3 {
 		renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
 	}
-	if store.shrinks != 1 {
-		test.Errorf("after three frames of one picture drawn two ways: %d shrinks; want 1", store.shrinks)
+	if store.shrunk.Shrinks() != 1 {
+		test.Errorf("after three frames of one picture drawn two ways: %d shrinks; want 1", store.shrunk.Shrinks())
 	}
 	checkTextureSize(test, findTexture(renderer, world.Nodes[0].Mesh.Material.Texture), smallLargestSide, smallLargestSide)
 	wide := &scene.Texture{Picture: draw2d.NewBlankImage(64, 8)}
@@ -271,7 +272,7 @@ func checkTextureSize(test *testing.T, uploaded *handles.Uploaded[uint32], wantW
 func TestAChangedPictureIsShrunkAgainInPlaceOfItsOldCopy(test *testing.T) {
 	renderer := newTextureTestRenderer(test)
 	store := renderer.textures
-	store.largestSide = 16
+	store.shrunk = fitting.NewPictures(16)
 	store.warn = func(error) {} // told once, which the test above checks
 	world, lens := twoTintedQuads()
 	renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
@@ -279,7 +280,7 @@ func TestAChangedPictureIsShrunkAgainInPlaceOfItsOldCopy(test *testing.T) {
 	picture.Pixels.SetNRGBA(0, 0, color.NRGBA{255, 0, 0, 255})
 	picture.Changed()
 	renderer.Draw(world, lens, texturedWidth, texturedHeight, 0)
-	if store.shrinks != 2 || len(store.shrunk) != 1 {
-		test.Errorf("after the picture changed: %d shrinks, %d copies kept; want 2 and 1", store.shrinks, len(store.shrunk))
+	if store.shrunk.Shrinks() != 2 || store.shrunk.Kept() != 1 {
+		test.Errorf("after the picture changed: %d shrinks, %d copies kept; want 2 and 1", store.shrunk.Shrinks(), store.shrunk.Kept())
 	}
 }

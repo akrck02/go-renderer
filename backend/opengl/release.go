@@ -61,7 +61,7 @@ func (list undoList) undo(err error) error {
 // deleteAll deletes every texture of the store and its placeholder.
 func (store *textureStore) deleteAll() {
 	store.textures.DeleteAll()
-	clear(store.shrunk)
+	store.shrunk.Clear()
 	gl.DeleteTextures(1, &store.placeholder)
 }
 

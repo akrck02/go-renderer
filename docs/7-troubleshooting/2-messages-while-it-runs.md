@@ -120,9 +120,9 @@ the frame still draws. This one means a picture was wider or taller than the gra
 hold, so it was shrunk to fit, and looks softer. Give pictures at the size they are drawn: a
 phone's or a browser's chip may hold far fewer pixels a side than a desktop's.
 
-### `WARN opengl.picture-shrunk: a picture was larger than the device's largest texture, …`
+### `WARN opengl.picture-shrunk` or `WARN metal.picture-shrunk: a picture was larger than …`
 
-The same, from the desktop's scene renderer: a picture longer than the graphics card's largest
+The same, from the desktop's scene renderers: a picture longer than the graphics card's largest
 texture (16,384 pixels a side or more) was shrunk to fit. Such a picture is rarely what you meant
 to draw; save it at the size it is drawn.
 

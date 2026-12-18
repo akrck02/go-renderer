@@ -183,9 +183,9 @@ func TestOnePictureUnderTwoSamplersIsShrunkOnceAndSentOnceASampling(test *testin
 	for range 3 {
 		renderer.Draw(world, lens, 640, 480)
 	}
-	if renderer.textures.shrinks != 1 || fake.pictures != 2 {
+	if renderer.textures.shrunk.Shrinks() != 1 || fake.pictures != 2 {
 		test.Errorf("three frames shrank the shared picture %d times and sent it %d; want once, and once for each of 2 samplings",
-			renderer.textures.shrinks, fake.pictures)
+			renderer.textures.shrunk.Shrinks(), fake.pictures)
 	}
 }
 
@@ -260,8 +260,8 @@ func TestAPictureChangedAfterBeingDrawnTwoWaysIsSentOnceMoreASampling(test *test
 	for range 3 {
 		renderer.Draw(world, lens, 640, 480)
 	}
-	if renderer.textures.shrinks != 2 || fake.pictures != 4 {
-		test.Errorf("a change after two samplings shrank %d times and sent %d in all; want 2 and 4", renderer.textures.shrinks, fake.pictures)
+	if renderer.textures.shrunk.Shrinks() != 2 || fake.pictures != 4 {
+		test.Errorf("a change after two samplings shrank %d times and sent %d in all; want 2 and 4", renderer.textures.shrunk.Shrinks(), fake.pictures)
 	}
 }
 
@@ -317,13 +317,13 @@ func TestAPictureDrawnTwoWaysIsShrunkOnce(test *testing.T) {
 	world.Nodes = []*scene.Node{triangle(&scene.Material{Texture: &scene.Texture{Picture: picture}}, uvs),
 		triangle(&scene.Material{Texture: &scene.Texture{Picture: picture, Sharp: true}}, uvs)}
 	renderer.Draw(world, lens, 640, 480)
-	if renderer.textures.shrinks != 1 || fake.textureUploads != 2 {
-		test.Fatalf("shrunk %d times and uploaded %d, want once and twice", renderer.textures.shrinks, fake.textureUploads)
+	if renderer.textures.shrunk.Shrinks() != 1 || fake.textureUploads != 2 {
+		test.Fatalf("shrunk %d times and uploaded %d, want once and twice", renderer.textures.shrunk.Shrinks(), fake.textureUploads)
 	}
 	picture.Changed()
 	renderer.Draw(world, lens, 640, 480)
-	if renderer.textures.shrinks != 2 {
-		test.Errorf("after a change the picture was shrunk %d times in all, want 2", renderer.textures.shrinks)
+	if renderer.textures.shrunk.Shrinks() != 2 {
+		test.Errorf("after a change the picture was shrunk %d times in all, want 2", renderer.textures.shrunk.Shrinks())
 	}
 }
 

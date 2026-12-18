@@ -3,7 +3,6 @@ package gles
 import (
 	"image"
 
-	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/internal/fitting"
 	"github.com/akrck02/go-renderer/internal/handles"
 	"github.com/akrck02/go-renderer/internal/sceneplan"
@@ -21,32 +20,23 @@ const surfaceTextureUnit = 4
 type textureStore struct {
 	functions Functions
 	textures  *handles.Textures[Texture]
-	limits    Limits   // a picture larger than the device's largest texture is shrunk to fit
-	notices   *notices // which says so, once
-	// shrunk are the pictures shrunk to fit, by picture: one shrink a version, however many
-	// samplings upload it
-	shrunk  map[uint64]shrunkPicture
-	shrinks int    // pictures shrunk so far, which tests count
-	uploads int    // pictures uploaded so far, which tests count
-	packed  []byte // a picture's rows packed together, for pictures whose rows are not
-}
-
-// shrunkPicture is a picture's pixels shrunk to fit the device, and which version of it.
-type shrunkPicture struct {
-	pixels  *image.NRGBA
-	version uint64
+	limits    Limits            // a picture larger than the device's largest texture is shrunk to fit
+	notices   *notices          // which says so, once
+	shrunk    *fitting.Pictures // one shrink a version, however many samplings upload it
+	uploads   int               // pictures uploaded so far, which tests count
+	packed    []byte            // a picture's rows packed together, for pictures whose rows are not
 }
 
 func newTextureStore(functions Functions, limits Limits, told *notices) *textureStore {
 	return &textureStore{functions: functions, textures: handles.NewTextures(functions.DeleteTexture),
-		limits: limits, notices: told, shrunk: map[uint64]shrunkPicture{}}
+		limits: limits, notices: told, shrunk: fitting.NewPictures(limits.LargestTextureSide)}
 }
 
 // beginFrame deletes the textures and shrunk copies of the pictures the program let go of, and
 // forgets what was bound: other passes may have used the unit since the last frame.
 func (store *textureStore) beginFrame() {
 	for _, picture := range store.textures.DeleteReleased() {
-		delete(store.shrunk, picture)
+		store.shrunk.Forget(picture)
 	}
 	store.textures.ForgetBound()
 }
@@ -88,7 +78,10 @@ func (store *textureStore) upload(texture *scene.Texture, uploaded *handles.Uplo
 		uploaded = store.textures.Add(texture, functions.CreateTexture())
 	}
 	functions.BindTexture(Texture2D, uploaded.Handle)
-	pixels := store.fit(picture)
+	pixels, shrunk := store.shrunk.Fit(picture.Number(), picture.Version(), picture.Pixels)
+	if shrunk {
+		store.notices.reportOnce(PictureShrunk)
+	}
 	width, height := pixels.Rect.Dx(), pixels.Rect.Dy() // smaller than the picture's when shrunk
 	functions.SetPixelStorage(UnpackAlignment, 1)
 	functions.SetTextureImage(Texture2D, 0, RGBA, width, height, RGBA, UnsignedByte, store.rows(pixels))
@@ -101,24 +94,7 @@ func (store *textureStore) upload(texture *scene.Texture, uploaded *handles.Uplo
 // deleteAll deletes every texture the store made, for Release.
 func (store *textureStore) deleteAll() {
 	store.textures.DeleteAll()
-	clear(store.shrunk)
-}
-
-// fit is a picture's pixels shrunk to the device's largest texture, when they are larger, which
-// is told once; the pixels themselves otherwise. A version is shrunk once, for every sampling.
-func (store *textureStore) fit(picture *draw2d.Image) *image.NRGBA {
-	pixels, largest := picture.Pixels, store.limits.LargestTextureSide
-	if pixels.Rect.Dx() <= largest && pixels.Rect.Dy() <= largest {
-		return pixels
-	}
-	if kept, found := store.shrunk[picture.Number()]; found && kept.version == picture.Version() {
-		return kept.pixels
-	}
-	store.notices.reportOnce(PictureShrunk)
-	shrunk := fitting.Shrink(pixels, largest)
-	store.shrunk[picture.Number()] = shrunkPicture{pixels: shrunk, version: picture.Version()}
-	store.shrinks++
-	return shrunk
+	store.shrunk.Clear()
 }
 
 // rows are a picture's pixels, row after row with nothing between: OpenGL ES 2 cannot skip the

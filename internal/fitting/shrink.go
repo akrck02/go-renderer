@@ -1,6 +1,7 @@
 // Package fitting fits what a program hands a graphics device to what the device can take: a
-// picture larger than its largest texture is shrunk, and a mesh with more vertices than its
-// indices can number is split. Backends call it when they upload, never per frame.
+// picture larger than its largest texture is shrunk (Pictures keeps the copy), and a mesh with
+// more vertices than its indices can number is split. Backends call it when they upload, never
+// per frame.
 package fitting
 
 import "image"
@@ -15,11 +16,11 @@ const channels = 4
 // painted in and smooth sampling shows no dark fringe (stb_image_resize does the same).
 const colourWeightsPerOpacity = 4096
 
-// Shrink returns the picture scaled down so neither side is longer than largestSide, keeping its
+// shrink returns the picture scaled down so neither side is longer than largestSide, keeping its
 // shape, or the picture itself when it already fits. Each new pixel is the average of the area of
 // the picture it covers, weighted by opacity, so a flat colour stays flat and a transparent
 // pixel lends next to no colour to its neighbours (colourWeightsPerOpacity).
-func Shrink(picture *image.NRGBA, largestSide int) *image.NRGBA {
+func shrink(picture *image.NRGBA, largestSide int) *image.NRGBA {
 	width, height := picture.Rect.Dx(), picture.Rect.Dy()
 	if max(width, height) <= largestSide {
 		return picture

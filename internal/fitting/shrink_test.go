@@ -20,13 +20,13 @@ func flatPicture(width, height int, shade color.NRGBA) *image.NRGBA {
 
 func TestAPictureThatFitsIsReturnedAsItIs(test *testing.T) {
 	picture := flatPicture(8, 4, color.NRGBA{R: 10, A: 255})
-	if Shrink(picture, 8) != picture {
+	if shrink(picture, 8) != picture {
 		test.Error("a picture within the largest side was copied")
 	}
 }
 
 func TestAShrunkPictureKeepsItsShapeWithinTheLargestSide(test *testing.T) {
-	shrunk := Shrink(flatPicture(16, 8, color.NRGBA{A: 255}), 4)
+	shrunk := shrink(flatPicture(16, 8, color.NRGBA{A: 255}), 4)
 	if shrunk.Rect.Dx() != 4 || shrunk.Rect.Dy() != 2 {
 		test.Errorf("16×8 into 4 gave %v, want 4×2", shrunk.Rect.Size())
 	}
@@ -36,7 +36,7 @@ func TestAFlatColourStaysFlatAtAnyFactor(test *testing.T) {
 	shade := color.NRGBA{R: 200, G: 100, B: 50, A: 180}
 	sizes := []struct{ side, largest int }{{16, 4}, {10, 4}, {1000, 3}, {7, 6}}
 	for _, size := range sizes {
-		shrunk := Shrink(flatPicture(size.side, size.side, shade), size.largest)
+		shrunk := shrink(flatPicture(size.side, size.side, shade), size.largest)
 		for y := range shrunk.Rect.Dy() {
 			for x := range shrunk.Rect.Dx() {
 				if got := shrunk.NRGBAAt(x, y); got != shade {
@@ -51,7 +51,7 @@ func TestATransparentPixelLendsNoColour(test *testing.T) {
 	picture := image.NewNRGBA(image.Rect(0, 0, 2, 1))
 	picture.SetNRGBA(0, 0, color.NRGBA{R: 255, A: 255})
 	picture.SetNRGBA(1, 0, color.NRGBA{G: 255, A: 0}) // green nobody sees
-	got := Shrink(picture, 1).NRGBAAt(0, 0)
+	got := shrink(picture, 1).NRGBAAt(0, 0)
 	if want := (color.NRGBA{R: 255, A: 128}); got != want {
 		test.Errorf("red beside a transparent pixel averaged to %v, want %v", got, want)
 	}
@@ -80,7 +80,7 @@ func TestAPixelSplitBetweenTwoNewPixelsCountsInBothByItsShare(test *testing.T) {
 	for x, shade := range []byte{0, 255, 0} {
 		picture.SetNRGBA(x, 0, color.NRGBA{R: shade, A: 255})
 	}
-	shrunk := Shrink(picture, 2) // the middle pixel falls half in each new one
+	shrunk := shrink(picture, 2) // the middle pixel falls half in each new one
 	for x := range 2 {
 		if got := shrunk.NRGBAAt(x, 0).R; got != 85 {
 			test.Errorf("new pixel %d is %d red, want 85 (a third of 255)", x, got)
@@ -96,7 +96,7 @@ func TestAPictureCutFromALargerOneIsReadWhereItStarts(test *testing.T) {
 			whole.SetNRGBA(x, y, color.NRGBA{B: 255, A: 255})
 		}
 	}
-	if got := Shrink(part, 2).NRGBAAt(0, 0); got != (color.NRGBA{B: 255, A: 255}) {
+	if got := shrink(part, 2).NRGBAAt(0, 0); got != (color.NRGBA{B: 255, A: 255}) {
 		test.Errorf("the corner cut out shrank to %v, want its own blue", got)
 	}
 }
@@ -105,7 +105,7 @@ func benchmarkShrink(b *testing.B, side, largest int) {
 	picture := flatPicture(side, side, color.NRGBA{R: 200, A: 255})
 	b.ResetTimer()
 	for b.Loop() {
-		Shrink(picture, largest)
+		shrink(picture, largest)
 	}
 }
 
@@ -115,7 +115,7 @@ func BenchmarkShrink10kTo4kByAFraction(b *testing.B)    { benchmarkShrink(b, 100
 func BenchmarkShrink16kTo4095ByAFraction(b *testing.B)  { benchmarkShrink(b, 16384, 4095) }
 
 // exactShrink is the area average worked out the slow way, in float64, pixel by pixel of the
-// result: what Shrink's two paths must agree with.
+// result: what shrink's two paths must agree with.
 func exactShrink(picture *image.NRGBA, targetWidth, targetHeight int) *image.NRGBA {
 	width, height := picture.Rect.Dx(), picture.Rect.Dy()
 	shrunk := image.NewNRGBA(image.Rect(0, 0, targetWidth, targetHeight))
@@ -149,7 +149,7 @@ func exactShrink(picture *image.NRGBA, targetWidth, targetHeight int) *image.NRG
 	return shrunk
 }
 
-// Shrink, by whole factors and by fractions, on thin pictures (1×N, N×1), to a side of 1 and at
+// shrink, by whole factors and by fractions, on thin pictures (1×N, N×1), to a side of 1 and at
 // factors in the thousands, stays within one step of every byte of the exact average.
 func TestShrinkAgreesWithTheExactAverageOnAnyShape(test *testing.T) {
 	random := rand.New(rand.NewPCG(3, 4))
@@ -165,7 +165,7 @@ func TestShrinkAgreesWithTheExactAverageOnAnyShape(test *testing.T) {
 		for index := range picture.Pix {
 			picture.Pix[index] = byte(random.IntN(256))
 		}
-		shrunk := Shrink(picture, size.largest)
+		shrunk := shrink(picture, size.largest)
 		if shrunk.Rect.Dx() > size.largest || shrunk.Rect.Dy() > size.largest {
 			test.Fatalf("%d×%d into %d gave %v", size.width, size.height, size.largest, shrunk.Rect.Size())
 		}
@@ -184,14 +184,14 @@ func TestShrinkAgreesWithTheExactAverageOnAnyShape(test *testing.T) {
 
 // A cut-out picture (leaves, a fence) is painted past its edges in the colour of the edge, under
 // zero opacity: the GPU's smooth sampling mixes a visible pixel with its transparent neighbour,
-// and that neighbour's colour shows at the edge. Shrink gives every wholly transparent pixel black,
+// and that neighbour's colour shows at the edge. shrink gives every wholly transparent pixel black,
 // so a shrunk cut-out gets a dark fringe the original did not have. stb_image_resize keeps that
 // colour for the same reason (a tiny opacity in its alpha weighting).
 func TestAWhollyTransparentAreaKeepsItsColourWhenShrunk(test *testing.T) {
 	padded := color.NRGBA{G: 200, A: 0}
 	for _, side := range []int{8, 6} { // the cheap path (8 into 4) and the general one (6 into 4)
 		picture := flatPicture(side, side, padded)
-		if got := Shrink(picture, 4).NRGBAAt(0, 0); got != padded {
+		if got := shrink(picture, 4).NRGBAAt(0, 0); got != padded {
 			test.Errorf("%d into 4: a transparent green area shrank to %v, want %v", side, got, padded)
 		}
 	}
@@ -202,7 +202,7 @@ func TestAWhollyTransparentAreaKeepsItsColourWhenShrunk(test *testing.T) {
 // 32-bit ARM, TinyGo).
 func TestAVeryWideStripShrinksToTheLargestSide(test *testing.T) {
 	strip := image.NewNRGBA(image.Rect(0, 0, 1<<19, 1))
-	shrunk := Shrink(strip, 4096)
+	shrunk := shrink(strip, 4096)
 	if shrunk.Rect.Dx() != 4096 || shrunk.Rect.Dy() != 1 {
 		test.Errorf("the strip shrank to %d × %d, want 4096 × 1", shrunk.Rect.Dx(), shrunk.Rect.Dy())
 	}
