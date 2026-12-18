@@ -57,11 +57,20 @@ func main() {
 	}
 }
 
+// The panels' row, in pixels: five panels of panelSide, panelSpacing apart from firstPanelX,
+// end at 292, inside the bottom screen's 320 as well as the top's 400.
+const (
+	firstPanelX  = 20
+	panelSpacing = 56
+	panelSide    = 48
+	panelsY      = 100
+)
+
 // addPanels adds five panels of different colours in a row.
 func addPanels(list *draw2d.List) {
 	colours := []string{"#e85d5d", "#5de87a", "#5d8de8", "#e8d35d", "#ffffff"}
 	for index, colour := range colours {
-		area := draw2d.Rectangle{X: 20 + float32(index)*72, Y: 100, Width: 60, Height: 60}
+		area := draw2d.Rectangle{X: firstPanelX + float32(index)*panelSpacing, Y: panelsY, Width: panelSide, Height: panelSide}
 		list.Rectangle(area, 8, draw2d.MustHex(colour), draw2d.Transparent, 0)
 	}
 }

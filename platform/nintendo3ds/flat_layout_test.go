@@ -132,7 +132,6 @@ func TestQuadsBecomeFourCornersInRunsOfPicturesOrNone(test *testing.T) {
 // drawn differently, as draw2d's own Fingerprint knows, so the quick fingerprint must change too,
 // or the picture stays blended until something else in the list changes.
 func TestDrawingAPictureSharpChangesTheQuickFingerprint(test *testing.T) {
-	test.Skip("hunter: quickFingerprint leaves Image.Sharp out, so a picture switched to sharp stays blended on the 3DS (round 340)")
 	picture := draw2d.NewBlankImage(4, 4)
 	var list draw2d.List
 	list.Image(picture, draw2d.Rectangle{Width: 40, Height: 40}, 0, draw2d.Color{1, 1, 1, 1})

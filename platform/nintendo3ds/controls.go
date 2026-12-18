@@ -101,6 +101,12 @@ func stickAxes(rawX, rawY int, reach, deadZone float64) (x, y float64) {
 	return max(-1, min(1, x)), max(-1, min(1, y))
 }
 
+// The bottom screen's size, which interfaces are laid out for. It is also the touch screen.
+const (
+	SecondScreenWidth  = 320
+	SecondScreenHeight = 240
+)
+
 // Controls follows the hardware from reading to reading, to tell presses and releases apart.
 type Controls struct {
 	previous       Reading
@@ -110,8 +116,10 @@ type Controls struct {
 
 // Apply puts a reading into the input state: the buttons as keys (B also as the system's back),
 // the circle pad as the stick, and the touch screen as the pointer, so dragging works like dragging
-// with a mouse.
+// with a mouse. The state's window is the touch screen, so a touch picks what is under it
+// (viewpoint.RayThrough).
 func (controls *Controls) Apply(state *input.State, reading Reading) {
+	state.WindowWidth, state.WindowHeight = SecondScreenWidth, SecondScreenHeight
 	changed := reading.Held ^ controls.previous.Held
 	for _, mapping := range buttonKeys {
 		if changed&mapping.button != 0 {

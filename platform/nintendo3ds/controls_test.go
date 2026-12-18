@@ -53,6 +53,18 @@ func TestDraggingOnTheTouchScreenDragsThePointer(test *testing.T) {
 	}
 }
 
+// A touch is read in the touch screen's pixels, so the input's window is that screen: a program
+// that turns a touch into a ray (viewpoint.RayThrough) needs the size the touch is measured in.
+func TestTheInputsWindowIsTheTouchScreen(test *testing.T) {
+	state := input.NewState()
+	var controls Controls
+	controls.Apply(state, Reading{})
+	if state.WindowWidth != SecondScreenWidth || state.WindowHeight != SecondScreenHeight {
+		test.Errorf("the input's window is %d × %d, want the touch screen's %d × %d",
+			state.WindowWidth, state.WindowHeight, SecondScreenWidth, SecondScreenHeight)
+	}
+}
+
 func TestTheCirclePadRestsInItsDeadZone(test *testing.T) {
 	if x, y := (Reading{StickX: 10, StickY: -8}).Stick(); x != 0 || y != 0 {
 		test.Fatalf("a slight touch gives %v, %v; want 0, 0", x, y)

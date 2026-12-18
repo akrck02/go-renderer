@@ -114,6 +114,7 @@ func quickFingerprint(list *draw2d.List) uint64 {
 		if command.Picture != nil {
 			hash = mixed(hash, uint32(command.Picture.Number()))
 			hash = mixed(hash, uint32(command.Picture.Version()))
+			hash = mixed(hash, uint32(boolToInt(command.Picture.Sharp)))
 		}
 	}
 	return hash

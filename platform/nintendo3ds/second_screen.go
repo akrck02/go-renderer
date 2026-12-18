@@ -35,12 +35,6 @@ import "C"
 
 import "github.com/akrck02/go-renderer/failure"
 
-// The bottom screen's size, which interfaces are laid out for. It is also the touch screen.
-const (
-	SecondScreenWidth  = 320
-	SecondScreenHeight = 240
-)
-
 // SecondScreen is the bottom screen, drawn by citro3d (instead of the text console of
 // OpenSecondScreenConsole).
 type SecondScreen struct {

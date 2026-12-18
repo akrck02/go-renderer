@@ -24,6 +24,15 @@ computer.
 ### Constants and variables
 
 ```go
+const (
+	SecondScreenWidth  = 320
+	SecondScreenHeight = 240
+)
+```
+
+The bottom screen's size, which interfaces are laid out for.
+
+```go
 var (
 	// ScreenNotOpened is a screen citro3d could not prepare for drawing.
 	ScreenNotOpened = failure.Define("nintendo3ds.screen-not-opened", "citro3d could not open the screen")
