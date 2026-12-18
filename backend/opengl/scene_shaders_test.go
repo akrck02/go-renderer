@@ -254,3 +254,26 @@ func floorLitBeforeAndAfter(renderer *SceneRenderer, transform graphics.Matrix, 
 	renderer.Draw(world, lens, lightTestSide, lightTestSide, 0)
 	return plain, middlePixel()
 }
+
+// Environment.Snow covers what is lit and faces up above its level. The sample island's peak is
+// white on the desktop, so it must be white in the browser, on a phone and in a headset too, which
+// draw with gles: both renderers that draw on a desktop cover a floor above the snow's level, and
+// leave one below it bare. The snow here is blue, so it cannot be taken for the lit grey floor.
+func TestSnowCoversAFloorAboveItsLevelInBothRenderers(test *testing.T) {
+	for _, renderer := range desktopRenderers(test) {
+		for _, level := range []float32{-1, 1} { // the floor is at 0: above the first, below the second
+			world, lens := nightGround()
+			world.Environment.SunDirection = graphics.Vector{0, 1, 0, 0}
+			world.Environment.Snow = &scene.Snow{Level: level, Blend: 0.5, Color: graphics.Vector{0, 0, 1, 1}}
+			renderer.draw(world, lens)
+			shown := middlePixel()
+			covered := shown[2] > shown[0]+snowTestMargin
+			if wantCovered := level < 0; covered != wantCovered {
+				test.Errorf("%s: a floor at 0 under snow from %v shows %v; covered %v, want %v", renderer.name, level, shown, covered, wantCovered)
+			}
+		}
+	}
+}
+
+// snowTestMargin is how much bluer than red a pixel must be to count as snowed on, in steps of 255.
+const snowTestMargin = 40

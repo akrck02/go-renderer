@@ -176,7 +176,7 @@ usually compress it on the fly. The fonts and icons are inside it, so the page l
 ## Not yet
 
 - The full scene renderer in WebGL2: shadows, the sky dome with stars and clouds, waves and tides,
-  wind and snow. Textures are drawn already, as on the desktop. It is a translation of the desktop
+  wind and the season's foliage tint. Textures and snow are drawn already, as on the desktop. It is a translation of the desktop
   shaders to GLSL ES, a larger piece of work.
 - True instanced drawing, so that very large forests do not cost a copy of each mesh.
 - Fetching a `.glb` from the page. `gltf.ReadScene` reads its bytes, but `browser` has no

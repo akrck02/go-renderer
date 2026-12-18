@@ -203,6 +203,23 @@ func (renderer *SceneRenderer) useProgram(program *program) {
 	program.setFloat("vertexTime", float32(renderer.Seconds))
 	program.setInteger("surfaceTexture", surfaceTextureUnit)
 	setShadingSamplers(program)
+	setSnow(program, environment.Snow)
+}
+
+// minimumSnowBlend is the narrowest band, in world units, snow blends over: smoothstep over a
+// band of no width is undefined in GLSL.
+const minimumSnowBlend = 1e-6
+
+// setSnow sets the environment's snow, or that there is none.
+func setSnow(program *program, snow *scene.Snow) {
+	if snow == nil {
+		program.setInteger("snowEnabled", 0)
+		return
+	}
+	program.setInteger("snowEnabled", 1)
+	program.setFloat("snowLevel", snow.Level)
+	program.setFloat("snowBlend", max(snow.Blend, minimumSnowBlend))
+	program.setVector3("snowColor", snow.Color)
 }
 
 // drawCommands draws commands in order, blending the transparent ones over what is behind them.

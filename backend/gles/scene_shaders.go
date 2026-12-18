@@ -191,11 +191,26 @@ vec4 textureColor(vec2 uv) {
 `
 
 // defaultSurfaceShading is the core's surfaceShading, by kind: 0 lit, 1 unlit, 2 glow (the
-// values of scene.MaterialKind).
+// values of scene.MaterialKind), with the environment's snow on what is lit, as opengl's.
 const defaultSurfaceShading = `
 uniform int kind;
+uniform int snowEnabled;
+uniform float snowLevel;           // world units, before vertical scaling
+uniform float snowBlend;
+uniform vec3 snowColor;
+
+// snowy covers what faces up above the snow's level, blending over its band.
+vec4 snowy(vec4 color) {
+    vec3 normal = normalize(worldNormal);
+    if (seenFromBehind()) normal = -normal;
+    float height = worldPosition.y / max(verticalScale, 1e-6);
+    float covered = smoothstep(snowLevel - snowBlend, snowLevel + snowBlend, height) * smoothstep(0.45, 0.8, normal.y);
+    color.rgb = mix(color.rgb, snowColor, covered);
+    return color;
+}
 
 vec4 surfaceShading(vec4 color, vec3 towardsCamera) {
+    if (snowEnabled == 1 && (kind == 0 || kind == 2)) color = snowy(color);
     if (kind == 0) {
         color.rgb = shadeLit(color.rgb);
     } else if (kind == 2) {
