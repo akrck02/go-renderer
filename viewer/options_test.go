@@ -125,6 +125,19 @@ func TestTheSizeFlagsReadWhatTheyReadBefore(test *testing.T) {
 	}
 }
 
+// A size written with spaces around it, as a quoted shell variable gives it ("-width ' 800'"), is
+// read as the other number flags read theirs: -zoom ' 2' is 2, so -width ' 800' must not be
+// refused as a width that is not positive.
+func TestASizeWithSpacesAroundItIsReadAsTheOtherNumbersAre(test *testing.T) {
+	test.Skip("hunter: positiveFlag.Set calls strconv.Atoi on the text as it is, while finiteNumber trims spaces, so ' 800' is refused as viewer.not-positive (round 355)")
+	if options, err := parsedOptions("-zoom", " 2"); err != nil || options.Start.Zoom != 2 {
+		test.Fatalf("-zoom ' 2' gave %v, %v; want 2, as the guide's number flags read", options.Start.Zoom, err)
+	}
+	if options, err := parsedOptions("-width", " 800", "-benchmark", "100 "); err != nil || options.Width != 800 || options.Measure.BenchmarkFrames != 100 {
+		test.Errorf("-width ' 800' -benchmark '100 ' gave %d and %d, %v; want 800 and 100", options.Width, options.Measure.BenchmarkFrames, err)
+	}
+}
+
 // A refused flag's code cannot reach a program through flag.FlagSet.Parse: Parse formats what Set
 // returns with %v and gives back a new error of those words alone (errors.New, Go 1.26), so no
 // flag.Value can keep a code there. What does reach the program is the code's name, at the start
