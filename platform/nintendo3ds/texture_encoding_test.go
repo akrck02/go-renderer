@@ -71,7 +71,8 @@ func TestRGB565AndRGBA8PixelsAreTiledAsThePICA200ReadsThem(test *testing.T) {
 }
 
 func TestATexturesSidesArePowersOfTwoFromEightTo1024(test *testing.T) {
-	cases := map[int]int{1: 8, 8: 8, 30: 32, 100: 128, 64: 64, 90: 64, 1024: 1024, 3000: 1024}
+	// 12 is as near 8 as 16, and rounds up: a texture never loses detail to a tie
+	cases := map[int]int{1: 8, 8: 8, 12: 16, 30: 32, 100: 128, 64: 64, 90: 64, 1024: 1024, 3000: 1024}
 	for side, wanted := range cases {
 		if got := textureSide(side); got != wanted {
 			test.Errorf("a side of %d becomes %d, wanted %d", side, got, wanted)
@@ -80,6 +81,10 @@ func TestATexturesSidesArePowersOfTwoFromEightTo1024(test *testing.T) {
 	scaled := fittedPixels(pictureOf(100, 30, func(x, y int) color.NRGBA { return red }))
 	if bounds := scaled.Bounds(); bounds.Dx() != 128 || bounds.Dy() != 32 || scaled.NRGBAAt(127, 31) != red {
 		test.Errorf("a picture of 100 × 30 became %v, its corner %v", bounds, scaled.NRGBAAt(127, 31))
+	}
+	// one side that fits is not enough: the other is scaled, and the picture with it
+	if bounds := fittedPixels(pictureOf(100, 32, func(x, y int) color.NRGBA { return red })).Bounds(); bounds.Dx() != 128 || bounds.Dy() != 32 {
+		test.Errorf("a picture of 100 × 32 became %v, want 128 × 32", bounds)
 	}
 }
 

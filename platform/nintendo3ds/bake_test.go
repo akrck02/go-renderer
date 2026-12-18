@@ -69,6 +69,19 @@ func TestATurnedNodeTurnsItsLight(test *testing.T) {
 	}
 }
 
+// A mesh drawn twice is one draw only when it is turned, coloured and lit by lamps alike: a copy
+// turned otherwise keeps its own bake, or it would show the other copy's light. A light that
+// changed alone is the same draw, baked again in place.
+func TestABakeIsReusedOnlyForTheSameDraw(test *testing.T) {
+	key := bakeKey{normalMatrix: [9]float32{1, 0, 0, 0, 1, 0, 0, 0, 1}, baseColour: graphics.Vector{1, 1, 1, 1}, light: upwardLight()}
+	turned, relit := key, key
+	turned.normalMatrix = [9]float32{1, 0, 0, 0, -1, 0, 0, 0, -1}
+	relit.light.brightness /= 2
+	if !key.sameDraw(key) || !key.sameDraw(relit) || key.sameDraw(turned) {
+		test.Error("a draw is told apart by its light, or not by its turn")
+	}
+}
+
 func TestASlowlyTurningSunDoesNotBakeAgain(test *testing.T) {
 	light := upwardLight()
 	nudged := light

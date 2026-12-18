@@ -1,6 +1,9 @@
 package nintendo3ds
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // A terrain shares each vertex among up to six triangles; cut into pieces, every triangle must
 // still read its own three vertices, each piece copying the ones it needs.
@@ -34,11 +37,13 @@ func TestASharedVertexGridIsCutWithEveryTriangleReadingItsOwnCorners(test *testi
 	}
 }
 
+// A small mesh stays in one piece, its triangles named as its indices name them: wound the other
+// way round, a triangle would face away and not be drawn.
 func TestASmallMeshStaysInOnePiece(test *testing.T) {
 	vertices := make([]float32, 3*2)
-	pieces := splitForShortIndices(vertices, []uint32{0, 1, 2}, 2, nil)
-	if len(pieces) != 1 || len(pieces[0].indices) != 3 || pieces[0].indices[2] != 2 {
-		test.Fatalf("pieces %v", pieces)
+	pieces := splitForShortIndices(vertices, []uint32{2, 1, 0}, 2, nil)
+	if len(pieces) != 1 || !slices.Equal(pieces[0].indices, []uint16{2, 1, 0}) {
+		test.Fatalf("pieces %v, want one with the indices 2, 1, 0", pieces)
 	}
 }
 

@@ -9,6 +9,19 @@ import (
 	"github.com/akrck02/go-renderer/input"
 )
 
+// The browser still acts on copy, cut, paste and reload, and on nothing else the page answers: a
+// Control+S drawn by the program must not open the browser's own save dialog, nor a plain C copy.
+func TestTheBrowserKeepsOnlyItsClipboardAndReloadShortcuts(test *testing.T) {
+	for _, code := range []string{"KeyC", "KeyX", "KeyV", "KeyR"} {
+		if !keepsDefault(code, true) || keepsDefault(code, false) {
+			test.Errorf("%s: the browser's own shortcut is not kept, or kept without its modifier", code)
+		}
+	}
+	if keepsDefault("KeyS", true) {
+		test.Error("the browser saves the page on Control+S, which the program answers")
+	}
+}
+
 // A key is let go of as it was read when pressed, and only once no other place stands for it: the
 // two Shifts are one KeyShift, so letting go of the first lets go of nothing.
 func TestTheKeyboardLetsGoOfAKeyOnlyWhenNoPlaceHoldsIt(test *testing.T) {
