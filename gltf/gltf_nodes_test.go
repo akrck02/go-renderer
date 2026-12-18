@@ -524,14 +524,15 @@ func TestANodesTranslationRotationAndScaleApplyAsItsMatrixDoes(test *testing.T) 
 // glTF's schema gives a node's matrix 16 numbers, its translation and scale 3 and its rotation
 // 4. A file with fewer is broken, as one naming a missing part is: the loader refuses it as
 // invalid-gltf rather than read the numbers it lacks as the identity's, and draw it where its
-// maker never put it.
+// maker never put it. So is a matrix whose bottom row is not 0 0 0 1, a projection that no
+// translation, rotation and scale make.
 func TestANodeTransformOfTheWrongLengthIsInvalidGLTF(test *testing.T) {
-	test.Skip("hunter: nodeTransform reads a matrix of other than 16 numbers as if there were none, and a short translation, rotation or scale with the defaults' numbers for those missing (round 346)")
 	for name, transform := range map[string]map[string]any{
 		"a matrix of four numbers": {"matrix": []float32{2, 0, 0, 0}},
 		"a translation of two":     {"translation": []float32{5, 5}},
 		"a rotation of three":      {"rotation": []float32{0, 1, 0}},
 		"a scale of two":           {"scale": []float32{2, 2}},
+		"a projective matrix":      {"matrix": []float32{1, 0, 0, 0.5, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}},
 	} {
 		test.Run(name, func(test *testing.T) {
 			expectInvalidGLTF(test, func(document map[string]any) {

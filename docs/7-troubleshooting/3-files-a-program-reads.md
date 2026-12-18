@@ -21,7 +21,8 @@ The visor prints these after `visor.scene-not-loaded: <path>:`, and exits with c
   holds). No real scene is that big; check that the path names the file you meant, or that the
   reader ends.
 - **`loaders.invalid-gltf`:** the file is not glTF 2.0, or breaks one of its rules. It may have a
-  chunk cut short, an index past the vertices, or a node in a loop; the message says which.
+  chunk cut short, an index past the vertices, a node in a loop, or a node's matrix, translation,
+  rotation or scale of the wrong length (or a matrix that is a projection); the message says which.
   Export it again, as a binary `.glb`. The rules are listed in [glTF
   extras](../4-guides/4-gltf-extras.md).
 - **`loaders.unsupported-accessor`:** the file stores some values as a kind the loader does not

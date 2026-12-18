@@ -51,6 +51,9 @@ func (file *gltfFile) buildNode(nodeNumber, depth int, built []bool, meshes [][]
 	}
 	built[nodeNumber] = true
 	definition := file.content.document.Nodes[nodeNumber]
+	if err := checkNodeTransform(nodeNumber, definition); err != nil {
+		return nil, err
+	}
 	node := &scene.Node{Name: definition.Name, Transform: nodeTransform(definition), Tags: definition.Extras}
 	instances, err := file.readInstances(definition.Extensions.Instancing)
 	if err != nil {
@@ -73,6 +76,28 @@ func (file *gltfFile) buildNode(nodeNumber, depth int, built []bool, meshes [][]
 		attachPrimitives(node, primitives, instances, isGround(definition.Extras))
 	}
 	return node, nil
+}
+
+// checkNodeTransform refuses a node whose transform the schema does not allow: a matrix of other
+// than 16 numbers, a translation or scale of other than 3, a rotation of other than 4, or a
+// matrix whose bottom row is not 0 0 0 1 (a projection, which no translation, rotation and scale
+// make). Read anyway, the missing numbers would be the identity's, and the node drawn where its
+// maker never put it.
+func checkNodeTransform(nodeNumber int, definition gltfNodeDefinition) error {
+	parts := [...]struct {
+		name   string
+		values []float32
+		length int
+	}{{"matrix", definition.Matrix, 16}, {"translation", definition.Translation, 3}, {"rotation", definition.Rotation, 4}, {"scale", definition.Scale, 3}}
+	for _, part := range parts {
+		if part.values != nil && len(part.values) != part.length {
+			return wrap(InvalidGLTF, "node "+strconv.Itoa(nodeNumber)+"'s "+part.name+" has "+strconv.Itoa(len(part.values))+" numbers, not "+strconv.Itoa(part.length), nil)
+		}
+	}
+	if matrix := definition.Matrix; matrix != nil && (matrix[3] != 0 || matrix[7] != 0 || matrix[11] != 0 || matrix[15] != 1) {
+		return wrap(InvalidGLTF, "node "+strconv.Itoa(nodeNumber)+"'s matrix is a projection: its bottom row is not 0 0 0 1", nil)
+	}
+	return nil
 }
 
 func nodeTransform(definition gltfNodeDefinition) graphics.Matrix {
