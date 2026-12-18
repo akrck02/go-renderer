@@ -1,10 +1,12 @@
 package viewer
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/input"
+	"github.com/akrck02/go-renderer/internal/sceneplan"
 	"github.com/akrck02/go-renderer/scene"
 	"github.com/akrck02/go-renderer/scene/sample"
 	"github.com/akrck02/go-renderer/viewpoint"
@@ -165,5 +167,35 @@ func TestAnHourLongStepWithKeysHeldKeepsTheCameraFinite(test *testing.T) {
 	position, target := cameraAfter(test, sample.Island(), 3600, input.KeyPlus, input.KeyLeft, input.KeyUp)
 	if !isFinite(position) || !isFinite(target) || position == target {
 		test.Fatalf("the camera is at %v looking at %v", position, target)
+	}
+}
+
+// sizeRecorder is a renderer that draws nothing and keeps the size of each frame it was asked for.
+type sizeRecorder struct{ sizes *[][2]int }
+
+func (recorder sizeRecorder) draw(_ *scene.Scene, _ viewpoint.Lens, width, height int, _ float64, _ drawSettings) sceneplan.FrameStatistics {
+	*recorder.sizes = append(*recorder.sizes, [2]int{width, height})
+	return sceneplan.FrameStatistics{}
+}
+
+func (recorder sizeRecorder) shadingError(*scene.Shading) error { return nil }
+
+// A window minimised (its framebuffer 0 by 0, as GLFW reports it) has nothing to draw: the frame
+// reaches the renderer at 0 by 0, which draws nothing (the OpenGL and Metal renderers say so),
+// and the next frame of the restored window at its own size. Drawn at the window's starting
+// size instead, a minimised continuous program renders whole frames no one sees.
+func TestAMinimisedWindowsFrameIsDrawnAtNoSize(test *testing.T) {
+	test.Skip("hunter: viewer.draw takes a framebuffer of 0 for one not known yet and draws at Application.Width and Height (round 359)")
+	session, app := newOnDemandSession(test)
+	var sizes [][2]int
+	session.renderer = sizeRecorder{&sizes}
+	for _, size := range [][2]int{{800, 500}, {0, 0}, {800, 500}} {
+		app.Input.FramebufferWidth, app.Input.FramebufferHeight = size[0], size[1]
+		if err := session.draw(app); err != nil {
+			test.Fatal(err)
+		}
+	}
+	if want := [][2]int{{800, 500}, {0, 0}, {800, 500}}; !slices.Equal(sizes, want) {
+		test.Errorf("the frames were drawn at %v; want %v", sizes, want)
 	}
 }

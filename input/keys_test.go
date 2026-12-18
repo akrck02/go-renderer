@@ -28,6 +28,22 @@ func TestARepeatOfAKeyNotHeldIsAPress(test *testing.T) {
 	}
 }
 
+// A key held while the focus went away and came back is one press, not two: its repeat counts
+// as a press (above), but not as the second press of a pair, as Shift held through a click on
+// another window would otherwise be IntelliJ's double Shift (PressedTwice).
+func TestAKeyHeldThroughALossOfFocusIsNotPressedTwice(test *testing.T) {
+	test.Skip("hunter: RepeatKey of a key let go by ReleaseEverything calls SetKey, whose isSecondPress pairs it with the press before the focus went (round 359)")
+	state := NewState()
+	state.Feed().SetKey(KeyShift, true)
+	state.Feed().EndFrame()
+	state.Feed().ReleaseEverything() // the focus went, the key still held
+	state.Feed().EndFrame()
+	state.Feed().RepeatKey(KeyShift) // the focus came back, the key still held
+	if !state.Pressed(KeyShift) || state.PressedTwice(KeyShift) {
+		test.Errorf("the held key is pressed %v and pressed twice %v; want pressed only", state.Pressed(KeyShift), state.PressedTwice(KeyShift))
+	}
+}
+
 func TestARepeatedKeyIsTypedAgainAndCharactersAreKept(test *testing.T) {
 	state := NewState()
 	state.Feed().SetKey(KeyBackspace, true)
