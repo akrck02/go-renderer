@@ -72,3 +72,61 @@ func TestABackdropBlursUpToExactlyTheDevicesSideAcrossResizes(test *testing.T) {
 		test.Errorf("the program was told %q, want the unblurred backdrop once", *reported)
 	}
 }
+
+// targetSide is a blur target's width and height.
+func targetSide(made target) [2]int { return [2]int{made.width, made.height} }
+
+// The blur's copy of the screen, its halvings and its spare follow a window resized in one
+// direction only, and the spare is the size of the smallest halving (or of the copy with none).
+// Prepared again at the same size, the blur makes nothing new: a frame would otherwise add a
+// texture every time.
+func TestTheBlursTargetsFollowEveryResizeAndAreMadeOnce(test *testing.T) {
+	fake := newRecorder()
+	blur := &backdropBlur{functions: fake}
+	steps := []struct {
+		width, height, halvings int
+		smallest                [2]int
+	}{{800, 600, 2, [2]int{200, 150}}, {800, 500, 2, [2]int{200, 125}}, {800, 500, 0, [2]int{800, 500}}, {600, 500, 1, [2]int{300, 250}}}
+	for _, step := range steps {
+		blur.prepare(step.width, step.height, step.halvings)
+		if copied := targetSide(blur.copy); copied != [2]int{step.width, step.height} {
+			test.Fatalf("at %d × %d the copy is %v", step.width, step.height, copied)
+		}
+		if spare := targetSide(blur.spare); spare != step.smallest {
+			test.Fatalf("at %d × %d with %d halvings the spare is %v, want %v", step.width, step.height, step.halvings, spare, step.smallest)
+		}
+	}
+	made := fake.nextHandle
+	blur.prepare(600, 500, 1)
+	if fake.nextHandle != made || len(blur.levels) != 1 {
+		test.Errorf("prepared again at the same size, the blur made %d handles and holds %d halvings", fake.nextHandle-made, len(blur.levels))
+	}
+}
+
+// unitRecorder keeps the texture bound on each texture unit.
+type unitRecorder struct {
+	*recorder
+	unit  Enum
+	bound map[Enum]Texture
+}
+
+func (fake *unitRecorder) SelectTextureUnit(unit Enum) { fake.unit = unit }
+func (fake *unitRecorder) BindTexture(_ Enum, texture Texture) {
+	fake.bound[fake.unit] = texture
+}
+
+// The backdrops read the blurred screen from their own texture unit, the one the shader's
+// sampler names: bound on another, they would frost with whatever that unit held.
+func TestTheBlurredScreenIsBoundOnTheBackdropsUnit(test *testing.T) {
+	fake := &unitRecorder{recorder: newRecorder(), bound: map[Enum]Texture{}}
+	renderer := flatRendererOn(test, fake)
+	renderer.Draw(litPanelFrame(), black, 800, 600, 1)
+	blur := renderer.quads.blur
+	if blur == nil {
+		test.Fatal("the frame took no snapshot")
+	}
+	read := fake.bound[TextureUnit0+blurredTextureUnit]
+	if read == 0 || (read != blur.copy.texture && !slices.ContainsFunc(blur.levels, func(level target) bool { return level.texture == read })) {
+		test.Errorf("unit %d holds texture %d, not the blurred screen", blurredTextureUnit, read)
+	}
+}
