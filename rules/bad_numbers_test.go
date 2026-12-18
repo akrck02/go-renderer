@@ -80,6 +80,25 @@ func quadsAreFinite(painter *overlay.Painter, list *draw2d.List, scale float32) 
 	return ""
 }
 
+// lightsAreFinite paints a list and tells what of its 2D lights is not a number: the lights'
+// squares, or a lighting's ambient.
+func lightsAreFinite(painter *overlay.Painter, list *draw2d.List) string {
+	painter.PaintList(list, 640, 480, 1)
+	for _, value := range overlay.AppendLightVertices(nil, painter.Lights()) {
+		if !isFinite(float64(value)) {
+			return "a light's vertex is not a number"
+		}
+	}
+	for _, lighting := range painter.Lightings() {
+		for _, channel := range lighting.Ambient {
+			if !isFinite(float64(channel)) {
+				return fmt.Sprintf("a lighting's ambient is %v", lighting.Ambient)
+			}
+		}
+	}
+	return ""
+}
+
 // badNumberCases are the functions the table below feeds bad values; the drawing ones share a
 // painter.
 func badNumberCases(test *testing.T) []badNumberCase {
@@ -87,7 +106,7 @@ func badNumberCases(test *testing.T) []badNumberCase {
 	if err != nil {
 		test.Fatal(err)
 	}
-	return slices.Concat(timeCases(), sizeCases(), settingCases(), drawingCases(painter))
+	return slices.Concat(timeCases(), stepAndFadeCases(), sizeCases(), settingCases(), drawingCases(painter), lightCases(painter))
 }
 
 // timeCases take the seconds a step lasts.
@@ -219,6 +238,60 @@ func drawingCases(painter *overlay.Painter) []badNumberCase {
 			list.Text("harbour", 10, 40, 14, draw2d.Regular, white)
 			return quadsAreFinite(painter, &list, float32(value))
 		}},
+	}
+}
+
+// stepAndFadeCases take an update's step, how long a notice lasts, or the tide's angle.
+func stepAndFadeCases() []badNumberCase {
+	return []badNumberCase{
+		{name: "window.RunUpdateStep (step)", check: func(value float64) string {
+			app := &window.Application{Input: input.NewState()}
+			app.Update = func(*window.Application, float64) error { return nil }
+			app.Input.CursorDeltaX = 5
+			if err := window.RunUpdateStep(app, value); err != nil || app.Input.CursorDeltaX != 0 {
+				return fmt.Sprintf("the step gave %v and left the cursor's movement at %v", err, app.Input.CursorDeltaX)
+			}
+			return ""
+		}},
+		{name: "scene.Overlay.NoticeDuration (seconds)", check: func(value float64) string {
+			notices := &scene.Overlay{NoticeDuration: value}
+			notices.AddNotice("anchor", "boat in", graphics.Vector{})
+			notices.Advance(1)
+			for _, notice := range notices.VisibleNotices() {
+				if !(notice.Opacity >= 0 && notice.Opacity <= 1) {
+					return fmt.Sprintf("a notice is drawn at opacity %v", notice.Opacity)
+				}
+			}
+			return ""
+		}},
+		{name: "water.Tide.OffsetAt (angle)", check: func(value float64) string {
+			tide := &water.Tide{MaximumX: 10, MaximumZ: 10, Columns: 1, Rows: 1, InPhase: []float32{1}, InQuadrature: []float32{1}}
+			offset := tide.OffsetAt(5, 5, float32(value))
+			if isFinite(value) && !isFinite(float64(offset)) {
+				return fmt.Sprintf("the tide lifts the sea by %v", offset)
+			}
+			return "" // a pure function: an angle that is not a number may give none
+		}},
+	}
+}
+
+// lightCases take a 2D light's radii, or a lighting's intensity, painted with painter.
+func lightCases(painter *overlay.Painter) []badNumberCase {
+	return []badNumberCase{
+		{name: "draw2d.List.PointLight (inner, outer)", check: func(value float64) string {
+			var list draw2d.List
+			list.PointLight(100, 100, float32(value), float32(value), draw2d.Color{1, 1, 1, 1})
+			list.Lighting(draw2d.Color{0.5, 0.5, 0.5, 1})
+			return lightsAreFinite(painter, &list)
+		}, broken: map[string]string{
+			"NaN":  "hunter: PointLight's outer <= 0 lets NaN through, and its square is not a number (round 351)",
+			"+Inf": "hunter: PointLight takes an infinite outer radius, whose square is not a number (round 351)"}},
+		{name: "draw2d.List.Lighting (the ambient's intensity)", check: func(value float64) string {
+			var list draw2d.List
+			list.PointLight(100, 100, 10, 40, draw2d.Color{1, 1, 1, 1})
+			list.Lighting(draw2d.Color{0.5, 0.5, 0.5, float32(value)})
+			return lightsAreFinite(painter, &list)
+		}, broken: everyNonFinite("hunter: Lighting checks nothing of its ambient, so an intensity that is not a number reaches the GPU's multiply, where the other commands drop a NaN or negative alpha (IsVisible) (round 351)")},
 	}
 }
 
