@@ -681,3 +681,54 @@ func findIslandNode(nodes []*scene.Node, name string) *scene.Node {
 	}
 	return nil
 }
+
+// scenesFromFilesLesson is the lesson that tells a newcomer what the loader reads of a file.
+const scenesFromFilesLesson = "../docs/3-the-quest/6-scenes-from-files.md"
+
+// The loader reads what the lesson lists and passes over the rest of a glTF 2.0 file without a
+// word: a node's camera, the file's animations, a node's skin (its mesh is drawn as it stands),
+// a primitive's morph targets, the lights of KHR_lights_punctual, and the material extensions
+// (KHR_materials_unlit, _emissive_strength…) a file uses without requiring them. Someone whose
+// file comes out still, unskinned or unlit learns why only from the lesson, so it names each.
+func TestTheLessonOnFilesNamesWhatTheLoaderPassesOver(test *testing.T) {
+	test.Skip("hunter: lesson 6 lists what the loader reads and that other maps are not, but never cameras, animations, skins, morph targets, KHR_lights_punctual or the KHR_materials_ extensions (round 347)")
+	lesson, err := os.ReadFile(scenesFromFilesLesson)
+	if err != nil {
+		test.Fatal(err)
+	}
+	for _, passedOver := range []string{"cameras", "animations", "skins", "morph targets", "KHR_lights_punctual", "KHR_materials_"} {
+		if !strings.Contains(string(lesson), passedOver) {
+			test.Errorf("%s never says the loader does not read %s", scenesFromFilesLesson, passedOver)
+		}
+	}
+}
+
+// What the loader does not read is passed over, never refused: a file with a camera, an
+// animation, a skin, morph targets and extensions it uses without requiring (lights, an unlit
+// material) still opens, with its triangle.
+func TestAFileWithPartsTheLoaderDoesNotReadStillOpens(test *testing.T) {
+	positions := littleEndianFloats(0, 0, 0, 10, 0, 0, 0, 10, 10)
+	document := triangleDocument(positions)
+	node := document["nodes"].([]any)[0].(map[string]any)
+	node["camera"], node["skin"] = 0, 0
+	node["extensions"] = map[string]any{"KHR_lights_punctual": map[string]any{"light": 0}}
+	document["cameras"] = []any{map[string]any{"type": "perspective", "perspective": map[string]any{"yfov": 1, "znear": 0.1}}}
+	document["skins"] = []any{map[string]any{"joints": []int{0}}}
+	document["animations"] = []any{map[string]any{"channels": []any{}, "samplers": []any{}}}
+	document["extensionsUsed"] = []string{"KHR_lights_punctual", "KHR_materials_unlit"}
+	document["extensions"] = map[string]any{"KHR_lights_punctual": map[string]any{"lights": []any{map[string]any{"type": "point"}}}}
+	document["materials"] = []any{map[string]any{"extensions": map[string]any{"KHR_materials_unlit": map[string]any{}}}}
+	primitive := document["meshes"].([]any)[0].(map[string]any)["primitives"].([]any)[0].(map[string]any)
+	primitive["material"], primitive["targets"] = 0, []any{map[string]any{"POSITION": 0}}
+	content, err := os.ReadFile(writeGLB(test, document, positions))
+	if err != nil {
+		test.Fatal(err)
+	}
+	world, err := ReadScene(bytes.NewReader(content))
+	if err != nil {
+		test.Fatalf("a file with parts the loader passes over: %v", err)
+	}
+	if len(world.Nodes) != 1 || world.Nodes[0].Mesh == nil {
+		test.Errorf("its triangle is not there: %d nodes", len(world.Nodes))
+	}
+}
