@@ -32,7 +32,6 @@ func TestARepeatOfAKeyNotHeldIsAPress(test *testing.T) {
 // as a press (above), but not as the second press of a pair, as Shift held through a click on
 // another window would otherwise be IntelliJ's double Shift (PressedTwice).
 func TestAKeyHeldThroughALossOfFocusIsNotPressedTwice(test *testing.T) {
-	test.Skip("hunter: RepeatKey of a key let go by ReleaseEverything calls SetKey, whose isSecondPress pairs it with the press before the focus went (round 359)")
 	state := NewState()
 	state.Feed().SetKey(KeyShift, true)
 	state.Feed().EndFrame()

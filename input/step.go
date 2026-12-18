@@ -39,10 +39,16 @@ func (state *State) AnyHeld() bool {
 // ReleaseEverything lets go of every held key, mouse button and pad button, and lifts every finger
 // off the screen, for a backend whose window loses the focus: their releases would never arrive,
 // a camera would keep turning, and the next touch would read as two fingers. The releases count as
-// this step's input.
+// this step's input. The last key press is forgotten, so a key still held when the focus comes
+// back (its repeat is a press) is no second press of a pair; and a drag that had taken the pointer
+// outside the window, where no leaving is told while a button is held, takes it off the window.
 func (feed Feed) ReleaseEverything() {
 	state := feed.state
 	feed.ClearTouches()
+	state.lastKeyPress = keyPressRecord{}
+	if state.buttonsHeld != [mouseButtonCount]bool{} && state.pointerOutsideWindow() {
+		feed.PointerLeaves()
+	}
 	for key := range keyCount {
 		if state.keysHeld[key] {
 			state.letGoNow(key) // the focus went: no release waits for the step's end
@@ -56,6 +62,16 @@ func (feed Feed) ReleaseEverything() {
 	for button := range padButtonCount {
 		feed.SetPadButton(button, false)
 	}
+}
+
+// pointerOutsideWindow tells whether the pointer lies outside the window, as a drag can take it;
+// false while the window's size is not known.
+func (state *State) pointerOutsideWindow() bool {
+	if state.WindowWidth <= 0 || state.WindowHeight <= 0 {
+		return false
+	}
+	return state.pointerX < 0 || state.pointerY < 0 ||
+		state.pointerX >= float64(state.WindowWidth) || state.pointerY >= float64(state.WindowHeight)
 }
 
 // EndFrame clears per-frame movement, presses, typed characters and claims; the backend calls it

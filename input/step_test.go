@@ -257,3 +257,32 @@ func TestAHorizontalScrollAloneCountsAsInput(test *testing.T) {
 		test.Fatal("a scroll across alone is not counted as input")
 	}
 }
+
+// A drag that took the pointer outside the window, where the window is told of no leaving while a
+// button is held, ends with the focus: the pointer is taken off the window, so nothing stays lit
+// under where it was. A focus lost with the pointer inside, or with no drag, leaves it where it is.
+func TestLosingTheFocusDuringADragOutsideTheWindowTakesThePointerOff(test *testing.T) {
+	for _, each := range []struct {
+		name     string
+		x, y     float64
+		dragging bool
+		off      bool
+	}{
+		{"a drag outside", -40, 100, true, true},
+		{"a drag past the right edge", 700, 100, true, true},
+		{"a drag inside", 300, 100, true, false},
+		{"no drag outside", -40, 100, false, false},
+	} {
+		state := NewState()
+		state.WindowWidth, state.WindowHeight = 640, 480
+		feed := state.Feed()
+		feed.MoveCursor(300, 100)
+		feed.SetButton(MouseLeft, each.dragging)
+		feed.MoveCursor(each.x, each.y)
+		feed.ReleaseEverything()
+		feed.EndFrame()
+		if off := state.CursorX != each.x; off != each.off {
+			test.Errorf("%s: the pointer is at (%v, %v) after the focus went; taken off %v, want %v", each.name, state.CursorX, state.CursorY, off, each.off)
+		}
+	}
+}
