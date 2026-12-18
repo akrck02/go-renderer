@@ -126,13 +126,12 @@ type FlatRenderer struct {
 
 	lights lightPass // made the first time a list has lights
 
-	// lists are the lists painted in a frame, in the order they are painted (a frame may paint
-	// several: the scene's drawing in each eye, then the interface), each with its corners kept:
-	// a list that draws the same as the frame before is drawn again from them, without laying it
+	// lists are the corners of the lists painted (a frame may paint several: the scene's drawing
+	// in each eye, then the interface), one for each of slots, which matches a list to its own: a
+	// list that draws the same as the frame before is drawn again from them, without laying it
 	// out, which is most of what an interface costs the console's processor
-	lists      []paintedList
-	listsFrame uint32 // the frame nextList counts in
-	nextList   int
+	lists []paintedList
+	slots listSlots
 
 	unpainted  toldOnce // FlatUnpainted, told the first time a list or its pictures do not fit
 	isReleased bool     // Release ran: a second does nothing
@@ -201,8 +200,8 @@ func (renderer *FlatRenderer) PaintOver(surface Surface, list *draw2d.List) {
 	if list.IsEmpty() {
 		return
 	}
-	painted := renderer.nextPaintedList()
 	fingerprint := list.PlainFingerprint()
+	painted := renderer.paintedListFor(list, fingerprint)
 	same := painted.vertices.data != nil && painted.made == layoutOf(fingerprint, width, height, renderer.painter, renderer.picturesSize)
 	if !same {
 		if !renderer.paintList(painted, list, width, height) {
@@ -230,17 +229,14 @@ func (renderer *FlatRenderer) PaintOver(surface Surface, list *draw2d.List) {
 	renderer.drawQuads(painted, drawn, painted.quadCount, width, height)
 }
 
-// nextPaintedList is where the next list painted this frame keeps its corners: the one painted
-// in the same place in the frame before, or a new one.
-func (renderer *FlatRenderer) nextPaintedList() *paintedList {
-	if renderer.listsFrame != frameNumber {
-		renderer.listsFrame, renderer.nextList = frameNumber, 0
-	}
-	if renderer.nextList == len(renderer.lists) {
+// paintedListFor is where a list painted this frame keeps its corners: its own from the frames
+// before (listSlots), or a new one.
+func (renderer *FlatRenderer) paintedListFor(list *draw2d.List, fingerprint uint64) *paintedList {
+	index := renderer.slots.claim(list, fingerprint, frameNumber)
+	if index == len(renderer.lists) {
 		renderer.lists = append(renderer.lists, paintedList{})
 	}
-	renderer.nextList++
-	return &renderer.lists[renderer.nextList-1]
+	return &renderer.lists[index]
 }
 
 // drawQuads draws a painted list's rectangles from first up to (not including) last, run by run.

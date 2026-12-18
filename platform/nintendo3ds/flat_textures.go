@@ -148,4 +148,5 @@ func (renderer *FlatRenderer) releaseAfterTheGPU() {
 		freeLinearMemory(renderer.lists[index].lightMemory.data)
 	}
 	renderer.lists = nil
+	renderer.slots.release()
 }

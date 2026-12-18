@@ -133,7 +133,9 @@ rectangles is.
 - **The overlay costs by the rectangle.** `FlatRenderer` lays a list out only when it draws
   something else than the frame before; an interface that stands still costs almost nothing. A
   part that changes every frame (a clock, an animation, figures read every second) makes its whole
-  list be laid out again: keep it small, or update it seldom.
+  list be laid out again: keep it small, or update it seldom. Each list keeps its own layout,
+  found by the list itself or by what it draws, so a frame that skips one list (a menu closed)
+  leaves the others as they were.
 - **Pixel-art shapes are many rectangles.** A window with an outline, a frame, rounded corners in
   steps and a shadow is fifteen or more; a key with a lip, twenty. They are cheap while they stand
   still and dear on the frames they change. A graph is two rectangles a column (the filled part
