@@ -143,8 +143,11 @@ func (list *List) fingerprintFrom(start uint64) uint64 {
 
 // mixedCommand is a fingerprint with everything one command draws mixed in.
 func mixedCommand(hash uint64, command *Command) uint64 {
+	// the whole numbers whole: as a float32, a layer above 2^24 would round onto its neighbour
+	for _, whole := range [...]uint64{uint64(command.Kind), uint64(command.Layer), uint64(command.Weight), bit(command.HasClip)} {
+		hash = mixedWide(hash, whole)
+	}
 	for _, value := range [...]float32{
-		float32(command.Kind), float32(command.Layer), float32(command.Weight), boolNumber(command.HasClip),
 		command.Area.X, command.Area.Y, command.Area.Width, command.Area.Height,
 		command.Clip.X, command.Clip.Y, command.Clip.Width, command.Clip.Height,
 		command.Radius, command.BorderWidth, command.Blur, command.Size, command.Baseline,
@@ -162,7 +165,7 @@ func mixedCommand(hash uint64, command *Command) uint64 {
 	// the picture, its version (a video's next frame is a new picture to draw) and how it is scaled
 	hash = mixedWide(hash, command.Picture.Number())
 	hash = mixedWide(hash, command.Picture.version)
-	return mixed(hash, math.Float32bits(boolNumber(command.Picture.Sharp)))
+	return mixedWide(hash, bit(command.Picture.Sharp))
 }
 
 // mixed is a fingerprint with one more word mixed in.
@@ -175,7 +178,8 @@ func mixedWide(hash uint64, value uint64) uint64 {
 	return mixed(mixed(hash, uint32(value)), uint32(value>>32))
 }
 
-func boolNumber(value bool) float32 {
+// bit is 1 for true and 0 for false.
+func bit(value bool) uint64 {
 	if value {
 		return 1
 	}
@@ -236,7 +240,7 @@ func (list *List) PointLight(x, y, inner, outer float32, color Color) {
 // SpriteLight adds a picture shining as a light over an area, tinted by a colour whose alpha is
 // its intensity: a lamp's glow, a sign that shines.
 func (list *List) SpriteLight(picture *Image, area Rectangle, color Color) {
-	if picture == nil || picture.Pixels == nil || area.IsEmpty() || color[3] <= 0 {
+	if picture == nil || picture.Pixels == nil || area.IsEmpty() || !color.IsVisible() {
 		return
 	}
 	list.add(Command{Kind: SpriteLightKind, Area: area, Picture: picture, Fill: color})

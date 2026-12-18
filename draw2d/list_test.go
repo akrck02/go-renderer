@@ -168,6 +168,8 @@ func TestListsThatDrawDifferentlyHaveDifferentFingerprints(test *testing.T) {
 			func(list *List) { list.Text("Faro", 0, 20, 12, Medium, ink) }},
 		"a letter": {func(list *List) { list.Text("Faro", 0, 20, 12, Regular, ink) },
 			func(list *List) { list.Text("Fara", 0, 20, 12, Regular, ink) }},
+		"a clip of nothing": {func(list *List) { list.Lighting(Color{1, 1, 1, 1}) },
+			func(list *List) { list.PushClip(Rectangle{}); list.Lighting(Color{1, 1, 1, 1}) }},
 		"a blur": {func(list *List) { list.Backdrop(area, 4, 2) }, func(list *List) { list.Backdrop(area, 4, 3) }},
 		"a border's opacity": {func(list *List) { list.Rectangle(area, 0, Transparent, Color{1, 1, 1, 1}, 2) },
 			func(list *List) { list.Rectangle(area, 0, Transparent, Color{1, 1, 1, 0.5}, 2) }},
@@ -457,6 +459,34 @@ func TestALightingOfNoUsableAmbientIsLeftOut(test *testing.T) {
 		list.Lighting(Color{0.5, 0.5, 0.5, intensity})
 		if list.IsEmpty() == kept {
 			test.Errorf("a lighting of ambient intensity %v kept: %v, want %v", intensity, !kept, kept)
+		}
+	}
+}
+
+// A layer is a whole number a program may count up as far as it likes: two lists that differ only
+// in a layer above 2^24, where a float32 can no longer tell neighbours apart, still differ.
+func TestListsOnNeighbouringHighLayersHaveDifferentFingerprints(test *testing.T) {
+	const high = 1 << 24
+	fingerprintAt := func(layer int) uint64 {
+		var list List
+		list.SetLayer(layer)
+		list.Rectangle(Rectangle{Width: 10, Height: 10}, 0, Color{1, 1, 1, 1}, Color{}, 0)
+		return list.PlainFingerprint()
+	}
+	if fingerprintAt(high) == fingerprintAt(high+1) {
+		test.Errorf("layers %d and %d give one fingerprint", high, high+1)
+	}
+}
+
+// A sprite light shines only in a colour that paints, as every other command: an intensity that is
+// not a number or is infinite adds nothing, rather than reach the GPU's blend.
+func TestASpriteLightOfNoUsableIntensityShinesNothing(test *testing.T) {
+	picture := NewBlankImage(4, 4)
+	for _, intensity := range []float32{0, float32(math.NaN()), float32(math.Inf(1))} {
+		var list List
+		list.SpriteLight(picture, Rectangle{Width: 10, Height: 10}, Color{1, 1, 1, intensity})
+		if !list.IsEmpty() {
+			test.Errorf("a sprite light of intensity %v was added", intensity)
 		}
 	}
 }
