@@ -12,18 +12,21 @@ import (
 var sceneShaderSources = []string{"backend/opengl/scene_fragment_shaders.go", "backend/gles/scene_shaders.go", "backend/metal/scene_shaders.go"}
 
 // copiedFormulas start the lines each scene shader repeats from the others: the glow of a glowing
-// material at night and the fog over every surface. Each is matched from its start to the end of
+// material at night, the fog over every surface, the cut of a leaf card and a picture's colours
+// turned linear. Each is matched from its start to the end of
 // its block.
 var copiedFormulas = map[string]string{
-	"glow": `color.rgb = max(shadeLit(`,
-	"fog":  `fogRange.y > `,
+	"glow":    `color.rgb = max(shadeLit(`,
+	"fog":     `fogRange.y > `,
+	"cutoff":  `alphaCutoff > 0.0`,
+	"picture": `pow(texel.rgb,`,
 }
 
 // shaderDialect is what differs between the copies only by language or by where a value lives:
-// metal reads the frame's values from structs, names vectors by size and hands shadeLit what
-// GLSL reads as globals (the side seen, the uniforms, the shadow map).
+// metal reads the frame's values from structs, names vectors by size, hands shadeLit what GLSL
+// reads as globals (the side seen, the uniforms, the shadow map) and spells discard its own way.
 var shaderDialect = strings.NewReplacer("frame.", "", "draw.", "", ".xyz", "", "float3", "vec3", "float4", "vec4",
-	"float(kind)", "kind", "float(draw.kind)", "kind", ", input, front, frame, draw, shadowMap", "")
+	"float(kind)", "kind", "float(draw.kind)", "kind", ", input, front, frame, draw, shadowMap", "", "discard_fragment()", "discard")
 
 var spaces = regexp.MustCompile(`\s+`)
 
