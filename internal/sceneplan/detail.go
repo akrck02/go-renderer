@@ -188,9 +188,9 @@ type levelEdit struct {
 	edit uint64
 }
 
-// levelEditsOf is every level of a mesh, at the edit it is at now.
-func levelEditsOf(mesh *scene.Mesh) []levelEdit {
-	levels := make([]levelEdit, mesh.LevelCount())
+// levelEditsOf is every level of a mesh, at the edit it is at now, in the room of kept.
+func levelEditsOf(kept []levelEdit, mesh *scene.Mesh) []levelEdit {
+	levels := append(kept[:0], make([]levelEdit, mesh.LevelCount())...)
 	for index := range levels {
 		level := mesh.Level(index)
 		levels[index] = levelEdit{mesh: level, edit: editOf(level)}
@@ -243,7 +243,7 @@ func (detail *instancedDetail) applyChanges(store BatchStore, instances *scene.I
 func (selection *instanceSelection) forgetCells() {
 	selection.stale = true
 	for level := range selection.levels {
-		selection.levels[level].offsets = nil
+		clear(selection.levels[level].offsets) // kept, as the next fill would make it again
 	}
 }
 

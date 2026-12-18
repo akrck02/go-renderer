@@ -297,12 +297,9 @@ func BenchmarkTwoRenderersApplyingAThousandMovedInstances(benchmark *testing.B) 
 
 // A simulation that moves all its instances every frame (a flock, traffic) marks them Dirty, as
 // the tutorial's table says to when most of them moved. The planner then builds the node's grid
-// anew: buildInstanceGrid, a new instancedDetail, nonEmptyCells, levelEditsOf and the selections'
-// fill: 22 allocations a frame for a forest of a thousand with shadows (15 through gles' Draw),
-// where every other steady frame allocates nothing. Rebuilding the grid into what the old one
-// held would cost none.
+// anew, into what the old one held: no allocation, as every other steady frame (it took 22 a
+// frame for a forest of a thousand with shadows, building a new grid and detail each time).
 func TestAForestMarkedDirtyEveryFrameAllocatesNothing(test *testing.T) {
-	test.Skip("hunter: instances marked Dirty every frame cost 22 allocations a frame (round 334)")
 	instances := forest(1000)
 	world := scene.New()
 	world.Nodes = []*scene.Node{{Transform: graphics.Identity(), Mesh: cubeWithASimplerVersion(), Instances: instances}}

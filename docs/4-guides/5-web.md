@@ -17,10 +17,10 @@ python3 -m http.server -d cmd/web-island 8080      # then open http://localhost:
 Drag to turn around the island, drag with the right button to move, turn the wheel to come
 closer.
 
-The program is 7.9 MB, and the page says "Loading the island…" until it arrives. Python's
+The program is 8.0 MB, and the page says "Loading the island…" until it arrives. Python's
 little server sends it as it is. A real host (GitHub Pages, nginx with gzip) compresses it to
 about 2.2 MB. On a 10 Mbit/s line, that is the difference between six seconds and under two. A
-test (`cmd/web-island/main_test.go`) keeps it so: it fails past 8 MB, or 2.2 MB compressed.
+test (`cmd/web-island/main_test.go`) keeps it so: it fails past 8.1 MB, or 2.2 MB compressed.
 
 If the program cannot start, the page says why in place of the island. In a browser without
 WebGL2 it says "Could not start: browser.webgl2-missing: this browser has no WebGL2". If it stops
@@ -157,7 +157,7 @@ the browser takes back. Each is in [the canvas as a window](18-the-canvas-as-a-w
 | TinyGo | Much smaller files | Partial support for reflection and `go:embed`, which the fonts and the glTF loader use; a second compiler to keep working | Not now |
 | Software rendering to a 2D canvas | No GPU needed | Far too slow for the scene | No |
 
-**Size.** The island is a 7.9 MB `.wasm` file, about 2.2 MB compressed with gzip. Web servers
+**Size.** The island is an 8.0 MB `.wasm` file, about 2.2 MB compressed with gzip. Web servers
 usually compress it on the fly. The fonts and icons are inside it, so the page loads nothing else.
 
 ## Testing

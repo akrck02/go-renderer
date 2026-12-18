@@ -21,6 +21,9 @@ type instanceGrid struct {
 	packed []float32 // FloatsPerInstance values per instance, ordered by cell
 	slots  []int     // position of each instance in packed
 	cellOf []int     // cell of each instance
+	// numbers is room for a number per cell of the whole square, empty ones included, which
+	// rebuild counts in and renumbers with: kept, so rebuilding allocates nothing
+	numbers []int
 }
 
 // instanceCell is a group of nearby instances.
@@ -33,32 +36,40 @@ type instanceCell struct {
 
 // buildInstanceGrid groups the instances by cell; meshBounds is the box of the instanced mesh.
 func buildInstanceGrid(instances *scene.Instances, meshBounds box) *instanceGrid {
+	grid := &instanceGrid{}
+	grid.rebuild(instances, meshBounds)
+	return grid
+}
+
+// rebuild groups the instances by cell anew, into the storage the grid already holds: instances
+// that all move every frame (a flock, traffic) are grouped again without allocating. Each slice is
+// zeroed to its new length in its own room (append of a make is grown in place, with no copy made).
+func (grid *instanceGrid) rebuild(instances *scene.Instances, meshBounds box) {
 	count := len(instances.Transforms)
 	perSide := cellsPerSide(count)
 	area := originsArea(instances.Transforms)
-	cellOf := make([]int, count)
-	cells := make([]instanceCell, perSide*perSide)
+	grid.cellOf = append(grid.cellOf[:0], make([]int, count)...)
+	cells := append(grid.cells[:0], make([]instanceCell, perSide*perSide)...)
 	for instance, transform := range instances.Transforms {
-		cellOf[instance] = cellIndex(transform, area, perSide)
-		cells[cellOf[instance]].count++
+		grid.cellOf[instance] = cellIndex(transform, area, perSide)
+		cells[grid.cellOf[instance]].count++
 	}
 	assignFirstInstances(cells)
-	grid := &instanceGrid{packed: make([]float32, count*FloatsPerInstance), slots: make([]int, count)}
-	filled := make([]int, len(cells))
-	for instance, cell := range cellOf {
+	grid.packed = append(grid.packed[:0], make([]float32, count*FloatsPerInstance)...)
+	grid.slots = append(grid.slots[:0], make([]int, count)...)
+	filled := append(grid.numbers[:0], make([]int, len(cells))...)
+	for instance, cell := range grid.cellOf {
 		position := cells[cell].first + filled[cell]
 		filled[cell]++
 		grid.slots[instance] = position
 		packInstance(instances, instance, grid.packed[position*FloatsPerInstance:])
 	}
 	measureCells(cells, grid.packed, meshBounds)
-	var renumbered []int
-	grid.cells, renumbered = nonEmptyCells(cells)
-	grid.cellOf = cellOf
-	for instance, cell := range cellOf {
+	renumbered := filled // the counts are done with: the same room numbers the cells kept
+	grid.cells, grid.numbers = nonEmptyCells(cells, renumbered), renumbered
+	for instance, cell := range grid.cellOf {
 		grid.cellOf[instance] = renumbered[cell]
 	}
-	return grid
 }
 
 // updateInstance writes a changed instance in its place and widens its cell to contain it (an
@@ -142,17 +153,17 @@ func unpackTransform(packed []float32, instance int) graphics.Matrix {
 	return transform
 }
 
-// nonEmptyCells drops the empty cells and returns the new number of every old cell.
-func nonEmptyCells(cells []instanceCell) ([]instanceCell, []int) {
-	result := make([]instanceCell, 0, len(cells))
-	renumbered := make([]int, len(cells))
+// nonEmptyCells drops the empty cells, in place, and writes the new number of every old cell into
+// renumbered, which has room for one per cell.
+func nonEmptyCells(cells []instanceCell, renumbered []int) []instanceCell {
+	kept := cells[:0] // never past the cell read, so the cells are moved down in place
 	for index, cell := range cells {
-		renumbered[index] = len(result)
+		renumbered[index] = len(kept)
 		if cell.count > 0 {
-			result = append(result, cell)
+			kept = append(kept, cell)
 		}
 	}
-	return result, renumbered
+	return kept
 }
 
 // packInstance writes the matrix and the color of one instance (white when missing).

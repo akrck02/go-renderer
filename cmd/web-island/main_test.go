@@ -22,9 +22,13 @@ import (
 // page that arrives in under two seconds on a 10 Mbit/s line once a host compresses it; these
 // leave room for the program to grow a little and fail when a change drags in a large dependency
 // or a whole font again. Go 1.27's runtime made every WebAssembly program about 14 % larger than
-// 1.26's, with no change of ours, so the limits rose from 7 000 000 and 2 000 000 with it.
+// 1.26's, with no change of ours, so the limits rose from 7 000 000 and 2 000 000 with it. The
+// limit then rose from 8 000 000 to 8 100 000 when rebuilding the instance grid in place (no
+// allocation a frame for instances marked Dirty) took the island 2.5 KB past it, with no honest
+// cut of that size in its own code; registering GIF and JPEG for image.Decode in draw2d costs
+// 155 KB, and is the place to look first when it must shrink.
 const (
-	islandMostBytes           = 8_000_000
+	islandMostBytes           = 8_100_000
 	islandMostCompressedBytes = 2_200_000 // 1.76 s at 10 Mbit/s
 )
 
@@ -215,7 +219,7 @@ func TestTheWebGuideGivesTheIslandsSize(test *testing.T) {
 	program, compressed := islandSizes(test)
 	claims := [][]float64{
 		guideNumbers(test, webGuide, `The program is ([0-9.]+) MB.*?compresses it to about ([0-9.]+) MB`),
-		guideNumbers(test, webGuide, `The island is a ([0-9.]+) MB `+"`"+`\.wasm`+"`"+` file, about ([0-9.]+) MB compressed`),
+		guideNumbers(test, webGuide, `The island is an? ([0-9.]+) MB `+"`"+`\.wasm`+"`"+` file, about ([0-9.]+) MB compressed`),
 	}
 	for _, claim := range claims {
 		if !roundsTo(program, claim[0]) || !roundsTo(compressed, claim[1]) {

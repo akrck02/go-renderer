@@ -44,22 +44,30 @@ func (groups *instancedGroups) detailFor(node *scene.Node, meshBounds box, gener
 			return detail
 		}
 	}
-	previous := detail
-	grid := buildInstanceGrid(node.Instances, meshBounds)
-	detail = &instancedDetail{grid: grid, mesh: node.Mesh, meshBounds: meshBounds, levels: levelEditsOf(node.Mesh),
-		seen: generation, version: version, askedIn: frame}
-	if found {
-		// the batches go on with their handles, so the store reuses its buffers instead of
-		// making new ones for every rebuild; a new group takes spare ones (selectionFor)
-		detail.selections = previous.selections
-		for _, selections := range detail.selections {
-			for _, selection := range selections {
-				selection.forgetCells()
-			}
-		}
+	if !found {
+		detail = &instancedDetail{}
 	}
+	detail.rebuild(node, meshBounds, generation, version, frame)
 	groups.details[key] = detail
 	return detail
+}
+
+// rebuild builds a detail's grid anew for a node, in the storage of the one it held. Its
+// selections go on with their batches' handles, so the store reuses its buffers instead of making
+// new ones for every rebuild, and fill them again; a new group takes spare ones (selectionFor).
+func (detail *instancedDetail) rebuild(node *scene.Node, meshBounds box, generation uint32, version, frame uint64) {
+	if detail.grid == nil {
+		detail.grid = &instanceGrid{}
+	}
+	detail.grid.rebuild(node.Instances, meshBounds)
+	detail.mesh, detail.meshBounds, detail.levels = node.Mesh, meshBounds, levelEditsOf(detail.levels, node.Mesh)
+	detail.seen, detail.version, detail.askedIn = generation, version, frame
+	detail.worldCells = detail.worldCells[:0] // the cells changed: made again, in place
+	for _, selections := range detail.selections {
+		for _, selection := range selections {
+			selection.forgetCells()
+		}
+	}
 }
 
 // selectionFor is the selection of a detail's pass that draws it at world in this frame: the one
