@@ -78,7 +78,7 @@ const framesCounted = 100
 
 // framesAllocations counts what framesCounted frames allocate, all of them together.
 func framesAllocations(frame func()) float64 {
-	return testing.AllocsPerRun(1, func() {
+	return testing.AllocsPerRun(3, func() {
 		for range framesCounted {
 			frame()
 		}

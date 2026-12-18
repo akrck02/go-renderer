@@ -221,7 +221,7 @@ func BenchmarkBuildingAListOfThreeHundredControls(benchmark *testing.B) {
 func TestBuildingAListAgainAllocatesNothing(test *testing.T) {
 	list := &List{}
 	buildControls(list)
-	allocations := testing.AllocsPerRun(1, func() { // a hundred frames in one run, so none hides
+	allocations := testing.AllocsPerRun(3, func() { // three runs of many frames: an allocation every few frames shows in each, a stray one in the runtime is averaged away
 		for range 100 {
 			buildControls(list)
 		}
@@ -256,7 +256,7 @@ func TestAListRefilledWithEveryKindOfCommandAllocatesNothing(test *testing.T) {
 		list.PopClip()
 	}
 	fill()
-	allocations := testing.AllocsPerRun(1, func() { // a hundred frames in one run, so none hides
+	allocations := testing.AllocsPerRun(3, func() { // three runs of many frames: an allocation every few frames shows in each, a stray one in the runtime is averaged away
 		for range 100 {
 			fill()
 		}

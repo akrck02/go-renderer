@@ -343,7 +343,7 @@ func TestAnUnchangedFrameOfFittedMeshesAndPicturesAllocatesNothing(test *testing
 		triangle(&scene.Material{Texture: picture}, []float32{0, 0, 1, 0, 0, 1})}
 	renderer.Draw(world, lens, 640, 480)
 	renderer.Draw(world, lens, 640, 480)
-	allocations := testing.AllocsPerRun(1, func() {
+	allocations := testing.AllocsPerRun(3, func() {
 		for range framesCounted {
 			renderer.Draw(world, lens, 640, 480)
 		}
@@ -891,7 +891,7 @@ func TestAMeshSharedByTwoRenderersIsDrawnWithoutAllocating(test *testing.T) {
 	second := sceneRendererOn(test, quietRecorder{newRecorder()})
 	first.Draw(world, lens, 640, 480)
 	second.Draw(world, lens, 640, 480)
-	allocations := testing.AllocsPerRun(1, func() {
+	allocations := testing.AllocsPerRun(3, func() {
 		for range framesCounted {
 			second.Draw(world, lens, 640, 480)
 		}

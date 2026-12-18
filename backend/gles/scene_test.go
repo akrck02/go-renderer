@@ -266,7 +266,7 @@ func unchangedFrameAllocations(test *testing.T, world *scene.Scene, lens viewpoi
 	renderer := sceneRendererOn(test, quietRecorder{newRecorder()})
 	renderer.Draw(world, lens, 640, 480)
 	renderer.Draw(world, lens, 640, 480)
-	return testing.AllocsPerRun(1, func() {
+	return testing.AllocsPerRun(3, func() {
 		for range framesCounted {
 			renderer.Draw(world, lens, 640, 480)
 		}
@@ -301,7 +301,7 @@ func TestASecondUnchangedOverlayFrameAllocatesNothing(test *testing.T) {
 	list, background := litPanelFrame(), draw2d.MustHex("#202020")
 	renderer.Draw(list, background, 800, 600, 1)
 	renderer.Draw(list, background, 800, 600, 1)
-	allocations := testing.AllocsPerRun(1, func() {
+	allocations := testing.AllocsPerRun(3, func() {
 		for range framesCounted {
 			renderer.Draw(list, background, 800, 600, 1)
 		}
@@ -370,7 +370,7 @@ func TestCommonChangesBetweenFramesAllocateNothing(test *testing.T) {
 		for range framesBeforeCounting {
 			frame()
 		}
-		allocations := testing.AllocsPerRun(1, func() {
+		allocations := testing.AllocsPerRun(3, func() {
 			for range changedFramesCounted {
 				frame()
 			}

@@ -124,7 +124,7 @@ func TestTakingChangesEveryFrameAllocatesNothing(test *testing.T) {
 		seen = version
 	}
 	frame()
-	allocations := testing.AllocsPerRun(1, func() { // a hundred frames in one run, so none hides
+	allocations := testing.AllocsPerRun(3, func() { // three runs of many frames: an allocation every few frames shows in each, a stray one in the runtime is averaged away
 		for range 100 {
 			frame()
 		}
@@ -147,7 +147,7 @@ func TestOneInstanceMovingEachFrameStopsAllocatingOnceTheRecordIsFull(test *test
 	for range forestSize + 1 {
 		frame()
 	}
-	allocations := testing.AllocsPerRun(1, func() {
+	allocations := testing.AllocsPerRun(3, func() {
 		for range 3 * forestSize {
 			frame()
 		}

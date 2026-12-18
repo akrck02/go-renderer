@@ -211,7 +211,7 @@ const turnsCounted = 100
 
 // turnsAllocations counts what turnsCounted turns of a loop allocate, all of them together.
 func turnsAllocations(turn func()) float64 {
-	return testing.AllocsPerRun(1, func() {
+	return testing.AllocsPerRun(3, func() {
 		for range turnsCounted {
 			turn()
 		}

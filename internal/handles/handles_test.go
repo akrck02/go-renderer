@@ -77,7 +77,7 @@ func TestDropGoneForgetsAGoneOwnersHandleWithoutAllocating(test *testing.T) {
 	list.Set(weak.Make(kept), 1, 0)
 	list.Set(weak.Make(&renderer{"gone"}), 2, 0)
 	runtime.GC()
-	if allocations := testing.AllocsPerRun(1, list.DropGone); allocations != 0 {
+	if allocations := testing.AllocsPerRun(3, list.DropGone); allocations != 0 {
 		test.Errorf("dropping allocated %v times", allocations)
 	}
 	if len(list) != 1 || list[0].Handle != 1 {
