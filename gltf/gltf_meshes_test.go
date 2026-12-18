@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"math"
 	"os"
 	"path/filepath"
@@ -295,6 +296,43 @@ func TestAPrimitiveMarkedAsGroundIsWalkable(test *testing.T) {
 	}
 	if !world.Nodes[0].Mesh.Ground {
 		test.Error("a primitive whose extras say ground is not walkable")
+	}
+}
+
+// brokenAttributes break the triangle's attributes in ways glTF forbids: POSITION and NORMAL
+// are VEC3 and COLOR_0 VEC3 or VEC4 ("Meshes", attribute types), and every attribute of a
+// primitive has the count of its positions. A mesh built from them breaks scene.Mesh's promise
+// of xyz triples and a normal and a colour a vertex: 8 position floats are no whole vertex.
+var brokenAttributes = map[string]func(document map[string]any){
+	"positions of VEC4": func(document map[string]any) {
+		accessor := document["accessors"].([]any)[0].(map[string]any)
+		accessor["type"], accessor["count"] = "VEC4", 2
+	},
+	"positions of VEC2":  func(document map[string]any) { document["accessors"].([]any)[0].(map[string]any)["type"] = "VEC2" },
+	"colours of VEC2":    func(document map[string]any) { addAttribute(document, "COLOR_0", "VEC2", 3) },
+	"one normal":         func(document map[string]any) { addAttribute(document, "NORMAL", "VEC3", 1) },
+	"one colour of VEC4": func(document map[string]any) { addAttribute(document, "COLOR_0", "VEC4", 1) },
+}
+
+// addAttribute gives the triangle's primitive one more attribute, read from its positions' view.
+func addAttribute(document map[string]any, attribute, kind string, count int) {
+	document["accessors"] = append(document["accessors"].([]any),
+		map[string]any{"bufferView": 0, "componentType": 5126, "count": count, "type": kind})
+	primitive := document["meshes"].([]any)[0].(map[string]any)["primitives"].([]any)[0].(map[string]any)
+	primitive["attributes"] = map[string]int{"POSITION": 0, attribute: 1}
+}
+
+// An attribute of a type or a count glTF forbids is a broken document, refused as InvalidGLTF,
+// as an accessor past its view is, rather than a mesh whose vertices do not line up.
+func TestAnAttributeOfTheWrongTypeOrCountIsInvalidGLTF(test *testing.T) {
+	test.Skip("hunter: buildPrimitive drops each accessor's number of components and never compares counts, so these load as meshes of 6, 8 or 9 floats with 3 normals or 4 or 8 colours (round 356)")
+	positions := littleEndianFloats(0, 0, 0, 10, 0, 0, 0, 0, 10)
+	for name, breakIt := range brokenAttributes {
+		document := triangleDocument(positions)
+		breakIt(document)
+		if _, err := ReadScene(bytes.NewReader(glbContainer(mustJSON(test, document), positions))); !errors.Is(err, InvalidGLTF) {
+			test.Errorf("a triangle with %s gave %v; want %s", name, err, InvalidGLTF.Name())
+		}
 	}
 }
 

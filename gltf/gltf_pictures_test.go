@@ -93,6 +93,27 @@ func TestAPictureInABufferViewMustDeclareItsOwnFormat(test *testing.T) {
 	}
 }
 
+// glTF says an image's bufferView "MUST NOT be defined when uri is defined": one with both is a
+// broken document, refused as one with neither is, not read from whichever the loader looks at
+// first (the other may be the picture its author meant).
+func TestAnImageWithBothAURIAndABufferViewIsInvalidGLTF(test *testing.T) {
+	test.Skip("hunter: imageContent reads the buffer view whenever there is one and never looks at uri, so an image with both loads (round 356)")
+	positions := littleEndianFloats(0, 0, 0, 1, 0, 0, 0, 0, 1)
+	uvs := littleEndianFloats(0, 0, 1, 0, 0, 1)
+	picture := twoPixelPNG(test)
+	document := texturedTriangle(uvs, positions, map[string]any{"bufferView": 2, "mimeType": "image/png", "uri": "other.png"})
+	document["bufferViews"].([]any)[2].(map[string]any)["byteLength"] = len(picture)
+	binaryData := slices.Concat(positions, uvs, picture)
+	document["buffers"] = []any{map[string]any{"byteLength": len(binaryData)}}
+	content, err := os.ReadFile(writeGLB(test, document, binaryData))
+	if err != nil {
+		test.Fatal(err)
+	}
+	if _, err := ReadScene(bytes.NewReader(content)); !errors.Is(err, InvalidGLTF) {
+		test.Errorf("an image with both a uri and a bufferView gave %v; want %s", err, InvalidGLTF.Name())
+	}
+}
+
 // A picture whose name is missing or empty (a sky cube's face 5 or null, a nightImage of "", a
 // texture's image with neither uri nor bufferView) names no file, so the document is broken:
 // InvalidGLTF, from ReadScene and LoadScene alike. uriContent takes the empty name for a file
