@@ -223,11 +223,14 @@ func (list *List) Backdrop(area Rectangle, radius, blur float32) {
 // PointLight adds a disc of light round a point (x, y): full inside inner, fading to nothing at
 // outer, in layout pixels, of a colour whose alpha is its intensity.
 func (list *List) PointLight(x, y, inner, outer float32, color Color) {
-	if outer <= 0 || color[3] <= 0 {
+	if !(outer > 0) || !isFinite(outer) || !color.IsVisible() { // NaN compares false: it goes too
 		return
 	}
+	if !(inner > 0) { // max would pass a NaN through
+		inner = 0
+	}
 	area := Rectangle{X: x - outer, Y: y - outer, Width: 2 * outer, Height: 2 * outer}
-	list.add(Command{Kind: PointLightKind, Area: area, Radius: min(max(inner, 0), outer), Fill: color})
+	list.add(Command{Kind: PointLightKind, Area: area, Radius: min(inner, outer), Fill: color})
 }
 
 // SpriteLight adds a picture shining as a light over an area, tinted by a colour whose alpha is
@@ -242,8 +245,12 @@ func (list *List) SpriteLight(picture *Image, area Rectangle, color Color) {
 // Lighting lights what was drawn before it in the list, in its layer and those under it, with the
 // lights added since the last Lighting, over an ambient colour (its alpha, the ambient's intensity:
 // 1 is plain daylight, less dims what no light reaches). Inside a clip it lights only the clip:
-// a scene's view lit inside an interface leaves the interface around it as it is.
+// a scene's view lit inside an interface leaves the interface around it as it is. An ambient whose
+// intensity is not a number or is infinite adds nothing.
 func (list *List) Lighting(ambient Color) {
+	if !isFinite(ambient[3]) { // 0 is a fair ambient, the dark; an intensity that is no number is not
+		return
+	}
 	// not list.add: a clip that hides everything still lights nothing, but is no reason to drop it
 	clip, clipped := list.currentClip()
 	list.Commands = append(list.Commands, Command{Kind: LightingKind, Fill: ambient, Layer: list.layer, Clip: clip, HasClip: clipped})

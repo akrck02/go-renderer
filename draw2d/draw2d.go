@@ -12,6 +12,7 @@
 package draw2d
 
 import (
+	"math"
 	"strconv"
 	"strings"
 
@@ -123,8 +124,14 @@ func (color Color) Mix(other Color, amount float32) Color {
 	return color
 }
 
-// IsVisible tells whether the colour paints anything.
-func (color Color) IsVisible() bool { return color[3] > 0 }
+// IsVisible tells whether the colour paints anything: an alpha above 0 and finite. An alpha that
+// is not a number or is infinite (a sum gone wrong) paints nothing a GPU could blend.
+func (color Color) IsVisible() bool { return color[3] > 0 && isFinite(color[3]) }
+
+// isFinite tells whether a value is a number and not infinite.
+func isFinite(value float32) bool {
+	return !math.IsNaN(float64(value)) && !math.IsInf(float64(value), 0)
+}
 
 // Weight is how heavy a text is drawn.
 type Weight int

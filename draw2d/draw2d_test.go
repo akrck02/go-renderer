@@ -138,3 +138,15 @@ func TestInsetNeverGoesNegativeAndWithAlphaMultiplies(test *testing.T) {
 		test.Errorf("alpha = %v, want 0.25", color[3])
 	}
 }
+
+// Only a colour with an alpha above 0 and finite paints: a NaN or infinite alpha (a sum gone
+// wrong) is refused, as 0 and below are.
+func TestOnlyAFiniteAlphaAboveZeroIsVisible(test *testing.T) {
+	alphas := map[float32]bool{0.5: true, 2: true, 0: false, -1: false,
+		float32(math.NaN()): false, float32(math.Inf(1)): false, float32(math.Inf(-1)): false}
+	for alpha, visible := range alphas {
+		if (Color{1, 1, 1, alpha}).IsVisible() != visible {
+			test.Errorf("a colour of alpha %v is visible: %v, want %v", alpha, !visible, visible)
+		}
+	}
+}

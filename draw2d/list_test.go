@@ -2,6 +2,7 @@ package draw2d
 
 import (
 	"hash/maphash"
+	"math"
 	"strings"
 	"testing"
 )
@@ -427,5 +428,35 @@ func TestAShapeFarAwayIsClippedAsANearOneIs(test *testing.T) {
 	list.Rectangle(Rectangle{X: -1e30, Y: -1e30, Width: 2e30, Height: 2e30}, 0, ink, Transparent, 0)
 	if len(list.Commands) != 1 || list.Commands[0].Area.X != -1e30 {
 		test.Fatalf("only the rectangle across the clip is kept, got %+v", list.Commands)
+	}
+}
+
+// A light whose outer radius is not a number or infinite lights nothing, rather than reach the
+// painter as a square that is no number; an inner radius that is not a number is taken as 0.
+func TestALightOfNoUsableRadiusLightsNothing(test *testing.T) {
+	for _, outer := range []float32{float32(math.NaN()), float32(math.Inf(1)), 0, -1} {
+		var list List
+		list.PointLight(100, 100, 10, outer, Color{1, 1, 1, 1})
+		if !list.IsEmpty() {
+			test.Errorf("a light of outer radius %v was added", outer)
+		}
+	}
+	var list List
+	list.PointLight(100, 100, float32(math.NaN()), 40, Color{1, 1, 1, 1})
+	if radius := list.Commands[0].Radius; radius != 0 {
+		test.Errorf("a light of inner radius NaN has an inner radius of %v, want 0", radius)
+	}
+}
+
+// A lighting whose ambient intensity is not a number or infinite is left out; one of 0, the
+// dark, is a fair ambient and kept.
+func TestALightingOfNoUsableAmbientIsLeftOut(test *testing.T) {
+	for intensity, kept := range map[float32]bool{0: true, 1: true,
+		float32(math.NaN()): false, float32(math.Inf(1)): false, float32(math.Inf(-1)): false} {
+		var list List
+		list.Lighting(Color{0.5, 0.5, 0.5, intensity})
+		if list.IsEmpty() == kept {
+			test.Errorf("a lighting of ambient intensity %v kept: %v, want %v", intensity, !kept, kept)
+		}
 	}
 }

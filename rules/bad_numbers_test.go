@@ -280,15 +280,13 @@ func lightCases(painter *overlay.Painter) []badNumberCase {
 			list.PointLight(100, 100, float32(value), float32(value), draw2d.Color{1, 1, 1, 1})
 			list.Lighting(draw2d.Color{0.5, 0.5, 0.5, 1})
 			return lightsAreFinite(painter, &list)
-		}, broken: map[string]string{
-			"NaN":  "hunter: PointLight's outer <= 0 lets NaN through, and its square is not a number (round 351)",
-			"+Inf": "hunter: PointLight takes an infinite outer radius, whose square is not a number (round 351)"}},
+		}},
 		{name: "draw2d.List.Lighting (the ambient's intensity)", check: func(value float64) string {
 			var list draw2d.List
 			list.PointLight(100, 100, 10, 40, draw2d.Color{1, 1, 1, 1})
 			list.Lighting(draw2d.Color{0.5, 0.5, 0.5, float32(value)})
 			return lightsAreFinite(painter, &list)
-		}, broken: everyNonFinite("hunter: Lighting checks nothing of its ambient, so an intensity that is not a number reaches the GPU's multiply, where the other commands drop a NaN or negative alpha (IsVisible) (round 351)")},
+		}},
 	}
 }
 

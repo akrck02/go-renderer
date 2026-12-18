@@ -59,7 +59,7 @@ type Color [4]float32
 |---|---|
 | `func MustHex(text string) Color` | MustHex reads a colour written as "#rrggbb" or "#rrggbbaa". |
 | `func ParseHex(text string) (Color, error)` | ParseHex reads a colour written as on a web page, "#rrggbb", "#rrggbbaa" or the short "#rgb" and "#rgba", each digit of which stands for two; InvalidColour otherwise. |
-| `func (color Color) IsVisible() bool` | IsVisible tells whether the colour paints anything. |
+| `func (color Color) IsVisible() bool` | IsVisible tells whether the colour paints anything: an alpha above 0 and finite. |
 | `func (color Color) Mix(other Color, amount float32) Color` | Mix blends towards another colour: 0 keeps this one, 1 gives the other. |
 | `func (color Color) WithAlpha(opacity float32) Color` | WithAlpha returns the colour with its alpha multiplied by an opacity. |
 
