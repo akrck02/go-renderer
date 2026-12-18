@@ -90,6 +90,25 @@ func TestATextureIsSampledAsItAsks(test *testing.T) {
 	}
 }
 
+// OpenGL ES 2 repeats a picture and makes its smaller copies only when its sides are powers of
+// two, but OpenGL ES 3 and WebGL2, which the browser always asks for, repeat and shrink any
+// picture, as the desktop does. There a repeated tile of 12 × 16 pixels must still repeat, and
+// read its smaller copies far away, rather than stretch its edge pixels across the surface.
+func TestAPictureOfAnySidesRepeatsWhereTheDeviceIsOpenGLES3(test *testing.T) {
+	test.Skip("hunter: setSampling clamps every picture whose sides are not powers of two, without asking whether the device is OpenGL ES 3 or WebGL2, where repeat and mipmaps work at any side (round 344)")
+	fake := newRecorder()
+	fake.limits = LimitsOfOpenGLES(4096, "OpenGL ES 3.0", "") // before the renderer, which asks once
+	renderer := sceneRendererOn(test, fake)
+	lens := viewpoint.Lens{Position: graphics.Vector{0, 5, 5, 1}, Up: graphics.Vector{0, 1, 0, 0}, FieldOfViewRadians: 1, Near: 0.1, Far: 100}
+	world := scene.New()
+	world.Nodes = []*scene.Node{triangle(&scene.Material{Texture: &scene.Texture{Picture: draw2d.NewBlankImage(12, 16)}}, nil)}
+	renderer.Draw(world, lens, 640, 480)
+	if fake.parameters[TextureWrapS] != int32(Repeat) || fake.parameters[TextureMinFilter] != int32(LinearMipmapLinear) || fake.mipmaps != 1 {
+		test.Errorf("a 12 × 16 picture on OpenGL ES 3: wrap %#x, minifying %#x, %d mipmaps; wanted it repeated with its smaller copies",
+			fake.parameters[TextureWrapS], fake.parameters[TextureMinFilter], fake.mipmaps)
+	}
+}
+
 func TestTheSceneShaderMultipliesItsColourByTheTexture(test *testing.T) {
 	fake, _, _ := newTexturedScene(test)
 	shaders := fake.sourcesWith("surfaceTexture")
