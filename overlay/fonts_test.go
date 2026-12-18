@@ -226,17 +226,17 @@ func TestAFontOfACollectionIsReadFromItsOwnDirectory(test *testing.T) {
 	copy(collection, collectionTag)
 	collection[11] = 1 // one font
 	collection[15] = 40
-	if offset, found := directoryOf(fontSource{collection, 0}); !found || offset != 40 {
+	if offset, found := directoryOf(fontSource{data: collection}); !found || offset != 40 {
 		test.Fatalf("the first font's directory is at %d (found %v), not 40", offset, found)
 	}
-	if _, found := directoryOf(fontSource{collection, 1}); found {
+	if _, found := directoryOf(fontSource{data: collection, index: 1}); found {
 		test.Fatal("a second font the header has no room for was found")
 	}
-	if hasKerning(fontSource{collection, 0}) != true {
+	if hasKerning(fontSource{data: collection}) != true {
 		test.Fatal("a directory past the end of the file was read as having no kerning")
 	}
 	binary.BigEndian.PutUint32(collection[12:], 0xFFFFFFF0) // as an int of 32 bits, 16 bytes before the file
-	if hasKerning(fontSource{collection, 0}) != true {
+	if hasKerning(fontSource{data: collection}) != true {
 		test.Fatal("a directory 4 GB into the file was read as having no kerning")
 	}
 }

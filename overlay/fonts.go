@@ -25,14 +25,6 @@ const (
 	displayFace                 // the display font, else the labels': a theme's titles (scene.Label.Display)
 )
 
-// faceFields are the Fonts fields each face is read from, in the faces' order, so an error names
-// the font the program gave (Fonts.Regular), not a number of the painter's own.
-var faceFields = [...]string{textFace: "Fonts.Medium", strongFace: "Fonts.Bold", iconFace: "Fonts.Icons",
-	regularFace: "Fonts.Regular", monoFace: "Fonts.Mono", displayFace: "Fonts.Display"}
-
-// field is the Fonts field a face is read from.
-func (name faceName) field() string { return faceFields[name] }
-
 // Fonts are what a Painter or a Measurer draws text with. They are the TrueType or OpenType fonts,
 // one per weight, and where the system's fonts are, for the characters they lack. The zero value
 // is the default: the Go fonts and the system's usual folders. The ownfonts tag embeds no text
@@ -76,6 +68,9 @@ type fontFiles struct{ regular, medium, bold, mono []byte }
 type fontSource struct {
 	data  []byte
 	index int
+	// field is the Fonts field the file came from (Fonts.Regular), so an error names the font the
+	// program gave; it is empty for a built-in font.
+	field string
 }
 
 // firstGiven is the first font of the list whose file is not empty: the one a program chose, else
@@ -182,16 +177,16 @@ type faceKey struct {
 }
 
 func loadFonts(chosen Fonts) (*fonts, error) {
-	regular := firstGiven(fontSource{chosen.Regular, chosen.regularIndex}, fontSource{data: defaultFonts.regular})
+	regular := firstGiven(fontSource{chosen.Regular, chosen.regularIndex, "Fonts.Regular"}, fontSource{data: defaultFonts.regular})
 	if regular.data == nil {
 		return nil, FontMissing
 	}
-	medium := firstGiven(fontSource{chosen.Medium, chosen.mediumIndex}, fontSource{data: defaultFonts.medium}, regular)
-	bold := firstGiven(fontSource{chosen.Bold, chosen.boldIndex}, fontSource{data: defaultFonts.bold}, regular)
+	medium := firstGiven(fontSource{chosen.Medium, chosen.mediumIndex, "Fonts.Medium"}, fontSource{data: defaultFonts.medium}, regular)
+	bold := firstGiven(fontSource{chosen.Bold, chosen.boldIndex, "Fonts.Bold"}, fontSource{data: defaultFonts.bold}, regular)
 	sources := map[faceName]fontSource{textFace: medium, strongFace: bold,
-		iconFace: firstGiven(fontSource{data: chosen.Icons}, fontSource{data: lucide.Font()}), regularFace: regular,
-		monoFace:    firstGiven(fontSource{chosen.Mono, chosen.monoIndex}, fontSource{data: defaultFonts.mono}, regular),
-		displayFace: firstGiven(fontSource{data: chosen.Display}, medium)}
+		iconFace: firstGiven(fontSource{data: chosen.Icons, field: "Fonts.Icons"}, fontSource{data: lucide.Font()}), regularFace: regular,
+		monoFace:    firstGiven(fontSource{chosen.Mono, chosen.monoIndex, "Fonts.Mono"}, fontSource{data: defaultFonts.mono}, regular),
+		displayFace: firstGiven(fontSource{data: chosen.Display, field: "Fonts.Display"}, medium)}
 	system, emoji := systemFontsIn(chosen.folders())
 	loaded := &fonts{parsed: map[faceName]*opentype.Font{}, faces: map[faceKey]font.Face{}, measures: map[faceKey]faceMetrics{}, lines: map[faceKey]*lineFace{}, fallbackFaces: map[fallbackKey]font.Face{},
 		system: system, emoji: emoji, boldMadeUp: bytes.Equal(bold.data, regular.data) && bold.index == regular.index, iconsDrawn: map[rune]bool{}}
@@ -201,7 +196,7 @@ func loadFonts(chosen Fonts) (*fonts, error) {
 		}
 		parsed, err := parseFont(source)
 		if err != nil {
-			return nil, failure.Wrap(FontNotRead, name.field(), err)
+			return nil, failure.Wrap(FontNotRead, source.field, err)
 		}
 		loaded.parsed[name] = parsed
 		if hasKerning(source) {
