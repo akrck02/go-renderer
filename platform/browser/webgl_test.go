@@ -232,12 +232,12 @@ func TestAContextLostTwiceIsAskedBackAndRemadeTwice(test *testing.T) {
 	}
 }
 
-// The browser answers the context's own largest texture side, and 32-bit indices and half-float
-// textures, which every WebGL2 context reads.
+// The browser answers the context's own largest texture side, and 32-bit indices, half-float
+// textures and pictures of any sides, which every WebGL2 context reads.
 func TestWebGLSaysWhatItsContextTakes(test *testing.T) {
 	context := js.Global().Call("eval", `({getParameter: (name) => name === 0x0D33 ? 4096 : null})`)
 	limits := (&WebGL{context: context}).Limits()
-	if want := (gles.Limits{LargestTextureSide: 4096, ReadsLargeIndices: true, ReadsHalfFloatTextures: true}); limits != want {
+	if want := (gles.Limits{LargestTextureSide: 4096, ReadsLargeIndices: true, ReadsHalfFloatTextures: true, SamplesAnySides: true}); limits != want {
 		test.Errorf("WebGL says %+v, want %+v", limits, want)
 	}
 }
