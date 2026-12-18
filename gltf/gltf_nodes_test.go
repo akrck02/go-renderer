@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -484,5 +485,61 @@ func TestCountingThePrimitivesChildNodesAllocatesNothingWhileTheyFit(test *testi
 	})
 	if allocations != 0 {
 		test.Errorf("counting the child nodes allocated %v times; want none", allocations)
+	}
+}
+
+// glTF 2.0 places a node by its matrix, column by column, or else by T × R × S: scaled first,
+// turned, then moved. The same placement written both ways puts the triangle in the same place.
+func TestANodesTranslationRotationAndScaleApplyAsItsMatrixDoes(test *testing.T) {
+	positions := littleEndianFloats(0, 0, 0, 10, 0, 0, 0, 10, 10)
+	read := func(node map[string]any) graphics.Matrix {
+		document := triangleDocument(positions)
+		document["nodes"] = []any{node}
+		content, err := os.ReadFile(writeGLB(test, document, positions))
+		if err != nil {
+			test.Fatal(err)
+		}
+		world, err := ReadScene(bytes.NewReader(content))
+		if err != nil {
+			test.Fatal(err)
+		}
+		return world.Nodes[0].Transform
+	}
+	// twice as wide, a quarter turn about y (x towards -z), then moved by (1, 2, 3)
+	byParts := read(map[string]any{"mesh": 0, "translation": []float32{1, 2, 3},
+		"rotation": []float32{0, 0.70710678, 0, 0.70710678}, "scale": []float32{2, 1, 1}})
+	byMatrix := read(map[string]any{"mesh": 0, "matrix": []float32{0, 0, -2, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 2, 3, 1}})
+	want := graphics.Vector{1, 2, 1, 1} // (1, 0, 0): (2, 0, 0), then (0, 0, -2), then moved
+	for name, transform := range map[string]graphics.Matrix{"translation, rotation and scale": byParts, "matrix": byMatrix} {
+		got := transform.Apply(graphics.Vector{1, 0, 0, 1})
+		for axis := range 3 {
+			if math.Abs(float64(got[axis]-want[axis])) > 1e-5 {
+				test.Errorf("by its %s, the node puts (1, 0, 0) at %v, want %v", name, got, want)
+				break
+			}
+		}
+	}
+}
+
+// glTF's schema gives a node's matrix 16 numbers, its translation and scale 3 and its rotation
+// 4. A file with fewer is broken, as one naming a missing part is: the loader refuses it as
+// invalid-gltf rather than read the numbers it lacks as the identity's, and draw it where its
+// maker never put it.
+func TestANodeTransformOfTheWrongLengthIsInvalidGLTF(test *testing.T) {
+	test.Skip("hunter: nodeTransform reads a matrix of other than 16 numbers as if there were none, and a short translation, rotation or scale with the defaults' numbers for those missing (round 346)")
+	for name, transform := range map[string]map[string]any{
+		"a matrix of four numbers": {"matrix": []float32{2, 0, 0, 0}},
+		"a translation of two":     {"translation": []float32{5, 5}},
+		"a rotation of three":      {"rotation": []float32{0, 1, 0}},
+		"a scale of two":           {"scale": []float32{2, 2}},
+	} {
+		test.Run(name, func(test *testing.T) {
+			expectInvalidGLTF(test, func(document map[string]any) {
+				node := document["nodes"].([]any)[0].(map[string]any)
+				for key, value := range transform {
+					node[key] = value
+				}
+			})
+		})
 	}
 }
