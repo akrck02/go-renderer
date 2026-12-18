@@ -109,6 +109,24 @@ func TestALightOfNoIntensityAddsNothing(test *testing.T) {
 	}
 }
 
+// Lamps that give no light (switched off to an intensity of 0, or a negative one, which would take
+// light away) take no place among a draw's MaxLightsPerDraw: four of them nearer the crate than a
+// lit lamp leave the crate lit by it, not dark.
+func TestLightsThatGiveNoLightLeaveTheirPlacesToOnesThatDo(test *testing.T) {
+	test.Skip("hunter: prepareLights keeps a light of intensity 0 or below in reach, so nearestLights gives it a place and the lit lamp behind it is left out (round 360)")
+	var lights []scene.PointLight
+	for index, intensity := range []float32{0, -1, 0, -0.5} {
+		off := lamp(float32(index+1), 0, 0, 20)
+		off.Color[3] = intensity
+		lights = append(lights, off)
+	}
+	lights = append(lights, lamp(8, 0, 0, 20)) // the only one lit, the farthest
+	crate := planWithLights(lights).Commands[0].Lights
+	if crate.Count != 1 || crate.Indices[0] != 4 {
+		test.Errorf("the crate takes %+v; want only the lit lamp, index 4", crate)
+	}
+}
+
 // A light that becomes NaN between two frames of one planner is left out from that frame on, and
 // taken again once it is a number again: the planner keeps nothing of an earlier frame's lights.
 func TestALightThatBecomesNotANumberMidSceneIsLeftOutAndComesBack(test *testing.T) {

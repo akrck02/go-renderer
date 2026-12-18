@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/akrck02/go-renderer/draw2d"
 	"github.com/akrck02/go-renderer/graphics"
 	"github.com/akrck02/go-renderer/scene"
 )
@@ -344,6 +345,28 @@ func editedNode(simpler bool) (*scene.Node, *scene.Scene) {
 	world := scene.New()
 	world.Nodes = []*scene.Node{node}
 	return node, world
+}
+
+// A material given a texture between two frames, its mesh unchanged (materials carry no mark:
+// the backends read them every frame, and gles and opengl send a mesh's UVs once its material
+// is textured), lays the texture on each merged copy as on the mesh itself: the copies take
+// their mesh's UVs, a set for each copy, as copies merged when it was already textured do.
+// Without them a backend projects UVs from the copies' placed vertices, and the texture runs
+// across the forest instead of over each tree.
+func TestMergedCopiesTakeUVsWhenTheirMaterialIsGivenATextureLater(test *testing.T) {
+	test.Skip("hunter: MergedFor merges again only when the batch, its mesh or its count changed, and MergeInstances asks UVsToDraw then, so a texture given later finds copies with no UVs (round 360)")
+	node, world := editedNode(false)
+	node.Mesh.Material = &scene.Material{}
+	planner := NewPlanner(MergingStore{})
+	mergedCopies(planner, world, node) // the first frame, untextured
+	node.Mesh.Material.Texture = &scene.Texture{Picture: draw2d.NewBlankImage(8, 8)}
+	merged := mergedCopies(planner, world, node)
+	if len(merged) == 0 {
+		test.Fatal("no merged copies were drawn")
+	}
+	if uvs, vertices := len(merged[0].UVs), merged[0].VertexCount(); uvs != 2*vertices {
+		test.Errorf("the first merged mesh holds %d UVs for %d vertices; want two for each", uvs, vertices)
+	}
 }
 
 // firstCopyDiffers says how the first merged copy's first vertex differs from the drawn version's,
