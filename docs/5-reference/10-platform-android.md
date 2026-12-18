@@ -30,7 +30,7 @@ two thirds of what a 3D view cost on a phone.
 | `func Graphics() string` | Graphics names the phone's OpenGL ES and GPU once the window has drawn, or what stopped it. |
 | `func LastCrash() string` | LastCrash is the report of the last run's crash, or "" when it ended well. |
 | `func LogError(text string)` | LogError writes a line to Android's log (tag Go) at once. |
-| `func NotificationsAllowed() bool` | NotificationsAllowed tells whether the program may show notifications: always before Android 13, and on Android 13 and later once the person allowed them (AskForNotifications). |
+| `func NotificationsAllowed() bool` | NotificationsAllowed tells whether the program may show notifications: never before Android 8 (API 26), whose notifications need no channel and which Notify does not post to; always from it to Android 12; and on Android 13 and later once the person allowed them (AskForNotifications). |
 | `func Notify(channel Channel, number int, title, text string) bool` | Notify shows a notification on a channel in the system's shade, as other applications' are, even while the program is in the background: a title and a line, and touching it opens the program. |
 | `func NotifyAbout(channel Channel, number int, title, text, target string) bool` | NotifyAbout is Notify with a target: what the notification is about, in the program's own words (a screen, a thing's id). |
 | `func OpenLink(link string) bool` | OpenLink opens a link in the application that shows it: a web page in the browser, mailto: in the mail, tel: in the phone, geo: in the maps. |

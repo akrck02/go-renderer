@@ -13,7 +13,8 @@ shade, as other applications' are. It goes on a `Channel` the application's sett
 (`MessagesChannel` is one with an English label). The same number replaces the one shown before,
 and touching it opens the program. Android 13 and later show them only once the person allows it:
 `NotificationsAllowed` tells, and `AskForNotifications` shows Android's question (the package
-names `android.permission.POST_NOTIFICATIONS`). Tried on a OnePlus 7 Pro (Android 10).
+names `android.permission.POST_NOTIFICATIONS`). Before Android 8 there are no channels, so
+`NotificationsAllowed` says false and `Notify` posts nothing. Tried on a OnePlus 7 Pro (Android 10).
 
 **What a notification is about.** `NotifyAbout(channel, number, title, text, target)` gives a
 notification a target in the program's own words (a screen, a thing's id). When it is touched,

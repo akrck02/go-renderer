@@ -38,6 +38,7 @@ func (systemClipboard) ClipboardText() string {
 	return C.GoString(text)
 }
 
+// SetClipboardText copies the text up to its first NUL byte: Java is handed it as a C string.
 func (systemClipboard) SetClipboardText(text string) {
 	value := C.CString(text)
 	defer C.free(unsafe.Pointer(value))
@@ -46,7 +47,7 @@ func (systemClipboard) SetClipboardText(text string) {
 
 // OpenLink opens a link in the application that shows it: a web page in the browser, mailto: in
 // the mail, tel: in the phone, geo: in the maps. It returns false when no application opens it.
-// Safe from any goroutine.
+// The link ends at its first NUL byte, as C's strings do. Safe from any goroutine.
 func OpenLink(link string) bool {
 	value := C.CString(link)
 	defer C.free(unsafe.Pointer(value))
@@ -54,8 +55,8 @@ func OpenLink(link string) bool {
 }
 
 // Share offers a text (a link, a note) to the person's other applications, through the system's
-// sheet with a title over it. It returns false when the sheet could not open. Safe from any
-// goroutine.
+// sheet with a title over it. It returns false when the sheet could not open. Each text ends at
+// its first NUL byte, as C's strings do. Safe from any goroutine.
 func Share(title, text string) bool {
 	heading, value := C.CString(title), C.CString(text)
 	defer C.free(unsafe.Pointer(heading))

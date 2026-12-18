@@ -40,12 +40,20 @@ int sdk_level(JNIEnv *env) {
 
 static const char *permission_name = "android.permission.POST_NOTIFICATIONS";
 
-// notifications_allowed tells whether notifications may be posted: always before Android 13, and
-// after the person allowed them since.
+// channels_level is Android 8's API level, the first with NotificationChannel and the
+// Notification.Builder that takes one; asking_level is Android 13's, the first that asks.
+static const int channels_level = 26;
+static const int asking_level = 33;
+
+// notifications_allowed tells whether notifications may be posted: never before Android 8, which
+// has no channels to post them on; always from it to Android 12; from Android 13 once the person
+// allowed them.
 int notifications_allowed(void) {
 	JNIEnv *env = attach_thread();
 	if (env == NULL) return 0;
-	if (sdk_level(env) < 33) return 1;
+	int level = sdk_level(env);
+	if (level < channels_level) return 0;
+	if (level < asking_level) return 1;
 	jobject activity = current_activity->clazz;
 	jmethodID check = method(env, activity, "checkSelfPermission", "(Ljava/lang/String;)I");
 	if (check == NULL) return 0;
@@ -59,7 +67,7 @@ int notifications_allowed(void) {
 // once the manifest names the permission. The answer is read later with notifications_allowed.
 void ask_for_notifications(void) {
 	JNIEnv *env = attach_thread();
-	if (env == NULL || sdk_level(env) < 33) return;
+	if (env == NULL || sdk_level(env) < asking_level) return;
 	jobject activity = current_activity->clazz;
 	jmethodID request = method(env, activity, "requestPermissions", "([Ljava/lang/String;I)V");
 	jclass string = (*env)->FindClass(env, "java/lang/String");

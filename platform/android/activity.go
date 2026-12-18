@@ -151,7 +151,9 @@ func goStartMain(code C.uintptr_t, folder *C.char) {
 	// the Go runtime read the environment when the library was loaded: what C sets now, Go does
 	// not see, so the folder is set here
 	if folder != nil {
-		_ = os.Setenv("TMPDIR", C.GoString(folder))
+		if err := os.Setenv("TMPDIR", C.GoString(folder)); err != nil {
+			logError("the temporary folder could not be set: " + err.Error())
+		}
 	}
 	sendStandardErrorToLog()
 	// before main, so no text is measured before the phone's emoji can be asked

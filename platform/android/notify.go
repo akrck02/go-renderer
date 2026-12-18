@@ -23,8 +23,9 @@ func MessagesChannel() Channel { return Channel{Identifier: "messages", Label: "
 // Notify shows a notification on a channel in the system's shade, as other applications' are,
 // even while the program is in the background: a title and a line, and touching it opens the
 // program. The same number replaces the notification shown with it before. It returns false when it
-// could not, most often because the person has not allowed notifications (NotificationsAllowed).
-// Safe from any goroutine.
+// could not: most often because the person has not allowed notifications, and always before
+// Android 8 (API 26), which has no channels (NotificationsAllowed). Each text ends at its first
+// NUL byte, as C's strings do. Safe from any goroutine.
 func Notify(channel Channel, number int, title, text string) bool {
 	return NotifyAbout(channel, number, title, text, "")
 }
@@ -59,8 +60,9 @@ func OpenedNotification() (string, bool) {
 	return C.GoString(target), true
 }
 
-// NotificationsAllowed tells whether the program may show notifications: always before Android 13,
-// and on Android 13 and later once the person allowed them (AskForNotifications).
+// NotificationsAllowed tells whether the program may show notifications: never before Android 8
+// (API 26), whose notifications need no channel and which Notify does not post to; always from it
+// to Android 12; and on Android 13 and later once the person allowed them (AskForNotifications).
 func NotificationsAllowed() bool { return C.notifications_allowed() != 0 }
 
 // AskForNotifications shows Android's question to allow the program's notifications, on Android 13
