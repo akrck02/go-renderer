@@ -1,5 +1,5 @@
 ; ctr's fast scene shader: colours come already lit and in the screen's gamma (ctr/bake.go), so a
-; vertex is only placed, and fogged by its distance to the camera, linearly. The sky sheen, whose
+; vertex is only placed, and fogged by its distance to the camera with a smoothstep. The sky sheen, whose
 ; look depends on the camera, goes through scene.v.pica instead.
 
 ; Per frame
@@ -11,12 +11,16 @@
 
 ; Per draw
 .fvec model[4]
+.fvec opaqueInFog        ; x: 1 when thick fog makes the draw opaque (opaqueInFog in shading.go), else 0
 
 .constf numbers(0.0, 1.0, 0.0039215686, 0.00001)
 .alias zeros     numbers.xxxx
 .alias ones      numbers.yyyy
 .alias fromBytes numbers.zzzz ; 1 / 255
 .alias tiny      numbers.wwww
+.constf more(2.0, 3.0, 0.0, 0.0)
+.alias twos      more.xxxx
+.alias threes    more.yyyy
 
 .out outPosition position
 .out outColour   color
@@ -53,11 +57,18 @@
 	mul r3.x, r4.yyyy, r3.xxxx
 	max r3.x, zeros, r3.xxxx
 	min r3.x, ones, r3.xxxx
+	mul r3.y, r3.xxxx, r3.xxxx            ; t²
+	mul r3.z, twos, r3.xxxx
+	add r3.z, threes, -r3.zzzz            ; 3 - 2t
+	mul r3.x, r3.yyyy, r3.zzzz            ; t² (3 - 2t), the smoothstep every backend fogs with
 
-	; towards the fog's colour
+	; towards the fog's colour, and towards opaque for a draw that asks (opaqueInFog)
 	mov r4.xyz, fogColour
 	add r4.xyz, r4.xyz, -r2.xyz
 	mad r2.xyz, r4.xyz, r3.xxxx, r2.xyz
+	mul r3.x, opaqueInFog.xxxx, r3.xxxx
+	add r4.w, ones, -r2.wwww
+	mad r2.w, r4.wwww, r3.xxxx, r2.wwww
 	mov outColour, r2
 	end
 .end

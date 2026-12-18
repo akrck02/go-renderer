@@ -89,13 +89,13 @@ type SceneRenderer struct {
 type shadedLocations struct {
 	viewProjection, camera, sunDirection, sunColour, ambientGround, ambientSpan int
 	sheenLight, skyReflection, fogColour, settings, fog                         int
-	model, normalMatrix, baseColour, weights, minimumAlpha                      int
+	model, normalMatrix, baseColour, weights, minimumAlpha, opaqueInFog         int
 	lampPosition, lampColour                                                    int
 }
 
 // bakedLocations are where baked.v.pica reads each uniform.
 type bakedLocations struct {
-	viewProjection, camera, settings, fog, fogColour, model int
+	viewProjection, camera, settings, fog, fogColour, model, opaqueInFog int
 }
 
 // NewSceneRenderer loads the scene shaders for drawing on the screen.
@@ -126,7 +126,7 @@ func NewSceneRenderer(screen *Screen) (*SceneRenderer, error) {
 		fogColour: shaded.Uniform("fogColour"), settings: shaded.Uniform("settings"), fog: shaded.Uniform("fog"),
 		model: shaded.Uniform("model"), normalMatrix: shaded.Uniform("normalMatrix"),
 		baseColour: shaded.Uniform("baseColour"), weights: shaded.Uniform("weights"),
-		minimumAlpha: shaded.Uniform("minimumAlpha"),
+		minimumAlpha: shaded.Uniform("minimumAlpha"), opaqueInFog: shaded.Uniform("opaqueInFog"),
 		lampPosition: shaded.Uniform("lampPosition"), lampColour: shaded.Uniform("lampColour"),
 	}
 	renderer.bakedPlaces, renderer.texturedPlaces = bakedLocationsOf(baked), bakedLocationsOf(textured)
@@ -140,6 +140,7 @@ func bakedLocationsOf(shader *Shader) bakedLocations {
 		viewProjection: shader.Uniform("viewProjection"), camera: shader.Uniform("camera"),
 		settings: shader.Uniform("settings"), fog: shader.Uniform("fog"),
 		fogColour: shader.Uniform("fogColour"), model: shader.Uniform("model"),
+		opaqueInFog: shader.Uniform("opaqueInFog"),
 	}
 }
 

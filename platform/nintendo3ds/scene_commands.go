@@ -139,11 +139,13 @@ func (renderer *SceneRenderer) prepareBaked(command sceneplan.Command) {
 		renderer.textures.useNone()
 		renderer.bind(renderer.baked)
 		renderer.place(renderer.bakedPlaces.model, renderer.bakedPlaces.viewProjection, command)
+		setVector(renderer.bakedPlaces.opaqueInFog, graphics.Vector{opaqueInFog(command.Material), 0, 0, 0})
 		return
 	}
 	renderer.textures.use(command.Material.Texture)
 	renderer.bind(renderer.textured)
 	renderer.place(renderer.texturedPlaces.model, renderer.texturedPlaces.viewProjection, command)
+	setVector(renderer.texturedPlaces.opaqueInFog, graphics.Vector{opaqueInFog(command.Material), 0, 0, 0})
 	setVector(renderer.texturePlacement, graphics.Vector(sceneplan.TexturePlacement(command.Material)))
 }
 
@@ -157,6 +159,7 @@ func (renderer *SceneRenderer) prepareShaded(command sceneplan.Command) {
 	setVector(places.baseColour, sceneplan.BaseColorOf(command.Material))
 	setVector(places.weights, materialWeights(look, renderer.light.brightness))
 	setVector(places.minimumAlpha, graphics.Vector{minimumAlpha(look), 0, 0, 0})
+	setVector(places.opaqueInFog, graphics.Vector{opaqueInFog(command.Material), 0, 0, 0})
 	renderer.place(places.model, places.viewProjection, command)
 	normal := sceneplan.NormalMatrix(command.World) // column by column
 	for row := range 3 {

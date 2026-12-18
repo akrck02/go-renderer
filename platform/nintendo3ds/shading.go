@@ -97,6 +97,17 @@ func materialWeights(look vertexLook, brightness float32) graphics.Vector {
 	}
 }
 
+// opaqueInFog tells whether thick fog makes a material opaque, as in the other backends: a
+// shading's say so itself (scene.Shading.OpaqueInFog, as the water does), and of the core's kinds
+// glows are, so what lies behind them far away does not show through the fog's colour. The
+// shaders take it as 1 or 0.
+func opaqueInFog(material *scene.Material) float32 {
+	if material.Shading != nil {
+		return float32(boolToInt(material.Shading.OpaqueInFog))
+	}
+	return float32(boolToInt(material.Kind == scene.GlowKind))
+}
+
 // minimumAlpha is how opaque a look is at least (scene.SimpleLook.MinimumOpacity).
 func minimumAlpha(look vertexLook) float32 {
 	return look.simple.MinimumOpacity

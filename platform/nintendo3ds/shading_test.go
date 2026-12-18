@@ -24,6 +24,26 @@ func TestTheThreeDSLightsALiteralSceneAsTheDefaultOne(test *testing.T) {
 	}
 }
 
+// Thick fog makes a glow opaque, and a shading that asks for it (the water), as in the other
+// backends; any other material keeps its own opacity.
+func TestThickFogMakesGlowsAndShadingsThatAskOpaque(test *testing.T) {
+	cases := []struct {
+		name     string
+		material *scene.Material
+		want     float32
+	}{
+		{"a glow", &scene.Material{Kind: scene.GlowKind}, 1},
+		{"a lit material", &scene.Material{Kind: scene.LitKind}, 0},
+		{"a shading that asks", &scene.Material{Kind: scene.GlowKind, Shading: &scene.Shading{OpaqueInFog: true}}, 1},
+		{"a shading that does not", &scene.Material{Kind: scene.GlowKind, Shading: &scene.Shading{}}, 0},
+	}
+	for _, each := range cases {
+		if got := opaqueInFog(each.material); got != each.want {
+			test.Errorf("%s: opaque in fog %v, want %v", each.name, got, each.want)
+		}
+	}
+}
+
 func TestEachMaterialKindPicksOneShading(test *testing.T) {
 	cases := map[scene.MaterialKind]graphics.Vector{
 		scene.LitKind:   {1, 0, 0, 0},

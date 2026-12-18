@@ -122,11 +122,10 @@ func uniformsOfBinary(test *testing.T, assembled []byte) map[string]int {
 
 // Fog is a smoothstep from the fog's near distance to its far one in every backend's shaders (gles,
 // opengl, metal) and in scene.v.pica, the 3DS's shader for what is lit on the GPU. The baked
-// shaders, which draw everything that stands still, fog linearly: at a quarter of the way a baked
-// mesh is 25 % fog and a moving one beside it 16 %. Each shader that fogs works t² (3 - 2t) out
-// between reading how much fog and moving towards the fog's colour.
+// shaders, which draw everything that stands still, fogged linearly once: at a quarter of the way
+// a baked mesh was 25 % fog and a moving one beside it 16 %. Each shader that fogs works t² (3 - 2t)
+// out between reading how much fog and moving towards the fog's colour.
 func TestEveryShaderThatFogsFogsWithASmoothstep(test *testing.T) {
-	test.Skip("hunter: baked.v.pica and bakedtextured.v.pica fog linearly (the 3DS guide says so, to save instructions), scene.v.pica and the other backends with a smoothstep (round 341)")
 	sources, err := filepath.Glob("shaders/*.v.pica")
 	if err != nil || len(sources) == 0 {
 		test.Fatalf("no shader sources (%v)", err)
@@ -146,11 +145,9 @@ func TestEveryShaderThatFogsFogsWithASmoothstep(test *testing.T) {
 // In gles, opengl and metal thick fog makes a glow opaque, and a shading that asks for it
 // (scene.Shading.OpaqueInFog, as the water does): alpha moves towards one by how much fog, so
 // what lies behind a translucent glow far away does not show through the fog's colour. Each 3DS
-// shader that fogs would then write the colour's alpha between reading the fog's colour and
-// giving out the colour; today they fog red, green and blue only, and nothing on the 3DS reads
-// OpaqueInFog.
+// shader that fogs writes the colour's alpha between reading the fog's colour and giving out the
+// colour, by its draw's opaqueInFog; they once fogged red, green and blue only.
 func TestEveryShaderThatFogsMakesWhatAsksOpaqueInThickFog(test *testing.T) {
-	test.Skip("hunter: the 3DS's shaders fog only red, green and blue, so a translucent glow or water stays translucent in thick fog, where the other backends make it opaque (round 342)")
 	sources, err := filepath.Glob("shaders/*.v.pica")
 	if err != nil || len(sources) == 0 {
 		test.Fatalf("no shader sources (%v)", err)
