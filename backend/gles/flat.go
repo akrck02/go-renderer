@@ -36,8 +36,12 @@ func NewFlatRenderer(functions Functions, fonts overlay.Fonts) (*FlatRenderer, e
 
 // Draw clears the target framebuffer (width × height pixels) to the background colour, its alpha
 // premultiplied (0 leaves it see-through where nothing is painted), and paints the list. scale is
-// framebuffer pixels per layout pixel: 2 on a high-density screen.
+// framebuffer pixels per layout pixel: 2 on a high-density screen. A size of zero or less (a
+// minimised window) draws nothing.
 func (renderer *FlatRenderer) Draw(list *draw2d.List, background draw2d.Color, width, height int, scale float32) {
+	if width <= 0 || height <= 0 {
+		return
+	}
 	renderer.functions.BindFramebuffer(FramebufferTarget, renderer.Target)
 	renderer.quads.target = renderer.Target
 	renderer.quads.linearOutput = renderer.LinearOutput
@@ -55,8 +59,12 @@ func (renderer *FlatRenderer) Draw(list *draw2d.List, background draw2d.Color, w
 
 // DrawOverlay paints a scene's overlay (its labels, which follow their nodes through
 // viewProjection, its header, notices and drawing) over what the target framebuffer (width ×
-// height pixels) holds, without clearing it. scale is framebuffer pixels per layout pixel.
+// height pixels) holds, without clearing it. scale is framebuffer pixels per layout pixel. A size
+// of zero or less draws nothing.
 func (renderer *FlatRenderer) DrawOverlay(world *scene.Scene, viewProjection graphics.Matrix, width, height int, scale float32) {
+	if width <= 0 || height <= 0 {
+		return
+	}
 	renderer.functions.BindFramebuffer(FramebufferTarget, renderer.Target)
 	renderer.quads.target = renderer.Target
 	renderer.quads.linearOutput = renderer.LinearOutput

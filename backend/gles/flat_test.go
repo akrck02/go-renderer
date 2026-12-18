@@ -320,3 +320,17 @@ func newSmallFlatRenderer(test *testing.T, side int) (*recorder, *FlatRenderer, 
 
 // black is the background the frames are drawn on.
 var black = draw2d.MustHex("#000000")
+
+// A window shrunk to nothing (minimised) has no frame: the flat renderer draws, clears and paints
+// nothing for a size of zero or less, its list or a scene's overlay alike.
+func TestTheFlatRendererDrawsNothingForAFrameOfNoSize(test *testing.T) {
+	fake := newRecorder()
+	renderer := flatRendererOn(test, fake)
+	for _, size := range [][2]int{{0, 0}, {0, 480}, {640, 0}, {-1, 480}, {640, -1}} {
+		renderer.Draw(card(), draw2d.MustHex("#eef1f5"), size[0], size[1], 1)
+		renderer.DrawOverlay(scene.New(), graphics.Identity(), size[0], size[1], 1)
+	}
+	if len(fake.draws) != 0 || len(fake.viewports) != 0 || len(fake.clears) != 0 {
+		test.Errorf("frames of no size made %d draws, %d viewports and %d clears, want none", len(fake.draws), len(fake.viewports), len(fake.clears))
+	}
+}
