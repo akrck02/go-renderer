@@ -175,7 +175,8 @@ func addExportedNames(file *ast.File, names map[string]bool) {
 	}
 }
 
-// addExportedSpecNames adds a type's, constant's or variable's names, and a struct's fields.
+// addExportedSpecNames adds a type's, constant's or variable's names, a struct's fields and an
+// interface's methods.
 func addExportedSpecNames(spec ast.Spec, names map[string]bool) {
 	switch declared := spec.(type) {
 	case *ast.TypeSpec:
@@ -188,6 +189,13 @@ func addExportedSpecNames(spec ast.Spec, names map[string]bool) {
 				}
 				if embedded, isNamed := field.Type.(*ast.Ident); isNamed && len(field.Names) == 0 {
 					names[name+".>"+embedded.Name] = true
+				}
+			}
+		}
+		if contract, isInterface := declared.Type.(*ast.InterfaceType); isInterface {
+			for _, method := range contract.Methods.List {
+				for _, methodName := range method.Names {
+					names[name+"."+methodName.Name] = true
 				}
 			}
 		}
@@ -294,5 +302,60 @@ func TestEveryNewNameTheMigrationPageWritesIsDeclared(test *testing.T) {
 		if qualifier, _, _ := strings.Cut(missing, "."); !slices.Contains(oldQualifiers, qualifier) {
 			test.Errorf("%s names %s, which the package does not declare", migrationPage, missing)
 		}
+	}
+}
+
+// typeMember is Type.Member written without its package (`Limits.SamplesAnySides`,
+// `Shading.OpaqueInFog`), as the guides write a field or a method once its package is known.
+var typeMember = regexp.MustCompile(`(?:^|[^./\w*])([A-Z]\w*)\.([A-Z]\w*)`)
+
+// A guide names a field or a method by its type alone once the package is clear, and a member
+// renamed in the code stays there as surely as a package's name does: the package's guard above
+// reads only names written with their package. So a Type.Member a page writes in backticks, of a
+// type the module declares, must be a member of that type in one of the packages declaring it.
+func TestEveryTypesMemberTheGuidesWriteIsDeclared(test *testing.T) {
+	declared := declaredNamesByPackage(test)
+	for _, page := range guidePages(test) {
+		text, err := os.ReadFile(page)
+		if err != nil {
+			test.Fatal(err)
+		}
+		for _, span := range backticked.FindAllString(string(text), -1) {
+			for _, found := range typeMember.FindAllStringSubmatch(span, -1) {
+				if missing := memberIsMissing(declared, found[1], found[2]); missing {
+					test.Errorf("%s names %s.%s, which no type %s of the module declares", page, found[1], found[2], found[1])
+				}
+			}
+		}
+	}
+}
+
+// memberIsMissing tells whether a type the module declares has, in none of its packages, a
+// member of that name; a type the module does not declare is another's, and nothing is missing.
+func memberIsMissing(declared map[string]map[string]bool, typeName, member string) bool {
+	typeFound := false
+	for _, names := range declared {
+		if !names[typeName+"."] {
+			continue
+		}
+		typeFound = true
+		if names[typeName+"."+member] {
+			return false
+		}
+	}
+	return typeFound
+}
+
+// The member guard finds a member renamed away, a field and an interface's method that are
+// there, and passes over a type the module does not declare.
+func TestATypesMemberRenamedAwayIsFoundAndOneThereIsNot(test *testing.T) {
+	declared := declaredNamesByPackage(test)
+	for _, written := range [][2]string{{"Limits", "SamplesAnySides"}, {"Functions", "Limits"}, {"Duration", "Seconds"}} {
+		if memberIsMissing(declared, written[0], written[1]) {
+			test.Errorf("%s.%s, which is there or another module's, is reported missing", written[0], written[1])
+		}
+	}
+	if !memberIsMissing(declared, "Limits", "RepeatsAnySides") {
+		test.Error("Limits.RepeatsAnySides, a name Limits does not declare, passes the guard")
 	}
 }

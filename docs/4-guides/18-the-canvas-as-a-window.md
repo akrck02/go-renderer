@@ -51,7 +51,7 @@ a program for a page is in [in a web browser](5-web.md).
   whatever the screen's rate. When the mouse leaves the canvas with no button held, the pointer
   goes off it, so nothing stays hovered. A drag, which the canvas captured, goes on.
 - **Inside a page's own application.** A program can be one screen of a larger web application,
-  drawing in a canvas the page gives it (`Options.Canvas` in Go UI). When the page takes that
+  drawing in a canvas the page gives it (`go-ui/window.Options.Canvas`). When the page takes that
   screen away, it asks the program to stop (`browser.Stop`). `Run` returns after one more frame.
   Every listener the canvas added (the document's paste among them) and its size observer come off
   the page. So nothing calls into a program that has exited. Opening the screen again starts the
