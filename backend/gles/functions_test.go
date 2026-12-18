@@ -56,7 +56,8 @@ type recordedDraw struct {
 }
 
 // unlimited is a pretend device that takes anything, so nothing is fitted: what the recorder
-// answers unless a test sets its limits.
+// answers unless a test sets its limits. It samples as OpenGL ES 2 does, only pictures whose sides
+// are powers of two repeating, the strictest rule, which the texture tests check.
 var unlimited = Limits{LargestTextureSide: 1 << 30, ReadsLargeIndices: true, ReadsHalfFloatTextures: true}
 
 func newRecorder() *recorder {

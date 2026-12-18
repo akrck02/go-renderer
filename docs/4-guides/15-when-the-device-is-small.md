@@ -34,8 +34,10 @@ Some fits happen on every device:
   its index memory.
 - **Merged batches.** The planner's merged batches of instances hold at most 65,535 vertices each,
   so they need no splitting, unless one copy of the instanced mesh is larger on its own.
-- **Sampling.** The renderers repeat a picture and make its smaller copies (mipmaps) only when its
-  sides are powers of two, OpenGL ES 2's rule. They decide on the size actually uploaded, so a
+- **Sampling.** On OpenGL ES 2, a picture is repeated and given its smaller copies (mipmaps)
+  only when its sides are powers of two; any other is clamped at its edges. That is ES 2's rule
+  alone: OpenGL ES 3, WebGL2 (every browser) and the desktop repeat and shrink a picture of any
+  sides (`gles.Limits.SamplesAnySides`). The rule is decided on the size actually uploaded, so a
   picture shrunk to such sides gains both.
 - **Order.** A translucent mesh that is split keeps its triangles' order, because that order
   changes how it blends. So when its triangles come in no useful order, it may split into many

@@ -295,9 +295,10 @@ func (functions *desktopFunctions) DrawElements(mode gles.Enum, count int, kind 
 }
 
 // Limits reads the largest texture side from the driver; desktop OpenGL always reads 32-bit
-// indices.
+// indices, half-float textures and pictures of any sides.
 func (functions *desktopFunctions) Limits() gles.Limits {
 	var largestSide int32
 	gl.GetIntegerv(gl.MAX_TEXTURE_SIZE, &largestSide)
-	return gles.Limits{LargestTextureSide: int(largestSide), ReadsLargeIndices: true, ReadsHalfFloatTextures: true}
+	return gles.Limits{LargestTextureSide: int(largestSide), ReadsLargeIndices: true, ReadsHalfFloatTextures: true,
+		SamplesAnySides: true}
 }

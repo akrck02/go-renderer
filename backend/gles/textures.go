@@ -93,7 +93,7 @@ func (store *textureStore) upload(texture *scene.Texture, uploaded *handles.Uplo
 	functions.SetPixelStorage(UnpackAlignment, 1)
 	functions.SetTextureImage(Texture2D, 0, RGBA, width, height, RGBA, UnsignedByte, store.rows(pixels))
 	store.uploads++
-	setSampling(functions, texture, width, height)
+	setSampling(functions, texture, width, height, store.limits.SamplesAnySides)
 	uploaded.Version = picture.Version()
 	return uploaded
 }
@@ -149,16 +149,17 @@ func setSmoothSampling(functions Functions) {
 var glesWraps = [...]Enum{scene.Repeat: Repeat, scene.Clamp: ClampToEdge, scene.Mirror: MirroredRepeat}
 
 // setSampling sets how the bound texture, of width × height texels, is read, as the texture
-// asks. OpenGL ES 2 repeats and makes smaller copies of a picture only when its sides are powers
-// of two: any other picture is clamped at its edges and read without them. The sides are the
-// uploaded ones: a picture shrunk to fit may no longer have the sides it had.
-func setSampling(functions Functions, texture *scene.Texture, width, height int) {
+// asks. A device that samples any sides (Limits.SamplesAnySides) reads every picture so; OpenGL
+// ES 2 repeats and makes smaller copies of a picture only when its sides are powers of two, and
+// any other is clamped at its edges and read without them. The sides are the uploaded ones: a
+// picture shrunk to fit may no longer have the sides it had.
+func setSampling(functions Functions, texture *scene.Texture, width, height int, anySides bool) {
 	wrap := glesWraps[scene.Repeat]
 	if int(texture.Wrap) < len(glesWraps) {
 		wrap = glesWraps[texture.Wrap]
 	}
-	powersOfTwo := isPowerOfTwo(width) && isPowerOfTwo(height)
-	if !powersOfTwo {
+	sampledFully := anySides || (isPowerOfTwo(width) && isPowerOfTwo(height))
+	if !sampledFully {
 		wrap = ClampToEdge
 	}
 	functions.SetTextureParameter(Texture2D, TextureWrapS, int32(wrap))
@@ -167,7 +168,7 @@ func setSampling(functions Functions, texture *scene.Texture, width, height int)
 	switch {
 	case texture.Sharp:
 		minifying, magnifying = Nearest, Nearest
-	case !powersOfTwo:
+	case !sampledFully:
 		minifying = Linear
 	default:
 		functions.GenerateMipmap(Texture2D)

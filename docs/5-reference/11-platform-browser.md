@@ -103,7 +103,7 @@ type WebGL struct {
 | `func (webgl *WebGL) Enable(capability gles.Enum)` | Enable implements gles.Functions. |
 | `func (webgl *WebGL) EnableVertexAttribute(index uint32)` | EnableVertexAttribute implements gles.Functions. |
 | `func (webgl *WebGL) GenerateMipmap(target gles.Enum)` | GenerateMipmap implements gles.Functions. |
-| `func (webgl *WebGL) Limits() gles.Limits` | Limits implements gles.Functions: the context's largest texture side, and 32-bit indices and half-float textures, which WebGL2 always reads. |
+| `func (webgl *WebGL) Limits() gles.Limits` | Limits implements gles.Functions: the context's largest texture side, and 32-bit indices, half-float textures and pictures of any sides, which WebGL2 always reads. |
 | `func (webgl *WebGL) LinkProgram(program gles.Program)` | LinkProgram implements gles.Functions. |
 | `func (webgl *WebGL) OnRestored(remake func())` | OnRestored sets what makes the program's renderers again when the browser gives back a WebGL context it had taken away: every shader, buffer and texture made before is gone by then, so the renderers made over this WebGL draw nothing and must be replaced. |
 | `func (webgl *WebGL) ProgramLinked(program gles.Program) (bool, string)` | ProgramLinked implements gles.Functions. |

@@ -317,6 +317,10 @@ type Limits struct {
 	// (RGBA16F), which shadings' data textures are uploaded as: desktop OpenGL, OpenGL ES 3 and
 	// WebGL2. Without them a shading reads its data textures as zeros.
 	ReadsHalfFloatTextures bool
+	// SamplesAnySides is whether the device repeats a picture, and makes its smaller copies
+	// (mipmaps), whatever its sides: desktop OpenGL, OpenGL ES 3 and WebGL2. OpenGL ES 2 does
+	// only for sides that are powers of two, and clamps any other picture at its edges.
+	SamplesAnySides bool
 }
 ```
 

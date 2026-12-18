@@ -95,7 +95,6 @@ func TestATextureIsSampledAsItAsks(test *testing.T) {
 // picture, as the desktop does. There a repeated tile of 12 × 16 pixels must still repeat, and
 // read its smaller copies far away, rather than stretch its edge pixels across the surface.
 func TestAPictureOfAnySidesRepeatsWhereTheDeviceIsOpenGLES3(test *testing.T) {
-	test.Skip("hunter: setSampling clamps every picture whose sides are not powers of two, without asking whether the device is OpenGL ES 3 or WebGL2, where repeat and mipmaps work at any side (round 344)")
 	fake := newRecorder()
 	fake.limits = LimitsOfOpenGLES(4096, "OpenGL ES 3.0", "") // before the renderer, which asks once
 	renderer := sceneRendererOn(test, fake)
