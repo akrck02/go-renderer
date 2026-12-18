@@ -60,21 +60,31 @@ func BuiltInTextureNames() []string {
 // BuiltInTexture returns a texture made in Go, by name: surfaces (cobbles, masonry, plaster,
 // shingles, planks, grass) and tiling details (panels, grid, stripes, carbon, hexagons, worn,
 // camouflage, windows). Each is a grey square, a power of two a side, that repeats without a seam:
-// a material tints it with its BaseColor and sizes it with its TextureScale. It is made the first
-// time it is asked for and kept, so every material that asks shares one texture; found is false
-// for any other name.
+// a material tints it with its BaseColor and sizes it with its TextureScale. Its pixels are made
+// the first time it is asked for and kept, and every call gives a Texture of its own over them:
+// a material may set its Wrap, Sharp or Format without changing any other's, while the pixels are
+// read only, painted once and uploaded once for every sampling. found is false for any other name.
 func BuiltInTexture(name string) (texture *Texture, found bool) {
 	madeTextures.Lock()
 	defer madeTextures.Unlock()
-	if texture, found = madeTextures.byName[name]; found {
-		return texture, true
+	kept, found := madeTextures.byName[name]
+	if !found {
+		kept, found = paintedTexture(name)
 	}
+	if !found {
+		return nil, false
+	}
+	madeTextures.byName[name] = kept
+	copied := *kept
+	return &copied, true
+}
+
+// paintedTexture paints the built-in texture of a name, once; found is false for any other name.
+func paintedTexture(name string) (texture *Texture, found bool) {
 	for _, recipe := range builtInTextures {
 		if recipe.name == name {
 			pixels := recipe.paint()
-			texture = &Texture{Picture: draw2d.NewImage(pixels), Gain: gainToAverageOne(pixels)}
-			madeTextures.byName[name] = texture
-			return texture, true
+			return &Texture{Picture: draw2d.NewImage(pixels), Gain: gainToAverageOne(pixels)}, true
 		}
 	}
 	return nil, false

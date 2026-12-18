@@ -36,8 +36,10 @@ counts as 1). `TextureOffset` slides it, in repeats.
 
 ## The built-in textures
 
-`scene.BuiltInTexture(name)` makes a texture in Go the first time it is asked for and keeps it,
-so every material that asks for one shares it. Each is a square, 64 or 128 pixels a side, that
+`scene.BuiltInTexture(name)` paints a texture's pixels in Go the first time it is asked for and
+keeps them, so every material that asks for one shares them, painted and uploaded once. Each call
+gives a `Texture` of its own over them: one material can set `Sharp`, `Wrap` or `Format` without
+changing any other's. Each is a square, 64 or 128 pixels a side, that
 repeats without a seam (a test checks each edge runs into the other). Each has a `Gain` that
 brings its average to white, so a cobbled square is as bright as its `BaseColor`. Give a
 picture of your own a `Gain` for the same:

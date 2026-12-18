@@ -95,7 +95,7 @@ func TestMaterialExtrasGiveBuiltInTexturesAndGlow(test *testing.T) {
 		test.Fatal(err)
 	}
 	cobbles, _ := scene.BuiltInTexture("cobbles")
-	if materials[0].Texture != cobbles || materials[0].TextureScale != [2]float32{0.5, 0.5} {
+	if materials[0].Texture == nil || materials[0].Texture.Picture != cobbles.Picture || materials[0].TextureScale != [2]float32{0.5, 0.5} {
 		test.Errorf("street: %+v", materials[0])
 	}
 	if materials[1].Kind != scene.GlowKind {
@@ -116,8 +116,8 @@ func TestTheOldPatternExtrasStillGiveTheirTextureWithCellsOfTheirSize(test *test
 	}
 	cobbles, _ := scene.BuiltInTexture("cobbles")
 	// five cobbles a repeat, each half a unit: a repeat every 2.5 units
-	if materials[0].Texture != cobbles || materials[0].TextureScale != [2]float32{0.4, 0.4} {
-		test.Errorf("street: texture %p (cobbles %p), scale %v", materials[0].Texture, cobbles, materials[0].TextureScale)
+	if materials[0].Texture == nil || materials[0].Texture.Picture != cobbles.Picture || materials[0].TextureScale != [2]float32{0.4, 0.4} {
+		test.Errorf("street: texture %+v (cobbles' picture %p), scale %v", materials[0].Texture, cobbles.Picture, materials[0].TextureScale)
 	}
 }
 

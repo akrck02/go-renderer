@@ -64,7 +64,7 @@ func meanLinearBrightness(texture *Texture) float64 {
 
 // TestABuiltInTextureAskedForFromSeveralGoroutinesIsMadeOnce asks for every built-in texture from
 // eight goroutines at once, as gltf reading several files in parallel does: each name must give
-// one shared texture, and an unknown name none.
+// textures over one shared picture, painted once, and an unknown name none.
 func TestABuiltInTextureAskedForFromSeveralGoroutinesIsMadeOnce(test *testing.T) {
 	const goroutines = 8
 	names := BuiltInTextureNames()
@@ -84,8 +84,8 @@ func TestABuiltInTextureAskedForFromSeveralGoroutinesIsMadeOnce(test *testing.T)
 	}
 	for index := range goroutines {
 		for position, name := range names {
-			if got[index][position] == nil || got[index][position] != got[0][position] {
-				test.Errorf("goroutine %d got another %q texture than goroutine 0", index, name)
+			if got[index][position] == nil || got[index][position].Picture != got[0][position].Picture {
+				test.Errorf("goroutine %d got another %q picture than goroutine 0", index, name)
 			}
 		}
 	}
@@ -237,5 +237,20 @@ func TestTheBuiltInTexturesPaintTheSamePixels(test *testing.T) {
 		if want, found := paintedChecksums[recipe.name]; !found || checksum != want {
 			test.Errorf("%s paints %#08x, want %#08x", recipe.name, checksum, want)
 		}
+	}
+}
+
+// A material that sets its built-in texture's sampling or format (pixel art drawn Sharp, a 3DS
+// keeping it as ETC1) changes its own texture, not every other material's that asked for the same
+// name, and two programs' goroutines that do so do not write one value. The pixels stay shared.
+func TestABuiltInTextureChangedForOneMaterialLeavesTheOthersAsTheyWere(test *testing.T) {
+	first, _ := BuiltInTexture("cobbles")
+	second, _ := BuiltInTexture("cobbles")
+	first.Wrap, first.Sharp, first.Format = Clamp, true, ETC1
+	if second.Wrap != Repeat || second.Sharp || second.Format != RGBA8 {
+		test.Errorf("another material's cobbles became %v, sharp %v, %v", second.Wrap, second.Sharp, second.Format)
+	}
+	if first == second || first.Picture != second.Picture {
+		test.Error("two asks for the cobbles should give two textures over one picture")
 	}
 }
