@@ -2,10 +2,12 @@ package viewer
 
 import (
 	"bytes"
+	"errors"
 	"flag"
 	"io"
 	"math"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -82,6 +84,50 @@ func TestThePitchsHelpAndTheGuideGiveTheWalkersLimit(test *testing.T) {
 		test.Errorf("the guide's -pitch row does not give its limit of %s degrees", limit)
 	}
 }
+
+// visorCommand is a command line the docs give for the visor or a lesson's program, which read
+// the viewer's flags: what follows "go run ./cmd/visor" or "go run .", up to a comment, the end of
+// a backtick span or of the line. A bare "visor -capture" in a sentence names a flag, not a
+// command to copy, and is left out.
+var visorCommand = regexp.MustCompile("(?:go run \\./cmd/visor|go run \\.)((?: [^`#\n]*)?)")
+
+// Every command line the docs give for the visor, or for a lesson's program, parses with the
+// flags they take, values and all: a flag renamed or a value it now refuses (-zoom 0.35, -look-at
+// 20,15) is a command a reader copies and sees fail. The guide's table is checked above; the
+// command lines are spread through Get started, the tutorial and the guides.
+func TestEveryVisorCommandTheDocsGiveParses(test *testing.T) {
+	pages, err := filepath.Glob("../docs/[234]-*/*.md")
+	if err != nil {
+		test.Fatal(err)
+	}
+	pages = append(pages, "../docs/2-get-started.md", "../README.md")
+	commands := 0
+	for _, page := range pages {
+		content, err := os.ReadFile(page)
+		if err != nil {
+			test.Fatal(err)
+		}
+		for _, command := range visorCommand.FindAllStringSubmatch(string(content), -1) {
+			commands++
+			flags := flag.NewFlagSet("visor", flag.ContinueOnError)
+			flags.SetOutput(io.Discard)
+			options := DefaultOptions()
+			options.RegisterFlags(flags)
+			flags.String("cpu-profile", "", "") // cmd/visor's own two
+			flags.String("sample", "", "")
+			if err := flags.Parse(strings.Fields(command[1])); err != nil && !errors.Is(err, flag.ErrHelp) {
+				test.Errorf("%s gives %q, which the flags refuse: %v", page, strings.TrimSpace(command[0]), err)
+			}
+		}
+	}
+	if commands < leastVisorCommands {
+		test.Fatalf("the docs give %d visor command lines, want at least %d: has the scan stopped finding them?", commands, leastVisorCommands)
+	}
+}
+
+// leastVisorCommands is how many visor command lines the docs gave when the test was written,
+// less a margin: far fewer means the scan broke, not that the docs changed.
+const leastVisorCommands = 20
 
 // parsedOptions is the options a command line gives, and the error it parsed with.
 func parsedOptions(arguments ...string) (Options, error) {
