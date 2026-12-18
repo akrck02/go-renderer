@@ -16,6 +16,8 @@ func TestAPreserveAspectRatioIsReadOrIsTheCentredDefault(test *testing.T) {
 		"xMinYMin meet x": centredMeet,
 		"xMinYMinMax":     centredMeet,
 		"yMinxMin":        centredMeet,
+		"aMinYMin":        centredMeet,
+		"xMinZMin":        centredMeet,
 	}
 	for value, want := range cases {
 		if read := aspectOf(value); read != want {

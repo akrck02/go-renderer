@@ -251,6 +251,19 @@ func TestAPerspectiveRayStartsOnTheNearPlane(test *testing.T) {
 	}
 }
 
+// A ray starts at a point, with a w of 1, even from a lens whose position was written without
+// one ({0, 0, 5}), so a program that transforms the origin by a matrix moves it as a point.
+func TestARaysOriginIsAPointWhateverTheLensesW(test *testing.T) {
+	for name, lens := range map[string]Lens{
+		"perspective":  {Position: graphics.Vector{0, 0, 5}, Target: graphics.Vector{0, 0, 0, 1}},
+		"orthographic": {Position: graphics.Vector{0, 0, 5}, Target: graphics.Vector{0, 0, 0, 1}, OrthographicHeight: 4},
+	} {
+		if ray, found := RayThrough(lens, 800, 600, 400, 300); !found || ray.Origin[3] != 1 {
+			test.Errorf("%s: the ray starts at %v (found %v), want a w of 1", name, ray.Origin, found)
+		}
+	}
+}
+
 // The window's top edge is up as the lens sees it, not the world's up: a lens looking 45 degrees
 // down through a field of view of 90 degrees sees the horizon at the middle of its top edge.
 func TestATiltedLensesTopEdgeLooksAlongItsOwnUp(test *testing.T) {

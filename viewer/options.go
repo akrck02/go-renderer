@@ -14,6 +14,7 @@ import (
 
 	"github.com/akrck02/go-renderer/failure"
 	"github.com/akrck02/go-renderer/overlay"
+	"github.com/akrck02/go-renderer/viewpoint/camera"
 )
 
 // Options configure a viewing session, in three groups: where the view starts, how it is drawn,
@@ -128,7 +129,9 @@ func (start *Start) registerFlags(flags *flag.FlagSet, defaults Start) {
 	flags.Var(pointFlag{&start.LookAt}, "look-at", "start centred on this point, \"x,z\" in scene units (with -walk, start walking there)")
 	finiteVar(flags, &start.Zoom, "zoom", defaults.Zoom, "initial orbit distance as a `fraction` of the default (0.1 = ten times closer)")
 	finiteVar(flags, &start.HeadingDegrees, "heading", defaults.HeadingDegrees, "with -walk, start facing this way: `degrees` clockwise from north (-z)")
-	finiteVar(flags, &start.PitchDegrees, "pitch", defaults.PitchDegrees, "with -walk, start looking up this many `degrees` (negative = down)")
+	pitchLimitDegrees := camera.WalkPitchLimitRadians * 180 / math.Pi
+	finiteVar(flags, &start.PitchDegrees, "pitch", defaults.PitchDegrees,
+		fmt.Sprintf("with -walk, start looking up this many `degrees` (negative = down), at most %.0f", pitchLimitDegrees))
 	finiteVar(flags, &start.EyeHeight, "eye-height", defaults.EyeHeight, "with -walk, eye height in scene `units` (0 = a share of the scene size)")
 	finiteVar(flags, &start.WalkSpeed, "walk-speed", defaults.WalkSpeed, "walking speed in scene `units` per second (0 = a share of the scene size)")
 }

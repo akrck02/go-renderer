@@ -4,12 +4,15 @@ import (
 	"bytes"
 	"flag"
 	"io"
+	"math"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/akrck02/go-renderer/failure"
+	"github.com/akrck02/go-renderer/viewpoint/camera"
 )
 
 // TestTheViewerGuideListsEveryFlag keeps the guide's table of options true: each flag the viewer
@@ -58,6 +61,25 @@ func TestTheGuidesLargestWindowSideIsOneTheFlagsTake(test *testing.T) {
 		if _, err := parsedOptions("-"+flagName, largest); err != nil {
 			test.Errorf("the guide says -%s goes up to %s, but the flags refuse it: %v", flagName, match[2], err)
 		}
+	}
+}
+
+// A starting pitch past the walker's limit is kept to it, so the help and the guide both say how
+// far up it goes, and say the same limit the walker keeps (camera.WalkPitchLimitRadians).
+func TestThePitchsHelpAndTheGuideGiveTheWalkersLimit(test *testing.T) {
+	guide, err := os.ReadFile("../docs/4-guides/2-viewer.md")
+	if err != nil {
+		test.Fatal(err)
+	}
+	flags := flag.NewFlagSet("visor", flag.ContinueOnError)
+	options := DefaultOptions()
+	options.RegisterFlags(flags)
+	limit := strconv.Itoa(int(math.Round(camera.WalkPitchLimitRadians * 180 / math.Pi)))
+	if usage := flags.Lookup("pitch").Usage; !strings.HasSuffix(usage, "at most "+limit) {
+		test.Errorf("the -pitch help %q does not end with its limit of %s degrees", usage, limit)
+	}
+	if !regexp.MustCompile("(?m)^\\| `-pitch D` \\|.*at most about " + limit + " \\|").Match(guide) {
+		test.Errorf("the guide's -pitch row does not give its limit of %s degrees", limit)
 	}
 }
 
