@@ -24,7 +24,7 @@ var builds = []struct {
 	{[]string{"GOOS=js", "GOARCH=wasm"}, ""},
 	{[]string{"GOOS=android", "GOARCH=arm64", "CGO_ENABLED=1"}, ""},
 	{[]string{"GOOS=darwin", "CGO_ENABLED=1"}, ""},
-	{[]string{"GOOS=linux", "GOARCH=arm"}, "nintendo3ds"},
+	{[]string{"GOOS=linux", "GOARCH=arm", "CGO_ENABLED=1"}, "nintendo3ds"},
 	{[]string{"GOOS=linux"}, "ownfonts,ownicons"}, // the fonts and icons a program gives
 	{[]string{"GOOS=linux"}, "smallfonts"},        // the small built-in fonts
 }

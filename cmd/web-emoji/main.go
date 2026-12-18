@@ -8,7 +8,7 @@
 //	python3 -m http.server -d cmd/web-emoji 8080
 //
 // Its text is Latin and the browser draws its emoji, so the smallfonts tag loses nothing: the page
-// is drawn pixel for pixel as without it, from 5.9 MB instead of 7.3 (1.6 MB compressed, not 2.3).
+// is drawn pixel for pixel as without it, from 7.2 MB instead of 8.6 (2.0 MB compressed, not 2.6).
 package main
 
 import (

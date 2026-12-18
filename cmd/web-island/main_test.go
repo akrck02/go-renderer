@@ -298,7 +298,6 @@ func TestTheGuidesGiveWhatTheFontTagsSaveAPage(test *testing.T) {
 // Each page's program tells, in its first comment, what the smallfonts tag saves it: the first
 // thing a reader of the code sees, and it should weigh what the guides say it weighs.
 func TestEachPagesCommentGivesWhatTheSmallFontsTagSavesIt(test *testing.T) {
-	test.Skip("hunter: both pages' comments are stale: island 1.7 and 2.4 MB compressed, built 2.17 and 2.82; emoji 5.9 and 7.3 MB (1.6 and 2.3 compressed), built 7.16 and 8.60 (1.96 and 2.61) (round 339)")
 	if testing.Short() {
 		test.Skip("builds the island and the emoji page for the browser, with and without the font tags")
 	}

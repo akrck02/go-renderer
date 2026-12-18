@@ -81,7 +81,6 @@ func addBuildTags(path string, known, found map[string]bool) error {
 // so a program for the 3DS whose main uses C itself (island3ds, textures3ds) is such a folder.
 // Each folder of code is found by one build.
 func TestEveryFolderOfCodeIsFoundByABuildOfTheFloors(test *testing.T) {
-	test.Skip("hunter: cmd/island3ds and cmd/textures3ds are found by no build: the 3DS build lacks CGO_ENABLED=1, here and in floors.py (round 339)")
 	found := modulePackages(test)
 	for _, folder := range foldersOfCode(test) {
 		if found[folder] == nil {

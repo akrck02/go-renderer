@@ -8,7 +8,7 @@
 //	python3 -m http.server -d cmd/web-island 8080
 //
 // The smallfonts tag builds in fonts cut to what the island writes (Latin-1 and common icons):
-// 1.7 MB to download, compressed, instead of 2.4.
+// 2.2 MB to download, compressed, instead of 2.8.
 package main
 
 import (

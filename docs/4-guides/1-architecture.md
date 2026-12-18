@@ -62,7 +62,7 @@ scene, and it shows the result.
 | `cmd/triangle` | The smallest immediate-mode program: a triangle and a rectangle, drawn by the backend `-backend` names |
 | `cmd/visor` | The viewer as a program |
 | `cmd/web-island`, `cmd/web-emoji` | Programs for a web browser, through WebGL2: the sample island to turn around, and labels with emoji drawn in colour |
-| `cmd/triangle3ds`, `cmd/lights3ds`, `cmd/lamps3ds` | Programs for the Nintendo 3DS: a first triangle with frame times, 2D lights on panels, and point lights over a floor at night |
+| `cmd/triangle3ds`, `cmd/lights3ds`, `cmd/lamps3ds`, `cmd/island3ds`, `cmd/textures3ds` | Programs for the Nintendo 3DS: a first triangle with frame times, 2D lights on panels, point lights over a floor at night, the sample island going round, and its village's textures in each format |
 
 A piece belongs in the renderer when it draws with the GPU or lives on the drawing contract. One
 that needs only the public API lives in its own library. Go for Meta Quest's `openxr`, the
@@ -87,8 +87,8 @@ icons.
 ```
 7  cmd/visor
 6  cmd/triangle · cmd/web-emoji · cmd/web-island · viewer
-5  backend/opengl · cmd/lamps3ds · cmd/lights3ds · cmd/triangle3ds · platform/android ·
-   platform/browser
+5  backend/opengl · cmd/island3ds · cmd/lamps3ds · cmd/lights3ds · cmd/textures3ds · cmd/triangle3ds ·
+   platform/android · platform/browser
 4  backend/gles · backend/metal · platform/nintendo3ds · scene/sample · water/waterfile
 3  backend/software · backend/vulkan · backend/webgpu · gltf · internal/handles · internal/sceneplan ·
    overlay · water · window/desktop

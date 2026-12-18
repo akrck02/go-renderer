@@ -59,9 +59,10 @@ func main() {
 }
 
 // texturedMaterials keeps each textured material's texture, choosing a format for each so all
-// three are drawn.
+// three are drawn. The formats are found by the material's name: the planks are the "wood"
+// material's texture, the shingles the "slate" one's.
 func texturedMaterials(world *scene.Scene) map[*scene.Material]*scene.Texture {
-	formats := map[string]scene.TextureFormat{"cobbles": scene.RGBA8, "planks": scene.RGB565, "slate": scene.RGB565}
+	formats := map[string]scene.TextureFormat{"cobbles": scene.RGBA8, "wood": scene.RGB565, "slate": scene.RGB565}
 	textured := map[*scene.Material]*scene.Texture{}
 	world.Walk(func(node *scene.Node, _ graphics.Matrix) {
 		if node.Mesh == nil || node.Mesh.Material == nil || node.Mesh.Material.Texture == nil {

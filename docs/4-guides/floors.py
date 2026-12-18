@@ -27,7 +27,7 @@ BUILDS = [
     ({"GOOS": "js", "GOARCH": "wasm"}, ""),
     ({"GOOS": "android", "GOARCH": "arm64", "CGO_ENABLED": "1"}, ""),
     ({"GOOS": "darwin", "CGO_ENABLED": "1"}, ""),
-    ({"GOOS": "linux", "GOARCH": "arm"}, "nintendo3ds"),
+    ({"GOOS": "linux", "GOARCH": "arm", "CGO_ENABLED": "1"}, "nintendo3ds"),
     ({"GOOS": "linux"}, "ownfonts,ownicons"),  # the fonts and icons a program gives
     ({"GOOS": "linux"}, "smallfonts"),  # the small built-in fonts
 ]
